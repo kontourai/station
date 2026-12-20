@@ -63,10 +63,12 @@ export function AccountEntryPage({ apiBase }: { apiBase: string }) {
         : undefined;
       const memberLink =
         window.location.pathname === '/account' &&
-        !fragment.has('invitation') &&
-        (fragment.has('project') ||
-          fragment.has('share') ||
-          (previous && !window.location.hash));
+        (fragment.has('discussion') ||
+          (!fragment.has('invitation') &&
+            (fragment.has('project') ||
+              fragment.has('share') ||
+              fragment.has('accepted') ||
+              (previous && !window.location.hash))));
       if (!memberLink && !fragment.has('invitation') && !fragment.has('token'))
         return;
       const flow = readAccountEntryContinuation();
@@ -77,7 +79,9 @@ export function AccountEntryPage({ apiBase }: { apiBase: string }) {
       if (
         from &&
         from.projectId === flow.destination?.projectId &&
-        from.shareId === flow.destination.shareId
+        from.shareId === flow.destination.shareId &&
+        from.discussion === flow.destination.discussion &&
+        from.accepted === flow.destination.accepted
       )
         return;
       // The browser has already changed its fragment. Keep the old Task in
@@ -117,6 +121,7 @@ export function AccountEntryView({
     resetToken?: string;
     authenticationError?: boolean;
     invalidInvitation?: boolean;
+    invalidDiscussion?: boolean;
   };
 }) {
   const client = useQueryClient();
@@ -128,13 +133,21 @@ export function AccountEntryView({
     };
   }, []);
   const [invitation, setInvitation] = useState(initialFlow.invitation);
+  const [invalidInvitation, setInvalidInvitation] = useState(
+    initialFlow.invalidInvitation,
+  );
   const [mode, setMode] = useState<
     'sign-in' | 'register' | 'recover' | 'reset'
   >(initialFlow.resetToken ? 'reset' : 'sign-in');
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [notice, setNotice] = useState<string>();
+  const [showPassword, setShowPassword] = useState(false);
+  const [notice, setNotice] = useState<string | undefined>(
+    initialFlow.invalidDiscussion
+      ? 'This discussion is unavailable.'
+      : undefined,
+  );
   const [error, setError] = useState<string | undefined>(
     initialFlow.authenticationError
       ? 'Sign-in could not be completed. Try again, or contact this Station’s operator.'
@@ -188,7 +201,13 @@ export function AccountEntryView({
   const passkeyPath = (operation: string) =>
     passkeysSupported() ? endpoint(operation) : undefined;
 
+  function clearPassword() {
+    setPassword('');
+    setShowPassword(false);
+  }
+
   async function passkeyEntry(kind: 'sign-in' | 'register' | 'recover') {
+    clearPassword();
     setError(undefined);
     setNotice(undefined);
     try {
@@ -241,12 +260,13 @@ export function AccountEntryView({
   }
   function changeMode(next: typeof mode) {
     setMode(next);
-    setPassword('');
+    clearPassword();
     setError(undefined);
     setNotice(undefined);
   }
 
   async function externalSignIn(path: string) {
+    clearPassword();
     setError(undefined);
     try {
       const result = await mutation.mutateAsync({
@@ -283,6 +303,7 @@ export function AccountEntryView({
   }
 
   async function submit() {
+    setShowPassword(false);
     setError(undefined);
     setNotice(undefined);
     try {
@@ -360,10 +381,11 @@ export function AccountEntryView({
     }
   }
   function openSharedProjects() {
-    if (!invitation || busy) return;
+    if (busy) return;
     // A used link cannot prove who joined. Forget just this invitation and
     // ask the current account for its own catalogue, with no Task selected.
-    clearAccountEntryContinuation(invitation);
+    if (invitation) clearAccountEntryContinuation(invitation);
+    setInvalidInvitation(false);
     rememberSharedWork();
     setDestination(undefined);
     setInvitation(undefined);
@@ -415,6 +437,7 @@ export function AccountEntryView({
   async function signOut() {
     const path = endpoint('logout');
     if (!path) return;
+    clearPassword();
     setError(undefined);
     try {
       await clearOfflineReading();
@@ -498,9 +521,12 @@ export function AccountEntryView({
   // access) renders inside this same card: give it desktop width while the
   // sign-in, invitation-accept, and recovery flows keep the compact form.
   const guestHome =
-    !!session.data && (joined || (mode !== 'reset' && !invitation));
+    !!session.data &&
+    !invalidInvitation &&
+    (joined || (mode !== 'reset' && !invitation));
   const sharedTask = guestHome && destination?.shareId;
   function pageTitle() {
+    if (invalidInvitation) return 'Project invitation';
     if (sharedTask) return 'Shared Task';
     if (joined) return 'You joined the Project';
     if (mode === 'reset')
@@ -510,7 +536,7 @@ export function AccountEntryView({
     if (invitation)
       return invitationView
         ? `Join ${invitationView.projectName}`
-        : 'Join your Project';
+        : 'Project invitation';
     return session.data ? 'Projects shared with you' : 'Sign in to Station';
   }
 
@@ -559,15 +585,12 @@ export function AccountEntryView({
               )}
             </div>
           )}
-          {initialFlow.invalidInvitation ? (
-            <ErrorState
-              title="Invitation unavailable"
-              description="This invitation link is incomplete or invalid. Ask the inviter for a new link."
-            />
-          ) : descriptor.isPending ? (
+          {descriptor.isPending ? (
             <SkeletonList count={2} />
           ) : descriptor.isError ? (
             <ErrorState
+              className="account-entry__recovery"
+              variant="compact"
               title="Sign-in is unavailable"
               description="Couldn't load this Station's account service. Contact its operator or try again."
               action={
@@ -576,20 +599,25 @@ export function AccountEntryView({
             />
           ) : invitation && mode !== 'reset' && preview.isPending ? (
             <SkeletonList count={2} label="Checking invitation" />
-          ) : invitation && mode !== 'reset' && preview.isError ? (
+          ) : invalidInvitation ||
+            (invitation && mode !== 'reset' && preview.isError) ? (
             <ErrorState
+              className="account-entry__recovery"
+              variant="compact"
               title="Invitation unavailable"
-              description="Invitations are single-use. If you haven’t joined yet, ask the sender for a new link."
+              description="If you already joined, open Shared Projects. Otherwise, ask the sender for a new link."
               action={
                 <div className="account-entry__actions">
-                  <Button
-                    variant="ghost"
-                    tone="link"
-                    disabled={busy}
-                    onClick={() => void preview.refetch()}
-                  >
-                    Retry
-                  </Button>
+                  {invitation && (
+                    <Button
+                      variant="ghost"
+                      tone="link"
+                      disabled={busy}
+                      onClick={() => void preview.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  )}
                   <Button
                     variant="primary"
                     aria-label="Open shared Projects"
@@ -769,26 +797,43 @@ export function AccountEntryView({
                   </label>
                 )}
                 {mode !== 'recover' && (
-                  <label>
-                    {mode === 'reset' ? 'New password' : 'Password'}
-                    <input
-                      type="password"
-                      required
-                      placeholder={
-                        mode === 'sign-in'
-                          ? undefined
-                          : 'At least 12 characters'
-                      }
-                      minLength={mode === 'sign-in' ? undefined : 12}
-                      maxLength={128}
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      autoComplete={
-                        mode === 'sign-in' ? 'current-password' : 'new-password'
-                      }
+                  <div className="account-entry__password">
+                    <label>
+                      {mode === 'reset' ? 'New password' : 'Password'}
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        required
+                        placeholder={
+                          mode === 'sign-in'
+                            ? undefined
+                            : 'At least 12 characters'
+                        }
+                        minLength={mode === 'sign-in' ? undefined : 12}
+                        maxLength={128}
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        autoComplete={
+                          mode === 'sign-in'
+                            ? 'current-password'
+                            : 'new-password'
+                        }
+                        disabled={busy}
+                      />
+                    </label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      tone="link"
                       disabled={busy}
-                    />
-                  </label>
+                      onClick={() => setShowPassword((visible) => !visible)}
+                    >
+                      {showPassword ? 'Hide' : 'Show'}{' '}
+                      <span className="sr-only">password</span>
+                    </Button>
+                  </div>
                 )}
                 <div className="account-entry__actions">
                   {login.kind === 'username-password' && mode === 'sign-in' && (

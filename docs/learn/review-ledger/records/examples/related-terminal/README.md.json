@@ -1,0 +1,47 @@
+{
+  "path": "examples/related-terminal/README.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Project shell launcher using the built-in terminal target, viewer permissions, reveal and close.",
+
+  "limits": "Built with the checkout CLI and checked source and focused tests. No live plugin installation, installed browser journey or native validation.",
+
+  "sources": [
+    "examples/related-terminal/plugin.json",
+
+    "examples/related-terminal/src/index.tsx",
+
+    "station",
+
+    "packages/cli/src/commands/build.ts",
+
+    "packages/cli/src/commands/target-command.ts",
+
+    "packages/cli/src/commands/core-api.ts",
+
+    "packages/cli/src/commands/install.ts",
+
+    "src-ui/src/views/ProjectPage.tsx",
+
+    "packages/sdk/src/related-panes.ts",
+
+    "packages/sdk/src/related-panes-hook.ts",
+
+    "src-ui/src/workspace-panes/relatedPanesHost.ts",
+
+    "src-ui/src/workspace-panes/__tests__/relatedPanesHost.test.tsx",
+
+    "packages/sdk/src/__tests__/related-panes.test.tsx",
+
+    "src-ui/src/workspace-panes/TerminalSessionPane.tsx",
+
+    "src-ui/src/workspace-panes/__tests__/TerminalSessionPane.test.tsx",
+
+    "packages/sdk/src/__tests__/terminal-view/import-boundary.test.ts"
+  ],
+
+  "checks": []
+}

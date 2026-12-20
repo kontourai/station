@@ -10,12 +10,16 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   fileTreeOps: { add: vi.fn() },
 }));
 
 const { FileTreeService } = await import('../file-tree-service.js');
+const { FileMentionIndex } = await import('../file-mention-index.js');
+
+const makeTempDir = trackTempDirs();
 
 describe('FileTreeService', () => {
   let dir: string;
@@ -132,33 +136,102 @@ describe('FileTreeService', () => {
     ]);
   });
 
-  test('searchFiles reports when its physical scan bound truncates lookup', async () => {
-    expect((await svc.searchFiles(dir, '', 50, 2)).scanTruncated).toBe(true);
+  test('searchFiles does not offer dependency or build folders', async () => {
+    const results = await svc.searchFiles(dir, 'index');
+    expect(results.entries.map((e) => e.path)).toEqual(['index.ts']);
   });
 
-  test('searchFiles yields to the event loop while scanning the full physical bound', async () => {
-    for (let directory = 0; directory < 50; directory += 1) {
-      const crowded = join(dir, `scan-${String(directory).padStart(2, '0')}`);
-      mkdirSync(crowded);
-      for (let file = 0; file < 100; file += 1) {
+  test('searchFiles finds a file beyond the old 5,000-entry scan cap', async () => {
+    // 5,200 filler files before the target in name order: the previous walk
+    // stopped after scanning 5,000 entries and never reached `zz-late/`.
+    for (let directory = 0; directory < 52; directory += 1) {
+      const bulk = join(dir, `bulk-${String(directory).padStart(2, '0')}`);
+      mkdirSync(bulk);
+      for (let file = 0; file < 100; file += 1)
         writeFileSync(
-          join(crowded, `entry-${String(file).padStart(3, '0')}.ts`),
+          join(bulk, `filler-${String(file).padStart(3, '0')}.txt`),
           '',
         );
-      }
     }
-    let heartbeats = 0;
-    const timer = setInterval(() => {
-      heartbeats += 1;
-    }, 1);
-    try {
-      const result = await svc.searchFiles(dir, 'not-present', 50, 5_000);
-      expect(result.entries).toEqual([]);
-      expect(result.scanTruncated).toBe(true);
-      expect(heartbeats).toBeGreaterThan(0);
-    } finally {
-      clearInterval(timer);
-    }
+    mkdirSync(join(dir, 'zz-late'));
+    writeFileSync(join(dir, 'zz-late', 'target-beyond-cap.ts'), '');
+
+    const result = await svc.searchFiles(dir, 'target-beyond', 10);
+    expect(result.entries).toEqual([
+      expect.objectContaining({
+        name: 'target-beyond-cap.ts',
+        path: join('zz-late', 'target-beyond-cap.ts'),
+        type: 'file',
+      }),
+    ]);
+    expect(result.scanTruncated).toBe(false);
+  });
+
+  test('searchFiles ranks basename prefixes above folder-only matches', async () => {
+    mkdirSync(join(dir, 'app-config'));
+    writeFileSync(join(dir, 'app-config', 'settings.json'), '');
+    const result = await svc.searchFiles(dir, 'app', 10);
+    expect(result.entries.map((e) => e.path)).toEqual([
+      'app-config',
+      join('src', 'app.ts'),
+      join('app-config', 'settings.json'),
+    ]);
+  });
+
+  test('searchFiles reports truncation when the index hits its cap', async () => {
+    const capped = new FileTreeService({
+      mentionIndex: new FileMentionIndex({ maxEntriesPerWorkspace: 2 }),
+    });
+    expect((await capped.searchFiles(dir, '', 50)).scanTruncated).toBe(true);
+  });
+
+  test('searchFiles reports truncation when more paths match than it returns', async () => {
+    const result = await svc.searchFiles(dir, '', 1);
+    expect(result.entries).toHaveLength(1);
+    expect(result.scanTruncated).toBe(true);
+  });
+
+  test('searchFiles reuses its index across queries instead of walking per query', async () => {
+    const listGitFiles = vi.fn(async () => ['index.ts', 'src/app.ts']);
+    const indexed = new FileTreeService({
+      mentionIndex: new FileMentionIndex({ listGitFiles }),
+    });
+    for (const query of ['a', 'ap', 'app', 'src/app', 'index'])
+      await indexed.searchFiles(dir, query);
+    expect(listGitFiles).toHaveBeenCalledTimes(1);
+  });
+
+  test('searchFiles verifies index entries on disk and never follows a symlink out', async () => {
+    const outside = makeTempDir('filetree-outside-');
+    writeFileSync(join(outside, 'secret.txt'), 'secret');
+    symlinkSync(join(outside, 'secret.txt'), join(dir, 'secret-link.txt'));
+    symlinkSync(outside, join(dir, 'outside-dir'));
+    const indexed = new FileTreeService({
+      mentionIndex: new FileMentionIndex({
+        // A hostile or stale listing: escapes, symlinks and a deleted file.
+        listGitFiles: async () => [
+          '../outside-secret.txt',
+          'secret-link.txt',
+          'outside-dir/secret.txt',
+          'deleted.txt',
+          'index.ts',
+        ],
+      }),
+    });
+    expect(
+      (await indexed.searchFiles(dir, '')).entries.map((e) => e.path),
+    ).toEqual(['index.ts']);
+    expect((await indexed.searchFiles(dir, 'secret')).entries).toEqual([]);
+  });
+
+  test('searchFiles offers a file created through the service immediately', async () => {
+    await svc.searchFiles(dir, 'fresh');
+    svc.createEntry(dir, 'src/fresh-file.ts', 'file');
+    expect(
+      (await svc.searchFiles(dir, 'fresh')).entries.map((e) => e.path),
+    ).toEqual([join('src', 'fresh-file.ts')]);
+    svc.deleteEntry(dir, 'src/fresh-file.ts');
+    expect((await svc.searchFiles(dir, 'fresh')).entries).toEqual([]);
   });
 
   describe('mutations', () => {

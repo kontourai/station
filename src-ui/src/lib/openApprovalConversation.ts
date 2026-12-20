@@ -1,5 +1,5 @@
 import { navigationStore } from '../contexts/NavigationContext';
-import { notificationOpenTarget } from './notificationOpen';
+import { notificationOpenTarget } from './notificationStationOpen';
 
 /**
  * Opens an approval's session in the dock. A stored Chat-surface link

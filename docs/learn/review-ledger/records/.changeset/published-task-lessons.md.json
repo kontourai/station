@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/published-task-lessons.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for publishing a reviewed Task lesson to Project members with access to the source Task, with fetchPublishedLessons and usePublishedLessonsQuery.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Member access filtering and the operator brief behavior were not traced.",
+
+  "sources": [],
+
+  "checks": []
+}

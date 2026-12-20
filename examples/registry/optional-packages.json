@@ -1,0 +1,11 @@
+[
+  {
+    "id": "project-board",
+    "version": "1.0.0",
+    "sha256": "1882941e9e9fe56622036d18cf19d4f3ebff042bbdd980aa52fd18e4a17412f9",
+    "workflow": "release-board.yml",
+    "entrypoint": "board.js",
+    "permissions": ["navigation.dock"],
+    "capabilities": ["navigation"]
+  }
+]

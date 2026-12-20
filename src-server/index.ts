@@ -399,26 +399,6 @@ async function main() {
     },
   });
 
-  const runtime = new StationRuntime({
-    projectHomeDir,
-    // #4507: deferred Task worktree finalizations wait for this.
-    orphanEngineSweep,
-    port,
-    host: configuredHost,
-    logger,
-    buildProvenanceSnapshot,
-    managedPolicy,
-    listenerAdmission,
-    ...(connector
-      ? {
-          relayInvitationOwner: connector.invitationOwner,
-          virtualApplication: connector.virtualApplication,
-          selfHostedBrokerConnector: connector.selfHostedBrokerConnector,
-        }
-      : {}),
-  });
-  runtimeForDrain = runtime;
-
   let stdoutBrokenPipe = false;
   // Install before runtime initialization: boot logs are still stdout writes,
   // and Desktop can disappear while initialization is in flight.
@@ -429,6 +409,29 @@ async function main() {
     void gracefulShutdown?.('stdout_epipe', 1);
   });
   try {
+    // #4820: constructing the runtime opens the event store (and runs its
+    // read-marker migration), which can fail, for example on a SQLite lock
+    // another writer holds past the busy timeout. Inside this boundary, that
+    // failure gets the same startup-failure report as any other.
+    const runtime = new StationRuntime({
+      projectHomeDir,
+      // #4507: deferred Task worktree finalizations wait for this.
+      orphanEngineSweep,
+      port,
+      host: configuredHost,
+      logger,
+      buildProvenanceSnapshot,
+      managedPolicy,
+      listenerAdmission,
+      ...(connector
+        ? {
+            relayInvitationOwner: connector.invitationOwner,
+            virtualApplication: connector.virtualApplication,
+            selfHostedBrokerConnector: connector.selfHostedBrokerConnector,
+          }
+        : {}),
+    });
+    runtimeForDrain = runtime;
     await runtime.initialize();
     let shuttingDown = false;
     let activeLocal: ActiveLocalPublication | undefined;
@@ -538,9 +541,19 @@ async function main() {
         port,
         host,
         process.env.STATION_STDOUT_HANDSHAKE === '1',
+        runtime.pinnedLocalHostEndpoint(),
       )
     ) {
       stdoutBrokenPipe = true;
+    }
+    if (
+      !supervisorLink &&
+      !stdoutBrokenPipe &&
+      process.env.STATION_DESKTOP_UPDATE_BOOT
+    ) {
+      runtime.connectDesktopRestart(
+        () => void gracefulShutdown?.('supervisor_drain'),
+      );
     }
     // Cover both an earlier async EPIPE and a synchronous handshake refusal.
     if (stdoutBrokenPipe) void gracefulShutdown('stdout_epipe', 1);

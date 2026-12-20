@@ -17,6 +17,7 @@ import type {
   CredentialMintKind,
 } from '../../security/runtime-request-security.js';
 import type { StoredPersonalToken } from '../access/personal-token-store.js';
+import type { HostEnrollmentBinding } from './host-enrolled-devices.js';
 
 export function holdsSharedTaskScopes(scope: string): boolean {
   return (
@@ -45,6 +46,12 @@ export interface StoredDevice extends PairedDevice {
   relayEnrollmentId?: string;
   /** PRIVATE admission fence cleared only after the signed activation ACK. */
   pendingEnrollmentId?: string;
+  /**
+   * PRIVATE, and never written to the registry: present on a device issued
+   * by host enrollment (#6019), read from `host-enrolled-devices.json`. Such
+   * a device authenticates only on the pinned listener, under this pin.
+   */
+  hostEnrollment?: HostEnrollmentBinding;
 }
 
 export interface StoredCredentialAlias {
@@ -111,6 +118,7 @@ export function publicDevice(device: StoredDevice): PairedDevice {
     sharedTaskGrantId: _sharedTaskGrantId,
     relayEnrollmentId: _relayEnrollmentId,
     pendingEnrollmentId: _pendingEnrollmentId,
+    hostEnrollment: _hostEnrollment,
     ...safe
   } = device;
   return {

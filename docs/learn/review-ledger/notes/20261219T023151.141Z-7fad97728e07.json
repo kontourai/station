@@ -1,0 +1,7 @@
+{
+  "revision": "b8ae3b96259efaf5920417b927158a7760fc49ef",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"HomeViewPaneSelection.test.tsx only stubs WorkListsUpdatingProbe, a data-reading leaf with no part in renderer selection; the assertions this guide relies on (built-in Home mounts as the admitted primary, against its canonical placed instance) are unchanged. Source inspection plus a passing focused run.","inputs":["docs/guides/plugins.md","src-ui/src/__tests__/HomeViewPaneSelection.test.tsx"]}
+  ]
+}

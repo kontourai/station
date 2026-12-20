@@ -1,0 +1,15 @@
+{
+  "revision": "a309803210a04c7aed090329cfb5904937c46947",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Only the moved http-receive integration test's path changed (frameworks/__tests__ to bootstrap/__tests__, #6654); its classification and comment are unchanged. The citing pages' claims about how child-process tests are classified still hold.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Only the moved http-receive integration test's path changed (frameworks/__tests__ to bootstrap/__tests__, #6654); its classification and comment are unchanged. The citing pages' claims about how child-process tests are classified still hold.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"Only the moved http-receive integration test's path changed (frameworks/__tests__ to bootstrap/__tests__, #6654); its classification and comment are unchanged. The citing pages' claims about how child-process tests are classified still hold.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/guides/deployment.md","note":"The dev proxy expectation drops /tools and /observability with ui-proxy-prefixes.ts (#6654); the /mcp and OAuth exclusions the citing pages describe are unchanged.","inputs":["src-ui/src/__tests__/vite-dev-proxy.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The dev proxy expectation drops /tools and /observability with ui-proxy-prefixes.ts (#6654); the /mcp and OAuth exclusions the citing pages describe are unchanged.","inputs":["src-ui/src/__tests__/vite-dev-proxy.test.ts"]}
+  ]
+}

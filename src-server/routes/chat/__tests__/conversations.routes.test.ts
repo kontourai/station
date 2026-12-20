@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { AUTOMATION_CHAT_HELD_MESSAGE } from '@kontourai/station-contracts/automation';
 import { CONVERSATION_FORK_REFUSAL_CODES } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
@@ -14,6 +15,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createForkContextWriter } from '../../../__test-utils__/fork-context-writer.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
 import { resolvePrincipal } from '../../../services/identity/principal-resolver.js';
 import {
   FileConversationAcknowledgementStore,
@@ -21,6 +23,7 @@ import {
 } from '../../../services/orchestration/conversation-acknowledgement-store.js';
 import { ConversationForkContextError } from '../../../services/orchestration/conversation-fork-context.js';
 import { ConversationWorkStateStore } from '../../../services/orchestration/conversation-work-state-store.js';
+import { dedicatedConversationOwnersFrom } from '../../../services/scheduling/scheduled-conversation-runs.js';
 import { resolveRuntimeAgent } from '../../agents/runtime-agent-resolver.js';
 
 vi.mock('../../../telemetry/metrics.js', async (importOriginal) => ({
@@ -3434,6 +3437,104 @@ describe('Global Conversation Routes', () => {
     },
   );
 
+  describe('the automation a conversation belongs to', () => {
+    const items = ['owned', 'targeted', 'plain'].map((id) => ({
+      id,
+      source: 'runtime',
+      agentSlug: 'claude',
+      title: id,
+      createdAt: '2026-12-01T00:00:00Z',
+      updatedAt: '2026-12-01T00:01:00Z',
+      messageCount: 2,
+      mutable: false,
+      answerability: { answerable: true },
+    }));
+    const jobs = [
+      {
+        name: 'stale-pull-requests',
+        displayName: 'Stale pull requests',
+        target: { kind: 'dedicated', agent: 'claude', conversationId: 'owned' },
+      },
+      {
+        // Runs into a person's own chat: it does not own it.
+        name: 'morning-digest',
+        target: { kind: 'conversation', conversationId: 'targeted' },
+      },
+      {
+        // Not started yet, so it owns no conversation.
+        name: 'weekly-review',
+        target: { kind: 'dedicated', agent: 'claude' },
+      },
+    ] as never[];
+    const inventoryWith = (
+      owners: Parameters<typeof createGlobalConversationRoutes>[15],
+    ) =>
+      createGlobalConversationRoutes(
+        new Map(),
+        { getConversation: () => null },
+        mockLogger,
+        undefined,
+        {
+          readSessionConversation: vi.fn(),
+          searchSessionMessages: vi.fn(),
+          listConversationHistoryPage: vi
+            .fn()
+            .mockResolvedValue({ items, hasMore: false }),
+        },
+        () => 'bound-user',
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        owners,
+      );
+
+    test('only the dedicated chat carries its automation, read once per page', async () => {
+      const owners = vi.fn(
+        async (_c: unknown, page: readonly { id: string }[]) =>
+          dedicatedConversationOwnersFrom(
+            jobs,
+            page.map((item) => item.id),
+          ),
+      );
+      const body = await json(await inventoryWith(owners).request('/'));
+
+      expect(owners).toHaveBeenCalledOnce();
+      const byId = new Map(
+        (body.data.items as Array<{ id: string }>).map((item) => [
+          item.id,
+          item,
+        ]),
+      );
+      expect(byId.get('owned')).toMatchObject({
+        automation: {
+          name: 'stale-pull-requests',
+          label: 'Stale pull requests',
+        },
+      });
+      expect(byId.get('targeted')).not.toHaveProperty('automation');
+      expect(byId.get('plain')).not.toHaveProperty('automation');
+    });
+
+    test('an unreadable scheduler leaves the field off and still lists every chat', async () => {
+      const body = await json(
+        await inventoryWith(async () => {
+          throw new Error('scheduler unavailable');
+        }).request('/'),
+      );
+
+      expect(body.success).toBe(true);
+      expect(body.data.items).toHaveLength(3);
+      for (const item of body.data.items)
+        expect(item).not.toHaveProperty('automation');
+    });
+  });
+
   test('projects workspace observations in one batch per inventory page', async () => {
     const observed = vi.fn(
       () => new Map([['thread-1', { branch: 'feature' }]]),
@@ -5160,5 +5261,148 @@ describe('pre-fix failed-turn marker is never served verbatim', () => {
     expect(served).toContain(
       '[SYSTEM_EVENT] [CHAT_ERROR] The response stream failed.',
     );
+  });
+});
+
+/**
+ * #5869: a chat an automation rule started is never forked: not as a fork,
+ * a side chat or an edit and resend, by a person or by an Agent's fork tool.
+ * The rule's approval and budget apply to that one conversation. The decision
+ * reads the chat's Task, never a preview.
+ */
+describe('a chat an automation rule started (#5869)', () => {
+  const chats = {
+    held: { createdBy: 'automation-rule' },
+    'workflow-run': { createdBy: 'automation-rule' },
+    'person-task': { createdBy: 'user' },
+  } as const;
+  function forkApp(conversationId: string) {
+    const source = createMockAdapter();
+    source.getMessages.mockResolvedValue(completedForkTranscript());
+    source.getConversation.mockResolvedValue({
+      id: conversationId,
+      title: 'Automation',
+      metadata: { projectSlug: 'private-project' },
+    });
+    const target = createMockAdapter();
+    const eventStore = {
+      appendConversationFork: vi.fn(),
+      readConversationForkProvenance: vi.fn(() => ({ forkedTo: [] })),
+    };
+    const chat = chats[conversationId as keyof typeof chats];
+    const hold = createAutomationChatHold({
+      conversationForSession: () => undefined,
+      conversationSessions: () => [],
+      ruleStartFor: (sessionId) =>
+        sessionId === conversationId && chat?.createdBy === 'automation-rule'
+          ? { taskId: `task-${sessionId}` }
+          : undefined,
+    });
+    const createTargetConversation = vi.fn(ensureChatConversation);
+    const app = createForkConversationRoutes(
+      new Map([
+        ['default', source],
+        ['codex', target],
+      ]) as any,
+      mockLogger,
+      undefined,
+      undefined,
+      { loadAgent: vi.fn().mockResolvedValue({ slug: 'codex' }) } as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => 'fork-user',
+      undefined,
+      undefined,
+      eventStore,
+      () => true,
+      createTargetConversation,
+      { getProject: () => ({ agents: [agentId('codex')] }) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => true,
+      { select: ({ enabled }: { enabled: () => boolean }) => enabled() } as any,
+      undefined,
+      // No checkpoint preview; the held chat reader is last.
+      undefined,
+      hold,
+    );
+    return { app, eventStore, createTargetConversation, source };
+  }
+  const fork = (
+    app: ReturnType<typeof createConversationRoutes>,
+    id: string,
+    body = {},
+  ) =>
+    app.request(`/station/conversations/${id}/fork`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetAgent: 'codex', ...body }),
+    });
+
+  test.each([
+    ['a fork', {}],
+    ['a side chat', { relation: 'side-chat' }],
+    [
+      'an edit and resend, a fork before the message',
+      { branchPointTurnId: 't1' },
+    ],
+  ])(
+    '%s of a held chat is refused once the caller has read it, and nothing is copied',
+    async (_name, body) => {
+      const { app, eventStore, createTargetConversation, source } =
+        forkApp('held');
+      const response = await fork(app, 'held', body);
+      expect(response.status).toBe(403);
+      expect(await json(response)).toEqual({
+        success: false,
+        code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
+        error: AUTOMATION_CHAT_HELD_MESSAGE,
+      });
+      // The source was read as this caller first, so the refusal tells a
+      // caller who may read it nothing new.
+      expect(source.getMessages).toHaveBeenCalled();
+      expect(createTargetConversation).not.toHaveBeenCalled();
+      expect(eventStore.appendConversationFork).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a caller who cannot read a held chat is told it is not found, not that it is held', async () => {
+    const { app, createTargetConversation, source } = forkApp('held');
+    source.getMessages.mockResolvedValue([]);
+    source.getConversation.mockResolvedValue(null);
+    const response = await fork(app, 'held');
+    expect(response.status).toBe(404);
+    expect(await json(response)).toMatchObject({
+      code: CONVERSATION_FORK_REFUSAL_CODES.sourceNotFound,
+    });
+    expect(createTargetConversation).not.toHaveBeenCalled();
+  });
+
+  test("a workflow-run rule's chat, which no outside author can start, is held too", async () => {
+    const { app, eventStore } = forkApp('workflow-run');
+    const response = await fork(app, 'workflow-run');
+    expect(response.status).toBe(403);
+    expect(await json(response)).toMatchObject({
+      code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
+    });
+    expect(eventStore.appendConversationFork).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['a chat of a Task a person started', 'person-task'],
+    ['an ordinary chat', 'ordinary'],
+  ])('%s still forks', async (_name, id) => {
+    const { app, eventStore } = forkApp(id);
+    const response = await fork(app, id);
+    expect(response.status).toBe(200);
+    expect(eventStore.appendConversationFork).toHaveBeenCalledOnce();
   });
 });

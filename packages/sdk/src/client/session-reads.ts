@@ -58,6 +58,12 @@ export interface SessionSettledTurn {
   outcome: 'completed' | 'aborted' | 'error' | 'exited';
 }
 
+/** The unanswered requests a running Session cannot move past. */
+export interface SessionWaitingOnPerson {
+  count: number;
+  requests: Array<{ requestId: string; type?: string; title?: string }>;
+}
+
 /** One bounded wait's answer: it only observes, and never stops the Session. */
 export interface SessionWaitAnswer {
   sessionId: string;
@@ -74,6 +80,12 @@ export interface SessionWaitAnswer {
    * ended after the cursor. It acknowledges no work: it is not a settlement.
    */
   interruptedTurn?: { turnId: string; sequence: number };
+  /**
+   * #6292: the running Session is blocked on a person: its unresolved
+   * approval or input requests (the count, and the newest three, titles
+   * bounded). Present only while `state` is `running`.
+   */
+  waitingOnPerson?: SessionWaitingOnPerson;
   /** Pass back as `afterEventCursor` to wait for what comes next. */
   eventCursor: number;
   /** A newer Session now serves the conversation; the named one sees none of its turns. */

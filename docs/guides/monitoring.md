@@ -935,7 +935,18 @@ daily, model, provider and project views for this Station. The separate
 **Usage by agent** preview adds the Agent grouping. Use **New view** to save
 your period, measure, grouping, engine split, project filter and chart or
 table choice as a tab on this device. Each person has separate tabs for each
-Station, and re-pairing preserves them.
+Station, and re-pairing preserves them. While **Usage by agent** is off, saved
+Agent tabs stay stored but hidden, and an open Agent tab returns to **By day**.
+
+With **Station Fleet** enabled, open **Delegated runs** in Profile, the
+Account preview’s Usage page or Monitoring → Usage. Choose **Group by** to
+compare Stations, outcomes or start dates (UTC). **Runs on** filters to one
+destination. Each task you can read on the connected Station counts once per
+destination. For paired tasks, the sender shows the original task outcome.
+Later replies stay in the conversation. **This Station** includes local
+delegations and tasks received here. The view uses retained dispatch records,
+so it can show a task while its destination is offline. Remote token and cost
+reports stay separate from these counts.
 
 Monitoring → Usage summarizes tokens, costs and the busiest project for the
 selected period and project filter. Choose **Engine** under **Split by** to
@@ -1221,7 +1232,7 @@ and the per-engine rules live in
 | Child | Tokens | Cost | Evidence |
 | --- | --- | --- | --- |
 | Station-delegated task (this Station) | Added | Added | A delegate is its own session with its own receipts |
-| Station-delegated task (paired Station) | Not counted | Not counted | Its usage is recorded on the other Station |
+| Station-delegated task (paired Station, named when recorded) | Not counted | Not counted | Its usage is recorded on the other Station |
 | Claude Code subagent | Not counted | Already in the parent's | The SDK documents `result.usage` as main-loop only and `total_cost_usd` as covering Task subagents. A measured run matched both. A subagent's own `total_tokens` equals its last request's size, not its consumption, in recorded transcripts, so it is shown as "last request", never as tokens used |
 | Codex subagent | Added | Not counted | Each child is its own thread; in the recorded collab captures the parent's cumulative total is the sum of its own calls only |
 | Muse workflow subagent | Added | Not counted | In the recorded `muse serve` captures the session's cumulative figures exclude the child's usage |

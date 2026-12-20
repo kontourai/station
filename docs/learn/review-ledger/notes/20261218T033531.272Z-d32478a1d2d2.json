@@ -1,0 +1,7 @@
+{
+  "revision": "26827c036e02352a8324dbcba46d3996be6e4785",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Cold chat hydration test only awaits the lazy header; distribution design unaffected","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

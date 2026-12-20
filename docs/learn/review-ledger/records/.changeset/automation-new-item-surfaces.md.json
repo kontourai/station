@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/automation-new-item-surfaces.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for new poll stream reasons, the automation chat hold and its refusals, outside-author helpers, the automation-hold read and the reset-stream operator operation.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. The long list of held-chat refusals was confirmed by locating the constants and their route callers, not by checking every listed route one by one.",
+
+  "sources": [],
+
+  "checks": []
+}

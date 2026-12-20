@@ -1,0 +1,7 @@
+{
+  "revision": "96d19a3e78a1f80609d6ab9d43d4575df399565d",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Reviewed the host check and explicit browser save in Settings. A new DNS record initially appeared unreachable on the host. After DNS resolved, Chrome confirmed the ID through a real Cloudflare tunnel and retained the route on reload. The retry hint changes only the message. The test published only a disposable public handshake and did not cover remote sign-in.","inputs":["src-ui/src/views/settings/RemoteAccessGuide.tsx"]}
+  ]
+}

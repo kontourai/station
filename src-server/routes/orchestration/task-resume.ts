@@ -15,6 +15,8 @@
  * - `authorizeTask` is the current Task read and execution authority,
  *   evaluated by the service under its store lock immediately before the
  *   write or any replay disclosure.
+ * - The preview is read again there too, so turning it off while a write
+ *   waits for the lock refuses that write and any replay.
  *
  * Retained GitHub follow-ups are returned as quoted data with their recorded
  * author class; nothing from GitHub fills the reason or any instruction, and
@@ -220,6 +222,7 @@ export function createTaskResumeRoutes(deps: TaskResumeRouteDeps) {
         request,
         principalId,
         ...(clientOrigin ? { clientOrigin } : {}),
+        available: () => deps.enabled(),
         authorize: (task) => deps.authorizeTask(c.req.raw, principalId, task),
         isTaskSessionTurnActive: (ids) => deps.isTaskSessionTurnActive(ids),
         leadOwnerOf: (sessionId) => deps.leadOwnerOf(sessionId),

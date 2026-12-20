@@ -39,10 +39,14 @@ import {
   sessionProjectLabel,
   sidecarWriteProvenance,
 } from '../../utils/sessionDisplay';
+import { toolNameWords } from '../../utils/tool-name-phrases';
 import { Button } from '../Button';
 import { DelegationLauncher } from '../chat-dock/DelegationLauncher';
 import { ConversationBody } from '../conversation/ConversationBody';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
+import {
+  useAutomationChatHold,
+  useOptionalConversationConnection,
+} from '../conversation/ConversationConnectionContext';
 import { WorkflowStatusLineList } from '../flow/WorkflowStatusLine';
 import { LazyBoundary } from '../LazyBoundary';
 import { SkeletonBlock } from '../state';
@@ -84,6 +88,7 @@ export function MutableSessionDetail({
   session,
   onTaskChanged,
   onOwnedWorkRemoved,
+  chatFontSize,
   events,
   visualViewport,
   evidenceReveal,
@@ -94,6 +99,7 @@ export function MutableSessionDetail({
   conversationWritable,
 }: {
   apiBase: string;
+  chatFontSize?: number;
   draftScope?: string;
   onOpenConversation?: () => void;
   session: OrchestrationSessionSummary;
@@ -322,11 +328,28 @@ export function MutableSessionDetail({
     Number.isFinite(createdAtMs) ? relativeTime(createdAtMs, Date.now()) : null,
   ];
 
+  // #5869: a held chat's content stays in it, so its record lists New Task
+  // disabled, with the reason.
+  const automationChatHeld = useAutomationChatHold(
+    session.threadId,
+    connection,
+  );
   const parentTaskId = session.delegation?.taskId ?? threadId;
   const delegationProjectSlug =
     session.delegation?.projectSlug ?? session.projectSlug;
   const menuActions = [
-    ...(chatOpenTarget
+    ...(chatOpenTarget && automationChatHeld
+      ? [
+          {
+            key: 'turn-into-task',
+            label: 'New Task from this',
+            disabled: true,
+            disabledReason: automationChatHeld,
+            onSelect: () => {},
+          },
+        ]
+      : []),
+    ...(chatOpenTarget && !automationChatHeld
       ? [
           {
             key: 'turn-into-task',
@@ -369,7 +392,9 @@ export function MutableSessionDetail({
       isStopped={isStopped}
       connected={livePhase === 'caught-up'}
       connectionLabel={connectionLabel}
-      currentActivity={currentTool ? `Using ${currentTool}` : undefined}
+      currentActivity={
+        currentTool ? currentToolActivity(currentTool) : undefined
+      }
       onOpenInChat={openInChat}
       menuActions={menuActions}
     />
@@ -389,6 +414,7 @@ export function MutableSessionDetail({
         readOnly={isPeerRecord || conversationWritable === false}
         answeringDeniedReason={sessionUnanswerableNotice ?? undefined}
         reader={{
+          fontSize: chatFontSize,
           agentLabel,
           agents,
           isStreaming,
@@ -420,6 +446,9 @@ export function MutableSessionDetail({
             {headerScrollsWithCleanup && detailHeader}
             <SessionDetailErrors
               failureText={failureText}
+              failureCode={
+                failureText ? session.terminalAttribution?.code : undefined
+              }
               failureNote={failureNote}
               onDismissFailure={acknowledgeFailure}
               dismissFailurePending={acknowledgeFailurePending}
@@ -450,6 +479,11 @@ export function MutableSessionDetail({
             >
               <summary>Details</summary>
               <div className="sessions-detail__disclosure-body">
+                {isPeerRecord && (
+                  <p className="sessions-detail__meta-line">
+                    {meta.filter(Boolean).join(' · ')}
+                  </p>
+                )}
                 <p className="sessions-detail__session-id">
                   <span>Session ID</span>
                   <code>{threadId}</code>
@@ -576,22 +610,24 @@ export function MutableSessionDetail({
                   )}
                 </dl>
 
-                <LazyBoundary
-                  load={loadConversationPullRequestLinks}
-                  // The durable conversation, not this Session's own thread: a
-                  // successor Session (after a context reset or a handoff) is not
-                  // a conversation id, and the links belong to the conversation.
-                  componentProps={{
-                    conversationId: session.conversationId ?? threadId,
-                    linkFormCollapsed: true,
-                  }}
-                  pending={
-                    <SkeletonBlock
-                      label="Reading linked pull requests"
-                      count={1}
-                    />
-                  }
-                />
+                {!isPeerRecord && (
+                  <LazyBoundary
+                    load={loadConversationPullRequestLinks}
+                    // The durable conversation, not this Session's own thread: a
+                    // successor Session (after a context reset or a handoff) is not
+                    // a conversation id, and the links belong to the conversation.
+                    componentProps={{
+                      conversationId: session.conversationId ?? threadId,
+                      linkFormCollapsed: true,
+                    }}
+                    pending={
+                      <SkeletonBlock
+                        label="Reading linked pull requests"
+                        count={1}
+                      />
+                    }
+                  />
+                )}
 
                 <SessionDetailDiagnostics
                   eventCount={events.length}
@@ -626,4 +662,10 @@ export function MutableSessionDetail({
       )}
     </section>
   );
+}
+
+/** The running tool in words: its own phrase, else "Using <name>". */
+function currentToolActivity(name: string): string {
+  const words = toolNameWords(name, 'running');
+  return words.phrase ? words.text : `Using ${words.text}`;
 }

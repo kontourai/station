@@ -47,11 +47,15 @@ vi.mock('../contexts/ToastContext', () => ({ toastStore: { show } }));
 vi.mock('../lib/notification-sounds', () => ({
   playDeliveredNotificationSound: playSound,
 }));
-// The lazily loaded envelope toast chunk fails to load (offline, or a deploy
-// replaced it).
-vi.mock('../lib/notification-envelope-toast', () => {
-  throw new Error('chunk failed to load');
-});
+// Fail each delivery, including calls after the module has loaded.
+const failRender = vi.hoisted(() =>
+  vi.fn<() => void | Promise<void>>(() => {
+    throw new Error('Envelope renderer unavailable');
+  }),
+);
+vi.mock('../lib/notification-envelope-toast', () => ({
+  showEnvelopeNotificationToast: failRender,
+}));
 
 import {
   handleNotificationDeliveredToast,
@@ -60,7 +64,7 @@ import {
 } from '../hooks/useServerEvents';
 
 describe('enveloped delivery toast fallback (#2587 review L6)', () => {
-  test('a failed envelope chunk preserves a malformed fallback and honors valid silence', async () => {
+  test('a failed envelope render preserves a malformed fallback and honors valid silence', async () => {
     handleNotificationDeliveredToast({
       id: 'silent-1',
       category: 'agent-done',
@@ -83,19 +87,44 @@ describe('enveloped delivery toast fallback (#2587 review L6)', () => {
       metadata: { envelope: { v: 1, interrupt: 'silent' } },
     });
     await vi.waitFor(() => expect(show).toHaveBeenCalledTimes(1));
-    expect(playSound).toHaveBeenCalledTimes(1);
+    expect(failRender).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(playSound).toHaveBeenCalledTimes(1));
     expect(show).toHaveBeenCalledWith(
       'Tests pass — All green.',
       undefined,
       NOTIFICATION_TOAST_DISPLAY_MS,
       undefined,
       { envelope: { v: 1, interrupt: 'silent' } },
+      undefined,
     );
   });
 });
 
-test('a failed deferred envelope chunk cannot show an A delivery after the SSE authority switches to B', async () => {
+test('a renderer failure after a Station switch cannot show the old fallback', async () => {
   show.mockClear();
+  failRender.mockClear();
+  let fail!: (error: Error) => void;
+  failRender.mockReturnValueOnce(
+    new Promise<void>((_, reject) => {
+      fail = reject;
+    }),
+  );
+  let current = true;
+  handleNotificationDeliveredToast(
+    { title: 'Private result', metadata: { envelope: { v: 1 } } },
+    () => current,
+  );
+  await vi.waitFor(() => expect(failRender).toHaveBeenCalledTimes(1));
+  current = false;
+  fail(new Error('Renderer failed'));
+  await vi.dynamicImportSettled();
+  expect(show).not.toHaveBeenCalled();
+});
+
+test('a Station switch before envelope validation suppresses A and preserves B’s fallback', async () => {
+  show.mockClear();
+  playSound.mockClear();
+  failRender.mockClear();
   host.current = true;
   streams.length = 0;
   const client = new QueryClient();
@@ -108,7 +137,11 @@ test('a failed deferred envelope chunk cannot show an A delivery after the SSE a
       .filter((stream) => stream.url === 'https://station.test/events')
       [index]!.onMessage({
         event: 'notification:delivered',
-        data: JSON.stringify({ title, metadata: { envelope: { v: 1 } } }),
+        data: JSON.stringify({
+          title,
+          category: 'job-failure',
+          metadata: { envelope: { v: 1 } },
+        }),
       });
   try {
     act(() => {
@@ -116,6 +149,11 @@ test('a failed deferred envelope chunk cannot show an A delivery after the SSE a
       host.current = false;
     });
     hook.rerender();
+    // Let A finish under B's authority before sending B's own delivery.
+    await vi.dynamicImportSettled();
+    expect(failRender).not.toHaveBeenCalled();
+    expect(show).not.toHaveBeenCalled();
+    expect(playSound).not.toHaveBeenCalled();
     await act(async () => deliver(1, 'Current B result'));
     await vi.waitFor(() =>
       expect(show).toHaveBeenCalledWith(
@@ -124,8 +162,11 @@ test('a failed deferred envelope chunk cannot show an A delivery after the SSE a
         NOTIFICATION_TOAST_DISPLAY_MS,
         undefined,
         { envelope: { v: 1 } },
+        'error',
       ),
     );
+    expect(failRender).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(playSound).toHaveBeenCalledTimes(1));
     expect(show.mock.calls.map(([message]) => message)).toEqual([
       'Current B result',
     ]);

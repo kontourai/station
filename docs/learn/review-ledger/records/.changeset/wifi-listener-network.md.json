@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/wifi-listener-network.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the Wi-Fi listener behind the lan-listener Feature Preview, with AppConfig.lanListenerEnabled, LanListenerStatus and the confirm-network route and SDK calls.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Listening on a real network and the operator-in-person restriction were not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

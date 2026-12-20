@@ -441,7 +441,15 @@ describe('the grant channel (station#3677 PR 2): distinct-origin consent only', 
     // as unbounded — never the reverse. The archive#3720 review caught the first
     // cut presenting the fields as "readable by the pane".
     expect(html).toContain('what the built-in Home shows today');
-    expect(html).toContain('this list is not a limit on it');
+    // #5752: the reach is stated in the person's own terms, not as
+    // "unrestricted access": the pane runs with their access and can read
+    // their projects, sessions and conversation history, beyond the list.
+    expect(html).toContain(
+      'This Home pane runs inside Station with your access. It can read anything you can, including your projects, sessions and conversation history, not only the items listed here.',
+    );
+    expect(html).toMatch(
+      /<div class="warning">[^<]*your projects, sessions and conversation history[^<]*<\/div>/,
+    );
     expect(html).not.toMatch(/readable by the home pane/i);
     // One concrete projection line rides through to the page.
     expect(html).toContain('Work item identifiers');

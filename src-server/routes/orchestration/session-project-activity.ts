@@ -47,6 +47,7 @@ import { type Context, Hono } from 'hono';
 import { getTenantRequestContext } from '../../runtime/bootstrap/runtime-tenant-context.js';
 import type { StationControlDispatchScope } from '../../runtime/mcp/station-control-dispatch-scope.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import {
   type EventStore,
   TurnDigestLineageTooLongError,
@@ -81,6 +82,7 @@ import {
   stationControlSessionScope,
 } from '../../tools/station-control-policy.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
+import { automationChatHeldReadRefusal } from '../automation-chat-held-refusal.js';
 import {
   ACTIVE_WORK_DEFAULT_MINUTES,
   ACTIVE_WORK_MAX_MINUTES,
@@ -124,6 +126,11 @@ export interface SessionProjectActivityDeps {
   hostedTenantRegistry?: HostedTenantRegistry;
   /** #3413 part B: absent, rows carry no claims. */
   workClaims?: Pick<WorkClaimStore, 'listUnexpired'>;
+  /**
+   * #5869: a held chat an automation rule started is not digested for
+   * another chat's Agent. Absent (a narrow composition), no chat is held.
+   */
+  automationChatHold?: Pick<AutomationChatHoldReader, 'heldFrom'>;
 }
 
 function callerOf(c: Context): StationControlCaller | Response {
@@ -184,6 +191,12 @@ interface ActivityViewer extends ActivityListViewer {
   ownsConversation(conversationId: string, lineage: readonly string[]): boolean;
   /** Whether a conversation that is not the viewer's own may be digested. */
   digestsConversation(conversationId: string): boolean;
+  /**
+   * #5869: whether a conversation that is not the viewer's own, and that it
+   * may otherwise digest, is a held chat kept from it. Only an agent viewer
+   * has one: a person reads their own chats.
+   */
+  heldFromViewer?(conversationId: string): boolean;
 }
 
 /** The person-facing leaves' extra facts: which Projects a person may view. */
@@ -408,6 +421,12 @@ function createSessionActivityCore(deps: SessionProjectActivityDeps) {
       { purpose: 'session-digest', threadIds: [subjectId] },
     );
     if (!summary || isRemoteActivitySession(summary)) return undefined;
+    // Said only now, after the read, so it tells a viewer nothing more.
+    if (
+      !viewer.ownsConversation(conversationId, lineage) &&
+      viewer.heldFromViewer?.(conversationId)
+    )
+      return 'held' as const;
     return { conversationId, lineage, subjectId, summary, authority };
   };
 
@@ -432,6 +451,7 @@ function createSessionActivityCore(deps: SessionProjectActivityDeps) {
       );
     const subject = await digestSubject(c, viewer, requestedId);
     if (!subject) return sessionNotFound(c);
+    if (subject === 'held') return automationChatHeldReadRefusal(c);
     const { conversationId, lineage, subjectId, summary, authority } = subject;
 
     const cursorValue = c.req.query('cursor');
@@ -613,6 +633,8 @@ export function createSessionProjectActivityRoutes(
           target !== undefined && !stationControlScopeRefusal(caller, target)
         );
       },
+      heldFromViewer: (conversationId) =>
+        deps.automationChatHold?.heldFrom(conversationId, caller) === true,
     };
   };
 

@@ -201,19 +201,22 @@ export async function requestCurrentStationAccess(input: {
   return receipt;
 }
 
-export function exchangeDevicePairing(input: {
-  endpoint: string;
-  offerId: string;
-  proof: string;
-  requestId: string;
-  /** Explicit injection is useful to non-browser clients and focused tests. */
-  clientInstanceId?: string;
-  browserSession?: boolean;
-  /** Cancels only this exchange attempt; browser callers retain the 20s cap. */
-  signal?: AbortSignal;
-  /** Explicit injection is useful to native transport tests. */
-  operationId?: string;
-}): Promise<{
+export function exchangeDevicePairing(
+  input: {
+    endpoint: string;
+    offerId: string;
+    proof: string;
+    requestId: string;
+    /** Explicit injection is useful to non-browser clients and focused tests. */
+    clientInstanceId?: string;
+    browserSession?: boolean;
+    /** Cancels only this exchange attempt; browser callers retain the 20s cap. */
+    signal?: AbortSignal;
+    /** Explicit injection is useful to native transport tests. */
+    operationId?: string;
+  },
+  onCookieRefused?: () => void,
+): Promise<{
   environmentId: string;
   clientInstanceId: string;
   device: PairedDevice;
@@ -261,8 +264,10 @@ export function exchangeDevicePairing(input: {
           input.browserSession &&
           refused?.status === 403 &&
           refused.code === 'origin_forbidden'
-        )
+        ) {
+          onCookieRefused?.();
           return send(false);
+        }
         throw error;
       });
   return exchange.then((result) => ({

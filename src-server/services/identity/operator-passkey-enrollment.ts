@@ -12,8 +12,10 @@
  *     with the browser, not copying it from the host.
  *  3. Only a confirmed request may start the WebAuthn registration
  *     ceremony; the challenge is single-use and short-lived.
- *  4. The verified credential's PUBLIC key is stored. The request is
- *     consumed: one confirmation enrolls one passkey.
+ *  4. The verified credential's PUBLIC key is stored. One confirmation
+ *     admits up to two passkeys within its ceremony window (D5, #4100), so a
+ *     backup passkey needs no second host confirmation; the request is
+ *     consumed after the second.
  *
  * State is process-local on purpose. A pending request lives minutes, and a
  * restart that drops one only makes the browser ask again; nothing here is
@@ -51,8 +53,10 @@ export const ENROLLMENT_CHALLENGE_TTL_MS = 2 * 60_000;
 const ENROLLMENT_CODE_DIGITS = 6;
 /** Live requests at once. A larger pool would make a blind code guess likelier. */
 export const ENROLLMENT_MAX_LIVE_REQUESTS = 5;
-/** Option mints and failed verifications one confirmation may spend. */
+/** Option mints and failed verifications one enrollment may spend. */
 const ENROLLMENT_MAX_CEREMONY_ATTEMPTS = 3;
+/** Passkeys one host confirmation may enroll within its ceremony window (D5). */
+const ENROLLMENT_MAX_PASSKEYS_PER_CONFIRMATION = 2;
 /** Wrong or malformed host-side codes tolerated per window before a lockout. */
 export const ENROLLMENT_CODE_FAILURE_LIMIT = 5;
 export const ENROLLMENT_CODE_FAILURE_WINDOW_MS = 5 * 60_000;
@@ -159,6 +163,8 @@ interface EnrollmentRequest {
   state: 'pending' | 'confirmed' | 'denied' | 'consumed';
   ceremonyExpiresAt: number;
   ceremonyAttempts: number;
+  /** Passkeys this confirmation has enrolled so far. */
+  enrolled: number;
   challenge: { value: string; expiresAt: number } | null;
 }
 
@@ -337,6 +343,7 @@ export class OperatorPasskeyEnrollmentService {
       state: 'pending',
       ceremonyExpiresAt: 0,
       ceremonyAttempts: 0,
+      enrolled: 0,
       challenge: null,
     };
     this.#requests.set(request.id, request);
@@ -411,7 +418,9 @@ export class OperatorPasskeyEnrollmentService {
 
   /**
    * Verifies the browser's registration response against the single-use
-   * challenge, then stores the PUBLIC key and consumes the request.
+   * challenge, then stores the PUBLIC key. The request stays confirmed for one
+   * more passkey until its ceremony window ends, and is consumed after the
+   * second (D5).
    */
   async finishRegistration(
     requestId: string,
@@ -497,7 +506,13 @@ export class OperatorPasskeyEnrollmentService {
       // to the authenticator, not a guarantee), or the store refused.
       return this.#failedVerification(request);
     }
-    request.state = 'consumed';
+    request.enrolled += 1;
+    // The next passkey starts a ceremony of its own: a fresh challenge and a
+    // fresh attempt budget, inside the same confirmation window.
+    request.challenge = null;
+    request.ceremonyAttempts = 0;
+    if (request.enrolled >= ENROLLMENT_MAX_PASSKEYS_PER_CONFIRMATION)
+      request.state = 'consumed';
     operatorPasskeyEnrollmentOps.add(1, { step: 'enrolled' });
     this.#logger?.info('Operator passkey enrolled', { passkeyId: stored.id });
     return stored;

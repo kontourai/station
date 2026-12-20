@@ -1,7 +1,9 @@
 import {
   boundaryText,
+  boundedText,
   closedRecord,
   enumValue,
+  sha256,
 } from './contract-validation.js';
 
 /** Each attempt is retained; reaching the bound refuses a new external write. */
@@ -169,4 +171,46 @@ export function parseTaskWriteBackLog(value: unknown): TaskWriteBackLog | null {
     });
   }
   return { entries };
+}
+
+export interface TrackerWritePreview {
+  destination: string;
+  actor: string;
+  action: string;
+  /** Opaque review of the exact Task, account, provider target and rendered request. */
+  revision: string;
+  content: string;
+  blocked?: string;
+}
+
+export function parseTrackerWritePreview(
+  value: unknown,
+): TrackerWritePreview | null {
+  if (
+    !closedRecord(value, [
+      'destination',
+      'actor',
+      'action',
+      'revision',
+      'content',
+      'blocked',
+    ]) ||
+    !boundaryText(value.destination, TASK_WRITE_BACK_LIMITS.targetChars) ||
+    !boundaryText(value.actor, TASK_WRITE_BACK_LIMITS.idChars) ||
+    !boundaryText(value.action, TASK_WRITE_BACK_LIMITS.idChars) ||
+    !boundedText(value.content, 12000) ||
+    typeof value.revision !== 'string' ||
+    !sha256(value.revision) ||
+    (value.blocked !== undefined &&
+      !boundaryText(value.blocked, TASK_WRITE_BACK_LIMITS.reasonChars))
+  )
+    return null;
+  return {
+    destination: value.destination,
+    actor: value.actor,
+    action: value.action,
+    revision: value.revision,
+    content: value.content,
+    ...(value.blocked ? { blocked: value.blocked } : {}),
+  };
 }

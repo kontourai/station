@@ -1,0 +1,21 @@
+{
+  "path": "docs/decisions/engine-workload-memory-on-macos.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Best-effort macOS memory sampling for engine recycling.",
+
+  "limits": "No live memory pressure induced. The systemd workload suite requires Linux.",
+
+  "sources": [
+    "src-server/services/infra/workload-resources.ts",
+
+    "src-server/services/orchestration/orchestration-service.ts",
+
+    "docs/guides/development.md"
+  ],
+
+  "checks": []
+}

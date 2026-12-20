@@ -144,7 +144,8 @@ export type SessionStateLabel =
  *
  * | shape | `lifecycleState` says | this says |
  * |---|---|---|
- * | `running`, `hasActiveTurn: false` | Running | **Ready** (archive#1069) |
+ * | local `running`, `hasActiveTurn: false` | Running | **Ready** (archive#1069) |
+ * | paired task observed `running` | Running | **Running** even without a local turn |
  * | `pendingReview`, `running` | Running | **Needs attention** |
  * | `status: 'closed'`, `running` | Running | **Completed** (archive#1296) |
  * | `needs_input`, `answerable: false` | Waiting on you | **Unanswerable** (archive#1783) |
@@ -201,7 +202,14 @@ export function orchestrationLifecycleLabel(
         ? 'Needs attention'
         : 'Unanswerable';
     case 'active':
-      if (session.hasActiveTurn || currentChildWork) return 'Running';
+      // The sender stores the receiver's reported lifecycle, never its open turn.
+      if (
+        session.hasActiveTurn ||
+        currentChildWork ||
+        (session.delegation?.environmentKind === 'peer' &&
+          session.lifecycleState === 'running')
+      )
+        return 'Running';
       return session.draft === true ? 'Draft' : 'Ready';
   }
 }

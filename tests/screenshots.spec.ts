@@ -1,9 +1,11 @@
 import { createHash } from 'node:crypto';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -18,8 +20,24 @@ import {
   PUBLIC_STATION_HANDSHAKE_PATH,
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
+import { BUILTIN_TASKS_LAYOUT } from '@kontourai/station-contracts/layout';
+import type { TaskPullRequestWatchView } from '@kontourai/station-contracts/pull-request-watch';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
+import type { TaskBenchmarkReplayEnginesView } from '@kontourai/station-contracts/task-benchmark-replay';
+import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import type {
+  TaskPullRequestFact,
+  TaskPullRequestFactsProjection,
+} from '@kontourai/station-contracts/task-lane';
+import {
+  createWorkspaceCodingDiffPaneInstance,
+  createWorkspaceCodingFileBrowserPaneInstance,
+  createWorkspaceCodingTerminalPaneInstance,
+  WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
+  WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+  WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
+} from '@kontourai/station-contracts/workspace-coding-panels';
 import { createSampleWorkspaceSeed } from '@kontourai/station-shared/sample-workspace';
 import { expect, type Locator, type Page, type Route } from '@playwright/test';
 import { execFileSyncBounded } from '../scripts/lib/bounded-capture.mjs';
@@ -82,6 +100,7 @@ import {
   emulateKeyboard,
   installKeyboardEmulation,
 } from './helpers/keyboard-emulation';
+import { pressAndHold } from './helpers/long-press';
 import { memberProjectChannelScreens } from './helpers/member-project-channel-gallery';
 import { modelPicker } from './helpers/model-picker';
 import { openChooserFromToggle } from './helpers/region-placement';
@@ -1521,11 +1540,11 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
       await expect(recovery).toBeHidden();
       await expect(pending).toBeHidden();
       expect(openReads).toBe(1);
+      // "load" with nothing held, "refresh" over rows already on screen.
       const historyNotice = page.getByRole('alert').filter({
-        hasText: 'Session history is unavailable.',
+        hasText: /Couldn't (load|refresh) messages/,
       });
       await expect(historyNotice).toBeVisible({ timeout: 15_000 });
-      await expect(historyNotice).toContainText('Try again in a moment.');
       await expect(
         historyNotice.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();
@@ -2109,6 +2128,9 @@ interface Screen {
   connectionAccessibleName?: string;
   /** Apply after interactions, which may reapply the saved appearance. */
   captureTheme?: 'dark' | 'light';
+  expectedTheme?: 'dark' | 'light';
+  /** Keep a dock opened by the route's redirect. */
+  keepOpenDock?: boolean;
   /** Optional selector to await before shooting (beyond the splash gate). */
   waitFor?: string;
   /**
@@ -3073,11 +3095,76 @@ function stationSwitcherScreens(): Screen[] {
 
 /**
  * #5066: a Task's pull request watch on its Overview, and the Project's
- * Pull requests setting. The Task and Project are real; only the Task's watch
- * read is routed, to a fixed view a real forge would take a day to produce
- * (one pull request ready, one out of fix attempts, two refused actions).
+ * Pull requests setting. The Task and Project are real. The kept pull request
+ * facts and watch read represent the same three pull requests and two refusals.
  */
 function pullRequestWatchScreens(): Screen[] {
+  const observedAt = '2026-11-17T09:12:00.000Z';
+  const identity = (ref: string) => ({
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'acme', name: 'widgets' },
+    ref,
+  });
+  const pullRequests = [
+    {
+      identity: identity('42'),
+      url: 'https://github.com/acme/widgets/pull/42',
+      watch: {
+        state: 'ready',
+        headSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+        at: '2026-11-17T09:12:00.000Z',
+      },
+      fixAttempts: 1,
+      maxFixAttempts: 3,
+    },
+    {
+      identity: identity('57'),
+      url: 'https://github.com/acme/widgets/pull/57',
+      watch: {
+        state: 'budget-spent',
+        failing: ['ci / unit-tests', 'ci / lint'],
+        headSha: 'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
+      },
+      fixAttempts: 3,
+      maxFixAttempts: 3,
+    },
+    {
+      identity: identity('63'),
+      url: 'https://github.com/acme/widgets/pull/63',
+      watch: {
+        state: 'review-needed',
+        headSha: 'c3d4e5f60718293a4b5c6d7e8f90123456789012',
+        detail: 'Required findings were dismissed. Choose Review again.',
+      },
+      fixAttempts: 1,
+      maxFixAttempts: 3,
+    },
+  ] satisfies TaskPullRequestWatchView['pullRequests'];
+  const pullRequestFacts = pullRequests.map(({ identity, url, watch }) => {
+    const failing = watch.state === 'budget-spent';
+    return {
+      ...identity,
+      url,
+      observedAt,
+      status: {
+        state: 'current',
+        pullRequestState: 'OPEN',
+        mergeability: 'mergeable',
+        checks: failing ? 'failing' : 'passing',
+        readiness: failing ? 'checks-not-passing' : 'clean',
+        headSha: watch.headSha,
+      },
+      ...(watch.state === 'review-needed' && {
+        feedback: {
+          state: 'review-needed',
+          reviewEachHead: true,
+          headSha: watch.headSha,
+        },
+      }),
+    } satisfies TaskPullRequestFact;
+  });
+
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].flatMap((viewport): Screen[] => {
       const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
@@ -3117,20 +3204,13 @@ function pullRequestWatchScreens(): Screen[] {
       const taskSlug = `gallery-pr-watch-${theme}-${viewport.width}`;
       let taskFixture: ReturnType<typeof preview> | undefined;
       let taskProject = false;
-      let pageForTask: Page | undefined;
+      let restoreTaskFacts: (() => Promise<void>) | undefined;
+      let restoreTaskWatch: (() => Promise<void>) | undefined;
       let restoreHandshake: (() => Promise<void>) | undefined;
-      const watchRoute = async (route: Route) => {
-        if (route.request().method() !== 'GET') return route.continue();
-        const taskId = decodeURIComponent(
-          new URL(route.request().url()).pathname.split('/')[3] ?? '',
-        );
-        const identity = (ref: string) => ({
-          provider: 'github',
-          host: 'github.com',
-          repository: { owner: 'acme', name: 'widgets' },
-          ref,
-        });
-        await route.fulfill({
+      const watchRoute = (route: Route, taskId: string) => {
+        if (route.request().method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        return route.fulfill({
           json: {
             success: true,
             data: {
@@ -3141,42 +3221,7 @@ function pullRequestWatchScreens(): Screen[] {
               projectEnabled: true,
               maxFixAttempts: 3,
               available: true,
-              pullRequests: [
-                {
-                  identity: identity('42'),
-                  url: 'https://github.com/acme/widgets/pull/42',
-                  watch: {
-                    state: 'ready',
-                    headSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
-                    at: '2026-11-17T09:12:00.000Z',
-                  },
-                  fixAttempts: 1,
-                  maxFixAttempts: 3,
-                },
-                {
-                  identity: identity('57'),
-                  url: 'https://github.com/acme/widgets/pull/57',
-                  watch: {
-                    state: 'budget-spent',
-                    failing: ['ci / unit-tests', 'ci / lint'],
-                    headSha: 'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
-                  },
-                  fixAttempts: 3,
-                  maxFixAttempts: 3,
-                },
-                {
-                  identity: identity('63'),
-                  url: 'https://github.com/acme/widgets/pull/63',
-                  watch: {
-                    state: 'review-needed',
-                    headSha: 'c3d4e5f60718293a4b5c6d7e8f90123456789012',
-                    detail:
-                      'Required findings were dismissed. Choose Review again.',
-                  },
-                  fixAttempts: 1,
-                  maxFixAttempts: 3,
-                },
-              ],
+              pullRequests,
               refusals: [
                 {
                   id: 'refusal-2',
@@ -3195,7 +3240,7 @@ function pullRequestWatchScreens(): Screen[] {
                   detail: 'gh pr merge 42 --auto --squash',
                 },
               ],
-            },
+            } satisfies TaskPullRequestWatchView,
           },
         });
       };
@@ -3206,7 +3251,6 @@ function pullRequestWatchScreens(): Screen[] {
         viewport,
         captureTheme: theme,
         async beforeGoto(page) {
-          pageForTask = page;
           taskFixture = preview(page);
           await taskFixture.enable();
           const project = await taskFixture.request.post(
@@ -3226,8 +3270,11 @@ function pullRequestWatchScreens(): Screen[] {
             },
           );
           expect(task.ok()).toBe(true);
-          const created = await task.json();
-          taskScreen.path = `/tasks/${encodeURIComponent(created.data.id)}?taskView=overview`;
+          const {
+            data: created,
+          }: { data: Pick<TaskRecord, 'id' | 'createdAt'> } = await task.json();
+          const taskPath = `/tasks/${encodeURIComponent(created.id)}`;
+          taskScreen.path = `${taskPath}?taskView=overview`;
           // The gallery's global handshake names no capability; the panel
           // shows only on a host that serves pull request feedback.
           restoreHandshake = await withRoute(
@@ -3238,7 +3285,40 @@ function pullRequestWatchScreens(): Screen[] {
                 pullRequestFeedback: true,
               }),
           );
-          await page.route('**/api/tasks/*/pull-request-watch', watchRoute);
+          restoreTaskFacts = await withRoute(
+            page,
+            '**/api/tasks/pull-request-facts?*',
+            (route) => {
+              const { searchParams } = new URL(route.request().url());
+              if (
+                searchParams.get('projectId') !== taskSlug ||
+                searchParams.get('taskId') !== created.id
+              ) {
+                return route.fallback();
+              }
+              if (route.request().method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              return route.fulfill({
+                json: {
+                  success: true,
+                  data: {
+                    observedAt,
+                    tasks: {
+                      [created.id]: {
+                        taskCreatedAt: created.createdAt,
+                        pullRequests: pullRequestFacts,
+                      },
+                    },
+                  } satisfies TaskPullRequestFactsProjection,
+                },
+              });
+            },
+          );
+          restoreTaskWatch = await withRoute(
+            page,
+            `**/api${taskPath}/pull-request-watch`,
+            (route) => watchRoute(route, created.id),
+          );
         },
         async afterGoto(page) {
           const panel = page.getByRole('region', {
@@ -3261,10 +3341,8 @@ function pullRequestWatchScreens(): Screen[] {
         },
         async cleanup() {
           try {
-            await pageForTask?.unroute(
-              '**/api/tasks/*/pull-request-watch',
-              watchRoute,
-            );
+            await restoreTaskWatch?.();
+            await restoreTaskFacts?.();
             await restoreHandshake?.();
             if (taskProject) {
               const deleted = await taskFixture!.request.delete(
@@ -3462,6 +3540,234 @@ function pullRequestWatchScreens(): Screen[] {
   );
 }
 
+function taskBenchmarkScreens(enabled = true, replay = false): Screen[] {
+  return (['dark', 'light'] as const).flatMap((theme) =>
+    [DESKTOP, MOBILE].map((viewport): Screen => {
+      const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
+      const variant = replay
+        ? `replay-${theme}`
+        : enabled
+          ? theme
+          : `off-${theme}`;
+      const slug = `gallery-benchmark-${variant}-${form}`;
+      const api = resolveE2EApiBase();
+      const previewUrl = `${api}/api/feature-previews/open-factory-benchmarks`;
+      let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+      let previous: boolean | undefined;
+      const replayUrl = `${api}/api/feature-previews/open-factory-benchmark-runs`;
+      let priorReplay: boolean | undefined;
+      let removeEngines: (() => Promise<void>) | undefined;
+      let projectCreated = false;
+      const screen: Screen = {
+        name: `task-benchmark-${variant}-${form}`,
+        title: `Task benchmark case — ${variant}, ${viewport.width}px`,
+        path: '/',
+        viewport,
+        captureTheme: theme,
+        async beforeGoto(page) {
+          request = createAuthenticatedE2ERequest(page.request);
+          const previews = await request.get(`${api}/api/feature-previews`);
+          expect(previews.ok()).toBe(true);
+          const all = (await previews.json()).data;
+          const entry = all.find(
+            (item: { id: string }) => item.id === 'open-factory-benchmarks',
+          );
+          expect(entry).toBeDefined();
+          previous = entry.enabled;
+          const runEntry = all.find(
+            (item: { id: string }) => item.id === 'open-factory-benchmark-runs',
+          );
+          expect(runEntry).toBeDefined();
+          priorReplay = runEntry.enabled;
+          expect(
+            (await request.put(replayUrl, { data: { enabled: replay } })).ok(),
+          ).toBe(true);
+          expect(
+            (await request.put(previewUrl, { data: { enabled } })).ok(),
+          ).toBe(true);
+          const project = await request.post(`${api}/api/projects`, {
+            data: { name: slug, slug },
+          });
+          expect(project.ok()).toBe(true);
+          projectCreated = true;
+          const task = await request.post(`${api}/api/tasks`, {
+            data: {
+              projectId: slug,
+              title: 'Prevent duplicate charges',
+              description:
+                'Make checkout retries safe after a connection drops.',
+              createdBy: 'user',
+            },
+          });
+          expect(task.ok()).toBe(true);
+          const id = encodeURIComponent((await task.json()).data.id);
+          for (const status of ['in_progress', 'done']) {
+            const updated = await request.patch(
+              `${api}/api/tasks/${id}/status`,
+              { data: { status } },
+            );
+            expect(updated.ok()).toBe(true);
+          }
+          if (replay) {
+            // Only engine discovery is synthetic. Never launch a provider.
+            const data: TaskBenchmarkReplayEnginesView = {
+              engines: ['claude', 'codex'].map((engine) => ({
+                engine,
+                models: [
+                  { id: `${engine}-fixture`, name: `${engine} example` },
+                ],
+              })),
+            };
+            removeEngines = await withRoute(
+              page,
+              `**/api/tasks/${id}/benchmark/open-factory/replay/engines?*`,
+              (route) => route.fulfill({ json: { success: true, data } }),
+            );
+          }
+          screen.path = `/tasks/${id}?taskView=plan`;
+        },
+        async afterGoto(page) {
+          const panel = page.getByRole('region', { name: 'Benchmark case' });
+          await expect(
+            page.getByRole('tabpanel', { name: 'Plan' }),
+          ).toBeVisible();
+          if (!enabled) {
+            await expect(panel).toHaveCount(0);
+            return;
+          }
+          await panel
+            .getByRole('button', { name: 'Create benchmark case' })
+            .click();
+          if (form === 'mobile') {
+            const disclosures = panel.locator('summary');
+            await expect(disclosures).toHaveCount(3);
+            for (const disclosure of await disclosures.all()) {
+              await expect(disclosure).toBeVisible();
+              expect(
+                (await disclosure.boundingBox())!.height,
+              ).toBeGreaterThanOrEqual(44);
+            }
+          }
+          const criteria = panel.getByLabel(/Success criteria/);
+          await expect(criteria).toBeEmpty();
+          await criteria.fill('Retrying a payment creates exactly one charge.');
+          await panel.getByRole('button', { name: 'Preview files' }).click();
+          const preview = panel.getByTestId('task-benchmark-preview');
+          await expect(
+            preview.getByText(/can’t be replayed reproducibly/),
+          ).toBeVisible();
+          const setup = panel.getByTestId('task-benchmark-replay');
+          if (replay) {
+            await setup.getByRole('button', { name: 'Set up a run' }).click();
+            await expect(
+              setup.getByTestId('task-benchmark-replay-arm'),
+            ).toHaveCount(2);
+            await expect(setup.getByLabel('Approvals').first()).toHaveValue(
+              'ask',
+            );
+            await expect(
+              setup.getByRole('button', { name: 'Review plan' }),
+            ).toBeEnabled();
+            await expect(
+              setup.getByRole('button', { name: /Start .* runs/ }),
+            ).toHaveCount(0);
+            await setup.evaluate((element) =>
+              element.scrollIntoView({ block: 'start' }),
+            );
+            expect(
+              await setup.evaluate(
+                (element) => element.scrollWidth <= element.clientWidth + 1,
+              ),
+            ).toBe(true);
+            return;
+          }
+          await expect(setup).toHaveCount(0);
+          const files = [];
+          for (const name of ['suite.yaml', 'prevent-duplicate-charges.yaml']) {
+            // Bound both the browser event and the write to disk. A stalled
+            // download should identify this file and leave time for cleanup.
+            const buffer = await test.step(
+              `Download ${name}`,
+              async () => {
+                const [file] = await Promise.all([
+                  page.waitForEvent('download', { timeout: 10_000 }),
+                  preview
+                    .getByRole('button', { name: `Download ${name}` })
+                    .click(),
+                ]);
+                expect(file.suggestedFilename()).toBe(name);
+                return readFileSync(await file.path());
+              },
+              { timeout: 15_000 },
+            );
+            expect(buffer.toString()).toBe(
+              await preview
+                .locator('figure')
+                .filter({ hasText: name })
+                .locator('pre')
+                .textContent(),
+            );
+            files.push({ name, mimeType: 'application/yaml', buffer });
+          }
+          await panel.getByText('Check benchmark files').click();
+          const upload = panel.getByLabel('Benchmark files', { exact: true });
+          if (form === 'mobile') {
+            await expect(upload).toBeVisible();
+            expect((await upload.boundingBox())!.height).toBeGreaterThanOrEqual(
+              44,
+            );
+          }
+          await upload.setInputFiles(files);
+          const result = panel.getByTestId('task-benchmark-inspection');
+          await expect(result.getByText('Readable')).toBeVisible();
+          await expect(
+            result.getByText('Needs a Station mapping'),
+          ).toBeVisible();
+          await criteria.fill(
+            'Retrying the same payment creates exactly one charge.',
+          );
+          await expect(preview).toHaveCount(0);
+          await panel.getByText('Check benchmark files').click();
+          await panel.getByLabel(/Suite name/).focus();
+          await panel.evaluate((element) =>
+            element.scrollIntoView({ block: 'start' }),
+          );
+          expect(
+            await panel.evaluate(
+              (element) => element.scrollWidth <= element.clientWidth + 1,
+            ),
+          ).toBe(true);
+        },
+        async cleanup() {
+          try {
+            if (projectCreated)
+              expect(
+                (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+              ).toBe(true);
+          } finally {
+            await removeEngines?.();
+            if (priorReplay !== undefined)
+              expect(
+                (
+                  await request.put(replayUrl, {
+                    data: { enabled: priorReplay },
+                  })
+                ).ok(),
+              ).toBe(true);
+            if (previous !== undefined)
+              expect(
+                (
+                  await request.put(previewUrl, { data: { enabled: previous } })
+                ).ok(),
+              ).toBe(true);
+          }
+        },
+      };
+      return screen;
+    }),
+  );
+}
+
 function taskCapabilityScreens(): Screen[] {
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].map((viewport): Screen => {
@@ -3575,15 +3881,14 @@ function taskCapabilityScreens(): Screen[] {
           await detailsPanel.evaluate((panel) => {
             panel.scrollTop = 100;
           });
-          const panelScroll = await detailsPanel.evaluate(
-            (panel) => panel.scrollTop,
-          );
-          expect(panelScroll).toBeGreaterThan(0);
+          const readPanelScroll = () =>
+            detailsPanel.evaluate((panel) => panel.scrollTop);
+          expect(await readPanelScroll()).toBeGreaterThan(0);
           expect(await page.evaluate(() => window.scrollY)).toBe(
             readingPosition,
           );
           if (viewport.width === MOBILE.width) {
-            // The five default tabs should fit without a horizontal swipe.
+            // The four default tabs should fit without a horizontal swipe.
             for (const width of [320, 390, 393]) {
               await page.setViewportSize({ width, height: viewport.height });
               expect(
@@ -3605,9 +3910,12 @@ function taskCapabilityScreens(): Screen[] {
           await expect(details).toHaveAttribute('aria-selected', 'true');
           await visibleWithinStrip();
           if (viewport.width === MOBILE.width) {
-            // Review adds a sixth tab. Exercise focus and touch only with
-            // real overflow so a missing scroll cannot pass unnoticed.
+            // The five tabs fit on a phone. Constrain the strip to exercise
+            // its focus and touch behavior with real horizontal overflow.
             const overflowWidths = [320, 330];
+            await tabs.evaluate((strip) => {
+              strip.style.maxInlineSize = 'calc(100vw - 144px)';
+            });
             for (const width of overflowWidths) {
               await page.setViewportSize({ width, height: viewport.height });
               await tabs.evaluate((strip) => {
@@ -3630,13 +3938,18 @@ function taskCapabilityScreens(): Screen[] {
                   ),
                 }),
               );
+              const stripBeforeFocus = (await tabs.boundingBox())!;
+              const detailsBeforeFocus = (await details.boundingBox())!;
+              expect(
+                detailsBeforeFocus.x + detailsBeforeFocus.width,
+              ).toBeGreaterThan(stripBeforeFocus.x + stripBeforeFocus.width);
+              const panelScroll = await readPanelScroll();
+              expect(panelScroll).toBeGreaterThan(0);
               await page.keyboard.press('Shift+Tab');
               await page.keyboard.press('Tab');
               await expect(details).toBeFocused();
               await expect(details).toHaveAttribute('aria-selected', 'true');
-              expect(
-                await detailsPanel.evaluate((panel) => panel.scrollTop),
-              ).toBe(panelScroll);
+              expect(await readPanelScroll()).toBe(panelScroll);
               await visibleWithinStrip();
               const outline = await details.evaluate(
                 (button) => getComputedStyle(button).outlineWidth,
@@ -3671,6 +3984,8 @@ function taskCapabilityScreens(): Screen[] {
                 await tabs.evaluate((strip) => {
                   strip.scrollLeft = 0;
                 });
+                const panelScroll = await readPanelScroll();
+                expect(panelScroll).toBeGreaterThan(0);
                 const y = box!.y + box!.height / 2;
                 await cdp.send('Input.dispatchTouchEvent', {
                   type: 'touchStart',
@@ -3688,9 +4003,7 @@ function taskCapabilityScreens(): Screen[] {
                   .poll(() => tabs.evaluate((strip) => strip.scrollLeft))
                   .toBeGreaterThan(0);
                 await expect(details).toHaveAttribute('aria-selected', 'true');
-                expect(
-                  await detailsPanel.evaluate((panel) => panel.scrollTop),
-                ).toBe(panelScroll);
+                expect(await readPanelScroll()).toBe(panelScroll);
               }
             } catch (error) {
               touchFailure = error;
@@ -3709,16 +4022,28 @@ function taskCapabilityScreens(): Screen[] {
               }
             }
             if (touchFailure) throw touchFailure;
+            await tabs.evaluate((strip) => {
+              strip.style.removeProperty('max-inline-size');
+            });
             await page.setViewportSize(viewport);
           }
-          await tabs.getByRole('tab', { name: 'Conversation' }).click();
+          const chat = tabs.getByRole('tab', { name: 'Chat' });
+          const plan = tabs.getByRole('tab', { name: 'Plan' });
+          await chat.click();
+          await expect(page).toHaveURL(/taskView=chat/);
+          await page.keyboard.press('ArrowRight');
+          await expect(plan).toBeFocused();
+          await expect(page).toHaveURL(/taskView=plan/);
+          await page.keyboard.press('ArrowRight');
+          await expect(details).toBeFocused();
+          await expect(page).toHaveURL(/taskView=details/);
           await page.keyboard.press('ArrowRight');
           await expect(review).toBeFocused();
           await expect(review).toHaveAttribute('aria-selected', 'true');
           await expect(page).toHaveURL(/taskView=review/);
-          await page.keyboard.press('ArrowRight');
-          await expect(page).toHaveURL(/taskView=work-chats/);
           await page.keyboard.press('ArrowLeft');
+          await expect(page).toHaveURL(/taskView=details/);
+          await page.keyboard.press('ArrowRight');
           await expect(page).toHaveURL(/taskView=review/);
           await page.goto(screen.path);
           await page.goBack();
@@ -3753,7 +4078,9 @@ function taskCapabilityScreens(): Screen[] {
               document.documentElement.setAttribute('data-theme', selected),
             theme,
           );
-          const panel = page.getByRole('region', {
+          await details.click();
+          await expect(page).toHaveURL(/taskView=details/);
+          const panel = detailsPanel.getByRole('region', {
             name: 'Capabilities and evidence',
           });
           await expect(panel).toBeVisible();
@@ -3775,16 +4102,29 @@ function taskCapabilityScreens(): Screen[] {
           await expect(
             panel.getByText('Project permits source', { exact: true }),
           ).toBeVisible();
+          const subtaskTitle = detailsPanel.getByRole('textbox', {
+            name: 'Subtask title',
+          });
+          await subtaskTitle.click();
+          await expect(subtaskTitle).toBeFocused();
+          await expect(subtaskTitle).toBeInViewport();
+          if (viewport.width === MOBILE.width) {
+            const findApps = detailsPanel.getByRole('link', {
+              name: 'Find apps',
+            });
+            const bounds = await findApps.boundingBox();
+            expect(bounds?.height).toBeGreaterThanOrEqual(44);
+          }
           const heading = panel.getByRole('heading', {
             name: 'Capabilities and evidence',
           });
           const headingBox = await heading.boundingBox();
-          const tabBox = await page
-            .getByRole('tablist', { name: 'Task views' })
-            .boundingBox();
           expect(headingBox).not.toBeNull();
-          expect(tabBox).not.toBeNull();
-          const top = tabBox!.y + tabBox!.height + 16;
+          const top = await detailsPanel.evaluate(
+            (element) =>
+              element.getBoundingClientRect().top +
+              Number.parseFloat(getComputedStyle(element).paddingBlockStart),
+          );
           await page.mouse.move(
             viewport.width / 2,
             (top + viewport.height) / 2,
@@ -3942,282 +4282,799 @@ function appsLibraryScreens(details = false): Screen[] {
   );
 }
 
-/**
- * #5064/#5072: the Project Overview groups and the Overview and notifications
- * settings section, both behind the `project-overview` Feature Preview. The
- * Tasks, their runs and their pull request facts are fixtures (no forge is
- * read), seeded so every group is populated, including the green pull request
- * nobody armed ("Not queued") and an auto-resolved Task with its Reopen menu.
- */
 function projectOverviewScreens(): Screen[] {
-  const DAY = 86_400_000;
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].flatMap((viewport) =>
-      (['overview', 'settings'] as const).map((surface): Screen => {
-        const size = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
-        const slug = `gallery-overview-${surface}-${theme}-${viewport.width}`;
-        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-        const cleanups: (() => Promise<void>)[] = [];
+      (
+        [
+          'setup',
+          'overview-groups',
+          'overview-settings',
+          'row-actions',
+          'pane-picker',
+          'delete-confirm',
+          'general-channel',
+          'member',
+          'no-changes',
+          'created',
+          'unknown',
+          'unknown-settings',
+          'legacy-files',
+          'legacy-settings',
+          'legacy-tasks',
+          'legacy-review',
+          'legacy-review-pending',
+          'legacy-flow',
+          'legacy-coding',
+          'legacy-coding-dock',
+          'long-name',
+          ...(viewport === DESKTOP ? (['long-name-hover'] as const) : []),
+          'sidebar-drawer',
+        ] as const
+      ).map((surface): Screen => {
+        const phone = viewport === MOBILE;
+        const size = phone ? 'mobile' : 'desktop';
+        const project = {
+          slug: 'billing-platform',
+          name: surface.startsWith('long-name')
+            ? 'Billing platform migration to the new ledger'
+            : 'Billing platform',
+          workingDirectory: '/work/billing',
+        };
+        const projectId = `p-${project.slug}`;
+        const path = `/projects/${project.slug}`;
+        const api = `**/api${path}`;
+        const member = {
+          version: 'station.member-project/v1',
+          kind: 'member-project',
+          id: projectId,
+          slug: project.slug,
+          name: project.name,
+          actions: ['view'],
+        };
+        const addresses: Partial<Record<typeof surface, string>> = {
+          'pane-picker': `${path}/files`,
+          unknown: '/projects/unknown-fixture',
+          'unknown-settings': '/projects/unknown-fixture/settings',
+          'legacy-files': `${path}?section=sources`,
+          'legacy-settings': `${path}/edit?section=workspace`,
+          'overview-settings': `${path}/edit?section=overview`,
+          'legacy-tasks': `${path}?section=tasks&tasksView=list`,
+          'legacy-review-pending': `${path}/layouts/review?change=fixture-change`,
+          'legacy-review': `${path}/layouts/review?receipt=fixture-review`,
+          'legacy-flow': `${path}/flow-console?run=fixture-run`,
+          'legacy-coding': `${path}/layouts/coding/files`,
+          'legacy-coding-dock': `${path}/layouts/coding/files`,
+        };
+        const address = addresses[surface] ?? path;
+        const name = `project-${surface}-${theme}-${size}`;
         let created = false;
-        let previousPreview = false;
+        const cleanup: (() => Promise<void>)[] = [];
         return {
-          name: `project-overview-${surface === 'overview' ? 'groups' : 'settings'}-${theme}-${size}`,
-          title:
-            surface === 'overview'
-              ? `Project Overview groups — ${theme}, ${viewport.width}px`
-              : `Project Overview and notifications settings — ${theme}, ${viewport.width}px`,
-          path:
-            surface === 'overview'
-              ? `/projects/${slug}`
-              : `/projects/${slug}/edit?section=overview`,
+          name,
+          title: `Project ${surface} · ${theme} · ${viewport.width}px`,
+          path: `${address}${address.includes('?') ? '&' : '?'}galleryProject=${name}`,
           viewport,
+          expectedTheme: theme,
+          keepOpenDock: surface === 'legacy-coding-dock',
           async beforeGoto(page) {
-            request = createAuthenticatedE2ERequest(page.request);
-            const previews = await request.get(
-              `${resolveE2EApiBase()}/api/feature-previews`,
-            );
-            expect(previews.ok()).toBe(true);
-            const preview = (await previews.json()).data.find(
-              (item: { id: string }) => item.id === 'project-overview',
-            );
-            expect(preview).toBeDefined();
-            previousPreview = preview.enabled;
-            const enabled = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/project-overview`,
-              { data: { enabled: true } },
-            );
-            expect(enabled.ok()).toBe(true);
-            cleanups.push(async () => {
-              const restored = await request.put(
-                `${resolveE2EApiBase()}/api/feature-previews/project-overview`,
-                { data: { enabled: previousPreview } },
-              );
-              expect(restored.ok()).toBe(true);
-            });
-            const response = await request.post(
-              `${resolveE2EApiBase()}/api/projects`,
-              { data: { name: 'Billing platform', slug } },
-            );
-            expect(response.ok()).toBe(true);
-            created = true;
-            if (surface === 'settings') return;
-
-            const now = Date.now();
-            const at = (msAgo: number) => new Date(now - msAgo).toISOString();
-            const task = (
-              id: string,
-              title: string,
-              overrides: Record<string, unknown> = {},
-            ) => ({
-              id: `${slug}-${id}`,
-              projectId: slug,
-              title,
-              description: '',
-              priority: 'normal',
-              status: 'in_progress',
-              agentId: 'claude',
-              createdBy: 'user',
-              createdAt: at(20 * DAY),
-              updatedAt: at(2 * 3_600_000),
-              sessionId: `${slug}-run-${id}`,
-              ...overrides,
-            });
-            const tasks = [
-              task('ask', 'Choose the invoice numbering scheme'),
-              task('blocked', 'Unblock the tax provider sandbox', {
-                status: 'blocked',
-                sessionId: undefined,
-              }),
-              task('run', 'Refresh the onboarding copy'),
-              task('review', 'Review the export redesign'),
-              task('stall', 'Ship the billing banner'),
-              task('queued', 'Tighten the API rate limits'),
-              task('idle', 'Write the release notes', {
-                latestReport: {
-                  text: 'Drafted notes for 4.2; waiting on the final changelog.',
-                  at: at(3_600_000),
-                },
-              }),
-              task('quiet', 'Audit unused feature flags', {
-                updatedAt: at(10 * DAY),
-              }),
-              task('merged', 'Migrate settings storage'),
+            created = false;
+            await page.emulateMedia({ colorScheme: theme });
+            const storageKeys = [
+              'station-device-settings-v1',
+              'station-appearance-v1',
             ];
-            const session = (
-              id: string,
-              overrides: Record<string, unknown> = {},
-            ) => ({
-              provider: 'claude',
-              threadId: `${slug}-run-${id}`,
-              status: 'ready',
-              controlMode: 'station-owned',
-              answerability: { answerable: true },
-              isLoaded: true,
-              isPersisted: true,
-              eventCount: 6,
-              createdAt: at(DAY),
-              updatedAt: at(2 * 3_600_000),
-              ...overrides,
-            });
-            const sessions = [
-              session('ask', {
-                lifecycleState: 'needs_input',
-                transitionReason: 'input_requested',
-              }),
-              session('run', {
-                lifecycleState: 'running',
-                hasActiveTurn: true,
-              }),
-              session('review'),
-              session('stall'),
-              session('queued'),
-              session('idle'),
-              session('quiet', {
-                createdAt: at(11 * DAY),
-                updatedAt: at(10 * DAY),
-              }),
-              session('merged'),
-            ];
-            const pr = (
-              ref: string,
-              status: Record<string, unknown>,
-            ): Record<string, unknown> => ({
-              provider: 'github',
-              host: 'github.com',
-              repository: { owner: 'example', name: 'billing' },
-              ref,
-              url: `https://github.com/example/billing/pull/${ref}`,
-              observedAt: at(60_000),
-              status: {
-                state: 'current',
-                pullRequestState: 'OPEN',
-                mergeability: 'mergeable',
-                ...status,
+            const checkpointKey = `gallery-project-preferences:${name}`;
+            await page.addInitScript(
+              ({ name, theme, flow, storageKeys, checkpointKey }) => {
+                const url = new URL(location.href);
+                if (url.searchParams.get('galleryProject') !== name) return;
+                sessionStorage.setItem(
+                  checkpointKey,
+                  JSON.stringify(
+                    storageKeys.map((key) => [key, localStorage.getItem(key)]),
+                  ),
+                );
+                localStorage.removeItem('station-appearance-v1');
+                const key = 'station-device-settings-v1';
+                const envelope = JSON.parse(
+                  localStorage.getItem(key) ?? '{"version":2,"values":{}}',
+                );
+                envelope.values = {
+                  ...envelope.values,
+                  theme,
+                  developerToolsEnabled: flow,
+                  experimentalFlowEnabled: flow,
+                };
+                localStorage.setItem(key, JSON.stringify(envelope));
+                url.searchParams.delete('galleryProject');
+                history.replaceState(history.state, '', url);
               },
+              {
+                name,
+                theme,
+                flow: surface === 'legacy-flow',
+                storageKeys,
+                checkpointKey,
+              },
+            );
+            cleanup.push(async () => {
+              await page.evaluate((key) => {
+                const checkpoint = sessionStorage.getItem(key);
+                if (!checkpoint) return;
+                for (const [storageKey, value] of JSON.parse(checkpoint)) {
+                  if (value === null) localStorage.removeItem(storageKey);
+                  else localStorage.setItem(storageKey, value);
+                }
+                sessionStorage.removeItem(key);
+              }, checkpointKey);
+              await page.emulateMedia({ colorScheme: null });
             });
-            const facts: Record<string, Record<string, unknown>[]> = {
-              review: [
-                pr('412', {
-                  readiness: 'blocked',
-                  reviewDecision: 'review_required',
+            const respond = (data: unknown) => (route: Route) =>
+              route.request().method() === 'GET'
+                ? route.fulfill({ json: { success: true, data } })
+                : rejectUnexpectedFixtureRequest(route);
+            const missing = (route: Route) =>
+              route.fulfill({
+                status: 404,
+                json: { success: false, error: 'Project not found' },
+              });
+            const fixtures: [string, (route: Route) => Promise<void>][] = [
+              [
+                '**/api/me/preferences',
+                respond({
+                  schemaVersion: 1,
+                  values: {
+                    theme,
+                    developerToolsEnabled: surface === 'legacy-flow',
+                  },
                 }),
               ],
-              stall: [pr('415', { readiness: 'clean', landing: 'not-queued' })],
-              queued: [
-                pr('418', { readiness: 'clean', landing: 'merge-queue' }),
-              ],
-              merged: [pr('409', { pullRequestState: 'MERGED' })],
-            };
-            const tasksRoute = (url: URL) => url.pathname === '/api/tasks';
-            const tasksHandler = (route: Route) => {
-              if (route.request().method() !== 'GET')
-                return rejectUnexpectedFixtureRequest(route);
-              return route.fulfill({ json: { success: true, data: tasks } });
-            };
-            await page.route(tasksRoute, tasksHandler);
-            cleanups.push(() => page.unroute(tasksRoute, tasksHandler));
-            cleanups.push(
-              await withRoute(
-                page,
-                '**/api/tasks/pull-request-facts*',
-                (route) => {
-                  if (route.request().method() !== 'GET')
+              [
+                '**/api/projects',
+                async (route) => {
+                  const method = route.request().method();
+                  if (surface === 'created' && method === 'POST') {
+                    expect(route.request().postDataJSON()).toMatchObject({
+                      name: project.name,
+                    });
+                    created = true;
+                    return route.fulfill({
+                      status: 201,
+                      json: {
+                        success: true,
+                        data: { ...project, id: projectId },
+                      },
+                    });
+                  }
+                  if (method !== 'GET')
                     return rejectUnexpectedFixtureRequest(route);
+                  if (surface === 'member') return respond([member])(route);
+                  if (surface === 'general-channel') {
+                    return respond([
+                      { ...project, id: projectId, sharingEnabled: true },
+                    ])(route);
+                  }
+                  const projects =
+                    surface === 'created' && !created
+                      ? [{ slug: 'docs-site', name: 'Docs Site' }]
+                      : [project, { slug: 'docs-site', name: 'Docs Site' }];
+                  return projectsListFixture(projects)(route);
+                },
+              ],
+              [
+                api,
+                surface === 'member'
+                  ? respond(member)
+                  : projectDetailFixture(project),
+              ],
+              ['**/api/projects/unknown-fixture', missing],
+              [`${api}/shared-work`, respond([])],
+              [
+                `${api}/channels`,
+                respond({
+                  channels:
+                    surface === 'general-channel'
+                      ? [
+                          {
+                            channelId: '378864c0-195c-4ada-85cc-6243318ba592',
+                            name: 'general',
+                            isDefault: true,
+                          },
+                        ]
+                      : [],
+                }),
+              ],
+              [
+                '**/api/read-markers/summary',
+                (route) => {
+                  if (route.request().method() !== 'POST')
+                    return rejectUnexpectedFixtureRequest(route);
+                  const { targets } = route.request().postDataJSON() as {
+                    targets: unknown[];
+                  };
                   return route.fulfill({
                     json: {
                       success: true,
                       data: {
-                        observedAt: at(60_000),
-                        tasks: Object.fromEntries(
-                          tasks.map((item) => [
-                            item.id,
-                            {
-                              taskCreatedAt: item.createdAt,
-                              pullRequests:
-                                facts[item.id.slice(slug.length + 1)] ?? [],
-                            },
-                          ]),
-                        ),
+                        items: targets.map((target) => ({
+                          target,
+                          latestVersion: 0,
+                          seenVersion: 0,
+                          unread: false,
+                        })),
                       },
                     },
                   });
                 },
-              ),
+              ],
+              [
+                `**/api/orchestration/pane-host/${project.slug}/catalog`,
+                respond({
+                  support: 'supported',
+                  projectSlug: project.slug,
+                  complete: true,
+                  contributions: [],
+                }),
+              ],
+              [
+                `${api}/deletion-preview`,
+                respond({
+                  removes: {
+                    layouts: 2,
+                    knowledgeDocuments: 3,
+                    schedules: 1,
+                  },
+                  stops: { runningSessions: 1 },
+                  keeps: { tasks: 4, sessions: 5 },
+                }),
+              ],
+              [
+                `${api}/layouts/tasks`,
+                respond({ ...BUILTIN_TASKS_LAYOUT, id: 'tasks', config: {} }),
+              ],
+              [
+                `${api}/identity`,
+                respond({
+                  identity: {
+                    schemaVersion: 1,
+                    id: 'portable-billing',
+                    repos: [
+                      {
+                        kind: 'git',
+                        id: 'github.com/example/billing',
+                        canonicalRemote: 'github.com/example/billing',
+                        role: 'primary',
+                      },
+                    ],
+                    createdAt: '2026-11-05T00:00:00.000Z',
+                    updatedAt: '2026-11-05T00:00:00.000Z',
+                  },
+                  association: {
+                    portableProjectId: 'portable-billing',
+                    localProjectId: projectId,
+                    localProjectSlug: project.slug,
+                  },
+                }),
+              ],
+              [
+                `${api}/resolution`,
+                respond({
+                  posture: 'backing',
+                  primary: {
+                    named: true,
+                    resourceId: 'github.com/example/billing',
+                  },
+                  resources: [
+                    {
+                      state: 'bound',
+                      resourceId: 'github.com/example/billing',
+                      path: '/work/billing',
+                    },
+                  ],
+                }),
+              ],
+            ];
+            fixtures.push(
+              [
+                `${api}/layouts`,
+                respond([{ ...BUILTIN_TASKS_LAYOUT, id: 'tasks' }]),
+              ],
+              [
+                '**/api/coding/git/status?*',
+                surface === 'no-changes' || surface === 'member'
+                  ? (route) =>
+                      route.fulfill({
+                        status: 403,
+                        json: {
+                          success: false,
+                          error:
+                            'This Project is unavailable or your access has changed.',
+                        },
+                      })
+                  : respond({
+                      isRepo: true,
+                      branch: 'main',
+                      changes: ['invoices.ts', 'rates.ts'],
+                    }),
+              ],
             );
-            cleanups.push(
-              await withRoute(
-                page,
+            if (
+              surface === 'legacy-coding' ||
+              surface === 'legacy-coding-dock'
+            ) {
+              fixtures.push([
+                '**/api/feature-previews',
+                respond([
+                  {
+                    id: 'chat-workspace',
+                    label: 'Chat workspace',
+                    enabled: surface === 'legacy-coding',
+                  },
+                ]),
+              ]);
+            }
+            if (surface === 'legacy-flow')
+              fixtures.push([`${api}/flow/runs`, respond([])]);
+            const now = new Date().toISOString();
+            if (
+              surface === 'legacy-review' ||
+              surface === 'legacy-review-pending'
+            ) {
+              const changes =
+                surface === 'legacy-review-pending'
+                  ? [
+                      {
+                        id: 'fixture-change',
+                        projectId: project.slug,
+                        sessionId: 'billing-session',
+                        path: 'src/invoices.ts',
+                        changeType: 'modify',
+                        contentKind: 'text',
+                        baseSnapshot: {
+                          content: 'export const currency = "USD";',
+                        },
+                        proposedSnapshot: {
+                          content: 'export const currency = "EUR";',
+                        },
+                        createdAt: now,
+                        updatedAt: now,
+                        sourceRuntime: 'Fixture runtime',
+                        status: 'pending',
+                        decisions: [],
+                      },
+                    ]
+                  : [];
+              fixtures.push(
+                ['**/api/proposed-changes?*', respond(changes)],
+                [
+                  '**/api/review-evidence',
+                  respond({ receipts: [], unavailableProjects: [] }),
+                ],
+                [
+                  '**/api/survey-flow-reviews',
+                  respond({ items: [], unavailableProjects: [] }),
+                ],
+              );
+            }
+            const busy = !['setup', 'created', 'member'].includes(surface);
+            const task = (id: string, title: string) => ({
+              id,
+              projectId: project.slug,
+              title,
+              description: '',
+              priority: 'normal',
+              status: 'in_progress',
+              createdBy: 'user',
+              sessionId: id,
+              createdAt: now,
+              updatedAt: now,
+            });
+            const session = (
+              threadId: string,
+              title: string,
+              lifecycleState: string,
+            ) => ({
+              threadId,
+              displayTitle: title,
+              lifecycleState,
+              hasActiveTurn: lifecycleState === 'running',
+              provider: 'claude',
+              status: 'ready',
+              projectSlug: project.slug,
+              controlMode: 'station-owned',
+              answerability: { answerable: true },
+              isLoaded: true,
+              isPersisted: true,
+              eventCount: 4,
+              createdAt: now,
+              updatedAt: now,
+            });
+            fixtures.push(
+              [
+                '**/api/tasks?*',
+                respond(
+                  busy
+                    ? [
+                        task('review', 'Choose the invoice numbering scheme'),
+                        task('working', 'Refresh the onboarding copy'),
+                      ]
+                    : [],
+                ),
+              ],
+              [
+                '**/api/tasks',
+                respond(
+                  busy
+                    ? [
+                        task('review', 'Choose the invoice numbering scheme'),
+                        task('working', 'Refresh the onboarding copy'),
+                      ]
+                    : [],
+                ),
+              ],
+              [
                 '**/api/orchestration/sessions/read-model',
-                (route) => {
-                  if (route.request().method() !== 'GET')
-                    return rejectUnexpectedFixtureRequest(route);
-                  return route.fulfill({
-                    json: { success: true, data: sessions },
-                  });
-                },
-              ),
+                respond(
+                  busy
+                    ? [
+                        session('review', 'Invoice numbering', 'needs_input'),
+                        session('working', 'Onboarding copy', 'running'),
+                        session('failed', 'Check the tax sandbox', 'failed'),
+                      ]
+                    : [],
+                ),
+              ],
             );
+            if (surface === 'pane-picker') {
+              const descriptors = [
+                WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR,
+                WORKSPACE_CODING_DIFF_PANE_DESCRIPTOR,
+                WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR,
+              ];
+              const instances = [
+                createWorkspaceCodingTerminalPaneInstance(projectId),
+                createWorkspaceCodingDiffPaneInstance(projectId),
+                createWorkspaceCodingFileBrowserPaneInstance(projectId),
+              ];
+              fixtures.push([
+                `${api}/panes`,
+                respond({
+                  version: '1.0',
+                  projectId,
+                  projectSlug: project.slug,
+                  contributions: [],
+                  descriptors,
+                  instances,
+                  availability: descriptors.map(({ id: descriptorId }) => ({
+                    descriptorId,
+                    input: {
+                      installation: 'ready',
+                      rollout: 'available',
+                      distribution: 'enabled',
+                      configuration: 'present',
+                      context: {
+                        project: 'present',
+                        workspace: 'present',
+                        gitRepository: 'present',
+                      },
+                    },
+                  })),
+                }),
+              ]);
+            }
+            for (const [pattern, handler] of fixtures)
+              cleanup.push(await withRoute(page, pattern, handler));
           },
           async afterGoto(page) {
-            await page.evaluate(
-              (selected) =>
-                document.documentElement.setAttribute('data-theme', selected),
+            await expect(page.locator('html')).toHaveAttribute(
+              'data-theme',
               theme,
             );
-            if (surface === 'settings') {
-              const section = page.locator('#section-overview');
+            if (surface === 'unknown' || surface === 'unknown-settings') {
               await expect(
-                section.getByRole('combobox', { name: 'Resolve idle Tasks' }),
-              ).toHaveValue('7');
+                page.getByText("Couldn't load project", { exact: true }),
+              ).toBeVisible();
               await expect(
-                section.getByRole('combobox', { name: 'Notify me' }),
-              ).toBeEnabled();
-              await section.scrollIntoViewIfNeeded();
+                page.getByText(
+                  'This Project is unavailable or your access has changed.',
+                ),
+              ).toBeVisible();
               return;
             }
-            const overview = page.locator('.project-overview');
-            for (const label of [
-              'Needs you',
-              'Ready for review',
-              'Working',
-              'Landing',
-              'Idle',
-            ])
+            if (surface === 'legacy-coding') {
+              await expect(page.locator('#chat-workspace-pane')).toBeVisible();
+              await expect(page).toHaveURL(
+                /\/chats\?project=billing-platform$/,
+              );
+              return;
+            }
+            if (surface === 'legacy-coding-dock') {
+              await expect(page).toHaveURL(
+                /\/projects\/billing-platform\?dock=open$/,
+              );
+              const dock = page.locator('#chat-dock');
+              await expect(dock).toBeVisible();
+              await expect(dock).not.toHaveClass(/\bis-collapsed\b/);
+              return;
+            }
+            if (surface === 'legacy-files') {
+              await expect(page).toHaveURL(/\/files$/);
               await expect(
-                overview.getByRole('heading', {
-                  name: new RegExp(`^${label}`),
+                page.getByRole('button', { name: 'Add a pane' }),
+              ).toBeVisible();
+              return;
+            }
+            if (
+              surface === 'legacy-settings' ||
+              surface === 'overview-settings'
+            ) {
+              await expect(page).toHaveURL(
+                surface === 'overview-settings'
+                  ? /\/settings$/
+                  : /\/settings\?section=workspace$/,
+              );
+              await expect(
+                page.getByRole('heading', { name: 'Workspace', exact: true }),
+              ).toBeVisible();
+              return;
+            }
+            if (surface === 'legacy-tasks') {
+              await expect(page).toHaveURL(/\/layouts\/tasks\?view=list$/);
+            }
+            if (
+              surface === 'legacy-review' ||
+              surface === 'legacy-review-pending' ||
+              surface === 'legacy-flow'
+            ) {
+              const back = page.getByRole('link', {
+                name: surface === 'legacy-flow' ? '‹ Overview' : '‹ Tasks',
+              });
+              const tabs = page.getByRole('tablist', {
+                name: `${project.name} views`,
+              });
+              await expect(tabs).toBeVisible();
+              const phoneReviewDetail =
+                phone && surface === 'legacy-review-pending';
+              if (phoneReviewDetail) {
+                await expect(
+                  page.getByRole('button', { name: '← Back to list' }),
+                ).toBeVisible();
+                await expect(back).toBeHidden();
+              } else {
+                await expect(back).toBeVisible();
+                const backBox = await back.boundingBox();
+                expect(backBox?.x).toBeGreaterThanOrEqual(16);
+                expect(backBox?.y).toBeGreaterThan(
+                  (await tabs.boundingBox())?.y ?? 0,
+                );
+              }
+              if (surface === 'legacy-review') {
+                await expect(
+                  page.getByText('That review item is no longer pending.'),
+                ).toBeVisible();
+                const list = page.locator('.review-layout .split-pane__left');
+                const split = page.locator('.review-layout .split-pane');
+                expect((await list.boundingBox())?.width).toBe(
+                  (await split.boundingBox())?.width,
+                );
+              } else if (surface === 'legacy-review-pending') {
+                await expect(
+                  page.getByText(`Project ${project.name}`, { exact: true }),
+                ).toBeVisible();
+                await expect(
+                  page.getByRole('button', { name: 'Approve', exact: true }),
+                ).toBeInViewport({ ratio: 0.9 });
+              } else {
+                await expect(page.getByText(/No Flow runs yet/)).toBeVisible();
+              }
+              return;
+            }
+            const openDrawer = () =>
+              page.getByRole('button', { name: 'Toggle menu' }).click();
+            if (surface === 'created') {
+              if (phone) await openDrawer();
+              await page.locator('[data-new-project-trigger]').click();
+              const form = page.getByRole('dialog', { name: 'New Project' });
+              await form
+                .getByRole('textbox', { name: 'Name', exact: true })
+                .fill(project.name);
+              await form
+                .getByRole('button', { name: 'Create project', exact: true })
+                .click();
+              await expect(page).toHaveURL(/\/projects\/billing-platform$/);
+              await expect(
+                page.getByRole('heading', {
+                  name: 'Billing platform is ready',
                 }),
               ).toBeVisible();
-            await expect(overview.getByText(/Not queued/)).toBeVisible();
-            await overview
-              .getByRole('button', { name: /^Resolved · 2$/ })
-              .click();
+              // The Overview's ready card is the confirmation; no toast sits
+              // over the aside cards' actions.
+              await expect(
+                page.getByText('Project created', { exact: true }),
+              ).toHaveCount(0);
+              expect(created).toBe(true);
+              await expect(page.locator('html')).toHaveAttribute(
+                'data-theme',
+                theme,
+              );
+              return;
+            }
+            const tabs = page.getByRole('tablist', {
+              name: `${project.name} views`,
+            });
             await expect(
-              overview.getByText('Auto-resolved', { exact: true }),
+              tabs.getByRole('tab', { name: 'Tasks' }),
             ).toBeVisible();
-            // The last row can be scrolled clear of the collapsed dock: the
-            // page reserves room for it below the list. Shown that way, and
-            // asserted, so the capture proves it is reachable.
-            const last = overview.locator('.project-overview__row').last();
-            await last.evaluate((row) =>
-              row.scrollIntoView({ block: 'center' }),
-            );
-            const dock = await page
-              .locator('.chat-dock.is-collapsed')
-              .boundingBox();
-            const lastBox = await last.boundingBox();
-            expect(lastBox).not.toBeNull();
-            if (dock)
-              expect(lastBox!.y + lastBox!.height).toBeLessThanOrEqual(dock.y);
+            if (surface === 'legacy-tasks') return;
+            if (surface === 'member') {
+              await expect(tabs.getByRole('tab')).toHaveCount(2);
+              await tabs.getByRole('tab', { name: 'Tasks' }).click();
+              await expect(
+                page.getByText('There is no shared work in this Project yet.'),
+              ).toBeVisible();
+              if (phone) await openDrawer();
+              await expect(
+                page.getByLabel('Loading project conversations'),
+              ).toHaveCount(0);
+              await expect(
+                page
+                  .getByRole('toolbar', {
+                    name: `${project.name} views in sidebar`,
+                  })
+                  .getByRole('button', { name: 'Tasks' }),
+              ).toBeVisible();
+              await expect(
+                page
+                  .locator('.sidebar__project-btn')
+                  .filter({ hasText: project.name }),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('button', {
+                  name: 'Billing platform actions',
+                }),
+              ).toHaveCount(0);
+            } else if (
+              surface === 'general-channel' ||
+              surface === 'sidebar-drawer'
+            ) {
+              if (phone) await openDrawer();
+              const sidebar = page.getByRole('toolbar', {
+                name: 'Billing platform views in sidebar',
+              });
+              await expect(
+                sidebar.getByRole('button', { name: /Tasks/ }),
+              ).toBeVisible();
+              if (surface === 'general-channel') {
+                await expect(
+                  page.getByRole('button', { name: 'general', exact: true }),
+                ).toBeVisible();
+              }
+              const label = page
+                .locator('.sidebar__project-name')
+                .filter({ hasText: project.name });
+              await expect(label).toBeVisible();
+              expect(
+                await label.evaluate((el) => el.scrollWidth),
+              ).toBeLessThanOrEqual(
+                await label.evaluate((el) => el.clientWidth),
+              );
+            } else if (
+              surface === 'long-name' ||
+              surface === 'long-name-hover'
+            ) {
+              if (phone) await openDrawer();
+              const row = page.getByTitle(`Open ${project.name}`, {
+                exact: true,
+              });
+              await expect(row).toBeVisible();
+              const actions = page.getByRole('button', {
+                name: `${project.name} actions`,
+              });
+              if (surface === 'long-name-hover') await row.hover();
+              await expect(actions).toHaveCSS(
+                'opacity',
+                phone || surface === 'long-name-hover' ? '1' : '0',
+              );
+            } else if (surface === 'no-changes') {
+              const folder = page.getByRole('heading', {
+                name: 'Folder',
+                exact: true,
+              });
+              if (phone) await folder.scrollIntoViewIfNeeded();
+              await expect(folder).toBeInViewport();
+              await expect(
+                page.getByText('Changes', { exact: true }),
+              ).toHaveCount(0);
+            } else if (surface === 'setup') {
+              await expect(
+                page.getByRole('heading', {
+                  name: 'Billing platform is ready',
+                }),
+              ).toBeVisible();
+              await expect(
+                page.getByPlaceholder('What should we do in Billing platform?'),
+              ).toBeVisible();
+            } else if (surface === 'overview-groups') {
+              await expect(
+                page.getByRole('heading', { name: 'Waiting on you' }),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('heading', { name: 'In progress' }),
+              ).toBeVisible();
+              await expect(
+                page.getByRole('button', { name: 'Why it failed' }),
+              ).toBeVisible();
+              await expect(page.getByText('2 files changed')).toHaveCount(1);
+            } else if (
+              surface === 'row-actions' ||
+              surface === 'delete-confirm'
+            ) {
+              if (phone)
+                await page.getByRole('button', { name: 'Toggle menu' }).click();
+              const row = page.locator('.sidebar__project-row').filter({
+                has: page.getByRole('button', {
+                  name: 'Billing platform actions',
+                }),
+              });
+              const projectLink = row.locator('.sidebar__project-btn');
+              if (phone) {
+                const release = await pressAndHold(page, projectLink);
+                await release();
+                const archive = page.getByRole('menuitem', {
+                  name: 'Archive',
+                  exact: true,
+                });
+                await expect(archive).toBeVisible();
+                expect(
+                  (await archive.boundingBox())?.height,
+                ).toBeGreaterThanOrEqual(48);
+              } else {
+                await projectLink.click({ button: 'right' });
+                await expect(
+                  page.getByRole('menuitem', {
+                    name: 'Archive',
+                    exact: true,
+                  }),
+                ).toBeVisible();
+              }
+              if (surface === 'delete-confirm') {
+                await page
+                  .getByRole('menuitem', { name: 'Delete…', exact: true })
+                  .click();
+                const confirmation = page.getByRole('alertdialog', {
+                  name: 'Delete Project',
+                });
+                for (const title of ['Removes', 'Stops', 'Keeps']) {
+                  await expect(
+                    confirmation.getByText(title, { exact: true }),
+                  ).toBeVisible();
+                }
+                if (phone) {
+                  await expect
+                    .poll(async () => {
+                      const rect = await confirmation.boundingBox();
+                      return rect && rect.y + rect.height;
+                    })
+                    .toBeCloseTo(viewport.height, 0);
+                }
+              }
+            } else {
+              await page
+                .getByRole('button', { name: 'Add a pane', exact: true })
+                .click();
+              const dialog = page.getByRole('dialog', { name: 'Add a pane' });
+              await expect(
+                dialog.getByRole('button', { name: 'Changes Add' }),
+              ).toBeVisible();
+              const rows = dialog.getByRole('list', {
+                name: 'Workspace panes',
+              });
+              await expect(rows.getByRole('listitem')).toHaveCount(3);
+            }
           },
           async cleanup() {
-            for (const cleanup of cleanups.splice(0)) await cleanup();
-            if (created) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${slug}`,
-              );
-              expect(removed.ok()).toBe(true);
-            }
+            for (const restore of cleanup.splice(0)) await restore();
           },
         };
       }),
@@ -5510,13 +6367,9 @@ function roomCoordinatorScreens(): Screen[] {
 }
 
 /**
- * Channel navigation (#4794, #4795): the Project's channel list (the phone's
- * Project page; at 1440 the sidebar with one Project expanded and one
- * collapsed), a channel opened by its address, and a thread. Unread state
+ * Channel navigation (#4794, #4795): an expanded Project in the sidebar or
+ * phone drawer, a channel opened by its address, and a thread. Unread state
  * comes from the read-marker fixture.
- *
- * The channel list is captured in a frame tall enough to show the Project's
- * overview and its Room preview above the collapsed dock.
  */
 const CHANNEL_NAV_SCENES = [
   'list',
@@ -5599,6 +6452,8 @@ function channelNavigationScreens(): Screen[] {
                         success: true,
                         data: {
                           pendingCount: 1,
+                          needsYouCount: 1,
+                          needsYouCountByProject: { [slug]: 1 },
                           items: [
                             {
                               id: 'approval:gallery-sidebar',
@@ -5630,8 +6485,7 @@ function channelNavigationScreens(): Screen[] {
             const sidebar = page.getByRole('navigation', {
               name: phone ? 'Mobile navigation' : 'Primary navigation',
             });
-            // Unread and working come from the read-marker and session
-            // fixtures; the rows below are the server's answer.
+            // The read-marker fixture supplies the unread state.
             const expectProjectList = async (list: Locator) => {
               await expect(
                 list.getByRole('button', { name: 'general, 3 unread' }),
@@ -5640,13 +6494,7 @@ function channelNavigationScreens(): Screen[] {
                 list.getByRole('button', { name: 'design', exact: true }),
               ).toBeVisible();
               await expect(
-                list.getByRole('button', {
-                  name: 'Fix the login redirect on Safari, Task room, agent working, 2 unread',
-                }),
-              ).toBeVisible();
-              // A Task whose room never opened is not a Task room.
-              await expect(
-                list.getByRole('button', { name: /Rename the onboarding/ }),
+                list.getByRole('button', { name: /, Task room\b/ }),
               ).toHaveCount(0);
             };
             const room = page.getByRole('region', {
@@ -5727,10 +6575,16 @@ function channelNavigationScreens(): Screen[] {
                   cleanups.push(() => expand.click());
                 }
                 await expect(expand).toBeVisible();
-                const project = sidebar.getByRole('button', {
+                const project = page.getByRole('button', {
                   name: /^Onboarding revamp views/,
                 });
                 await expect(project).toHaveAccessibleName(/Needs you: 1/);
+                const projectRow = sidebar
+                  .locator('.sidebar__project-row')
+                  .filter({ has: project });
+                await expect(
+                  projectRow.getByText('1', { exact: true }),
+                ).toBeVisible();
                 await project.click();
                 const views = page.getByRole('dialog', {
                   name: 'Onboarding revamp views',
@@ -5744,25 +6598,27 @@ function channelNavigationScreens(): Screen[] {
                   await page
                     .getByRole('button', { name: 'Toggle menu' })
                     .click();
-                const project = sidebar.getByRole('button', {
-                  name: /^Onboarding revamp/,
+                const project = sidebar.getByTitle('Open Onboarding revamp', {
+                  exact: true,
                 });
-                await expect(project).toHaveAccessibleName(/Needs you: 1/);
+                await expect(project).toHaveAccessibleName(
+                  /Onboarding revamp.*Needs you: 1/,
+                );
                 await expect(
-                  project.locator('[title="Needs you: 1"]'),
+                  project.getByText('1', { exact: true }),
                 ).toBeVisible();
                 await expect(
-                  sidebar.getByRole('button', { name: /^Kontour site/ }),
+                  sidebar.getByTitle('Open Kontour site', { exact: true }),
                 ).not.toHaveAccessibleName(/Needs you/);
               }
               await page.mouse.move(0, 0);
               return;
             }
             if (phone) {
-              const list = page.getByRole('main');
-              await expectProjectList(list);
+              await page.getByRole('button', { name: 'Toggle menu' }).click();
+              await expectProjectList(sidebar);
               await expectTouchTarget(
-                list.getByRole('button', { name: 'design', exact: true }),
+                sidebar.getByRole('button', { name: 'design', exact: true }),
                 'Channel row',
               );
             } else {
@@ -5796,295 +6652,479 @@ function channelNavigationScreens(): Screen[] {
   );
 }
 
-/**
- * #5067 / #5071: the Project Library on Files & connections and a new
- * Project's Setup recommendations, both behind their Feature Previews. Each
- * screen turns its preview on for the shot and restores the operator's
- * previous choice afterwards. The Library's answer is a fixed fixture (an
- * upload, a kept file and an orphaned one) so the shot is deterministic; the
- * Setup card is the real card on a real new Project, with a chat
- * continuation pending in this tab.
- */
-const PROJECT_LIBRARY_SCENES = ['library', 'setup'] as const;
-const PROJECT_LIBRARY_DESKTOP_PAGE = {
-  width: DESKTOP.width,
-  height: 3000,
-} as const;
-const PROJECT_SETUP_DESKTOP_PAGE = {
-  width: DESKTOP.width,
-  height: 1350,
-} as const;
-const PROJECT_SETUP_PHONE_PAGE = { width: MOBILE.width, height: 1520 } as const;
-
-async function createGalleryProjectFromChat(
-  page: Page,
-  conversationId: string,
-  onCreated: (slug: string) => void,
-) {
-  const title = 'Quarterly research plan';
-  const answer = 'Start by reviewing the customer interviews.';
-  const viewport = page.viewportSize();
-  // The Save to Project action is in the desktop dock menu.
-  await page.setViewportSize(DESKTOP);
-  const restoreSession = await withRoute(
-    page,
-    '**/api/orchestration/sessions/read-model',
-    orchestrationSessionFixture({ threadId: conversationId }),
-  );
-  try {
-    await seedActiveChatSession(page, {
-      conversationId,
-      agentSlug: 'demo-agent',
-      title,
-      urlScoped: true,
+function withProjectGalleryIdentity(page: Page) {
+  return withRoute(page, '**/api/auth/status', async (route) => {
+    if (route.request().method() !== 'GET')
+      return rejectUnexpectedFixtureRequest(route);
+    await route.fulfill({
+      json: {
+        authenticated: true,
+        user: { alias: 'fixture', name: 'Gallery operator' },
+      },
     });
-    await mockRuntimeConversation(page, {
-      id: conversationId,
-      agentSlug: 'demo-agent',
-      title,
-      provider: 'claude',
-      model: 'test-model',
-      canContinue: true,
-      turns: () =>
-        buildLongSessionTurns({
-          threadId: conversationId,
-          provider: 'claude',
-          turnCount: 1,
-          replyText: () => answer,
-        }),
-    });
-    await gotoAppShell(page, `/?dock=open&chat=${conversationId}`);
-    const dock = page.locator('#chat-dock');
-    await expect(dock.getByText(answer, { exact: true })).toBeVisible();
-    await dock.getByRole('button', { name: /^More dock actions/ }).click();
-    await page
-      .getByRole('menuitem', { name: 'Save to Project…', exact: true })
-      .click();
-    const save = page.getByRole('dialog', { name: 'Save to Project' });
-    await save.getByLabel('Project', { exact: true }).selectOption({
-      label: 'New Project…',
-    });
-    await save.getByRole('button', { name: 'Review new Project' }).click();
-
-    const form = page.getByRole('dialog', { name: 'New Project' });
-    const name = form.getByRole('textbox', { name: 'Name', exact: true });
-    await expect(name).toHaveValue(title);
-    await name.fill('Quarterly research');
-    await expect(
-      form.getByRole('radio', { name: /^Start empty/ }),
-    ).toBeChecked();
-    await form.getByText('More options', { exact: true }).click();
-    await form.getByRole('textbox', { name: /^Description/ }).clear();
-
-    const [created] = await Promise.all([
-      page.waitForResponse(
-        (response) =>
-          response.request().method() === 'POST' &&
-          new URL(response.url()).pathname === '/api/projects',
-      ),
-      form.getByRole('button', { name: 'Create project', exact: true }).click(),
-    ]);
-    expect(created.ok()).toBe(true);
-    const { slug } = (await created.json()).data as { slug: string };
-    onCreated(slug);
-    await expect(page).toHaveURL(/\/projects\/quarterly-research(?:[?#]|$)/);
-    await expect(form).toBeHidden();
-  } finally {
-    await restoreSession();
-    if (viewport) await page.setViewportSize(viewport);
-  }
+  });
 }
 
 function projectLibraryScreens(): Screen[] {
-  return PROJECT_LIBRARY_SCENES.flatMap((scene) =>
-    (['dark', 'light'] as const).flatMap((theme) =>
-      [DESKTOP, MOBILE].map((device): Screen => {
-        const width = device.width === DESKTOP.width ? 'desktop' : 'mobile';
-        // Like the channel list's PHONE_PAGE: the collapsed dock overlays the
-        // bottom band of the page's scrollport, so in a 900px or 844px frame
-        // some control of these pages always sits behind it. Each frame is
-        // tall enough for the whole page, whose end carries the shell's dock
-        // clearance. The Library on a phone already ends clear of the dock.
-        const viewport =
-          scene === 'library'
-            ? device === DESKTOP
-              ? PROJECT_LIBRARY_DESKTOP_PAGE
-              : device
-            : device === DESKTOP
-              ? PROJECT_SETUP_DESKTOP_PAGE
-              : PROJECT_SETUP_PHONE_PAGE;
-        const fixtureId = `gallery-${scene}-${theme}-${device.width}`;
-        const slug = scene === 'library' ? fixtureId : 'quarterly-research';
-        const previewId =
-          scene === 'library' ? 'project-library' : 'continue-in-project';
-        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
-        let previousEnabled: boolean | undefined;
-        let createdProjectSlug: string | undefined;
-        let restoreHandshake: (() => Promise<void>) | undefined;
-        const screen: Screen = {
-          name: `project-${scene}-${theme}-${width}`,
-          title:
-            scene === 'library'
-              ? `Project Library — ${theme}, ${viewport.width}px`
-              : `Setup recommendations — ${theme}, ${viewport.width}px`,
-          path:
-            scene === 'library'
-              ? `/projects/${slug}?section=sources`
-              : `/projects/${slug}`,
-          viewport,
-          async beforeGoto(page) {
-            request = createAuthenticatedE2ERequest(page.request);
-            const previews = await request.get(
-              `${resolveE2EApiBase()}/api/feature-previews`,
-            );
-            expect(previews.ok()).toBe(true);
-            const preview = (await previews.json()).data.find(
-              (entry: { id: string }) => entry.id === previewId,
-            );
-            expect(preview).toBeDefined();
-            previousEnabled = preview.enabled;
-            const enabled = await request.put(
-              `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
-              { data: { enabled: true } },
-            );
-            expect(enabled.ok()).toBe(true);
-            if (scene === 'library') {
-              const project = await request.post(
-                `${resolveE2EApiBase()}/api/projects`,
-                { data: { name: 'Quarterly research', slug } },
-              );
-              expect(project.ok()).toBe(true);
-              createdProjectSlug = slug;
-              const projectId = (await project.json()).data.id as string;
-              // The Library mounts only when the host advertises it; the
-              // gallery's shared handshake advertises nothing by default.
-              restoreHandshake = await withRoute(
+  const states = [
+    'library',
+    'library-empty',
+    'library-error',
+    'library-recovered',
+    'library-full',
+    'files-top',
+    'knowledge-libraries-connect',
+    'knowledge-libraries-disconnect',
+    'knowledge-libraries-attach',
+    'knowledge-libraries-read-only',
+    'knowledge-libraries-error',
+  ] as const;
+  return states.flatMap(projectLibraryStateScreens);
+}
+
+function projectLibraryStateScreens(state: string): Screen[] {
+  const capturesKnowledgeLibraries = state.startsWith('knowledge-libraries-');
+  return (['dark', 'light'] as const).flatMap((theme) =>
+    [DESKTOP, MOBILE].map((device): Screen => {
+      const width = device.width === DESKTOP.width ? 'desktop' : 'mobile';
+      const viewport =
+        device === DESKTOP ? { width: DESKTOP.width, height: 3000 } : device;
+      const slug = `gallery-${state}-${theme}-${device.width}`;
+      let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+      let createdProjectSlug: string | undefined;
+      let recovered = false;
+      const cleanups: (() => Promise<void>)[] = [];
+      const screen: Screen = {
+        name: `project-${state}-${theme}-${width}`,
+        title: `Project ${state} — ${theme}, ${viewport.width}px`,
+        path: `/projects/${slug}/files`,
+        viewport,
+        async beforeGoto(page) {
+          request = createAuthenticatedE2ERequest(page.request);
+          cleanups.push(await withProjectGalleryIdentity(page));
+          const project = await request.post(
+            `${resolveE2EApiBase()}/api/projects`,
+            { data: { name: 'Quarterly research', slug } },
+          );
+          expect(project.ok()).toBe(true);
+          createdProjectSlug = slug;
+          const fixture = (await project.json()).data;
+          const projectId = fixture.id as string;
+          if (capturesKnowledgeLibraries) {
+            cleanups.push(
+              ...(await withGalleryKnowledgeLibraries(
                 page,
-                '**/.well-known/station/v1',
-                (route) =>
-                  fulfillGalleryStationHandshake(route, false, {
-                    projectLibrary: true,
-                  }),
-              );
-              await page.route(
-                `**/api/projects/${slug}/library`,
-                async (route) => {
-                  if (route.request().method() !== 'GET')
-                    return route.continue();
-                  await route.fulfill({
+                state,
+                slug,
+                projectId,
+              )),
+            );
+          }
+          cleanups.push(
+            await withRoute(page, `**/api/projects/${slug}`, (route) => {
+              if (route.request().method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              return route.fulfill({
+                json: {
+                  success: true,
+                  data: { ...fixture, workingDirectory: '/work/research' },
+                },
+              });
+            }),
+          );
+          // The Library mounts only when the host advertises it; the
+          // gallery's shared handshake advertises nothing by default.
+          cleanups.push(
+            await withRoute(page, '**/.well-known/station/v1', (route) =>
+              fulfillGalleryStationHandshake(route, false, {
+                projectLibrary: true,
+              }),
+            ),
+          );
+          cleanups.push(
+            await withRoute(
+              page,
+              `**/api/projects/${slug}/library`,
+              async (route) => {
+                if (route.request().method() !== 'GET')
+                  return rejectUnexpectedFixtureRequest(route);
+                if (
+                  state === 'library-error' ||
+                  (state === 'library-recovered' && !recovered)
+                ) {
+                  return route.fulfill({
+                    status: 503,
+                    json: { success: false, error: 'Library unavailable.' },
+                  });
+                }
+                await route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      version: 'project-library/v1',
+                      projectId,
+                      partial: false,
+                      truncated: false,
+                      items:
+                        state === 'library' || state === 'library-full'
+                          ? [
+                              {
+                                kind: 'upload',
+                                relativePath: 'sources/interview-notes.md',
+                                byteLength: 18_432,
+                                mediaType: 'text/markdown',
+                                modifiedAt: '2026-11-14T16:20:00.000Z',
+                              },
+                              {
+                                kind: 'task-output',
+                                outputId: 'gallery-output-report',
+                                taskId: 'gallery-task-report',
+                                title: 'Findings report',
+                                fileName: 'findings-report.md',
+                                sourcePath: 'out/findings-report.md',
+                                mediaType: 'text/markdown',
+                                byteLength: 9_216,
+                                contentAvailable: true,
+                                createdAt: '2026-11-13T11:05:00.000Z',
+                                task: {
+                                  state: 'present',
+                                  title: 'Summarize the customer interviews',
+                                },
+                              },
+                              {
+                                kind: 'task-output',
+                                outputId: 'gallery-output-draft',
+                                taskId: 'gallery-task-deleted',
+                                title: 'Early draft',
+                                fileName: 'early-draft.txt',
+                                sourcePath: 'early-draft.txt',
+                                mediaType: 'text/plain',
+                                byteLength: 2_048,
+                                contentAvailable: true,
+                                createdAt: '2026-11-02T09:40:00.000Z',
+                                task: { state: 'orphaned' },
+                              },
+                            ]
+                          : [],
+                    },
+                  },
+                });
+              },
+            ),
+          );
+          if (state === 'library-full') {
+            cleanups.push(
+              await withRoute(
+                page,
+                `**/api/projects/${slug}/library/uploads?*`,
+                (route) => {
+                  if (route.request().method() !== 'PUT')
+                    return rejectUnexpectedFixtureRequest(route);
+                  return route.fulfill({
+                    status: 413,
                     json: {
-                      success: true,
-                      data: {
-                        version: 'project-library/v1',
-                        projectId,
-                        partial: false,
-                        truncated: false,
-                        items: [
-                          {
-                            kind: 'upload',
-                            relativePath: 'sources/interview-notes.md',
-                            byteLength: 18_432,
-                            mediaType: 'text/markdown',
-                            modifiedAt: '2026-11-14T16:20:00.000Z',
-                          },
-                          {
-                            kind: 'task-output',
-                            outputId: 'gallery-output-report',
-                            taskId: 'gallery-task-report',
-                            title: 'Findings report',
-                            fileName: 'findings-report.md',
-                            sourcePath: 'out/findings-report.md',
-                            mediaType: 'text/markdown',
-                            byteLength: 9_216,
-                            contentAvailable: true,
-                            createdAt: '2026-11-13T11:05:00.000Z',
-                            task: {
-                              state: 'present',
-                              title: 'Summarize the customer interviews',
-                            },
-                          },
-                          {
-                            kind: 'task-output',
-                            outputId: 'gallery-output-draft',
-                            taskId: 'gallery-task-deleted',
-                            title: 'Early draft',
-                            fileName: 'early-draft.txt',
-                            sourcePath: 'early-draft.txt',
-                            mediaType: 'text/plain',
-                            byteLength: 2_048,
-                            contentAvailable: true,
-                            createdAt: '2026-11-02T09:40:00.000Z',
-                            task: { state: 'orphaned' },
-                          },
-                        ],
-                      },
+                      success: false,
+                      persisted: false,
+                      code: 'library-full',
+                      error:
+                        "This project's Library is full (2 GB or 2,000 files).",
                     },
                   });
                 },
-              );
-            } else {
-              await createGalleryProjectFromChat(page, fixtureId, (slug) => {
-                createdProjectSlug = slug;
-              });
-            }
-          },
-          async afterGoto(page) {
-            await page.evaluate(
-              (selected) =>
-                document.documentElement.setAttribute('data-theme', selected),
-              theme,
+              ),
             );
-            if (scene === 'library') {
-              const list = page.getByRole('list', { name: 'Library files' });
-              await expect(list).toBeVisible();
-              await expect(list.getByText('Orphaned')).toBeVisible();
+          }
+        },
+        async afterGoto(page) {
+          await page.evaluate(
+            (selected) =>
+              document.documentElement.setAttribute('data-theme', selected),
+            theme,
+          );
+          const files = page.getByRole('region', {
+            name: 'Files',
+            exact: true,
+          });
+          const folder = files.getByRole('heading', {
+            name: 'Folder and repositories',
+          });
+          await expect(folder).toBeVisible();
+          const gutter = await files
+            .locator(':scope > [data-page-section]')
+            .first()
+            .boundingBox();
+          expect(gutter?.x).toBeGreaterThanOrEqual(16);
+          await expect(
+            files.getByRole('button', {
+              name: 'Import documents',
+              exact: true,
+            }),
+          ).toHaveCount(0);
+          if (capturesKnowledgeLibraries) {
+            await showGalleryKnowledgeLibraries(
+              files,
+              state,
+              width === 'mobile',
+            );
+            return;
+          }
+          if (state === 'files-top') {
+            await expect(
+              files.getByText('/work/research', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              files.getByRole('button', { name: 'Browse files' }),
+            ).toBeVisible();
+            return;
+          }
+          if (state === 'library-error' || state === 'library-recovered') {
+            const failure = files.getByText("Couldn't load the Library");
+            await expect(failure).toBeVisible();
+            await failure.scrollIntoViewIfNeeded();
+            const retry = files
+              .getByRole('button', { name: 'Retry', exact: true })
+              .first();
+            await expect(retry).toBeVisible();
+            if (state === 'library-recovered') {
+              recovered = true;
+              await retry.click();
               await expect(
-                list.getByRole('button', {
-                  name: 'From Summarize the customer interviews',
-                }),
+                files.getByText('This Library is empty', { exact: true }),
               ).toBeVisible();
-              await list.scrollIntoViewIfNeeded();
-            } else {
-              const card = page.getByRole('region', {
-                name: 'Setup recommendations',
-              });
-              await expect(card).toBeVisible();
-              await expect(
-                card.getByRole('checkbox', {
-                  name: /New Task: Continue: Quarterly research plan/,
-                }),
-              ).toBeChecked();
-              await expect(
-                card.getByRole('button', { name: 'Apply', exact: true }),
-              ).toBeVisible();
-              await card.scrollIntoViewIfNeeded();
             }
-            await page.mouse.move(0, 0);
-          },
-          async cleanup() {
-            await restoreHandshake?.();
-            restoreHandshake = undefined;
-            if (createdProjectSlug) {
-              const removed = await request.delete(
-                `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
-              );
-              expect(removed.ok()).toBe(true);
-              createdProjectSlug = undefined;
-            }
-            if (previousEnabled !== undefined) {
-              const restored = await request.put(
-                `${resolveE2EApiBase()}/api/feature-previews/${previewId}`,
-                { data: { enabled: previousEnabled } },
-              );
-              expect(restored.ok()).toBe(true);
-              previousEnabled = undefined;
-            }
-          },
-        };
-        return screen;
-      }),
-    ),
+            return;
+          }
+          if (state === 'library-empty') {
+            const empty = files.getByText('This Library is empty', {
+              exact: true,
+            });
+            await expect(empty).toBeVisible();
+            await empty.scrollIntoViewIfNeeded();
+            return;
+          }
+          if (state === 'library-full') {
+            await expect(
+              files
+                .getByRole('list', { name: 'Library files' })
+                .getByRole('listitem'),
+            ).toHaveCount(3);
+            await files.getByLabel('Choose files to add').setInputFiles({
+              name: 'interview-notes.md',
+              mimeType: 'text/markdown',
+              buffer: Buffer.from('Fixture notes'),
+            });
+            const refusal = files.getByText(
+              'Library is full (2 GB or 2,000 files)',
+              { exact: true },
+            );
+            await expect(refusal).toBeVisible();
+            await refusal.scrollIntoViewIfNeeded();
+            return;
+          }
+          const list = page.getByRole('list', { name: 'Library files' });
+          await expect(list).toBeVisible();
+          await expect(list.getByText('Orphaned')).toBeVisible();
+          await expect(
+            list.getByRole('button', {
+              name: 'From Summarize the customer interviews',
+            }),
+          ).toBeVisible();
+          await list.scrollIntoViewIfNeeded();
+          await page.mouse.move(0, 0);
+        },
+        async cleanup() {
+          for (const release of cleanups.splice(0)) await release();
+          if (createdProjectSlug) {
+            const removed = await request.delete(
+              `${resolveE2EApiBase()}/api/projects/${createdProjectSlug}`,
+            );
+            expect(removed.ok()).toBe(true);
+            createdProjectSlug = undefined;
+          }
+        },
+      };
+      return screen;
+    }),
   );
+}
+
+async function withGalleryKnowledgeLibraries(
+  page: Page,
+  state: string,
+  slug: string,
+  projectId: string,
+) {
+  const readOnly = state === 'knowledge-libraries-read-only';
+  const attach = state === 'knowledge-libraries-attach';
+  const displayName = attach ? 'Research archive' : 'Research notes';
+  const root = {
+    id: 'root:fixture-research',
+    scope: { kind: 'project', projectSlug: slug },
+    ...(!attach && { projectId, registrationId: 'fixture-research' }),
+    adapterId: 'kit-default-store',
+    displayName,
+    ...(!readOnly && { storeRoot: '/work/research-notes' }),
+    createdAt: '2026-11-14T16:20:00.000Z',
+  };
+  return [
+    await withRoute(page, '**/api/knowledge/roots', (route) => {
+      if (route.request().method() !== 'GET')
+        return rejectUnexpectedFixtureRequest(route);
+      if (state === 'knowledge-libraries-error')
+        return route.fulfill({
+          status: 503,
+          json: {
+            success: false,
+            error: 'Knowledge libraries could not be loaded.',
+          },
+        });
+      return route.fulfill({
+        json: {
+          success: true,
+          data: state === 'knowledge-libraries-connect' ? [] : [root],
+        },
+      });
+    }),
+    await withRoute(page, '**/api/knowledge/adapters', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: [
+                {
+                  id: 'kit-default-store',
+                  displayName: 'Station file library',
+                },
+              ],
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    ),
+    await withRoute(page, '**/api/knowledge/capabilities', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: {
+              success: true,
+              data: {
+                canManageSources: !readOnly,
+                canAttachLegacy: !readOnly,
+                canCheckHostPaths: !readOnly,
+              },
+            },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    ),
+    await withRoute(page, '**/api/knowledge/roots/validate', (route) => {
+      if (
+        route.request().method() !== 'POST' ||
+        state !== 'knowledge-libraries-connect'
+      )
+        return rejectUnexpectedFixtureRequest(route);
+      expect(route.request().postDataJSON()).toEqual({
+        adapterId: 'kit-default-store',
+        storeRoot: '/work/research-notes',
+      });
+      return route.fulfill({ json: { success: true, data: { ok: true } } });
+    }),
+  ];
+}
+
+async function showGalleryKnowledgeLibraries(
+  files: Locator,
+  state: string,
+  mobile: boolean,
+) {
+  const libraries = files.getByRole('region', { name: 'Knowledge libraries' });
+  const heading = libraries.getByRole('heading', {
+    name: 'Knowledge libraries',
+  });
+  await expect(heading).toBeVisible();
+  if (state === 'knowledge-libraries-connect') {
+    await libraries
+      .getByText('Connect an existing library on this Station')
+      .click();
+    const path = libraries.getByRole('textbox', {
+      name: 'Path on the Station host',
+    });
+    const name = libraries.getByRole('textbox', {
+      name: 'Library name (optional)',
+    });
+    await name.fill('Research notes');
+    await path.fill('/work/research-notes');
+    if (mobile) {
+      for (const input of [name, path]) {
+        const box = await input.boundingBox();
+        expect(box?.height).toBeGreaterThanOrEqual(44);
+        expect(box?.width).toBeGreaterThan(270);
+      }
+    }
+    await libraries.getByRole('button', { name: 'Check library' }).click();
+    const ready = libraries
+      .getByRole('status')
+      .filter({ hasText: 'Ready to connect.' });
+    await expect(ready).toBeVisible();
+    await libraries.evaluate((section) =>
+      section.scrollIntoView({ block: 'center' }),
+    );
+    const checkBox = await libraries
+      .getByRole('button', { name: 'Check library' })
+      .boundingBox();
+    const connectBox = await libraries
+      .getByRole('button', { name: 'Connect library' })
+      .boundingBox();
+    expect(
+      checkBox && connectBox && connectBox.x - checkBox.x - checkBox.width,
+    ).toBeGreaterThan(0);
+    if (mobile) {
+      const box = await ready.boundingBox();
+      expect(box && box.y + box.height).toBeLessThan(MOBILE.height - 60);
+    }
+    return;
+  }
+  if (state === 'knowledge-libraries-error') {
+    await expect(
+      libraries.getByText("Couldn't load knowledge libraries"),
+    ).toBeVisible();
+    await heading.scrollIntoViewIfNeeded();
+    return;
+  }
+  if (state === 'knowledge-libraries-read-only') {
+    await expect(
+      libraries.getByText(
+        'You can read connected libraries. The Station operator manages them.',
+      ),
+    ).toBeVisible();
+    await expect(
+      libraries.getByRole('button', { name: 'Disconnect' }),
+    ).toHaveCount(0);
+    await libraries.getByText('Library details', { exact: true }).click();
+    await expect(
+      libraries.getByText('Format: Station file library'),
+    ).toBeVisible();
+    await expect(libraries.locator('code')).toHaveCount(0);
+    await libraries.evaluate((section) =>
+      section.scrollIntoView({ block: 'center' }),
+    );
+    return;
+  }
+  const attach = state === 'knowledge-libraries-attach';
+  await libraries
+    .getByRole('button', {
+      name: attach ? 'Attach to this Project' : 'Disconnect',
+    })
+    .click();
+  const dialog = files.page().getByRole('dialog', {
+    name: attach ? 'Attach this library?' : 'Disconnect this library?',
+  });
+  await expect(dialog).toBeVisible();
+  if (mobile) {
+    await expect
+      .poll(async () => {
+        const box = await dialog.boundingBox();
+        return box ? Math.abs(box.y + box.height - 844) : Infinity;
+      })
+      .toBeLessThan(2);
+  }
 }
 
 /** Real dock composition with an engine-owned child transcript, under a controlled provider. */
@@ -6410,7 +7450,11 @@ function childChatScreens(): Screen[] {
               name: 'Chat actions',
               exact: true,
             });
-            for (const control of [back, extent, actions]) {
+            const newChat = header.getByRole('button', {
+              name: 'New chat',
+              exact: true,
+            });
+            for (const control of [back, actions, newChat, extent]) {
               await control.click({ trial: true });
               const box = (await control.boundingBox())!;
               expect(box.width).toBeGreaterThanOrEqual(44);
@@ -6422,26 +7466,23 @@ function childChatScreens(): Screen[] {
             const backBox = (await back.boundingBox())!;
             const extentBox = (await extent.boundingBox())!;
             const actionsBox = (await actions.boundingBox())!;
+            const newChatBox = (await newChat.boundingBox())!;
             expect(backBox.x + backBox.width).toBeLessThanOrEqual(
               titleBox.x + 0.5,
             );
             expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(
-              extentBox.x + 0.5,
-            );
-            expect(extentBox.x + extentBox.width).toBeLessThanOrEqual(
               actionsBox.x + 0.5,
+            );
+            expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(
+              newChatBox.x + 0.5,
+            );
+            expect(newChatBox.x + newChatBox.width).toBeLessThanOrEqual(
+              extentBox.x + 0.5,
             );
 
             await actions.click();
             const sheet = page.getByRole('dialog', { name: 'Chat actions' });
-            const newChat = sheet.getByRole('menuitem', {
-              name: 'New chat',
-              exact: true,
-            });
-            await newChat.click({ trial: true });
-            const newChatBox = (await newChat.boundingBox())!;
-            expect(newChatBox.width).toBeGreaterThanOrEqual(44);
-            expect(newChatBox.height).toBeGreaterThanOrEqual(44);
+            await expect(sheet).toBeVisible();
             await sheet
               .getByRole('button', { name: 'Close actions menu' })
               .click();
@@ -6841,18 +7882,440 @@ function personMentionScreens(): Screen[] {
 const PROJECT_SETTINGS_DESKTOP_PAGE = { width: 1440, height: 2500 } as const;
 const PROJECT_SETTINGS_PHONE_PAGE = { width: 390, height: 1200 } as const;
 
+function projectFactoryScreens(): Screen[] {
+  return ([false, true] as const).flatMap((enabled) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      [DESKTOP, MOBILE].map((viewport): Screen => {
+        const size = viewport === MOBILE ? 'mobile' : 'desktop';
+        const name = `project-factory-${enabled ? '' : 'off-'}${theme}-${size}`;
+        const slug = `gallery-${name}`;
+        const api = resolveE2EApiBase();
+        const preview = 'open-factory-inspection';
+        const setting = `${api}/api/feature-previews/${preview}`;
+        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+        let previous: boolean | undefined;
+        let created = false;
+        let reads = 0;
+        let stopCounting: (() => void) | undefined;
+        const countRead = (req: { url(): string }) => {
+          if (
+            new URL(req.url()).pathname === `/api/projects/${slug}/open-factory`
+          )
+            reads++;
+        };
+        return {
+          name,
+          title: `Project Factory inspection ${enabled ? 'on' : 'off'} — ${theme}, ${viewport.width}px`,
+          path: `/projects/${slug}/edit?section=open-factory`,
+          viewport,
+          captureTheme: theme,
+          async beforeGoto(page) {
+            reads = 0;
+            page.on('request', countRead);
+            stopCounting = () => page.off('request', countRead);
+            request = createAuthenticatedE2ERequest(page.request);
+            const previews = await request.get(`${api}/api/feature-previews`);
+            expect(previews.ok()).toBe(true);
+            const entry = (await previews.json()).data.find(
+              (item: { id: string }) => item.id === preview,
+            );
+            expect(entry).toBeDefined();
+            previous = entry.enabled;
+            expect(
+              (await request.put(setting, { data: { enabled } })).ok(),
+            ).toBe(true);
+            const workingDirectory = test.info().outputPath(slug);
+            mkdirSync(join(workingDirectory, 'workers/foreman'), {
+              recursive: true,
+            });
+            copyFileSync(
+              new URL('../factory.yaml', import.meta.url),
+              join(workingDirectory, 'factory.yaml'),
+            );
+            copyFileSync(
+              new URL('../workers/foreman/worker.md', import.meta.url),
+              join(workingDirectory, 'workers/foreman/worker.md'),
+            );
+            const project = await request.post(`${api}/api/projects`, {
+              data: { name: 'Station review', slug, workingDirectory },
+            });
+            expect(project.ok()).toBe(true);
+            created = true;
+            if (!enabled) {
+              const denied = await request.get(
+                `${api}/api/projects/${slug}/open-factory`,
+              );
+              expect(denied.status()).toBe(404);
+              expect(await denied.json()).toMatchObject({
+                code: 'feature_preview_disabled',
+              });
+            }
+          },
+          async afterGoto(page) {
+            const section = page.locator('#section-open-factory');
+            if (!enabled) {
+              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(section).toHaveCount(0);
+              await expect(
+                page.getByRole('link', { name: 'Factory', exact: true }),
+              ).toHaveCount(0);
+              expect(reads).toBe(0);
+              return;
+            }
+            const inspect = section.getByRole('button', {
+              name: 'Inspect factory.yaml',
+            });
+            await expect(inspect).toBeVisible();
+            expect(reads).toBe(0);
+            await inspect.click();
+            await expect(
+              section.getByText('Station change review', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section.getByText('Complete', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section
+                .getByRole('list', { name: 'Stages' })
+                .locator('.open-factory__stage-name'),
+            ).toHaveText([
+              'Scope the change',
+              'Inspect the diff and evidence',
+              'Report the decision',
+            ]);
+            await expect(
+              section.getByText('maintainer_decision', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section.getByRole('button', { name: 'Show names and commands' }),
+            ).toHaveAttribute('aria-expanded', 'false');
+            await expect(
+              section.getByText('kontourai/station', { exact: true }),
+            ).toHaveCount(0);
+            expect(reads).toBe(1);
+          },
+          async cleanup() {
+            stopCounting?.();
+            try {
+              if (created) {
+                expect(
+                  (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+                ).toBe(true);
+                created = false;
+              }
+            } finally {
+              if (previous !== undefined) {
+                expect(
+                  (
+                    await request.put(setting, { data: { enabled: previous } })
+                  ).ok(),
+                ).toBe(true);
+                previous = undefined;
+              }
+            }
+          },
+        };
+      }),
+    ),
+  );
+}
+
+function factoryRehearsalScreens(): Screen[] {
+  return (['off', 'project', 'task'] as const).flatMap((mode) =>
+    (['dark', 'light'] as const).flatMap((theme) =>
+      [DESKTOP, MOBILE].map((viewport): Screen => {
+        const name = `factory-rehearsal-${mode}-${theme}-${viewport === MOBILE ? 'mobile' : 'desktop'}`;
+        const slug = `gallery-${name}`;
+        const api = resolveE2EApiBase();
+        const setting = `${api}/api/feature-previews/open-factory-runs`;
+        let request: ReturnType<typeof createAuthenticatedE2ERequest>;
+        let previous: boolean | undefined;
+        let created = false;
+        let run: { id: string; revision: number; grantId: string } | undefined;
+        let repository: string | undefined;
+        let attempt = 0;
+        let answers = 0;
+        let trackedPage: Page | undefined;
+        const countAnswer = (req: { url(): string }) => {
+          if (
+            /\/open-factory-runs\/runs\/[^/]+\/responses$/.test(
+              new URL(req.url()).pathname,
+            )
+          )
+            answers++;
+        };
+        return {
+          name,
+          title: `Factory rehearsal — ${mode}, ${theme}, ${viewport.width}px`,
+          path: `/projects/${slug}/edit?section=open-factory-runs`,
+          viewport,
+          captureTheme: theme,
+          async beforeGoto(page) {
+            created = false;
+            run = undefined;
+            previous = undefined;
+            answers = 0;
+            trackedPage = page;
+            page.on('request', countAnswer);
+            request = createAuthenticatedE2ERequest(page.request);
+            const previews = await request.get(`${api}/api/feature-previews`);
+            expect(previews.ok()).toBe(true);
+            const entry = (await previews.json()).data.find(
+              (item: { id: string }) => item.id === 'open-factory-runs',
+            );
+            expect(entry).toBeDefined();
+            previous = entry.enabled;
+            expect(
+              (
+                await request.put(setting, {
+                  data: { enabled: mode !== 'off' },
+                })
+              ).ok(),
+            ).toBe(true);
+            // Deleting the Project leaves its checkout intact. A second
+            // capture needs its own initial commit in a fresh repository.
+            attempt++;
+            const workingDirectory = test
+              .info()
+              .outputPath(attempt === 1 ? slug : `${slug}-attempt-${attempt}`);
+            mkdirSync(workingDirectory);
+            repository = workingDirectory;
+            mkdirSync(join(workingDirectory, 'workers/foreman'), {
+              recursive: true,
+            });
+            copyFileSync(
+              new URL('../factory.yaml', import.meta.url),
+              join(workingDirectory, 'factory.yaml'),
+            );
+            copyFileSync(
+              new URL('../workers/foreman/worker.md', import.meta.url),
+              join(workingDirectory, 'workers/foreman/worker.md'),
+            );
+            const options = {
+              cwd: workingDirectory,
+              windowsHide: true,
+              timeout: 10_000,
+            };
+            execFileSyncBounded('git', ['init', '-q', '-b', 'main'], options);
+            execFileSyncBounded(
+              'git',
+              [
+                'config',
+                '--local',
+                'remote.origin.url',
+                'https://github.com/kontourai/station.git',
+              ],
+              options,
+            );
+            execFileSyncBounded(
+              'git',
+              ['add', 'factory.yaml', 'workers/foreman/worker.md'],
+              options,
+            );
+            execFileSyncBounded(
+              'git',
+              [
+                '-c',
+                'user.name=Station fixture',
+                '-c',
+                'user.email=fixture@example.invalid',
+                '-c',
+                'commit.gpgsign=false',
+                'commit',
+                '-q',
+                '-m',
+                'Review fixture',
+              ],
+              options,
+            );
+            const project = await request.post(`${api}/api/projects`, {
+              data: { name: 'Station review', slug, workingDirectory },
+            });
+            expect(project.ok()).toBe(true);
+            created = true;
+          },
+          async afterGoto(page) {
+            const section = page.locator('#section-open-factory-runs');
+            if (mode === 'off') {
+              await expect(page.locator('#section-workspace')).toBeVisible();
+              await expect(section).toHaveCount(0);
+              await expect(
+                page.getByRole('link', { name: 'Factory runs', exact: true }),
+              ).toHaveCount(0);
+              return;
+            }
+            await expect(
+              section.getByText('Rehearsal only. No model runs.'),
+            ).toBeVisible();
+            await section
+              .getByRole('button', { name: 'New rehearsal' })
+              .click();
+            await section
+              .getByRole('button', { name: 'Check blueprint' })
+              .click();
+            await expect(
+              section.getByText('Can rehearse', { exact: true }),
+            ).toBeVisible();
+            await section
+              .getByLabel('Run foreman on')
+              .selectOption('station.read-only-review');
+            await section
+              .getByRole('button', { name: 'Use approve, revise, cancel' })
+              .click();
+            await section.getByRole('button', { name: /^Review/ }).click();
+            await expect(
+              section.getByText('Ready to grant', { exact: true }),
+            ).toBeVisible();
+            await section.getByRole('button', { name: 'Grant access' }).click();
+            const [launch] = await Promise.all([
+              page.waitForResponse(
+                (response) =>
+                  response.request().method() === 'POST' &&
+                  new URL(response.url()).pathname ===
+                    '/api/open-factory-runs/runs',
+              ),
+              section.getByRole('button', { name: 'Launch rehearsal' }).click(),
+            ]);
+            expect(launch.ok()).toBe(true);
+            run = (await launch.json()).data.run;
+            expect(run).toBeDefined();
+            await expect(
+              section.getByText('Needs your answer', { exact: true }),
+            ).toBeVisible();
+            await expect(
+              section.getByText('Model execution disabled', { exact: true }),
+            ).toHaveCount(2);
+            if (mode === 'task')
+              await section.getByRole('button', { name: 'Open Task' }).click();
+            const panel =
+              mode === 'project'
+                ? section
+                : page.getByRole('region', {
+                    name: 'Factory run',
+                    exact: true,
+                  });
+            const gate = panel.getByRole('heading', {
+              name: /^Answer maintainer_decision.*inspect · attempt 1$/,
+            });
+            await expect(gate).toBeVisible();
+            await panel.getByRole('radio', { name: /revise/ }).check();
+            await expect(
+              panel.getByRole('button', { name: 'Record answer' }),
+            ).toBeDisabled();
+            await expect(panel.getByLabel('Note (required)')).toBeEmpty();
+            if (mode === 'project' && viewport === DESKTOP) {
+              // Centering the gate alone can tuck the first tabs and All runs
+              // under the sticky header. The choices fit at the top on desktop.
+              const back = section.getByRole('button', { name: 'All runs' });
+              await back.evaluate((element) => {
+                for (
+                  let node: Element | null = element;
+                  node;
+                  node = node.parentElement
+                )
+                  node.scrollTop = 0;
+              });
+              await back.click({ trial: true });
+              await expect(
+                panel.getByRole('radio', { name: /revise/ }),
+              ).toBeInViewport();
+            } else {
+              await gate.evaluate((element) =>
+                element.scrollIntoView({ block: 'center' }),
+              );
+            }
+            expect(answers).toBe(0);
+          },
+          async cleanup() {
+            trackedPage?.off('request', countAnswer);
+            try {
+              if (run) {
+                const base = `${api}/api/open-factory-runs`;
+                const canceled = await request.post(
+                  `${base}/runs/${run.id}/cancel`,
+                  {
+                    data: {
+                      expectedRevision: run.revision,
+                      reason: 'Gallery capture finished',
+                    },
+                  },
+                );
+                expect(canceled.ok()).toBe(true);
+                expect((await canceled.json()).data.run.status).toBe(
+                  'canceled',
+                );
+                const revoked = await request.post(
+                  `${base}/grants/${run.grantId}/revoke`,
+                );
+                expect(revoked.ok()).toBe(true);
+              }
+              if (created)
+                expect(
+                  (await request.delete(`${api}/api/projects/${slug}`)).ok(),
+                ).toBe(true);
+            } finally {
+              try {
+                if (previous !== undefined)
+                  expect(
+                    (
+                      await request.put(setting, {
+                        data: { enabled: previous },
+                      })
+                    ).ok(),
+                  ).toBe(true);
+              } finally {
+                if (repository) rmSync(repository, { recursive: true });
+                repository = undefined;
+              }
+            }
+          },
+        };
+      }),
+    ),
+  );
+}
+
 function projectCoordinationScreens(): Screen[] {
-  const sections = ['brief', 'memory', 'models', 'usage'] as const;
+  const sections = [
+    'brief',
+    'memory',
+    'models',
+    'usage',
+    'workspace',
+    'views',
+    'views-remove',
+    'settings-list',
+    'add-view',
+    'draft',
+    'refused',
+    'rules-offer',
+    'unavailable',
+    'pull-requests-unavailable',
+    'partial-save',
+  ] as const;
   return sections.flatMap((section) =>
     (['dark', 'light'] as const).flatMap((theme) =>
       [
         PROJECT_SETTINGS_DESKTOP_PAGE,
-        section === 'brief' || section === 'models'
+        section === 'brief' || section === 'models' || section === 'workspace'
           ? PROJECT_SETTINGS_PHONE_PAGE
           : MOBILE,
       ].map((viewport): Screen => {
         const size = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
         const slug = `gallery-brief-${section}-${theme}-${size}`;
+        const settingsSection =
+          section === 'draft' ||
+          section === 'refused' ||
+          section === 'rules-offer'
+            ? 'general'
+            : section === 'unavailable'
+              ? 'memory'
+              : section === 'pull-requests-unavailable' ||
+                  section === 'partial-save'
+                ? 'pull-requests'
+                : section === 'views-remove'
+                  ? 'views'
+                  : section;
         let request: ReturnType<typeof createAuthenticatedE2ERequest>;
         const cleanups: (() => Promise<void>)[] = [];
         let created = false;
@@ -6860,10 +8323,25 @@ function projectCoordinationScreens(): Screen[] {
         return {
           name: `project-${section}-${theme}-${size}`,
           title: `Project settings ${section} — ${theme}, ${viewport.width}px`,
-          path: `/projects/${slug}/edit?section=${section}`,
+          path:
+            section === 'settings-list'
+              ? `/projects/${slug}/settings`
+              : section === 'add-view'
+                ? `/projects/${slug}`
+                : `/projects/${slug}/settings?section=${settingsSection}`,
           viewport,
           async beforeGoto(page) {
             request = createAuthenticatedE2ERequest(page.request);
+            cleanups.push(await withProjectGalleryIdentity(page));
+            cleanups.push(
+              await withRoute(page, '**/.well-known/station/v1', (route) =>
+                fulfillGalleryStationHandshake(route, false, {
+                  projectAgentInstructions: true,
+                  projectViewPreferences: true,
+                  projectLibrary: true,
+                }),
+              ),
+            );
             const previews = await request.get(
               `${resolveE2EApiBase()}/api/feature-previews`,
             );
@@ -6875,7 +8353,7 @@ function projectCoordinationScreens(): Screen[] {
             previousPreview = preview.enabled;
             const enabled = await request.put(
               `${resolveE2EApiBase()}/api/feature-previews/project-coordination`,
-              { data: { enabled: true } },
+              { data: { enabled: section !== 'unavailable' } },
             );
             expect(enabled.ok()).toBe(true);
             cleanups.push(async () => {
@@ -6907,6 +8385,239 @@ function projectCoordinationScreens(): Screen[] {
             );
             expect(response.ok()).toBe(true);
             created = true;
+            let project = (await response.json()).data;
+            if (section === 'rules-offer') {
+              project = {
+                ...project,
+                instructionsMigratedAt: project.createdAt,
+              };
+              cleanups.push(
+                await withRoute(
+                  page,
+                  `**/api/projects/${slug}/knowledge/ns/rules`,
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: [
+                          {
+                            id: 'fixture-rules',
+                            filename: 'project-rules.md',
+                            namespace: 'rules',
+                            chunkCount: 1,
+                          },
+                        ],
+                      },
+                    });
+                  },
+                ),
+              );
+            }
+            if (section === 'partial-save') {
+              const previewId = 'pull-request-agent-feedback';
+              const prior = (await previews.json()).data.find(
+                (item: { id: string }) => item.id === previewId,
+              );
+              expect(prior).toBeDefined();
+              const previewUrl = `${resolveE2EApiBase()}/api/feature-previews/${previewId}`;
+              expect(
+                (
+                  await request.put(previewUrl, { data: { enabled: true } })
+                ).ok(),
+              ).toBe(true);
+              cleanups.push(async () => {
+                expect(
+                  (
+                    await request.put(previewUrl, {
+                      data: { enabled: prior.enabled },
+                    })
+                  ).ok(),
+                ).toBe(true);
+              });
+              cleanups.push(
+                await withRoute(
+                  page,
+                  '**/api/pull-requests/context?*',
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    if (
+                      new URL(route.request().url()).searchParams.get(
+                        'project',
+                      ) !== slug
+                    )
+                      return route.fallback();
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: {
+                          available: true,
+                          provider: 'github',
+                          host: 'github.com',
+                          repository: { owner: 'example', name: 'export' },
+                          automation: {
+                            feedback: true,
+                            taskBranchDiscovery: true,
+                          },
+                        },
+                      },
+                    });
+                  },
+                ),
+                await withRoute(
+                  page,
+                  `**/api/pull-request-feedback/projects/${slug}/defaults`,
+                  (route) => {
+                    if (route.request().method() === 'PUT')
+                      return route.fulfill({
+                        status: 409,
+                        json: {
+                          success: false,
+                          persisted: false,
+                          error:
+                            'Reload to see the current pull request settings, then retry.',
+                        },
+                      });
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: {
+                          projectSlug: slug,
+                          canChange: true,
+                          settings: {
+                            fixFailingChecks: false,
+                            addressReviewComments: false,
+                            reviewEachHead: false,
+                          },
+                          stillOn: 0,
+                        },
+                      },
+                    });
+                  },
+                ),
+              );
+            }
+            cleanups.push(
+              await withRoute(page, `**/api/projects/${slug}`, (route) => {
+                const method = route.request().method();
+                if (method === 'PUT' && section === 'refused') {
+                  return route.fulfill({
+                    status: 400,
+                    json: {
+                      success: false,
+                      persisted: false,
+                      error: 'Choose a unique project name.',
+                    },
+                  });
+                }
+                if (method === 'PUT' && section === 'partial-save')
+                  project = { ...project, ...route.request().postDataJSON() };
+                else if (method !== 'GET')
+                  return rejectUnexpectedFixtureRequest(route);
+                return route.fulfill({
+                  json: {
+                    success: true,
+                    data: {
+                      ...project,
+                      workingDirectory: '/work/export',
+                      ...(settingsSection === 'views'
+                        ? { views: { hidden: ['notes'] } }
+                        : {}),
+                    },
+                  },
+                });
+              }),
+            );
+            if (settingsSection === 'views') {
+              cleanups.push(
+                await withRoute(
+                  page,
+                  `**/api/projects/${slug}/layouts`,
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: [
+                          {
+                            id: 'notes',
+                            slug: 'notes',
+                            name: 'Release notes',
+                            type: 'custom',
+                            plugin: 'Release desk',
+                          },
+                        ],
+                      },
+                    });
+                  },
+                ),
+              );
+            }
+            if (section === 'add-view') {
+              cleanups.push(
+                await withRoute(page, '**/api/plugins', (route) => {
+                  if (route.request().method() !== 'GET')
+                    return rejectUnexpectedFixtureRequest(route);
+                  return route.fulfill({
+                    json: {
+                      success: true,
+                      plugins: [
+                        {
+                          name: 'knowledge-docs',
+                          displayName: 'Knowledge Docs',
+                          version: '1.0.0',
+                        },
+                        {
+                          name: 'daily-brief',
+                          displayName: 'Daily brief',
+                          version: '1.0.0',
+                        },
+                      ],
+                    },
+                  });
+                }),
+                await withRoute(
+                  page,
+                  '**/api/projects/layouts/available',
+                  (route) => {
+                    if (route.request().method() !== 'GET')
+                      return rejectUnexpectedFixtureRequest(route);
+                    return route.fulfill({
+                      json: {
+                        success: true,
+                        data: [
+                          {
+                            id: 'plugin:knowledge-docs:docs',
+                            source: 'plugin',
+                            name: 'Knowledge Docs',
+                            slug: 'docs',
+                            type: 'custom',
+                            plugin: 'knowledge-docs',
+                            visible: true,
+                            installable: true,
+                            enabled: true,
+                            policy: {},
+                            sourceIdentity: {
+                              id: 'gallery-docs',
+                              kind: 'local',
+                            },
+                            lifecycle: {
+                              itemId: 'gallery-docs',
+                              state: 'installed',
+                            },
+                          },
+                        ],
+                      },
+                    });
+                  },
+                ),
+              );
+            }
             if (section === 'memory') {
               for (const note of [
                 {
@@ -7009,8 +8720,119 @@ function projectCoordinationScreens(): Screen[] {
                 document.documentElement.setAttribute('data-theme', selected),
               theme,
             );
-            const body = page.locator('.project-settings__body');
-            if (section === 'brief') {
+            const body = page.locator('.project-settings__content');
+            if (section === 'draft' || section === 'refused') {
+              const goal = body.getByRole('textbox', {
+                name: 'Goal',
+                exact: true,
+              });
+              await goal.fill('Verify every export before the release');
+              await expect(
+                body.getByText('Unsaved changes', { exact: true }),
+              ).toBeVisible();
+              const discard = body.getByRole('button', {
+                name: 'Discard',
+                exact: true,
+              });
+              const save = body.getByRole('button', {
+                name: 'Save',
+                exact: true,
+              });
+              await expect(discard).toBeVisible();
+              if (size === 'mobile') {
+                await goal.blur();
+                await goal.evaluate((field) =>
+                  field.scrollIntoView({ block: 'center' }),
+                );
+                await expect(save).toBeInViewport({ ratio: 1 });
+                await expect
+                  .poll(() =>
+                    save.evaluate((button) => {
+                      const { x, y, width, height } =
+                        button.getBoundingClientRect();
+                      return button.contains(
+                        document.elementFromPoint(
+                          x + width / 2,
+                          y + height / 2,
+                        ),
+                      );
+                    }),
+                  )
+                  .toBe(true);
+              }
+              if (section === 'refused') {
+                await save.click();
+                await expect(
+                  body.getByText('Not saved', { exact: true }),
+                ).toBeVisible();
+                await expect(goal).toHaveValue(
+                  'Verify every export before the release',
+                );
+                await expect(
+                  body.getByRole('status').filter({ hasText: 'Not saved' }),
+                ).toContainText('It said: Choose a unique project name.');
+              }
+            } else if (section === 'rules-offer') {
+              const notice = body.getByText(
+                "Agents on Station's engine still get this project's rules from Knowledge › Rules & Steering.",
+                { exact: true },
+              );
+              await expect(notice).toBeVisible();
+              await expect(
+                body.getByText(
+                  'Copy them into Instructions, or dismiss them so agents stop getting them. Save to apply.',
+                  { exact: true },
+                ),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('button', { name: 'Copy them here' }),
+              ).toBeVisible();
+              const dismiss = body.getByRole('button', {
+                name: 'Dismiss',
+                exact: true,
+              });
+              await expect(dismiss).toBeVisible();
+              await notice.evaluate((element) =>
+                element.scrollIntoView({ block: 'center' }),
+              );
+              if (size === 'mobile') {
+                const box = await dismiss.boundingBox();
+                expect(box?.height).toBeGreaterThanOrEqual(44);
+                expect(box?.width).toBeGreaterThanOrEqual(44);
+              }
+            } else if (section === 'partial-save') {
+              await body
+                .getByRole('switch', { name: 'Watch Task pull requests' })
+                .click();
+              const feedback = body.getByRole('switch', {
+                name: 'Fix failing checks automatically',
+              });
+              await feedback.click();
+              await body
+                .getByRole('button', { name: 'Save', exact: true })
+                .click();
+              await expect(
+                body.getByText(
+                  'Some settings were saved. Unsaved changes are kept here until you retry.',
+                ),
+              ).toBeVisible();
+              await expect(feedback).toBeChecked();
+            } else if (section === 'unavailable') {
+              await expect(
+                body.getByText('Project memory, models and usage is off', {
+                  exact: true,
+                }),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('button', {
+                  name: 'Enable it in Feature previews',
+                }),
+              ).toBeVisible();
+            } else if (section === 'pull-requests-unavailable') {
+              await expect(
+                body.getByRole('button', { name: 'Choose a folder' }),
+              ).toBeVisible();
+            } else if (section === 'brief') {
               await expect(
                 body.getByRole('textbox', { name: 'Goal', exact: true }),
               ).toHaveValue('Ship the new export flow by Friday');
@@ -7020,11 +8842,93 @@ function projectCoordinationScreens(): Screen[] {
               ).toBeVisible();
             } else if (section === 'models') {
               await expect(
-                body.getByRole('combobox', {
-                  name: 'Project chat effort',
-                  exact: true,
+                body.getByRole('combobox', { name: 'Agent', exact: true }),
+              ).toBeVisible();
+            } else if (section === 'workspace') {
+              await expect(
+                body.getByRole('textbox', { name: 'Folder' }),
+              ).toBeVisible();
+            } else if (settingsSection === 'views') {
+              await expect(
+                body.getByRole('button', { name: 'Add one of your apps' }),
+              ).toBeVisible();
+              await expect(
+                body.getByText(
+                  'From your app Release desk · this project only',
+                ),
+              ).toBeVisible();
+              await expect(
+                body.getByRole('switch', {
+                  name: 'Show Release notes as a tab',
                 }),
-              ).toHaveValue('medium');
+              ).not.toBeChecked();
+              if (section === 'views-remove') {
+                if (size === 'mobile') {
+                  await body
+                    .getByRole('button', { name: 'Release notes', exact: true })
+                    .click();
+                  const actions = page.getByRole('dialog', {
+                    name: 'Release notes',
+                  });
+                  await expect(actions).toBeVisible();
+                  await expect
+                    .poll(async () => {
+                      const panel = await actions.boundingBox();
+                      return panel ? Math.round(panel.y + panel.height) : 0;
+                    })
+                    .toBe(viewport.height);
+                  await actions
+                    .getByRole('button', { name: 'Remove', exact: true })
+                    .click();
+                } else {
+                  await body
+                    .getByRole('button', { name: 'Remove', exact: true })
+                    .click();
+                }
+                await expect(
+                  page.getByRole('heading', {
+                    name: 'Remove Release notes from Export redesign?',
+                  }),
+                ).toBeVisible();
+              }
+            } else if (section === 'settings-list') {
+              await expect(
+                page.getByRole('navigation', {
+                  name: 'Project settings sections',
+                }),
+              ).toBeVisible();
+            } else if (section === 'add-view') {
+              await page
+                .getByRole('button', {
+                  name: viewport.width === 390 ? 'Add view' : 'Add a view',
+                  exact: true,
+                })
+                .click();
+              const picker = page.getByRole('dialog', {
+                name: 'Views in Export redesign',
+              });
+              await expect(
+                picker.getByRole('link', {
+                  name: 'Find apps with a project view',
+                }),
+              ).toBeVisible();
+              await expect(picker.getByText('Not for projects')).toBeVisible();
+              await expect(
+                picker.getByRole('button', { name: 'Add', exact: true }),
+              ).toBeEnabled();
+              await picker.evaluate((element) =>
+                Promise.all(
+                  element
+                    .getAnimations({ subtree: true })
+                    .filter(
+                      (animation) =>
+                        animation.effect?.getTiming().iterations !== Infinity,
+                    )
+                    .map((animation) =>
+                      animation.finished.catch(() => undefined),
+                    ),
+                ),
+              );
             } else {
               await expect(
                 body.getByRole('table', { name: 'By Task' }),
@@ -7081,10 +8985,29 @@ function externalHistoryScreens(): Screen[] {
                 {
                   id: 'external-session-history',
                   label: 'Third-party history',
-                  description: 'Browse older conversations.',
+                  description:
+                    'Now a setting in Host options, with a choice for each engine. This switch can no longer be changed.',
                   enabled: true,
+                  graduated: true,
                 },
               ]),
+            ),
+            // A host that serves the setting: History offers only the
+            // engines turned on there.
+            await withRoute(
+              page,
+              '**/api/orchestration/external-history/settings',
+              read({
+                enabled: true,
+                providers: {
+                  claude: true,
+                  codex: false,
+                  opencode: false,
+                  grok: false,
+                  acp: false,
+                },
+                acpListing: false,
+              }),
             ),
             await withRoute(
               page,
@@ -8327,6 +10250,7 @@ const SCREENS: Screen[] = [
   ...peerRequestScreens(),
   ...shareAnswerPairingScreens(),
   ...externalHistoryScreens(),
+  ...projectFactoryScreens(),
   ...projectCoordinationScreens(),
   ...roomConversationScreens(),
   ...roomCoordinatorScreens(),
@@ -9644,15 +11568,16 @@ const SCREENS: Screen[] = [
             await composer
               .getByRole('textbox', { name: 'Message', exact: true })
               .fill('Follow up on this');
-            const trigger = composer.getByTestId('run-setup-trigger');
+            const trigger = composer.getByRole('button', {
+              name: /^Agent & model:/,
+            });
             await expect(trigger).toHaveAccessibleName(new RegExp(agent));
-            await expect(trigger).toHaveAttribute(
-              'title',
-              new RegExp(
-                names === 'long'
-                  ? 'Reasoning Model With A Very Long Version Id 2026'
-                  : model,
-              ),
+            await expect(
+              trigger.locator('.agent-model-trigger__model'),
+            ).toHaveText(
+              names === 'long'
+                ? /reasoning.model.with.a.very.long.version.id.2026/i
+                : model,
             );
             const send = composer.locator('.chat-input__send-btn');
             const controlBox = (await trigger.boundingBox())!;
@@ -9677,11 +11602,11 @@ const SCREENS: Screen[] = [
             expect(
               await composer.evaluate((el) => el.scrollWidth <= el.clientWidth),
             ).toBe(true);
-            if (width === 412 && names === 'long') {
+            if (width === 1440 && names === 'long') {
               // Read glyph geometry through every clipping ancestor. textContent
               // alone includes the Agent and separator even when neither paints.
               const firstVisibleGlyph = await trigger
-                .locator('.composer-run-control__label')
+                .locator('.agent-model-trigger__model')
                 .evaluate((label) => {
                   const walker = document.createTreeWalker(
                     label,
@@ -9721,17 +11646,21 @@ const SCREENS: Screen[] = [
               expect(firstVisibleGlyph).not.toBeNull();
               expect(firstVisibleGlyph).not.toBe('·');
             }
-            if (width === 320)
+            if (width <= 412) {
+              // The one-row phone bar shows the chip's marks, not its label.
               await expect(
-                trigger.locator('.chat-input__chip-stack'),
+                trigger.locator('.agent-model-trigger__marks'),
+              ).toBeVisible();
+              await expect(
+                trigger.locator('.agent-model-trigger__model'),
               ).toBeHidden();
+            }
             if (width === 320 && names === 'short') {
-              await composer
-                .getByRole('button', {
-                  name: 'More draft options',
-                  exact: true,
-                })
-                .click();
+              const actions = composer.getByRole('button', {
+                name: 'Composer actions',
+                exact: true,
+              });
+              await actions.click();
               await page
                 .getByRole('menuitem', { name: 'Saved drafts', exact: true })
                 .click();
@@ -9746,12 +11675,8 @@ const SCREENS: Screen[] = [
                   exact: true,
                 })
                 .click();
-              await composer
-                .getByRole('button', {
-                  name: 'More draft options',
-                  exact: true,
-                })
-                .click();
+              await expect(drafts).toBeHidden();
+              await actions.click();
               await page
                 .getByRole('menuitem', { name: 'Clear message', exact: true })
                 .click();
@@ -9872,7 +11797,9 @@ const SCREENS: Screen[] = [
         async (page) => {
           const draft = await openGalleryNewChatDraft(page);
           const trigger = draft.getByTestId('run-setup-trigger');
-          await expect(trigger).toContainText('⚠');
+          const warning = trigger.locator('.composer-run-control__safety svg');
+          await expect(warning).toBeVisible();
+          await expect(warning).toBeInViewport();
           await expect(trigger).toHaveAccessibleName(/Full access/);
           await expect(trigger).toBeInViewport();
           const model = trigger.locator('.composer-run-control__model');
@@ -9895,7 +11822,7 @@ const SCREENS: Screen[] = [
           ).toBeInViewport();
           await expect(
             draft.getByRole('button', {
-              name: /^(Speak message|Microphone unavailable)$/,
+              name: /^(Dictate message|Microphone unavailable)$/,
             }),
           ).toBeInViewport();
         },
@@ -10056,6 +11983,18 @@ const SCREENS: Screen[] = [
             const box = await picker.boundingBox();
             expect(box!.x).toBeGreaterThanOrEqual(0);
             expect(box!.y + box!.height).toBeLessThanOrEqual(viewport.height);
+            // The picker owns its styles: opened from New chat (no reply chip
+            // loaded), its Agent rail is still a narrow column beside the
+            // models, not full-width rows.
+            const rail = picker.getByRole('navigation', { name: 'Agents' });
+            const railBox = (await rail.boundingBox())!;
+            const modelsBox = (await picker
+              .getByRole('region', { name: 'Models', exact: true })
+              .boundingBox())!;
+            expect(railBox.width).toBeLessThan(80);
+            expect(railBox.x + railBox.width).toBeLessThanOrEqual(
+              modelsBox.x + 0.5,
+            );
           },
           true,
         ),
@@ -10367,8 +12306,14 @@ const SCREENS: Screen[] = [
   ...childChatScreens(),
   ...agentsSheetScreens(),
   ...stationSwitcherScreens(),
+  ...taskBenchmarkScreens(false),
+  ...taskBenchmarkScreens(),
+  ...taskBenchmarkScreens(true, true),
   ...taskCapabilityScreens(),
   ...pullRequestWatchScreens(),
+  // Canceling a rehearsal retains Task history even after Project deletion.
+  // Run these after the fresh Home and single-chat captures on this Station.
+  ...factoryRehearsalScreens(),
 ];
 
 async function statusRasterState(page: Page) {
@@ -11080,7 +13025,10 @@ test('build gallery — capture key screens', async ({ page }) => {
                   });
                   if (await hideActivity.count()) await hideActivity.click();
                 }
-                if (requestedState.searchParams.get('dock') !== 'open') {
+                if (
+                  !screen.keepOpenDock &&
+                  requestedState.searchParams.get('dock') !== 'open'
+                ) {
                   const collapseChat = page.getByRole('button', {
                     name: 'Collapse chat',
                     exact: true,
@@ -11147,7 +13095,10 @@ test('build gallery — capture key screens', async ({ page }) => {
                     };
                   });
                 }
-                if (screen.name !== 'settings-info-tip') {
+                if (
+                  screen.name !== 'settings-info-tip' &&
+                  !screen.name.startsWith('project-long-name-hover-')
+                ) {
                   await page.mouse.move(0, 0);
                 }
                 if (screen.captureTheme) {
@@ -11162,6 +13113,12 @@ test('build gallery — capture key screens', async ({ page }) => {
                   await expect(page.locator('html')).toHaveAttribute(
                     'data-theme',
                     screen.captureTheme,
+                  );
+                }
+                if (screen.expectedTheme) {
+                  await expect(page.locator('html')).toHaveAttribute(
+                    'data-theme',
+                    screen.expectedTheme,
                   );
                 }
                 await photo();
@@ -11479,6 +13436,45 @@ test('build gallery — capture key screens', async ({ page }) => {
     ok,
     `every selected gallery screen should render; failed: ${failedReasons.join('; ') || 'none recorded'}`,
   ).toBe(selectedScreens.length);
+  const projectHashes = new Map(
+    shots
+      .filter((shot) => shot.ok && shot.screen.name.startsWith('project-'))
+      .map((shot) => [shot.screen.name, shot.sha256]),
+  );
+  const assertDistinctFrames = (first: string, second: string) => {
+    const firstHash = projectHashes.get(first);
+    const secondHash = projectHashes.get(second);
+    if (firstHash && secondHash) {
+      expect(
+        firstHash,
+        `${first} and ${second} show different states`,
+      ).not.toBe(secondHash);
+    }
+  };
+  for (const name of projectHashes.keys()) {
+    if (/-light-(desktop|mobile)$/.test(name)) {
+      assertDistinctFrames(
+        name,
+        name.replace(/-light-(desktop|mobile)$/, '-dark-$1'),
+      );
+    }
+  }
+  for (const theme of ['light', 'dark']) {
+    assertDistinctFrames(
+      `project-no-changes-${theme}-mobile`,
+      `project-overview-groups-${theme}-mobile`,
+    );
+    for (const size of ['desktop', 'mobile']) {
+      assertDistinctFrames(
+        `project-legacy-coding-${theme}-${size}`,
+        `project-legacy-coding-dock-${theme}-${size}`,
+      );
+      assertDistinctFrames(
+        `project-legacy-review-${theme}-${size}`,
+        `project-legacy-review-pending-${theme}-${size}`,
+      );
+    }
+  }
   if (
     selectedScreens.some(
       (screen) => screen.name === 'overlay-dock-project-mismatch',
@@ -11501,4 +13497,40 @@ test('build gallery — capture key screens', async ({ page }) => {
     expect(body?.transform).toBe('none');
     expect(body?.opacity).toBe('1');
   }
+});
+
+test('Factory rehearsal can start a fresh capture after stopping before navigation', async ({
+  page,
+}) => {
+  const name = 'factory-rehearsal-off-dark-desktop';
+  const screen = factoryRehearsalScreens().find((entry) => entry.name === name);
+  if (!screen?.beforeGoto || !screen.cleanup)
+    throw new Error(`Missing rehearsal fixture for ${name}`);
+  const request = createAuthenticatedE2ERequest(page.request);
+  const url = `${resolveE2EApiBase()}/api/projects/gallery-${name}`;
+  const directories = new Set<string>();
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      await screen.beforeGoto(page);
+      const response = await request.get(url);
+      expect(response.ok()).toBe(true);
+      const { workingDirectory } = (await response.json()).data;
+      expect(workingDirectory).toBeTruthy();
+      directories.add(workingDirectory);
+      const committed = execFileSyncBounded(
+        'git',
+        ['ls-tree', '-r', '--name-only', 'HEAD'],
+        { cwd: workingDirectory, encoding: 'utf8', timeout: 10_000 },
+      );
+      expect(committed.trim().split(/\r?\n/)).toEqual([
+        'factory.yaml',
+        'workers/foreman/worker.md',
+      ]);
+    } finally {
+      await screen.cleanup();
+    }
+  }
+  expect(directories.size).toBe(2);
+  for (const directory of directories)
+    expect(existsSync(directory)).toBe(false);
 });

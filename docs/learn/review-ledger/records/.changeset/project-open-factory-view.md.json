@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/project-open-factory-view.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for the `@kontourai/station-contracts/project-open-factory` export: the view a Project's operator sees when inspecting its Open Factory `factory.yaml`, behind the Open Factory inspection preview.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. The SDK patch reflects a dependency version change in the same commit, not an SDK source change.",
+
+  "sources": [],
+
+  "checks": []
+}

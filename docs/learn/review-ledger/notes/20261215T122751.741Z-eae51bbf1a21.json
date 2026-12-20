@@ -1,0 +1,19 @@
+{
+  "revision": "405b8842e11e1a605865cbd6e7c4c5abce2e5728",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the reply composer and presence client. Only focused human edits after separate consent can send typing. Blur, unmount and loss of access clear it, and a same-scope role refresh preserves the draft.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/views/account/GuestTaskReply.tsx"]},
+
+    {"path":"docs/design/shell-skeletons.md","note":"Checked the frame registry against Station Devices. It uses the shared page action slot and compact Connect control on desktop and phone. The frame retains the shared heading and alignment rules.","inputs":["docs/design/shell-skeletons.md","src-ui/src/app-shell/page-frame-registry.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced suggested names, catalog refresh, shared policy versions, warning display and model changes through setup and management. Check setup survives reopening, and a confirmed save leaves the personal default alone.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified that discussion links still match one published answer and one thread through the dedicated SDK review client, using the current account and scoped read. Opening a link grants no access.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/account/guest-review-link.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the model dialog and server against editorSave.sharedTaskModels. The request binds the principal, Project, definition and previous execution. Warning display changes neither the write shape nor the operator and installed-model checks.","inputs":["docs/reference/api.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the operator’s Manage models and Turn off path alongside Contributor history, re-selection and discussion links. Existing policy warnings remain visible and opening the dialog alone reports no save. The human pilot is still separate.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the preview controls, Project settings entry and model choices. Only eligible operators can manage shared models, and the change leaves personal choices, preview defaults and guest permissions intact.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]}
+  ]
+}

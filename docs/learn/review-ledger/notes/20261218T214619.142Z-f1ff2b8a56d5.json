@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked after project-guest-shared-task-live.spec.ts and project-guest-admin-live.spec.ts changed for typing, Past answers and guest admin access. The dated pilot observations and stated limits still describe those runs.","inputs":["docs/plans/multiplayer-validation.md","tests/project-guest-shared-task-live.spec.ts","tests/project-guest-admin-live.spec.ts"]}
+  ]
+}

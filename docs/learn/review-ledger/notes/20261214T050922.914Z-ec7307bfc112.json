@@ -1,0 +1,9 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Checked that moving the hold client keeps the public export and automation operator endpoints and command contracts intact. #5869","inputs":["packages/sdk/src/client/automations.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that moving the hold client keeps the public export and automation operator endpoints and command contracts intact. #5869","inputs":["packages/sdk/src/client/automations.ts"]}
+  ]
+}

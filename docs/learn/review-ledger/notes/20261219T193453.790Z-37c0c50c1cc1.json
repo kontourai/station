@@ -1,0 +1,17 @@
+{
+  "revision": "941de1bca618b6a87da16805cfecc9b387ab2142",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only removed an unused global pulse keyframe (no stylesheet played it); citing documents describe no chat.css motion that changes.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Only removed an unused global pulse keyframe (no stylesheet played it); citing documents describe no chat.css motion that changes.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/placement.md","note":"Only removed an unused global pulse keyframe (no stylesheet played it); citing documents describe no chat.css motion that changes.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Only removed an unused global pulse keyframe (no stylesheet played it); citing documents describe no chat.css motion that changes.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Only removed an unused global pulse keyframe (no stylesheet played it); citing documents describe no chat.css motion that changes.","inputs":["src-ui/src/components/chat/chat.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only removed an unused global pulse keyframe (no stylesheet played it); citing documents describe no chat.css motion that changes.","inputs":["src-ui/src/components/chat/chat.css"]}
+  ]
+}

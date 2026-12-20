@@ -1,0 +1,7 @@
+{
+  "revision": "bb77add54a76b7e2fe2f66728f78657be356d235",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed status-pill and transcript navigation for #5869. The pill scrolls a grouped card into view when its request is presented in the review sheet, or focuses inline controls after they load. The queue is the fallback when no presentation succeeds.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatMessageList.scrollStability.test.tsx","src-ui/src/components/status/approvalReveal.ts"]}
+  ]
+}

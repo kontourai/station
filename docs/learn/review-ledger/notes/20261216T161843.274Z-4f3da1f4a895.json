@@ -1,0 +1,33 @@
+{
+  "revision": "ddefef6047aafa94d872d7428e19e9eea0bea6a3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The existing ApiBaseProvider mounts native renewal via its adapter. The outbox supervisor reuses the queue modules its existing parent imports. No new owner or mount.","inputs":["docs/architecture/module-map.md","src-ui/src/contexts/ApiBaseContext.tsx","src-ui/src/hooks/useOutboundQueueFlush.ts","src-ui/src/platform/native/nativeRelayGrantRenewalAdapter.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The shared binding helper still looks up the live repository at each guard, including alternate endpoint probes. Grant renewal construction stays behind the Tauri check.","inputs":["docs/design/native-capabilities.md","src-ui/src/contexts/ApiBaseContext.tsx","src-ui/src/platform/native/nativeRelayGrantRenewalAdapter.ts"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Reviewed subscription cleanup, the held writer, late releases and station identity capture after replacing repeated imports. The mount already imports the same queue, projection and reporting modules. No changes to delivery receipts, replay eligibility or storage format.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/hooks/useOutboundQueueFlush.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Rechecked the host scope and relay adapter changes. They select no model, engine, or Agent and do not change profile configuration.","inputs":["docs/guides/agent-configuration.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Direct, browser relay and native relay scopes use the same qualifier rules at render, selection and dispatch. Renewal still binds to the same native profile store and adapter.","inputs":["docs/guides/connections.md","src-ui/src/contexts/ApiBaseContext.tsx","src-ui/src/platform/native/nativeRelayGrantRenewalAdapter.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Verified the shell entry still starts and stops the native supervisor in an effect, defers construction until import, and leaves browser hosts out. No installed verification status changed.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/contexts/ApiBaseContext.tsx","src-ui/src/platform/native/nativeRelayGrantRenewalAdapter.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The consolidated qualifier function is local to host request selection. Delegation permissions and Station Control contract remain unchanged.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The adapter factory passes the same storage, renewal adapter and issue callback. Native relay identity still uses both binding and account. No broker setup or grant timeline change.","inputs":["docs/guides/self-hosted-broker.md","src-ui/src/contexts/ApiBaseContext.tsx","src-ui/src/platform/native/nativeRelayGrantRenewalAdapter.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Factoring host scope assembly and native binding lookup adds no protocol fields. Reviewed request liveness and endpoint matching in the bridge.","inputs":["docs/reference/api.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked public authority capture against the shared host scope builder. The builder still excludes secrets and uses the identical connection, epoch, state and qualified transport inputs.","inputs":["docs/reference/connect.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Host scope assembly still consumes the resolved origin and optional binding. Renewal setup uses the same adapter without adding environment inputs.","inputs":["docs/reference/env-vars.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The same SDK request key function now receives its qualifier from one local helper in all three paths. Reviewed browser relay, local native binding and native relay cases. SDK API unchanged.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Verified the changed bridge only constructs host keys and schedules native renewal. The example still uses the same Agent configuration and control permissions.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/contexts/ApiBaseContext.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"The native supervisor factory stays in the Station UI. The shared public authority capture and request key remain within their documented Connect boundaries.","inputs":["packages/connect/README.md","src-ui/src/contexts/ApiBaseContext.tsx"]}
+  ]
+}

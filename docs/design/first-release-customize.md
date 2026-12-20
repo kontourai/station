@@ -8,6 +8,8 @@ Engines, Providers and Knowledge become items in the Customize page, and the old
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - Connections has no page of its own. It redirects to a tab, so nobody can answer "what can this Station run right now" in one place.
 - Every tab is a narrow list beside a big "Nothing selected" box. Models repeats its list in a right-hand card.
 - Nine engines read READY, including ones with no sign-in check. READY only means the program was found, plus a check where one exists.

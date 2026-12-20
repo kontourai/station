@@ -186,10 +186,9 @@ their search terms and `highlight=` links still land.
 
 ## Density and motion
 
-The Appearance page's Display section holds two more choices (#4692), saved
-like the mode: in the device envelope, or in the signed-in person's account
-preferences, which keep them in the same sibling file as the color theme so
-an older server never parses them.
+**Appearance → Layout and motion** includes Density and Motion (#4692).
+Like Mode, both are saved on the device or in the signed-in person’s account
+preferences, in the same file as the color theme.
 
 - **Density.** Comfortable, the default, sets a 13px body size: `--st-body`,
   which reads the shared kit's `--k-text-sm`. Compact is the kit's 12.5px body; `--st-meta`
@@ -211,7 +210,20 @@ an older server never parses them.
   can settle. [`prefersReducedMotion()`](../../src-ui/src/lib/reduced-motion.ts)
   reports the preference to script-driven motion. Component stylesheets that
   key their own rules directly on the media query still follow only the device.
-  There is no choice that overrides a device asking for reduced motion.
+  The shared kit's `--k-dur*` tokens (from `@kontourai/ui` 1.21) collapse
+  under both triggers as well.
+  Expressive sets `data-motion="expressive"`. It is offered to everyone and,
+  only while the device does not ask for reduced motion, adds the page and
+  component transitions
+  ([motion](../design/motion.md#expressive-component-transitions)):
+  [`applyMotion`](../../src-ui/src/lib/display-preferences.ts) fetches their
+  stylesheet and scripts the first time Expressive applies, every rule in it and in
+  `app-shell/view-transitions.css` sits inside
+  `prefers-reduced-motion: no-preference`, and
+  [`prefersExpressiveMotion()`](../../src-ui/src/lib/reduced-motion.ts)
+  answers script the same way. With the Notification inbox preview it also
+  adds extra feedback on alerts. The setting is saved with the account. No
+  choice overrides a device asking for reduced motion.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) stamps both before
 first paint, from the same envelope or account cache as the mode, and
@@ -221,7 +233,9 @@ with the color theme, keeps them following the settings store. Evidence:
 measures the applied sizes and the startup stamp in Chromium;
 [AppearancePage.test.tsx](../../src-ui/src/__tests__/AppearancePage.test.tsx)
 and [appearance-page-keyboard.test.ts](../../src-ui/src/__tests__/appearance-page-keyboard.test.ts)
-cover the controls, keyboard use, 44px hit areas and a reload.
+cover the controls, keyboard use, 44px hit areas and a reload; the keyboard
+suite also chooses Expressive and checks that the device's reduced-motion
+request turns its transitions off and back on.
 
 ## Text size and fonts
 
@@ -267,11 +281,14 @@ account file and no server state, so an older server is unaffected.
   stack, so kit components follow. With no choice nothing is set on the root
   and each keeps its own face: Station's chrome is DM Sans and
   JetBrains Mono, while kit components still read the kit's Hanken Grotesk and
-  IBM Plex Mono, an existing difference this setting does not remove. A custom
-  name is validated, never escaped: letters, digits, spaces and `. _ + -`, up
-  to 64 characters, and it is applied inside quotes with a generic fallback.
-  Anything else is the default. The terminal view draws on a canvas with its own
-  font and is not affected.
+  IBM Plex Mono, an existing difference this setting does not remove. Each of
+  those four faces has a metric-matched local fallback second in its stack
+  ([fonts.css](../../src-ui/src/fonts.css)), so its swap keeps line heights
+  and moves text width only slightly; tokens.css restates the kit stacks to
+  add them. A custom name is validated, never escaped: letters, digits, spaces
+  and `. _ + -`, up to 64 characters, and it is applied inside quotes with a
+  generic fallback. Anything else is the default. The terminal view draws on a
+  canvas with its own font and is not affected.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) applies all three before
 first paint from the device envelope (the account appearance cache holds
@@ -313,11 +330,11 @@ disabled label can vanish); the agent guide asks for both.
 measures the guard, the palette over a named theme, suspension, the keep bar
 against hostile CSS and the countdown in Chromium.
 
-Appearance studio adds typed visual settings through a separate generated sheet
-([visual-css.ts](../../src-ui/src/lib/custom-appearance/visual-css.ts)). Its
-background is either validated raster data or the built-in [River valley](../../src-ui/src/components/StationLandscape.tsx).
-The desktop welcome and workspace share the same illustration. Its colors
-derive from theme tokens. The workspace loads the artwork on demand and keeps
+The [visual sheet](../../src-ui/src/lib/custom-appearance/visual-css.ts)
+supports a plain workspace, a validated raster or a built-in scene.
+The desktop welcome and new homes share [River valley](../../src-ui/src/components/StationLandscape.tsx).
+[Beacon coast and Moonlit dunes](../../src-ui/src/components/StationScenes.tsx)
+use the same sky and derive their colors from the same theme tokens. The workspace loads the artwork on demand and keeps
 it hidden until the visual sheet enables it. That sheet pauses
 with CSS during decisions and is omitted from palette contrast measurements.
 The existing free-form CSS sandbox keeps its no-fetch policy and 50,000-character
@@ -430,7 +447,50 @@ its reason, in `FONT_SIZE_ALLOWED` and `INLINE_FONT_SIZE_ALLOWED` in
 [ui-css-slop.mjs](../../scripts/ui-css-slop.mjs). The pane packages are held to
 the same type rules.
 
-The text on a tone's soft fill (a callout's title and body) is `--st-on-soft`,
+### One role, one type
+
+A legal token is not enough: two stylesheets can each read a legal token and
+give one kind of element two sizes. Each kind of element therefore takes its
+size, weight, line height and face from one owner, and a page that uses the
+owner does not restate them.
+
+| Element | Owner | Type at 100% (desktop, phone) |
+| --- | --- | --- |
+| Page title | `.page__title` in [page-frame.css](../../src-ui/src/components/page-frame/page-frame.css) | `--st-hero` 28px, `--st-title` 20px; strong |
+| Section title | `.page-section__title` in [page-layout.css](../../src-ui/src/views/page-layout.css); Home's "Continue" and "Recent work" take `--st-title` instead, since their rows read 14px | `--st-heading` 15px; strong |
+| Row label, row description | `.page-row__label`, `.page-row__description` in page-layout.css | `--k-text-md` 14px medium; `--k-text-sm` 13px |
+| Dialog and sheet title | `.station-dialog__title`, `.responsive-dialog-header strong` in [index.css](../../src-ui/src/index.css) | `--st-heading` 15px, 22px as a phone sheet; strong |
+| Menu row | `.menu-row` in index.css | 13px, 18px in a phone sheet |
+| Button | the kit's `.button`; [IconButton.css](../../src-ui/src/components/IconButton.css) for its icon variant | `--k-text-sm` 13px medium, the kit's face |
+| Chip, tag, count | [StatusChip.css](../../src-ui/src/components/StatusChip.css), [Tag.css](../../src-ui/src/components/Tag.css), [Count.css](../../src-ui/src/components/Count.css) | `--st-meta` 12px; a count `--st-label` 11px |
+
+`body` sets a face and no size, so an element with no size of its own, or of
+an owner's, draws at the browser's 16px and a bare heading at the browser's
+heading size, which no Text size reaches. A heading names its role.
+
+`npm run ui-css-slop:ratchet` counts `owner-type-override`: a rule outside an
+owner's stylesheet that sets `font-size`, `font-weight`, `line-height`,
+`font-family` or `font` on the owner's element, such as
+`.settings__section .page-section__title { font-size: … }`. `TYPE_OWNERS` in
+[ui-css-slop.mjs](../../scripts/ui-css-slop.mjs) lists the owners. The count
+starts at today's and only falls, so a new override fails; change the owner or
+give it a variant. The ratchet reads stylesheets only: it does not see a size
+that reaches an element by inheritance, an `em` chain, or an element with no
+rule at all.
+
+[type-roles.browser.test.tsx](../../src-ui/src/__tests__/type-roles.browser.test.tsx)
+measures those. It mounts Home, a new chat, the transcript with a tool row and
+Station markers, the reply composer, the chat list, the chat bar and its menu,
+a dialog, a toast and a Settings page in Chromium at 390px and 1440px, reads
+every visible run of text, and names each run's role. It fails on a size a
+role does not draw at today (`ROLE_SIZES` gives each role's sizes and why it
+has more than one), on text under 11px (9px for initials and glyphs), on a
+weight outside regular, medium and strong, on the code face outside code, and
+on text in a face the stylesheets do not load. The screens are production
+owners in a fixture shell, so it covers those owners, not every page. Each run
+writes its tables to `.kontourai/type-audit/`.
+
+The text on a tone's soft fill (a callout's title, body and link action) is `--st-on-soft`,
 the page's text pulled toward `CanvasText`. In a low-contrast theme the soft fill
 darkens the page under its own text, so the plain text role fails there (Tokyo
 Night day measured 4.27:1 on the warning fill).

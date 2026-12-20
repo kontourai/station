@@ -1,0 +1,13 @@
+{
+  "revision": "075e35b3aa72a8b1e07284b8c8e0b5cddeace96c",
+
+  "notes": [
+    {"path":"README.md","note":"Checked Discover and the shared catalog preview against registry target ownership and the Library removal confirmation. Verified with Drops 0.2.0 in temporary Station that a separate installation links to Library, removal can be canceled, and switching sources requires explicit removal and a fresh install review. The cited installation links, integration and SDK guidance, and first-run navigation still apply. This adds no transfer of data or publisher trust.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked Discover and the shared catalog preview against registry target ownership and the Library removal confirmation. Verified with Drops 0.2.0 in temporary Station that a separate installation links to Library, removal can be canceled, and switching sources requires explicit removal and a fresh install review. The cited installation links, integration and SDK guidance, and first-run navigation still apply. This adds no transfer of data or publisher trust.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked Discover and the shared catalog preview against registry target ownership and the Library removal confirmation. Verified with Drops 0.2.0 in temporary Station that a separate installation links to Library, removal can be canceled, and switching sources requires explicit removal and a fresh install review. The cited installation links, integration and SDK guidance, and first-run navigation still apply. This adds no transfer of data or publisher trust.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked Discover and the shared catalog preview against registry target ownership and the Library removal confirmation. Verified with Drops 0.2.0 in temporary Station that a separate installation links to Library, removal can be canceled, and switching sources requires explicit removal and a fresh install review. The cited installation links, integration and SDK guidance, and first-run navigation still apply. This adds no transfer of data or publisher trust.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

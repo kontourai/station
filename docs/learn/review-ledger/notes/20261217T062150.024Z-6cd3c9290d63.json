@@ -1,0 +1,7 @@
+{
+  "revision": "9fc8d25a9b1dc6be140a9b21c540a7ac5150ad55",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Rechecked L7 against the merged desktop build and preview guides and the native update owners. Update all requires a matching app and server selection and confirmation. The next launch consumes one request and rechecks the signed server offer, protocol and expiry before an idle restart. Ask me stays saved. The app-only build has no signed app channel and retains the manual app-first instruction. This review covers the decision and implementation, not a signed rollout or background enrollment.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/feature-previews.md","docs/guides/desktop-build.md"]}
+  ]
+}

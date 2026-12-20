@@ -18,6 +18,7 @@ import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
+import { initialStartupIsActive } from '../lib/startup-presentation';
 import { loadBuiltinChat, loadBuiltinHome } from './builtinViewLoaders';
 import { RequiredSlotRecoveryKernel } from './RequiredSlotRenderRecovery';
 import {
@@ -116,13 +117,32 @@ export function ShellBootBoundary({
     );
 
   const recoveryFailed = !previouslyAdmitted && recovery.isError;
-  const waitingForShell = defaults.isPending || (scope && recovery.isPending);
+  const checkingRecovery = Boolean(scope) && recovery.isPending;
+  const waitingForShell = defaults.isPending || checkingRecovery;
   const canOpenApp =
     previouslyAdmitted || (!recoveryFailed && !waitingForShell);
   const showApp = canOpenApp || openedConnection === connection;
 
   if (canOpenApp && openedConnection !== connection)
     setOpenedConnection(connection);
+
+  // Loading Home and Chat, and at launch the recovery check too, are steps of
+  // opening Station like those before them: the launch splash keeps covering
+  // them, and offers a way out after the same delay. The recovery screen,
+  // with its way out at once, is for a failed check and for switching
+  // Stations, when no splash covers the wait.
+  if (
+    !showApp &&
+    !recoveryFailed &&
+    (!checkingRecovery || initialStartupIsActive())
+  )
+    return (
+      <StationConnectingScreen
+        key={connection}
+        step="Loading Station"
+        answered
+      />
+    );
 
   if (!showApp)
     return (

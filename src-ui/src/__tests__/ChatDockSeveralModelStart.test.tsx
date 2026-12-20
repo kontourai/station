@@ -860,7 +860,9 @@ test('starting stops the draft microphone before Station answers', async () => {
     },
   };
   await openDraft({ runSetup: false });
-  fireEvent.click(screen.getByRole('button', { name: 'Speak message' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Dictate message' }),
+  );
   expect(state).toBe('listening');
   await sendAndStartAnother();
   expect(stopListening).toHaveBeenCalledTimes(1);
@@ -1762,8 +1764,9 @@ test('starts the same model twice with distinct thinking effort', async () => {
       .disabled,
   ).toBe(true);
   expect(screen.getByText('Already chosen')).toBeTruthy();
-  fireEvent.click(
-    within(picker).getByRole('button', { name: 'Close model picker' }),
+  fireEvent.keyDown(picker, { key: 'Escape' });
+  await waitFor(() =>
+    expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull(),
   );
   fireEvent.click(screen.getByRole('button', { name: 'Start 2 chats' }));
   await waitFor(() => expect(starts).toHaveLength(1));

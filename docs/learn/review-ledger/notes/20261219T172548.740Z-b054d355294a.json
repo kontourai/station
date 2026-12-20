@@ -1,0 +1,7 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"docs/reference/cli.md","note":"Added the open paragraph on the pinned browser purpose against local-browser.ts mintBrowserToken and runOpenCommand: identity-key check, no plain-HTTP retry, failure states from describePinnedHostFailure, and that mcp-clients authorize re-enrolls through selfAuthorizeLocalProfile. Preview label checked against pinned-host-listener.ts.","inputs":["docs/reference/cli.md","packages/cli/src/__tests__/surface-http.test.ts","packages/cli/src/commands/core-api.ts","packages/cli/src/commands/local-browser.ts"]}
+  ]
+}

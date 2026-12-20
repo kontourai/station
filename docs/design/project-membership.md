@@ -194,12 +194,15 @@ composes the current account-bound Device and Project membership with the exact
 Task incarnation, share and portable Project identity. `view` admits discovery,
 history, document and presence reads; `discuss` admits messages; `edit` admits
 edit planning. The account-bound route inventory does not admit batch settlement,
-attachments, Task memory, review or personal agent requests. The
-[Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
+attachments, Task memory, personal Task review or personal Agent requests.
+The [Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
 has separate, publication-bound routes requiring `execute` and a participating
-browser. With **Task review** enabled, readers of those answers can also
-inspect decisions. Accepting one requires the current member’s `approve`
-permission in addition to `execute`. The member's revision is captured and rechecked, including on delivery. The service notifies
+browser. With **Task review** also enabled, eligible members can
+[comment on a published answer](../reference/api.md#shared-answer-comments)
+and inspect decisions. A Contributor can preview and send selected feedback
+from other members to the original Agent. Accepting the latest answer also
+requires `approve`. The server captures the requesting member's revision
+and rechecks it through delivery. The service notifies
 in-process subscribers synchronously after a committed membership change, with
 the Project, principal and committed revision. Listener errors are isolated;
 notifications are not durable across a process failure. A stream whose captured
@@ -207,6 +210,17 @@ admission is no longer current closes, with a 15-second idle recheck as a
 fallback. Missing and unpublished Tasks give the same response. Membership
 grants no host execution or private Session access. The local account and
 route tests exercise two principals. Independent human use remains unverified.
+
+**Guest visibility.** The [presence preview](../reference/api.md#shared-task-presence)
+uses the same Project `view` action for observing and volunteering a label.
+Publishing also requires an approved participating browser and explicit
+confirmation for this visit. A Viewer can show a label. Sharing typing
+also requires Project `discuss` and a live visible visit. The guest makes
+that choice separately each visit. A read-only observer can see both signals
+without publishing either. The signed account, Device grant, membership
+revision and publication must stay current. The roster excludes the reader
+and anyone who merely holds a role. Hiding a visit leaves the person's
+membership, messages and access to published work unchanged.
 
 **Shared Task Agent configuration.** The private
 [configuration check](../../src-server/services/projects/task-room-shared-agent.ts)
@@ -405,7 +419,10 @@ handlers:
   `isLiveApproval` predicate decides this. A member's bulk
   `DELETE /notifications` clears its readable rows and keeps live approvals,
   because a dismissal declines the approval. Ordinary and settled rows
-  behave as before.
+  behave as before. The Inbox's revision-bound completion routes accept only
+  eligible updates and never dispatch an approval decision.
+  The exact request inspection and local input reply context routes use the
+  same member refusal while member turns are unavailable.
   `POST /api/orchestration/delegations/:id/respond` is not gated here; it
   already admits only the task's owner holding the Project's `approve`
   action.

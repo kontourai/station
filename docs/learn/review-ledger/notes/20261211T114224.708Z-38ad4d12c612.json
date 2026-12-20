@@ -1,0 +1,19 @@
+{
+  "revision": "4f5e21c5962d5039335565d7e1c14704f1bd4b86",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Project onboarding storage boundary and the clone acquisition caller. Browser reads, writes and removal now use the existing onboarding storage owner. Clone draft validation and the size bound remain with clone recovery.","inputs":["docs/architecture/module-map.md","packages/contracts/src/session-attention.ts","src-ui/src/lib/project-onboarding-recovery.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked reopening New Project, reloading the saved operation, and retiring the exact request against the acquisition hook and clone recovery. The same Station and authority partition, request ID and serialized draft still drive the documented recovery and cancellation flow.","inputs":["docs/guides/connections.md","src-ui/src/lib/project-onboarding-recovery.ts"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the documented document-import pointer against the import caller and storage owner. The Project and request partitions, pointer format and removal rules are unchanged by the new clone storage methods.","inputs":["docs/guides/knowledge.md","src-ui/src/lib/project-onboarding-recovery.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the New Project setup and recovery claims against the clone and Project creation callers. The clone still resumes the saved request and Project creation still retains the original destination.","inputs":["docs/guides/starter-work.md","src-ui/src/lib/project-onboarding-recovery.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked creation intent and repository acquisition recovery against the recovery modules and acquisition caller. The clone storage handoff preserves the browser key, serialized draft and exact request checks. Route contracts and server receipt handling are unchanged.","inputs":["docs/reference/api.md","src-ui/src/lib/project-onboarding-recovery.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the clone draft storage handoff against the Project acquisition caller and contract import. Clone validation stays with the UI recovery module and the change adds no public contract or acquisition payload change.","inputs":["docs/reference/contracts.md","packages/contracts/src/session-attention.ts","src-ui/src/lib/project-onboarding-recovery.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the New Project recovery steps against the retained clone key, acquisition caller and focused recovery tests. Reopening still finds the same authority-scoped operation and retains the source and commit through setup.","inputs":["docs/user/getting-started.md","src-ui/src/lib/project-onboarding-recovery.ts"]}
+  ]
+}

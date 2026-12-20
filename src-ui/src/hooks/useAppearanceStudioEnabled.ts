@@ -2,9 +2,9 @@ import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 
 /** Appearance controls follow the Station and signed-in authority that owns the view. */
-export function useAppearanceStudioEnabled(
+export function useAppearancePreviews(
   scope: (ApiRequestScope & { isCurrent(): boolean }) | null | undefined,
-): boolean {
+) {
   const query = useFeaturePreviewsQuery(
     scope?.apiBase,
     {
@@ -15,12 +15,20 @@ export function useAppearanceStudioEnabled(
     },
     scope ?? undefined,
   );
-  return (
+  const enabled = (id: string) =>
     !!scope &&
     scope.isCurrent() &&
     !query.isError &&
-    query.data?.some(
-      (preview) => preview.id === 'appearance-studio' && preview.enabled,
-    ) === true
-  );
+    query.data?.some((preview) => preview.id === id && preview.enabled) ===
+      true;
+  return {
+    studioEnabled: enabled('appearance-studio'),
+    notificationInboxEnabled: enabled('notification-inbox'),
+  };
+}
+
+export function useAppearanceStudioEnabled(
+  scope: (ApiRequestScope & { isCurrent(): boolean }) | null | undefined,
+) {
+  return useAppearancePreviews(scope).studioEnabled;
 }

@@ -178,8 +178,7 @@ async function observeReply(
       event.kind !== 9 ||
       event.pubkey !== viewer ||
       event.content !== text ||
-      !event.tags.some((t) => t[0] === 'h' && t[1] === channel) ||
-      !event.tags.some((t) => t[0] === 'e' && t[1] === root && t[3] === 'reply')
+      !matchesReviewedTags(event.tags, channel, root)
     )
       return;
     lifetime = signal;
@@ -203,4 +202,37 @@ async function observeReply(
     lifetime?.removeEventListener('abort', disconnected);
     accepted = undefined;
   }
+}
+
+// The pinned outbox appends only a client ID and millisecond timestamp.
+// A second destination, mention or invocation changes the reviewed audience.
+function matchesReviewedTags(
+  tags: Reply['tags'],
+  channel: string,
+  root: string,
+) {
+  const [where, reply, client, ms] = tags;
+  if (
+    where?.length !== 2 ||
+    where[0] !== 'h' ||
+    where[1] !== channel ||
+    reply?.length !== 4 ||
+    reply[0] !== 'e' ||
+    reply[1] !== root ||
+    reply[2] !== '' ||
+    reply[3] !== 'reply'
+  )
+    return false;
+  return (
+    tags.length === 2 ||
+    (tags.length === 4 &&
+      client?.length === 2 &&
+      client[0] === 'client-id' &&
+      /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(
+        client[1],
+      ) &&
+      ms?.length === 2 &&
+      ms[0] === 'ms' &&
+      /^\d{1,3}$/.test(ms[1]))
+  );
 }

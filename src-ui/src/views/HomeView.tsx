@@ -9,6 +9,7 @@ import {
   registerBuiltinRecovery,
 } from '../app-shell/RequiredSlotRenderRecovery';
 import { Button } from '../components/Button';
+import { WorkListsUpdatingProbe } from '../components/refresh/WorkListsUpdatingProbe';
 import { SkeletonList } from '../components/state';
 import { useConfig } from '../contexts/ConfigContext';
 import type { NavigationView } from '../types';
@@ -95,6 +96,7 @@ function BuiltinHome({ continuation, onNavigate }: HomeViewProps) {
     <HomeWorkspacePaneBindingProvider
       binding={{ model, continuation, onNavigate }}
     >
+      <WorkListsUpdatingProbe source={model.workUpdating} />
       <HomeWorkspacePane
         descriptor={WORKSPACE_HOME_PANE_DESCRIPTOR}
         instance={WORKSPACE_HOME_PANE_INSTANCE}

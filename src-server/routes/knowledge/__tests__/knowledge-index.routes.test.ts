@@ -268,6 +268,36 @@ describe('knowledge-index routes', () => {
     await add('tablet', 'Sign in to Orion before syncing.');
     await add('a-misc', 'The Orion parking permits are blue.');
     await add('orion', 'Staff directory.');
+    await add('db', 'PostgreSQLの更新日を記録する。');
+    await add('minutes', 'Our meetings are recorded for the design review.');
+    await add('schedules', '毎週火曜日の読書会は公園の東口で集合します。');
+    await add(
+      'hotfix',
+      'PR#321 shipped in v1.7.2. See reçu_03.txt for details.',
+    );
+    await add('stock', 'Telescope 40 CAD.');
+    await add('catalog', 'Telescope and tripod sizes.');
+    await add('tram', 'The hill tram leaves by the lake. It has 14 seats.');
+    await add('ferry', 'The river ferry leaves from the pier at 9:30 am.');
+    await add('workshop', 'The kiln workshop has room for twelve guests.');
+    await add('rental', 'The kayak rental price will be confirmed by email.');
+    await add('launch', 'Launch window for ZZ-221 is awaiting approval.');
+    await add('meeting', 'Attend the meeting on day 16.');
+    await add('billing', 'billing.started deliveries use the first gateway.');
+    await add(
+      'other-version',
+      'Release v3.10.21 uses the same gateway as v2.10.1.',
+    );
+    await add('handbook', 'The barcode scanner uses a rechargeable battery.');
+    await add(
+      'a-summary',
+      'Team meeting notes on status, next actions, weekly updates and plans.',
+    );
+    await add(
+      'z-instruments',
+      'Team meeting: calibrate the anemometer every autumn.',
+    );
+    await add('a-rotation', 'Team meeting status.');
     await add('wrong-ticket', 'ENG-874 root cause and INC-8740');
     await add(
       'right-ticket',
@@ -314,6 +344,42 @@ describe('knowledge-index routes', () => {
       },
     ]);
     expect(await search('OPS-874')).toEqual([]);
+    expect(await search('読書会はどこに集合する？')).toMatchObject([
+      { recordId: 'schedules', excerpt: expect.stringContaining('公園の東口') },
+    ]);
+    expect(await search('PostgreSQLの更新はいつ？')).toMatchObject([
+      { recordId: 'db' },
+    ]);
+    expect((await search('recorded meetings'))[0].recordId).toBe('minutes');
+    expect(
+      await search('How do I recharge the barcode scanners?'),
+    ).toMatchObject([{ recordId: 'handbook' }]);
+    expect((await search('team meeting status anemometer'))[0].recordId).toBe(
+      'z-instruments',
+    );
+    expect(await search('billing.cancelled deliveries')).toEqual([]);
+    expect(await search('gateway v3.10.1')).toEqual([]);
+    expect(await search('Attend the meeting on day 15')).toEqual([]);
+    expect(await search('shipped in v1.2')).toEqual([]);
+    expect(await search('How much does the telescope cost?')).toMatchObject([
+      { recordId: 'stock', excerpt: expect.stringContaining('40 CAD') },
+    ]);
+    expect(await search('How much does kayak rental cost?')).toEqual([]);
+    expect(await search('What date was ZZ-221 approved?')).toEqual([]);
+    expect(await search('What time does the hill tram leave?')).toEqual([]);
+    expect(
+      (await search('What time does the river ferry leave?'))[0],
+    ).toMatchObject({ recordId: 'ferry' });
+    expect(
+      (await search('How many guests fit in the kiln workshop?'))[0],
+    ).toMatchObject({ recordId: 'workshop' });
+    expect((await search('hill tram'))[0]).toMatchObject({ recordId: 'tram' });
+    for (const query of ['#321', 'PR#321', 'reçu_03.txt', 'v1.7.2']) {
+      expect(await search(query)).toMatchObject([{ recordId: 'hotfix' }]);
+    }
+    expect((await search('gateway v3.10.21'))[0].recordId).toBe(
+      'other-version',
+    );
     expect(await search('How long should I keep my invoices?')).toMatchObject([
       { recordId: 'terms', excerpt: expect.stringContaining('seven years') },
     ]);
@@ -327,6 +393,7 @@ describe('knowledge-index routes', () => {
       { recordId: 'right-ticket' },
     ]);
     expect(await search(`${question} OPS-874`)).toEqual([]);
+    expect(await search(`${question} #235`)).toEqual([]);
     expect((await search('PR #234')).map((hit) => hit.recordId)).toEqual([
       'z-budget',
     ]);
@@ -473,17 +540,25 @@ describe('knowledge-index routes', () => {
         index: { mode: 'hybrid' },
       });
     }
-    embed.mockResolvedValueOnce([
-      deterministicVector('Release guide for Mac', 4),
-    ]);
-    expect(
-      await (
-        await search({ query: 'INC-874', indexedRegistrationId: pins })
-      ).json(),
-    ).toMatchObject({
-      data: [],
-      index: { mode: 'hybrid' },
-    });
+    for (const query of [
+      'INC-874',
+      'release #235',
+      'release v3.10.1',
+      'What time is the Mac release?',
+      'What is the Solaris release schedule?',
+      'How much does the Mac release cost?',
+      'billing.cancelled',
+    ]) {
+      embed.mockResolvedValueOnce([
+        deterministicVector('Release guide for Mac', 4),
+      ]);
+      expect(
+        await (await search({ query, indexedRegistrationId: pins })).json(),
+      ).toMatchObject({
+        data: [],
+        index: { mode: 'hybrid' },
+      });
+    }
     embed.mockRejectedValueOnce(new Error('provider offline'));
     expect(
       await (await search({ indexedRegistrationId: pins })).json(),
@@ -1375,9 +1450,15 @@ describe('knowledge-index routes', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const body = await readJson<{ success: boolean; error: string }>(res);
+      const body = await readJson<{
+        success: boolean;
+        code: string;
+        error: string;
+      }>(res);
       expect(res.status).toBe(400);
       expect(body.success).toBe(false);
+      // #5915: callers branch on the stable code; the sentence may change.
+      expect(body.code).toBe('no_embedding_provider');
       expect(body.error).toMatch(/embedding provider/i);
     });
 
@@ -1605,9 +1686,15 @@ describe('knowledge-index routes', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({}),
       });
-      const body = await readJson<{ success: boolean; error: string }>(res);
+      const body = await readJson<{
+        success: boolean;
+        code: string;
+        error: string;
+      }>(res);
       expect(res.status).toBe(400);
       expect(body.success).toBe(false);
+      // #5915: callers branch on the stable code; the sentence may change.
+      expect(body.code).toBe('no_embedding_provider');
       expect(body.error).toMatch(/embedding provider/i);
     });
 
@@ -1742,9 +1829,15 @@ describe('knowledge-index routes', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ query: 'anything' }),
       });
-      const body = await readJson<{ success: boolean; error: string }>(res);
+      const body = await readJson<{
+        success: boolean;
+        code: string;
+        error: string;
+      }>(res);
       expect(res.status).toBe(400);
       expect(body.success).toBe(false);
+      // #5915: callers branch on the stable code; the sentence may change.
+      expect(body.code).toBe('no_embedding_provider');
       expect(body.error).toMatch(/embedding provider/i);
     });
 

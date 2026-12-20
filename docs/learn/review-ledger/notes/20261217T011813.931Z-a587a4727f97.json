@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/learn/media/shared-task-document.png","note":"The capture shows the historical Plan/Brief document. The removed write-back disclosure only mounted in Details, so this capture never showed it and stays an illustration of that older Plan state. Bytes unchanged.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

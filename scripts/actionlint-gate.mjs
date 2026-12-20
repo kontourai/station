@@ -526,9 +526,9 @@ export const CHECKOUT_ACTION =
 export const SETUP_NODE_ACTION =
   'actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce';
 export const CODEQL_INIT_ACTION =
-  'github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934';
+  'github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3';
 export const CODEQL_ANALYZE_ACTION =
-  'github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934';
+  'github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3';
 export const DEPENDENCY_REVIEW_ACTION =
   'actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec';
 export const WINDOWS_PR_EVIDENCE_UPLOAD_ACTION =

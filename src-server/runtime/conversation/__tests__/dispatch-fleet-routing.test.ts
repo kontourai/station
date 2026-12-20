@@ -316,6 +316,26 @@ describe('fleet candidates join the Dispatch plan', () => {
     expect(plan.candidates[0].id).toBe('fleet-candidate-0');
   });
 
+  it('never resolves peers (so never probes one) for an agent that did not opt into fleet routing', async () => {
+    const wired = config(resolution()) as never as {
+      fleetRouting: { resolveCandidates: () => Promise<unknown> };
+    };
+    const resolveCandidates = vi.spyOn(wired.fleetRouting, 'resolveCandidates');
+    await createConfiguredDispatchModel(
+      {
+        ...(spec as object),
+        execution: { modelOptions: { dispatch: { enabled: true } } },
+      } as never,
+      wired as never,
+      primary,
+    );
+    const plan = await capturedPlan({});
+    expect(plan.candidates.map((c: { id: string }) => c.id)).toEqual([
+      'candidate-0',
+    ]);
+    expect(resolveCandidates).not.toHaveBeenCalled();
+  });
+
   it('warns loudly and stays local-only when fleet routing is not wired', async () => {
     const unwired = config(null);
     await createConfiguredDispatchModel(spec, unwired, primary);

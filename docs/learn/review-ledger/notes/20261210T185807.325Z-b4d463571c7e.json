@@ -1,0 +1,7 @@
+{
+  "revision": "41f5769c961706672039a13af573733171e13946",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the paired-device route test cited by the monitoring guide. The pending response still rejects delivery after Project authorization ends. The later admitted member read now checks the replacement board and the built-in Tasks view, and preserves the stale, unrelated and private view checks. The guide’s paired-device authorization and telemetry boundaries are unchanged.","inputs":["docs/guides/monitoring.md","src-server/runtime/routes/__tests__/runtime-routes-device-session-chat-principal.test.ts"]}
+  ]
+}

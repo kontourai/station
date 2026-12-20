@@ -565,10 +565,6 @@ function ReviewOwner({
     observer.observe(panel.current);
     return () => observer.disconnect();
   }, [redesigned]);
-  const tabs = redesigned ? PREVIEW_REVIEW_TABS : LEGACY_REVIEW_TABS;
-  const reviewTab = tabs.some((tab) => tab.key === selectedTab)
-    ? selectedTab
-    : 'review';
   const [method, setMethod] = useState<PullRequestMergeMethod>('merge');
   const { guard, DiscardModal } = useUnsavedGuard(Boolean(body) || pending);
   useLayoutEffect(() => {
@@ -597,6 +593,16 @@ function ReviewOwner({
       : undefined,
   );
   const sentChecks = feedback.byPullRequest.data?.sentChecks;
+  // Head review is a tab only where Station's head review is offered: with
+  // agent feedback or its head review off, the tab could only say so.
+  const tabs = !redesigned
+    ? LEGACY_REVIEW_TABS
+    : feedback.chat.headReview
+      ? PREVIEW_REVIEW_TABS
+      : PREVIEW_REVIEW_TABS.filter((tab) => tab.key !== 'head-review');
+  const reviewTab = tabs.some((tab) => tab.key === selectedTab)
+    ? selectedTab
+    : 'review';
   const review = useQuery({
     queryKey: ['pull-request-review', identity, redesigned ? 'checks' : 'full'],
     queryFn: ({ signal }) =>

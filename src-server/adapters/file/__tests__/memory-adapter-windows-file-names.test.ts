@@ -1,8 +1,8 @@
 import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import type { Conversation } from '@voltagent/core';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import type { Conversation } from '../../../domain/conversation-memory-storage.js';
 import { createMemoryConversationStore } from '../memory-adapter-conversations.js';
 import { MemoryAdapterPaths } from '../memory-adapter-paths.js';
 

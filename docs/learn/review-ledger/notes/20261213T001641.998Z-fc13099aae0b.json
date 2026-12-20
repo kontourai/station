@@ -1,0 +1,27 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The dock now shows the Automation chat chip and lists refused actions disabled for a held chat; this page's claims about the dock are unaffected.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

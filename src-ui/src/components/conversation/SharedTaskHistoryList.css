@@ -35,6 +35,8 @@
   overflow-x: auto;
 }
 .shared-task-history > .button {
+  display: flex;
+  margin-inline-start: auto;
   min-height: 44px;
 }
 

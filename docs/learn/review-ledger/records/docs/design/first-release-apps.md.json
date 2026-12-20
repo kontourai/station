@@ -1,0 +1,15 @@
+{
+  "path": "docs/design/first-release-apps.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "App discovery, library and app surfaces. Acceptance criteria for the first release.",
+
+  "limits": "Design criteria and dated observations. Coverage of numbered changes does not establish implementation, current UI or delivery status.",
+
+  "sources": [],
+
+  "checks": []
+}

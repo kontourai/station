@@ -1,0 +1,19 @@
+{
+  "revision": "f4f78c408f3870b07ab2c00a5f2baa25aadd2f77",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Read the corrected Plugins and Work and projects maps against this index. The index links each section by its level-two heading and names no primary source; no heading changed, so every link still resolves and no index entry needs to change.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/plugins.md","docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/decisions/agent-authored-tracker-updates.md","note":"The tracker design's status line now says the work merged in #4018 and closed #4003. This decision cites the design as evidence and links its reviewed-update section, which did not change; the decision's scope and wording still hold.","inputs":["docs/decisions/agent-authored-tracker-updates.md","docs/design/tracker-backed-tasks.md"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"The design's Implementation section now counts five current-authority checks, matching the five predicates it lists. This decision links that section without repeating the count, so its text still holds.","inputs":["docs/decisions/ended-task-resume.md","docs/design/ended-task-resume.md"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"The rich example README no longer tells readers to turn on the Visual skills preview, which graduated, and now says the example uses only two host globals. This reference links the example without describing either point; no change needed.","inputs":["docs/reference/skill-experiences.md","examples/rich-skill-experience/README.md"]},
+
+    {"path":"examples/README.md","note":"Read the corrected rich Skill Experience README against its index row. The row's description (isolated self-rendering pane, source-bound questions, stage preparation) still matches.","inputs":["examples/README.md","examples/rich-skill-experience/README.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped topics after correcting five module maps. The generated file changed only in those architecture topics; the manual's own introductory and authoring topics are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/strategy/README.md","note":"Corrected the daily-driver row: the matrix is no longer unwired. .github/workflows/daily-driver.yml schedules it weekly and runs the deterministic, ui and scenarios lanes. Other rows were not changed.","inputs":["docs/strategy/README.md"]}
+  ]
+}

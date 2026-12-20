@@ -16,6 +16,16 @@ where — see
 
 ---
 
+## Checking an HTTPS route
+
+The package root exports [`checkPairingEndpoint(fetcher, endpoint)`](../../packages/connect/src/core/pairingEndpointCheck.ts).
+Supply a fetcher bound to the current Station. It posts the candidate HTTPS
+origin to `/api/pairing/endpoint-check` there. The result is `same-station`,
+`different-station` or `unreachable`. A refusal, missing route, network error,
+malformed answer or mismatched response origin yields `unchecked`. Callers
+decide whether to continue. The helper neither saves the address nor sends
+Station credentials to it.
+
 ## Native relay link publication
 
 The `/native-relay-link` source entry re-exports `nativeRelayLinkScheme`,
@@ -111,6 +121,13 @@ and ordinary UI composition require separate integration and verification.
 The [application-channel tests](../../packages/connect/src/__tests__/applicationChannel.test.ts)
 exercise the Fetch adapter through frames and the server request boundary;
 they do not establish physical native-client or relay-only acceptance.
+
+The [self-hosted browser adapter](../../packages/connect/src/core/selfHostedApplicationTransport.ts)
+opens at most six application channels per transport and queues up to 128
+additional opens in order. Waiting counts toward the existing 15-second open
+deadline. Cancelling a queued request removes it before dispatch. Closing a
+channel releases its slot, including on failure or response cancellation.
+A full queue refuses the request without replay or direct HTTP fallback.
 
 ### Bounded response credit window
 
@@ -602,9 +619,13 @@ Device access.
 The server-held peer ceremony is composed by
 [PeerEnrollmentService](../../src-server/services/peers/peer-enrollment-service.ts)
 and the [peer routes](../../src-server/routes/environments/peer-credential-routes.ts).
-The controlling operator submits a stable UUID, exact origin and expected
-environment identity. Proofs and exchanged bearers stay in private server
-records; only enrollment metadata crosses the API. A reported environment ID is
+The sender submits a stable UUID, exact origin and expected environment
+identity. The operator can start directly. The **Local task connections**
+preview lets a local launcher or desktop sign-in request a separate
+[review](../../src-server/routes/environments/peer-enrollment-review.ts)
+before the sender requests task access from the receiver. Only that sign-in or the operator
+can continue the resulting exchange. Proofs and exchanged bearers stay in
+private server records. Only enrollment metadata crosses the API. A reported environment ID is
 not signing-key verification. Redirects are refused, and public addresses require
 HTTPS; private/loopback HTTP remains supported for personal setup.
 
@@ -797,11 +818,29 @@ valid and unrevoked. Cross-origin and native exchanges support bearer delivery;
 Station's native host captures and holds it outside the WebView. A page on an
 address the operator only added to the Station's allowed list is always given
 the bearer in the response, never a cookie: the Station refuses cookie delivery
-there, and the client asks again for the bearer. The exchange also tells the
-device what it may use now (`access`: the grant capped by its person's group,
+there, and the client asks again for the bearer.
+
+By default that sign-in lasts for the tab session. In the Station routes
+preview, [Remember this device](../user/settings.md#developer-tools)
+can restore the approved browser device on the page’s own HTTPS address.
+The [browser store](../../src-ui/src/lib/remembered-device.ts) checks
+`/api/auth/authority` before saving and again before restoring. The
+`ConnectionStore.restoreTabCredential` method fills only an empty separate
+tab store for the same selected profile, environment, origin and credential
+authority generation. It leaves the shared profile and grant generation
+unchanged. The session gate then checks identity as usual. Other origins,
+relay routes and native connections keep their existing behavior.
+
+The exchange also tells the device what it may use now (`access`: the grant capped by its person's group,
 and whether it holds owner-device standing) and the Station's name.
 Expired, denied, cancelled, altered, replayed, and unconfirmed offers are
 rejected.
+
+A web host that only permits pairing by code can add
+`<meta name="station-pairing" content="code-only">` to the head of its web
+app's index. The welcome page fills in its own address and hides **Ask for
+access** for that address. The Station still enforces its allowed addresses,
+pairing policy and approval requirements.
 
 The typed-code form asks the Station about this page's address before it
 spends a code (`GET /.well-known/station/v1/pairing/address-status`, one
@@ -835,7 +874,10 @@ bearer, because a Station answers a page on an added address only with it.
 With a code or scanned invitation, the dialog's action is **Connect**; only an
 address-only request reads **Request access**. When the code still needs
 approval, the dialog stays open on a waiting view that names the Station,
-counts down to the request's expiry and offers **Stop waiting**. The
+shows the time left above the matching number and offers **Stop waiting**.
+Keep the pairing page open until it connects. Approval and delivery must
+both finish before the code expires. If time runs out, the form clears the
+code and keeps the address for a new one. The
 application shell owns the exchange from that point
 (`src-ui/src/components/PendingPairingReconciler.tsx`): it keeps polling with
 the existing backoff while the Stations dialog is open, the dialog is closed,
@@ -843,7 +885,10 @@ or the saved Station is renamed, and stops only on approval, decline, expiry,
 or **Stop waiting**. Stopping clears that request's number from the toolbar,
 even during a check. A newer request for the same Station keeps its number.
 If a check was already sent and its outcome is unknown, the device keeps
-the attempt for review. On approval during a normal wait, the device connects
+the attempt for review. A hidden or offline page waits until it is visible
+and online to start the next check. Once the Station refuses cookie delivery
+for an added address, subsequent checks for this request use bearer delivery
+directly. On approval during a normal wait, the device connects
 and the dialog closes automatically.
 
 `completeVerifiedPairing` (`packages/connect/src/react/pairingCompletion.ts`)
@@ -851,10 +896,16 @@ refuses to save access that would replace the selected Station's access or
 route, except when the selected Station is the target and this device holds no
 access to it (no saved credential or device session, and no differing reported
 identity). `observePendingPairingApproval` skips records marked
-`exchangeAttempt`. Choose **Connect again** to retire a held attempt.
-A direct request starts again immediately. For a code, create a new one
-on the Station and enter it on this device. Approving the new request
+`exchangeAttempt`. **Pairing interrupted** means the device cannot verify
+the result. **Connect again** retires a held direct request and sends a new
+one. For a code, choose **Use a new code** and enter a fresh code from the
+Station. A code-only page can show this warning again after a reload without
+sending the old code. Approving the new request
 supersedes the unsaved grant for the same client instance.
+
+If the Station refuses access to the device list, **Device list restricted**
+directs you to the computer running Station. Other devices can still use the
+access they already have. A temporary load failure offers **Retry**.
 
 Use the paired-device inventory in the same host panel to revoke one device.
 Revocation makes the credential fail subsequent authenticated HTTP, SSE and
@@ -963,6 +1014,13 @@ authenticated HTTP instead. A `401` returns the connection to its masked
 credential-required recovery state. Reconnect/session continuity beyond this
 credential recovery is tracked in #303.
 
+The desktop app is the one exception to that first step for a Station it
+enrolled over the pinned local listener: its webview can neither trust that
+listener's certificate nor hold the credential, so the shell reads the
+public handshake for it over the pinned connection, with no credential, and
+carries its requests, sockets and uploads too
+([trust design](../design/local-host-trust.md)).
+
 The pairing client and UI health probe observe
 `compatibility.capabilities.clientProtocolHeader` in the public handshake
 before protected requests. The shared
@@ -1031,6 +1089,13 @@ import { ConnectionsProvider } from '@kontourai/station-connect';
 ### `useConnections()`
 
 Returns the full connections context. Must be called inside `ConnectionsProvider`.
+
+Use `captureRequestAuthority()` to build a query key while rendering. It reads
+the live selection, origin, authority generation, credential state and route
+identity without reading the credential or its dispatch generation. It returns
+`null` when there is no active connection. A request still needs the full
+`captureCredentialEvidence()` at dispatch. Both snapshots support
+`isCredentialEvidenceCurrent()` to reject a superseded selection.
 
 ```ts
 const {

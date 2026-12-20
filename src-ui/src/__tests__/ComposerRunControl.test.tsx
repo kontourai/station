@@ -77,12 +77,14 @@ test('exposes exceptional safety state on the closed trigger', () => {
   );
   const result = render(view('Approval pending; Conversation override'));
   const trigger = screen.getByTestId('run-setup-trigger');
-  expect(trigger.textContent).toContain('⚠');
+  expect(
+    trigger.querySelector('.composer-run-control__safety svg'),
+  ).toBeTruthy();
   expect(trigger.getAttribute('aria-label')).toContain(
     'Approval pending; Conversation override',
   );
   result.rerender(view());
-  expect(trigger.textContent).not.toContain('⚠');
+  expect(trigger.querySelector('.composer-run-control__safety')).toBeNull();
 });
 
 test('neutral conversation changes and approval risk remain separate on the closed trigger', () => {
@@ -99,13 +101,15 @@ test('neutral conversation changes and approval risk remain separate on the clos
   );
   const result = render(view());
   const trigger = screen.getByTestId('run-setup-trigger');
-  expect(trigger.textContent).toContain('·');
-  expect(trigger.textContent).not.toContain('⚠');
+  expect(trigger.querySelector('.composer-run-control__changed')).toBeTruthy();
+  expect(trigger.querySelector('.composer-run-control__safety')).toBeNull();
   expect(trigger.getAttribute('aria-label')).toContain(
     'changed for this conversation',
   );
   result.rerender(view('Full access'));
-  expect(trigger.textContent).toContain('⚠');
+  expect(
+    trigger.querySelector('.composer-run-control__safety svg'),
+  ).toBeTruthy();
   expect(trigger.getAttribute('aria-label')).toContain('Full access');
 });
 
@@ -165,9 +169,9 @@ test('safety is a corner badge and the model has its own untruncated label segme
   const trigger = screen.getByTestId('run-setup-trigger');
   expect(
     trigger.querySelector(
-      '.composer-run-control__marks .composer-run-control__safety',
-    )?.textContent,
-  ).toBe('⚠');
+      '.composer-run-control__marks .composer-run-control__safety svg',
+    ),
+  ).toBeTruthy();
   expect(trigger.getAttribute('aria-label')).toContain('Full access');
   expect(
     trigger.querySelector('.composer-run-control__agent')?.textContent,
@@ -243,9 +247,7 @@ test('the open panel marks the choice that raised the trigger warning', () => {
   const risky = screen.getByRole('button', {
     name: 'Permissions: Full access',
   });
-  expect(risky.querySelector('.composer-choice__safety')?.textContent).toBe(
-    '⚠',
-  );
+  expect(risky.querySelector('.composer-choice__safety svg')).toBeTruthy();
   // The mark sits beside the value, never inside the visible label text.
   expect(risky.querySelector('.composer-choice__value')?.textContent).toBe(
     'Full access',
@@ -277,4 +279,59 @@ test('effort follows the model and is dropped when no model is named', () => {
   expect(
     screen.getByTestId('run-setup-trigger').getAttribute('aria-label'),
   ).toBe('Writer');
+});
+
+test('a route/model label shows its model; the name, the tooltip and the panel keep the route', () => {
+  const view = (offeredModels?: string[]) => (
+    <ComposerRunControl
+      label="OpenCode · zai-coding-plan/GLM-5.4"
+      agentLabel="OpenCode"
+      modelLabel="zai-coding-plan/GLM-5.4"
+      offeredModels={offeredModels}
+      effort="High"
+      icon={<AgentIcon agent={{ name: 'OpenCode', slug: 'opencode' }} />}
+    >
+      <ComposerChoice
+        caption="Model"
+        value="zai-coding-plan/GLM-5.4"
+        aria-label="Model: zai-coding-plan/GLM-5.4"
+      />
+    </ComposerRunControl>
+  );
+  const result = render(view(['zai-coding-plan/GLM-5.4', 'Opus 5']));
+  const trigger = screen.getByTestId('run-setup-trigger');
+  const shown = () =>
+    trigger.querySelector('.composer-run-control__model')?.textContent;
+  expect(shown()).toBe('GLM-5.4');
+  expect(trigger.getAttribute('aria-label')).toBe(
+    'OpenCode · zai-coding-plan/GLM-5.4 · High',
+  );
+  expect(trigger.getAttribute('title')).toBe(
+    'OpenCode · zai-coding-plan/GLM-5.4 · High',
+  );
+  fireEvent.click(trigger);
+  expect(
+    screen.getByRole('button', { name: 'Model: zai-coding-plan/GLM-5.4' }),
+  ).toBeTruthy();
+  // Two offered models with that name: the route tells them apart.
+  result.rerender(view(['zai-coding-plan/GLM-5.4', 'opencode/GLM-5.4']));
+  expect(shown()).toBe('zai-coding-plan/GLM-5.4');
+});
+
+test('a reply label with no model prop shortens the model it derives', () => {
+  render(
+    <ComposerRunControl
+      label="OpenCode · zai-coding-plan/GLM-5.4"
+      icon={<span>marks</span>}
+    >
+      <span />
+    </ComposerRunControl>,
+  );
+  const trigger = screen.getByTestId('run-setup-trigger');
+  expect(
+    trigger.querySelector('.composer-run-control__model')?.textContent,
+  ).toBe('GLM-5.4');
+  expect(trigger.getAttribute('aria-label')).toBe(
+    'OpenCode · zai-coding-plan/GLM-5.4',
+  );
 });

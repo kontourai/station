@@ -44,6 +44,8 @@ async function setup() {
     launches: 0,
     imports: 0,
     lost: false,
+    loseNextPost: false,
+    posts: new Map<string, string>(),
   };
   vi.stubGlobal('fetch', async (input: string, init: RequestInit) => {
     const { hostname, pathname } = new URL(input);
@@ -65,7 +67,42 @@ async function setup() {
           revision: state.revision,
           text: 'Selected Plan',
         });
-      if (pathname === '/api/tasks/private/room/messages') state.imports++;
+      if (pathname === '/api/tasks/private/room/messages') {
+        state.imports++;
+        const body = String(init.body);
+        const { proposalId, expectedTaskCreatedAt } = JSON.parse(body);
+        expect(expectedTaskCreatedAt).toBe('original');
+        const prior = state.posts.get(proposalId);
+        if (prior && prior !== body)
+          return success({ kind: 'rejected', reason: 'conflict' });
+        state.posts.set(proposalId, body);
+        if (state.loseNextPost) {
+          state.loseNextPost = false;
+          throw new Error('Lost room acknowledgement');
+        }
+        const seq = [...state.posts.keys()].indexOf(proposalId) + 1;
+        const hash = 'a'.repeat(64);
+        return success({
+          kind: prior ? 'duplicate' : 'committed',
+          receipt: {
+            schemaVersion: 'station.project-task-room-append-receipt/v1',
+            proposalId,
+            proposalDigest: hash,
+            envelopeDigest: hash,
+            coordinate: { channelId: 'room', epoch: 1, seq },
+            checkpoint: {
+              channelId: 'room',
+              epoch: 1,
+              throughSeq: seq,
+              checkpointDigest: hash,
+              retainedAnchorSeq: 0,
+              retainedAnchorDigest: hash,
+            },
+            committedAt: '2026-12-15T00:00:00.000Z',
+            assurance: 'L0',
+          },
+        });
+      }
     }
     if (env === 'b' && pathname === '/api/orchestration/delegations') {
       state.launches++;
@@ -241,4 +278,100 @@ it('only signs the initial turn with valid citations and stops import on revocat
     }),
   ).rejects.toThrow('revoked');
   expect(state.imports).toBe(0);
+});
+
+async function returnedReview() {
+  const f = await setup();
+  await f.start();
+  const packet = await f.b.reply(
+    f.id,
+    { lines: [1], uncertainty: 'No checkout' },
+    yes,
+  );
+  if (!packet) throw new Error('No answer');
+  return { ...f, packet };
+}
+
+it.each(['accept', 'reject'] as const)(
+  'recovers the exact %s decision after a lost import and decision acknowledgement',
+  async (verdict) => {
+    const { a, source, state, id, packet } = await returnedReview();
+    state.loseNextPost = true;
+    await expect(a.publish(id, packet, yes)).rejects.toThrow('Lost room');
+    await expect(a.decide(id, packet, verdict, yes)).rejects.toThrow(
+      'Confirm import',
+    );
+    expect((await a.publish(id, packet, yes)).kind).toBe('duplicate');
+    await expect(
+      a.decide(id, packet, verdict, async () => false),
+    ).rejects.toThrow('canceled');
+    expect(state.posts.size).toBe(1);
+    state.loseNextPost = true;
+    await expect(
+      a.decide(id, packet, verdict, async (preview) => {
+        expect(preview.plan).toBe('Selected Plan');
+        expect(preview.review.answer).toBe('Selected answer');
+        expect(preview.text).not.toContain('Selected answer');
+        return true;
+      }),
+    ).rejects.toThrow('Lost room');
+    const reopened = taskReviewer(source);
+    await expect(
+      reopened.decide(
+        id,
+        packet,
+        verdict === 'accept' ? 'reject' : 'accept',
+        yes,
+      ),
+    ).rejects.toThrow('Conflicting');
+    expect((await reopened.decide(id, packet, verdict, yes)).kind).toBe(
+      'duplicate',
+    );
+    expect(state.posts.size).toBe(2);
+    expect(state.launches).toBe(1);
+  },
+);
+
+it.each(['revision', 'revoked', 'preview'] as const)(
+  'refuses a changed %s during the decision preview',
+  async (change) => {
+    const { a, state, id, packet } = await returnedReview();
+    await a.publish(id, packet, yes);
+    await expect(
+      a.decide(id, packet, 'accept', async () => {
+        if (change === 'revision') state.revision = 'rev2';
+        if (change === 'revoked') a.revoke(id);
+        if (change === 'preview') state.enabled = false;
+        return true;
+      }),
+    ).rejects.toThrow(
+      {
+        revision: 'Plan changed',
+        revoked: 'revoked',
+        preview: 'Enable Task review',
+      }[change],
+    );
+    expect(state.posts.size).toBe(1);
+  },
+);
+
+it('binds the decision to the imported signature and serializes concurrent opposite choices', async () => {
+  const { a, state, id, packet, reviewer } = await returnedReview();
+  await a.publish(id, packet, yes);
+  const replacement = signer(reviewer.key, 'b').seal('reply', {
+    ...JSON.parse(packet.body)[1],
+    answer: 'Replacement',
+  });
+  await expect(a.decide(id, replacement, 'accept', yes)).rejects.toThrow(
+    'Confirm import',
+  );
+  const results = await Promise.allSettled([
+    a.decide(id, packet, 'accept', yes),
+    a.decide(id, packet, 'reject', yes),
+  ]);
+  expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+  expect(results.find((r) => r.status === 'rejected')?.reason.message).toMatch(
+    /Conflicting/,
+  );
+  expect(state.posts.size).toBe(2);
 });

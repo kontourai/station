@@ -1,0 +1,7 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Reviewed the new item section against the code: the reset route and its refusal, rate_limited and forbidden with retryAt, the message-only secondary limit caveat, and the withheld successor actions with the preview on.","inputs":["docs/design/automations.md"]}
+  ]
+}

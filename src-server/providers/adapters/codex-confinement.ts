@@ -1,4 +1,4 @@
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import {
   copyFile,
   lstat,
@@ -17,9 +17,11 @@ import {
   type StationConfinement,
 } from '@kontourai/station-contracts/provider';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
+import { resolveStationRoot } from '@kontourai/station-shared/runtime-path-resolver';
 import { autopilotGrantKeyPath } from '../../security/autopilot-grants.js';
 import {
   type ConfinementProvider,
+  ConfinementRefusedError,
   requiredConfinementLevel,
 } from '../../security/confinement/confinement-provider.js';
 import {
@@ -27,10 +29,18 @@ import {
   isAllowedExtraDelegationGitPath,
   isHighRiskDelegationGitPath,
 } from '../../security/confinement/delegation-grants.js';
-import { discoverSeatbeltGitLayout } from '../../security/confinement/seatbelt.js';
+import {
+  canonicalPath,
+  discoverSeatbeltGitLayout,
+  hiddenSecretPaths,
+} from '../../security/confinement/seatbelt.js';
 import { execGit } from '../../utils/git-exec.js';
-import { isCanonicalPathWithin } from '../../utils/path-containment.js';
+import {
+  isCanonicalPathStrictlyWithin,
+  isCanonicalPathWithin,
+} from '../../utils/path-containment.js';
 import { resolveHomeDir } from '../../utils/paths.js';
+import { codexCredentialPath } from '../auth/codex-auth.js';
 import type {
   CodexSandboxMode,
   CodexSandboxPolicy,
@@ -240,6 +250,57 @@ function rootsConfined(
 }
 
 /**
+ * A workspace below a hidden directory would mount that part of it back.
+ * Only the per-chat areas of Station's home are intended for that purpose.
+ */
+function codexSecretDenials(
+  configurationHome: string | undefined,
+  workspace: string,
+  gitGrants: Iterable<string>,
+): string[] {
+  const home = resolveHomeDir();
+  const root = resolveStationRoot();
+  const secrets = [
+    ...hiddenSecretPaths({ stationRoot: root, stationHome: home }),
+    delegationGrantKeyPath(home),
+    autopilotGrantKeyPath(home),
+  ];
+  if (configurationHome) secrets.push(codexCredentialPath(configurationHome));
+  const cwd = canonicalPath(workspace);
+  const realHome = canonicalPath(home);
+  const chat = [
+    join(realHome, 'scratch'),
+    join(realHome, 'runtime', 'codex-workspaces', 'session'),
+  ].some((dir) => isCanonicalPathStrictlyWithin(dir, cwd));
+  const grants = [...gitGrants].map(canonicalPath);
+  const denied = new Set<string>();
+  for (const path of secrets) {
+    const target = canonicalPath(path);
+    const chatArea = chat && (path === root || path === home);
+    if (
+      (!chatArea && isCanonicalPathWithin(target, cwd)) ||
+      (chat && isCanonicalPathWithin(cwd, target)) ||
+      grants.some((grant) => isCanonicalPathWithin(target, grant))
+    )
+      throw new ConfinementRefusedError(
+        'confinement_workspace_incompatible',
+        'This workspace or its Git directory would expose private Station or credential files. Choose a project outside those folders. Nothing started.',
+      );
+    denied.add(target);
+    if (process.platform !== 'linux') denied.add(path);
+  }
+  // Linux Codex masks paths with bubblewrap. Mounting on a symlink or
+  // below an already masked parent can prevent every command from starting.
+  // Keep independent resolved targets even when their links are hidden.
+  const paths = [...denied];
+  if (process.platform !== 'linux') return paths;
+  return paths.filter(
+    (path) =>
+      !paths.some((parent) => isCanonicalPathStrictlyWithin(parent, path)),
+  );
+}
+
+/**
  * #3800: the `codex app-server` arguments that keep a session not started
  * as `host` from being widened by configuration inside its own workspace.
  *
@@ -279,19 +340,19 @@ function rootsConfined(
 export function codexConfinementConfigArgs(
   confinement: StationConfinement | undefined,
   git?: ConfinementPlan['delegatedCodexGit'],
+  configurationHome?: string,
+  workspace = process.cwd(),
 ): string[] {
   if (confinement === 'host') return [];
-  const home = resolveHomeDir();
-  const keys = [delegationGrantKeyPath(home), autopilotGrantKeyPath(home)];
   const rules = new Map<string, string>();
   for (const path of git?.writableDirectories ?? []) rules.set(path, 'write');
   for (const path of git?.readOnlyPaths ?? []) rules.set(path, 'read');
-  for (const key of keys) {
-    if (existsSync(key)) {
-      rules.set(key, 'deny');
-      rules.set(realpathSync(key), 'deny');
-    }
-  }
+  for (const path of codexSecretDenials(
+    configurationHome,
+    workspace,
+    rules.keys(),
+  ))
+    rules.set(path, 'deny');
   const paths = Array.from(
     rules,
     ([path, mode]) => `${JSON.stringify(path)}=${JSON.stringify(mode)}`,

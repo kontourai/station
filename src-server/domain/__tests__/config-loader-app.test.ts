@@ -41,6 +41,7 @@ import {
   saveAppConfigFileWithMutationAuthority,
   withAppConfigMutationAuthority,
 } from '../config-loader-app.js';
+import { hasValleyDefault } from '../workspace-background.js';
 
 const createTempDir = () => mkdtempSync(join(tmpdir(), 'station-app-config-'));
 
@@ -83,6 +84,7 @@ describe('config-loader-app', () => {
       readFileSync(join(tempDir, 'config', 'app.json'), 'utf-8'),
     );
     expect(written.firstRun).toEqual({ status: 'pending' });
+    expect(hasValleyDefault(tempDir)).toBe(true);
     expect(written.attachedSessionsOutsideProjects).toBe(false);
   });
 
@@ -102,6 +104,7 @@ describe('config-loader-app', () => {
     const config = await loadAppConfigFile(tempDir);
 
     expect(config.firstRun).toBeUndefined();
+    expect(hasValleyDefault(tempDir)).toBe(false);
     expect(config.attachedSessionsOutsideProjects).toBeUndefined();
     const written = JSON.parse(
       readFileSync(join(configDir, 'app.json'), 'utf-8'),

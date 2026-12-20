@@ -1,0 +1,23 @@
+{
+  "revision": "ce618aee8371c532c0f27b90fd104ff6a32a7ace",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Shared Task HTTP still delegates membership and result selection to the Project host and decisions to the review store. The deferred guard changes no module ownership.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/task-room-shared-http.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Compared execute and approve checks in the shared host with the new route test. Contributors can send feedback, only an approver can accept, and demotion removes both reads and writes.","inputs":["docs/design/project-membership.md","src-server/routes/orchestration/task-room-shared-http.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked publication and decision routes separately from history. After demotion the room still returns discussion without the answer text or its feedback.","inputs":["docs/design/project-task-room-history.md","src-server/routes/orchestration/task-room-shared-http.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Followed selection into a subsequent Agent turn and approval of its exact reference. Earlier answers cannot be accepted and comments stay attached to their original version.","inputs":["docs/design/task-room-agent-requests.md","src-server/routes/orchestration/task-room-shared-http.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the numbered and accepted answer shortcuts in GuestTaskAgent. Both protect unfinished notes and preserve the documented quote, reply and feedback actions.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/account/GuestTaskAgent.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Verified the Task review generation guard on the two decision routes and shared comments. A preview reset invalidates pending responses even when review is enabled again.","inputs":["docs/guides/feature-previews.md","src-server/routes/orchestration/task-room-shared-http.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the shared decision request, receipt and 404 cases against the merged member route tests, including replay, a superseded reference and permission loss.","inputs":["docs/reference/api.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the joined acceptance script with member routes and guest UI tests. It checks a selected comment, acceptance of only the revision, return to the original thread and role downgrade.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked that the preview controls availability while Project permission controls acceptance. The latest eligible answer shows the action and opening the accepted answer retains the draft guard.","inputs":["docs/user/settings.md","src-server/routes/orchestration/task-room-shared-http.ts","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

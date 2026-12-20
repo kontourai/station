@@ -1,0 +1,9 @@
+{
+  "revision": "6f92798168a6652a594e617244b363080584306c",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the composed ChatDock against the required-slot design. The branch moves the notification-opening label import to its deferred runtime owner. The main merge preserves the dock's required-slot render recovery, escalation and safe-mode wiring.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the dock's required-slot recovery against the plugin guide. The notification-opening label still comes from the existing resolver runtime, and the documented retry and safe-mode path remains wired through the same recovery boundary.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

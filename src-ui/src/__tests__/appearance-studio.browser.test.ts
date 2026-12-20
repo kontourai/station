@@ -189,6 +189,24 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     await page.addStyleTag({
       content: `.fixture-main{padding:24px;overflow:auto;display:block}.fixture-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:start}.fixture-chat{position:sticky;top:0;padding:16px;border:1px solid var(--k-line);border-radius:var(--k-radius-panel);background:var(--k-panel)}@media(max-width:700px){.fixture-main{padding:12px}.fixture-layout{grid-template-columns:minmax(0,1fr)}.fixture-chat{position:static}}`,
     });
+    // The ordinary picker works with Station's default colors, before Studio.
+    const backgrounds = page.getByRole('region', {
+      name: 'Background',
+      exact: true,
+    });
+    const choose = (name: string) =>
+      backgrounds.getByRole('button', { name, exact: true });
+    const layer = (scene: string) =>
+      page.locator(`.workspace-landscape [data-scene="${scene}"]`);
+    await choose('Beacon coast').click();
+    await layer('coast').waitFor();
+    await choose('Moonlit dunes').click();
+    await layer('dunes').waitFor();
+    expect(
+      (await (await api.request('/api/me/appearance')).json()).data.active,
+    ).toBeNull();
+    await page.keyboard.press('Escape');
+    await layer('dunes').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     for (const width of [390, 1440])
       for (const mode of ['light', 'dark'] as const) {
@@ -231,23 +249,25 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     expect(await scene.evaluate((el) => getComputedStyle(el).opacity)).toBe(
       '0.55',
     );
-    const suspension = await page.evaluate(() => {
+    // Station draws the landscape itself, so a decision keeps it on screen,
+    // and with nothing of this preview held back, Keep stays available.
+    const duringDecision = await page.evaluate(() => {
       const fixture = (window as FixtureWindow).appearanceFixture;
       const layer = document.querySelector('.workspace-landscape')!;
       const release = fixture.decision();
-      const hidden = getComputedStyle(layer).display === 'none';
-      const blocked = fixture.bar()?.blocked;
+      const shown = getComputedStyle(layer).display === 'block';
+      const blocked = fixture.bar()?.blocked ?? null;
       release();
       return {
-        hidden,
+        shown,
         blocked,
-        restored: getComputedStyle(layer).display === 'block',
+        after: getComputedStyle(layer).display === 'block',
       };
     });
-    expect(suspension).toMatchObject({
-      hidden: true,
-      blocked: expect.stringContaining('approval'),
-      restored: true,
+    expect(duringDecision).toEqual({
+      shown: true,
+      blocked: null,
+      after: true,
     });
     await clickKeep(page);
     await conversation.getByText('Kept', { exact: true }).waitFor();
@@ -265,10 +285,74 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
       name: 'Preview',
       exact: true,
     });
-    await page
-      .getByRole('button', { name: 'More theme library actions' })
-      .click();
-    await page.getByRole('menuitem', { name: 'Edit current theme' }).click();
+    for (const width of [390, 1440])
+      for (const theme of ['dark', 'light']) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate((mode) => {
+          document.documentElement.dataset.theme = mode;
+        }, theme);
+        expect(
+          await backgrounds.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        const boxes = await backgrounds
+          .locator('button[aria-pressed]')
+          .evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const { x, y, width, height } = button.getBoundingClientRect();
+              return { x, y, width, height };
+            }),
+          );
+        expect(boxes).toHaveLength(4);
+        expect(new Set(boxes.map((box) => box.x)).size).toBe(
+          width === 390 ? 2 : 4,
+        );
+        expect(boxes[0]!.y).toBe(boxes[1]!.y);
+        expect(boxes[2]!.y).toBe(boxes[3]!.y);
+        expect(boxes.every((box) => box.height >= 44 && box.width >= 44)).toBe(
+          true,
+        );
+        expect(
+          (await choose('Choose image').boundingBox())!.height,
+        ).toBeGreaterThanOrEqual(44);
+        await backgrounds.screenshot({
+          path: join(screenshotDir, `backgrounds-${theme}-${width}.png`),
+        });
+      }
+    await choose('Moonlit dunes').click();
+    await layer('dunes').waitFor();
+    const keepBackground = async () => {
+      const response = page.waitForResponse(
+        (res) =>
+          res.url().endsWith('/api/me/appearance') &&
+          res.request().method() === 'PUT',
+      );
+      await clickKeep(page);
+      expect((await response).status()).toBe(200);
+    };
+    await keepBackground();
+    await backgrounds
+      .locator('button[aria-pressed="true"]:enabled')
+      .filter({ hasText: 'Moonlit dunes' })
+      .waitFor();
+    const changed = (await (await api.request('/api/me/appearance')).json())
+      .data.active;
+    expect(changed).toEqual({
+      ...kept.data.active,
+      visual: { ...kept.data.active.visual, scene: 'dunes' },
+    });
+    await choose('River valley').click();
+    await layer('valley').waitFor();
+    await keepBackground();
+    await backgrounds
+      .locator('button[aria-pressed="true"]:enabled')
+      .filter({ hasText: 'River valley' })
+      .waitFor();
+    await page.getByRole('button', { name: 'Edit current theme' }).click();
+    expect(
+      await editor.getByRole('radiogroup', { name: 'Palette mode' }).count(),
+    ).toBe(0);
+    await editor.getByRole('button', { name: 'Edit palette' }).click();
+    await editor.getByRole('radiogroup', { name: 'Palette mode' }).waitFor();
     await page.getByLabel('Name', { exact: true }).fill('Illustrated paper');
     const plain = editor.getByRole('button', { name: 'Plain', exact: true });
     const valley = editor.getByRole('button', {
@@ -314,6 +398,11 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
         });
       }
     }
+    await editor.getByRole('button', { name: 'Beacon coast' }).click();
+    await preview.click();
+    await layer('coast').waitFor();
+    await page.keyboard.press('Escape');
+    await layer('valley').waitFor();
     const png = await page.evaluate(() => {
       const canvas = document.createElement('canvas');
       canvas.width = 640;
@@ -369,6 +458,7 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     ).json();
     expect(library.data.themes).toHaveLength(1);
     expect(library.data.themes[0].appearance.visual.landscape).toBeUndefined();
+    expect(library.data.themes[0].appearance.visual.scene).toBeUndefined();
     expect(library.data.themes[0].appearance.visual.background.dataUrl).toBe(
       upload,
     );

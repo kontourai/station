@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto';
+import { hash } from 'node:crypto';
 import { lstat, realpath } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, isAbsolute, relative, resolve, sep } from 'node:path';
@@ -21,8 +21,7 @@ const fileLimit = 1000;
 const byteLimit = 8 * 1024 * 1024;
 const fileBytes = 64 * 1024;
 const unavailable = 'Folder changed or unavailable. Check it and reconnect.';
-const digest = (value: string) =>
-  createHash('sha256').update(value).digest('hex');
+const digest = (value: string) => hash('sha256', value, 'hex');
 
 async function directory(path: string) {
   if (!isAbsolute(path) || dirname(resolve(path)) === resolve(path))
@@ -111,6 +110,7 @@ export function createMarkdownFolderDescriptor(
       // Reserve bytes in scan order before the first await. A batch keeps
       // at most eight handles open and returns records in that same order.
       // Validation reads exactly through the first decodable file.
+      const decoder = new TextDecoder('utf-8', { fatal: true });
       const entries = await mapWithConcurrency(
         scan.files,
         options.firstOnly ? 1 : 8,
@@ -149,9 +149,7 @@ export function createMarkdownFolderDescriptor(
           }
           let body: string;
           try {
-            body = new TextDecoder('utf-8', { fatal: true }).decode(
-              result.bytes,
-            );
+            body = decoder.decode(result.bytes);
           } catch {
             incomplete = true;
             return;

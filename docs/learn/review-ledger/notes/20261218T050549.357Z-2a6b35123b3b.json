@@ -1,0 +1,7 @@
+{
+  "revision": "6a11b882370705f500ceac4667289da07e748edf",
+
+  "notes": [
+    {"path":"docs/decisions/device-agent-control.md","note":"Test-only change: new device-agent route tests. Rechecked that the operator Agent access setting is the opt-in for the live device tools, is re-read on each call, and refuses later events once disabled. The new revocation and install-failure tests confirm this (live tools stay gated by the setting, not by the agent-device install). No prose change needed.","inputs":["docs/decisions/device-agent-control.md","src-server/routes/__tests__/device-agent.routes.test.ts"]}
+  ]
+}

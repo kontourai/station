@@ -363,3 +363,110 @@ export function proposalGitHubIssueRef(goal: string): string | null {
     ? workItemRefFromGitHubIssueUrl(lines[0].slice(8).trim())
     : null;
 }
+
+/** An explicit request to run one ready Flow item on one saved Station. */
+export interface FlowFleetRequest {
+  requestId: string;
+  localProjectId: string;
+  portableProjectId: string;
+  resourceId: string;
+  workItemRef: string;
+  environmentId: string;
+  peerUpdatedAt: number;
+  agentId: string;
+}
+
+/** The sending Station keeps this correlation separate from a local Task Session. */
+export interface FlowFleetAssignment extends FlowFleetRequest {
+  state: 'queued' | 'claiming' | 'sent' | 'accepted' | 'releasing' | 'closed';
+  outcome?:
+    | 'refused'
+    | 'canceled'
+    | 'completed'
+    | 'aborted'
+    | 'error'
+    | 'exited'
+    | 'interrupted';
+  taskId?: string;
+  turnId?: string;
+  createdAt: number;
+  updatedAt: number;
+}
+
+export type FlowFleetAction =
+  | { action: 'send'; input: FlowFleetRequest }
+  | {
+      action: 'retry' | 'cancel' | 'check';
+      requestId: string;
+      localProjectId: string;
+    };
+
+export type TrackerKind = 'linear' | 'jira';
+export type TrackerStatus = Exclude<
+  import('./task-graph.js').TaskStatus,
+  'triage' | 'canceled'
+>;
+export type TrackerCommand = { provider: TrackerKind } & (
+  | {
+      op: 'connect';
+      owner: string;
+      board: string;
+      email?: string;
+      token: string;
+    }
+  | { op: 'account' | 'disconnect' }
+  | {
+      op: 'configure';
+      account: string;
+      comments: boolean;
+      statuses: Partial<Record<TrackerStatus, string>>;
+      stationOrigin?: string;
+    }
+  | { op: 'search'; query: string; cursor?: string }
+  | { op: 'preview'; issue: string }
+  | { op: 'import'; issue: string; review: string }
+  | { op: 'task'; taskId: string }
+  | { op: 'send'; taskId: string; review: string; action: string }
+);
+export interface TrackerAccount {
+  account: string;
+  actor: string;
+  owner: string;
+  board: string;
+  comments: boolean;
+  states: { id: string; name: string }[];
+  statuses: Partial<Record<TrackerStatus, string>>;
+  stationOrigin?: string;
+}
+export interface TrackerIssue {
+  ref: string;
+  url: string;
+  title: string;
+  body: string;
+  status: string;
+  assignees: string[];
+}
+export interface TrackerReply {
+  account?: TrackerAccount;
+  issues?: TrackerIssue[];
+  cursor?: string;
+  issue?: TrackerIssue;
+  review?: string;
+  actions?: {
+    id: string;
+    label: string;
+    text: string;
+    state?: 'pending' | 'failed' | 'succeeded';
+  }[];
+  statusReason?: string;
+  task?: { id: string; existing: boolean; briefSaved: boolean };
+  message?: string;
+}
+
+export function trackerIssueUrl(ref: string) {
+  const linear = /^linear:([a-z0-9-]+)\/([A-Z][A-Z0-9_]*-[1-9]\d*)$/.exec(ref);
+  if (linear) return `https://linear.app/${linear[1]}/issue/${linear[2]}`;
+  const jira =
+    /^jira:([a-z0-9-]+\.atlassian\.net)\/([A-Z][A-Z0-9_]*-[1-9]\d*)$/.exec(ref);
+  return jira ? `https://${jira[1]}/browse/${jira[2]}` : undefined;
+}

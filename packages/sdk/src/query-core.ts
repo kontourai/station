@@ -1,6 +1,7 @@
 import {
   hashKey,
   keepPreviousData,
+  replaceEqualDeep,
   type UseQueryOptions,
   useMutation,
   useQuery,
@@ -140,22 +141,45 @@ export function useApiQuery<T = any>(
  * TanStack erases sharing inputs to unknown; this query has no select step,
  * so its cached and fetched data share the queryFn return type.
  */
-export function useApiQueryWithSharing<T>(
+export function useApiQueryWithSharing<T, TSelected = T>(
   queryKey: (string | number | object | null)[],
   queryFn: (signal?: AbortSignal) => Promise<T>,
   share: (previous: T | undefined, next: T) => T,
-  config?: Omit<QueryConfig<T>, 'structuralSharing'>,
+  config?: Omit<QueryConfig<T>, 'structuralSharing'> & {
+    select?: (data: T) => TSelected;
+  },
 ) {
-  return useApiQueryWithMountPolicy(
+  const select = config?.select;
+  return useApiQueryWithMountPolicy<T, TSelected>(
     queryKey,
     queryFn,
     {
       ...config,
+      // TanStack runs `structuralSharing` over a `select` result as well as
+      // over the fetched data. `share` understands only the fetched shape, so
+      // a selection gets ordinary deep sharing: an unchanged selection keeps
+      // its reference and its observer is not notified.
+      select: select && ((data: T) => markSelection(select(data))),
       structuralSharing: (previous: unknown, next: unknown) =>
-        share(previous as T | undefined, next as T),
+        isSelection(next)
+          ? replaceEqualDeep(previous, next)
+          : share(previous as T | undefined, next as T),
     },
     undefined,
   );
+}
+
+const selections = new WeakSet<object>();
+
+function markSelection<TSelected>(selected: TSelected): TSelected {
+  if (typeof selected === 'object' && selected !== null)
+    selections.add(selected);
+  return selected;
+}
+
+/** Fetched data is always an object; any primitive is a selection. */
+function isSelection(value: unknown): boolean {
+  return typeof value !== 'object' || value === null || selections.has(value);
 }
 
 /**
@@ -204,7 +228,7 @@ export function useApiQueryRefetchingInvalidatedOnMount<T = any>(
   );
 }
 
-function useApiQueryWithMountPolicy<T>(
+function useApiQueryWithMountPolicy<T, TSelected = T>(
   // `null` is a member because an OPTIONAL key segment has to have a spelling
   // that is distinct from "no segment": `['config','provenance', slug ?? null]`
   // and `['config','provenance']` would otherwise be the same cache entry, and
@@ -214,14 +238,17 @@ function useApiQueryWithMountPolicy<T>(
   queryKey: (string | number | object | null)[],
   queryFn: (signal?: AbortSignal) => Promise<T>,
   config:
-    | (QueryConfig<T> & Pick<UseQueryOptions<T>, 'structuralSharing'>)
+    | (QueryConfig<T> &
+        Pick<UseQueryOptions<T>, 'structuralSharing'> & {
+          select?: (data: T) => TSelected;
+        })
     | undefined,
   defaultRefetchOnMount: typeof refetchOnMountWhenInvalidated | undefined,
 ) {
   const queryClient = useQueryClient();
   const enabled = config?.enabled ?? true;
   const intervalForError = config?.refetchIntervalForError;
-  const query = useQuery<T>({
+  const query = useQuery<T, Error, TSelected>({
     queryKey,
     queryFn: ({ signal }) => queryFn(signal),
     staleTime: config?.staleTime ?? 5 * 60 * 1000,
@@ -255,6 +282,7 @@ function useApiQueryWithMountPolicy<T>(
       ? {}
       : { structuralSharing: config.structuralSharing }),
     placeholderData: config?.keepPreviousData ? keepPreviousData : undefined,
+    ...(config?.select ? { select: config.select } : {}),
   });
 
   useCancelWhenInactive(queryKey, enabled, config?.cancelWhenInactive);

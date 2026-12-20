@@ -7,11 +7,7 @@ import {
   sessionReadAuthorityFromRequest,
   tenantId,
 } from '@kontourai/station-contracts/tenancy';
-import {
-  AgentRegistry,
-  TriggerRegistry,
-  WorkflowRegistry,
-} from '@voltagent/core';
+import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { continuityRegistry } from '../../../__test-utils__/scripted-continuity-adapter.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -709,15 +705,7 @@ describe('native fork SQLite effect and publication ownership', () => {
         name: 'native-stored-route-owner',
         level: 'error',
       });
-      const { createVoltAgentApp } = await import('@voltagent/server-hono');
-      const { app } = await createVoltAgentApp(
-        {
-          agentRegistry: AgentRegistry.getInstance(),
-          workflowRegistry: WorkflowRegistry.getInstance(),
-          triggerRegistry: TriggerRegistry.getInstance(),
-        },
-        { configureFullApp: () => {} },
-      );
+      const app = new Hono();
       configureRuntimeHttp({
         app,
         logger,

@@ -5,7 +5,7 @@
 
   "state": "source-reviewed",
 
-  "summary": "Settings navigation, preview controls and defaults, device hosts, linked pull request search, installation analytics consent and GitHub automation rule details.",
+  "summary": "Settings navigation, preview controls and defaults, device hosts, linked pull request search, installation analytics consent, local server updates and GitHub automation rule details.",
 
   "limits": "Source and component evidence. No physical foldable, live device host, provider, shared deployment or packaged telemetry sender was used.",
 
@@ -16,6 +16,8 @@
 
     "src-ui/src/views/settings/FeaturePreviewsSection.tsx",
 
+    "src-ui/src/components/notifications/ToastSettings.tsx",
+
     "src-server/routes/system/feature-previews.ts",
 
     "src-server/services/feature-previews/feature-preview-registry.ts",
@@ -25,6 +27,10 @@
     "config/feature-previews/linux-tray-actions.json",
 
     "config/feature-previews/native-project-browser.json",
+
+    "config/feature-previews/plugin-updates.json",
+
+    "src-ui/src/views/plugin-management/PluginUpdates.tsx",
 
     "docs/user/html-replies.md",
 
@@ -69,6 +75,24 @@
     "src-ui/src/providers/voice/useLocalSpeechProvider.ts",
 
     "src-ui/src/views/TaskWorkspaceView.tsx",
+
+    "config/feature-previews/open-factory-benchmarks.json",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+
+    "config/feature-previews/open-factory-benchmark-runs.json",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkReplay.css",
+
+    "src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkReplay.test.tsx",
+
+    "src-ui/src/views/task-workspace/taskBenchmarkRequest.ts",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx",
 
     "src-ui/src/hooks/useSurfaceVisibilityFlags.ts",
 
@@ -121,6 +145,36 @@
     "src-ui/src/components/conversation/LegacyConversationRecovery.tsx",
 
     "src-ui/src/views/ProjectSettingsView.tsx",
+
+    "config/feature-previews/open-factory-inspection.json",
+
+    "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+
+    "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+
+    "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+
+    "config/feature-previews/open-factory-runs.json",
+
+    "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+
+    "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+
+    "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+
+    "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+
+    "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+
+    "src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx",
+
+    "src-ui/src/views/project-settings/openFactoryRunClient.ts",
+
+    "src-ui/src/views/task-workspace/TaskOpenFactoryRunPanel.tsx",
+
+    "src-ui/src/views/project-settings/__tests__/ProjectOpenFactorySection.test.tsx",
+
+    "src-ui/src/views/project-settings/projectOpenFactoryClient.ts",
 
     "src-ui/src/views/ProjectSettingsView.css",
 
@@ -228,6 +282,12 @@
 
     "src-ui/src/components/chat/reply-signature-fields.ts",
 
+    "config/feature-previews/owner-task-connections.json",
+
+    "config/feature-previews/linked-conversation-history.json",
+
+    "src-ui/src/views/station/FleetMap.tsx",
+
     "src-ui/src/contexts/station-history.ts",
 
     "src-ui/src/components/header/NavigationHistoryControls.tsx",
@@ -266,13 +326,97 @@
 
     "src-ui/src/components/chat-dock/useConversationWorkState.ts",
 
+    "config/feature-previews/github-task-updates.json",
+
     "src-ui/src/views/settings/InstallationAnalytics.tsx",
 
     "config/feature-previews/installation-analytics.json",
 
     "src-ui/src/views/settings/AutomationsSection.tsx",
 
-    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx"
+    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitPatch.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitSetup.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitRuns.tsx",
+
+    "src-ui/src/views/standing-agents/useStandingAgents.ts",
+
+    "packages/contracts/src/standing-agents.ts",
+
+    "src-ui/src/lib/put-in-orbit.ts",
+
+    "src-ui/src/views/standing-agents/PutInOrbit.tsx",
+
+    "src-ui/src/views/standing-agents/orbitChatDraft.ts",
+
+    "src-ui/src/views/standing-agents/OrbitReceipt.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitAgenda.tsx",
+
+    "src-ui/src/views/standing-agents/__tests__/PutInOrbit.test.tsx",
+
+    "src-ui/src/components/chat-dock/__tests__/put-in-orbit-action.test.ts",
+
+    "src-ui/src/views/standing-agents/__tests__/orbitChatDraft.test.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "config/feature-previews/shared-task-presence.json",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
+    "src-server/routes/orchestration/task-room-shared-http.ts",
+
+    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitDashboard.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitDashboardEditor.tsx",
+
+    "src-ui/src/views/standing-agents/OrbitPullRequests.tsx",
+
+    "src-ui/src/views/standing-agents/StandingAgentHomeChat.tsx",
+
+    "src-ui/src/views/standing-agents/orbitDashboardLayout.ts",
+
+    "src-ui/src/views/standing-agents/__tests__/OrbitDashboard.test.tsx",
+
+    "src-ui/src/views/standing-agents/__tests__/OrbitPullRequests.test.tsx",
+
+    "src-ui/src/contexts/useContextualChat.ts",
+
+    "src-ui/src/views/standing-agents/OrbitSwitcher.tsx",
+
+    "src-ui/src/views/customize/useCustomizePins.ts",
+
+    "src-ui/src/components/project-sidebar/PinnedRows.tsx",
+
+    "src-ui/src/components/project-sidebar/SidebarSections.tsx",
+
+    "src-ui/src/components/project-sidebar/SidebarSections.css",
+
+    "src-ui/src/views/customize/useSidebarPins.ts",
+
+    "src-ui/src/components/project-sidebar/QuietSidebar.tsx",
+
+    "src-ui/src/views/settings/ConnectedServerUpdates.tsx",
+
+    "src-ui/src/components/updates/ManagedHostUpdate.tsx",
+
+    "src-ui/src/components/updates/UpdateAll.tsx",
+
+    "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
+
+    "src-ui/src/views/settings/coreUpdatePresentation.tsx",
+
+    "src-ui/src/components/DecisionChoices.tsx",
+
+    "src-ui/src/components/DecisionChoices.css"
   ],
 
   "checks": [

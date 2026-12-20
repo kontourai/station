@@ -1,0 +1,213 @@
+{
+  "revision": "d4e6bcb4eec16c711771dcc3b1274666b6aa5c66",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Compared GET and PUT roles, operator save, read-only paired refusal and restart persistence with the live host. Linux enforcement and defaults remain unchanged.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Traced both upgrade directions through the preview route, SDK filter, Settings list and budget editor. The review plan is a dated assessment, separate from binding records.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/routes/system/__tests__/feature-previews.routes.test.ts","src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified personal budget saves and invalid values, paired reader refusal and rejection of updates to the compatibility entry. Inspected hosted route omission.","inputs":["docs/reference/api.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the new optional graduated field against the raw catalog, SDK filter and current Settings renderer. Legacy transitional entries are still filtered.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the budget editor through the owner and Developer tools checks. Verified persistence, clearing both limits, rejection of invalid saves and paired read-only access on an isolated macOS host. Linux enforcement is described from the existing implementation.","inputs":["docs/user/settings.md","src-server/routes/system/feature-previews.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/settings/FeaturePreviewsSection.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Compared the preview inventory with budget graduation. Host options remains a separate owner workflow and visual skills previously graduated in #6300.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the change to personal host composition. The existing deployment check still controls workload and storage routes. It also controls the compatibility entry. Other route families and the operator sign-in and step-up flows depicted in captures are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Only the workload comment changed. GET remains at orchestration read and PUT at operate. The live paired reader could read budgets and received insufficient_scope on PUT. No route classification changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Host options against the existing owner observation, Developer tools and a disabled preview on older hosts. Other Settings navigation, sections and persisted preferences are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked Host options against the existing owner observation, Developer tools and a disabled preview on older hosts. Other Settings navigation, sections and persisted preferences are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked Host options against the existing owner observation, Developer tools and a disabled preview on older hosts. Other Settings navigation, sections and persisted preferences are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked Host options against the existing owner observation, Developer tools and a disabled preview on older hosts. Other Settings navigation, sections and persisted preferences are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked Host options against the existing owner observation, Developer tools and a disabled preview on older hosts. Other Settings navigation, sections and persisted preferences are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The edited paragraphs cover saving workload memory budgets and cleanup notices. They do not change service enforcement, recovery, startup or verification commands.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"The edited paragraphs cover saving workload memory budgets and cleanup notices. They do not change service enforcement, recovery, startup or verification commands.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"The edited paragraphs cover saving workload memory budgets and cleanup notices. They do not change service enforcement, recovery, startup or verification commands.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"The edited paragraphs cover saving workload memory budgets and cleanup notices. They do not change service enforcement, recovery, startup or verification commands.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The edited paragraphs cover saving workload memory budgets and cleanup notices. They do not change service enforcement, recovery, startup or verification commands.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Host options inventory label against the rendered editor. Its Save and Discard controls still use ResponsiveSurfaceActions.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the Host options inventory label against the rendered editor. Its Save and Discard controls still use ResponsiveSurfaceActions.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the Host options inventory label against the rendered editor. Its Save and Discard controls still use ResponsiveSurfaceActions.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the Host options inventory label against the rendered editor. Its Save and Discard controls still use ResponsiveSurfaceActions.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the budget write and compatibility entry. No other HTTP or integration contract changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the budget write and compatibility entry. No other HTTP or integration contract changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the additive graduated field and the distinction between capability reads and editable controls. Existing SDK imports and request handling are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Reviewed the additive graduated field and the distinction between capability reads and editable controls. Existing SDK imports and request handling are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The owner budget editor now lives under Host options with Developer tools on. The removed preview row was specific to the editor and no other control changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The owner budget editor now lives under Host options with Developer tools on. The removed preview row was specific to the editor and no other control changed.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Verified the old SDK transitional filter and the new read-only compatibility marker against the catalog route and current Settings. The lifecycle policy remains unchanged.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Only budget controls and cleanup coverage changed. This does not change desktop setup or sign-in behavior.","inputs":["src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked personal and hosted catalog composition. The budget compatibility entry is enabled only on personal hosts and does not register a writable preview.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked personal and hosted catalog composition. The budget compatibility entry is enabled only on personal hosts and does not register a writable preview.","inputs":["src-server/routes/system/feature-previews.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed route coverage for the older client marker, hosted omission and rejected writes to the retired ID.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The list filters graduated entries before searching, counting or rendering switches. It still presents enabled and disabled offered previews.","inputs":["src-ui/src/views/settings/FeaturePreviewsSection.tsx"]}
+  ]
+}

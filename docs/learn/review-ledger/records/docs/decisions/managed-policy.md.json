@@ -1,0 +1,23 @@
+{
+  "path": "docs/decisions/managed-policy.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Machine policy precedence, administrator control and startup refusal rules.",
+
+  "limits": "Local policy tests exclude the Linux-only directory case and managed fleet deployment.",
+
+  "sources": [
+    "packages/shared/src/managed-policy.ts",
+
+    "src-server/runtime/bootstrap/managed-policy-boot.ts",
+
+    "docs/guides/managed-policy.md",
+
+    "packages/shared/src/__tests__/managed-policy.test.ts"
+  ],
+
+  "checks": []
+}

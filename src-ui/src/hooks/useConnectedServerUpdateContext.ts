@@ -1,11 +1,13 @@
 import {
+  type RequestCredentialEvidence,
   useConnectionStatus,
   useConnections,
 } from '@kontourai/station-connect';
 import type { SystemIdentityResponse } from '@kontourai/station-contracts/system-status';
 import { requestSystemIdentity } from '@kontourai/station-sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import { selectedAccessIsDirectHttp } from '../lib/saved-connections';
 import { checkServerHealth, probeServerConnection } from '../lib/serverHealth';
 import {
   nativeProfileRepository,
@@ -15,7 +17,6 @@ import { useBundledServerStatus } from '../platform/useBundledServerStatus';
 import {
   type EstablishedServerKind,
   resolveEstablishedServerKind,
-  selectedAccessIsDirectHttp,
   selectionClaimsNativeOwner,
 } from '../views/settings/serverUpdateIdentity';
 import { useActiveStationName } from './useActiveStationName';
@@ -29,6 +30,7 @@ export interface ConnectedServerUpdateContext {
   connectionName: string | null;
   reachability: ServerReachability;
   kind: EstablishedServerKind;
+  managedHost?: boolean;
   identity: SystemIdentityResponse | null;
   /**
    * True once the current scope's identity request SETTLED — success OR
@@ -135,6 +137,24 @@ function bindingSatisfiesRequirement(
     : currentBindingId === capturedBindingId;
 }
 
+/** Only these public authority facts may enter the identity query key. */
+function identityScope(
+  evidence: RequestCredentialEvidence | null,
+  bindingId: string | null,
+): string | null {
+  if (!evidence) return null;
+  const scope = [
+    evidence.connectionId,
+    evidence.origin,
+    evidence.activationEpoch,
+    evidence.generation,
+    evidence.authorityGeneration,
+  ];
+  if (scope.some((field) => field === null || field === undefined)) return null;
+  // Injected loopback connections can legitimately have no binding.
+  return JSON.stringify([...scope, bindingId]);
+}
+
 /**
  * Correlate the currently selected connection with the desktop's native
  * owner and the answering server's authenticated identity.
@@ -164,51 +184,14 @@ export function useConnectedServerUpdateContext(
   const nativeStatus = useBundledServerStatus(profile.supervisesBundledServer);
   const { status } = useConnectionStatus(HEALTH_COMPOSITION);
 
-  // Render-time capture of the selected connection's public authority facts
-  // (the same seams ApiBaseContext composes at the request boundary). The
-  // evidence object has no stable identity; only the primitive tuple memoizes.
   const evidence = captureCredentialEvidence();
   const capturedBindingId = evidence
     ? readNativeBindingId(isNativeShell, evidence.connectionId, evidence.origin)
     : null;
 
-  const evidenceConnectionId = evidence?.connectionId ?? null;
-  const evidenceOrigin = evidence?.origin ?? null;
-  const activationEpoch = evidence?.activationEpoch ?? null;
-  const credentialGeneration = evidence?.generation ?? null;
-  const authorityGeneration = evidence?.authorityGeneration ?? null;
+  const scopeKey = identityScope(evidence, capturedBindingId);
   const bindingRequired =
     isNativeShell && Boolean(activeConnection && !activeConnection.injected);
-
-  // Plan correlation step 2: connection ID, full API base, activation epoch,
-  // credential generation, authority generation, native binding ID. No
-  // credential or credential-evidence object ever enters this key.
-  const scopeKey = useMemo(() => {
-    if (
-      evidenceConnectionId === null ||
-      evidenceOrigin === null ||
-      activationEpoch === null ||
-      credentialGeneration === null ||
-      authorityGeneration === null
-    ) {
-      return null;
-    }
-    return JSON.stringify([
-      evidenceConnectionId,
-      evidenceOrigin,
-      activationEpoch,
-      credentialGeneration,
-      authorityGeneration,
-      capturedBindingId,
-    ]);
-  }, [
-    evidenceConnectionId,
-    evidenceOrigin,
-    activationEpoch,
-    credentialGeneration,
-    authorityGeneration,
-    capturedBindingId,
-  ]);
 
   const bindingIsCurrentFor = useCallback(
     (snapshotConnectionId: string, snapshotOrigin: string) =>
@@ -384,6 +367,8 @@ export function useConnectedServerUpdateContext(
     connectionName: activeStationName ?? null,
     reachability,
     kind,
+    managedHost:
+      kind === 'embedded-sidecar' && nativeStatus?.managedHost === true,
     identity,
     identitySettled,
     identityReady,

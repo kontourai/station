@@ -46,7 +46,6 @@ describe('MessageBubble user-turn recovery (#2216)', () => {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         userForkSource={precedingForkSource(
           [userMessage, failedAssistant] as ChatMessage[],
@@ -93,7 +92,6 @@ describe('MessageBubble user-turn recovery (#2216)', () => {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         onForkFromTurn={onForkFromTurn}
         userForkSource={precedingForkSource(
@@ -127,7 +125,6 @@ describe('MessageBubble user-turn recovery (#2216)', () => {
       agents: [],
       chatFontSize: 14,
       showReasoning: false,
-      showToolDetails: false,
       onCopy: () => {},
     };
     const { rerender } = render(

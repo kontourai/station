@@ -1,0 +1,19 @@
+{
+  "revision": "ff19d57d6ab73050b5d43eb99cae93ae960812ff",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Added the client/session-engine-mode SDK subpath and load it on use from the dock's chat input hook; no documented behaviour changes beyond the SDK reference line","inputs":["src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

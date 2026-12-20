@@ -24,6 +24,10 @@ export function defaultCodexGlobalConfigDir(
   return env.CODEX_HOME?.trim() || join(home, '.codex');
 }
 
+export function codexCredentialPath(configDir: string): string {
+  return join(configDir, 'auth.json');
+}
+
 function hasCodexCredential(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const { tokens, OPENAI_API_KEY: apiKey } = value as CodexCredentials;
@@ -82,7 +86,7 @@ export async function detectCodexAuthState(
       }
     }
     const credentials: unknown = JSON.parse(
-      await readFile(join(configDir, 'auth.json'), 'utf8'),
+      await readFile(codexCredentialPath(configDir), 'utf8'),
     );
     return hasCodexCredential(credentials)
       ? 'authenticated'

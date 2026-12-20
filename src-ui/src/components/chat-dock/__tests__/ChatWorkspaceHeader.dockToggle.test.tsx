@@ -10,6 +10,7 @@ vi.mock('../../../hooks/useKeyboardShortcut', () => ({
   useShortcutDisplayLookup: () => () => '',
 }));
 
+import { NavigationProvider } from '../../../contexts/NavigationContext';
 import { ChatWorkspaceHeader } from '../ChatWorkspaceHeader';
 
 function renderHeader(
@@ -67,5 +68,79 @@ describe('ChatWorkspaceHeader dock toggle', () => {
     expect(toggle.hasAttribute('data-collapsed')).toBe(true);
     fireEvent.click(toggle);
     expect(chrome.setRegionOpen).toHaveBeenCalledWith(true);
+  });
+
+  test('renders a one-tap Coding layout button when provided', () => {
+    const onSelect = vi.fn();
+    const fullChrome = {
+      canMaximize: true,
+      isDockMaximized: false,
+      availableDockSlotPlacements: ['bottom'],
+      effectiveDockSlotPlacement: 'bottom',
+      toggleDockMaximize: vi.fn(),
+      setRegionOpen: vi.fn(),
+      isDockOpen: true,
+    } as unknown as DockShellChrome;
+    render(
+      <ChatWorkspaceHeader
+        chrome={fullChrome}
+        title="A chat"
+        isMobile={false}
+        fullscreen={false}
+        paletteAnchor={createRef()}
+        inbox={{
+          column: true,
+          open: false,
+          needsYou: 0,
+          working: 0,
+          unread: 0,
+          trigger: createRef(),
+          onToggle: vi.fn(),
+        }}
+        codingLayout={{ label: 'Open in Coding', onSelect }}
+        actions={[]}
+      />,
+    );
+    const codingButton = screen.getByRole('button', {
+      name: 'Open in Coding',
+    });
+    fireEvent.click(codingButton);
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
+});
+
+describe('ChatWorkspaceHeader automation tag', () => {
+  test('a chat an automation owns is tagged beside its title, linking to it', () => {
+    window.history.replaceState(null, '', '/');
+    render(
+      <NavigationProvider>
+        <ChatWorkspaceHeader
+          chrome={
+            {
+              canMaximize: false,
+              isDockOpen: true,
+              availableDockSlotPlacements: [],
+              setRegionOpen: vi.fn(),
+            } as unknown as DockShellChrome
+          }
+          title="Stale pull requests"
+          automation={{
+            name: 'stale-pull-requests',
+            label: 'Stale pull requests',
+          }}
+          isMobile={false}
+          fullscreen={false}
+          paletteAnchor={createRef()}
+          actions={[]}
+        />
+      </NavigationProvider>,
+    );
+    const tag = screen.getByRole('button', {
+      name: 'Automation: Stale pull requests',
+    });
+    expect(tag.closest('.chat-workspace-header__title-zone')).not.toBeNull();
+    fireEvent.click(tag);
+    expect(window.location.pathname).toBe('/automations/stale-pull-requests');
+    window.history.replaceState(null, '', '/');
   });
 });

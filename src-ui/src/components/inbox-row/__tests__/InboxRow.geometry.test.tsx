@@ -53,6 +53,7 @@ import {
 } from '../../../app-shell/chat-workspace-preview';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { writeSnooze } from '../../../utils/activity-snooze-store';
+import { loadHomeTaskStatus } from '../../../views/home/home-task-status-loader';
 import {
   buildHomeWorkItems,
   type HomeWorkItem,
@@ -100,6 +101,7 @@ const css = [
   '../../chat-dock/ChatInboxHoverCard.css',
   '../../icons/BrandIcon.css',
   '../../icons/ProjectIcon.css',
+  '../../StationRunLabel.css',
   '../InboxRow.css',
   '../ChatRowCorners.css',
   '../../pull-requests/LinkedPullRequestMark.css',
@@ -283,6 +285,13 @@ async function settle(pg: import('@playwright/test').Page): Promise<void> {
 
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
 
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
+
 describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
   let browser: Awaited<ReturnType<typeof chromium.launch>>;
 
@@ -345,6 +354,45 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
     phone.unmount();
     deviceSettingsStore.reset('chatRowDetails');
   });
+
+  test.each([false, true])(
+    'a long project yields to a short Station name in the Inbox rail (task %s)',
+    async (task) => {
+      const work = item({
+        id: 'remote',
+        environmentLabel: 'Receiver',
+        environmentId: 'receiver',
+        ...(task && {
+          chatSessionId: undefined,
+          orchestrationThreadId: 'task-record',
+          delegationEnvironmentKind: 'peer' as const,
+        }),
+        projectLabel: 'A project name too wide to share the rail',
+        lifecycleLabel: 'Running',
+      });
+      const pg = await browser.newPage({
+        viewport: { width: 1440, height: 900 },
+      });
+      try {
+        await pg.setContent(
+          page(
+            panelMarkup(undefined, undefined, {
+              items: [work],
+              facts: new Map(),
+            }),
+          ),
+        );
+        await settle(pg);
+        const name = pg.locator('.inbox-row__station bdi');
+        expect(await name.textContent()).toBe('Receiver');
+        expect(
+          await name.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+      } finally {
+        await pg.close();
+      }
+    },
+  );
 
   test('Chats uses all four corners and wraps titles to two lines', async () => {
     const branch = 'feature/refined-status';
@@ -657,7 +705,8 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
               overflow: document.body.scrollWidth > innerWidth,
             };
           });
-          expect(order.extent).toBeLessThan(order.actions);
+          // The size control keeps the trailing corner (`dockChromeActions`).
+          expect(order.actions).toBeLessThan(order.extent);
           expect(order.sameLine).toBe(true);
           expect(order.overflow).toBe(false);
           const stationBorder = await pg

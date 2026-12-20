@@ -16,6 +16,7 @@ import type {
   KnowledgeDocumentImportReceipt,
   KnowledgeSourceCapabilities,
   KnowledgeStoreRoot,
+  KnowledgeStoreRootView,
 } from '@kontourai/station-contracts/knowledge-store';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
@@ -149,15 +150,15 @@ function requireValidScope(
     throw new StationRequestAuthorityError();
 }
 
-/** `GET /api/knowledge/roots` — every registered knowledge-store root. */
+/** `GET /api/knowledge/roots` — registrations visible to this caller. */
 export function useKnowledgeRootsQuery(
-  config?: KnowledgeStoreQueryConfig<KnowledgeStoreRoot[]>,
+  config?: KnowledgeStoreQueryConfig<KnowledgeStoreRootView[]>,
 ) {
   const scope = capturedScope(config?.requestScope);
   const required = Boolean(
     config?.requireRequestScope || config?.requestScope !== undefined,
   );
-  return useApiQuery<KnowledgeStoreRoot[]>(
+  return useApiQuery<KnowledgeStoreRootView[]>(
     [
       ...KNOWLEDGE_ROOTS_QUERY_KEY,
       ...(scope
@@ -425,8 +426,11 @@ export function useKnowledgeRecordQuery(
  * graph pane. */
 export function useKnowledgeGraphQuery(
   rootId: string | undefined,
-  config?: KnowledgeStoreQueryConfig<KnowledgeGraph>,
+  config?: KnowledgeStoreQueryConfig<KnowledgeGraph> & {
+    expectedRegistrationId?: string;
+  },
 ) {
+  const pin = config?.expectedRegistrationId;
   const scope = capturedScope(config?.requestScope);
   const required = Boolean(
     config?.requireRequestScope || config?.requestScope !== undefined,
@@ -434,23 +438,32 @@ export function useKnowledgeGraphQuery(
   return useApiQuery<KnowledgeGraph>(
     [
       ...knowledgeGraphQueryKey(rootId ?? ''),
+      ...(pin === undefined ? [] : [{ registrationId: pin }]),
       ...(scope
         ? [scope.apiBase, scope.authorityKey]
         : required
           ? ['missing-authority']
           : []),
     ],
-    async () => {
+    async (signal) => {
       if (required && !scope) throw new StationRequestAuthorityError();
       const apiBase = scope?.apiBase ?? (await _getApiBase());
-      return getKnowledgeGraph(
-        apiBase,
-        rootId as string,
-        scope ? { requestScope: scope } : undefined,
-      );
+      return getKnowledgeGraph(apiBase, rootId as string, {
+        signal,
+        requestScope: scope,
+        expectedRegistrationId: pin,
+      });
     },
     {
       ...config,
+      ...(pin !== undefined
+        ? {
+            gcTime: 0,
+            staleTime: 0,
+            refetchOnMount: true,
+            keepPreviousData: false,
+          }
+        : {}),
       enabled:
         Boolean(rootId) &&
         (!required || Boolean(scope)) &&

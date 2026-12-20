@@ -1,0 +1,15 @@
+{
+  "path": "docs/reviews/release-candidates-20261115/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Dated component-level before and after captures of the release version label and the device panel, added with pull request #5010 on 2026-11-16 and retained until 2027-05-15 for issues #4929 and #3857. Checked the retention line, the linked contact sheet, the eight named captures and capture.json, and whether the two components still exist.",
+
+  "limits": "The captures were not regenerated, and the recorded source hashes no longer match the current component files. This does not establish live SDK responses, navigation, native shell, installation or release publication. No tests were executed.",
+
+  "sources": [],
+
+  "checks": []
+}

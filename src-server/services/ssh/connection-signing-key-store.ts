@@ -68,6 +68,30 @@ interface LoadedKey {
   privateKey: KeyObject;
   descriptor: ApprovedStationConnectionTrust;
 }
+
+type RotationExpectation =
+  | ApprovedStationConnectionTrust
+  | { generation: number; keyId: string };
+
+async function matchesRotation(
+  current: ApprovedStationConnectionTrust,
+  expected: RotationExpectation,
+): Promise<boolean> {
+  if (
+    current.generation !== expected.generation ||
+    current.generation === Number.MAX_SAFE_INTEGER
+  )
+    return false;
+  if ('keyId' in expected)
+    return (await stationConnectionSigningKeyId(current)) === expected.keyId;
+  return (
+    current.stationId === expected.stationId &&
+    current.enrollmentId === expected.enrollmentId &&
+    current.signingKey.x === expected.signingKey.x &&
+    current.signingKey.y === expected.signingKey.y
+  );
+}
+
 const MAX_RECORD_BYTES = 8192;
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -382,28 +406,28 @@ export class ConnectionSigningKeyStore {
   }
 
   async #mutate(
-    expected?: ApprovedStationConnectionTrust,
+    expected?: RotationExpectation,
   ): Promise<ApprovedStationConnectionTrust> {
     const stationId = this.#stationId();
     const committed = await mutateJsonFileWithGuardedRead<PrivateRecord | null>(
       this.#path,
       null,
-      async () => this.#load()?.record ?? null,
+      async () => {
+        const loaded = this.#load();
+        if (!loaded) return null;
+        if (
+          expected &&
+          (loaded.record.stationId !== stationId ||
+            !(await matchesRotation(loaded.descriptor, expected)))
+        )
+          throw new ConnectionSigningKeyStoreError('key_generation_conflict');
+        return loaded.record;
+      },
       (current) => {
         if (expected === undefined)
           return current ?? this.#newRecord(stationId, randomUUID(), 1);
         if (!current)
           throw new ConnectionSigningKeyStoreError('key_store_missing');
-        const publicKey = this.#materialize(current).descriptor.signingKey;
-        if (
-          current.stationId !== expected.stationId ||
-          current.enrollmentId !== expected.enrollmentId ||
-          current.generation !== expected.generation ||
-          publicKey.x !== expected.signingKey.x ||
-          publicKey.y !== expected.signingKey.y ||
-          current.generation === Number.MAX_SAFE_INTEGER
-        )
-          throw new ConnectionSigningKeyStoreError('key_generation_conflict');
         return this.#newRecord(
           stationId,
           current.enrollmentId,
@@ -427,6 +451,16 @@ export class ConnectionSigningKeyStore {
   initialize(): Promise<ApprovedStationConnectionTrust> {
     return this.#mutate();
   }
+
+  // The operator supplies only this pair. Reading a descriptor before taking
+  // the mutation lock can straddle another writer's atomic replacement.
+  rotateByKeyId(
+    generation: number,
+    keyId: string,
+  ): Promise<ApprovedStationConnectionTrust> {
+    return this.#mutate({ generation, keyId });
+  }
+
   rotate(
     expected: ApprovedStationConnectionTrust,
   ): Promise<ApprovedStationConnectionTrust> {

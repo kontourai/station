@@ -1,4 +1,4 @@
-import { basename, dirname } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { STATION_RELEASE_RINGS } from '@kontourai/station-shared/ports';
 import { readArchiveInstallState } from '@kontourai/station-shared/prebuilt-archive';
 import {
@@ -178,7 +178,7 @@ export function resolveServiceInstallRemedy(
  * launcher install.sh / install.ps1 wrote for its ring (`station-nightly`
  * for nightly), not the generic `station` (#4189). Its STATION_HOME is the
  * channel home, so the reinstall command still names `--base` explicitly.
- * `station` for a source checkout or an archive copy no installer owns.
+ * `station` for a manifest that records no installer-owned install (Windows).
  */
 function serviceInstallLauncher(
   installRoot: string | undefined,
@@ -193,6 +193,56 @@ function serviceInstallLauncher(
   return {
     launcher: STATION_RELEASE_RINGS[state.releaseChannel].launcher,
     stationRoot: state.stationRoot,
+  };
+}
+
+/**
+ * The command that owns the code an installed launchd or systemd unit runs,
+ * from the entry files renderServiceCommand wrote before `service run`
+ * (#4238). `station` on PATH is usually another install's launcher, which
+ * sets its own STATION_ROOT, so it is never guessed:
+ *
+ * - an installer-owned archive runs `<installRoot>/runtime/station-launcher.mjs`:
+ *   its ring's channel launcher;
+ * - a source checkout runs `<repo>/node_modules/tsx/dist/cli.mjs
+ *   <repo>/scripts/station-cli.ts`: the checkout's own `<repo>/station`;
+ * - an archive copy no installer owns runs `<root>/bin/station.mjs`: the
+ *   copy's own `<root>/bin/station`.
+ *
+ * The two own launchers set no STATION_ROOT of their own. Any other entry is
+ * a reason, not a command.
+ */
+function unitInstallLauncher(
+  entries: string[],
+  source: RemedySource,
+): ServiceInstallInvocation | { reason: string } {
+  const [first, second] = entries;
+  if (
+    entries.length === 1 &&
+    basename(first) === 'station-launcher.mjs' &&
+    basename(dirname(first)) === 'runtime'
+  ) {
+    return serviceInstallLauncher(dirname(dirname(first)));
+  }
+  if (
+    entries.length === 1 &&
+    basename(first) === 'station.mjs' &&
+    basename(dirname(first)) === 'bin'
+  ) {
+    return { launcher: shellArgument(join(dirname(first), 'station')) };
+  }
+  if (entries.length === 2) {
+    const repo = dirname(dirname(second));
+    if (
+      basename(second) === 'station-cli.ts' &&
+      basename(dirname(second)) === 'scripts' &&
+      first === join(repo, 'node_modules', 'tsx', 'dist', 'cli.mjs')
+    ) {
+      return { launcher: shellArgument(join(repo, 'station')) };
+    }
+  }
+  return {
+    reason: `${source.subject} runs ${entries.map(shellArgument).join(' ') || 'no entry file'}, which is not a Station launcher, checkout or archive this command knows how to reinstall. ${source.inspect}`,
   };
 }
 
@@ -271,16 +321,7 @@ export function resolveInstalledUnitRemedy(
 ): ServiceInstallRemedy {
   const run = readInstalledServiceRun(unit);
   if ('reason' in run) return { command: null, reason: run.reason };
-  // renderServiceCommand: a launcher service runs exactly
-  // `<node> <installRoot>/runtime/station-launcher.mjs`.
-  const { entries } = run;
-  const installRoot =
-    entries.length === 1 &&
-    basename(entries[0]) === 'station-launcher.mjs' &&
-    basename(dirname(entries[0])) === 'runtime'
-      ? dirname(dirname(entries[0]))
-      : undefined;
-  const owner = serviceInstallLauncher(installRoot);
+  const owner = unitInstallLauncher(run.entries, unitSource(unit.path));
   if ('reason' in owner) return { command: null, reason: owner.reason };
   return resolveServiceInstallRemedy(
     run.configuration,

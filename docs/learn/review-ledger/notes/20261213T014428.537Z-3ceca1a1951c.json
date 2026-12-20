@@ -1,0 +1,7 @@
+{
+  "revision": "eb48b778dc7b4d7402bfabded052f361bdcd89f8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Scoped the phone switch status assertion to the open picker. The reply composer has a separate live region, and the assertion now reaches the handoff footer specifically.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

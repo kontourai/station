@@ -1,0 +1,7 @@
+{
+  "revision": "bb77add54a76b7e2fe2f66728f78657be356d235",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the single-approval queue entry for #5869. It waits for the card reveal and opens the queue after an unsuccessful attempt. Transient-toast links, dismissal, and delivery are unaffected.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationContainer.tsx"]}
+  ]
+}

@@ -1,35 +1,94 @@
 .chat-voice-call {
+  --icon-button-size: 44px;
+  --call-ink: var(--k-text-muted);
   position: fixed;
   inset-inline-end: var(--k-space-4);
   bottom: calc(var(--k-space-4) + env(safe-area-inset-bottom));
   box-sizing: border-box;
-  width: min(24rem, calc(100vw - 2 * var(--k-space-4)));
+  width: min(26rem, calc(100vw - 2 * var(--k-space-4)));
   max-height: 80dvh;
   overflow: auto;
   overflow-wrap: anywhere;
   display: grid;
-  gap: var(--k-space-3);
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-4);
   padding: var(--k-space-4);
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-overlay);
-  background: var(--k-panel);
+  background: var(--st-overlay);
   color: var(--k-text);
   box-shadow: var(--st-elev-2);
+}
+.chat-voice-call[data-state="listening"] {
+  --call-ink: var(--k-brand);
+}
+.chat-voice-call[data-state="speaking"] {
+  --call-ink: var(--k-active);
+}
+.chat-voice-call:is(
+  [data-state="waiting"],
+  [data-state="sending"],
+  [data-state="transcribing"]
+) {
+  --call-ink: var(--k-caution);
 }
 .chat-voice-call p {
   margin: 0;
 }
-.chat-voice-call__row {
+.chat-voice-call__row,
+.chat-voice-call__identity,
+.chat-voice-call__status,
+.chat-voice-call__controls {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
 }
-.chat-voice-call__row strong {
-  margin-inline-end: auto;
+.chat-voice-call__identity {
+  flex: 1;
+  min-width: 0;
+  gap: var(--k-space-3);
+}
+.chat-voice-call__name {
   min-width: 0;
 }
-
+.chat-voice-call__name strong {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.chat-voice-call__status,
+.chat-voice-call__time {
+  font-size: var(--k-text-sm);
+  color: var(--call-ink);
+}
+.chat-voice-call__time {
+  font-variant-numeric: tabular-nums;
+  color: var(--k-text-muted);
+}
+.chat-voice-call__words {
+  font-size: var(--k-text-lg);
+  line-height: 1.45;
+  max-height: 30dvh;
+  overflow: auto;
+}
+.chat-voice-call__controls > .action-row {
+  flex: 1;
+}
+.chat-voice-call__controls .action-row > button:first-child {
+  flex: 1;
+}
+.chat-voice-call .icon-button.chat-voice-call__end {
+  background: var(--k-negative-soft);
+  color: var(--k-negative);
+  font-size: var(--k-text-lg);
+}
+.chat-voice-call .icon-button.chat-voice-call__end:hover {
+  background: color-mix(in oklab, var(--k-negative) 24%, var(--k-panel));
+}
+.chat-voice-call__controls > .chat-voice-call__end {
+  margin-inline-start: auto;
+}
 .chat-voice-overlay {
   position: fixed;
   inset: 0;
@@ -38,15 +97,41 @@
   min-height: 44px;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+}
+/* Talk in the composer row. The row gives every tool its 44px square and
+   ink; this sets the glyph to the size its neighbours draw theirs. */
+.chat-voice-call-open {
+  font-size: var(--k-text-lg);
+}
+/* The ink the microphone and the paperclip rest in, set on the glyph: the
+   row's own rule owns the button's colour. Hover takes the row's. */
+.chat-voice-call-open:not(:hover) > svg {
+  color: var(--k-text-muted);
+}
+/* The consent line and the settings link start where the sentences above
+   them do; only buttons centre their words. */
+.chat-voice-call :is(label, a) {
+  justify-content: flex-start;
+}
+/* The failure row keeps the state family's own padding; pulling it out by
+   that much lines its mark up with the agent above and its link with Cancel. */
+.chat-voice-call__needs {
+  margin-inline: calc(-1 * var(--st-row-x));
 }
 .chat-voice-call--compact {
   z-index: var(--layer-floating-action);
-  width: fit-content;
-  max-width: calc(100vw - 2 * var(--k-space-4));
+  border-radius: var(--k-radius-md);
+  background: var(--k-panel);
+  width: min(23rem, calc(100vw - 2 * var(--k-space-4)));
   padding: var(--k-space-2);
   gap: var(--k-space-1);
 }
-.chat-voice-overlay:not([data-sheet]) .chat-voice-call__handle {
+.chat-voice-call--compact .chat-voice-call__row,
+.chat-voice-call--compact .chat-voice-call__identity {
+  gap: var(--k-space-1);
+}
+.chat-voice-overlay:not([data-sheet]) .chat-voice-call__identity {
   cursor: move;
   touch-action: none;
   user-select: none;
@@ -61,7 +146,63 @@
 .chat-voice-call--compact[data-phone] {
   inset-inline: 0;
   width: 100%;
-  max-width: 100%;
   top: env(safe-area-inset-top);
   bottom: auto;
+}
+.call-activity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  color: var(--call-ink);
+  height: var(--k-space-6);
+}
+.call-activity > span {
+  width: var(--k-space-1);
+  min-height: var(--k-border-thick);
+  border-radius: var(--k-radius-sm);
+  background: currentColor;
+}
+.call-activity[data-mode="pending"] {
+  justify-content: center;
+  gap: var(--k-space-2);
+}
+.call-activity[data-mode="pending"] > span {
+  height: var(--k-space-2);
+  width: var(--k-space-2);
+}
+.chat-voice-call--compact .call-activity {
+  width: var(--k-space-5);
+  height: var(--k-space-4);
+  gap: var(--k-border-thin);
+  flex-shrink: 0;
+}
+.chat-voice-call--compact .call-activity > span {
+  width: var(--k-border-thick);
+}
+.call-activity[data-mode="pulse"] > span {
+  animation: call-pulse calc(var(--motion-status-pulse) / 2)
+    var(--ease-standard) 6 alternate;
+}
+.call-activity[data-mode="pending"] > span {
+  animation: call-pending calc(var(--motion-status-pulse) / 2)
+    var(--ease-standard) 6 alternate;
+}
+.call-activity[data-mode] > span:nth-child(3n + 2) {
+  animation-delay: calc(-1 * var(--motion-base));
+}
+.call-activity[data-mode] > span:nth-child(3n) {
+  animation-delay: calc(-2 * var(--motion-base));
+}
+.call-activity[data-mode] > span:nth-child(5n) {
+  animation-delay: calc(-1 * var(--motion-fast));
+}
+@keyframes call-pulse {
+  to {
+    transform: scaleY(0.25);
+  }
+}
+@keyframes call-pending {
+  to {
+    opacity: 0.35;
+  }
 }

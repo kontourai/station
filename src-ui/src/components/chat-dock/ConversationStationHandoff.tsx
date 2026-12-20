@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { CONVERSATION_HANDOFF_PREDECESSOR_BUSY_CODE } from '@kontourai/station-contracts/orchestration';
 import {
   CONVERSATION_CHECKPOINT_MISSING_CODE,
@@ -28,17 +29,23 @@ import type { PreparedOutgoingText } from '../../hooks/useChatInput';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
 import { useExecutionStations } from '../../hooks/useExecutionStationCatalog';
 import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
+import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import {
   type DraftQuote,
   draftQuoteKeys,
   parseDraftQuote,
 } from '../../utils/answer-quotes';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import type { SelectableModel } from '../../utils/modelCapabilities';
+import {
+  type SelectableModel,
+  sanitizeRuntimeOptionsForModel,
+  updateModelRuntimeOption,
+} from '../../utils/modelCapabilities';
+import { peerRefusal } from '../../views/station/station-health';
+import { AgentModelChip } from '../agent-model/AgentModelChip';
+import { AgentModelPicker } from '../agent-model/AgentModelPicker';
 import { Button } from '../Button';
-import { StartModelPicker } from '../chat-start/StartMenus';
 import { DisclosureToggle } from '../DisclosureToggle';
-import { ArrowDownGlyph } from '../icons/Glyph';
 import { GLOBAL_CONTEXT } from '../modals/new-chat-modal-utils';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import { ErrorState, SkeletonBlock } from '../state';
@@ -73,6 +80,7 @@ export interface PendingStationHandoff {
   executionAgentId?: string;
   expectedDefinitionFingerprint?: string;
   modelId?: string;
+  modelOptions?: Record<string, unknown>;
   message: string;
   /** The raw composer draft and quotes `message` was prepared from. */
   draft?: string;
@@ -115,6 +123,12 @@ export function readPendingStationHandoff(
         parsed.expectedDefinitionFingerprint,
       ),
       modelId: optional(parsed.modelId),
+      modelOptions:
+        parsed.modelOptions &&
+        typeof parsed.modelOptions === 'object' &&
+        !Array.isArray(parsed.modelOptions)
+          ? parsed.modelOptions
+          : undefined,
       ...(typeof parsed.draft === 'string' ? { draft: parsed.draft } : {}),
       ...(Array.isArray(parsed.quotes) &&
       parsed.quotes.every((quote) => parseDraftQuote(quote))
@@ -214,7 +228,7 @@ export function ConversationStationHandoff({
   onContinued: (result: ContinuedOnStation) => void;
 }) {
   const fieldId = useId();
-  const target = useConversationStartTarget(environmentId, true);
+  const target = useConversationStartTarget(environmentId, true, 'handoff');
   const catalog = useStationModelCatalog(agent, environmentId, false);
   const gitStatus = useGitStatusQuery(
     sourceProject?.workingDirectory
@@ -241,7 +255,9 @@ export function ConversationStationHandoff({
   const [modelId, setModelId] = useState<string | undefined>(
     retained.current?.modelId,
   );
-  const [modelOptions, setModelOptions] = useState<Record<string, unknown>>({});
+  const [modelOptions, setModelOptions] = useState<Record<string, unknown>>(
+    retained.current?.modelOptions ?? {},
+  );
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
   const [disclosureOpen, setDisclosureOpen] = useState(false);
   const modelTriggerRef = useRef<HTMLButtonElement>(null);
@@ -399,6 +415,7 @@ export function ConversationStationHandoff({
         ? { expectedDefinitionFingerprint: model.expectedDefinitionFingerprint }
         : {}),
       ...(model?.id ? { modelId: model.id } : {}),
+      ...(Object.keys(modelOptions).length ? { modelOptions } : {}),
     };
     try {
       sessionStorage.setItem(
@@ -408,7 +425,7 @@ export function ConversationStationHandoff({
     } catch {
       setState('error');
       setFeedback(
-        "This browser blocks session storage, so a retry isn't safe. Enable it and try again.",
+        `${currentDeviceNoun().sentenceStart} blocks session storage, so a retry isn't safe. Enable it and try again.`,
       );
       return;
     }
@@ -459,8 +476,8 @@ export function ConversationStationHandoff({
             }
           : {}),
         ...(intent.modelId ? { modelId: intent.modelId } : {}),
-        ...(Object.keys(modelOptions).length > 0
-          ? { providerOptions: modelOptions }
+        ...(intent.modelOptions
+          ? { providerOptions: intent.modelOptions }
           : {}),
         message: intent.message,
         clearsComposer,
@@ -528,8 +545,6 @@ export function ConversationStationHandoff({
   if (!target.connection || (catalog.loading && catalog.models.length === 0))
     return <SkeletonBlock label={`Reading ${stationName}`} />;
 
-  const modelFieldId = `${fieldId}-model`;
-  const modelValueId = `${fieldId}-model-value`;
   const disclosureId = `${fieldId}-carries`;
   const reasonId = `${fieldId}-reason`;
   return (
@@ -539,40 +554,48 @@ export function ConversationStationHandoff({
       </p>
       {catalog.models.length > 0 && (
         <div className="conversation-handoff-dialog__model">
-          <span className="editor-label" id={modelFieldId}>
-            Model
-          </span>
-          <Button
-            ref={modelTriggerRef}
-            className="choice-trigger"
-            aria-labelledby={`${modelFieldId} ${modelValueId}`}
-            aria-haspopup="dialog"
-            aria-expanded={modelPickerOpen}
+          <AgentModelChip
+            buttonRef={modelTriggerRef}
+            model={model?.name ?? 'Choose a model'}
+            label={`Agent & model: ${agent.name}, ${model?.name ?? 'Choose a model'}`}
+            open={modelPickerOpen}
             disabled={locked}
-            onClick={() => setModelPickerOpen(true)}
-          >
-            <span id={modelValueId}>{model?.name ?? 'Choose a model'}</span>
-            <ArrowDownGlyph className="choice-caret" />
-          </Button>
+            onOpen={() => setModelPickerOpen(true)}
+          />
           {modelPickerOpen && (
-            <StartModelPicker
-              anchor={modelTriggerRef.current}
-              layer="dialog"
-              models={catalog.models}
+            <AgentModelPicker
+              anchorRef={modelTriggerRef}
+              entries={[
+                { slug: agent.slug, name: agent.name, models: catalog.models },
+              ]}
+              agentSlug={agent.slug}
+              modelKey={model ? modelChoiceKey(model) : undefined}
+              executionAgentId={executionAgentId}
               loading={catalog.loading}
-              modelConnections={[]}
-              choice={{
-                modelId: model?.id,
-                executionAgentId,
-                providerOptions: modelOptions,
-              }}
-              onSelect={(choice) => {
+              runtimeOptions={modelOptions}
+              reset={
+                modelId || Object.keys(modelOptions).length
+                  ? {
+                      label: 'Reset model',
+                      onReset: () => {
+                        setModelId(undefined);
+                        setModelOptions({});
+                      },
+                    }
+                  : undefined
+              }
+              onSelect={({ model: choice }, { keepOpen }) => {
                 setModelId(choice.id);
-                setModelOptions({});
-                setModelPickerOpen(false);
+                setModelOptions((current) =>
+                  sanitizeRuntimeOptionsForModel(choice, current),
+                );
+                if (!keepOpen) setModelPickerOpen(false);
               }}
-              onReset={() => setModelPickerOpen(false)}
-              onRuntimeOptionChange={() => {}}
+              onRuntimeOptionChange={(key, value) =>
+                setModelOptions((current) =>
+                  updateModelRuntimeOption(current, key, value),
+                )
+              }
               onClose={() => setModelPickerOpen(false)}
             />
           )}
@@ -788,7 +811,10 @@ export function ConversationStationChoice({
           name: string;
           unavailableReason?: string;
         },
-        ...paired,
+        ...paired.map((station) => ({
+          ...station,
+          unavailableReason: peerRefusal(station.readiness),
+        })),
       ].map((station) => (
         <label key={station.id} className="conversation-handoff-dialog__agent">
           <input

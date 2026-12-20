@@ -10,8 +10,14 @@ const loadSearch = () =>
 
 /** The preview shell handles the cancelable request when mounted. The standard Project dialog owns the fallback. */
 export function ProjectSearch({ slug }: { slug: string }) {
-  const [open, setOpen] = useState(false);
+  const [trigger, setTrigger] = useState<HTMLElement | null>(null);
   const [query, setQuery] = useState('');
+  const dialog = {
+    title: 'Search project',
+    closeLabel: 'Close search',
+    onClose: () => setTrigger(null),
+    returnFocusTarget: trigger,
+  };
   return (
     <>
       <Button
@@ -20,35 +26,28 @@ export function ProjectSearch({ slug }: { slug: string }) {
             cancelable: true,
             detail: { projectId: slug, trigger: event.currentTarget },
           });
-          if (window.dispatchEvent(request)) setOpen(true);
+          if (window.dispatchEvent(request)) setTrigger(event.currentTarget);
         }}
       >
         <SearchGlyph /> Search
       </Button>
-      {open && (
+      {trigger && (
         <LazyBoundary
           load={loadSearch}
           componentProps={{
             projectId: slug,
             query,
             onQueryChange: setQuery,
-            onClose: () => setOpen(false),
+            onClose: dialog.onClose,
+            returnFocusTarget: trigger,
           }}
           pending={
-            <Dialog
-              title="Search Project"
-              closeLabel="Close search"
-              onClose={() => setOpen(false)}
-            >
+            <Dialog {...dialog}>
               <SkeletonBlock label="Opening search" />
             </Dialog>
           }
           unavailable={(retry) => (
-            <Dialog
-              title="Search Project"
-              closeLabel="Close search"
-              onClose={() => setOpen(false)}
-            >
+            <Dialog {...dialog}>
               <ErrorState
                 title="Search unavailable"
                 action={<Button onClick={retry}>Retry</Button>}

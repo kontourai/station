@@ -565,11 +565,14 @@ function mountExistingRouteChat({
   mobile = false,
   changes = false,
   chatWorkspace = true,
+  listBehind = true,
   provider,
 }: {
   mobile?: boolean;
   changes?: boolean;
   chatWorkspace?: boolean;
+  /** The Chats list is the history entry behind the chat. */
+  listBehind?: boolean;
   provider?: ChatSession['provider'];
 } = {}) {
   preview.enabled = chatWorkspace;
@@ -589,7 +592,7 @@ function mountExistingRouteChat({
   };
   shown.session = session;
   shown.sessions = [session];
-  navigationStore.navigate('/chats');
+  if (listBehind) navigationStore.navigate('/chats');
   navigationStore.navigate('/chats/conversation-original');
   mountChat(true);
 }
@@ -622,7 +625,7 @@ test('phone Chats Back returns to the existing list entry and Forward reopens it
   const history = reportHistoryPositions();
   try {
     mountExistingRouteChat({ mobile: true });
-    const back = await screen.findByRole('button', { name: 'Back to Chats' });
+    const back = await screen.findByRole('button', { name: 'Back to chats' });
     const chatPosition = history.position();
     fireEvent.click(back);
     await waitFor(() => {
@@ -644,6 +647,39 @@ test('phone Chats Back returns to the existing list entry and Forward reopens it
   } finally {
     history.stop();
   }
+});
+
+// The report: on a phone, Back to chats showed the list and then the Open
+// chat dialog over it. The bar's drag gesture answers a tap by clicking the
+// control, the list replaces the chat, and the browser sends the tap's own
+// click to what is under the finger by then: Search chats, which the list
+// draws in its own toolbar until its bar has loaded. jsdom sends no click of
+// its own, so this one is fired where Chromium sends it
+// (`phone-bar-tap-once.browser.test.tsx`).
+test('a phone tap on Back to chats shows the Chats list and opens no dialog over it', async () => {
+  // Nothing behind the chat, so Back replaces the entry in the same commit.
+  mountExistingRouteChat({ mobile: true, listBehind: false });
+  const back = await screen.findByRole('button', { name: 'Back to chats' });
+  // The list is mounted behind the chat; wait for it so the tap shows it at
+  // once, as it does on a phone.
+  await waitFor(() =>
+    expect(document.querySelector('.mobile-inbox')).not.toBeNull(),
+  );
+  const searchChats = () =>
+    screen.getByRole('button', { name: 'Search chats' });
+
+  fireEvent.pointerDown(back, { pointerId: 1, clientY: 80 });
+  fireEvent.pointerUp(window, { pointerId: 1, clientY: 80 });
+  expect(window.location.pathname).toBe('/chats');
+  fireEvent.click(searchChats(), { detail: 1 });
+
+  expect(searchChats().getAttribute('aria-expanded')).toBe('false');
+  expect(screen.queryByRole('dialog', { name: 'Open chat' })).toBeNull();
+
+  // The person's own tap on Search chats is what opens that dialog.
+  fireEvent.pointerDown(searchChats(), { pointerId: 2, clientY: 80 });
+  fireEvent.click(searchChats(), { detail: 1 });
+  expect(await screen.findByRole('dialog', { name: 'Open chat' })).toBeTruthy();
 });
 
 test('the Chats inspector opens Changes and clears the prior chip on a failed route lookup', async () => {
@@ -747,11 +783,15 @@ test.each([false, true])(
     navigationStore.navigate('/', { chat: null, dock: 'open' });
     mountChat();
     if (enabled) {
-      expect(await screen.findByRole('button', { name: 'More' })).toBeTruthy();
+      // The workspace bar is known by its Chats toggle. With no chat open its
+      // menu has no rows left to hold: New chat is a bar action, and the
+      // start composer already on screen is that action's result.
+      const chats = await screen.findByRole('button', {
+        name: /^Show chats\b/,
+      });
       expect(
         screen.queryByRole('button', { name: 'Chat settings' }),
       ).toBeNull();
-      const chats = screen.getByRole('button', { name: /^Show chats\b/ });
       expect(chats.getAttribute('aria-expanded')).toBe('false');
       fireEvent.click(chats);
       expect(chats.getAttribute('aria-expanded')).toBe('true');
@@ -868,7 +908,8 @@ test.each([10080, 300])(
     };
     mountExistingRouteChat({ provider: 'openai' });
     await screen.findByTestId('reader');
-    fireEvent.click(screen.getByRole('button', { name: 'More' }));
+    // The chat header loads lazily.
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
     const usage = within(await screen.findByRole('region', { name: 'Usage' }));
     await waitFor(() =>

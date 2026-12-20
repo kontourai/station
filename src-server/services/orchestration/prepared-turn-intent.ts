@@ -145,6 +145,8 @@ function digest(domain: string, bytes: string): string {
 }
 
 export interface CapturedTurnIntent {
+  /** Server-only effect admission. Never read from input or replayed from the DTO. */
+  readonly portableRunner?: true;
   readonly intent: PreparedTurnIntent;
   readonly envelopeJson: string;
   readonly threadId: string;

@@ -6,7 +6,6 @@ import {
   type RegistryCatalogTab,
   useInstalledRegistryItemsQuery,
   useInvalidateQuery,
-  usePluginsQuery,
   useRegistryItemsQuery,
   useRemovePluginPaneAppsMutation,
 } from '@kontourai/station-sdk';
@@ -114,11 +113,15 @@ export function DiscoverView() {
   const { navigate } = useNavigation();
   const invalidateQuery = useInvalidateQuery();
   const extensionAccess = useStationExtensionsAccess();
-  const [filter, setFilter] = useState<DiscoverFilter>({
+  const [filter, setFilter] = useState<DiscoverFilter>(() => ({
     worksWith: null,
-    opensAs: null,
+    opensAs:
+      new URLSearchParams(window.location.search).get('opens') ===
+      'project-view'
+        ? 'project-view'
+        : null,
     query: '',
-  });
+  }));
   const [showExamples, setShowExamples] = useState(false);
   const [source, setSource] = useState('all');
   // On a phone the other filters fold under one control so the apps stay
@@ -129,9 +132,12 @@ export function DiscoverView() {
   const [overrides, setOverrides] = useState(() => new Map<string, boolean>());
   // Remove asks first, with the question Library asks. Once an app is
   // removed its Remove button is gone, so focus moves to the card's Review.
-  const [removeConfirm, setRemoveConfirm] = useState<RegistryItem | null>(null);
+  const [removeConfirm, setRemoveConfirm] = useState<{
+    item: RegistryItem;
+    plugin: string;
+    separate: boolean;
+  } | null>(null);
   const [refocusId, setRefocusId] = useState<string | null>(null);
-  const { data: installedPlugins } = usePluginsQuery();
   const catalog = useRegistryItemsQuery<RegistryItem>('plugins');
   const installedQuery =
     useInstalledRegistryItemsQuery<RegistryItem>('plugins');
@@ -172,17 +178,34 @@ export function DiscoverView() {
     pluginMutation,
     modal,
     installOutcome,
-  } = usePluginCatalogInstall({ actionCallbacks, setMessage });
+    pluginsQuery,
+  } = usePluginCatalogInstall({
+    actionCallbacks,
+    setMessage,
+    onReviewRemoval: (item, plugin) =>
+      setRemoveConfirm({ item, plugin, separate: true }),
+  });
 
   const available = catalog.data ?? [];
-  const installedIds = useMemo(
-    () => new Set((installedQuery.data ?? []).map(getRegistryItemId)),
+  const installedListings = useMemo(
+    () =>
+      new Map(
+        (installedQuery.data ?? []).map((row) => [getRegistryItemId(row), row]),
+      ),
     [installedQuery.data],
   );
-  const isAdded = (item: RegistryItem) => {
-    const id = getRegistryItemId(item);
-    return overrides.get(id) ?? (installedIds.has(id) || !!item.installed);
-  };
+  // A listing ID can differ from its manifest name. A name match helps find
+  // a Library entry, but never grants this source ownership of it.
+  const library = useMemo(
+    () => new Map((pluginsQuery.data ?? []).map((row) => [row.name, row])),
+    [pluginsQuery.data],
+  );
+  const inventoryFailed = installedQuery.isError || pluginsQuery.isError;
+  const inventoryStatus = inventoryFailed
+    ? 'failed'
+    : installedQuery.isLoading || pluginsQuery.isLoading
+      ? 'loading'
+      : undefined;
   const sourceItems =
     source === 'all'
       ? available
@@ -344,6 +367,23 @@ export function DiscoverView() {
               now.
             </p>
           )}
+          {inventoryFailed && (
+            <ErrorState
+              variant="compact"
+              title="Couldn’t check the apps in Library"
+              action={
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (installedQuery.isError) void installedQuery.refetch();
+                    if (pluginsQuery.isError) void pluginsQuery.refetch();
+                  }}
+                >
+                  Retry
+                </Button>
+              }
+            />
+          )}
           {message && (
             <p className="discover__notice" role="status">
               {message}
@@ -375,44 +415,68 @@ export function DiscoverView() {
             />
           ) : (
             <ul className="discover__grid">
-              {shown.map((item) => (
-                <DiscoverCard
-                  key={getRegistryItemId(item)}
-                  item={item}
-                  added={isAdded(item)}
-                  checking={
-                    installedQuery.isLoading &&
-                    installedQuery.data === undefined
-                  }
-                  pending={pendingId === getRegistryItemId(item)}
-                  outcome={
-                    installOutcome.itemId === getRegistryItemId(item) &&
-                    installOutcome.state.kind !== 'idle' ? (
-                      <WriteOutcome
-                        lead
-                        state={installOutcome.state}
-                        words={INSTALL_WORDS}
-                        onCheck={installOutcome.check}
-                        onRetry={installOutcome.retry}
-                      />
-                    ) : undefined
-                  }
-                  onReview={() => {
-                    setMessage(null);
-                    startInstall('plugins', item, getRegistryItemId(item));
-                  }}
-                  onRemove={() => setRemoveConfirm(item)}
-                  refocusReview={refocusId === getRegistryItemId(item)}
-                  onReviewFocused={() => setRefocusId(null)}
-                  onManage={() =>
-                    navigate(
-                      item.installedPluginName
-                        ? `/apps/library/${encodeURIComponent(item.installedPluginName)}`
-                        : '/apps/library',
-                    )
-                  }
-                />
-              ))}
+              {shown.map((item) => {
+                const id = getRegistryItemId(item);
+                const installed = installedListings.get(id);
+                const added =
+                  overrides.get(id) ?? (!!installed || !!item.installed);
+                const match = added
+                  ? undefined
+                  : library.get(item.catalog?.itemId ?? id);
+                const plugin = added
+                  ? (installed?.installedPluginName ?? item.installedPluginName)
+                  : match?.name;
+                return (
+                  <DiscoverCard
+                    key={id}
+                    item={item}
+                    added={added}
+                    match={
+                      match && {
+                        name: match.name,
+                        version: 'version' in match ? match.version : undefined,
+                      }
+                    }
+                    inventoryStatus={inventoryStatus}
+                    pending={
+                      pendingId === id ||
+                      (pendingId !== undefined && pendingId === plugin)
+                    }
+                    outcome={
+                      installOutcome.itemId === id &&
+                      installOutcome.state.kind !== 'idle' ? (
+                        <WriteOutcome
+                          lead
+                          state={installOutcome.state}
+                          words={INSTALL_WORDS}
+                          onCheck={installOutcome.check}
+                          onRetry={installOutcome.retry}
+                        />
+                      ) : undefined
+                    }
+                    onReview={() => {
+                      setMessage(null);
+                      startInstall('plugins', item, id);
+                    }}
+                    onRemove={() =>
+                      setRemoveConfirm({
+                        item,
+                        plugin: plugin ?? id,
+                        separate: false,
+                      })
+                    }
+                    refocusReview={refocusId === id}
+                    onReviewFocused={() => setRefocusId(null)}
+                    onManage={() =>
+                      navigate(
+                        plugin
+                          ? `/apps/library/${encodeURIComponent(plugin)}`
+                          : '/apps/library',
+                      )
+                    }
+                  />
+                );
+              })}
             </ul>
           )}
         </section>
@@ -421,27 +485,36 @@ export function DiscoverView() {
       {modal}
       {removeConfirm && (
         <RemovePluginModal
-          name={removeConfirm.displayName || getRegistryItemId(removeConfirm)}
-          pluginName={
-            removeConfirm.installedPluginName ??
-            getRegistryItemId(removeConfirm)
+          name={
+            removeConfirm.separate
+              ? removeConfirm.plugin
+              : removeConfirm.item.displayName || removeConfirm.plugin
           }
-          retainsData={(installedPlugins ?? []).some(
+          pluginName={removeConfirm.plugin}
+          retainsData={(pluginsQuery.data ?? []).some(
             (plugin) =>
-              plugin.name ===
-                (removeConfirm.installedPluginName ??
-                  getRegistryItemId(removeConfirm)) &&
+              plugin.name === removeConfirm.plugin &&
               !('status' in plugin) &&
               plugin.retainedOnRemoval === true,
           )}
           onCancel={() => setRemoveConfirm(null)}
           onConfirm={(appSlugs) => {
-            const item = removeConfirm;
+            const { item, plugin, separate } = removeConfirm;
             const id = getRegistryItemId(item);
-            const plugin = item.installedPluginName ?? id;
             setRemoveConfirm(null);
             setMessage(null);
-            const callbacks = actionCallbacks('plugins', item, id, true);
+            const callbacks = actionCallbacks(
+              'plugins',
+              item,
+              id,
+              true,
+              separate
+                ? () =>
+                    setMessage(
+                      `Removed ${plugin}. Review ${item.displayName || id} again to install it from this source.`,
+                    )
+                : undefined,
+            );
             pluginMutation.mutate(
               { id: plugin, action: 'uninstall' },
               {
@@ -533,7 +606,8 @@ function FacetGroup<T extends string>({
 function DiscoverCard({
   item,
   added,
-  checking,
+  match,
+  inventoryStatus,
   pending,
   outcome,
   onReview,
@@ -544,7 +618,8 @@ function DiscoverCard({
 }: {
   item: RegistryItem;
   added: boolean;
-  checking: boolean;
+  match?: { name: string; version?: string };
+  inventoryStatus?: 'loading' | 'failed';
   pending: boolean;
   /** How this app's install ended, in place of its trust line while it shows. */
   outcome?: ReactNode;
@@ -578,8 +653,8 @@ function DiscoverCard({
           showcase={item.showcase}
           name={name}
           from={from}
-          added={added}
-          busy={pending || checking}
+          added={added || !!match}
+          busy={pending || !!inventoryStatus}
           onReview={onReview}
           onManage={onManage}
         />
@@ -631,6 +706,13 @@ function DiscoverCard({
             : 'What it includes is shown when you review it.'}
         </p>
       )}
+      {match && (
+        <p className="discover__card-kind">
+          <StatusChip tone="neutral">In library</StatusChip> {match.name}
+          {match.version ? ` v${match.version}` : ''} is installed separately.
+          Review this source to check your options.
+        </p>
+      )}
       <div className="discover__card-footer">
         {outcome ? (
           outcome
@@ -646,13 +728,24 @@ function DiscoverCard({
           <span />
         )}
         <div className="discover__card-actions">
+          {match && (
+            <Button
+              variant="primary"
+              size="sm"
+              disabled={pending}
+              aria-label={`Manage ${match.name}`}
+              onClick={onManage}
+            >
+              Manage
+            </Button>
+          )}
           {added ? (
             <>
               <StatusChip tone="active">Added</StatusChip>
               <Button
                 variant="secondary"
                 size="sm"
-                disabled={pending || checking}
+                disabled={pending || !!inventoryStatus}
                 aria-label={`Remove ${name}`}
                 onClick={onRemove}
               >
@@ -670,13 +763,19 @@ function DiscoverCard({
           ) : (
             <Button
               ref={reviewRef}
-              variant={item.showcase ? 'primary' : 'secondary'}
+              variant={item.showcase && !match ? 'primary' : 'secondary'}
               size="sm"
-              disabled={pending || checking}
+              disabled={pending || !!inventoryStatus}
               aria-label={`Review ${name}`}
               onClick={onReview}
             >
-              {checking ? 'Checking…' : pending ? 'Working…' : 'Review'}
+              {inventoryStatus === 'failed'
+                ? 'Unavailable'
+                : inventoryStatus === 'loading'
+                  ? 'Checking…'
+                  : pending
+                    ? 'Working…'
+                    : 'Review'}
             </Button>
           )}
         </div>

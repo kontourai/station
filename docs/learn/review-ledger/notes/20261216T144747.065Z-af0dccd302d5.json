@@ -1,0 +1,13 @@
+{
+  "revision": "da33ef725a19d600a557e430009c6404d80ff200",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the Windows device-name expression. Its ASCII source encodes the same reserved names and keeps account checks and publication by handle unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/security/continuity-storage.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the private-storage setup against the escaped device numbers and the new Windows test. COM and LPT devices stay blocked even with a file extension. Ordinary local database names and setup steps remain valid.","inputs":["docs/guides/home-transfer-controller.md","src-server/security/__tests__/continuity-storage.test.ts","src-server/security/continuity-storage.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Verified the two Windows icacls fixture users are in the bounded process-heavy group. Each changes its own temporary files only. Scheduling still uses two workers for this group, with the same ownership, selection and evidence rules.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Verified the two Windows icacls fixture users are in the bounded process-heavy group. Each changes its own temporary files only. Scheduling still uses two workers for this group, with the same ownership, selection and evidence rules.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

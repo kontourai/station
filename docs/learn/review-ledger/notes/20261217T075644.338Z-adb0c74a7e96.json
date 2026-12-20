@@ -1,0 +1,7 @@
+{
+  "revision": "db10e7afa97a18497f92b42b6322c8961e172d5e",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Re-reviewed Scoped coding file mention queries and Coding tree bounds against chatRuntimeCoding.ts (staleTime 15s, gcTime 60s, keepPreviousData), file-tree-service.ts searchFiles (index query, on-disk lstat/realpath containment check, scanTruncated = index cap or matches > maxResults) and file-mention-index.ts (git ls-files -co --exclude-standard, .gitignore-aware walk fallback, 10s freshness, ranking tiers). Updated the ranking, freshness, partial and placeholder claims; listing bounds for GET /files unchanged. Evidence: file-mention-index, file-tree-service, coding.routes and coding-file-mentions-query tests.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/chatRuntimeCoding.ts","src-server/services/projects/file-tree-service.ts"]}
+  ]
+}

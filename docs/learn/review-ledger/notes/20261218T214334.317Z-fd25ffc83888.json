@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Checked after account-entry-continuation.ts combined accepted-answer and discussion links (discussion links stay exact and refuse an accepted digest) and api.md/settings.md gained typing and Past answers. Decision links still select from the recipient's authorized list and carry no invitation or answer text.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/account/account-entry-continuation.ts","docs/reference/api.md","docs/user/settings.md"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/local-station-management.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for keeping browser management links on the local Station when another server is selected and cancelling a scheduled service restart when the release feed is unavailable.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Neither command was run.",
+
+  "sources": [],
+
+  "checks": []
+}

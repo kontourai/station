@@ -1,0 +1,7 @@
+{
+  "revision": "a5a46feb8e213247dea20cfa4c9395ad652e5e9a",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"StartComposerParity now asserts the drawn override dot (#6559) instead of a text '·'; the phone bar also drops the Default differs separator when the label is hidden. Composer claims hold.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}

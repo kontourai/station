@@ -888,6 +888,10 @@
 
 /* ── Mobile responsive ── */
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .detail-panel__body:has(.plugins__launch, .app-agent-setup) {
+    padding: var(--k-space-4);
+  }
+
   /* Install bar: stack onto one column so nothing overflows 390px. The
      path-autocomplete wrapper must grow to full width when the row wraps. */
   .plugins__install {

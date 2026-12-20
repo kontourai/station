@@ -19,6 +19,7 @@ import { createStationControlDispatchScope } from '../../../runtime/mcp/station-
 import { mintStationControlMcpToken } from '../../../runtime/mcp/station-control-mcp-token.js';
 import { outsideAgentReleaseGuard } from '../../../security/outside-agent-release-guard.js';
 import { requiredExternalSurfaceCapability } from '../../../security/pairing-route-scopes.js';
+import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -391,7 +392,17 @@ describe('outside-agent MCP transport and live authority', () => {
         },
       );
       projectedStore = eventStore;
-      return { eventStore, orchestrationService: service, dispatchScope };
+      return {
+        eventStore,
+        orchestrationService: service,
+        dispatchScope,
+        // No rule started any of these chats.
+        automationChatHold: createAutomationChatHold({
+          conversationForSession: (id) => eventStore.conversationForSession(id),
+          conversationSessions: (id) => eventStore.conversationSessions(id),
+          ruleStartFor: (id) => eventStore.readAutomationRuleSessionStart(id),
+        }),
+      };
     });
     const projection = vi.spyOn(projectedStore, 'listingProjections');
     const client = async () => {

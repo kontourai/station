@@ -1,9 +1,10 @@
 import type { UnifiedSearchMessagePageRequest } from '@kontourai/station-contracts/unified-search';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { Button } from '../Button';
-import { MessageContent } from '../chat/message-bubble/MessageContent';
+import { LazyMarkdown } from '../chat/LazyMarkdown';
 import { Dialog } from '../Dialog';
 import { ErrorState, SkeletonBlock } from '../state';
 
@@ -12,12 +13,15 @@ export function ExactMessageInspector({
   scope,
   onClose,
   onBack,
+  returnFocusTarget,
 }: {
   locator: UnifiedSearchMessagePageRequest;
   scope: NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
   onClose: () => void;
   onBack: () => void;
+  returnFocusTarget?: HTMLElement;
 }) {
+  const { chatFontSize } = useDeviceSettings();
   const [cursors, setCursors] = useState<Array<string | undefined>>([
     undefined,
   ]);
@@ -74,17 +78,29 @@ export function ExactMessageInspector({
       ? query.data.page
       : undefined;
   const contentRef = useRef<HTMLElement>(null);
-  const revealed = useRef(false);
-  useEffect(() => {
-    if (page && !revealed.current) {
-      revealed.current = true;
-      contentRef.current?.focus();
-      contentRef.current?.scrollIntoView?.({ block: 'nearest' });
-    }
+  useLayoutEffect(() => {
+    if (page) contentRef.current?.focus({ preventScroll: true });
   }, [page]);
   return (
     <Dialog
       title="Matched message"
+      returnFocusTarget={returnFocusTarget}
+      panelClassName="matched-message"
+      subtitle={
+        page && (
+          <span role="status">
+            {page.role === 'user' ? 'User message' : 'Agent message'}
+            {' · Read-only'}
+            {(continuation || page.nextContinuation) &&
+              ` · Text page ${cursors.length}`}
+            {page.assignedAgentId && (
+              <span className="matched-message__agent">
+                Agent: {page.assignedAgentId}
+              </span>
+            )}
+          </span>
+        )
+      }
       closeLabel="Close matched message"
       onClose={onClose}
       size="lg"
@@ -98,7 +114,7 @@ export function ExactMessageInspector({
               variant="secondary"
               onClick={() => setCursors((value) => value.slice(0, -1))}
             >
-              Previous text page
+              Previous page
             </Button>
           )}
           {page?.nextContinuation && (
@@ -108,7 +124,7 @@ export function ExactMessageInspector({
                 setCursors((value) => [...value, page.nextContinuation])
               }
             >
-              Next text page
+              Next page
             </Button>
           )}
         </>
@@ -117,35 +133,25 @@ export function ExactMessageInspector({
       {query.isFetching && scope.isCurrent() ? (
         <SkeletonBlock count={2} label="Reading exact message" />
       ) : page ? (
-        <>
-          <p>
-            {page.role === 'user' ? 'User message' : 'Agent message'}
-            {page.assignedAgentId ? ` · Agent: ${page.assignedAgentId}` : ''}
-          </p>
-          <p role="status">
-            Read-only · Text page {cursors.length}
-            {page.nextContinuation
-              ? ' · More text available'
-              : ' · End of message'}
-          </p>
-          <section
-            ref={contentRef}
-            tabIndex={-1}
-            aria-label="Exact matched message"
-            data-search-event-id={page.matchedEventId}
-          >
-            <MessageContent
-              textContent={page.text}
-              chatFontSize={14}
-              showReasoning={false}
-              showToolDetails={false}
-              isStreamingMessage={false}
-            />
-          </section>
-        </>
+        <section
+          ref={contentRef}
+          className="matched-message__text"
+          style={{ fontSize: chatFontSize ?? undefined }}
+          tabIndex={-1}
+          aria-label="Exact matched message"
+          data-search-event-id={page.matchedEventId}
+        >
+          <LazyMarkdown>{page.text}</LazyMarkdown>
+        </section>
       ) : (
         <ErrorState
           title="Message unavailable"
+          action={
+            scope.isCurrent() &&
+            query.data?.state !== 'not-found' && (
+              <Button onClick={() => void query.refetch()}>Retry</Button>
+            )
+          }
           description="Couldn't open this message. You may no longer have access to it."
         />
       )}

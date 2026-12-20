@@ -102,9 +102,7 @@ describe('app-level provider values (station#3796)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Ask' }));
 
-    // The provider really did change state — the modal is on screen — so this
-    // is not a vacuous "nothing happened" assertion.
-    expect(screen.getByText('Demo Plugin')).toBeTruthy();
+    expect(await screen.findByText('Demo Plugin')).toBeTruthy();
     expect(renders).toBe(rendersAfterMount);
     expect(consentResolved).toBe(false);
   });

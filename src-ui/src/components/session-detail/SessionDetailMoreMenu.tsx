@@ -1,11 +1,18 @@
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { AnchoredMenu } from '../AnchoredMenu';
 import '../header/HeaderMenu.css';
+import '../ActionOverflowMenu.css';
 
 export interface SessionDetailMenuAction {
   key: string;
   label: string;
   onSelect: () => void;
+  /**
+   * Listed but unavailable, with the reason under the label, as the dock's
+   * overflow menu shows an unavailable action.
+   */
+  disabled?: boolean;
+  disabledReason?: string;
 }
 
 const MENU_GAP_PX = 6;
@@ -19,6 +26,7 @@ export function SessionDetailMoreMenu({
 }) {
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const reasonIdPrefix = useId();
 
   if (actions.length === 0) return null;
 
@@ -48,21 +56,38 @@ export function SessionDetailMoreMenu({
         backdropClassName="session-detail-more__backdrop"
         onClose={() => setOpen(false)}
       >
-        {actions.map((action) => (
-          <button
-            key={action.key}
-            type="button"
-            role="menuitem"
-            className="menu-row"
-            onClick={() => {
-              setOpen(false);
-              action.onSelect();
-            }}
-          >
-            <span className="menu-row__glyph" aria-hidden="true" />
-            {action.label}
-          </button>
-        ))}
+        {actions.map((action) => {
+          const explained = Boolean(action.disabled && action.disabledReason);
+          const reasonId = `${reasonIdPrefix}${action.key}-reason`;
+          return (
+            <button
+              key={action.key}
+              type="button"
+              role="menuitem"
+              className={`menu-row${explained ? ' action-overflow__row--explained' : ''}`}
+              disabled={action.disabled && !explained}
+              aria-disabled={explained || undefined}
+              aria-describedby={explained ? reasonId : undefined}
+              onClick={() => {
+                if (explained) return;
+                setOpen(false);
+                action.onSelect();
+              }}
+            >
+              <span className="menu-row__glyph" aria-hidden="true" />
+              {explained ? (
+                <span className="action-overflow__row-text">
+                  <span>{action.label}</span>
+                  <span id={reasonId} className="action-overflow__reason">
+                    {action.disabledReason}
+                  </span>
+                </span>
+              ) : (
+                action.label
+              )}
+            </button>
+          );
+        })}
       </AnchoredMenu>
     </>
   );

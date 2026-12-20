@@ -31,7 +31,10 @@ vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => undefined,
 }));
 vi.mock('../hooks/useAppearanceStudioEnabled', () => ({
-  useAppearanceStudioEnabled: () => false,
+  useAppearancePreviews: () => ({
+    studioEnabled: false,
+    notificationInboxEnabled: true,
+  }),
 }));
 
 /**
@@ -116,7 +119,7 @@ afterEach(() => {
 });
 
 describe('Appearance page', () => {
-  test.each(['accent', 'text'])(
+  test.each(['accent', 'text', 'motion'])(
     'Settings opens the %s control with keyboard focus',
     (section) => {
       const previous = window.location.href;
@@ -269,6 +272,11 @@ describe('Appearance page', () => {
       within(motion).getByRole('radio', { name }) as HTMLInputElement;
     expect(radio('System').checked).toBe(true);
     expect(root.hasAttribute('data-motion')).toBe(false);
+    expect(prefersReducedMotion()).toBe(false);
+
+    fireEvent.click(radio('Expressive'));
+    expect(deviceSettingsStore.getSnapshot().motion).toBe('expressive');
+    expect(root.getAttribute('data-motion')).toBe('expressive');
     expect(prefersReducedMotion()).toBe(false);
 
     fireEvent.click(radio('Reduced'));

@@ -1,0 +1,61 @@
+{
+  "revision": "042587fd5df569c1075a4f94127b90fbce010c3b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the Orbit PATCH schema, inventory flag, per-owner service projection and restart test. The dashboard accepts bounded cards and draft text. The chat send, automation and access APIs are unchanged.","inputs":["docs/reference/api.md","packages/contracts/src/standing-agents.ts","src-server/routes/orchestration/standing-agents.ts","src-server/services/orchestration/standing-agents-service.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked Conversation, Customize, manual ordering, review and save against Orbit setup and the dashboard. Existing preview, agents, routines and run history keep their scope. A dashboard action only adds a draft and the person controls sending.","inputs":["docs/user/settings.md","packages/contracts/src/standing-agents.ts","src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts","src-server/routes/orchestration/standing-agents.ts","src-server/services/orchestration/standing-agents-service.ts","src-ui/src/views/standing-agents/OrbitRuns.tsx","src-ui/src/views/standing-agents/StandingAgentsView.tsx","src-ui/src/views/standing-agents/useStandingAgents.ts","src-ui/src/views/standing-agents/OrbitDashboard.tsx","src-ui/src/views/standing-agents/OrbitDashboardEditor.tsx","src-ui/src/views/standing-agents/OrbitPullRequests.tsx","src-ui/src/views/standing-agents/StandingAgentHomeChat.tsx","src-ui/src/views/standing-agents/orbitDashboardLayout.ts","src-ui/src/views/standing-agents/__tests__/OrbitDashboard.test.tsx","src-ui/src/views/standing-agents/__tests__/OrbitPullRequests.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed chat placement, sidebar, plugin, responsive layout, keyboard, onboarding, settings and personal board claims. Only Orbit opts its full-screen chat out of the extra inbox and sidebar rows. The shell still owns the sidebar, and search and regular chat placement remain available.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked shared composer, shell boundaries, station connection, module map, visual assistance, UI guidance and HTML choice handling. The mounted conversation still owns the draft and send controls. Orbit uses its settled identity and scope to append text, without granting send, connection or tool authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked shared composer, shell boundaries, station connection, module map, visual assistance, UI guidance and HTML choice handling. The mounted conversation still owns the draft and send controls. Orbit uses its settled identity and scope to append text, without granting send, connection or tool authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked shared composer, shell boundaries, station connection, module map, visual assistance, UI guidance and HTML choice handling. The mounted conversation still owns the draft and send controls. Orbit uses its settled identity and scope to append text, without granting send, connection or tool authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked shared composer, shell boundaries, station connection, module map, visual assistance, UI guidance and HTML choice handling. The mounted conversation still owns the draft and send controls. Orbit uses its settled identity and scope to append text, without granting send, connection or tool authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Checked shared composer, shell boundaries, station connection, module map, visual assistance, UI guidance and HTML choice handling. The mounted conversation still owns the draft and send controls. Orbit uses its settled identity and scope to append text, without granting send, connection or tool authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked shared composer, shell boundaries, station connection, module map, visual assistance, UI guidance and HTML choice handling. The mounted conversation still owns the draft and send controls. Orbit uses its settled identity and scope to append text, without granting send, connection or tool authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked shared composer, shell boundaries, station connection, module map, visual assistance, UI guidance and HTML choice handling. The mounted conversation still owns the draft and send controls. Orbit uses its settled identity and scope to append text, without granting send, connection or tool authority.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the skill interaction contract. Skill questions keep the same context and response owner. The companion shares only draft composition with HTML replies.","inputs":["src-ui/src/components/chat/ChatInteractionContexts.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the integration and terminal guides. The added optional Orbit layout does not change transport, authentication, execution, or terminal endpoints.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the integration and terminal guides. The added optional Orbit layout does not change transport, authentication, execution, or terminal endpoints.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the preview and efficiency guides. Orbit dashboard settings use the existing standing-agents preview. Saving a layout leaves model runs, permissions and usage unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the preview and efficiency guides. Orbit dashboard settings use the existing standing-agents preview. Saving a layout leaves model runs, permissions and usage unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the module map and composer placement claims. The embedded Orbit chat can open the palette while the ambient shell remains the only sidebar publisher.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the module map and composer placement claims. The embedded Orbit chat can open the palette while the ambient shell remains the only sidebar publisher.","inputs":["src-ui/src/components/chat-dock/ChatWorkspaceLists.tsx"]}
+  ]
+}

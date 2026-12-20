@@ -1,0 +1,7 @@
+{
+  "revision": "a4941787d7d1c2945a1b1860c8dcc7ff9e5569eb",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"The device notification port now posts through @tauri-apps/plugin-notification inside the lazily loaded activity chunk and returns false when the OS refuses a post; the shared notifier and notifyNatively are unchanged from main. The page's claims (separate permission for device notifications, no audio stream, two activity flags, 90 s grant expiry, two-second sampling) still hold; no change.","inputs":["docs/design/native-capabilities.md","src-ui/src/platform/native/__tests__/audioActivity.test.ts","src-ui/src/platform/native/audioActivity.ts"]}
+  ]
+}

@@ -3,21 +3,31 @@ import {
   agentId,
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
+import {
+  AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+  type AuthorityObservation,
+} from '@kontourai/station-contracts/authority-observation';
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
 import { ChatWorkspacePreviewContext } from '../../../app-shell/chat-workspace-preview';
 import { ActiveChatsProvider } from '../../../contexts/ActiveChatsContext';
 import type { AgentData } from '../../../contexts/AgentsContext';
+import { AuthorityPersistenceContext } from '../../../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../../../contexts/active-chats-store';
 import { PreviewProvider } from '../../../contexts/PreviewContext';
 import { useChatInput } from '../../../hooks/useChatInput';
+import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { ChatSession } from '../../../types';
 import type { SelectableModel } from '../../../utils/modelCapabilities';
+import {
+  type CompanionChat,
+  ConversationCompanionContext,
+} from '../../chat/ChatInteractionContexts';
 import { useLiveChat } from '../../visual-assistance/LiveChatPort';
 import { ConversationBody } from '../ConversationBody';
 import { ConversationConnectionProvider } from '../ConversationConnectionContext';
@@ -31,8 +41,8 @@ vi.mock('@kontourai/station-connect', () => ({
   }),
 }));
 vi.mock('../../../contexts/AgentsContext', () => ({
-  useAgents: () => [agent],
-  useAgent: () => agent,
+  useAgents: () => [unavailableAgent ?? agent],
+  useAgent: () => unavailableAgent ?? agent,
   useAgentsLoaded: () => true,
 }));
 const hostAuthority = vi.hoisted(() => ({
@@ -54,6 +64,7 @@ vi.mock('../../../contexts/NavigationContext', () => ({
   },
   useNavigationActions: () => ({ navigate: vi.fn() }),
   useNavigation: () => ({ navigate: vi.fn() }),
+  useNavigationOptional: () => null,
 }));
 vi.mock('../../../contexts/AuthContext', () => ({
   useAuth: () => ({ user: null }),
@@ -67,20 +78,30 @@ vi.mock('../../../hooks/useACPConnections', () => ({
 vi.mock('../../../hooks/useShareReceiver', () => ({
   useShareReceiver: () => {},
 }));
-vi.mock('../../../hooks/useSTT', () => ({
-  useSTT: () => ({
+vi.mock('../../../hooks/useSTT', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../hooks/useSTT')>();
+  const none = {
     supported: false,
     state: 'idle',
     transcript: '',
     startListening: vi.fn(),
     stopListening: vi.fn(),
-  }),
-}));
+  };
+  return {
+    // The real hook, over the test's speech services, once a test turns
+    // them on; no microphone otherwise.
+    useSTT: (token?: symbol) => {
+      const live = real.useSTT(token);
+      return voice.on ? live : none;
+    },
+  };
+});
+const speak = vi.hoisted(() => vi.fn());
 vi.mock('../../../hooks/useTTS', () => ({
   useTTS: () => ({
-    supported: false,
+    supported: true,
     speaking: false,
-    speak: vi.fn(),
+    speak,
     cancel: vi.fn(),
   }),
 }));
@@ -99,12 +120,77 @@ vi.mock('../../chat-dock/useConversationWorkState', () => ({
   useConversationWorkState: () => workState.current,
 }));
 const flags = vi.hoisted(() => new Set<string>());
+// Speech services this device can use, once a test turns them on.
+const voice = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
+  const input = {
+    id: 'input',
+    name: 'Input',
+    isSupported: true,
+    state: 'idle',
+    transcript: '',
+    subscribe,
+    startListening: () => {
+      input.transcript = '';
+      input.state = 'listening';
+      emit();
+    },
+    stopListening: () => {
+      input.state = 'idle';
+      emit();
+    },
+    cancelListening: () => {
+      input.state = 'idle';
+      input.transcript = '';
+      emit();
+    },
+  };
+  const output = {
+    id: 'output',
+    name: 'Output',
+    isSupported: true,
+    speaking: false,
+    subscribe,
+    speak: () => {},
+    cancel: () => {},
+  };
+  return { on: false, input, output, spoken: vi.fn(async () => true) };
+});
 vi.mock('../../../contexts/VoiceProviderContext', () => ({
   useOptionalVoiceProviderContext: () => null,
-  useVoiceProviderContext: () => ({ activeSTT: null, activeTTS: null }),
+  useVoiceProviderContext: () =>
+    voice.on
+      ? { activeSTT: voice.input, activeTTS: voice.output }
+      : { activeSTT: null, activeTTS: null },
 }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flags,
+}));
+// What the body hands the browser activity owner, recorded per render; the
+// owner itself is covered by its mounted-caller tests.
+const browserActivity = vi.hoisted(() => ({
+  props: [] as { enabled: boolean; experienceEnabled?: boolean }[],
+}));
+vi.mock('../../../float-over-chat/BoundBrowserActivityProvider', () => ({
+  BoundBrowserActivityProvider: ({
+    children,
+    enabled,
+    experienceEnabled,
+  }: {
+    children: React.ReactNode;
+    enabled: boolean;
+    experienceEnabled?: boolean;
+  }) => {
+    browserActivity.props.push({ enabled, experienceEnabled });
+    return children;
+  },
 }));
 vi.mock('../../../hooks/useActiveChatSessions', () => ({
   useSendMessage: () => vi.fn(),
@@ -138,10 +224,13 @@ const agent: AgentData = {
   name: 'Codex',
   available: true,
 };
+let unavailableAgent: AgentData | undefined;
 const clients: QueryClient[] = [];
 afterEach(() => {
   cleanup();
+  unavailableAgent = undefined;
   flags.clear();
+  browserActivity.props = [];
   workState.current = {
     supported: false,
     settled: {},
@@ -215,6 +304,8 @@ function Harness({
     quotes: [],
     quotedDraftText: input,
     removeQuote: () => {},
+    insertCitation: async () => {},
+    updateCitation: () => {},
     prepareOutgoingText: async () => ({
       text: stored?.input ?? input,
       draft: stored?.input ?? input,
@@ -263,6 +354,7 @@ function Harness({
       setRunning(true);
     },
     sendComposedMessage: async () => false,
+    sendSpokenMessage: voice.spoken,
     handleCancel: async () => {
       await transport.stop({ threadId: 'child', turnId: 'turn' });
       setRunning(false);
@@ -308,8 +400,6 @@ function Harness({
         chatFontSize={14}
         dockHeight={600}
         showStatsPanel={false}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
@@ -340,8 +430,6 @@ function ModelCommandChat({ session }: { session: ChatSession }) {
         chatFontSize={14}
         dockHeight={600}
         showStatsPanel={false}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={modelCommandModels}
@@ -450,12 +538,20 @@ test('a writable host composer withdraws live pictures on access loss', async ()
   }));
   vi.stubGlobal(
     'fetch',
-    vi.fn<typeof fetch>(async (input) =>
-      Response.json({
+    vi.fn<typeof fetch>(async (input) => {
+      const path = new URL(String(input), scope.apiBase).pathname;
+      if (path === '/api/terminal/runs')
+        return Response.json({ success: true, data: { runs: [] } });
+      if (path === '/api/orchestration/agent-schedule/thread')
+        return Response.json({
+          success: true,
+          data: { wakeUps: [], jobProposals: [], jobs: [] },
+        });
+      return Response.json({
         success: true,
-        data: String(input).endsWith('/api/agents') ? [agent] : [],
-      }),
-    ),
+        data: path === '/api/agents' ? [agent] : [],
+      });
+    }),
   );
   activeChatsStore.initChat('tab-host', {
     agentSlug: agent.slug,
@@ -614,11 +710,101 @@ test('a trusted visual reply choice appends to this conversation’s draft and w
   ).toBe(false);
 });
 
+test('automatic speech reads only a reply completed in the same host chat', () => {
+  const previous = deviceSettingsStore.get('featureSettings');
+  deviceSettingsStore.set('featureSettings', {
+    ...previous,
+    ttsReadbackEnabled: true,
+  });
+  onTestFinished(() => {
+    deviceSettingsStore.set('featureSettings', previous);
+    speak.mockClear();
+  });
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ success: true, data: [] }),
+  );
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  clients.push(client);
+  const refused = {
+    id: 'refused',
+    role: 'system',
+    content: 'Could not send',
+    timestamp: 1,
+    ephemeral: true,
+    sendFailure: true,
+  } as const;
+  const chat = (
+    route: 'host' | 'direct' | 'relay',
+    sending: boolean,
+    result?: string | typeof refused,
+    id = 'same-tab',
+  ) => (
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <Harness
+          route={route}
+          sessionFacts={{
+            id,
+            status: sending ? 'sending' : 'idle',
+            orchestrationTurnOpen: sending,
+            messages: [
+              {
+                id: 'prior',
+                role: 'assistant',
+                content: 'Previous answer',
+                timestamp: 0,
+              },
+              typeof result === 'object'
+                ? result
+                : {
+                    id: 'request',
+                    role: 'user',
+                    content: 'Next question',
+                    timestamp: 1,
+                  },
+              ...(typeof result === 'string'
+                ? [
+                    {
+                      id: 'answer',
+                      role: 'assistant' as const,
+                      content: result,
+                      timestamp: 2,
+                    },
+                  ]
+                : []),
+            ],
+          }}
+        />
+      </PreviewProvider>
+    </QueryClientProvider>
+  );
+  const view = render(chat('host', true));
+  view.rerender(chat('host', false, 'Local reply'));
+  expect(speak).toHaveBeenCalledExactlyOnceWith('Local reply');
+  speak.mockClear();
+  view.rerender(chat('host', true));
+  view.rerender(chat('host', false));
+  view.rerender(chat('host', true));
+  view.rerender(chat('host', false, refused));
+  view.rerender(chat('host', true));
+  view.rerender(chat('host', false, 'Another chat', 'other-tab'));
+  for (const route of ['direct', 'relay'] as const) {
+    view.rerender(chat(route, true));
+    view.rerender(chat(route, false, 'Peer reply'));
+    view.rerender(chat(route, true));
+    view.rerender(chat('host', false, 'Earlier reply'));
+  }
+  expect(speak).not.toHaveBeenCalled();
+});
+
 test.each(['host', 'direct', 'relay'] as const)(
   '%s uses the shared composer, transcript and turn Stop',
   async (route) => {
     const connection = conversationConnection(route);
     const requests: Array<{ url: string; body: unknown }> = [];
+    const projectAndContinuity: string[] = [];
     setClientCredentialResolver(() => ({
       origin: connection.requestScope.apiBase,
       credential: 'fixture-token',
@@ -628,6 +814,10 @@ test.each(['host', 'direct', 'relay'] as const)(
       'fetch',
       vi.fn<typeof fetch>(async (input, init) => {
         const url = String(input);
+        if (url.endsWith('/continuity') || url.endsWith('/chat-defaults')) {
+          projectAndContinuity.push(url);
+          return new Response(null, { status: 404 });
+        }
         if (url.endsWith('/api/agents'))
           return Response.json({ success: true, data: [agent] });
         if (init?.method === 'POST') {
@@ -653,7 +843,7 @@ test.each(['host', 'direct', 'relay'] as const)(
     render(
       <QueryClientProvider client={client}>
         <PreviewProvider>
-          <Harness route={route} />
+          <Harness route={route} sessionFacts={{ projectSlug: 'draft' }} />
         </PreviewProvider>
       </QueryClientProvider>,
     );
@@ -670,6 +860,16 @@ test.each(['host', 'direct', 'relay'] as const)(
       expect(
         screen.queryByRole('button', { name: 'Stop the current turn' }),
       ).toBeNull(),
+    );
+    expect(new Set(projectAndContinuity)).toEqual(
+      new Set(
+        route === 'relay'
+          ? []
+          : [
+              `${connection.targetApiBase}/api/projects/draft/chat-defaults`,
+              `${connection.targetApiBase}/api/orchestration/sessions/tab-${route}/continuity`,
+            ],
+      ),
     );
     expect(requests).toEqual([
       {
@@ -818,7 +1018,7 @@ test.each([
         </QueryClientProvider>,
       );
       await waitFor(() => {
-        const trigger = screen.getByTestId('run-setup-trigger');
+        const trigger = screen.getByRole('button', { name: /^Agent & model/ });
         const marks = trigger.querySelectorAll('[data-brand-key]');
         expect(
           Array.from(marks, (mark) => mark.getAttribute('data-brand-key')),
@@ -932,10 +1132,11 @@ describe('the composer of a chat with a worktree record', () => {
 describe('a conversation this person settled', () => {
   const settledAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
   function renderSettled(
-    route: 'host' | 'relay',
+    route: 'host' | 'relay' | 'direct',
     supported = true,
     /** When the Station settled each chat because its pull requests merged. */
     autoSettled: Record<string, string> = {},
+    companion: React.ContextType<typeof ConversationCompanionContext> = null,
   ) {
     const connection = conversationConnection(route);
     workState.current = {
@@ -976,34 +1177,77 @@ describe('a conversation this person settled', () => {
     return render(
       <QueryClientProvider client={client}>
         <PreviewProvider>
-          <Harness
-            route={route}
-            sessionFacts={{
-              conversationId: 'conversation-1',
-              messages: [
-                { id: 'ask', role: 'user', content: 'Ship it', timestamp: 0 },
-                {
-                  id: 'reply',
-                  role: 'assistant',
-                  content: 'Shipped',
-                  timestamp: 1,
-                },
-              ],
-            }}
-          />
+          <ConversationCompanionContext.Provider value={companion}>
+            <Harness
+              route={route}
+              sessionFacts={{
+                conversationId: 'conversation-1',
+                messages: [
+                  { id: 'ask', role: 'user', content: 'Ship it', timestamp: 0 },
+                  {
+                    id: 'reply',
+                    role: 'assistant',
+                    content: 'Shipped',
+                    timestamp: 1,
+                  },
+                ],
+              }}
+            />
+          </ConversationCompanionContext.Provider>
         </PreviewProvider>
       </QueryClientProvider>,
     );
   }
 
+  test('the dock shares only the host transcript and draft with its dashboard, even for matching conversation IDs', async () => {
+    const companion = vi.fn((chat: CompanionChat) => (
+      <button
+        type="button"
+        onClick={() => chat.appendDraft?.('Check progress')}
+      >
+        Draft follow-up
+      </button>
+    ));
+    const local = renderSettled('host', false, {}, companion);
+    const user = userEvent.setup();
+    const input = await screen.findByRole<HTMLTextAreaElement>('textbox');
+    await user.type(input, 'Keep this');
+    await user.click(screen.getByRole('button', { name: 'Draft follow-up' }));
+    expect(input.value).toBe('Keep this\n\nCheck progress');
+    expect(companion).toHaveBeenCalledWith(
+      expect.objectContaining({
+        conversationId: 'conversation-1',
+        authorityKey: conversationConnection('host').requestScope.authorityKey,
+        messages: expect.arrayContaining([
+          expect.objectContaining({ content: 'Shipped' }),
+        ]),
+      }),
+    );
+    local.unmount();
+    companion.mockClear();
+    for (const route of ['direct', 'relay'] as const) {
+      const remote = renderSettled(route, false, {}, companion);
+      await screen.findByText('Shipped');
+      const draft = await screen.findByRole<HTMLTextAreaElement>('textbox');
+      await user.type(draft, 'Private');
+      expect(draft.value).toBe('Private');
+      expect(companion).not.toHaveBeenCalled();
+      remote.unmount();
+    }
+  });
+
   test('the host composer offers a call only with consent and available providers', async () => {
     const first = renderSettled('host', false);
     await screen.findByRole('textbox');
-    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Talk with Codex' }),
+    ).toBeNull();
     first.unmount();
     flags.add('station-voice');
     renderSettled('host', false);
-    await userEvent.click(await screen.findByRole('button', { name: 'Talk' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Talk with Codex' }),
+    );
     expect(
       screen
         .getByRole('button', { name: 'Start call' })
@@ -1013,6 +1257,61 @@ describe('a conversation this person settled', () => {
     expect(
       vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
     ).toBe(false);
+  });
+
+  /** Start a call over `draft`, speak, and send what was heard. */
+  async function speakOver(draft: string) {
+    flags.add('station-voice');
+    voice.on = true;
+    voice.spoken.mockClear();
+    onTestFinished(() => {
+      voice.on = false;
+      voice.input.cancelListening();
+    });
+    renderSettled('host', false);
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox');
+    if (draft) await userEvent.type(field, draft);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Talk with Codex' }),
+    );
+    const start = screen.getByRole('button', { name: 'Start call' });
+    // A draft does not hold the call back.
+    expect(start.hasAttribute('disabled')).toBe(false);
+    await userEvent.click(start);
+    act(() => {
+      voice.input.transcript = 'Summarize the work';
+      voice.input.stopListening();
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Send message' }),
+    );
+    return field;
+  }
+  const posted = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.some(
+        ([url, init]) =>
+          init?.method === 'POST' && String(url).endsWith('/chat'),
+      );
+
+  test('a call sends spoken words beside a draft and leaves it alone', async () => {
+    const field = await speakOver('Half a thought');
+    await waitFor(() =>
+      expect(voice.spoken).toHaveBeenCalledExactlyOnceWith(
+        'Summarize the work',
+        expect.objectContaining({ startSignal: expect.any(AbortSignal) }),
+      ),
+    );
+    // The composer's own send is not used, and the draft is still there.
+    expect(posted()).toBe(false);
+    expect(field.value).toBe('Half a thought');
+  });
+
+  test('a call over an empty composer keeps the ordinary send', async () => {
+    await speakOver('');
+    await waitFor(() => expect(posted()).toBe(true));
+    expect(voice.spoken).not.toHaveBeenCalled();
   });
 
   test('ends the transcript with when it was settled and a Reopen', async () => {
@@ -1107,3 +1406,147 @@ describe('a conversation this person settled', () => {
     expect(screen.queryByText('Sending reopens this conversation')).toBeNull();
   });
 });
+
+test.each(['operator', 'read-only', 'unknown', 'other-station'] as const)(
+  'the unavailable chat banner explains provider ambiguity for %s authority',
+  async (authority) => {
+    const connection = conversationConnection('host');
+    setClientCredentialResolver(() => ({
+      origin: connection.requestScope.apiBase,
+      credential: 'fixture-token',
+      requestAuthority: { ...connection.requestScope, isCurrent: () => true },
+    }));
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    unavailableAgent = {
+      ...agent,
+      available: false,
+      unavailableReason: 'Private provider diagnostic for the recorded agent',
+      unavailableFix: {
+        kind: 'model-connection',
+        code: 'model_provider_ambiguous',
+      },
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (request) =>
+        Response.json({
+          success: true,
+          data: String(request).endsWith('/api/agents')
+            ? [unavailableAgent]
+            : [],
+        }),
+      ),
+    );
+    const observation: AuthorityObservation | null =
+      authority === 'unknown'
+        ? null
+        : {
+            schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+            environmentId:
+              authority === 'other-station'
+                ? 'another-station'
+                : connection.environmentId,
+            principal: { kind: 'human', id: 'reader' },
+            grant:
+              authority === 'read-only'
+                ? {
+                    kind: 'device',
+                    deviceId: 'reader-device',
+                    grantedScopes: ['orchestration:read'],
+                  }
+                : { kind: 'operator' },
+          };
+    render(
+      <AuthorityPersistenceContext.Provider
+        value={{
+          status: observation ? 'verified' : 'unavailable',
+          namespace: observation ? 'fixture-authority' : null,
+          observation,
+        }}
+      >
+        <QueryClientProvider client={client}>
+          <PreviewProvider>
+            <Harness route="host" />
+          </PreviewProvider>
+        </QueryClientProvider>
+      </AuthorityPersistenceContext.Provider>,
+    );
+    expect(await screen.findByText('This agent can’t start:')).toBeTruthy();
+    expect(
+      screen.getByText(/more than one provider is turned on/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByText('Private provider diagnostic for the recorded agent'),
+    ).toBeNull();
+    if (authority === 'operator') {
+      expect(
+        (
+          await screen.findByRole('link', { name: 'Open providers' })
+        ).getAttribute('href'),
+      ).toBe('/customize/providers');
+    } else {
+      expect(
+        await screen.findByText('Ask the Station owner to turn one off.'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
+    }
+  },
+);
+
+test.each([
+  { inline: false, experience: false },
+  { inline: false, experience: true },
+  { inline: true, experience: false },
+  { inline: true, experience: true },
+])(
+  'the transcript passes the live inline ($inline) and Browser experience ($experience) switches to its browser activity',
+  async ({ inline, experience }) => {
+    if (inline) flags.add('inline-browser-activity');
+    if (experience) flags.add('browser-experience');
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input) =>
+        Response.json({
+          success: true,
+          data: String(input).endsWith('/api/agents') ? [agent] : [],
+        }),
+      ),
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    clients.push(client);
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <PreviewProvider>
+          <Harness
+            route="host"
+            sessionFacts={{
+              messages: [
+                { id: 'ask', role: 'user', content: 'Look', timestamp: 0 },
+              ],
+            }}
+          />
+        </PreviewProvider>
+      </QueryClientProvider>
+    );
+    const view = render(tree());
+    await waitFor(() =>
+      expect(browserActivity.props.at(-1)).toEqual({
+        enabled: inline,
+        experienceEnabled: experience,
+      }),
+    );
+    // Switching Browser experience while the chat is open reaches the owner.
+    if (experience) flags.delete('browser-experience');
+    else flags.add('browser-experience');
+    view.rerender(tree());
+    expect(browserActivity.props.at(-1)).toEqual({
+      enabled: inline,
+      experienceEnabled: !experience,
+    });
+  },
+);

@@ -11,18 +11,9 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { installCodeViewViewport } from './helpers/code-view-viewport';
 
-// jsdom does not implement ResizeObserver, which @pierre/diffs CodeView relies
-// on for its virtualizer. Stub it so the component can mount under test.
-beforeAll(() => {
-  if (typeof globalThis.ResizeObserver === 'undefined') {
-    globalThis.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    } as unknown as typeof ResizeObserver;
-  }
-});
+beforeAll(installCodeViewViewport);
 
 let diffQueryResult: {
   data?: string;

@@ -1,0 +1,7 @@
+{
+  "revision": "f8dc59f21fc6c9abc3bfe75fc2d269201f5d661a",
+
+  "notes": [
+    {"path":"docs/design/walkthroughs.md","note":"Reviewed the local speech guide changes against the Walkthrough importer. The indicator belongs to foreground chat calls. Narration import, consent, shared recognizer limits and deployment claims are unchanged.","inputs":["docs/design/walkthroughs.md","docs/guides/local-speech.md"]}
+  ]
+}

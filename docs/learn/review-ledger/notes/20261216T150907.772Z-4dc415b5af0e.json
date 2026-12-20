@@ -1,0 +1,29 @@
+{
+  "revision": "1a01b6cc897d46ed3dd8dba0e24fedff2079a0ad",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Rechecked the Put in Orbit tap and Back behavior after reproducing a phone menu history race. Navigation now precedes lazy setup loading. The source transcript and Station authority remain checked, no new composer action, shortcut, placement, plugin or API is introduced.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "revision": "1798182f7061db874356632244753bc1792b2955",
+
+  "notes": [
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"The development UI now forwards the exact global invoke path through its existing Station proxy. Verified an unauthenticated request reaches Station and is refused, and an authenticated Browser question reaches the configured model. Production already proxies POST requests. No change to listeners, deployment, packaged assets, OAuth, MCP exclusions or desktop policy.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"The development UI now forwards the exact global invoke path through its existing Station proxy. Verified an unauthenticated request reaches Station and is refused, and an authenticated Browser question reaches the configured model. Production already proxies POST requests. No change to listeners, deployment, packaged assets, OAuth, MCP exclusions or desktop policy.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The development UI now forwards the exact global invoke path through its existing Station proxy. Verified an unauthenticated request reaches Station and is refused, and an authenticated Browser question reaches the configured model. Production already proxies POST requests. No change to listeners, deployment, packaged assets, OAuth, MCP exclusions or desktop policy.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The development UI now forwards the exact global invoke path through its existing Station proxy. Verified an unauthenticated request reaches Station and is refused, and an authenticated Browser question reaches the configured model. Production already proxies POST requests. No change to listeners, deployment, packaged assets, OAuth, MCP exclusions or desktop policy.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The development UI now forwards the exact global invoke path through its existing Station proxy. Verified an unauthenticated request reaches Station and is refused, and an authenticated Browser question reaches the configured model. Production already proxies POST requests. No change to listeners, deployment, packaged assets, OAuth, MCP exclusions or desktop policy.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The development UI now forwards the exact global invoke path through its existing Station proxy. Verified an unauthenticated request reaches Station and is refused, and an authenticated Browser question reaches the configured model. Production already proxies POST requests. No change to listeners, deployment, packaged assets, OAuth, MCP exclusions or desktop policy.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The development UI now forwards the exact global invoke path through its existing Station proxy. Verified an unauthenticated request reaches Station and is refused, and an authenticated Browser question reaches the configured model. Production already proxies POST requests. No change to listeners, deployment, packaged assets, OAuth, MCP exclusions or desktop policy.","inputs":["vite.config.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The real Vite HTTP test now covers POST /invoke and checks that /invoke-extra stays outside the proxy. The same test still verifies callback navigation and the excluded OAuth and MCP routes.","inputs":["src-ui/src/__tests__/vite-dev-proxy.test.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The real Vite HTTP test now covers POST /invoke and checks that /invoke-extra stays outside the proxy. The same test still verifies callback navigation and the excluded OAuth and MCP routes.","inputs":["src-ui/src/__tests__/vite-dev-proxy.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Guide instruction and repeated a live two-frame Browser question. Removing example coordinates keeps the last-image percentage format, selected provider, tool restrictions, authority checks, request shape and response contract unchanged.","inputs":["src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the Guide instruction and repeated a live two-frame Browser question. Removing example coordinates keeps the last-image percentage format, selected provider, tool restrictions, authority checks, request shape and response contract unchanged.","inputs":["src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed the Guide instruction and repeated a live two-frame Browser question. Removing example coordinates keeps the last-image percentage format, selected provider, tool restrictions, authority checks, request shape and response contract unchanged.","inputs":["src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Guide instruction and repeated a live two-frame Browser question. Removing example coordinates keeps the last-image percentage format, selected provider, tool restrictions, authority checks, request shape and response contract unchanged.","inputs":["src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the Guide instruction and repeated a live two-frame Browser question. Removing example coordinates keeps the last-image percentage format, selected provider, tool restrictions, authority checks, request shape and response contract unchanged.","inputs":["src-server/routes/agents/invoke.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Guide continues to place a marker only for a separate final POINT line with percentages in range. An inline trailing directive is omitted from displayed and spoken text. The live Browser answer described both destinations without reading out coordinates.","inputs":["src-ui/src/components/visual-assistance/frames.ts"]}
+  ]
+}

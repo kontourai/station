@@ -1,0 +1,15 @@
+{
+  "revision": "9be16a0447ca1d2f9ac3ca8fa76df540c4085bce",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the live mode caller against the same active session identity used by approval changes. It passes the captured Station request scope to the SDK and checks the Station connection before applying the response.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the live mode caller against the same active session identity used by approval changes. It passes the captured Station request scope to the SDK and checks the Station connection before applying the response.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the live mode caller against the same active session identity used by approval changes. It passes the captured Station request scope to the SDK and checks the Station connection before applying the response.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Checked the live mode caller against the same active session identity used by approval changes. It passes the captured Station request scope to the SDK and checks the Station connection before applying the response.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the live mode caller against the same active session identity used by approval changes. It passes the captured Station request scope to the SDK and checks the Station connection before applying the response.","inputs":["src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

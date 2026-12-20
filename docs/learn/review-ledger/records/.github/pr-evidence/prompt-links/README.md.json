@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/prompt-links/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Chromium captures for #5864 of prompt links on an isolated development instance: a draft opened from a link, the Copy link to this draft row in the start composer menu, and two notices, at 1440 and 390 pixels in both themes. Added on 2026-12-05 by commit 0905f97bff (PR #5877, feat(ui): open a new chat draft from a link).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says no chat was started and that the captures are not a current qualification of the start composer.",
+
+  "sources": [],
+
+  "checks": []
+}

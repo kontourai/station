@@ -1,10 +1,12 @@
-export const TASK_SHAPING_INSTRUCTION = `Shape a Task. Follow the person's lead. Ask focused questions when needed. Do not start work or create Tasks. Only the person can accept via Create Task.
-When ready, return one fenced station-task-proposal JSON block under 5000 characters. Use exactly these fields: title (under 240 characters), goal, doneWhen (nonempty checklist array), firstStep. Use strings for all text.`;
+export const TASK_SHAPING_INSTRUCTION = `Ask what you need to shape a Task. Never create it or start work. Only the user can accept. When ready, propose one Task under 5000 characters.
+\`\`\`station-task-proposal
+{"title":"Under 240 characters","goal":"Outcome","doneWhen":["Testable condition"],"firstStep":"First action"}
+\`\`\``;
 
 export interface TaskShapingRequest {
   /** A draft only. The person reviews it before sending. */
-  initialPrompt?: string;
   projectSlug?: string;
+  initialPrompt?: string;
   source?: {
     sessionId: string;
     turnId?: string;

@@ -34,7 +34,10 @@ import type {
 } from '@kontourai/station-contracts/tenancy';
 import { getOrchestrationDatabasePath } from '../domain/migrations/003-orchestration-events.js';
 import { isHostedTenantExecutionRequired } from '../runtime/bootstrap/runtime-tenant-context.js';
-import { currentKnowledgeReadScope } from '../runtime/request-read-authority-context.js';
+import {
+  currentKnowledgeReadScope,
+  currentRequestHoldFilter,
+} from '../runtime/request-read-authority-context.js';
 import {
   CONVERSATION_ROOT_ID,
   CONVERSATION_STORE_ADAPTER_ID,
@@ -67,6 +70,8 @@ interface EnsureConversationKnowledgeRootDeps {
     | SessionReadAuthority
     | InternalSessionReadScope
     | undefined;
+  /** #5869: see the conversation adapter's `isHeldFromRequest`. */
+  isHeldFromRequest?: (conversationId: string) => boolean;
   /** `projectHomeDir` — used only to derive the documentary `storeRoot` path
    * (`{projectHomeDir}/data/orchestration.sqlite`) recorded on the root for
    * Settings/CLI listings; the adapter itself never reads this path (see
@@ -98,6 +103,9 @@ export async function ensureConversationKnowledgeRoot(
       canReadFileOwner: deps.canReadFileOwner,
       ...(deps.getReadAuthority
         ? { getReadAuthority: deps.getReadAuthority }
+        : {}),
+      ...(deps.isHeldFromRequest
+        ? { isHeldFromRequest: deps.isHeldFromRequest }
         : {}),
     }),
   );
@@ -162,6 +170,10 @@ export async function registerRuntimeConversationKnowledgeRoot(deps: {
     getUserId: deps.fileMemoryUserId,
     canReadFileOwner: deps.canReadFileOwner,
     getReadAuthority: currentKnowledgeReadScope,
+    // #5869: a held automation chat is kept from another chat's Agent here as
+    // on every other read; the runtime binds the check per request.
+    isHeldFromRequest: (conversationId) =>
+      currentRequestHoldFilter()?.(conversationId) ?? false,
     projectHomeDir: deps.projectHomeDir,
     knowledgeStoresEnabled: deps.knowledgeStoresEnabled,
   });

@@ -1,0 +1,7 @@
+{
+  "revision": "26827c036e02352a8324dbcba46d3996be6e4785",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"ChatInputArea policy gating and route description change no getting-started step","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

@@ -11,6 +11,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import kontour from '../../../../../examples/registry/kontour.json';
 import type { RegistryItem } from '../../../components/registry/registryCatalogModel';
 import exampleCatalog from './fixtures/example-catalog.json';
 
@@ -54,7 +55,17 @@ const state = vi.hoisted(() => ({
   error: null as Error | null,
   loading: false,
   refetch: vi.fn(),
+  libraryError: false,
+  retryLibrary: vi.fn(),
   previewCalls: [] as string[],
+  previewName: undefined as string | undefined,
+  library: [] as Array<{
+    name: string;
+    version?: string;
+    status?: 'rejected';
+    retainedOnRemoval?: boolean;
+    installationReadiness?: { state: 'pending' };
+  }>,
   pluginCalls: [] as Array<Record<string, unknown>>,
   sourceActions: [] as unknown[],
   sources: [] as unknown[],
@@ -124,7 +135,11 @@ vi.mock('@kontourai/station-sdk', () => ({
       state.previewCalls.push(id);
       callbacks.onSuccess({
         valid: true,
-        manifest: { name: id, displayName: 'Knowledge Docs', version: '1.0.0' },
+        manifest: {
+          name: state.previewName ?? id,
+          displayName: 'Knowledge Docs',
+          version: '1.0.0',
+        },
         components: [
           { type: 'layout', id: 'knowledge-docs' },
           ...state.previewAgents,
@@ -159,6 +174,9 @@ vi.mock('@kontourai/station-sdk', () => ({
       }
       // The server after a removal: the app is no longer installed.
       if (variables.action === 'uninstall') {
+        state.library = state.library.filter(
+          (row) => row.name !== variables.id,
+        );
         state.installed = state.installed.filter(
           (row) => (row as { id: string }).id !== variables.id,
         );
@@ -230,13 +248,16 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useReloadPluginsMutation: () => ({ mutateAsync: async () => undefined }),
   usePluginsQuery: () => ({
-    data: [],
-    refetch: () =>
-      Promise.resolve(
-        state.pluginsReadable
-          ? { isError: false, data: state.pluginRows }
-          : { isError: true, data: undefined },
-      ),
+    data: state.libraryError ? undefined : state.library,
+    isError: state.libraryError,
+    refetch: state.libraryError
+      ? state.retryLibrary
+      : () =>
+          Promise.resolve(
+            state.pluginsReadable
+              ? { isError: false, data: state.pluginRows }
+              : { isError: true, data: undefined },
+          ),
   }),
   useRegistrySourcesQuery: () => ({
     data: state.sources,
@@ -295,6 +316,11 @@ import { DiscoverView } from '../DiscoverView';
 afterEach(() => {
   state.rows = catalogRows();
   state.installed = [];
+  state.library = [];
+  state.libraryError = false;
+  state.retryLibrary.mockReset();
+  state.previewName = undefined;
+  state.installError = null;
   state.error = null;
   state.loading = false;
   state.refetch.mockReset();
@@ -590,6 +616,162 @@ describe('Apps › Discover', () => {
     );
     expect(cardNames()).not.toContain('Remote app');
     expect(cardNames()).not.toContain('Smart Routing');
+  });
+
+  describe('an app installed outside this listing', () => {
+    beforeEach(() => {
+      const drops = kontour.plugins.find((entry) => entry.id === 'drops')!;
+      state.rows = [
+        {
+          ...drops,
+          id: 'catalog.selection',
+          installed: false,
+          catalog: {
+            sourceId: 'kontour',
+            itemId: drops.id,
+            kind: 'plugins',
+            revision: 'b'.repeat(64),
+          },
+        },
+      ];
+      state.library = [
+        { name: 'drops', version: '0.2.0', retainedOnRemoval: true },
+      ];
+      state.previewName = 'drops';
+    });
+
+    test('a failed Library check explains why review is unavailable and retries the read', () => {
+      state.libraryError = true;
+      const view = render(<DiscoverView />);
+      expect(screen.getByText(/Couldn’t check the apps/)).toBeTruthy();
+      const review = screen.getByRole('button', { name: 'Review Drops' });
+      expect(review.textContent).toBe('Unavailable');
+      fireEvent.click(review);
+      expect(state.previewCalls).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(state.retryLibrary).toHaveBeenCalledOnce();
+      state.libraryError = false;
+      view.rerender(<DiscoverView />);
+      expect(screen.getByText('In library')).toBeTruthy();
+      expect(review.textContent).toBe('Review');
+    });
+
+    test('the real Drops listing links to the local copy without claiming ownership or removing it by catalog ID', () => {
+      render(<DiscoverView />);
+      expect(screen.getByText('In library')).toBeTruthy();
+      expect(screen.getByText(/drops v0.2.0/)).toBeTruthy();
+      expect(screen.queryByText('Added')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Remove Drops' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Manage drops' }));
+      expect(state.navigate).toHaveBeenCalledWith('/apps/library/drops');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'How it works for Drops' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Manage app' }));
+      expect(state.navigate).toHaveBeenCalledTimes(2);
+      expect(state.previewCalls).toEqual([]);
+      expect(state.pluginCalls).toEqual([]);
+    });
+
+    test('checks the resolved manifest, confirms removal separately, and requires a fresh install decision', async () => {
+      state.library = [
+        { name: 'actual-app', version: '0.1.0', retainedOnRemoval: true },
+      ];
+      state.previewName = 'actual-app';
+      render(<DiscoverView />);
+      const review = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
+      const removal = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Review removal' }));
+      review();
+      expect(screen.getByText(/actual-app v0.1.0/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
+      removal();
+      expect(screen.getByText(/Remove “actual-app”.*stored data/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(state.pluginCalls).toEqual([]);
+      review();
+      removal();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      });
+      expect(state.pluginCalls).toEqual([
+        { id: 'actual-app', action: 'uninstall' },
+      ]);
+      expect(screen.getByText(/Review Drops again/)).toBeTruthy();
+      review();
+      expect(state.previewCalls).toEqual(Array(3).fill('catalog.selection'));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+      });
+      expect(state.pluginCalls[1]).toMatchObject({
+        id: 'catalog.selection',
+        action: 'install',
+        consent: { contentDigest: 'sha256:digest' },
+      });
+    });
+
+    test('a failed removal keeps the existing copy manageable and never starts a replacement', () => {
+      state.installError = new Error('Removal refused');
+      render(<DiscoverView />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Review removal' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      expect(screen.getByText('Removal refused')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Manage drops' })).toBeTruthy();
+      expect(state.pluginCalls).toEqual([{ id: 'drops', action: 'uninstall' }]);
+    });
+
+    test('the installed listing takes precedence over an unrelated Library name match', () => {
+      state.installed = [
+        {
+          id: 'catalog.selection',
+          installed: true,
+          installedPluginName: 'actual-plugin',
+        },
+      ];
+      render(<DiscoverView />);
+      expect(screen.getByText('Added')).toBeTruthy();
+      expect(screen.queryByText('In library')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Manage Drops' }));
+      expect(state.navigate).toHaveBeenCalledWith(
+        '/apps/library/actual-plugin',
+      );
+      expect(state.pluginCalls).toEqual([]);
+    });
+
+    test('a catalog ID matching another plugin cannot block a different manifest or target that plugin for removal', () => {
+      state.previewName = 'other-app';
+      render(<DiscoverView />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
+      expect(
+        screen.getByRole('dialog', { name: 'Install preview' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Review removal' }),
+      ).toBeNull();
+      expect(state.pluginCalls).toEqual([]);
+    });
+
+    test.each([
+      { status: 'rejected' as const },
+      { installationReadiness: { state: 'pending' as const } },
+    ])(
+      'routes an unhealthy installation to Library for recovery (%o)',
+      (row) => {
+        state.library = [{ name: 'drops', ...row }];
+        render(<DiscoverView />);
+        fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
+        expect(
+          screen.queryByRole('button', { name: 'Review removal' }),
+        ).toBeNull();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Open in library' }),
+        );
+        expect(state.navigate).toHaveBeenCalledWith('/apps/library/drops');
+        expect(state.pluginCalls).toEqual([]);
+      },
+    );
   });
 
   test('Added means installed: an installed app is managed in Library and can be removed', () => {

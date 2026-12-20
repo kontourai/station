@@ -1,0 +1,19 @@
+{
+  "revision": "6b1898669ff96ea3b9d635c8f0b92e921392191c",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Matched the required anonymous shell installation, post-session batches and Save-Data handling to the worker and the browser test.","inputs":["docs/design/offline-outbound-queue.md","src-ui/public/sw.js"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the web pairing hint and bearer-only behavior for added addresses. The hint presents existing code entry and grants no authority.","inputs":["docs/reference/connect.md","src-ui/src/components/GuidedConnect.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Verified the optional code-only web hint prefills the page origin and suppresses the unsupported local request action. Default web and native welcomes retain their connection choices and terminology.","inputs":["src-ui/src/components/GuidedConnect.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The browser gate signals the worker only for an authenticated session. Existing launch link, tray and access checks stay in place.","inputs":["src-ui/src/components/LocalUiSessionGate.tsx"]},
+
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the offline install, anonymous asset caching and notification paths. Only optional workspace downloads wait for sign-in. The fallback shell, push handlers and update lifecycle remain available before sign-in.","inputs":["src-ui/public/sw.js"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the offline install, anonymous asset caching and notification paths. Only optional workspace downloads wait for sign-in. The fallback shell, push handlers and update lifecycle remain available before sign-in.","inputs":["src-ui/public/sw.js"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the offline install, anonymous asset caching and notification paths. Only optional workspace downloads wait for sign-in. The fallback shell, push handlers and update lifecycle remain available before sign-in.","inputs":["src-ui/public/sw.js"]}
+  ]
+}

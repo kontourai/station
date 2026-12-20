@@ -65,7 +65,7 @@ describe('device-settings-store', () => {
     const before = localStorage.getItem(ENVELOPE_KEY);
     const write = vi.fn();
     const detach = store.bindAccountPreferences(
-      { theme: 'light', chatShowReasoning: true },
+      { theme: 'light', chatDockAutoHide: true },
       write,
     );
     expect(store.get('theme')).toBe('light');
@@ -74,8 +74,8 @@ describe('device-settings-store', () => {
     expect(write).toHaveBeenLastCalledWith({ theme: 'dark' });
     expect(localStorage.getItem(ENVELOPE_KEY)).toBe(before);
     store.set('chatDockWidth', 510);
-    store.reset('chatShowReasoning');
-    expect(write).toHaveBeenLastCalledWith({ chatShowReasoning: null });
+    store.reset('chatDockAutoHide');
+    expect(write).toHaveBeenLastCalledWith({ chatDockAutoHide: null });
     detach();
     expect(store.get('theme')).toBe('dark');
     expect(store.get('chatDockWidth')).toBe(510);
@@ -423,6 +423,17 @@ describe('device-settings-store', () => {
     });
   });
 
+  test('rejects an unknown alert mode', async () => {
+    const featureSettings = { toastMode: 'maybe' };
+    const { deviceSettingsStore } = await freshStore();
+    expect(
+      deviceSettingsStore.importEnvelope({
+        version: 2,
+        values: { featureSettings },
+      }).droppedKeys,
+    ).toEqual(['featureSettings']);
+  });
+
   test('drops an imported featureSettings value with an invalid notification sound', async () => {
     const { deviceSettingsStore } = await freshStore();
 
@@ -761,6 +772,19 @@ describe('device-settings-store', () => {
         snoozed: false,
         earlier: false,
       });
+    });
+
+    test.each([
+      { order: ['apps', 'apps'] },
+      { order: ['unknown'] },
+      { orbit: 'false' },
+    ])('rejects invalid sidebar sections: %j', async (sidebarSections) => {
+      const { deviceSettingsStore } = await freshStore();
+      const result = deviceSettingsStore.importEnvelope({
+        version: 1,
+        values: { sidebarSections },
+      });
+      expect(result.droppedKeys).toEqual(['sidebarSections']);
     });
 
     test('imports a partial inbox order without losing fold choices', async () => {
@@ -1103,19 +1127,43 @@ describe('device-settings-store', () => {
     });
   });
 
-  describe('station#settings-revamp slice 4: chatShowReasoning/chatShowToolDetails/chatFontSize/dockSlotPlacement', () => {
+  describe('station#settings-revamp slice 4: chatFontSize/dockSlotPlacement', () => {
     test('resolve to their registry defaults with no prior key to migrate from', async () => {
       const { deviceSettingsStore } = await freshStore();
 
-      expect(deviceSettingsStore.get('chatShowReasoning')).toBe(true);
-      expect(deviceSettingsStore.get('chatShowToolDetails')).toBe(true);
       expect(deviceSettingsStore.get('chatFontSize')).toBeNull();
       expect(deviceSettingsStore.get('dockSlotPlacement')).toBe('bottom');
       // No prior key exists for any of these — the migration must not
       // conjure a raw-string read for a key that was never registered.
       const envelope = deviceSettingsStore.getEnvelope();
-      expect(Object.hasOwn(envelope.values, 'chatShowReasoning')).toBe(false);
       expect(Object.hasOwn(envelope.values, 'chatFontSize')).toBe(false);
+    });
+
+    test('the retired reasoning and tool-detail toggles left in storage or an export are ignored', async () => {
+      const { version } = (
+        await freshStore()
+      ).deviceSettingsStore.getEnvelope();
+      localStorage.setItem(
+        ENVELOPE_KEY,
+        JSON.stringify({
+          version,
+          values: { chatShowReasoning: false, chatFontSize: 16 },
+        }),
+      );
+      const { deviceSettingsStore } = await freshStore();
+
+      const snapshot = deviceSettingsStore.getSnapshot();
+      expect(snapshot.chatFontSize).toBe(16);
+      expect(snapshot).not.toHaveProperty('chatShowReasoning');
+      const result = deviceSettingsStore.importEnvelope({
+        version,
+        values: { chatShowToolDetails: false, chatFontSize: 18 },
+      });
+      expect(result.droppedKeys).toEqual([]);
+      expect(deviceSettingsStore.getSnapshot()).not.toHaveProperty(
+        'chatShowToolDetails',
+      );
+      expect(deviceSettingsStore.get('chatFontSize')).toBe(18);
     });
 
     test('set()/get() round-trip a number value for chatFontSize', async () => {
@@ -1280,12 +1328,11 @@ describe('device-settings-store', () => {
       expect(deviceSettingsStore.get('dockSlotPlacement')).toBe('bottom');
     });
 
-    test('same-value set() on chatFontSize/dockSlotPlacement/chatShowReasoning is a true no-op', async () => {
+    test('same-value set() on chatFontSize/dockSlotPlacement is a true no-op', async () => {
       const { deviceSettingsStore } = await freshStore();
       const listener = vi.fn();
       deviceSettingsStore.subscribe(listener);
 
-      deviceSettingsStore.set('chatShowReasoning', true); // already the default
       deviceSettingsStore.set('dockSlotPlacement', 'bottom'); // already the default
       deviceSettingsStore.set('chatFontSize', null); // already the default
 

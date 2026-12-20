@@ -21,6 +21,7 @@ import { useIsMobile } from '../../hooks/useIsMobile';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { DecisionChoices } from '../DecisionChoices';
 import {
   CUSTOM_CHOICE,
   clearInputRequestDraft,
@@ -423,24 +424,15 @@ export function InputRequestCard({
           {multiple && (
             <span className="input-request-card__hint">Select any</span>
           )}
-          <div className="input-request-card__options">
-            {options.map((option, index) => (
-              <label key={option.value} className="input-request-card__option">
-                <input
-                  ref={register(field, index === 0)}
-                  type={multiple ? 'checkbox' : 'radio'}
-                  name={fieldId(field)}
-                  checked={selected(option.value)}
-                  aria-invalid={invalid(field)}
-                  onChange={() => choose(option.value)}
-                />
-                <span>
-                  <strong>{option.label}</strong>
-                  {option.description && <span>{option.description}</span>}
-                </span>
-              </label>
-            ))}
-          </div>
+          <DecisionChoices
+            name={fieldId(field)}
+            options={options}
+            multiple={multiple}
+            selected={selected}
+            onChoose={choose}
+            firstInputRef={register(field, true)}
+            invalid={invalid(field)}
+          />
           {field.kind !== 'boolean' &&
             field.allowCustom &&
             selected(CUSTOM_CHOICE) &&

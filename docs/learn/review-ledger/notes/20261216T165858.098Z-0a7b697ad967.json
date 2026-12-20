@@ -1,0 +1,9 @@
+{
+  "revision": "a22bb99bfb6454526b4d800aaac1f9887a3d5c80",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Traced direct and hybrid search from the knowledge index route through registration checks, current-record selection, scoped term weights and citation filtering. Exercised real Markdown searches, short identifiers and multilingual requests. Verified the offline comparison on six synthetic sets, Glasgow ADI and a reduced SciFact corpus. The guide distinguishes supporting text from related results, live-file work from indexed lookup and retrieval from answer quality.","inputs":["docs/guides/knowledge.md","scripts/knowledge-retrieval-bench.ts","scripts/knowledge-retrieval-kiro.py","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts","src-server/services/knowledge/local-recall.ts","src-server/services/knowledge/recall-ranking.ts","scripts/knowledge-retrieval-public.ts","scripts/__tests__/knowledge-retrieval-bench.test.ts","scripts/fixtures/knowledge-retrieval-field.json","scripts/fixtures/knowledge-retrieval-independent.json","scripts/fixtures/knowledge-retrieval-final.json","scripts/fixtures/knowledge-retrieval-confirmation.json"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Rechecked the historical store and derived index rationale against the updated Knowledge guide, the scoped route, direct recall and offline scorers. Ranking only reads current authorized source batches and checks references against the cited record. No new authoritative store, persistent index or write path changes the decision.","inputs":["docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","docs/guides/knowledge.md"]}
+  ]
+}

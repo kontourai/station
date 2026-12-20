@@ -10,6 +10,7 @@ import { parseWorkspacePaneDescriptor } from '@kontourai/station-contracts/works
 import {
   authenticatedFetch,
   type LayoutComponent,
+  type PluginActivationContext,
 } from '@kontourai/station-sdk';
 import { createElement } from 'react';
 import { shellAdmitsPluginBundles } from '../app-shell/shellBootAdmission';
@@ -17,16 +18,13 @@ import { isolatedPluginLayout } from '../components/plugins/isolatedPluginLayout
 import type { PluginFrameHostProps } from '../components/plugins/PluginFrameHost';
 import { nativePlatformPromise } from '../platform/native';
 import { desktopPluginBundleUrl } from '../platform/native/pluginBundleUrl';
+import type { NativePlatformAdapter } from '../platform/native/types';
 import { log } from '../utils/logger';
 import { ensurePluginSharedRuntimeReady } from './pluginSharedRuntime';
 import {
   isLoopbackPluginOrigin,
   remotePluginConsentRequired,
 } from './remotePluginConsentPolicy';
-
-interface PluginActivationContext {
-  readonly apiBase: string;
-}
 
 type PluginDisposer = () => void;
 
@@ -305,6 +303,7 @@ export class PluginRegistry {
   constructor(
     private readonly platformPromise: PromiseLike<{
       readonly platform: 'web' | 'tauri';
+      readonly activatePlugin?: NativePlatformAdapter['activatePlugin'];
     }> = nativePlatformPromise,
     private readonly admitsBundles: () => boolean = () => true,
   ) {}
@@ -651,7 +650,7 @@ export class PluginRegistry {
       const assetUrl = async (asset: 'bundle.js' | 'bundle.css') => {
         if (desktopDelivery) {
           const url = await desktopPluginBundleUrl(apiBase, name, asset);
-          if (!url) throw new Error('Unsupported Desktop plugin origin.');
+          if (!url) throw new Error('Unsupported desktop plugin origin.');
           return url;
         }
         return `${apiBase}/api/plugins/${encodeURIComponent(name)}/${asset}`;
@@ -706,7 +705,14 @@ export class PluginRegistry {
         return false;
       }
 
-      const disposer = pluginExports.activate?.({ apiBase });
+      // The desktop adapter adds device ports for local bundles only.
+      const disposer = desktopDelivery
+        ? (await this.platformPromise).activatePlugin?.(
+            pluginExports,
+            apiBase,
+            signal,
+          )
+        : pluginExports.activate?.({ apiBase });
       if (disposer) this.pluginDisposers.set(name, disposer);
 
       // Register named component exports

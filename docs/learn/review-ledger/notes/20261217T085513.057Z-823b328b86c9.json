@@ -1,0 +1,13 @@
+{
+  "revision": "8153b6405efa152b74614006b5c32a64d8ba35f6",
+
+  "notes": [
+    {"path":"docs/guides/web-push-notifications.md","note":"Re-checked after the #6083 follow-up: only a code comment changed, documenting that a record holding an action lease keeps its dedupe tag (the new occurrence gets no record of its own) and that retention tombstones keep no occurrence. Behavior is as in the earlier #6083 note. Searched this document's dedupe and tombstone claims; they remain accurate, so no prose change.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Re-checked after the #6083 follow-up: only a code comment changed, documenting that a record holding an action lease keeps its dedupe tag (the new occurrence gets no record of its own) and that retention tombstones keep no occurrence. Behavior is as in the earlier #6083 note. Searched this document's dedupe and tombstone claims; they remain accurate, so no prose change.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Re-checked after the #6083 follow-up: only a code comment changed, documenting that a record holding an action lease keeps its dedupe tag (the new occurrence gets no record of its own) and that retention tombstones keep no occurrence. Behavior is as in the earlier #6083 note. Searched this document's dedupe and tombstone claims; they remain accurate, so no prose change.","inputs":["src-server/services/notifications/notification-service.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Re-checked after the #6083 follow-up: only a code comment changed, documenting that a record holding an action lease keeps its dedupe tag (the new occurrence gets no record of its own) and that retention tombstones keep no occurrence. Behavior is as in the earlier #6083 note. Searched this document's dedupe and tombstone claims; they remain accurate, so no prose change.","inputs":["src-server/services/notifications/notification-service.ts"]}
+  ]
+}

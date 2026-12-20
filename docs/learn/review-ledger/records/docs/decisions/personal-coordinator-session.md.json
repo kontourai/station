@@ -1,0 +1,29 @@
+{
+  "path": "docs/decisions/personal-coordinator-session.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Houston designation, preview restrictions and wake delivery for a personal Station.",
+
+  "limits": "No installed client or live engine was used to assess delivery.",
+
+  "sources": [
+    "src-server/services/orchestration/coordinator-session.ts",
+
+    "src-server/routes/orchestration/coordinator.ts",
+
+    "packages/contracts/src/coordinator.ts",
+
+    "src-ui/src/lib/productNames.ts",
+
+    "src-server/services/orchestration/__tests__/coordinator-session.test.ts",
+
+    "src-server/services/orchestration/__tests__/coordinator-wake-dispatch.test.ts",
+
+    "src-server/routes/orchestration/__tests__/coordinator.routes.test.ts"
+  ],
+
+  "checks": []
+}

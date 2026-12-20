@@ -1,6 +1,13 @@
 # Pane workspace implementation
 
-Owner: `feat/pane-workspace-20261019`, based on `ac9a23234b1e`.
+This is the original implementation plan and evidence log. Unchecked boxes
+record the qualification bar at the time. For current behavior, see
+[Pane relationships](../design/pane-relationships.md) and the
+[SDK reference](../reference/sdk.md#related-panes). Chat replaced Activity
+Quick review. The sidebar and related terminal support also changed after
+this plan was written.
+
+Original branch: `feat/pane-workspace-20261019`, based on `ac9a23234b1e`.
 Authorization: Brian, “Let's plan it out and do it all.”
 Contract: [Pane relationships](../design/pane-relationships.md).
 
@@ -47,7 +54,9 @@ not yet accepted.
   In #3875 for file previews opened from a conversation link or a docked Files
   pane, including a per-occurrence Station fence and cross-window locked
   writes. Other related kinds wait for their slices.
-- [ ] Quick review preserves source selection/search/scroll; Open promotes.
+- **Retired criterion.** Quick review preserved the Activity selection, search
+  and scroll position. [Child transcripts now open in Chat](../design/pane-relationships.md#child-transcripts-in-chat).
+  The following results describe the former Activity implementation.
   Follow-up #3986 repairs the true recipient continuation lifecycle, desktop
   late-guard close and committed-model Chat/Up exits. The old review adoption
   callback was dormant; baseline failures instead exercise the real Chat
@@ -128,13 +137,10 @@ not yet accepted.
 - [ ] Header/footer controls work expanded, collapsed, mobile and both themes.
   In #3875: account control beside Live work, region glyphs at the far right;
   browser geometry checked expanded at 216px in both themes, and collapsed and
-  in the phone drawer at 390 and 320px. Live work and the Settings gear have
-  since left the footer: its one row is Schedule and Customize, then Updates
-  and the account control. `tests/activity-pane.spec.ts` ("Sidebar footer
-  controls") checks that row's order, containment and spacing expanded and in
-  the phone drawer at 390 and 320px (with the 44px floor there), and on the
-  collapsed rail checks that Schedule and Customize move to Sidebar utilities. Coding toggle delegation is
-  not started.
+  in the phone drawer at 390 and 320px. The later Schedule and
+  Customize row also predates the current sidebar. See the
+  [sidebar tests](../../src-ui/src/__tests__/QuietSidebar.test.tsx) for the
+  current order, collapsed rail and phone drawer.
 - [ ] Required local checks, independent review and native journeys recorded.
 - [ ] PRs linked and actual REST landing recorded.
 - [ ] Public SDK/contracts publication state recorded separately.

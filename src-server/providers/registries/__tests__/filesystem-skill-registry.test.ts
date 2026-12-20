@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { FilesystemSkillRegistryProvider } from '../filesystem-skill-registry.js';
 
 /**
@@ -24,9 +24,13 @@ describe('FilesystemSkillRegistryProvider', () => {
     // `homedir()` directly — isolate those too, or a dev machine's real
     // `~/.claude` contaminates the "absent" assertion below.
     process.env.HOME = scratch;
+    // The engines' config dirs replace those home roots when set (#3467).
+    vi.stubEnv('CODEX_HOME', undefined);
+    vi.stubEnv('CLAUDE_CONFIG_DIR', undefined);
   });
 
   afterEach(() => {
+    vi.unstubAllEnvs();
     if (previousStationHome === undefined) {
       delete process.env.STATION_HOME;
     } else {
@@ -52,6 +56,44 @@ describe('FilesystemSkillRegistryProvider', () => {
     const items = await provider.listAvailable();
 
     expect(items.some((item) => item.id === 'pizza')).toBe(true);
+  });
+
+  function writeSkill(root: string, name: string) {
+    const skillDir = join(root, name);
+    mkdirSync(skillDir, { recursive: true });
+    writeFileSync(
+      join(skillDir, 'SKILL.md'),
+      `---\nname: ${name}\ndescription: ${name} skill\n---\n# ${name}`,
+    );
+  }
+
+  test("reads the engines' skills from CODEX_HOME and CLAUDE_CONFIG_DIR, not the home directory, when they are set (#3467)", async () => {
+    writeSkill(join(scratch, '.codex', 'skills'), 'home-codex');
+    writeSkill(join(scratch, '.claude', '.agents', 'skills'), 'home-claude');
+    const codexHome = join(scratch, 'isolated-codex');
+    const claudeConfig = join(scratch, 'isolated-claude');
+    writeSkill(join(codexHome, 'skills'), 'isolated-codex');
+    writeSkill(join(claudeConfig, '.agents', 'skills'), 'isolated-claude');
+    vi.stubEnv('CODEX_HOME', codexHome);
+    vi.stubEnv('CLAUDE_CONFIG_DIR', claudeConfig);
+
+    const ids = (await new FilesystemSkillRegistryProvider().listAvailable())
+      .map((item) => item.id)
+      .sort();
+
+    expect(ids).toEqual(['isolated-claude', 'isolated-codex']);
+  });
+
+  test('falls back to ~/.codex and ~/.claude when the config dirs are unset or blank', async () => {
+    writeSkill(join(scratch, '.codex', 'skills'), 'home-codex');
+    writeSkill(join(scratch, '.claude', '.agents', 'skills'), 'home-claude');
+    vi.stubEnv('CODEX_HOME', '  ');
+
+    const ids = (await new FilesystemSkillRegistryProvider().listAvailable())
+      .map((item) => item.id)
+      .sort();
+
+    expect(ids).toEqual(['home-claude', 'home-codex']);
   });
 
   test('absent profile roots are skipped silently', async () => {

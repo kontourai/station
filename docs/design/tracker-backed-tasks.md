@@ -1,10 +1,11 @@
 # Tracker-backed Tasks
 
-Status: proposal in delivery on the `task/issue-tasks` branch. The epic is
-[#4003](https://github.com/kontourai/station/issues/4003), and this document
-is the specification its implementation lanes build against. It records no
-behavior that has landed; once the work lands, the owning guides and the
-glossary take over.
+Status: implemented. The epic
+[#4003](https://github.com/kontourai/station/issues/4003) closed on 2026-10-23
+when the `task/issue-tasks` branch merged (#4018). This document is the
+specification that work was built against, and later sections describe
+additions behind the Feature Previews they name. The [glossary](../glossary.md)
+owns current vocabulary; source and tests own shipped behavior.
 
 ## Thesis
 
@@ -24,7 +25,9 @@ The two systems divide the work as follows:
 | A closed issue | The merged PR's `Closes #N` |
 | A human-readable progress note on the issue | An Agent, at milestones, following the `tracker-hygiene` skill |
 
-Nothing mirrors status between the two. Station re-reads the linked item when
+Status changes do not propagate automatically. The Jira and Linear preview
+can propose a mapped move for the owner to confirm. For GitHub, Station
+re-reads the linked item when
 a person opens the Task, when a Session is dispatched, and when a Session asks
 for its brief with `get_task_brief`. The owner approved
 [bounded, preview-gated follow-up polling](../decisions/task-tracker-followups.md).
@@ -587,22 +590,45 @@ is in another Project, the answer is only its id and Project
 
 ## Reading the tracker
 
-Reads go through the host's existing authenticated CLI (`gh` for GitHub),
+GitHub reads go through the host's existing authenticated CLI (`gh`),
 following the same exact-identity discipline as the pull request provider.
-Station stores no tracker token. Agents comment on the tracker with that same
+Station stores no GitHub token here. Agents comment on GitHub with that same
 host login, so the Station operator's tracker identity is the author.
 Unattended Sessions follow the same rule, by the
 [agent-authored tracker updates](../decisions/agent-authored-tracker-updates.md)
 decision.
 
-Flow Agents 11.3.0 supplies Linear and Jira Cloud adapters. Station still
-needs an authenticated transport bound to the person and Project before
-it can use them. A pasted issue link confers no tracker access.
+The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
+binds the published Flow Agents adapters to the personal operator and Project.
+The [account service](../../src-server/services/projects/tracker-account.ts)
+stores credentials in the OS keyring and rechecks actor and board.
+The [Task service](../../src-server/services/projects/tracker-work.ts) pins the
+native issue ID, checks Task access and renders only explicitly reviewed
+changes. A pasted issue link confers no tracker access. No Session receives a
+credential. Each change starts in the Task write log before transport.
+An uncertain receipt blocks repeat submission of that change.
 
 When checking an opted-in Task's kept GitHub.com pull requests, Station
 uses the published Flow Agents change observer with its existing GitHub
 login. Only verified merges of every kept pull request can close the Task.
 The observer cannot merge a pull request or update the tracker.
+
+## Reviewing a GitHub update
+
+The separate **GitHub Task updates** preview uses the operator’s GitHub CLI
+login. The operator reviews one action on a verified GitHub Task. The
+published Flow Agents observer checks the open issue in the Project origin.
+The mutation renderer supplies the comment or status label change. Review
+requires current passing gate evidence for a move to `review`. A move to
+`done` or posting the final summary requires confirmation of every kept
+merge. An opted-in close-on-merge Task must have a kept pull request.
+
+The Task write-back store claims an attempt before sending. A known refusal
+before dispatch allows a fresh review with a linked retry. An uncertain
+comment response triggers a bounded read for the same author and marked
+body. A status update requires a fresh matching label observation. A pending
+or uncertain attempt blocks replay. A skipped change records its reason as
+a failed attempt with a skipped action. No delivery failure changes Task state.
 
 ## Delivery shape
 

@@ -14,6 +14,7 @@ export function QuietRow({
   trailing,
   className = '',
   onSelect,
+  onIntent,
   onContextMenu,
 }: {
   label: string;
@@ -27,6 +28,8 @@ export function QuietRow({
   trailing?: ReactNode;
   className?: string;
   onSelect: () => void;
+  /** A pointer or focus arriving on the row, before any press. */
+  onIntent?: () => void;
   onContextMenu?: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
   return (
@@ -39,6 +42,8 @@ export function QuietRow({
       aria-label={accessibleLabel}
       title={collapsed ? (title ?? accessibleLabel) : undefined}
       onClick={onSelect}
+      onPointerEnter={onIntent}
+      onFocus={onIntent}
       onContextMenu={onContextMenu}
     >
       <span className="sidebar__nav-icon" aria-hidden="true">

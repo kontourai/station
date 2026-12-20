@@ -1,0 +1,7 @@
+{
+  "revision": "6b1898669ff96ea3b9d635c8f0b92e921392191c",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"The web-only hint changes the starting address and available request action. The existing glossary distinction between a pairing code and the matching approval number still applies.","inputs":["docs/reference/connect.md"]}
+  ]
+}

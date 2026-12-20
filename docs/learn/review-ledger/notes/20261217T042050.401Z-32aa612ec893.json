@@ -1,0 +1,15 @@
+{
+  "revision": "83880763e3268c3cd74cfcea0086341650fd4626",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the one-sentence Motion help against Appearance and the device override. The settings choices, defaults, storage, chat transitions, placement and starter behavior are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the one-sentence Motion help against Appearance and the device override. The settings choices, defaults, storage, chat transitions, placement and starter behavior are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the one-sentence Motion help against Appearance and the device override. The settings choices, defaults, storage, chat transitions, placement and starter behavior are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the one-sentence Motion help against Appearance and the device override. The settings choices, defaults, storage, chat transitions, placement and starter behavior are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the one-sentence Motion help against Appearance and the device override. The settings choices, defaults, storage, chat transitions, placement and starter behavior are unchanged.","inputs":["packages/contracts/src/device-settings.ts"]}
+  ]
+}

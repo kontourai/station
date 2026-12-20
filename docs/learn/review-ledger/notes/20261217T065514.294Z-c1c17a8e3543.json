@@ -1,0 +1,105 @@
+{
+  "revision": "70556a630179cca6ce18fe2e919f841a12e0fc1a",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Checked the six npm views and both Rust locks, their retained receipts, the shared attempt binding and the earliest of the scan, database and approval cutoffs. Ran the decision CLI against local scan results. No hosted release claim.","inputs":["docs/guides/dependency-security.md",".github/workflows/release-advisory.yml","scripts/release-advisory-window.mjs","scripts/__tests__/release-advisory-window.test.ts"]},
+
+    {"path":"docs/guides/releasing.md","note":"Traced the trusted workflow outputs through desktop and store staging, GHCR, draft assembly, protected publication and pointer repair, packages and TestFlight. Checked job budgets and rerun recovery. Existing definitions remain frozen on historical tags.","inputs":["docs/guides/releasing.md",".github/workflows/publish-packages.yml",".github/workflows/publish-release.yml",".github/workflows/release-advisory.yml",".github/workflows/release.yml","scripts/__tests__/promotion-full-regression-workflow.test.ts","scripts/release-advisory-window.mjs","scripts/__tests__/release-advisory-window.test.ts",".github/workflows/testflight-delivery.yml",".github/workflows/macos-store-delivery.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed the independent protected pointer wait and admission before fetching the signed payload. A previous attempt no longer authorizes a failed-job retry. Existing publisher, signature, provenance, version and restoration rules are unchanged.","inputs":["docs/guides/release-rings.md",".github/workflows/publish-packages.yml",".github/workflows/publish-release.yml",".github/workflows/release.yml",".github/workflows/testflight-delivery.yml","scripts/__tests__/release-workflow.test.ts","scripts/release-advisory-window.mjs","scripts/__tests__/release-advisory-window.test.ts"]},
+
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Reviewed the RC provenance decision against the pointer recovery correction. The Stable producer, signed bytes, schema and final transfer identity remain unchanged.","inputs":["docs/guides/release-rings.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Reviewed tagged producer dependencies and the pre-checkout time check. The same preflight source and full regression still precede creation. Platform and icon inputs, CLI archives, signing identities, channel ports and store mappings are unchanged. Nightly remains separate.","inputs":[".github/workflows/release.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed protected promotion and host pointer admission after approval. New checks only restrict writes. Release inventory, manifest signature, provider receipts, held-feed procedure and provenance still apply to the same source and bytes.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed protected promotion and host pointer admission after approval. New checks only restrict writes. Release inventory, manifest signature, provider receipts, held-feed procedure and provenance still apply to the same source and bytes.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed protected promotion and host pointer admission after approval. New checks only restrict writes. Release inventory, manifest signature, provider receipts, held-feed procedure and provenance still apply to the same source and bytes.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Reviewed protected promotion and host pointer admission after approval. New checks only restrict writes. Release inventory, manifest signature, provider receipts, held-feed procedure and provenance still apply to the same source and bytes.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Reviewed protected promotion and host pointer admission after approval. New checks only restrict writes. Release inventory, manifest signature, provider receipts, held-feed procedure and provenance still apply to the same source and bytes.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Reviewed protected promotion and host pointer admission after approval. New checks only restrict writes. Release inventory, manifest signature, provider receipts, held-feed procedure and provenance still apply to the same source and bytes.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Reviewed protected promotion and host pointer admission after approval. New checks only restrict writes. Release inventory, manifest signature, provider receipts, held-feed procedure and provenance still apply to the same source and bytes.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/reference/cli.md","note":"Reviewed protected promotion and host pointer admission after approval. New checks only restrict writes. Release inventory, manifest signature, provider receipts, held-feed procedure and provenance still apply to the same source and bytes.","inputs":[".github/workflows/publish-release.yml"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"src-desktop/icons/README.md","note":"Checked Stable upload admission before checkout and the explicit Nightly exclusion. Build and icon preparation, platform identities, upload authority, channels, group assignment and provider reconciliation are unchanged.","inputs":[".github/workflows/testflight-delivery.yml"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked Mac TestFlight inputs from tagged staging and the native-release wait. The same bundle, signing inputs and provider checks remain required after admission.","inputs":[".github/workflows/macos-store-delivery.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"Checked Mac TestFlight inputs from tagged staging and the native-release wait. The same bundle, signing inputs and provider checks remain required after admission.","inputs":[".github/workflows/macos-store-delivery.yml"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Reviewed the dependency expectations for container and draft admission. They retain preflight and qualification and add the advisory result. The image, deployment and public ingress contracts are unchanged.","inputs":["scripts/__tests__/container-release.test.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the dependency expectations for container and draft admission. They retain preflight and qualification and add the advisory result. The image, deployment and public ingress contracts are unchanged.","inputs":["scripts/__tests__/container-release.test.ts"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Checked the container producer prerequisite change. The test still requires full regression and provenance. Store delivery, product identity and Nightly contracts remain unchanged.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Checked the container producer prerequisite change. The test still requires full regression and provenance. Store delivery, product identity and Nightly contracts remain unchanged.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/nightly.md","note":"Checked the container producer prerequisite change. The test still requires full regression and provenance. Store delivery, product identity and Nightly contracts remain unchanged.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Checked the container producer prerequisite change. The test still requires full regression and provenance. Store delivery, product identity and Nightly contracts remain unchanged.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-entry.md","note":"Checked the container producer prerequisite change. The test still requires full regression and provenance. Store delivery, product identity and Nightly contracts remain unchanged.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/store-listing.md","note":"Checked the container producer prerequisite change. The test still requires full regression and provenance. Store delivery, product identity and Nightly contracts remain unchanged.","inputs":["scripts/__tests__/release-workflow.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the focused workflow tests that run bounded Bash steps. The existing child process group covers this file without changing concurrency, worker limits or gate selection.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the focused workflow tests that run bounded Bash steps. The existing child process group covers this file without changing concurrency, worker limits or gate selection.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

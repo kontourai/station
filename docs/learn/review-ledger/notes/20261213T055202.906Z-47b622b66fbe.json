@@ -1,0 +1,53 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Turn assessment and narrative PUT and DELETE now ask the hold; the API reference lists them. Checked the other citing pages: their route, auth and payload claims are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]}
+  ]
+}

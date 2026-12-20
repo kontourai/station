@@ -43,8 +43,9 @@
     --touch-target-min: var(--st-touch);
   }
 
-  .page-frame__body :is(input.control, select.control) {
-    min-height: var(--touch-target-min);
+  .page-frame__body :is(input.control, select.control),
+  .page-select-wrap__value.control {
+    min-height: var(--touch-target-min, var(--st-touch));
     font-size: max(var(--st-field-floor), var(--st-heading));
   }
 
@@ -153,11 +154,14 @@
   text-transform: uppercase;
 }
 
+/* The section title's type is set here only: a page that frames a section
+   (Settings, a Project's settings, the account pages) does not restate it. */
 .page-section__title {
   margin: 0;
   color: var(--text-primary);
   font-size: var(--st-heading);
-  font-weight: 650;
+  font-weight: var(--st-w-strong);
+  line-height: var(--st-leading-tight);
 }
 
 .page-section__description {
@@ -267,7 +271,9 @@
 .page-row__label {
   color: var(--text-primary);
   font-size: var(--k-text-md);
-  font-weight: 500;
+  font-weight: var(--st-w-medium);
+  /* The description's leading, so a row reads the same in every page. */
+  line-height: var(--k-leading-normal);
 }
 
 .page-row__description {
@@ -961,6 +967,8 @@
   }
 
   .section-navigation__tools {
+    /* Leave room for focus rings inside the scrolling rail. */
+    padding: var(--k-space-1) 0 0 var(--k-space-1);
     margin-block-end: var(--k-space-3);
   }
 
@@ -1173,6 +1181,43 @@
    provider, Add engine). */
 .page-measure {
   max-inline-size: 44rem;
+}
+
+/* A closed native select clips long labels. Let the same label size the
+   field, leaving the menu, keyboard, screen reader and hit area to the Select. */
+.page-select-wrap__value {
+  display: none;
+}
+
+@media (forced-colors: none) {
+  .page-select-wrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .page-select-wrap > * {
+    grid-area: 1 / 1;
+    min-width: 0;
+  }
+
+  .page-select-wrap:has(.page-select-wrap__value) select.control--select {
+    height: 100%;
+    color: transparent;
+  }
+
+  .page-select-wrap option {
+    color: var(--k-text);
+  }
+
+  .page-select-wrap__value {
+    display: block;
+    position: relative;
+    align-content: center;
+    overflow-wrap: anywhere;
+    pointer-events: none;
+    background: transparent;
+    border-color: transparent;
+  }
 }
 
 /* The one select look (index.css, `select` and `.editor-select`) is a drawn

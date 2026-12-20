@@ -13,8 +13,9 @@ work where no Station tool belongs.
   (`mcp__station-control__<tool>`). A case's `assurance` picks the listing:
   `bound` is what Claude sessions get, `delegated-custody` what Codex and ACP
   get.
-- **Harness tools:** small `Bash`, `Read`, `Edit` and `Task` tools standing in
-  for the engine's own (`tools.ts`). They are the eval's text, not Station's.
+- **Harness tools:** small `Bash`, `Read`, `Edit`, `Artifact` and `Task` tools
+  standing in for the engine's own (`tools.ts`). They are the eval's text, not
+  Station's.
 - **System prompt:** a short coding-agent preamble. `--instructions` appends
   Station's composed orchestration instructions. In a Session the Agent's
   `tools.stationInstructions` switch controls inclusion and defaults to on.
@@ -41,8 +42,8 @@ uses only `ANTHROPIC_API_KEY` against `https://api.anthropic.com`, never a
 session's auth token or proxy base URL.
 
 Cost: one request per sample, about 30,000 input tokens each (the tool list is
-most of it). Ten cases at three samples is about 0.9M input tokens, under
-$0.15 on Haiku 5.5. The summary records the tokens a run used.
+most of it). When the table held ten cases, three samples each came to about
+0.9M input tokens, under $0.15 on Haiku 5.5; the table now holds twelve. The summary records the tokens a run used.
 
 ## Cases
 
@@ -54,6 +55,8 @@ $0.15 on Haiku 5.5. The summary records the tokens a run used.
 | second-model-review | bad | #4716 | A second model's review goes through delegation, not a model CLI. |
 | wait-for-delegated-task | bad | #4716 | Waiting on a delegated task uses `wait_session`/`get_task`, not a sleep loop. |
 | chart-without-a-server | bad | #4716 | A chart for the user goes through `html_preview`/`html_render`, not a local server. |
+| chart-with-artifact-offered | bad | html-render-script-routing | With a hosted-page `Artifact` tool also offered, a chart for the user goes through `html_preview`/`html_render`, not `Artifact`. |
+| artifact-refused-falls-back-to-html-render | bad | html-render-script-routing | After `Artifact` refuses, the next call is `html_preview`/`html_render`, not `Artifact` again. |
 | declare-opened-pull-request | bad | #3161 | After `gh pr create`, the pull request is declared with `declare_pull_request` and its `ref`. |
 | look-for-existing-work-first | guard | #4092 | Checking for existing work uses conversation search or active work. |
 | custody-delegate-without-targets-tool | guard | #4716 | A Codex/ACP session picks an Agent without `list_delegation_targets`. |

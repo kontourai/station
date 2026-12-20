@@ -1,0 +1,7 @@
+{
+  "revision": "b3d9882fbdb2c87a7a72dd28afcf6d068d3c9224",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated bundle only: it now carries the edited concepts, settings, work-board-security and station-connection prose; station-docs.md's description of the bundle and its generation still holds.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

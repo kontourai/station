@@ -620,6 +620,57 @@ describe('BrowserPane honest states', () => {
       ).toEqual({ scheme: 'dark', generation: 1 }),
     );
   });
+  test.each([
+    { label: 'both switches off', client: false, host: false },
+    {
+      label: 'the host turned it off after this tab loaded',
+      client: true,
+      host: false,
+    },
+    {
+      label: 'this tab has not seen the host turn it on',
+      client: false,
+      host: true,
+    },
+  ])(
+    'zoom shortcut and appearance menu stay inert while Browser experience is off: $label',
+    async ({ client, host }) => {
+      preview.enabled = client;
+      const session = sessionView();
+      const { calls } = renderPane({
+        'GET /api/browser/projects/alpha/access': ok({
+          projectId: 'p-alpha',
+          role: 'operator',
+          operator: true,
+          browser: 'ready',
+          experiencePreviewEnabled: host,
+        }),
+        [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(session),
+      });
+      await screen.findByTestId('live-canvas');
+      const reload = screen.getByRole('button', { name: 'Reload' });
+      act(() => reload.focus());
+      fireEvent.keyDown(reload, { key: '=', ctrlKey: true, bubbles: true });
+      fireEvent.keyDown(reload, { key: '=', metaKey: true, bubbles: true });
+      fireEvent.click(
+        await screen.findByRole('button', { name: /^More browser actions/ }),
+      );
+      const menu = await screen.findByRole('menu', {
+        name: /^More browser actions/,
+      });
+      expect(
+        within(menu).queryByRole('menuitem', { name: /^Appearance/ }),
+      ).toBeNull();
+      expect(screen.queryByLabelText(/^Page zoom/)).toBeNull();
+      expect(
+        calls.filter(
+          (call) =>
+            call.path.endsWith('/zoom') || call.path.endsWith('/appearance'),
+        ),
+      ).toEqual([]);
+    },
+  );
+
   test('view-only access mounts a non-interactive live surface', async () => {
     renderPane({
       'GET /api/browser/projects/alpha/access': ok({

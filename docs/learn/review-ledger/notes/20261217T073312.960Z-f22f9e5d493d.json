@@ -1,0 +1,13 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"#5831: checkBedrockCredentials accepts an optional AbortSignal and clears its 2s ceiling timer on settle or abort; each caller still runs its own chain and the answer semantics are unchanged. Citing pages remain accurate.","inputs":["src-server/providers/llm/bedrock.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#5831: checkBedrockCredentials accepts an optional AbortSignal and clears its 2s ceiling timer on settle or abort; each caller still runs its own chain and the answer semantics are unchanged. Citing pages remain accurate.","inputs":["src-server/providers/llm/bedrock.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#5831: checkBedrockCredentials accepts an optional AbortSignal and clears its 2s ceiling timer on settle or abort; each caller still runs its own chain and the answer semantics are unchanged. Citing pages remain accurate.","inputs":["src-server/providers/llm/bedrock.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#5831: checkBedrockCredentials accepts an optional AbortSignal and clears its 2s ceiling timer on settle or abort; each caller still runs its own chain and the answer semantics are unchanged. Citing pages remain accurate.","inputs":["src-server/providers/llm/bedrock.ts"]}
+  ]
+}

@@ -1,0 +1,55 @@
+{
+  "path": "docs/design/event-content-spill.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Accepted design, now merged (#4247), for storing large runtime event values out of line in `orchestration_event_content` and keeping a typed reference in the event, with owner decisions, two fix rounds and an implementation-status section. Current behavior is owned by EventStore, the spill planner, docs/architecture/modules/orchestration.md and docs/reference/session-api.md. Checked against the planner, migration, contracts, EventStore ingress and readers, the content and content-binding routes, and the server approval gate.",
+
+  "limits": "Source inspection only; no tests were run. The dated line references to an older revision in the Problem and Readers sections were not re-located, and the per-reader dispositions were checked for the rows named in the note, not for every row. Browser rendering of the approval card and live engine behavior are not established.",
+
+  "sources": [
+    "src-server/services/orchestration/event-content-spill.ts",
+
+    "src-server/services/orchestration/event-store.ts",
+
+    "src-server/domain/migrations/024-event-content.ts",
+
+    "packages/contracts/src/runtime-event-content.ts",
+
+    "src-server/services/orchestration/delta-splitting.ts",
+
+    "src-server/services/orchestration/delta-coalescer.ts",
+
+    "src-server/utils/json-text-bytes.ts",
+
+    "src-server/routes/orchestration/orchestration.ts",
+
+    "src-server/services/orchestration/orchestration-service.ts",
+
+    "src-server/services/orchestration/conversation-lineage.ts",
+
+    "src-server/services/approvals/approval-inbox.ts",
+
+    "src-server/tools/station-control-delegation.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/security/pairing-route-scopes.ts",
+
+    "src-server/telemetry/metrics.ts",
+
+    "packages/sdk/src/client/runtime-event-content.ts",
+
+    "src-server/services/orchestration/__tests__/event-store-content-spill.test.ts",
+
+    "src-server/services/orchestration/__tests__/oversized-event-content.integration.test.ts",
+
+    "docs/reference/session-api.md",
+
+    "docs/architecture/modules/orchestration.md"
+  ],
+
+  "checks": []
+}

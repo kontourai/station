@@ -1,0 +1,13 @@
+{
+  "revision": "7a680fd5ca014185bd2bae36ad30e7510782a96e",
+
+  "notes": [
+    {"path":"README.md","note":"#2901 follow-up: plugins.md changed one sentence about the reserved portable layout slug. Pages citing it (README, extensibility audit, integrating guide, getting started) make no claim about that sentence and stay accurate. No prose change.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"#2901 follow-up: plugins.md changed one sentence about the reserved portable layout slug. Pages citing it (README, extensibility audit, integrating guide, getting started) make no claim about that sentence and stay accurate. No prose change.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"#2901 follow-up: plugins.md changed one sentence about the reserved portable layout slug. Pages citing it (README, extensibility audit, integrating guide, getting started) make no claim about that sentence and stay accurate. No prose change.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"#2901 follow-up: plugins.md changed one sentence about the reserved portable layout slug. Pages citing it (README, extensibility audit, integrating guide, getting started) make no claim about that sentence and stay accurate. No prose change.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

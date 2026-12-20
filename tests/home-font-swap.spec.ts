@@ -151,3 +151,126 @@ for (const width of [360, 390, 1440]) {
     });
   }
 }
+
+// The kit's faces (Hanken Grotesk for every shell Button and kit control, IBM
+// Plex Mono for kit code) swap in on the same boot. Their fallbacks are
+// metric-matched to Arial and Menlo, so the swap moves no control.
+// The project page draws a dozen controls in them, so it is the probe; Home
+// has only Start.
+for (const [path, width, ready] of [
+  ['/projects/station', 1440, { role: 'button', name: 'New Task' }],
+] as const) {
+  test(`keeps kit-font controls in place through the font swap on ${path} at ${width}px`, async ({
+    page,
+  }) => {
+    const hasArial = await page.evaluate(async () => {
+      const face = new FontFace('Kit font prerequisite', 'local("Arial")');
+      try {
+        await face.load();
+        return face.status === 'loaded';
+      } catch {
+        return false;
+      }
+    });
+    test.skip(!hasArial, 'Requires the local Arial the kit fallback uses.');
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockTaskFirstHome(page, { historyCount: 8 });
+    await installMockOrchestrationSse(page);
+    let releaseFonts = () => {};
+    const fontGate = new Promise<void>((resolve) => {
+      releaseFonts = resolve;
+    });
+    let fontRequests = 0;
+    await page.route(
+      /\/(hanken-grotesk|ibm-plex-mono)-[^/]*\.woff2$/,
+      async (route) => {
+        fontRequests += 1;
+        await fontGate;
+        await route.continue();
+      },
+    );
+    try {
+      await page.goto(path, { waitUntil: 'domcontentloaded' });
+      await expect(
+        page.getByRole(ready.role, { name: ready.name, exact: true }),
+      ).toBeVisible({ timeout: 15_000 });
+      await expect.poll(() => fontRequests).toBeGreaterThan(0);
+      // Every visible run of text drawn in a kit face, by its words.
+      const kitText = () =>
+        page.evaluate(() => {
+          const boxes: Array<[string, number, number, number, number]> = [];
+          for (const node of document.querySelectorAll<HTMLElement>('body *')) {
+            const family = getComputedStyle(node).fontFamily;
+            if (!/^"(Hanken Grotesk|IBM Plex Mono)"/.test(family)) continue;
+            const own = [...node.childNodes]
+              .filter((child) => child.nodeType === Node.TEXT_NODE)
+              .map((child) => child.textContent ?? '')
+              .join('')
+              .trim();
+            const box = node.getBoundingClientRect();
+            if (!own || box.width === 0 || box.height === 0) continue;
+            boxes.push([own, box.x, box.y, box.width, box.height]);
+          }
+          return boxes;
+        });
+      // Settle on the fallback first: the layout the swap must keep.
+      await page.evaluate(async () => {
+        for (const font of [
+          '500 14px "Hanken Grotesk Fallback"',
+          '600 14px "Hanken Grotesk Fallback"',
+          '400 13px "IBM Plex Mono Fallback"',
+        ])
+          await document.fonts.load(font);
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+      });
+      expect(
+        await page.evaluate(() =>
+          document.fonts.check('500 14px "Hanken Grotesk"'),
+        ),
+      ).toBe(false);
+      const before = await kitText();
+      expect(before.length).toBeGreaterThan(0);
+      releaseFonts();
+      await page.evaluate(async () => {
+        await document.fonts.load('500 14px "Hanken Grotesk"');
+        await document.fonts.load('400 13px "IBM Plex Mono"');
+        await document.fonts.ready;
+        await new Promise<void>((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+        );
+      });
+      expect(
+        await page.evaluate(() =>
+          document.fonts.check('500 14px "Hanken Grotesk"'),
+        ),
+      ).toBe(true);
+      const after = new Map(
+        (await kitText()).map(([text, ...box]) => [text, box]),
+      );
+      // Single glyphs keep some error (Arial is not Hanken letter by
+      // letter), so the fit is held over the run of text, in pixels: an
+      // unmatched system-ui fallback moves it over 3%, and its taller line
+      // boxes change heights.
+      let widthBefore = 0;
+      let widthMoved = 0;
+      const resized: string[] = [];
+      for (const [text, , , previousWidth, previousHeight] of before) {
+        const current = after.get(text);
+        expect(current, `${text} left the page`).toBeDefined();
+        if (!current) continue;
+        const [, , currentWidth, currentHeight] = current;
+        widthBefore += previousWidth;
+        widthMoved += Math.abs(currentWidth - previousWidth);
+        if (Math.abs(currentHeight - previousHeight) > 1)
+          resized.push(`${text}: ${previousHeight} -> ${currentHeight}`);
+      }
+      expect.soft(resized).toEqual([]);
+      expect(widthMoved / widthBefore).toBeLessThan(0.025);
+    } finally {
+      releaseFonts();
+    }
+  });
+}

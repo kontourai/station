@@ -2,15 +2,28 @@ import type {
   AttentionRequestInspection,
   AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
+import { eventRequestInstance } from '@kontourai/station-contracts/attention-request-instance';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import { useApiQuery, useQueryClient } from '@kontourai/station-sdk';
 import { loadApprovalContent } from '@kontourai/station-sdk/runtime-event-content';
+import {
+  APPROVAL_SESSION_GRANTS_MENU_LABEL,
+  approvalDecisionLayout,
+} from '@kontourai/station-shared/input-request';
 import { useMutation, useMutationState } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useCaptureInboxDecision } from '../../hooks/useRecordInboxDecision';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
-import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
+import {
+  type ExactApprovalChoice,
+  isAcceptedRequestReceipt,
+  useApprovalAnswering,
+} from '../conversation/useApprovalAnswering';
 import { Dialog } from '../Dialog';
+import { LazyBoundary } from '../LazyBoundary';
 import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import {
   ErrorState,
@@ -23,6 +36,38 @@ import './RequestInspectionDialog.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 
 import { GuardianApprovalReason } from './GuardianApprovalReason';
+
+/** What an exact-request answer did: allowed once, allowed for the session, or denied. */
+export type ExactRequestDecision = ExactApprovalChoice['decision'];
+
+/** The receipt sentence for a confirmed exact-request answer. */
+export function exactDecisionReceipt(decision: ExactRequestDecision): string {
+  return decision === 'accept'
+    ? 'Allowed once.'
+    : decision === 'acceptForSession'
+      ? 'Allowed for this session.'
+      : 'Denied.';
+}
+
+/** A published choice this surface can send (every one but `cancel`). */
+export type ExactDecisionChoice = Exclude<
+  AllowedApprovalDecision,
+  { decision: 'cancel' }
+>;
+
+const loadAutomationRequestMarker = () => import('../AutomationRequestMarker');
+
+export function AutomationRequestMarker(
+  props: Parameters<typeof import('../AutomationRequestMarker').default>[0],
+) {
+  return (
+    <LazyBoundary
+      load={loadAutomationRequestMarker}
+      componentProps={props}
+      pending={null}
+    />
+  );
+}
 
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
@@ -39,7 +84,11 @@ export function useExactRequestDecision(
   reference: AttentionRequestReference,
   authority: CapturedAuthority,
   answer: ReturnType<typeof useApprovalAnswering>,
+  requireConfirmedReceipt = false,
+  onConfirmed?: (decision: ExactRequestDecision) => void,
+  instanceKey = eventRequestInstance(reference.requestEventId),
 ) {
+  const captureDecision = useCaptureInboxDecision();
   const current = authority.isCurrent();
   const inspectionKey = answer.inspectionKey(reference, authority);
   const inspection = useApiQuery(
@@ -204,20 +253,34 @@ export function useExactRequestDecision(
   const attempted = attempts.some((status) => status !== 'idle');
   const response = useMutation({
     mutationKey,
-    meta: { isAuthorityCurrent: authority.isCurrent },
-    mutationFn: async (decision: 'accept' | 'decline') => {
+    meta: {
+      isAuthorityCurrent: authority.isCurrent,
+      inboxAuthorityKey: authority.authorityKey,
+      inboxApiBase: authority.apiBase,
+      inboxRequestInstanceKey: instanceKey,
+    },
+    mutationFn: async (choice: ExactApprovalChoice) => {
       if (!authority.isCurrent())
         throw new Error(
           'Station authorization changed. Close and inspect the request again.',
         );
-      if (decision === 'accept' && !currentContentMatches())
+      // Every allow (once or for the session) is bound to the full content.
+      const allows = choice.decision !== 'decline';
+      if (allows && !currentContentMatches())
         throw new Error('Load the full request before allowing it.');
-      return answer.exact(
+      const publishDecision = captureDecision(instanceKey, authority);
+      const result = await answer.exact(
         reference,
-        decision,
+        choice,
         authority,
-        decision === 'accept' ? loadedContent?.viewedContentDigest : undefined,
+        allows ? loadedContent?.viewedContentDigest : undefined,
       );
+      if (
+        requireConfirmedReceipt &&
+        !isAcceptedRequestReceipt(result.receipt, reference.threadId)
+      )
+        throw new Error('Check the chat for the request outcome.');
+      return { ...result, publishDecision };
     },
     onError: () => {
       for (const mutation of queryClient
@@ -231,11 +294,38 @@ export function useExactRequestDecision(
         });
       }
     },
-    onSuccess: () => {
+    onSuccess: (result, choice) => {
+      if (requireConfirmedReceipt && authority.isCurrent()) {
+        onConfirmed?.(choice.decision);
+        void queryClient.invalidateQueries({
+          queryKey: [
+            'notifications',
+            authority.apiBase,
+            authority.authorityKey,
+          ],
+        });
+      }
+      if (isAcceptedRequestReceipt(result.receipt, reference.threadId))
+        result.publishDecision(exactDecisionReceipt(choice.decision));
       void queryClient.invalidateQueries({ queryKey: ['attention'] });
     },
   });
-  const decide = (decision: 'accept' | 'decline') => {
+  /**
+   * Send one of the choices this read published. The choice is matched again
+   * against the latest inspection (id, decision and grant scope), and what is
+   * sent is that published choice, never a caller's guess.
+   */
+  const decide = (choice: ExactDecisionChoice) => {
+    const published =
+      query.data?.state === 'open'
+        ? query.data.allowedDecisions?.find(
+            (option): option is ExactDecisionChoice =>
+              option.decision !== 'cancel' &&
+              option.id === choice.id &&
+              option.decision === choice.decision &&
+              option.sessionGrantScope === choice.sessionGrantScope,
+          )
+        : undefined;
     if (
       inFlight.current ||
       attempted ||
@@ -261,14 +351,18 @@ export function useExactRequestDecision(
       query.data?.state !== 'open' ||
       !query.data.canRespond ||
       query.data.requiresAnswers ||
-      (decision === 'accept' && !currentContentMatches()) ||
-      !query.data.allowedDecisions?.some(
-        (choice) => choice.decision === decision,
-      )
+      !published ||
+      (published.decision !== 'decline' && !currentContentMatches()) ||
+      !answer.choiceAllowed(published)
     )
       return;
     inFlight.current = true;
-    response.mutate(decision);
+    response.mutate({
+      decision: published.decision,
+      ...(published.sessionGrantScope
+        ? { sessionGrantScope: published.sessionGrantScope }
+        : {}),
+    });
   };
   const result = query.data;
   const receipt = response.data?.receipt;
@@ -334,6 +428,92 @@ export function useExactRequestDecision(
   };
 }
 
+/**
+ * The exact request's decisions, placed as every approval surface places them
+ * (`approvalDecisionLayout`, the chat card's `DecisionActionRow` and the
+ * toast): Deny, Allow once, and one "Allow for this session" menu holding
+ * each session grant the request published. Every allow, once or for the
+ * session, waits for the full request content; Deny never does.
+ */
+function ExactDecisionActions({
+  decision,
+  answer,
+  size,
+  className,
+}: {
+  decision: ReturnType<typeof useExactRequestDecision>;
+  answer: ReturnType<typeof useApprovalAnswering>;
+  size?: 'sm';
+  className?: string;
+}) {
+  const { result, response } = decision;
+  if (result?.state !== 'open') return null;
+  const choices = (result.allowedDecisions ?? []).filter(
+    (choice): choice is ExactDecisionChoice => choice.decision !== 'cancel',
+  );
+  const layout = approvalDecisionLayout({ kind: 'decision', options: choices });
+  const choiceFor = (option: { id: string }) =>
+    choices.find((choice) => choice.id === option.id);
+  const once = layout.once && choiceFor(layout.once);
+  const deny = layout.deny && choiceFor(layout.deny);
+  const sent = response.variables;
+  const pending = response.isPending;
+  const allowDisabled = !decision.canDecide || !decision.canApprove;
+  return (
+    <ActionRow
+      className={
+        className
+          ? `exact-request-decisions ${className}`
+          : 'exact-request-decisions'
+      }
+      overflowLabel={APPROVAL_SESSION_GRANTS_MENU_LABEL}
+      secondary={
+        deny ? (
+          <Button
+            variant="danger"
+            size={size}
+            disabled={!decision.canDecide}
+            pending={pending && sent?.decision === 'decline'}
+            pendingLabel="Denying…"
+            onClick={() => decision.decide(deny)}
+          >
+            {deny.label}
+          </Button>
+        ) : undefined
+      }
+      primary={
+        once ? (
+          <Button
+            variant="primary"
+            size={size}
+            disabled={allowDisabled}
+            // A session grant is an allow too; its menu item cannot show
+            // progress, so the primary allow carries it (as on the chat card).
+            pending={pending && sent?.decision !== 'decline'}
+            pendingLabel="Allowing…"
+            onClick={() => decision.decide(once)}
+          >
+            {once.label}
+          </Button>
+        ) : undefined
+      }
+      overflow={layout.sessionGrants.flatMap((option) => {
+        const choice = choiceFor(option);
+        return choice
+          ? [
+              {
+                key: choice.id,
+                label: choice.label,
+                disabled: allowDisabled || !answer.choiceAllowed(choice),
+                onSelect: () => decision.decide(choice),
+              },
+            ]
+          : [];
+      })}
+    />
+  );
+}
+
 export function RequestInspectionDialog({
   reference,
   authority,
@@ -347,6 +527,7 @@ export function RequestInspectionDialog({
 }) {
   useDecisionSurface('request-inspection-dialog');
   const answer = useApprovalAnswering(authority.apiBase);
+  const decision = useExactRequestDecision(reference, authority, answer);
   const {
     attempted,
     canApprove,
@@ -355,13 +536,12 @@ export function RequestInspectionDialog({
     capacityReached,
     checking,
     current,
-    decide,
     query,
     receiptId,
     recheck,
     response,
     result,
-  } = useExactRequestDecision(reference, authority, answer);
+  } = decision;
   // Retry is offered when the failure says retrying can help; a refusal that
   // needs a sign-in offers none (describeStationFailure decides).
   const failure = useRetainedReadFailure(query);
@@ -385,6 +565,10 @@ export function RequestInspectionDialog({
       }
     >
       <div className="request-inspection-body">
+        <AutomationRequestMarker
+          threadId={reference.threadId}
+          authority={authority}
+        />
         {!current ? (
           <p role="alert">
             Station authorization changed. Close and inspect the request again.
@@ -445,7 +629,7 @@ export function RequestInspectionDialog({
               </dl>
             </details>
             {result.requiresAnswers ? (
-              <p>Answer the agent’s questions in the chat.</p>
+              <p>Respond to this request in the chat.</p>
             ) : !result.canRespond ? (
               <p role="status">This chat can’t answer the request right now.</p>
             ) : capacityReached ? (
@@ -459,27 +643,7 @@ export function RequestInspectionDialog({
               </p>
             ) : (
               <ResponsiveSurfaceActions className="request-inspection-actions">
-                {(result.allowedDecisions ?? [])
-                  .slice()
-                  .reverse()
-                  .map((choice) => {
-                    const kind = choice.decision;
-                    if (kind !== 'accept' && kind !== 'decline') return null;
-                    return (
-                      <Button
-                        key={kind}
-                        variant={kind === 'accept' ? 'primary' : 'secondary'}
-                        disabled={
-                          response.isPending ||
-                          response.isError ||
-                          (kind === 'accept' && !canApprove)
-                        }
-                        onClick={() => decide(kind)}
-                      >
-                        {choice.label}
-                      </Button>
-                    );
-                  })}
+                <ExactDecisionActions decision={decision} answer={answer} />
               </ResponsiveSurfaceActions>
             )}
           </>

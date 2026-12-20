@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import { expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { RepositoryAcquisitionService } from '../../../services/projects/repository-acquisition-service.js';
 import { RepositoryProviderCatalog } from '../../../services/projects/repository-provider-catalog.js';
 import { createRepositoryAcquisitionRoutes } from '../repository-acquisition-routes.js';
 
@@ -19,7 +20,7 @@ test('host repository discovery refuses non-operator admission before any provid
   const app = new Hono().route(
     '/',
     createRepositoryAcquisitionRoutes(
-      temp('catalog-route-'),
+      new RepositoryAcquisitionService(temp('catalog-route-')),
       () => false,
       new RepositoryProviderCatalog(transport),
     ),
@@ -37,7 +38,7 @@ test('private repository bytes are withheld if authority ends before response co
   const app = new Hono().route(
     '/',
     createRepositoryAcquisitionRoutes(
-      temp('catalog-release-'),
+      new RepositoryAcquisitionService(temp('catalog-release-')),
       () => allowed,
       new RepositoryProviderCatalog(transport),
     ),
@@ -54,7 +55,7 @@ test('unsupported providers and pages refuse while command failures give a fixed
   const app = new Hono().route(
     '/',
     createRepositoryAcquisitionRoutes(
-      temp('catalog-errors-'),
+      new RepositoryAcquisitionService(temp('catalog-errors-')),
       () => true,
       new RepositoryProviderCatalog(transport),
     ),
@@ -81,7 +82,7 @@ test.each([
       Object.assign(new Error('private command error'), failure),
     );
   const app = createRepositoryAcquisitionRoutes(
-    temp('catalog-recovery-'),
+    new RepositoryAcquisitionService(temp('catalog-recovery-')),
     () => true,
     new RepositoryProviderCatalog(transport),
   );

@@ -43,6 +43,7 @@ import { parsePatchFiles } from '@pierre/diffs';
 import { CodeView, type CodeViewDiffItem } from '@pierre/diffs/react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeAll, describe, expect, test } from 'vitest';
+import { installCodeViewViewport } from './helpers/code-view-viewport';
 
 // This test drives a REAL `CodeView` — real Shiki tokenization, real custom
 // elements — so its cost is render work, not assertions, and it is therefore
@@ -59,15 +60,7 @@ import { beforeAll, describe, expect, test } from 'vitest';
 const RENDER_TIMEOUT_MS = 15_000;
 const TEST_TIMEOUT_MS = 30_000;
 
-beforeAll(() => {
-  if (typeof globalThis.ResizeObserver === 'undefined') {
-    globalThis.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    } as unknown as typeof ResizeObserver;
-  }
-});
+beforeAll(installCodeViewViewport);
 
 const PATCH = `diff --git a/foo.ts b/foo.ts
 --- a/foo.ts

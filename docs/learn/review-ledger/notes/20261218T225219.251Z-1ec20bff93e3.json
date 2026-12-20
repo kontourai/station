@@ -1,0 +1,15 @@
+{
+  "revision": "4a0026c75d119cf44e2ce6583a7f89f02abaff90",
+
+  "notes": [
+    {"path":"docs/design/instance-registry.md","note":"The registry bridge read adds identityVerified: true only when the process answered the signal probe, a birth was recorded and the observed birth equals it. pidAlive and reconciliation are unchanged, so every claim about the writer fence still holds.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"The registry bridge read adds identityVerified: true only when the process answered the signal probe, a birth was recorded and the observed birth equals it. pidAlive and reconciliation are unchanged, so every claim about the writer fence still holds.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The registry bridge read adds identityVerified: true only when the process answered the signal probe, a birth was recorded and the observed birth equals it. pidAlive and reconciliation are unchanged, so every claim about the writer fence still holds.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The registry bridge read adds identityVerified: true only when the process answered the signal probe, a birth was recorded and the observed birth equals it. pidAlive and reconciliation are unchanged, so every claim about the writer fence still holds.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The registry bridge read adds identityVerified: true only when the process answered the signal probe, a birth was recorded and the observed birth equals it. pidAlive and reconciliation are unchanged, so every claim about the writer fence still holds.","inputs":["src-server/tools/instance-registry-bridge.ts"]}
+  ]
+}

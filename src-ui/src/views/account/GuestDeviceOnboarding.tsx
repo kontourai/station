@@ -12,7 +12,6 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { IconButton } from '../../components/IconButton';
 import {
-  ArrowLeftGlyph,
   FolderGlyph,
   MonitorGlyph,
   RefreshGlyph,
@@ -30,6 +29,7 @@ import {
   rememberSharedWork,
   type SharedWorkDestination,
 } from './account-entry-continuation';
+import { GuestNavigationActions } from './GuestNavigationActions';
 import {
   classifyGuestReadFailure,
   GuestAccountRequired,
@@ -37,7 +37,6 @@ import {
   GuestApprovalRequired,
   requireGuestAccount,
 } from './guest-account-authority';
-
 import '../page-layout.css';
 
 const loadSharedTasks = () =>
@@ -315,44 +314,33 @@ export function GuestDeviceOnboarding({
       aria-labelledby={selected ? undefined : 'shared-projects-title'}
     >
       {!focusedTask && selected && (
-        <div className="account-entry__guest-heading">
-          <Button
-            variant="ghost"
-            tone="link"
-            aria-label="All shared Projects"
-            onClick={backToProjects}
-          >
-            <ArrowLeftGlyph /> Projects
-          </Button>
-          <IconButton
-            aria-label="Refresh Project"
-            onClick={() => {
-              void projects.refetch();
-              void detail.refetch();
-              for (const queryKey of [
-                [
-                  'guest-shared-tasks',
-                  apiBase,
-                  principalId,
-                  selected.id,
-                  selected.slug,
-                ],
-                [
-                  'guest-project-access',
-                  apiBase,
-                  principalId,
-                  selected.id,
-                  selected.slug,
-                ],
-                ['guest-authority', apiBase, principalId, selected.slug],
-                ['tool-library', apiBase],
-              ])
-                void client.invalidateQueries({ queryKey });
-            }}
-          >
-            <RefreshGlyph />
-          </IconButton>
-        </div>
+        <GuestNavigationActions
+          backTo="Projects"
+          onBack={backToProjects}
+          onRefresh={() => {
+            void projects.refetch();
+            void detail.refetch();
+            for (const queryKey of [
+              [
+                'guest-shared-tasks',
+                apiBase,
+                principalId,
+                selected.id,
+                selected.slug,
+              ],
+              [
+                'guest-project-access',
+                apiBase,
+                principalId,
+                selected.id,
+                selected.slug,
+              ],
+              ['guest-authority', apiBase, principalId, selected.slug],
+              ['tool-library', apiBase],
+            ])
+              void client.invalidateQueries({ queryKey });
+          }}
+        />
       )}
       {!selected && (
         <>
@@ -437,6 +425,8 @@ export function GuestDeviceOnboarding({
               apiBase,
               principalId,
               initialShareId: work?.shareId,
+              discussion: work?.discussion,
+              accepted: work?.accepted,
               onSelectShare: (shareId?: string) =>
                 openWork({ projectId: selected.id, shareId }),
               project: {

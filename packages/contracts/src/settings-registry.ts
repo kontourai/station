@@ -570,6 +570,20 @@ export const APP_SETTINGS_REGISTRY = [
       'A second model screens tool calls that would otherwise pause and ask for your approval, and clears the safe ones so they run without interrupting you. Off by default: each screening is an extra model call and needs a model configured.',
   }),
   defineSetting({
+    key: 'chatServerLogApproval',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Log requests in chat',
+    help: 'Agents can ask in their chat to read the server logs, and you approve each request.',
+    // Read at each request and again when the owner answers
+    // (runtime-routes.ts `requestChatLogRead`). Turning it off ends every
+    // session approval and cancels open cards. The unattended
+    // `diagnostics-session` grant is a separate path it does not gate.
+    description:
+      'Let agents ask in chat to read the server logs. Off by default. Log access you grant a chat yourself is separate and unaffected.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'mcpUiHost',
     scope: 'station',
     descriptor: { kind: 'boolean' },
@@ -659,6 +673,20 @@ export const APP_SETTINGS_REGISTRY = [
     description:
       'Turn on the Artifact tool for new Claude Code sessions. It publishes pages to claude.ai and needs a claude.ai subscription login; API-key, Bedrock and Vertex logins do not get it.',
     defaultValue: false,
+  }),
+  defineSetting({
+    key: 'chatHostImages',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Chat images from the host',
+    help: 'Replies show images an agent saves on this Station, on every device.',
+    // Graduated from the `chat-host-images` preview. Read at each engine
+    // start (session TMPDIR) and each settled turn (capture) through
+    // `ChatHostImagesSetting` (chat-host-images-setting.ts), which reads an
+    // absent key as the home's saved preview choice, else on.
+    description:
+      'When a reply finishes, Station copies the images it names (PNG, JPEG, GIF or WebP, up to 5 of 512 KiB each, from the chat’s folder or its own temporary folder) into the chat. Turning it off stops new copies and the per-chat temporary folders; copies already made stay.',
+    defaultValue: true,
   }),
   defineSetting({
     key: 'distributionProfile',
@@ -862,7 +890,7 @@ export const APP_SETTINGS_REGISTRY = [
     // Seatbelt profile; a mechanism that cannot restrict the network
     // (bubblewrap, Codex's sandbox) refuses such a start by name.
     description:
-      'Open by default. Restricted applies only to sessions Station confines (full-access sessions started by someone other than you, on macOS): they reach the engine’s own model endpoint and the listed hosts, through Station’s broker. Such a session that cannot be confined with a restricted network (on Linux, with Codex, or one that would otherwise fall back to Auto) is refused rather than run open. Sessions at Auto or Ask, and your own sessions, are not confined, and their network is not restricted at all.',
+      'Open by default. Restricted applies only to sessions Station confines (full-access sessions started by someone other than you, on macOS): they reach the engine’s own model endpoint and the listed hosts, through Station’s broker. Station refuses the start if the sandbox or network restriction is unavailable. Linux and Codex cannot enforce this network restriction. Sessions at Auto or Ask, and your own sessions, are not confined, and their network is not restricted at all.',
     defaultValue: { mode: 'full' },
   }),
   defineSetting({

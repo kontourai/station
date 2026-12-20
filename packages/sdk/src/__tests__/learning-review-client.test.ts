@@ -98,7 +98,7 @@ test('an owner refusal preserves structured error evidence for current-authority
   });
 });
 
-test('opening a published citation rejects a substituted Project, authority or revision', async () => {
+test('a published citation must match the current Project, authority and active lesson index', async () => {
   const ref = {
     kind: 'learning',
     id: 'id',
@@ -123,17 +123,26 @@ test('opening a published citation rejects a substituted Project, authority or r
   const options = { projectId: 'project', requestScope: authority };
   const read = () =>
     fetchPublishedLessons(authority.apiBase, 'work', ref, options);
-  for (const [projectId, actual] of [
-    ['another', ref],
-    ['project', { ...ref, authority: 'station:b' }],
-    ['project', { ...ref, revision: 'b'.repeat(64) }],
+  const summary = { title: selected.title, ref };
+  for (const [projectId, actual, lessons] of [
+    ['another', ref, [summary]],
+    ['project', { ...ref, authority: 'station:b' }, [summary]],
+    ['project', { ...ref, revision: 'b'.repeat(64) }, [summary]],
+    ['project', ref, []],
+    ['project', ref, [{ ...summary, title: 'Changed decision' }]],
+    [
+      'project',
+      ref,
+      [{ ...summary, ref: { ...ref, revision: 'b'.repeat(64) } }],
+    ],
+    ['project', ref, [summary, summary]],
   ] as const) {
     vi.stubGlobal('fetch', async () =>
       Response.json({
         success: true,
         data: {
           projectId,
-          lessons: [],
+          lessons,
           selected: { ...selected, ref: actual },
         },
       }),

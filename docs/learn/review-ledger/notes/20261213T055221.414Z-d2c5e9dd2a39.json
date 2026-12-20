@@ -1,0 +1,19 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The inventory hold was added and reverted in this round; tasks.ts is byte-identical to before for the citing pages' claims.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The inventory hold was added and reverted in this round; tasks.ts is byte-identical to before for the citing pages' claims.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The inventory hold was added and reverted in this round; tasks.ts is byte-identical to before for the citing pages' claims.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The inventory hold was added and reverted in this round; tasks.ts is byte-identical to before for the citing pages' claims.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"The inventory hold was added and reverted in this round; tasks.ts is byte-identical to before for the citing pages' claims.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The inventory hold was added and reverted in this round; tasks.ts is byte-identical to before for the citing pages' claims.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"The inventory hold was added and reverted in this round; tasks.ts is byte-identical to before for the citing pages' claims.","inputs":["src-server/routes/orchestration/tasks.ts"]}
+  ]
+}

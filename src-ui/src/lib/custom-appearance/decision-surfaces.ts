@@ -17,7 +17,7 @@ import { useLayoutEffect } from 'react';
 /** Every owner, by id. A test pins this list and renders each owner it can. */
 export const DECISION_SURFACES = [
   // Tool, permission and input approvals
-  'tool-approval-decision', // InputRequestDecision: DecisionButtons, DecisionActionRow
+  'tool-approval-decision', // MessageContent: DecisionButtons, DecisionActionRow
   'input-request-card', // InputRequestCard
   'input-request-url-card', // InputRequestUrlCard
   'exact-request-decision', // ExactRequestInline: ExactRequestDecisionRow
@@ -25,7 +25,7 @@ export const DECISION_SURFACES = [
   'attention-approval-actions', // AttentionCard: ApprovalActions
   'permission-request-modal', // PermissionRequestModal
   'mcp-tool-call-approval', // MCPToolUIFrame: pending call confirm
-  'approval-toast', // NotificationContainer: any notification with actions
+  'approval-toast', // NotificationContainer: approvals, pairing requests, any notification with a command
   // Task and agent requests
   'peer-request-decision', // AttentionCard: PeerRequestDecisionActions
   'needs-input-reply', // NeedsInputReply

@@ -1,5 +1,5 @@
 import { MCPLocalConnectionCustody } from '@kontourai/station-shared/mcp';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
 import { McpClient } from '@strands-agents/sdk';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createCustodiedStrandsClient } from '../strands-mcp-custody.js';

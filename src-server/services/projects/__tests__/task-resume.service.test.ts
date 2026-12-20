@@ -320,6 +320,45 @@ describe('resume (#4554 slice 2)', () => {
     expect(storeBytes(homeDir)).toBe(bytes);
   });
 
+  test('a resume no longer offered is refused under the lock, before authority, the write or a replay', async () => {
+    const { graph, homeDir } = world();
+    const done = await endedTask(graph);
+    let authorityRead = false;
+    const authorize = () => {
+      authorityRead = true;
+      return true;
+    };
+    const bytes = storeBytes(homeDir);
+    expect(
+      await refusal(
+        graph.resumeTask(input(done, { available: () => false, authorize })),
+      ),
+    ).toBe('task_resume_unavailable');
+    // A choice that cannot be read is a refusal, never a pass.
+    expect(
+      await refusal(
+        graph.resumeTask(
+          input(done, {
+            available: () => {
+              throw new Error('preview choice unreadable');
+            },
+            authorize,
+          }),
+        ),
+      ),
+    ).toBe('task_resume_unavailable');
+    expect(authorityRead).toBe(false);
+    expect(storeBytes(homeDir)).toBe(bytes);
+
+    const resumed = await graph.resumeTask(
+      input(done, { available: () => true }),
+    );
+    expect(resumed.replayed).toBe(false);
+    expect(
+      await refusal(graph.resumeTask(input(done, { available: () => false }))),
+    ).toBe('task_resume_unavailable');
+  });
+
   test('each refusal writes nothing', async () => {
     const { graph, homeDir } = world();
     const done = await endedTask(graph);

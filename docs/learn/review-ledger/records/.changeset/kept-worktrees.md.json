@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/kept-worktrees.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for listing kept chat worktrees in Project settings with a discard action, and the SDK read getProjectWorktrees.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility.",
+
+  "sources": [],
+
+  "checks": []
+}

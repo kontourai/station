@@ -1,0 +1,17 @@
+{
+  "revision": "2de400847c47c7e499b55d4c72c8443a53b2f5ae",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked Gallery error-surface detection and the existing retry requirements against the browser regression and targeted fault capture. Sidebar boundary failures now qualify under the existing rule when a current-document chunk request also failed. Lane selection, fixture requirements and evidence limits stay accurate.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked Gallery error-surface detection and the existing retry requirements against the browser regression and targeted fault capture. Sidebar boundary failures now qualify under the existing rule when a current-document chunk request also failed. Lane selection, fixture requirements and evidence limits stay accurate.","inputs":["docs/guides/code-quality.md","docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked Gallery error-surface detection and the existing retry requirements against the browser regression and targeted fault capture. Sidebar boundary failures now qualify under the existing rule when a current-document chunk request also failed. Lane selection, fixture requirements and evidence limits stay accurate.","inputs":["scripts/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked Gallery error-surface detection and the existing retry requirements against the browser regression and targeted fault capture. Sidebar boundary failures now qualify under the existing rule when a current-document chunk request also failed. Lane selection, fixture requirements and evidence limits stay accurate.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked Gallery error-surface detection and the existing retry requirements against the browser regression and targeted fault capture. Sidebar boundary failures now qualify under the existing rule when a current-document chunk request also failed. Lane selection, fixture requirements and evidence limits stay accurate.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked Gallery error-surface detection and the existing retry requirements against the browser regression and targeted fault capture. Sidebar boundary failures now qualify under the existing rule when a current-document chunk request also failed. Lane selection, fixture requirements and evidence limits stay accurate.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

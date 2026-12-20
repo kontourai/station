@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/lite-engine-tokens-round3.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Third review-fix evidence for daily engine token throughput: the inherited-counter boundary for adopted or forked cumulative sessions, failing regressions before repair, the green run and a Codex fixture coverage control. It supersedes parts of round 2. Added on 2026-11-05 by commit 3876f626e5 (PR #4591).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note ends with its own NOT_VERIFIED list covering real adoption handoffs, live providers, Worker execution and rollout.",
+
+  "sources": [],
+
+  "checks": []
+}

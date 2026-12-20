@@ -1,0 +1,19 @@
+{
+  "revision": "58ab28cadad4795e92b86890d11c661e12384fff",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Rechecked after deferring jsdom to 31.0.1 (as on main) and merging main's flow-agents 11.5.0. Compared with main the lockfile adds or removes no package names. jsdom importers are identical to main. audit:policy passed and lockfile-sync:gate agreed at this head. The page names neither jsdom nor flow-agents versions.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Lockfile changes remain version bumps only: no package is added or removed relative to main, and jsdom is back at main's 31.0.1. No data-handling row names an updated package, and the declared data types and flags are unchanged.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Lockfile changes remain version bumps only: no package is added or removed relative to main, and jsdom is back at main's 31.0.1. No data-safety row names an updated package, and the declared data types and flags are unchanged.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Re-recorded after relocking. The claude-agent-sdk 0.3.346 lockfile entry is byte-identical to the one reviewed in 1fb874b675, and the page text is unchanged.","inputs":["docs/conformance/tool-policy-delivery.md","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.345"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Re-recorded after relocking. The koffi 3.5.0 lockfile entry is byte-identical to the one reviewed in 1fb874b675. Windows installation remains untested here.","inputs":["docs/guides/desktop-build.md","pnpm-lock.yaml#/packages/koffi@3.3.8"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Re-recorded after relocking. The ext-apps 2.1.0 lockfile entry is byte-identical to the one reviewed in 1fb874b675, and the README text is unchanged.","inputs":["examples/mcp-ui-demo/README.md","pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.0.4"]},
+
+    {"path":"docs/guides/development.md","note":"packages/basis-pane/package.json now differs from main only in @modelcontextprotocol/ext-apps ^2.1.0; its jsdom range is back at main's ^31.0.1. The workspace package table still describes basis-pane as a private package consumed from TypeScript source, which is unchanged.","inputs":["docs/guides/development.md","packages/basis-pane/package.json"]}
+  ]
+}

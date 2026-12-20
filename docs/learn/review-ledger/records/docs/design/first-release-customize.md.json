@@ -1,0 +1,15 @@
+{
+  "path": "docs/design/first-release-customize.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Engines, Providers, model routes and Knowledge. Acceptance criteria for the first release.",
+
+  "limits": "Design criteria and dated observations. Coverage of numbered changes does not establish implementation, current UI or delivery status.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -26,7 +26,10 @@ const stubs: Record<string, string> = {
   ApiBaseContext:
     "export const useApiBase=()=>({apiBase:'http://station.test'});",
   useActiveChatSessions: 'export const useLaunchChat=()=>async()=>undefined;',
-  routing: "export const getPathForView=()=>'/';",
+  // Expressive motion's lazy route-transition chunk resolves paths too; the
+  // bundle inlines it, though nothing here chooses Expressive.
+  routing:
+    "export const getPathForView=()=>'/'; export const resolveViewFromPath=()=>null;",
   'station-sections': "export const STATION_PATH='/station';",
   // The controller reads the Agent list for its launcher.
   AgentsContext: 'export const useAgents=()=>[];',

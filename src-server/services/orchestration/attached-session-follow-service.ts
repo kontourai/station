@@ -83,6 +83,13 @@ interface DiscoverySnapshot extends AttachedSessionDiscoveryResult {
   at: number;
 }
 
+/**
+ * Refuses (throws) unless third-party history may still run: without a
+ * provider it checks the caller and the setting's master switch; with one it
+ * also checks that provider's consent.
+ */
+export type ArchiveAdmission = (provider?: string) => void;
+
 export class ExternalSessionHistoryUnavailable extends Error {
   constructor(
     readonly status: 404 | 409,
@@ -735,9 +742,19 @@ export class AttachedSessionFollowService {
     return progressed;
   }
 
+  /**
+   * `assertCurrent` is the caller's admission, rechecked before and after
+   * each provider read: with a provider it also refuses one that has lost
+   * consent. Without `input.provider`, only `input.providers` are read.
+   */
   listArchive(
-    input: { offset: number; search: string; provider?: string },
-    assertCurrent: () => void,
+    input: {
+      offset: number;
+      search: string;
+      provider?: string;
+      providers?: readonly string[];
+    },
+    assertCurrent: ArchiveAdmission,
   ): Promise<ExternalSessionHistoryPage> {
     return this.withArchive(assertCurrent, async () => {
       const snapshot = new PollSessionSnapshot(
@@ -749,11 +766,19 @@ export class AttachedSessionFollowService {
         ? this.options.sources.filter(
             ({ provider }) => provider === input.provider,
           )
-        : this.options.sources;
+        : input.providers
+          ? this.options.sources.filter(({ provider }) =>
+              input.providers?.includes(provider),
+            )
+          : this.options.sources;
       const pagedSource =
         input.provider && sources.length === 1 && !sources[0]?.metadataOnly;
       const searchTerm = input.search.toLowerCase();
-      const catalogScope = JSON.stringify([input.provider, searchTerm]);
+      const catalogScope = JSON.stringify([
+        input.provider,
+        searchTerm,
+        sources.map(({ kind }) => kind),
+      ]);
       const recent = this.recentArchiveCatalog;
       if (
         !pagedSource &&
@@ -767,11 +792,12 @@ export class AttachedSessionFollowService {
       const reservations = this.adoptionLedger.reservations();
       let partial = false;
       for (const source of sources) {
+        assertCurrent(source.provider);
         const found = pagedSource
           ? await this.archiveSourcePage(source, input.offset)
           : await this.archiveDiscovery(source);
         nextSourceOffset = found.nextOffset;
-        assertCurrent();
+        assertCurrent(source.provider);
         partial ||= found.outcome !== 'ok' && found.outcome !== 'missing_root';
         for (const descriptor of found.sessions) {
           if (!this.canBrowse(source, descriptor, snapshot, reservations))
@@ -835,13 +861,11 @@ export class AttachedSessionFollowService {
     id: string,
     cursorToken: string | undefined,
     fromStart: boolean,
-    assertCurrent: () => void,
+    admission: ArchiveAdmission,
   ): Promise<ExternalSessionTranscriptPage> {
-    return this.withArchive(assertCurrent, async () => {
-      const { source, descriptor } = await this.archiveSession(
-        id,
-        assertCurrent,
-      );
+    return this.withArchive(admission, async () => {
+      const { source, descriptor } = await this.archiveSession(id, admission);
+      const assertCurrent = () => admission(source.provider);
       const previous = cursorToken
         ? this.archiveCursors.get(cursorToken)
         : undefined;
@@ -909,13 +933,13 @@ export class AttachedSessionFollowService {
   async importArchive(
     id: string,
     operationId: string,
-    assertAdmission: () => void,
+    assertAdmission: ArchiveAdmission,
     requestSignal: AbortSignal,
   ): Promise<ExternalSessionHistoryImport> {
     const controller = new AbortController();
     const signal = AbortSignal.any([requestSignal, controller.signal]);
-    const assertCurrent = () => {
-      assertAdmission();
+    const admission: ArchiveAdmission = (provider) => {
+      assertAdmission(provider);
       if (
         (this.canceledArchiveImports.get(`${id}:${operationId}`) ?? 0) >
         Date.now()
@@ -926,56 +950,74 @@ export class AttachedSessionFollowService {
         throw new ExternalSessionHistoryUnavailable(409, 'Import canceled.');
       }
     };
-    const work = this.withArchive(assertCurrent, async () => {
+    const work = this.withArchive(admission, async () => {
       const { source, descriptor, snapshot } = await this.archiveSession(
         id,
-        assertCurrent,
+        admission,
       );
-      const { projectRoots, paths, repositories, projectSlugs } =
-        await this.preparePollProjects();
-      assertCurrent();
-      await prepareSessionFolders(
-        paths,
-        repositories,
-        [descriptor],
-        projectRoots,
-      );
-      const attribution = await resolveAttachedSessionProject(
-        descriptor.cwd,
-        projectRoots,
-        repositories,
-        paths.canonical,
-      );
-      assertCurrent();
-      let more = false;
-      for (let page = 0; page < ARCHIVE_IMPORT_PAGES_PER_REQUEST; page++) {
-        more =
-          (await this.follow(
-            source,
-            descriptor,
-            attribution,
-            snapshot,
-            projectSlugs,
-            false,
-            { assertCurrent, signal },
-          )) === true;
-        if (!more) break;
-        await yieldEventLoop();
-      }
-      assertCurrent();
-      const persisted = this.options.eventStore.readSessionByThread(
-        descriptor.threadId,
-      );
-      if (
-        persisted?.controlMode !== 'read-only-attached' ||
-        !sameAttachedSourceSubject(persisted, source, descriptor)
-      ) {
-        throw new ExternalSessionHistoryUnavailable(
-          409,
-          'This conversation could not be saved.',
+      // Every later check, including each one before a write, also asks
+      // whether this conversation's provider is still consented.
+      const assertCurrent = () => admission(source.provider);
+      // An import that would create this conversation saves it whole or not
+      // at all: a canceled, refused or failed request (preview turned off,
+      // owner standing lost, source unreadable) must not leave an envelope
+      // naming the provider session and its folder that nobody imported.
+      // That includes the provider's consent being withdrawn mid-import.
+      // Polls are paused while archive work runs, so nothing else writes
+      // this thread in between. Pages committed by an EARLIER request stay.
+      const creates =
+        !snapshot.get(descriptor.threadId) &&
+        this.options.eventStore.countEventsByThread(descriptor.threadId) === 0;
+      try {
+        const { projectRoots, paths, repositories, projectSlugs } =
+          await this.preparePollProjects();
+        assertCurrent();
+        await prepareSessionFolders(
+          paths,
+          repositories,
+          [descriptor],
+          projectRoots,
         );
+        const attribution = await resolveAttachedSessionProject(
+          descriptor.cwd,
+          projectRoots,
+          repositories,
+          paths.canonical,
+        );
+        assertCurrent();
+        let more = false;
+        for (let page = 0; page < ARCHIVE_IMPORT_PAGES_PER_REQUEST; page++) {
+          more =
+            (await this.follow(
+              source,
+              descriptor,
+              attribution,
+              snapshot,
+              projectSlugs,
+              false,
+              { assertCurrent, signal },
+            )) === true;
+          if (!more) break;
+          await yieldEventLoop();
+        }
+        assertCurrent();
+        const persisted = this.options.eventStore.readSessionByThread(
+          descriptor.threadId,
+        );
+        if (
+          persisted?.controlMode !== 'read-only-attached' ||
+          !sameAttachedSourceSubject(persisted, source, descriptor)
+        ) {
+          throw new ExternalSessionHistoryUnavailable(
+            409,
+            'This conversation could not be saved.',
+          );
+        }
+        return { threadId: persisted.threadId, more };
+      } catch (error) {
+        if (creates) await this.discardUnsavedImport(descriptor.threadId);
+        throw error;
       }
-      return { threadId: persisted.threadId, more };
     });
     const operation = { id, operationId, controller, work };
     this.activeArchiveImport = operation;
@@ -984,6 +1026,22 @@ export class AttachedSessionFollowService {
     } finally {
       if (this.activeArchiveImport === operation)
         this.activeArchiveImport = undefined;
+    }
+  }
+
+  /** Removes every fact a failed first import wrote for its thread. */
+  private async discardUnsavedImport(threadId: string): Promise<void> {
+    this.followStates.delete(threadId);
+    try {
+      await this.deleteAttachedAlias(threadId);
+    } catch (error) {
+      this.options.logger?.warn(
+        'A canceled third-party history import could not be removed',
+        {
+          threadId,
+          error: error instanceof Error ? error.message : String(error),
+        },
+      );
     }
   }
 
@@ -1005,7 +1063,7 @@ export class AttachedSessionFollowService {
   }
 
   private withArchive<T>(
-    assertCurrent: () => void,
+    assertCurrent: ArchiveAdmission,
     operation: () => Promise<T>,
   ): Promise<T> {
     assertCurrent();
@@ -1090,13 +1148,14 @@ export class AttachedSessionFollowService {
     );
   }
 
-  private async archiveSession(id: string, assertCurrent: () => void) {
+  private async archiveSession(id: string, assertCurrent: ArchiveAdmission) {
     const snapshot = new PollSessionSnapshot(
       this.options.eventStore.readSessions(),
     );
     const location = this.archiveLocations.get(id);
     if (location) {
       const { source, offset } = location;
+      assertCurrent(source.provider);
       const key = `${source.kind}:${offset}`;
       const found =
         this.registeredArchivePages.get(source) === offset
@@ -1104,7 +1163,7 @@ export class AttachedSessionFollowService {
           : undefined;
       if (!found) this.archivePages.delete(key);
       const page = found ?? (await this.archiveSourcePage(source, offset));
-      assertCurrent();
+      assertCurrent(source.provider);
       const descriptor = page.sessions.find(
         (item) => archiveId(source, item) === id,
       );
@@ -1118,11 +1177,13 @@ export class AttachedSessionFollowService {
       const cached = this.discoveries.get(source);
       if (!cached?.sessions.some((item) => archiveId(source, item) === id))
         continue;
+      // The id names this provider's conversation: refuse before reading it.
+      assertCurrent(source.provider);
       const found = await this.archiveDiscovery(source);
       const descriptor = found.sessions.find(
         (item) => archiveId(source, item) === id,
       );
-      assertCurrent();
+      assertCurrent(source.provider);
       if (descriptor && this.canBrowse(source, descriptor, snapshot)) {
         return { source, descriptor, snapshot };
       }

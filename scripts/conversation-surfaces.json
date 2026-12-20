@@ -84,6 +84,11 @@
       "reason": "Shared transcript approval answering."
     },
     {
+      "file": "src-ui/src/views/task-workspace/TaskPendingApproval.tsx",
+      "requires": ["approval"],
+      "reason": "The operator Task page answers requests on its current execution through the shared chat handler."
+    },
+    {
       "file": "src-ui/src/components/chat/MessageBubble.tsx",
       "requires": ["delivery"],
       "reason": "User bubble owns the shared delivery note."
@@ -732,7 +737,7 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/components/chat/QuoteSelectionToolbar.tsx",
+      "file": "src-ui/src/components/chat/CitationSelectionToolbar.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
@@ -752,7 +757,7 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/components/chat/ToolCallDisplay.tsx",
+      "file": "src-ui/src/components/chat/ToolApprovalControls.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
@@ -900,10 +905,6 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/hooks/useProjectCreationRecovery.ts",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
       "file": "src-ui/src/hooks/usePushNotifications.ts",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
@@ -1032,8 +1033,8 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/views/plugin-management/WorkspaceHomeRoleSection.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
+      "file": "src-ui/src/views/plugin-management/useWorkspaceHomeRoleGrantRequest.ts",
+      "reason": "The Home role review request that the plugin's Home role section and Home's re-grant notice share reports its failure through the shared translator."
     },
     {
       "file": "src-ui/src/views/plugin-management/usePluginCatalogInstall.tsx",

@@ -48,6 +48,71 @@ function deferred<T>() {
 }
 
 describe('self-hosted broker runtime lifecycle', () => {
+  test('slows empty lanes together and resumes fast polling after native activity while maintaining the lease', async () => {
+    vi.useFakeTimers();
+    const f = fixture();
+    f.connector.poll.mockResolvedValue({ observed: 0 });
+    const native = vi.fn(async () => ({ observed: 0 }));
+    f.connector.pollNative = native;
+    const runtime = new SelfHostedBrokerRuntime({
+      ...f.options,
+      nativeOfferPolling: true,
+      pollMs: 1000,
+      heartbeatMs: 5000,
+      renewMs: 10000,
+    });
+    try {
+      await runtime.start();
+      await vi.advanceTimersByTimeAsync(6999);
+      expect(f.connector.poll).toHaveBeenCalledTimes(5);
+      expect(native).toHaveBeenCalledTimes(5);
+      expect(f.connector.register).toHaveBeenCalledTimes(2);
+      native.mockResolvedValueOnce({ observed: 1 });
+      await vi.advanceTimersByTimeAsync(1001);
+      expect(f.connector.poll).toHaveBeenCalledTimes(7);
+      expect(native).toHaveBeenCalledTimes(7);
+      await vi.advanceTimersByTimeAsync(2000);
+      expect(f.connector.renew).toHaveBeenCalledOnce();
+    } finally {
+      await runtime.shutdown();
+      vi.useRealTimers();
+    }
+  });
+  test('an unconfirmed pause fails shutdown without destroying the generation', async () => {
+    const f = fixture();
+    const observeStatus = vi.fn();
+    f.connector.pause = vi.fn(async () => {
+      throw new Error('lost reply');
+    });
+    const runtime = new SelfHostedBrokerRuntime({
+      ...f.options,
+      observeStatus,
+    });
+    await runtime.start();
+    await expect(runtime.shutdown()).rejects.toThrow('lost reply');
+    expect(observeStatus).toHaveBeenLastCalledWith({
+      state: 'failed',
+      phase: 'pause',
+      reason: 'pause_failed',
+    });
+    expect(f.connector.withdraw).not.toHaveBeenCalled();
+  });
+  test('a failed lane during planned shutdown forces withdrawal after both lanes settle', async () => {
+    const f = fixture();
+    f.connector.pause = vi.fn(async () => {});
+    const tick = deferred<void>();
+    f.connector.poll.mockImplementationOnce(async () => {
+      await tick.promise;
+      throw new Error('poll failed');
+    });
+    const runtime = new SelfHostedBrokerRuntime(f.options);
+    await runtime.start();
+    const closing = runtime.shutdown();
+    tick.resolve();
+    await expect(closing).rejects.toThrow('poll failed');
+    expect(f.connector.withdraw).toHaveBeenCalledOnce();
+    expect(f.connector.pause).not.toHaveBeenCalled();
+  });
   test('is explicit, idempotent and withdraws once after owned work settles', async () => {
     const f = fixture();
     const runtime = new SelfHostedBrokerRuntime(f.options);

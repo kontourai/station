@@ -32,6 +32,7 @@ import {
   render,
   renderHook,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -501,12 +502,15 @@ describe('an approval pick as a server-ordered command (#2436)', () => {
     const { pick } = renderComposer();
     await pick('ask');
 
-    expect(setOrchestrationApprovalMode).toHaveBeenCalledWith({
-      threadId: SESSION_ID,
-      approvalMode: 'ask',
-      basedOnSequence: null,
-      apiBase: 'http://station.test',
-    });
+    // Sent now, before any send (the request module loads on first use).
+    await waitFor(() =>
+      expect(setOrchestrationApprovalMode).toHaveBeenCalledWith({
+        threadId: SESSION_ID,
+        approvalMode: 'ask',
+        basedOnSequence: null,
+        apiBase: 'http://station.test',
+      }),
+    );
     const recorded = await setOrchestrationApprovalMode.mock.results[0]?.value;
     expect(chat().approvalPosture).toBe('ask');
     expect(chat().approvalPostureSequence).toBe(recorded.sequence);

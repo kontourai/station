@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"packages/sdk/AGENTS.md","note":"Checked against the edited sdk.md quotation section: the routing to the SDK reference and the plugin import rule are unaffected.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]}
+  ]
+}

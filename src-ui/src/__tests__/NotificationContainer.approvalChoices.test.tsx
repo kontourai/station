@@ -138,14 +138,18 @@ function openRequest(approval: PublishedApproval) {
   return cards[0];
 }
 
-/** The card's labelled buttons: not its dismiss control, not its menu. */
+/**
+ * The card's labelled decision buttons: not its dismiss control, not its
+ * menu, and not the card body's own Open chat control.
+ */
 function labelledButtons(card: HTMLElement) {
   return within(card)
     .getAllByRole('button')
     .filter(
       (button) =>
         button.getAttribute('aria-haspopup') !== 'menu' &&
-        !button.classList.contains('toast-card__dismiss'),
+        !button.classList.contains('toast-card__dismiss') &&
+        !button.classList.contains('toast-card__body'),
     )
     .map((button) => button.textContent);
 }
@@ -217,6 +221,10 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
   ] as const)('%s', async (_case, payload, grants) => {
     const card = openRequest(payload);
     expect(labelledButtons(card)).toEqual(['Deny', 'Allow once']);
+    // The card body opens the chat that asked; it is not a decision.
+    expect(
+      within(card).getByRole('button', { name: /^Open chat/ }).classList,
+    ).toContain('toast-card__body');
     expect(await menuItems(card)).toEqual(grants);
   });
 

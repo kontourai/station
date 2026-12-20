@@ -1,0 +1,7 @@
+{
+  "revision": "22a0cbba1daab02d8a5354e82165594759ff881b",
+
+  "notes": [
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed against the cross-preview route test in walkthroughs.test.ts and an isolated live run: Walkthrough imports transcribe through the shared recognizer while Local speech is off, dictation is refused, and neither preview starts a media-tools download without literal consent. Added that clarification to Turn it on.","inputs":["docs/guides/walkthroughs.md","src-server/routes/__tests__/walkthroughs.test.ts"]}
+  ]
+}

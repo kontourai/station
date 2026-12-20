@@ -82,7 +82,8 @@ requires host-installed tools or fresh operator download consent.
 After enabling **Local speech** on the selected Station, the app loads its
 speech provider. Open **Settings → Chat and voice → Speech-to-text** and select
 **Station (local)**. Click the composer microphone to record, then click
-again to stop. Station uploads the clip to the selected Station and transcribes
+again to stop. On a phone with **Station Voice** on, the microphone opens a
+menu first: choose **Dictate**. Station uploads the clip to the selected Station and transcribes
 it there. The microphone is released before upload; the control shows
 **Cancel transcription** while waiting; clicking it aborts the upload/request
 and discards any late response. Only the final text lands in the
@@ -100,8 +101,8 @@ requests just the missing components on the connected Station. Check the
 Station name before consenting, especially on a phone. Closing the page
 does not stop an admitted server download. Reopen it to check progress.
 Missing tools, unsupported hosts, queue overflow, timeouts, recording
-limits and microphone failures show a remedy beside the composer. Nothing
-retries or downloads automatically. The client bounds recording to 60 minutes
+limits and microphone failures show a remedy beside the composer. It stays
+until the next attempt. Nothing retries or downloads automatically. The client bounds recording to 60 minutes
 and 32 MiB; the server also validates the uploaded clip.
 
 The UI follows the same live preview query as destination visibility. Disabling
@@ -124,8 +125,27 @@ These choices stay on this device. Browser recognition
 and online voices may send audio or text to an external service. Selecting
 Station transcription does not change where the chat model or playback runs.
 
-In a writable chat on the selected Station, choose **Talk**, check the agent
-and services, then **Start call**. Allow microphone access on this device.
+In a writable chat on the selected Station, choose **Talk**, the speech
+bubble with sound waves beside the microphone, check the agent and services,
+then **Start call**. A phone composer shows one voice control:
+choose the microphone, then **Talk with** the agent. **Dictate** in the same
+menu writes your words into the message without sending them. Allow microphone
+access on this device. When a call cannot start, its row and its sheet say
+what it needs, such as another playback service. When this device can neither
+dictate nor call, the microphone is dimmed and choosing it gives the one
+reason. A minimized call floats over the page and takes no place in the
+composer.
+
+A browser gives no microphone to a page opened over plain HTTP at a network
+address. There the reason offers a way on. When the Station reports an HTTPS
+address, **Open over HTTPS** opens the same page on it; that address is a
+different site to the browser, so you sign in again there. When it reports
+none and a Routes preview is on, **Set up HTTPS** opens Settings › Devices ›
+Routes. When the Station's routes cannot be read, the reason stands alone.
+
+A call can start while the agent is still replying. It waits, reads that
+reply aloud when it lands, then listens. Speech is not sent into a running
+turn: **Send message** waits for the turn to end.
 Use **Done speaking** to finish a recording. Browser recognition can finish
 on its own. Station and Speaches recordings also finish after a pause when
 this device supports audio analysis. Review the words and choose **Send message** or **Try again**.
@@ -133,16 +153,31 @@ To skip review, select **Send speech automatically and listen after replies**
 before starting the call. That choice lasts for one call. A recognition
 mistake can submit an unintended request. The chat's usual approvals apply.
 
-Speech uses the same chat and send controls as typed messages. Finish any
-draft, uploads or pending changes first. Use the composer for slash commands.
+Speech uses the same chat and send controls as typed messages. A draft in
+the composer does not stop a call: spoken words go out beside it, and the
+draft, its quotes and its files stay as they are. Finish a pending approval,
+queued-message edit or agent change first. Use the composer for slash commands.
 The call reads up to 800 characters of a matching reply. **Interrupt** stops
 playback and listens again. **Mute** pauses the exchange. **End call** releases
 the microphone without stopping work already sent. Use Ctrl or Command
 with Shift and M to mute or resume. Browsers that expose headset microphone
 and hang-up actions can forward those controls while the call is active.
-Drag the header on desktop or minimize the call above the chat on a phone. Leaving the foreground,
-closing the chat surface or changing services ends the call. To hear an
-individual answer, choose **Read aloud** in its answer actions.
+
+Drag the header on desktop or use the bottom sheet on a phone. **Minimize**
+keeps the agent, call status and controls in reach. Choose **Expand** to
+return to the full call. While listening, the bars show recent microphone
+levels for Station and Speaches when audio analysis is available. Browser
+recognition pulses when the browser reports speech. The dots mean Station
+is transcribing, sending or waiting for a reply. **Muted** stops the indicator.
+
+Leaving the foreground, closing the chat surface or changing services ends
+the call. To hear an individual answer, choose **Read aloud** in its answer
+actions.
+
+**Read aloud** and **Read replies aloud** use the selected speech service
+for chats on the active Station. Replies from paired Stations stay out of
+that service, even when you open the chat through a direct connection.
+To use playback there, open that Station as your active connection.
 
 The floating **Voice pill** uses a separate Nova session. Its transport and
 tool availability are independent of speech in an existing chat.

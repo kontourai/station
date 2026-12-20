@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import { setImmediate as nextTask } from 'node:timers/promises';
 import { pairingScopePresetString } from '@kontourai/station-contracts';
 import {
@@ -16,6 +17,7 @@ import {
 } from '@testing-library/react';
 import { IDBFactory } from 'fake-indexeddb';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { publishCurrentDevicePlatform } from '../core/currentDevice';
 import {
   encodeDevicePairingPayload,
   loadPendingExchange,
@@ -294,6 +296,12 @@ afterEach(() => {
   // this, a pending exchange saved by one test restores itself at the start
   // of the next test that happens to reuse the same origin.
   localStorage.clear();
+  // A case that publishes a native shell must not name the next one's device.
+  publishCurrentDevicePlatform({
+    isTauri: false,
+    isMobile: false,
+    isDesktop: false,
+  });
 });
 
 describe('device pairing panels', () => {
@@ -650,6 +658,55 @@ describe('device pairing panels', () => {
 
     unmount();
     expect(exchangeSignal?.aborted).toBe(true);
+  });
+
+  test('stops showing approval as pending when stopped during an in-flight exchange', async () => {
+    let exchangeSignal: AbortSignal | undefined;
+    setNativePairingExchangeTransport(
+      ({ signal }) =>
+        new Promise((_resolve, reject) => {
+          exchangeSignal = signal;
+          signal?.addEventListener('abort', () => reject(new Error('aborted')));
+        }),
+    );
+    mockRequesterFetch().mockResolvedValueOnce(
+      response(
+        {
+          environmentId: 'environment-direct',
+          offerId: 'offer-direct',
+          proof: 'proof-direct',
+          requestId: 'request-direct',
+          expiresAt: Date.now() + 60_000,
+        },
+        202,
+      ),
+    );
+    const onCancel = vi.fn();
+    const { unmount } = render(
+      <JoinDevicePairingPanel
+        initialMode="direct"
+        onPaired={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+    const endpoint = window.location.origin;
+    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+    const stop = await screen.findByRole('button', { name: 'Stop waiting' });
+    await waitFor(() => expect(exchangeSignal).toBeDefined());
+    expect(observePendingPairingApproval(endpoint, Date.now())?.requestId).toBe(
+      'request-direct',
+    );
+    expect(loadPendingExchange(endpoint, 'direct')?.exchangeAttempt).toBe(true);
+
+    fireEvent.click(stop);
+    expect(onCancel).toHaveBeenCalledOnce();
+    unmount();
+    expect(exchangeSignal?.aborted).toBe(true);
+    expect(observePendingPairingApproval(endpoint, Date.now())).toBeNull();
+    expect(loadPendingExchange(endpoint, 'direct')).toMatchObject({
+      requestId: 'request-direct',
+      exchangeAttempt: true,
+    });
   });
 
   test('names the Station generically while a seeded connection waits for approval', async () => {
@@ -1244,43 +1301,60 @@ describe('device pairing panels', () => {
     expect(execCommand).not.toHaveBeenCalled();
   });
 
-  test('the native waiting screen asks to connect this device, not a browser', async () => {
-    mockRequesterFetch()
-      .mockResolvedValueOnce(
-        response(
-          {
-            environmentId: 'environment-native-wait',
-            offerId: 'offer-native-wait',
-            proof: 'proof-native-wait',
-            requestId: 'request-native-wait',
-            expiresAt: Date.now() + 60_000,
-          },
-          202,
-        ),
-      )
-      // The approval never arrives in this test: it stays on the waiting screen.
-      .mockImplementation(() => new Promise<Response>(() => {}));
-    render(
-      <JoinDevicePairingPanel
-        initialMode="direct"
-        originIsStation={false}
-        hostAppName="Station"
-        onPaired={vi.fn()}
-        onCancel={vi.fn()}
-      />,
-    );
-    fireEvent.change(screen.getByLabelText('Station server address'), {
-      target: { value: 'https://remote.example.test' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
-    await waitFor(() =>
-      expect(document.querySelector('.pairing-wait__instruction')).toBeTruthy(),
-    );
-    const instruction =
-      document.querySelector('.pairing-wait__instruction')?.textContent ?? '';
-    expect(instruction).toMatch(/to connect this device\.$/);
-    expect(instruction).not.toMatch(/browser/);
-  });
+  test.each([
+    [
+      'phone app',
+      { isTauri: true, isMobile: true, isDesktop: false },
+      'this device',
+    ],
+    [
+      'desktop app',
+      { isTauri: true, isMobile: false, isDesktop: true },
+      'this computer',
+    ],
+  ])(
+    'the %s waiting screen asks to connect its own device, not a browser',
+    async (_shell, platform, noun) => {
+      publishCurrentDevicePlatform(platform);
+      mockRequesterFetch()
+        .mockResolvedValueOnce(
+          response(
+            {
+              environmentId: 'environment-native-wait',
+              offerId: 'offer-native-wait',
+              proof: 'proof-native-wait',
+              requestId: 'request-native-wait',
+              expiresAt: Date.now() + 60_000,
+            },
+            202,
+          ),
+        )
+        // The approval never arrives in this test: it stays on the waiting screen.
+        .mockImplementation(() => new Promise<Response>(() => {}));
+      render(
+        <JoinDevicePairingPanel
+          initialMode="direct"
+          originIsStation={false}
+          hostAppName="Station"
+          onPaired={vi.fn()}
+          onCancel={vi.fn()}
+        />,
+      );
+      fireEvent.change(screen.getByLabelText('Station server address'), {
+        target: { value: 'https://remote.example.test' },
+      });
+      fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
+      await waitFor(() =>
+        expect(
+          document.querySelector('.pairing-wait__instruction'),
+        ).toBeTruthy(),
+      );
+      const instruction =
+        document.querySelector('.pairing-wait__instruction')?.textContent ?? '';
+      expect(instruction).toMatch(new RegExp(`to connect ${noun}\\.$`));
+      expect(instruction).not.toMatch(/browser/);
+    },
+  );
 
   test('native request-access collects a host address first and targets the entered host', async () => {
     const fetchSpy = mockRequesterFetch()
@@ -1450,9 +1524,7 @@ describe('device pairing panels', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Request access' }));
 
-    expect(
-      await screen.findByText('Pairing outcome needs review'),
-    ).toBeTruthy();
+    expect(await screen.findByText('Pairing interrupted')).toBeTruthy();
     expect(
       screen.queryByText('Waiting for approval on this Station…'),
     ).toBeNull();
@@ -1777,7 +1849,7 @@ describe('device pairing panels', () => {
       // station#3849's shared expiry copy, which names the Station and the
       // recovery instead of a bare "Try again."
       await screen.findByText(
-        'This access request expired before this Station approved it. Request access again.',
+        'The request to this Station expired before pairing finished. Request access again.',
       ),
     ).toBeTruthy();
   });
@@ -2296,6 +2368,190 @@ describe('device pairing panels', () => {
     });
   }
 
+  test('an added address negotiates cookie delivery only once while waiting for approval', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+    const deliveries: string[] = [];
+    const onPaired = vi.fn();
+    mockRequesterFetch().mockImplementation(async (url, init) => {
+      if (!String(url).endsWith('/exchange'))
+        return response(
+          {
+            status: 'pending',
+            offerId: 'offer',
+            requestId: 'request',
+            expiresAt: Date.now() + 300_000,
+          },
+          202,
+        );
+      const { delivery } = JSON.parse(String(init?.body));
+      deliveries.push(delivery ?? 'bearer');
+      if (delivery) return response({ error: 'origin_forbidden' }, 403);
+      if (deliveries.length === 2)
+        return response({ error: 'request_not_confirmed' }, 409);
+      return response({
+        environmentId: 'environment',
+        device: { id: 'device' },
+        credential: 'paired',
+      });
+    });
+    render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        initialManualEndpoint={location.origin}
+        initialManualCode="ABCDE12345"
+        onPaired={onPaired}
+        onCancel={vi.fn()}
+      />,
+    );
+    await tick(600);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await tick(600);
+    await tick(600);
+    await tick(1000);
+    expect(onPaired).toHaveBeenCalledOnce();
+    expect(deliveries).toEqual(['browser-cookie', 'bearer', 'bearer']);
+  });
+
+  test('returning after a code expires clears it without claiming approval was missing', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const requests = mockRequesterFetch().mockImplementation(async (url) => {
+      if (String(url).endsWith('/exchange'))
+        return response({ error: 'request_not_confirmed' }, 409);
+      return response(
+        {
+          status: 'pending',
+          requestId: 'request',
+          offerId: 'offer',
+          expiresAt: Date.now() + 27000,
+        },
+        202,
+      );
+    });
+    render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        initialManualEndpoint={location.origin}
+        initialManualCode="ABCDE12345"
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    await tick(600);
+    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    await tick(600);
+    await tick(600);
+    expect(screen.getByText(/Expires in 2[5-7]s/)).toBeTruthy();
+    hidden.mockReturnValue(true);
+    await tick(30000);
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(10);
+    expect(screen.getByRole('alert').textContent).toContain(
+      'expired before pairing finished',
+    );
+    const code = screen.getByLabelText<HTMLInputElement>('Pairing code');
+    expect(code.value).toBe('');
+    expect(
+      screen.getByRole('button', { name: 'Connect' }).hasAttribute('disabled'),
+    ).toBe(true);
+    fireEvent.change(code, { target: { value: 'FGHJK67890' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(requests).toHaveBeenCalledTimes(2);
+  });
+
+  test('a suspended approval check waits for a visible online page and resumes once', async () => {
+    vi.useFakeTimers({
+      toFake: [
+        'Date',
+        'setTimeout',
+        'clearTimeout',
+        'setInterval',
+        'clearInterval',
+      ],
+    });
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(false);
+    const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+    let exchanges = 0;
+    directPairingFetch((attempt) => {
+      exchanges = attempt;
+      return attempt === 1
+        ? response({ error: 'request_not_confirmed' }, 409)
+        : PAIRED_RESPONSE();
+    });
+    const { onPaired } = renderDirectJoin();
+    await tick(600);
+    await tick(600);
+    expect(exchanges).toBe(1);
+    hidden.mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(120_000);
+    expect(exchanges).toBe(1);
+    online.mockReturnValue(false);
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    await tick(5000);
+    expect(exchanges).toBe(1);
+    online.mockReturnValue(true);
+    window.dispatchEvent(new Event('online'));
+    await tick(10);
+    expect(exchanges).toBe(2);
+    expect(onPaired).toHaveBeenCalledOnce();
+  });
+
+  test('a code card restores a held attempt and clears the old code only after review', async () => {
+    const pending: PendingPairingExchange = {
+      endpoint: location.origin,
+      offerId: 'old-offer',
+      proof: 'ABCDE12345',
+      requestId: 'old-request',
+      expiresAt: Date.now() + 60_000,
+      browserSession: true,
+      requestKind: 'code',
+    };
+    expect(await claimPendingPairingExchange(pending)).toBe('claimed');
+    const requests = mockRequesterFetch();
+    render(
+      <JoinDevicePairingPanel
+        layout="card"
+        initialMode="manual"
+        initialManualEndpoint={location.origin}
+        initialManualCode={pending.proof}
+        onPaired={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    const alert = await screen.findByRole('alert');
+    expect(
+      within(alert).getByRole('heading', { name: 'Pairing interrupted' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Close' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Use a new code' }));
+    expect(
+      (await screen.findByLabelText<HTMLInputElement>('Pairing code')).value,
+    ).toBe('');
+    expect((await restoreHeldPairingExchanges()).held).toEqual([]);
+    expect(requests).not.toHaveBeenCalled();
+  });
+
   /**
    * Backgrounding the app is not a pairing failure. Android suspends the
    * webview, the in-flight exchange dies with a network error carrying no HTTP
@@ -2328,7 +2584,7 @@ describe('device pairing panels', () => {
     expect(
       screen.queryByText('Couldn’t connect. Check the code and try again.'),
     ).toBeNull();
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
 
     await tick(1_000);
     expect(onPaired).not.toHaveBeenCalled();
@@ -2576,10 +2832,10 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin();
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
 
     await tick(30_000);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
     view.unmount();
   });
 
@@ -2608,7 +2864,7 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin(onPaired);
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
 
     await tick(30_000);
     expect(exchanges).toBe(1);
@@ -2650,7 +2906,7 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin(onPaired);
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/revoke (that|any) access/);
     const requestsBefore = fetchSpy.mock.calls.filter(
       ([input]) => !String(input).endsWith('/exchange'),
@@ -2672,7 +2928,7 @@ describe('device pairing panels', () => {
       .map(([, init]) => JSON.parse(String(init?.body)).clientInstanceId);
     expect(new Set(bodies).size).toBe(1);
     expect(onPaired).toHaveBeenCalledTimes(2);
-    expect(screen.queryByText('Pairing outcome needs review')).toBeNull();
+    expect(screen.queryByText('Pairing interrupted')).toBeNull();
     view.unmount();
   });
 
@@ -2696,7 +2952,7 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin();
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
     view.unmount();
   });
 
@@ -2714,7 +2970,7 @@ describe('device pairing panels', () => {
     const { view } = renderDirectJoin();
     await tick(600);
     await tick(600);
-    expect(screen.getByText('Pairing outcome needs review')).toBeTruthy();
+    expect(screen.getByText('Pairing interrupted')).toBeTruthy();
     view.unmount();
   });
 
@@ -3775,6 +4031,9 @@ test('pending approval counts down from its saved expiry without announcing ever
       onCancel={vi.fn()}
     />,
   );
+  expect(
+    screen.getByText('If you close this tab, you may need to pair again.'),
+  ).toBeTruthy();
   expect(screen.getByText('Expires in 5m 00s').getAttribute('aria-live')).toBe(
     'off',
   );

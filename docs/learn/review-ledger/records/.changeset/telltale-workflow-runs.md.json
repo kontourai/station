@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/telltale-workflow-runs.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for workflow-run rules matching run.head_repository_id and run.cross_repository, fork run handling, case-insensitive base repository matching and saved coverage cursors for partial polls.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Poll cursor behavior and fork run episodes were not traced.",
+
+  "sources": [],
+
+  "checks": []
+}

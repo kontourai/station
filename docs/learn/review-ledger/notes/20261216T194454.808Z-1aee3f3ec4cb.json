@@ -1,0 +1,7 @@
+{
+  "revision": "512ba016f586b60d1bdfaa1205c4bfef72c68685",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The Stop control now uses Station danger ink. Its placement and 44px hit area in the phone layout remain unchanged.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

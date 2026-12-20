@@ -1,0 +1,17 @@
+{
+  "revision": "f1ff55e7dc71e355642d6554d1f13f7c89113e67",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the exact-request walkthrough and Inbox tabs against the shared request reconciliation. Both reads feed the row model before the Inbox shows a decision or Wake now. A direct link settles its tab choice after the initial read, including when the request is unavailable.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the exact-request walkthrough and Inbox tabs against the shared request reconciliation. Both reads feed the row model before the Inbox shows a decision or Wake now. A direct link settles its tab choice after the initial read, including when the request is unavailable.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the exact-request walkthrough and Inbox tabs against the shared request reconciliation. Both reads feed the row model before the Inbox shows a decision or Wake now. A direct link settles its tab choice after the initial read, including when the request is unavailable.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the exact-request walkthrough and Inbox tabs against the shared request reconciliation. Both reads feed the row model before the Inbox shows a decision or Wake now. A direct link settles its tab choice after the initial read, including when the request is unavailable.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the exact-request walkthrough and Inbox tabs against the shared request reconciliation. Both reads feed the row model before the Inbox shows a decision or Wake now. A direct link settles its tab choice after the initial read, including when the request is unavailable.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed Inbox approval delivery against both source response orders and the first bell open. The bell uses the same reconciled requests as the page, removes settled decision controls immediately and preserves its inline confirmed result.","inputs":["src-ui/src/components/notifications/NotificationHistory.tsx"]}
+  ]
+}

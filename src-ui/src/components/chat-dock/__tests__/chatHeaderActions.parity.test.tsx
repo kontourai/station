@@ -218,6 +218,23 @@ describe('the one chat action list', () => {
     },
   );
 
+  test('openInCoding is shared across surfaces and openTerminal stays desktop-only', () => {
+    const onCoding = vi.fn();
+    const onTerminal = vi.fn();
+    const actions = buildChatActions(
+      fullInput({
+        openInCoding: { label: 'Open in Coding', onSelect: onCoding },
+        openTerminal: { onSelect: onTerminal },
+      }),
+    );
+    const desktop = desktopNames(actions);
+    const phone = phoneNames(actions);
+    expect(desktop).toContain('Open in Coding');
+    expect(phone).toContain('Open in Coding');
+    expect(desktop).toContain('Open terminal');
+    expect(phone).not.toContain('Open terminal');
+  });
+
   test('the sheet omits keyboard shortcuts and keeps action details', () => {
     render(
       <NavigationProvider>

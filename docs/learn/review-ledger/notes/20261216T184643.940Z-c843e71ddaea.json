@@ -1,0 +1,17 @@
+{
+  "revision": "b173ab35a8673787512232412cdf6d7964eeb245",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked public integration routing after the SDK reference gained rehearsal helpers. The existing SDK and scheduler endpoints remain the entry points without any new hosted route.","inputs":["docs/guides/integrating-station.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Verified the new client functions use public scheduler operations, with the public SDK guide and a consumer test covering identity and independent evidence. No app imports or cache change.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the additional wake-up against the documented claim, project hold, failure accounting, scheduler-local log keys, and Starter Work manual intent paths. It asks the same ledger for one-time claims and preserves the minute poll and manual activation boundaries.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the additional wake-up against the documented claim, project hold, failure accounting, scheduler-local log keys, and Starter Work manual intent paths. It asks the same ledger for one-time claims and preserves the minute poll and manual activation boundaries.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the additional wake-up against the documented claim, project hold, failure accounting, scheduler-local log keys, and Starter Work manual intent paths. It asks the same ledger for one-time claims and preserves the minute poll and manual activation boundaries.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the additional wake-up against the documented claim, project hold, failure accounting, scheduler-local log keys, and Starter Work manual intent paths. It asks the same ledger for one-time claims and preserves the minute poll and manual activation boundaries.","inputs":["src-server/services/scheduling/builtin-scheduler.ts"]}
+  ]
+}

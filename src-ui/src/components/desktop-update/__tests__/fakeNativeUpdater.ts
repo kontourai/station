@@ -55,16 +55,18 @@ export function installFakeNativeUpdater(
   native: NativeMocks,
   initial: DesktopUpdateState,
   commandResults: Partial<Record<string, () => Promise<unknown>>> = {},
+  managed?: {
+    subscribe: (handler: (message: { payload: unknown }) => void) => () => void;
+  },
 ) {
   let current = initial;
   const handlers = new Set<
     (message: { payload: DesktopUpdateState }) => void
   >();
   native.listen.mockImplementation(
-    async (
-      event: string,
-      handler: (message: { payload: DesktopUpdateState }) => void,
-    ) => {
+    async (event: string, handler: (message: { payload: unknown }) => void) => {
+      if (event === 'station://managed-update' && managed)
+        return managed.subscribe(handler);
       if (event !== DESKTOP_UPDATE_STATE_EVENT) {
         throw new Error(`unexpected native event ${event}`);
       }

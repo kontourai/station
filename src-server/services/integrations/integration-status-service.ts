@@ -103,6 +103,21 @@ function githubAuthentication(
   }
 }
 
+function rejectsNoRefreshFlag(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const failure = error as {
+    code?: unknown;
+    killed?: unknown;
+    stderr?: unknown;
+  };
+  return (
+    failure.code === 1 &&
+    failure.killed !== true &&
+    typeof failure.stderr === 'string' &&
+    /^unknown flag: --no-refresh$/m.test(failure.stderr)
+  );
+}
+
 function githubFailure(error: unknown): string {
   const failure =
     error && typeof error === 'object'
@@ -118,8 +133,10 @@ function githubFailure(error: unknown): string {
 }
 
 export function createIntegrationStatusProbes(deps: {
+  trackerEnabled?: () => boolean;
   readDiscord: () => DiscordGatewayStatus;
   readWebhook: () => InboundWebhookConfiguration;
+  githubUpdatesEnabled?: () => boolean;
   exec?: typeof execGitContextCommand;
   now?: () => number;
   githubTimeoutMs?: number;
@@ -145,30 +162,28 @@ export function createIntegrationStatusProbes(deps: {
       let timer: ReturnType<typeof setTimeout> | undefined;
       let timedOut = false;
       try {
-        const output = await Promise.race([
-          exec(
-            'gh',
-            [
-              'auth',
-              'status',
-              '--hostname',
-              'github.com',
-              ...(includeAuthentication
-                ? ['--json', 'hosts', '--no-refresh']
-                : []),
-            ],
-            {
-              timeout: timeoutMs,
-              maxBuffer: 8_192,
-              windowsHide: true,
-              signal: controller.signal,
-              env: {
-                GH_PROMPT_DISABLED: '1',
-                GH_NO_UPDATE_NOTIFIER: '1',
-                NO_COLOR: '1',
-              },
+        const status = (args: string[]) =>
+          exec('gh', ['auth', 'status', '--hostname', 'github.com', ...args], {
+            timeout: timeoutMs,
+            maxBuffer: 8_192,
+            windowsHide: true,
+            signal: controller.signal,
+            env: {
+              GH_PROMPT_DISABLED: '1',
+              GH_NO_UPDATE_NOTIFIER: '1',
+              NO_COLOR: '1',
             },
-          ),
+          });
+        const jsonArgs = includeAuthentication ? ['--json', 'hosts'] : [];
+        const output = await Promise.race([
+          // A status read never refreshes a credential. gh added token
+          // refresh and `--no-refresh` together (2.103.0), so only a gh that
+          // rejects the flag by name, and therefore cannot refresh, is
+          // re-asked without it, within the same deadline.
+          status([...jsonArgs, '--no-refresh']).catch((error: unknown) => {
+            if (!rejectsNoRefreshFlag(error)) throw error;
+            return status(jsonArgs);
+          }),
           new Promise<never>((_, reject) => {
             timer = setTimeout(() => {
               timedOut = true;
@@ -226,6 +241,7 @@ export function createIntegrationStatusProbes(deps: {
       async run(options) {
         const result = await checkGithub(options?.includeGithubAuthentication);
         const computedBy = 'github.gh-auth-status';
+        const updatesEnabled = deps.githubUpdatesEnabled?.();
         return {
           connectionId: 'github',
           provider: 'github',
@@ -240,7 +256,15 @@ export function createIntegrationStatusProbes(deps: {
               result.reason,
             ),
             ...actions(
-              ['update-status', 'close-issue'],
+              ['update-status'],
+              'github.tracker-write-back',
+              updatesEnabled ? 'unverified' : 'unsupported',
+              updatesEnabled
+                ? 'Review a linked Task in Details to check this account, the open issue and its status label. No automatic updates.'
+                : 'GitHub Task updates are off. No issue changes when a Task changes.',
+            ),
+            ...actions(
+              ['close-issue'],
               'github.tracker-write-back',
               'unsupported',
               'Station does not automatically update GitHub issue status or close issues when a Task changes.',
@@ -362,14 +386,17 @@ export function createIntegrationStatusProbes(deps: {
     ...(['linear', 'jira'] as const).map(
       (provider): IntegrationStatusProbe => ({
         async run() {
+          const enabled = deps.trackerEnabled?.();
           return {
             connectionId: provider,
             provider,
             actions: actions(
               ['read', 'write', 'update-status', 'close-issue'],
               `${provider}.integration`,
-              'unsupported',
-              `Station cannot connect to your ${provider === 'linear' ? 'Linear' : 'Jira'} account yet. A link alone does not grant access.`,
+              enabled ? 'unverified' : 'unsupported',
+              enabled
+                ? 'Open Trackers in Project Tasks to verify your account and board. Review changes on the linked Task.'
+                : `Station cannot connect to your ${provider === 'linear' ? 'Linear' : 'Jira'} account yet. A link alone does not grant access.`,
             ),
           };
         },

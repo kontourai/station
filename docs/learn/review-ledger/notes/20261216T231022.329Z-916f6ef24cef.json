@@ -1,0 +1,15 @@
+{
+  "revision": "2de0192f5435054776249e4f092799913c1898dc",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the new optional Open Factory walkthrough against the module map, supervisor design, testing guide, shared package and server instructions. The example adds no runtime module, service workload, first-paint measurement, lifecycle or security change. Existing guidance and linked headings still apply.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Checked the new optional Open Factory walkthrough against the module map, supervisor design, testing guide, shared package and server instructions. The example adds no runtime module, service workload, first-paint measurement, lifecycle or security change. Existing guidance and linked headings still apply.","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the new optional Open Factory walkthrough against the module map, supervisor design, testing guide, shared package and server instructions. The example adds no runtime module, service workload, first-paint measurement, lifecycle or security change. Existing guidance and linked headings still apply.","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Checked the new optional Open Factory walkthrough against the module map, supervisor design, testing guide, shared package and server instructions. The example adds no runtime module, service workload, first-paint measurement, lifecycle or security change. Existing guidance and linked headings still apply.","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the new optional Open Factory walkthrough against the module map, supervisor design, testing guide, shared package and server instructions. The example adds no runtime module, service workload, first-paint measurement, lifecycle or security change. Existing guidance and linked headings still apply.","inputs":["docs/guides/development.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-12-16",
+  "reviewBy": "2027-01-30",
+  "promotionCriteria": "Recorded on/off comparison, tested disabled path, a downloaded case read back by the inspector on a real Task, and 30 days without a fix; then promote, or remove if it is unused.",
+  "extensions": []
+}

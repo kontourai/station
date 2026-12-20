@@ -1,0 +1,9 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The audit declares the automation hold read as not held for fixtures; the fixture rules on this page still hold.","inputs":["tests/helpers/fixture-audit.ts"]},
+
+    {"path":"tests/AGENTS.md","note":"The audit declares the automation hold read as not held for fixtures; the fixture rules on this page still hold.","inputs":["tests/helpers/fixture-audit.ts"]}
+  ]
+}

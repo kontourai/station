@@ -1,0 +1,19 @@
+{
+  "revision": "f002a5e837af0cefac67030d7304d7a3ddd3a450",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the deferred Details commands against the composer policy. The row still owns draft discard and Undo, and opening Details does not send a message or change the composer.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx","src-ui/src/components/chat-dock/InboxDetailsActions.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The existing Details sheet now renders the menu on demand. Its trigger, focus restoration, dismissal and swipe controls stay with the row, preserving keyboard and touch access.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx","src-ui/src/components/chat-dock/InboxDetailsActions.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified that Task Details still offers Pin and Copy IDs under the same preview. Chat Details retains Snooze, Mark done, Reopen and draft actions as available for the row.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/InboxTaskRow.tsx","src-ui/src/components/chat-dock/InboxDetailsActions.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The inventory now points to the Details menu renderer. Touch actions, focus restoration and dismissal still use the same row and sheet contracts. No styling or server behavior changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The inventory now points to the Details menu renderer. Touch actions, focus restoration and dismissal still use the same row and sheet contracts. No styling or server behavior changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"The inventory now points to the Details menu renderer. Touch actions, focus restoration and dismissal still use the same row and sheet contracts. No styling or server behavior changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The inventory now points to the Details menu renderer. Touch actions, focus restoration and dismissal still use the same row and sheet contracts. No styling or server behavior changed.","inputs":["docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

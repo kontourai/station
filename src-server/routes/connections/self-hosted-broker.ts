@@ -817,6 +817,25 @@ export function createSelfHostedBrokerRoutes(
     }),
   );
   app.post(
+    '/leases/pause',
+    invoke(async (c) => {
+      const { body, credential } = await parse(c);
+      exact(body, ['scope', 'expectedRevision']);
+      if (
+        typeof body.expectedRevision !== 'number' ||
+        !Number.isSafeInteger(body.expectedRevision) ||
+        body.expectedRevision < 0
+      )
+        throw new Error('invalid_request');
+      service.pause(
+        body.scope as BrokerScope,
+        credential,
+        body.expectedRevision,
+      );
+      return { paused: true };
+    }),
+  );
+  app.post(
     '/leases/withdraw',
     invoke(async (c) => {
       const { body, credential } = await parse(c);

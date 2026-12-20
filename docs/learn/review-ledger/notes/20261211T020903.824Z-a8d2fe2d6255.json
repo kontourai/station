@@ -1,0 +1,23 @@
+{
+  "revision": "77a55b6df0a2f196592d9286d654b3e2b8555255",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the entry provider tree and share-link handoff. Restoring the app-level analytics provider preserves Auth, API base and share routing order.","inputs":["docs/design/answer-share-permalinks.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the main entry and its native boot checks. The app-level analytics provider wraps the interactive shell and stays behind the existing native relay and boot gates.","inputs":["docs/guides/native-shell-verification.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the entry provider tree and responsive surface bootstrap. The analytics context wraps the same locale, device and pane providers without changing their responsive behavior.","inputs":["docs/guides/responsive-ui.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed theme preloading and the branding and appearance bridges in the main entry. Restoring the analytics provider preserves the existing theme application and bridge order.","inputs":["docs/guides/theming.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the API-base and authority providers around the entry tree. The restored analytics scope uses the existing query client and follows the same authority and invalidation paths.","inputs":["docs/patterns/backend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed entry and Profile ownership. The app-level analytics provider supplies the same Profile usage, achievements, refresh and rescan consumers through the existing SDK hooks.","inputs":["docs/patterns/frontend.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed runtime entry configuration and API-base injection. The app-level analytics provider adds no configuration or environment variable and leaves the entry boot contract intact.","inputs":["docs/reference/env-vars.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the analytics provider and Profile usage consumer against the SDK hooks. Restoring the provider to the app root keeps the same query and rescan contracts.","inputs":["docs/reference/sdk.md","src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the entry boot and native recovery boundary. The app-level analytics provider remains inside the ordinary interactive shell and retains the existing recovery entry.","inputs":["docs/user/native-recovery.md","src-ui/src/main.tsx"]}
+  ]
+}

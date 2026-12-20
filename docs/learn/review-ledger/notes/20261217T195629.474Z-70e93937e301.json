@@ -1,0 +1,113 @@
+{
+  "revision": "60370f1176814d02eb6f6b4cc808bbedaa5e9217",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the plugin installation and recovery links. The new optional switch appears after activation and does not change discovery or installation.","inputs":["README.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","note":"Compared the new desktop command with the sidecar decision. Input checks run inside the existing shell without attaching to or starting another Station service.","inputs":["docs/adr/0015-restore-desktop-owned-command-station-sidecar.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/architecture.md","note":"The SDK root adds activation types only. Runtime composition still enters through the existing plugin registry and SDK contexts.","inputs":["docs/architecture.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The native command remains in the desktop crate and the adapter is loaded by PluginRegistry. The existing desktop and UI module owners remain accurate.","inputs":["docs/architecture/module-map.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The per-session dialog controls device metadata independently of first-run local setup and server updates. The existing desktop-shell link and defaults still apply.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/desktop-build.md","docs/guides/feature-previews.md","src-desktop/src/managed_host.rs"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The new command checks the main webview and takes no URL. Browser preview admission and loopback validation are unchanged.","inputs":["docs/design/browser-preview-pane-mvp.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the native bridge route. Activity snapshots use a local command and never use the broker HTTP transport or credentials.","inputs":["docs/design/connection-broker.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/connection-list-recovery.md","note":"Session grants live in memory. The saved Station list, genesis lock and recovery ownership stay in the existing native store.","inputs":["docs/design/connection-list-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"The public activation context adds optional device capabilities alongside the existing supported host hooks. No server extension slot or isolated frame API changed.","inputs":["docs/design/extensibility-audit.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/design/instance-registry.md","note":"Device checks use neither Station homes nor port allocation. They add no instance registry entry or lifecycle owner.","inputs":["docs/design/instance-registry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/knowledge-recall-ui.md","note":"The new root type exports do not change KnowledgeRecall, retrieval limits or the UI projection of records.","inputs":["docs/design/knowledge-recall-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"The activity module is compiled for desktop targets only. Mobile credential storage and broker registration retain the same authority.","inputs":["docs/design/mobile-credential-authority.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Documented the consent dialog, optional capability report, device providers, sampling limits and trust boundary. Checked their native and SDK callers.","inputs":["docs/design/native-capabilities.md","src-desktop/src/lib.rs","src-ui/src/platform/native/__tests__/capability-report-dev-build.test.ts","src-ui/src/platform/native/tauri.ts","src-ui/src/platform/native/types.ts","src-ui/src/platform/native/web.ts","src-desktop/src/audio_activity.rs","src-desktop/src/audio_activity/macos.rs","src-desktop/src/audio_activity/windows.rs","src-desktop/src/audio_activity/linux.rs","src-desktop/src/audio_activity/linux/pipewire.rs","src-ui/src/platform/native/audioActivity.ts","src-ui/src/platform/native/__tests__/audioActivity.test.ts","src-ui/src/core/desktopPluginActivation.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"The new SDK port uses the existing local notifier and explicit permission. It adds no push token, remote delivery or notification routing contract.","inputs":["docs/design/notification-delivery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed native command scope. An ephemeral activity token cannot provision an operator, change a device or authorize HTTP requests.","inputs":["docs/design/operator-device-access.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/design/pane-host-contract.md","note":"The activation callback is independent of the pane transports. No new frame message, renderer or workspace pane grant is introduced.","inputs":["docs/design/pane-host-contract.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"Traced the local bundle path and draft path. In-process code shares the window trust domain, and no plugin identity is trusted for the native dialog. CSP and frame isolation remain intact.","inputs":["docs/design/plugin-authority-model.md","src-ui/src/__tests__/PluginRegistry.csp.test.ts","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Activation follows existing installed bundle admission. Distribution lock grants, remote consent policy and fallback behavior are unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/design/ssh-launched-environments.md","note":"The Linux provider runs only bounded local audio utilities with fixed arguments. It adds no SSH connection, launch or environment authority.","inputs":["docs/design/ssh-launched-environments.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/android-build.md","note":"Android omits the activity command. Older reports remain accepted without the optional entry. Android media and manifest instructions remain accurate.","inputs":["docs/guides/android-build.md","src-desktop/src/lib.rs","src-ui/src/core/PluginRegistry.ts","src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The device watch follows connection cancellation and persists no profiles, pairing links or credentials. Existing connection instructions still apply.","inputs":["docs/guides/connections.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed desktop installed asset routing and native registration. There is no new build dependency, protocol or packaging step. Detection is conditional at runtime.","inputs":["docs/guides/desktop-build.md","src-desktop/src/lib.rs","src-ui/src/__tests__/PluginRegistry.csp.test.ts","src-ui/src/core/PluginRegistry.ts","src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Activity polling belongs to an installed plugin lifetime and is independent of tray subscriptions, desktop companion actions and saved preferences.","inputs":["docs/guides/desktop-tray.md","src-desktop/src/lib.rs","src-ui/src/core/PluginRegistry.ts","src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Documented desktop ownership, opt-in session lifetime, resource use, disabling and evidence for promotion alongside the shell previews.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Plugin authors can use the optional root context through the linked SDK reference. The general integration routes and API authentication remain the same.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The local collaboration lab does not grant desktop input access. Shared server and client isolation instructions remain unchanged.","inputs":["docs/guides/local-collaboration-lab.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"The capability is absent on both mobile targets. No mobile permission declarations, native HTTP paths or release evidence changed.","inputs":["docs/guides/mobile-release.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The native command is compiled into the existing shell and adds no packaged sidecar, new artifact or release lane.","inputs":["docs/guides/native-releases.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Compared the new command with the IPC metadata test. It checks injected webview and the sole request argument through the existing contract verification path.","inputs":["docs/guides/native-shell-verification.md","src-desktop/src/ipc_contract.rs","src-desktop/src/lib.rs","src-ui/src/platform/native/nativeCommandContract.json"]},
+
+    {"path":"docs/guides/nightly.md","note":"The feature requires a host report and user action. It does not alter Nightly channel identity, installation or promotion.","inputs":["docs/guides/nightly.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/plugins.md","note":"Added entry-point guidance for optional activity and notification ports, manual fallback and plugin-owned reminder behavior after installed bundle admission.","inputs":["docs/guides/plugins.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The activity command has no network listener, channel selection or port. Verified channel identity and existing profile routing are unchanged.","inputs":["docs/guides/release-channel-ports.md","src-desktop/src/lib.rs","src-ui/src/core/PluginRegistry.ts","src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The desktop preview does not change signing, release eligibility or ring identity. Target support remains a per-build observation.","inputs":["docs/guides/release-rings.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The new SDK exports are types. No shared breakpoint, layout primitive or responsive host requirement changed.","inputs":["docs/guides/responsive-ui.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Input checks run on the device without using the self-hosted broker. Native broker setup and transport remain separate.","inputs":["docs/guides/self-hosted-broker.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-entry.md","note":"No mobile target receives this command or a new media entitlement. Existing store submission prerequisites still apply.","inputs":["docs/guides/store-entry.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/store-listing.md","note":"The desktop-only activity preview changes no mobile release or supported use claims in store copy.","inputs":["docs/guides/store-listing.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/guides/theming.md","note":"No new token, component theme or CSS runtime is exported through the SDK root. App styling stays in the plugin.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The SDK additions describe device activity at frontend activation. No backend route, persistence model or service registration is introduced.","inputs":["docs/patterns/backend.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The new optional ports follow existing SDK imports. Native IPC remains behind a lazy platform adapter with cleanup on activation disposal.","inputs":["docs/patterns/frontend.md","packages/sdk/src/index.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The feature guide adds an opt-in desktop preview. Existing campaign evidence requirements for packaged and physical devices are unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","docs/guides/feature-previews.md"]},
+
+    {"path":"docs/reference/api.md","note":"Verified the IPC action is desktop-local. It introduces no HTTP endpoint, bundle route or additional API grant.","inputs":["docs/reference/api.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/reference/sdk.md","note":"Added the activation context, abortable watch example, return values and separately authorized device notification limits. Checked public exports and host behavior.","inputs":["docs/reference/sdk.md","packages/sdk/src/index.ts","src-ui/src/core/PluginRegistry.ts","packages/sdk/src/audioActivity.ts","src-ui/src/core/desktopPluginActivation.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The dynamic import is internal to desktop delivery. It adds no module to the shared plugin runtime and changes no shim name.","inputs":["docs/reference/shared.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The main-window prompt issues a local session token only. No relay, remote HTTP or server operator authorization accepts it.","inputs":["docs/security/remote-access-threat-model.md","src-desktop/src/lib.rs"]},
+
+    {"path":"docs/user/getting-started.md","note":"Plugin installation and getting started links remain valid. Device monitoring is optional after installation and unnecessary for starting Station.","inputs":["docs/user/getting-started.md","docs/guides/plugins.md"]},
+
+    {"path":"docs/user/native-recovery.md","note":"The local activity grant expires in memory and requires no recovery data. Existing native connection and credential recovery actions still apply.","inputs":["docs/user/native-recovery.md","src-desktop/src/lib.rs"]},
+
+    {"path":"examples/elevenlabs-voice/README.md","note":"Checked voice example activation. It still uses its provider and audio interfaces and has no dependency on desktop activity ports.","inputs":["examples/elevenlabs-voice/README.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"examples/meeting-transcription/README.md","note":"The transcription example uses its own components. Optional input indicators do not provide audio or change its SDK or plugin requirements.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Provider-only plugins still load through the same public registry contract. No activity port is required by the example.","inputs":["examples/shared-providers/README.md","src-ui/src/core/PluginRegistry.ts"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference remains the public tutorial owner. New declarations are exported through the existing root and do not introduce a new subpath.","inputs":["packages/sdk/AGENTS.md","docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/README.md","note":"Verified the root entry point and existing authoring example. The optional activation types add no runtime import requirement or provider dependency.","inputs":["packages/sdk/README.md","packages/sdk/src/index.ts"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"The desktop-only activity provider does not compile for Android and makes no change to native keyring or credential storage.","inputs":["patches/android-native-keyring-store/README.md","src-desktop/src/lib.rs"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"The new desktop command reads local metadata without HTTP or peer traffic. Pion transport ownership and packaging remain unchanged.","inputs":["src-server/services/connections/pion-peer/README.md","src-desktop/src/lib.rs"]}
+  ]
+}

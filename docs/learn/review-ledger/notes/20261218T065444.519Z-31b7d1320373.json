@@ -1,0 +1,17 @@
+{
+  "revision": "91f6b4533d7c743b2650dee189498ae2ce8de525",
+
+  "notes": [
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"Traced the replay store filename constant to the Station home archive and rollback filters. Task replay receipts and operator verdicts follow the same state backup rules as the Task graph. The CLI and module guidance, distribution schema recovery, configuration roots, ACP profiles and media download exclusions still apply.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the replay store filename constant to the Station home archive and rollback filters. Task replay receipts and operator verdicts follow the same state backup rules as the Task graph. The CLI and module guidance, distribution schema recovery, configuration roots, ACP profiles and media download exclusions still apply.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Traced the replay store filename constant to the Station home archive and rollback filters. Task replay receipts and operator verdicts follow the same state backup rules as the Task graph. The CLI and module guidance, distribution schema recovery, configuration roots, ACP profiles and media download exclusions still apply.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Traced the replay store filename constant to the Station home archive and rollback filters. Task replay receipts and operator verdicts follow the same state backup rules as the Task graph. The CLI and module guidance, distribution schema recovery, configuration roots, ACP profiles and media download exclusions still apply.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Traced the replay store filename constant to the Station home archive and rollback filters. Task replay receipts and operator verdicts follow the same state backup rules as the Task graph. The CLI and module guidance, distribution schema recovery, configuration roots, ACP profiles and media download exclusions still apply.","inputs":["packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the replay store filename constant to the Station home archive and rollback filters. Task replay receipts and operator verdicts follow the same state backup rules as the Task graph. The CLI and module guidance, distribution schema recovery, configuration roots, ACP profiles and media download exclusions still apply.","inputs":["packages/shared/src/station-home-store-registry.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Added 'Cite part of a message': checked against the toolbar's mouse/native/phone-browser offers, chip insertion at the caret, 16-citation limit, preview-gated user-message/tool-output citing and comments, sent cards, jump-and-highlight and the changed-text notice. Mention and pull request sections unchanged.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

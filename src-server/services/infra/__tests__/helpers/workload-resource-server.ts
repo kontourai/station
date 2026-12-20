@@ -14,13 +14,14 @@ import {
   closeChildWorkload,
   execFileChildWorkload,
   ownWorkloadTransport,
-  prepareChildWorkload,
   spawnChildWorkload,
   watchChildWorkloadOomKills,
 } from '@kontourai/station-shared/child-workload';
-import { createMCPTransport } from '@kontourai/station-shared/mcp';
+import {
+  createMCPTransport,
+  createWorkloadOwnedStdioTransport,
+} from '@kontourai/station-shared/mcp';
 import { Client } from '@modelcontextprotocol/client';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { NodePtyAdapter } from '../../../../adapters/node-pty-adapter.js';
 import {
   CodexAdapterTransport,
@@ -204,23 +205,31 @@ const server = createServer(async (request, response) => {
     }
     if (url.pathname === '/mcp') {
       const script =
-        'const {spawn}=require("node:child_process");process.stdin.once("data",()=>{const c=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{detached:true,stdio:["ignore",1,2],windowsHide:true});c.unref();console.log(JSON.stringify({jsonrpc:"2.0",id:1,result:{descendant:c.pid}}));setTimeout(()=>process.exit(0),50)})';
-      const launch = url.searchParams.has('legacy')
-        ? prepareChildWorkload(process.execPath, ['-e', script])
-        : undefined;
-      const transport = launch
-        ? ownWorkloadTransport(
-            new StdioClientTransport({
-              command: launch.command,
-              args: launch.args,
+        'const {spawn}=require("node:child_process");process.stdin.once("data",()=>{const c=spawn(process.execPath,["-e","setInterval(()=>{},1000)"],{detached:true,stdio:["ignore",1,2],windowsHide:true});c.unref();console.log(JSON.stringify({jsonrpc:"2.0",id:1,result:{descendant:c.pid,argv:process.argv.slice(1)}}));setTimeout(()=>process.exit(0),50)})';
+      // `?owned=1` is the Strands runtime's composition (#6081): the shipping
+      // workload-owned stdio transport, with a secure argument reference,
+      // retired by the caller's own `ownWorkloadTransport`.
+      const owned = url.searchParams.has('owned')
+        ? createWorkloadOwnedStdioTransport(
+            {
+              command: process.execPath,
+              args: ['-e', script, '$' + '{FIXTURE_TOKEN}'],
               env: Object.fromEntries(
-                Object.entries(launch.env).filter(
+                Object.entries(process.env).filter(
                   (entry): entry is [string, string] => entry[1] !== undefined,
                 ),
               ),
-            }),
-            launch,
+            },
+            {
+              names: ['FIXTURE_TOKEN'],
+              values: { FIXTURE_TOKEN: 'fixture-workload-value' },
+            },
           )
+        : undefined;
+      if (owned && !owned.launch)
+        throw new Error('The workload launcher prepared no owned launch');
+      const transport = owned
+        ? ownWorkloadTransport(owned.transport, owned.launch)
         : createMCPTransport({
             id: 'resource-proof',
             kind: 'mcp',

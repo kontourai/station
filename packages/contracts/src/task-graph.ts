@@ -648,6 +648,8 @@ export interface TaskRecord {
   description: string;
   priority: TaskPriority;
   status: TaskStatus;
+  /** Read projection while dispatch is establishing an execution. */
+  statusLocked?: true;
   skillName?: string;
   agentId?: string;
   createdBy: string;
@@ -688,6 +690,8 @@ export interface TaskRecord {
    * it are the item's "new comments". Absent until one of those reads.
    */
   workItemObservedAt?: string;
+  /** Immutable provider issue ID pinned by verified Jira or Linear import. */
+  workItemNativeId?: string;
   /**
    * How `workItemRef` entered the Task (#4003 review F4). `project-board`:
    * the Project offered this ref through its ready queue or a verified
@@ -1402,19 +1406,30 @@ export function createTaskSessionId(
   return `task-${taskId}-${dispatchIndex}`;
 }
 
+/**
+ * Whether a Session id has the shape `createTaskSessionId` gives a Task's
+ * dispatched Session. A client reads it to skip a Task-only read for a chat
+ * that is not one; it grants nothing, and the server decides every action.
+ */
+export function isTaskSessionIdShape(sessionId: string): boolean {
+  return /^task-.+-\d+$/u.test(sessionId);
+}
+
 /** Shared wording for Task controls and server-authored room status lines. */
-export function taskStatusLabel(status: TaskStatus): string {
-  return {
-    todo: 'To do',
-    ready: 'To do',
-    triage: 'To do',
-    verification: 'In review',
-    in_progress: 'In progress',
-    review: 'In review',
-    blocked: 'Blocked',
-    done: 'Done',
-    canceled: 'Canceled',
-  }[status];
+export function taskStatusLabel(status: TaskStatus) {
+  return (
+    {
+      todo: 'To do',
+      ready: 'To do',
+      triage: 'Backlog',
+      verification: 'In review',
+      in_progress: 'In progress',
+      review: 'In review',
+      blocked: 'Blocked',
+      done: 'Done',
+      canceled: 'Canceled',
+    } as const
+  )[status];
 }
 
 /** Station's prompt/proposal seam. This is not a Builder Kit invocation. */

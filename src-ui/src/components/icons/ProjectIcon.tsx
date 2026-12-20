@@ -50,6 +50,12 @@ interface ProjectIconProps {
   label?: string;
 }
 
+export function storedProjectIcon(project: ProjectIconProps['project']) {
+  return displayableProjectIcon(
+    project.icon ?? (project.iconDisabled ? undefined : project.derivedIcon),
+  );
+}
+
 /**
  * A project's identity mark, the way `AgentIcon` is an agent's: the chosen
  * icon rendered through `BrandIcon` (glyph or same-origin image, never a
@@ -64,9 +70,7 @@ export function ProjectIcon({
   swatchClassName,
   label,
 }: ProjectIconProps) {
-  const icon = displayableProjectIcon(
-    project.icon ?? (project.iconDisabled ? undefined : project.derivedIcon),
-  );
+  const icon = storedProjectIcon(project);
   const classes = (...names: Array<string | undefined | false>) =>
     names.filter(Boolean).join(' ');
   const a11y = label

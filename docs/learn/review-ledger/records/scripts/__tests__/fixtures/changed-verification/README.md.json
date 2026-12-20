@@ -5,16 +5,18 @@
 
   "state": "classified",
 
-  "summary": "One-sentence fixture marker. scenarios.json names this README as a boundary-selection input; it is not a production feature or executable module.",
+  "summary": "Selector fixture scope, disposable checkout, narrow target and the distinction between elapsed test time and the full command duration.",
 
-  "limits": "Preserved intentionally minimal fixture text. Focused selector tests verify fixture consumption, not global changed-test completeness.",
+  "limits": "This fixture covers one representative selection. Its timeout does not specify CI latency.",
 
   "sources": [
     "scripts/__tests__/changed-verification.test.ts",
 
     "scripts/__tests__/fixtures/changed-verification/scenarios.json",
 
-    "scripts/run-changed-verification.mjs"
+    "scripts/run-changed-verification.mjs",
+
+    "scripts/__tests__/fixtures/changed-verification/narrow-diff.json"
   ],
 
   "checks": [

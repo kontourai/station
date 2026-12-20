@@ -14,9 +14,11 @@
  *  - Station Voice starts only on request and reviews speech before sending
  *  - /api/system/capabilities response populates provider dropdowns
  */
+import { agentId } from '@kontourai/station-contracts/agent-identity';
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { expect } from '@playwright/test';
 import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   seedActiveChats,
   seedOrchestrationRoutes,
@@ -395,7 +397,7 @@ test('dictation retries a denied microphone and appends once without sending', a
   await checkDictationRetry(
     page,
     form.getByRole('textbox', { name: 'What would you like done?' }),
-    form.getByRole('button', { name: 'Speak message' }),
+    form.getByRole('button', { name: 'Dictate message' }),
   );
 });
 
@@ -409,27 +411,58 @@ test.describe('Voice Providers — Station Voice calls', () => {
     await page.addInitScript(() => {
       window.localStorage.setItem('station:onboarding-setup-dismissed', '1');
     });
-    await seedActiveChats(page, [
-      {
-        sessionId: 'conv-1',
-        conversationId: 'conv-1',
-        agentSlug: 'dev-agent',
-        model: 'claude-sonnet',
-        provider: 'station-agent',
-        providerOptions: {},
-        orchestrationSessionStarted: false,
-        ephemeralMessages: [],
-        inputHistory: [],
-      },
-    ]);
-    await seedOrchestrationRoutes(page);
-    await mockRuntimeConversation(page, {
+    const conversation = {
       id: 'conv-1',
-      agentSlug: 'dev-agent',
+      agentSlug: agentId('dev-agent'),
       title: 'Dev Agent Chat',
       projectSlug: 'dev',
       provider: 'station-agent',
       model: 'claude-sonnet',
+    };
+    const { id, agentSlug, title, projectSlug, provider, model } = conversation;
+    await seedActiveChats(page, [
+      {
+        sessionId: id,
+        conversationId: id,
+        agentSlug,
+        model,
+        provider,
+        providerOptions: {},
+        orchestrationSessionStarted: true,
+        ephemeralMessages: [],
+        inputHistory: [],
+      },
+    ]);
+    await seedOrchestrationRoutes(page, {
+      conversationLookups: { [id]: { ...conversation, currentSessionId: id } },
+    });
+    // Restored provider chats are reconciled against this catalog on mount.
+    // An empty live catalog can prune the fixture before Talk loads.
+    const session: OrchestrationSessionSummary = {
+      threadId: id,
+      conversationId: id,
+      assignedAgentSlug: agentSlug,
+      displayTitle: title,
+      projectSlug,
+      provider,
+      model,
+      status: 'ready',
+      lifecycleState: 'idle',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 0,
+      createdAt: '2026-07-19T10:00:00Z',
+      updatedAt: '2026-07-19T10:05:00Z',
+    };
+    await page.route('**/api/orchestration/sessions/read-model', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({ json: { success: true, data: [session] } })
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await mockRuntimeConversation(page, {
+      ...conversation,
       canContinue: true,
       turns: () => [],
     });
@@ -440,7 +473,11 @@ test.describe('Voice Providers — Station Voice calls', () => {
         body: CAPABILITIES_RESPONSE,
       }),
     );
-    await installSpeechInput(page);
+    await installSpeechInput(
+      page,
+      false,
+      `${'Review these release notes. '.repeat(100)}Final sentence.`,
+    );
   });
 
   for (const width of [390, 1440]) {
@@ -472,7 +509,18 @@ test.describe('Voice Providers — Station Voice calls', () => {
           sends.push(request.url());
       });
       await page.goto('/?dock=open&maximize=true&chat=conv-1');
-      await page.getByRole('button', { name: 'Talk', exact: true }).click();
+      if (width === 390) {
+        // A phone row carries one voice control; Talk is listed under it.
+        await expect(
+          page.getByRole('button', { name: 'Talk with Dev Agent' }),
+        ).toHaveCount(0);
+        await page.getByRole('button', { name: 'Voice', exact: true }).click();
+        await page
+          .getByRole('menuitem', { name: 'Talk with Dev Agent', exact: true })
+          .click();
+      } else {
+        await page.getByRole('button', { name: 'Talk with Dev Agent' }).click();
+      }
       const call = page.getByRole('dialog', { name: /Voice with/ });
       await expect(call.getByRole('checkbox')).not.toBeChecked();
       await expect(page.locator('html')).not.toHaveAttribute(
@@ -484,6 +532,42 @@ test.describe('Voice Providers — Station Voice calls', () => {
         'data-mic-started',
         'yes',
       );
+      const activity = call.locator('.call-activity');
+      await expect(activity).toBeVisible();
+      const pulseDuration = () =>
+        activity
+          .locator('span')
+          .first()
+          .evaluate((element) =>
+            Number.parseFloat(getComputedStyle(element).animationDuration),
+          );
+      await expect.poll(pulseDuration).toBeGreaterThan(0.1);
+      for (const theme of ['dark', 'light'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        await call.evaluate(async (element) => {
+          const transitions = element
+            .getAnimations({ subtree: true })
+            .filter((animation) => animation instanceof CSSTransition);
+          await Promise.allSettled(
+            transitions.map((animation) => animation.finished),
+          );
+        });
+        await page.screenshot({
+          path: testInfo.outputPath(`listening-${width}-${theme}.png`),
+        });
+      }
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await expect.poll(pulseDuration).toBeLessThan(0.001);
+      if (width === 1440) {
+        const handle = call.getByText('Dev Agent', { exact: true });
+        const start = await call.boundingBox();
+        await handle.hover();
+        await page.mouse.down();
+        await page.mouse.move(550, 250, { steps: 5 });
+        await page.mouse.up();
+        expect((await call.boundingBox())!.x).toBeLessThan(start!.x - 100);
+      }
       await call.getByRole('button', { name: 'Minimize' }).click();
       const strip = page.getByRole('region', { name: /Voice with/ });
       await expect(strip).toHaveCSS('display', 'grid');
@@ -491,9 +575,21 @@ test.describe('Voice Providers — Station Voice calls', () => {
       await expect(
         strip.getByRole('button', { name: 'End call' }),
       ).toBeInViewport({ ratio: 1 });
+      await expect(strip.locator('.call-activity')).toBeInViewport({
+        ratio: 1,
+      });
+      await page.screenshot({
+        path: testInfo.outputPath(`compact-${width}.png`),
+      });
+      await strip.getByRole('button', { name: 'Mute' }).click();
+      await expect(strip.getByText('Muted')).toBeVisible();
+      await expect(strip.locator('.call-activity')).toHaveCount(0);
+      await strip.getByRole('button', { name: 'Resume' }).click();
+      await expect(strip.getByText('Listening')).toBeVisible();
       await strip.getByRole('button', { name: 'Expand' }).click();
       await call.getByRole('button', { name: 'Done speaking' }).click();
       await expect(call.getByText('the release notes')).toBeVisible();
+      await expect(activity).toHaveCount(0);
       await expect(
         call.getByRole('button', { name: 'Send message' }),
       ).toBeEnabled();
@@ -513,6 +609,19 @@ test.describe('Voice Providers — Station Voice calls', () => {
         await page.screenshot({
           path: testInfo.outputPath(`call-${width}-${theme}.png`),
         });
+      }
+      if (width === 1440) {
+        await call.getByRole('button', { name: 'Try again' }).click();
+        await call.getByRole('button', { name: 'Done speaking' }).click();
+        const transcript = call.getByRole('region', { name: 'Transcript' });
+        await expect(transcript).toContainText('Final sentence.');
+        await call.getByRole('button', { name: 'Send message' }).focus();
+        await page.keyboard.press('Shift+Tab');
+        await expect(transcript).toBeFocused();
+        await page.keyboard.press('End');
+        await expect
+          .poll(() => transcript.evaluate((el) => el.scrollTop))
+          .toBeGreaterThan(0);
       }
       await call.getByRole('button', { name: 'End call' }).click();
       await expect(call).toHaveCount(0);

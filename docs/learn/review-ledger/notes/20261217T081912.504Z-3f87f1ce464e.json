@@ -1,0 +1,7 @@
+{
+  "revision": "d2c3644c1d1583447eb9c1377d73ff82303282e1",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Re-reviewed after #6604 regenerated src-server/tools/station-docs-content.ts with npm run docs:mcp:generate. The only generated change is the architecture work-and-projects topic gaining one sentence on the UI's shared linked pull request cache (30s reuse, 60s visible poll, refresh on link/unlink/removal). This page describes the static Corpus bundle, its tools, version and digest semantics in general and makes no claim about that paragraph; it stays accurate.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

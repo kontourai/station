@@ -31,6 +31,23 @@ describe('toastStore.show', () => {
     ).toHaveLength(1);
   });
 
+  test('counts repeats without merging different destinations or overwriting diagnostics', () => {
+    const id = toastStore.show('Saved');
+    toastStore.show('Saved');
+    for (const path of ['/one', '/two'])
+      toastStore.show('Saved', undefined, 5000, undefined, {
+        navigateTo: { path },
+      });
+    expect(toastStore.getSnapshot()).toHaveLength(3);
+    expect(
+      toastStore.getHistorySnapshot().find((item) => item.id === id)
+        ?.occurrences,
+    ).toBe(2);
+    expect(
+      toastStore.getSnapshot().map((item) => item.metadata?.navigateTo),
+    ).toEqual([undefined, { path: '/one' }, { path: '/two' }]);
+  });
+
   test('strips ANSI from the stored toast message', () => {
     toastStore.show(`${ESC}[31mboom${ESC}[0m`, 's2', 100_000);
     const toast = toastStore.getSnapshot().find((t) => t.sessionId === 's2');

@@ -1,0 +1,9 @@
+{
+  "revision": "5910db83ac095776b4542f4626b0f48595882350",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the merged room runtime and presence handlers. Replica transfer remains a separate local operation with a current scope and a home-transfer grant. The optional typing command checks discussion permission and increasing sequence, expires in five seconds and does not extend the visit. Past answers still use independent publication reads.","inputs":["docs/reference/api.md","src-server/services/orchestration/project-task-room-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the combined guest procedure with project-guest-shared-task-live and the guest presence and Agent handoff helpers. The script exercises incomplete invitation recovery, password visibility, Check access, opt-in typing, the six command fields, definition fingerprints, exact comment focus, archived answers after model shutdown and session throttling. This is source review and preserves the dated limits on real participant and device coverage.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md"]}
+  ]
+}

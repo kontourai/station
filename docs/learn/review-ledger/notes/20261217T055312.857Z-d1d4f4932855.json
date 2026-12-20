@@ -1,0 +1,7 @@
+{
+  "revision": "3f4508b31a4cda4b8fcc18a4d3cce09ba29415d4",
+
+  "notes": [
+    {"path":"docs/decisions/personal-coordinator-session.md","note":"Main trimmed this decision record evidence; this change only stops quoting a held automation chat title in a coordinator item (#5869).","inputs":["docs/decisions/personal-coordinator-session.md","src-server/services/orchestration/__tests__/coordinator-session.test.ts","src-server/services/orchestration/coordinator-session.ts"]}
+  ]
+}

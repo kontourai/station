@@ -60,6 +60,10 @@ import { registerPluginLifecycleRoutes } from './plugin-lifecycle-routes.js';
 import { preparePluginProviders } from './plugin-loader.js';
 import { registerPluginOperationalContributionRoutes } from './plugin-operational-contribution-routes.js';
 import { registerPluginPublicRoutes } from './plugin-public-routes.js';
+import {
+  type RolloutServices,
+  registerPluginRolloutRoutes,
+} from './plugin-rollout-routes.js';
 import { registerPluginSafeModeRoutes } from './plugin-safe-mode-routes.js';
 import { registerPluginValidateRoutes } from './plugin-validate-routes.js';
 import {
@@ -72,6 +76,7 @@ export function createPluginRoutes(
   logger: Logger,
   eventBus?: EventBus,
   runtime?: {
+    rollouts?: RolloutServices;
     browserRecovery?: PluginBrowserRecovery;
     operationalContributions?: PluginOperationalContributions;
     recoveryInventoryPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
@@ -370,7 +375,25 @@ export function createPluginRoutes(
     // path and the same derivation as `GET /api/plugins`.
     projectVisiblePlugins,
   });
+  const rollouts = registerPluginRolloutRoutes(app, {
+    runtime: runtime?.rollouts,
+    visibility: runtime?.visibility,
+    recovery: browserRecovery,
+    runner: runtime?.applyConfigurationMutation,
+    events: eventBus,
+    projectHomeDir,
+    agentsDir,
+    pluginsDir,
+    logger,
+    eventBus,
+    packageMcpJournal: runtime?.packageMcpJournal,
+    installationHost: runtime?.installationHost,
+    registryTrustPolicyAuthority: runtime?.registryTrustPolicyAuthority,
+    buildPlugin: (dir, name, manifest) =>
+      buildPlugin(dir, name, logger, manifest),
+  });
   registerPluginLifecycleRoutes(app, {
+    managesUpdates: (name) => rollouts?.manages(name) ?? false,
     agentEngineChoice: runtime?.agentEngineChoice,
     onTelemetryRemoval: runtime?.onTelemetryRemoval,
     registryTrustPolicyAuthority: runtime?.registryTrustPolicyAuthority,

@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Checked: MentionAutocomplete.tsx replaces FileMentionAutocomplete as the only consumer of coding-file-mentions-query in the composer, for its Files group.","inputs":["docs/design/extensibility-audit.md"]}
+  ]
+}

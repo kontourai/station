@@ -1,0 +1,15 @@
+{
+  "revision": "6791e32fc79749ad772f72c6e153fccd74053be0",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Compared the CSS delta with the approval walkthrough and starter guidance. Only preview date fields, category chips and the obsolete range error selector changed. The request inspector and default approval layout are untouched. The archived image and video remain historical and were not recaptured.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Compared the CSS delta with the approval walkthrough and starter guidance. Only preview date fields, category chips and the obsolete range error selector changed. The request inspector and default approval layout are untouched. The archived image and video remain historical and were not recaptured.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Compared the CSS delta with the approval walkthrough and starter guidance. Only preview date fields, category chips and the obsolete range error selector changed. The request inspector and default approval layout are untouched. The archived image and video remain historical and were not recaptured.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the CSS delta with the approval walkthrough and starter guidance. Only preview date fields, category chips and the obsolete range error selector changed. The request inspector and default approval layout are untouched. The archived image and video remain historical and were not recaptured.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the CSS delta with the approval walkthrough and starter guidance. Only preview date fields, category chips and the obsolete range error selector changed. The request inspector and default approval layout are untouched. The archived image and video remain historical and were not recaptured.","inputs":["src-ui/src/pages/NotificationsPage.css"]}
+  ]
+}

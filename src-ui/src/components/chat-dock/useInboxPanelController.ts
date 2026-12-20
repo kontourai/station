@@ -3,6 +3,7 @@ import type { InboxStatusFilter } from '@kontourai/station-contracts/device-sett
 import {
   type RefObject,
   useCallback,
+  useDeferredValue,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -15,7 +16,10 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { migrateSnoozeKeys } from '../../utils/activity-snooze-store';
 import { migrateInboxDismissals } from '../../utils/inbox-dismissal-store';
 import { migrateInboxPins } from '../../utils/inbox-pin-store';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import { workItemPromotions } from '../../utils/work-item-promotion';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
@@ -81,12 +85,15 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     migrateInboxDismissals(pairs, namespace);
   }, [items, workFacts, now, namespace]);
   const [query, setQuery] = useState('');
+  // The field shows each key at once; the rows follow the deferred query, so
+  // regrouping and redrawing the list never holds the typed character back.
+  const filterQuery = useDeferredValue(query);
   const scope = useInboxScope(items, now, workFacts);
   const { groups: inboxGroups, rowFacts } = useFilteredInboxGroups(
     scope.items,
     now,
     workFacts,
-    query,
+    filterQuery,
   );
   const unfilteredGroups = useMemo(() => {
     if (scope.pullRequestFilter !== 'priority') return inboxGroups;
@@ -120,46 +127,46 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
     useState<InboxStatusFilter>('All statuses');
   const statusFilter = options.status?.statusFilter ?? localStatus;
   const setStatusFilter = options.status?.setStatusFilter ?? setLocalStatus;
-  const matchesStatus = (item: HomeWorkItem) => {
-    const status = workStatus(item, now, workFacts?.get(item.id));
-    switch (statusFilter) {
-      case 'Needs attention':
-        return status.lane === 'needsYou';
-      case 'Running':
-        return status.lane === 'running' && status.rung !== 'scheduled';
-      case 'Waiting':
-        return status.rung === 'waiting' || status.rung === 'scheduled';
-      case 'Open':
-        return status.lane === 'idle';
-      case 'Finished':
-        return status.lane === 'finished';
-      default:
-        return true;
-    }
-  };
-  const groups =
-    statusFilter === 'All statuses'
-      ? unfilteredGroups
-      : unfilteredGroups
-          .map((group) => {
-            const matches = (item: HomeWorkItem) =>
-              matchesStatus(item) ||
-              !!group.childrenById?.get(item.id)?.some(matchesStatus);
-            return {
-              ...group,
-              childrenById:
-                group.childrenById &&
-                new Map(
-                  [...group.childrenById].map(([id, children]) => [
-                    id,
-                    children.filter(matchesStatus),
-                  ]),
-                ),
-              items: group.items.filter(matches),
-              older: group.older?.filter(matches),
-            };
-          })
-          .filter((group) => group.items.length || group.older?.length);
+  const groups = useMemo(() => {
+    if (statusFilter === 'All statuses') return unfilteredGroups;
+    const matchesStatus = (item: HomeWorkItem) => {
+      const status = workStatus(item, now, workFacts?.get(item.id));
+      switch (statusFilter) {
+        case 'Needs attention':
+          return status.lane === 'needsYou';
+        case 'Running':
+          return status.lane === 'running' && status.rung !== 'scheduled';
+        case 'Waiting':
+          return status.rung === 'waiting' || status.rung === 'scheduled';
+        case 'Open':
+          return status.lane === 'idle';
+        case 'Finished':
+          return status.lane === 'finished';
+        default:
+          return true;
+      }
+    };
+    return unfilteredGroups
+      .map((group) => {
+        const matches = (item: HomeWorkItem) =>
+          matchesStatus(item) ||
+          !!group.childrenById?.get(item.id)?.some(matchesStatus);
+        return {
+          ...group,
+          childrenById:
+            group.childrenById &&
+            new Map(
+              [...group.childrenById].map(([id, children]) => [
+                id,
+                children.filter(matchesStatus),
+              ]),
+            ),
+          items: group.items.filter(matches),
+          older: group.older?.filter(matches),
+        };
+      })
+      .filter((group) => group.items.length || group.older?.length);
+  }, [unfilteredGroups, statusFilter, now, workFacts]);
   const hiddenAttention =
     scope.hiddenAttention +
     (statusFilter === 'All statuses' || statusFilter === 'Needs attention'
@@ -333,32 +340,26 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
         callbacks.onOpenFailed?.(workItemOpenFailureMessage(item, outcome));
     } catch (error) {
       if (current())
-        callbacks.onOpenFailed?.(describeStationFailure(error).body);
+        callbacks.onOpenFailed?.(
+          describeFailedAction(
+            "Couldn't open this chat.",
+            describeStationFailure(error),
+          ),
+        );
     }
   };
   const beforeRemoval = (action: HTMLButtonElement) => {
     invalidate();
     moveFocusBeforeRemovingInboxRow(panelRef?.current ?? null, action);
   };
-  return {
-    stateKey: JSON.stringify([namespace, authorityKey]),
-    now,
-    scope,
-    query,
-    setQuery,
-    groups,
-    hasVisibleItems,
-    hiddenAttention,
-    statusFilter,
-    setStatusFilter,
-    activate,
-    cancelActivation: invalidate,
-    unfilteredGroups,
-    rowFacts,
-    notice: dismissals.notice,
-    dismissSelected: dismissals.dismissSelected,
-    restore: dismissals.restore,
-    rowActions: {
+  // The rows' event handlers, current as of this render. The list receives
+  // stable delegates (below), so a render that changes no row (a search key,
+  // a tick of an unrelated prop) does not redraw every row through fresh
+  // callback props.
+  const handlers = useRef(rowEventHandlers());
+  handlers.current = rowEventHandlers();
+  function rowEventHandlers() {
+    return {
       onActivate: (item: HomeWorkItem) => {
         void activate(item);
       },
@@ -410,26 +411,83 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
       // A settled row stays listed (under Settled) and keeps its focus.
       onSettle: (conversationId: string, settled: boolean) =>
         dismissals.settle(conversationId, settled),
-      canCloseChat: (item: HomeWorkItem) =>
-        Boolean(
-          onCloseChat &&
-            item.chatSessionId &&
-            openChatIds.has(item.chatSessionId),
-        ),
-      onCloseChat: onCloseChat
-        ? (item: HomeWorkItem, action: HTMLButtonElement) => {
-            if (!item.chatSessionId || !openChatIds.has(item.chatSessionId))
-              return;
-            beforeRemoval(action);
-            onCloseChat(item.chatSessionId);
-          }
-        : undefined,
+      onCloseChat: (item: HomeWorkItem, action: HTMLButtonElement) => {
+        if (!item.chatSessionId || !openChatIds.has(item.chatSessionId)) return;
+        beforeRemoval(action);
+        onCloseChat?.(item.chatSessionId);
+      },
       onDraftDiscarded: (item: HomeWorkItem, action: HTMLButtonElement) => {
         if (action.closest('.inbox-row')?.contains(document.activeElement))
           beforeRemoval(action);
         if (item.chatSessionId && openChatIds.has(item.chatSessionId))
           onCloseChat?.(item.chatSessionId);
       },
-    },
+    };
+  }
+  const stableHandlers = useMemo(() => {
+    type Handlers = ReturnType<typeof rowEventHandlers>;
+    const latestHandlers = () => handlers.current;
+    return {
+      onActivate: (...args: Parameters<Handlers['onActivate']>) =>
+        latestHandlers().onActivate(...args),
+      onOpenTaskQuestions: (
+        ...args: Parameters<Handlers['onOpenTaskQuestions']>
+      ) => latestHandlers().onOpenTaskQuestions(...args),
+      onOpenTaskReview: (...args: Parameters<Handlers['onOpenTaskReview']>) =>
+        latestHandlers().onOpenTaskReview(...args),
+      onReviewChecks: (...args: Parameters<Handlers['onReviewChecks']>) =>
+        latestHandlers().onReviewChecks(...args),
+      onSnoozeWake: (...args: Parameters<Handlers['onSnoozeWake']>) =>
+        latestHandlers().onSnoozeWake(...args),
+      onDismiss: (...args: Parameters<Handlers['onDismiss']>) =>
+        latestHandlers().onDismiss(...args),
+      onRestore: (...args: Parameters<Handlers['onRestore']>) =>
+        latestHandlers().onRestore(...args),
+      onSettle: (...args: Parameters<Handlers['onSettle']>) =>
+        latestHandlers().onSettle(...args),
+      onCloseChat: (...args: Parameters<Handlers['onCloseChat']>) =>
+        latestHandlers().onCloseChat(...args),
+      onDraftDiscarded: (...args: Parameters<Handlers['onDraftDiscarded']>) =>
+        latestHandlers().onDraftDiscarded(...args),
+    };
+  }, []);
+  // Read while rendering, so its identity follows what it answers.
+  const canCloseChat = useCallback(
+    (item: HomeWorkItem) =>
+      Boolean(
+        onCloseChat &&
+          item.chatSessionId &&
+          openChatIds.has(item.chatSessionId),
+      ),
+    [onCloseChat, openChatIds],
+  );
+  const hasCloseChat = Boolean(onCloseChat);
+  const rowActions = useMemo(
+    () => ({
+      ...stableHandlers,
+      canCloseChat,
+      onCloseChat: hasCloseChat ? stableHandlers.onCloseChat : undefined,
+    }),
+    [stableHandlers, canCloseChat, hasCloseChat],
+  );
+  return {
+    stateKey: JSON.stringify([namespace, authorityKey]),
+    now,
+    scope,
+    query,
+    setQuery,
+    groups,
+    hasVisibleItems,
+    hiddenAttention,
+    statusFilter,
+    setStatusFilter,
+    activate,
+    cancelActivation: invalidate,
+    unfilteredGroups,
+    rowFacts,
+    notice: dismissals.notice,
+    dismissSelected: dismissals.dismissSelected,
+    restore: dismissals.restore,
+    rowActions,
   };
 }

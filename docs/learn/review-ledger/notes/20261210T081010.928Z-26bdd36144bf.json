@@ -1,0 +1,267 @@
+{
+  "revision": "f3a0d9f805907d4e3705f0bea7c1db77ec77b976",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Updated the poller's refusal reasons and the held-chat section against github-poll.ts, automation-ledger.ts, conversations.ts, tasks.ts and answer-share-routes.ts.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts","src-server/services/automation/__tests__/github-poll.test.ts","src-server/services/automation/automation-config-validation.ts","src-server/services/automation/automation-ledger.ts","src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Adds one reader of whether a chat an automation rule started is held, passed to the Task, orchestration, share and conversation routes. No route is added or removed here and no cited claim about composition, authentication or hosting changes.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Adds GET /api/orchestration/sessions/:threadId/automation-hold, read with Session read authority, documented in docs/reference/api.md. Cited claims about the other orchestration routes still hold.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The dock reads one narrow Session read to withhold fork, side chat, edit and resend, New Task from this and Save to Project for a held chat. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"The dock reads one narrow Session read to withhold fork, side chat, edit and resend, New Task from this and Save to Project for a held chat. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The dock reads one narrow Session read to withhold fork, side chat, edit and resend, New Task from this and Save to Project for a held chat. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The dock reads one narrow Session read to withhold fork, side chat, edit and resend, New Task from this and Save to Project for a held chat. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"The dock reads one narrow Session read to withhold fork, side chat, edit and resend, New Task from this and Save to Project for a held chat. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"The dock reads one narrow Session read to withhold fork, side chat, edit and resend, New Task from this and Save to Project for a held chat. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The dock reads one narrow Session read to withhold fork, side chat, edit and resend, New Task from this and Save to Project for a held chat. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The dock reads one narrow Session read to withhold fork, side chat, edit and resend, New Task from this and Save to Project for a held chat. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"The dock reads one narrow Session read to withhold fork, side chat, edit and resend, New Task from this and Save to Project for a held chat. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The automation details section shows an Untrusted content marker while the Task's chat is held, and the item and run links share one row component. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The automation details section shows an Untrusted content marker while the Task's chat is held, and the item and run links share one row component. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The automation details section shows an Untrusted content marker while the Task's chat is held, and the item and run links share one row component. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The automation details section shows an Untrusted content marker while the Task's chat is held, and the item and run links share one row component. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The automation details section shows an Untrusted content marker while the Task's chat is held, and the item and run links share one row component. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The automation details section shows an Untrusted content marker while the Task's chat is held, and the item and run links share one row component. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The automation details section shows an Untrusted content marker while the Task's chat is held, and the item and run links share one row component. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The automation details section shows an Untrusted content marker while the Task's chat is held, and the item and run links share one row component. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The automation details section shows an Untrusted content marker while the Task's chat is held, and the item and run links share one row component. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Task shaping from a held chat and a reference to it on another Task answer 403 automation_chat_held. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat and Task.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Task shaping from a held chat and a reference to it on another Task answer 403 automation_chat_held. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat and Task.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Task shaping from a held chat and a reference to it on another Task answer 403 automation_chat_held. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat and Task.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Task shaping from a held chat and a reference to it on another Task answer 403 automation_chat_held. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat and Task.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Task shaping from a held chat and a reference to it on another Task answer 403 automation_chat_held. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat and Task.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Task shaping from a held chat and a reference to it on another Task answer 403 automation_chat_held. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat and Task.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Task shaping from a held chat and a reference to it on another Task answer 403 automation_chat_held. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims hold for every other chat and Task.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Adds the conversation_fork_automation_held fork refusal code. Cited claims about the other fork codes still hold.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Adds the conversation_fork_automation_held fork refusal code. Cited claims about the other fork codes still hold.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Adds the conversation_fork_automation_held fork refusal code. Cited claims about the other fork codes still hold.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Adds the conversation_fork_automation_held fork refusal code. Cited claims about the other fork codes still hold.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds the conversation_fork_automation_held fork refusal code. Cited claims about the other fork codes still hold.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Add to Task and Share are not offered on a held chat's messages. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Add to Task and Share are not offered on a held chat's messages. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Add to Task and Share are not offered on a held chat's messages. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The poller records not_found and credential_unresolved, caps a rate-limit wait at one hour, ignores an empty retry-after and recognises the older abuse-detection wording; docs/design/automations.md and docs/user/automations.md now say so.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/design/automations.md","note":"The poller records not_found and credential_unresolved, caps a rate-limit wait at one hour, ignores an empty retry-after and recognises the older abuse-detection wording; docs/design/automations.md and docs/user/automations.md now say so.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The poller records not_found and credential_unresolved, caps a rate-limit wait at one hour, ignores an empty retry-after and recognises the older abuse-detection wording; docs/design/automations.md and docs/user/automations.md now say so.","inputs":["src-server/services/automation/github-poll.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Adds readSessionAutomationHold. Cited claims in this page are unaffected.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Adds readSessionAutomationHold. Cited claims in this page are unaffected.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Adds the held-chat refusals, the automation-hold read and the new stream reasons. Cited claims in this page are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Adds the held-chat refusals, the automation-hold read and the new stream reasons. Cited claims in this page are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"An approval prompt in a held chat shows the Untrusted content marker above its choices. Cited claims about approval delivery still hold.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"An approval prompt in a held chat shows the Untrusted content marker above its choices. Cited claims about approval delivery still hold.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Tests add the Untrusted content marker cases. No cited claim changes.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Tests add the Untrusted content marker cases. No cited claim changes.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Minting a share link for an answer in a held chat answers 403 automation_chat_held. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims about share links hold for every other chat.","inputs":["src-server/routes/share/answer-share-routes.ts"]},
+
+    {"path":"docs/user/sharing-answers.md","note":"Minting a share link for an answer in a held chat answers 403 automation_chat_held. A chat an automation rule started cannot be forked, opened as a side chat, or turned into a new chat or Task while it is marked as having read untrusted content; docs/design/automations.md and docs/reference/api.md describe that case. Cited claims about share links hold for every other chat.","inputs":["src-server/routes/share/answer-share-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"A fork, side chat or edit and resend of a held chat answers 403 conversation_fork_automation_held. Cited claims about forks hold for every other chat.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"A fork, side chat or edit and resend of a held chat answers 403 conversation_fork_automation_held. Cited claims about forks hold for every other chat.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Adds the held-chat contract, the credential_unresolved and not_found stream reasons, and the proposal's outsideAuthors line, all documented in docs/design/automations.md and docs/reference/api.md.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds the held-chat contract, the credential_unresolved and not_found stream reasons, and the proposal's outsideAuthors line, all documented in docs/design/automations.md and docs/reference/api.md.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"New Task from this is not offered for a held chat. Cited claims hold for every other chat.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"New chat from this message is not offered for a held chat. Cited claims hold for every other chat.","inputs":["src-ui/src/components/chat-dock/ChatDockContentArea.tsx"]},
+
+    {"path":"docs/design/automations.md","note":"The ledger maps credential_unresolved and not_found to their published outcomes and reasons, as docs/design/automations.md says.","inputs":["src-server/services/automation/automation-ledger.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Doc comments merged; no behavior change.","inputs":["src-server/services/automation/automation-config-validation.ts"]},
+
+    {"path":"docs/design/automations.md","note":"Tests add recorded-response cases for each refusal. No cited claim changes.","inputs":["src-server/services/automation/__tests__/github-poll.test.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Tests add the held-chat mint refusal. No cited claim changes.","inputs":["src-server/routes/share/__tests__/answer-share-routes.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Adds readSessionAutomationHold, documented in docs/reference/sdk.md.","inputs":["packages/sdk/src/client/orchestration.ts"]}
+  ]
+}

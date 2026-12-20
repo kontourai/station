@@ -779,6 +779,30 @@ describe('collectKnowledgeFiles — what a scan leaves out', () => {
     expect(walked.names).toEqual(['f0.md', 'f1.md', 'f2.md']);
   });
 
+  test('a missing sibling leaves room at the cap and a nested file keeps its walk position', async () => {
+    const root = tempDir('knowledge-collect-order-');
+    const a = join(root, 'a.md');
+    const b = join(root, 'b.md');
+    const nested = join(root, 'c', 'note.md');
+    const d = join(root, 'd.md');
+    mkdirSync(join(root, 'c'));
+    for (const path of [a, b, nested, d, join(root, 'e.md')])
+      writeFileSync(path, '# note');
+    const walk = await collectKnowledgeFiles(
+      root,
+      markdown,
+      (path) => {
+        if (path === b) unlinkSync(path);
+        return true;
+      },
+      3,
+    );
+    expect(walk.files).toEqual([a, nested, d]);
+    expect([...walk.identities.keys()]).toEqual(walk.files);
+    expect(walk.incomplete).toBe(true);
+    expect(walk.limited).toBe(true);
+  });
+
   test('stops after looking at its entry bound, though few files match', async () => {
     const files: Record<string, string> = {};
     for (let index = 0; index < 40; index += 1)

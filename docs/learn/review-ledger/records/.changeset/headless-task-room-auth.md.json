@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/headless-task-room-auth.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for honoring explicit per-call Station credentials in Task room discovery, history, Plan reads and edits from headless clients.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Which of the listed calls honor the options was read from signatures, not exercised with a credential.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -34,7 +34,7 @@ const modePalette = z
 export function registerAppearanceTools(server: StationControlToolRegistry) {
   server.tool(
     'get_appearance',
-    'Read before proposing. Returns the current appearance, revision, pending proposal, last preview report and guide to palette roles, CSS rules and stable selectors.',
+    'Read first for appearance, revision, pending proposal, preview report and guidance on palettes, CSS, and selectors.',
     {},
     async () => {
       const result = await toToolEnvelope(
@@ -45,7 +45,7 @@ export function registerAppearanceTools(server: StationControlToolRegistry) {
   );
   server.tool(
     'propose_appearance',
-    'Propose small changes using the revision from get_appearance. Set visual.landscape for River valley or visual.background for an image. Ask the person to preview in chat or /appearance. Only they can keep it. You cannot see the result. Read get_appearance for the render report. Never claim it was applied.',
+    'Use the get_appearance revision. Set visual.landscape strength (River valley unless visual.scene is set) or visual.background for an image. Ask the user to preview in chat or /appearance. Only they can keep it. You cannot see the result. Read get_appearance for the report. Never claim it was applied.',
     {
       revision: z.string().min(1),
       name: z.string().min(1).max(CUSTOM_APPEARANCE_NAME_MAX_LENGTH),
@@ -65,6 +65,7 @@ export function registerAppearanceTools(server: StationControlToolRegistry) {
             })
             .strict()
             .optional(),
+          scene: z.enum(['coast', 'dunes']).optional(),
           landscape: z.number().min(0.05).max(1).optional(),
           panelOpacity: z.number().min(0.5).max(1).optional(),
           radius: z.number().min(0).max(24).optional(),

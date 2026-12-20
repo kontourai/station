@@ -1,0 +1,13 @@
+{
+  "revision": "cbd106c16c6bec8581ff005f35c13e590fc9d724",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the shared request list and guest tests against the request identity and replay rules. The short code and visible matching answer remain separate from the full operation passed to withdrawal. The list links only held rows to one no-resend message. Empty and failed reads retain the recorded state. The draft test now waits for a refused thread before detaching, avoiding the disabled control still visible during submission.","inputs":["docs/design/task-room-agent-requests.md","packages/sdk/src/__tests__/task-room-work-hooks.test.tsx","src-ui/src/views/account/GuestPendingRequests.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced Ask agent through the guest panel and request list. Agent, model, code and eligible answer number still identify each request. Waiting requests can be withdrawn. Answer unconfirmed can still produce an answer and cannot be retried. A lost response only offers Retry after the separate status check permits it.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/account/GuestTaskAgent.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Compared the handoff helper to the guest agent panel, navigation, document reader and request tests. Each submission checks the definition offered to that sender. The Tasks control restores the Task list. Disabling previews requires both exact Brief snapshots and rendered text with neither model action. The separate Chromium fixture distinguished a retryable lost response from held dispatches and described only the latter with one shared no-resend cue.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestPendingRequests.tsx","src-ui/src/views/account/GuestTaskAgent.tsx","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the guest panel tests and the Shared Task agents and Task review preview rows. The new mixed-status case checks which requests describe a held dispatch and which allow Retry. It changes no preview defaults, Project access, device grants, model selection or feedback scope.","inputs":["docs/user/settings.md","src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]}
+  ]
+}

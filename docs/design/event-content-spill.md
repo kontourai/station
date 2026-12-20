@@ -1,13 +1,13 @@
 # Event content spill: keep runtime events small, store large values once
 
-> **Reading status: accepted direction, implemented on
-> `feat/event-content-spill-20261026` (not yet merged).** Owner decisions on
+> **Reading status: accepted direction, implemented; merged from
+> `feat/event-content-spill-20261026` in #4247 on 2026-10-27.** Owner decisions on
 > the original open questions are recorded in [Owner decisions](#owner-decisions);
 > where the implementation differs from this note, see
 > [Implementation status](#implementation-status). Current behavior is owned by
 > [EventStore](../../src-server/services/orchestration/event-store.ts), the
 > spill planner ([event-content-spill.ts](../../src-server/services/orchestration/event-content-spill.ts))
-> and the [Module map](../architecture/module-map.md). Line references in the
+> and the [orchestration module map](../architecture/modules/orchestration.md#sessionquerymodule). Line references in the
 > problem and reader sections are to `origin/main` at `2ae604ccc1c`. Claims
 > marked **(source)** were inferred from reading the code path.
 
@@ -499,7 +499,7 @@ serves the route, so a flag would name a state nothing computes.
    request.
 
 The exact request inspector gets the current binding digest from Station.
-Approve once stays disabled until the inspector has loaded and displayed the
+Allow once, and every session grant, stays disabled until the inspector has loaded and displayed the
 matching request and tool arguments. On click the inspector checks the digest
 against its latest read, then sends the digest of the rendered content. If the
 request changes while the decision is in flight, the server refuses the old

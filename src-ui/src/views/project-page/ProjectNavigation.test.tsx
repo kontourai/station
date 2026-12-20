@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   act,
   cleanup,
@@ -6,150 +7,175 @@ import {
   render,
   screen,
 } from '@testing-library/react';
-import { afterEach, describe, expect, test, vi } from 'vitest';
-import { NavigationProvider } from '../../contexts/NavigationContext';
+import { afterEach, expect, test, vi } from 'vitest';
+import {
+  NavigationProvider,
+  useNavigation,
+} from '../../contexts/NavigationContext';
 import { navigationStore } from '../../contexts/navigation-store';
-import { ProjectNavigation } from './ProjectNavigation';
+import { ProjectFrame } from './ProjectFrame';
+import { ProjectViewsCard } from './ProjectViewsCard';
 
-vi.mock('../../hooks/useIsMobile', () => ({ useIsMobile: () => false }));
-afterEach(cleanup);
+vi.mock('../../contexts/ApiBaseContext', async (load) => ({
+  ...(await load<typeof import('../../contexts/ApiBaseContext')>()),
+  useHostRequestAuthorityScope: () => null,
+}));
+const mobile = vi.hoisted(() => ({ current: false }));
+vi.mock('../../hooks/useIsMobile', () => ({
+  useIsMobile: () => mobile.current,
+}));
+vi.mock('@kontourai/station-sdk', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useProjectLayoutsQuery: () => ({
+    data: [
+      { id: 'tasks', slug: 'tasks', name: 'Task board', type: 'tasks' },
+      { id: 'notes', slug: 'notes', name: 'Notes', type: 'stack' },
+    ],
+  }),
+  useBoardAvailabilityQuery: () => ({}),
+  useAvailableProjectLayoutsQuery: () => ({}),
+  useApplyProjectLayoutMutation: () => ({ reset: vi.fn() }),
+}));
+afterEach(() => {
+  mobile.current = false;
+  cleanup();
+});
 
-function mount(search = '') {
-  navigationStore.navigate('/navigation-test-reset');
-  navigationStore.navigate(`/projects/demo${search}`);
-  return render(
-    <NavigationProvider>
-      <ProjectNavigation slug="demo" />
-    </NavigationProvider>,
+function Frame({
+  member,
+  branch,
+  branchReserve,
+}: {
+  member: boolean;
+  branch?: string;
+  branchReserve?: number;
+}) {
+  const pathname = useNavigation((state) => state.pathname);
+  const selected = pathname.endsWith('/files')
+    ? '@files'
+    : pathname.endsWith('/tasks')
+      ? 'tasks'
+      : pathname.endsWith('/settings')
+        ? '@settings'
+        : '@overview';
+  return (
+    <ProjectFrame
+      project={{ id: 'project-a', slug: 'demo', name: 'Docs Site' }}
+      selected={selected}
+      member={member}
+      branch={branch}
+      branchReserve={branchReserve}
+    >
+      {member ? (
+        'Shared project body'
+      ) : (
+        <ProjectViewsCard slug="demo" layouts={[]} />
+      )}
+    </ProjectFrame>
   );
 }
 
-describe('Project destination navigation', () => {
-  test('opens Overview by default and restores destination on browser Back and Forward', async () => {
-    mount();
-    expect(
-      screen
-        .getByRole('link', { name: 'Overview' })
-        .getAttribute('aria-current'),
-    ).toBe('location');
-    fireEvent.click(screen.getByRole('link', { name: 'Files & connections' }));
-    expect(new URLSearchParams(window.location.search).get('section')).toBe(
-      'sources',
-    );
-    expect(
-      screen
-        .getByRole('link', { name: 'Files & connections' })
-        .getAttribute('aria-current'),
-    ).toBe('location');
-    await act(async () => {
-      window.history.back();
-      await vi.waitFor(() =>
-        expect(
-          new URLSearchParams(window.location.search).get('section'),
-        ).toBeNull(),
-      );
-    });
-    expect(
-      screen
-        .getByRole('link', { name: 'Overview' })
-        .getAttribute('aria-current'),
-    ).toBe('location');
-    await act(async () => {
-      window.history.forward();
-      await vi.waitFor(() =>
-        expect(new URLSearchParams(window.location.search).get('section')).toBe(
-          'sources',
-        ),
-      );
-    });
-    expect(
-      screen
-        .getByRole('link', { name: 'Files & connections' })
-        .getAttribute('aria-current'),
-    ).toBe('location');
-  });
-
-  test('honors direct destination and existing Starter Work links on mount', () => {
-    const first = mount('?section=room');
-    expect(
-      screen.getByRole('link', { name: 'Room' }).getAttribute('aria-current'),
-    ).toBe('location');
-    first.unmount();
-    mount('?starter=start-task');
-    expect(
-      screen.getByRole('link', { name: 'Tasks' }).getAttribute('aria-current'),
-    ).toBe('location');
-  });
-
-  test('destination and Settings links consult the existing dirty-state guard', () => {
-    mount('?section=sources');
-    const decisions: Array<() => void> = [];
-    const unregister = navigationStore.registerNavigationGuard(
-      Symbol('source-draft'),
-      (proceed) => decisions.push(proceed),
-    );
-    try {
-      fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
-      expect(decisions).toHaveLength(1);
-      expect(new URLSearchParams(window.location.search).get('section')).toBe(
-        'sources',
-      );
-      act(() => decisions[0]?.());
-      expect(
-        screen
-          .getByRole('link', { name: 'Tasks' })
-          .getAttribute('aria-current'),
-      ).toBe('location');
-      fireEvent.click(screen.getByRole('link', { name: 'Settings' }));
-      expect(decisions).toHaveLength(2);
-      expect(window.location.pathname).toBe('/projects/demo');
-      act(() => decisions[1]?.());
-      expect(window.location.pathname).toBe('/projects/demo/edit');
-    } finally {
-      unregister();
-    }
-  });
-});
-
-test('member navigation exposes the shared room and work without operator destinations', () => {
-  render(
-    <NavigationProvider>
-      <ProjectNavigation slug="team" member />
-    </NavigationProvider>,
+function mount({ member = false, phone = false } = {}) {
+  mobile.current = phone;
+  navigationStore.navigate('/navigation-test-reset');
+  navigationStore.navigate('/projects/demo');
+  return render(
+    <QueryClientProvider client={new QueryClient()}>
+      <NavigationProvider>
+        <Frame member={member} />
+      </NavigationProvider>
+    </QueryClientProvider>,
   );
-  expect(screen.getByRole('link', { name: 'Room' }).getAttribute('href')).toBe(
-    '/projects/team?section=room',
-  );
-  expect(screen.getByRole('link', { name: 'Tasks' })).toBeTruthy();
-  expect(screen.queryByRole('link', { name: 'Settings' })).toBeNull();
-  expect(
-    screen.queryByRole('link', { name: 'Files & connections' }),
-  ).toBeNull();
-});
+}
 
-test('expanding a room preserves its editor while leaving for Tasks asks the dirty guard', () => {
+test('shows the project views and opens Files and Tasks through canonical navigation', async () => {
   mount();
-  const decisions: Array<() => void> = [];
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Overview',
+    'Tasks',
+    'Notes',
+    'Files',
+  ]);
+  const add = screen.getByRole('button', { name: 'Add a view' });
+  const settings = screen.getByRole('button', { name: 'Settings' });
+  expect(add.compareDocumentPosition(settings)).toBe(
+    Node.DOCUMENT_POSITION_FOLLOWING,
+  );
+  fireEvent.click(screen.getByRole('tab', { name: 'Files' }));
+  expect(window.location.pathname).toBe('/projects/demo/files');
+  const proceed: Array<() => void> = [];
   const unregister = navigationStore.registerNavigationGuard(
-    Symbol('room-draft'),
-    (proceed) => decisions.push(proceed),
+    Symbol('draft'),
+    (accept) => proceed.push(accept),
   );
   try {
-    fireEvent.click(screen.getByRole('link', { name: 'Room' }));
-    expect(new URLSearchParams(window.location.search).get('section')).toBe(
-      'room',
-    );
-    expect(decisions).toHaveLength(0);
-    fireEvent.click(screen.getByRole('link', { name: 'Tasks' }));
-    expect(decisions).toHaveLength(1);
-    expect(new URLSearchParams(window.location.search).get('section')).toBe(
-      'room',
-    );
-    act(() => decisions[0]?.());
-    expect(new URLSearchParams(window.location.search).get('section')).toBe(
-      'tasks',
-    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Tasks' }));
+    expect(proceed).toHaveLength(1);
+    expect(window.location.pathname).toBe('/projects/demo/files');
+    act(() => proceed[0]?.());
+    expect(window.location.pathname).toBe('/projects/demo/layouts/tasks');
   } finally {
     unregister();
   }
+  await act(async () => {
+    window.history.back();
+    await vi.waitFor(() =>
+      expect(window.location.pathname).toBe('/projects/demo/files'),
+    );
+  });
+  expect(
+    screen.getByRole('tab', { name: 'Files', selected: true }),
+  ).toBeTruthy();
+});
+
+test('a member sees Overview and Tasks only', () => {
+  mount({ member: true });
+  expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+    'Overview',
+    'Tasks',
+  ]);
+  expect(screen.queryByRole('button', { name: 'Add a view' })).toBeNull();
+});
+
+test('phone strip omits the repeated project name and Add view but shows Settings', () => {
+  mount({ phone: true });
+  expect(screen.queryByText('Docs Site')).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Add a view' })).toBeNull();
+  expect(screen.getByRole('tab', { name: 'Settings' })).toBeTruthy();
+});
+
+test('the Views card opens the same Add view dialog at desktop and phone widths', () => {
+  const desktop = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Add a view' }));
+  expect(
+    screen.getByRole('dialog', { name: 'Views in Docs Site' }),
+  ).toBeTruthy();
+  desktop.unmount();
+
+  mount({ phone: true });
+  expect(screen.queryByRole('button', { name: 'Add a view' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Add view' }));
+  expect(
+    screen.getByRole('dialog', { name: 'Views in Docs Site' }),
+  ).toBeTruthy();
+});
+
+test('while git status is read the branch slot keeps the width its tag last had', () => {
+  navigationStore.navigate('/projects/demo');
+  const frame = (branch?: string, branchReserve?: number) => (
+    <NavigationProvider>
+      <Frame member={false} branch={branch} branchReserve={branchReserve} />
+    </NavigationProvider>
+  );
+  const view = render(frame());
+  const slot = () =>
+    view.container.querySelector<HTMLElement>('.project-frame__branch');
+  // Nothing remembered and nothing read: no slot.
+  expect(slot()).toBeNull();
+  view.rerender(frame(undefined, 176));
+  expect(slot()?.style.inlineSize).toBe('176px');
+  expect(slot()?.getAttribute('aria-hidden')).toBe('true');
+  view.rerender(frame('main'));
+  expect(slot()?.textContent).toBe('main');
+  expect(slot()?.style.inlineSize).toBe('');
 });

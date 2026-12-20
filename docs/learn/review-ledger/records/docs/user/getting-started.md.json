@@ -60,10 +60,6 @@
 
     "src-ui/src/components/chat/ChatInputArea.tsx",
 
-    "src-ui/src/components/chat/FileMentionAutocomplete.tsx",
-
-    "src-ui/src/components/chat/SessionReferencePicker.tsx",
-
     "src-ui/src/components/chat/composer-mention-wire.ts",
 
     "src-ui/src/components/chat/composer-mentions.ts",
@@ -223,6 +219,24 @@
     "src-ui/src/__tests__/ProjectTasksSection.test.tsx",
 
     "src-ui/src/views/project-page/IssueRefinement.tsx",
+
+    "src-ui/src/views/task-workspace/TrackerDelivery.tsx",
+
+    "src-ui/src/views/task-workspace/TaskWriteBackSection.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx",
+
+    "src-ui/src/components/TaskMarkdown.tsx",
+
+    "src-ui/src/components/TaskMarkdown.css",
+
+    "src-ui/src/components/LazyTaskMarkdown.tsx",
+
+    "src-ui/src/views/project-page/GitHubIssueImport.css",
+
+    "src-ui/src/views/task-workspace/TaskWriteBackSection.css",
+
+    "src-ui/src/__tests__/TaskRoomEditorPane.test.tsx",
 
     "src-ui/src/__tests__/TaskProposalFlow.test.tsx",
 
@@ -420,7 +434,25 @@
 
     "src-ui/src/pages/notificationRows.ts",
 
-    "src-ui/src/components/notifications/PersonMentionsSection.tsx"
+    "src-ui/src/components/notifications/ToastSettings.tsx",
+
+    "src-ui/src/components/notifications/toast-plan.ts",
+
+    "tests/notifications-attention.spec.ts",
+
+    "src-ui/src/components/notifications/PersonMentionsSection.tsx",
+
+    "src-ui/src/views/account/GuestTaskHistory.tsx",
+
+    "src-ui/src/components/chat-dock/InboxTaskRow.tsx",
+
+    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx",
+
+    "src-ui/src/components/project-sidebar/SidebarSections.tsx",
+
+    "src-ui/src/components/chat/MentionAutocomplete.tsx",
+
+    "src-ui/src/components/chat/chatMentionCandidates.ts"
   ],
 
   "checks": [

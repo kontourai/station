@@ -42,6 +42,14 @@ export function isAdmittedAccountBoundRequest(request: Request): boolean {
   return admittedAccountBoundRequests.has(request);
 }
 
+// Personal visibility on one publication. Do not admit publication writes.
+function sharedTaskPresenceLeaf(method: string, path: string): boolean {
+  return (
+    (method === 'GET' || method === 'POST') &&
+    /^\/api\/projects\/[^/]+\/shared-work\/[^/]+\/presence$/.test(path)
+  );
+}
+
 export function accountBoundProjectRouteMayPass(
   method: string,
   path: string,
@@ -50,6 +58,7 @@ export function accountBoundProjectRouteMayPass(
     (path === '/api/projects' || path.startsWith('/api/projects/')) &&
     method !== 'GET' &&
     method !== 'HEAD' &&
+    !sharedTaskPresenceLeaf(method, path) &&
     !isAccountBoundGuestAdminWrite(path, method) &&
     !isAccountBoundRoomLeaf(path, method) &&
     !isAccountBoundLayoutLeaf(path, method)
@@ -124,11 +133,23 @@ export function isTaskRoomHttpLeaf(method: string, path: string): boolean {
 // Unlike discussion, shared compute always requires the direct account
 // session. Do not include these paths in the Device-only observation exception.
 function sharedTaskAgentLeaf(method: string, path: string): boolean {
-  if (
-    (method === 'GET' || method === 'POST') &&
-    /^\/api\/tasks\/[^/]+\/room\/agent-decisions\/shared$/.test(path)
-  )
-    return true;
+  if (method === 'GET' || method === 'POST') {
+    if (/^\/api\/tasks\/[^/]+\/room\/agent-decisions\/shared$/.test(path))
+      return true;
+    if (
+      /^\/api\/tasks\/[^/]+\/room\/agent-results\/[^/]+\/[^/]+\/review$/.test(
+        path,
+      )
+    )
+      return true;
+    if (
+      method === 'POST' &&
+      /^\/api\/tasks\/[^/]+\/room\/agent-results\/[^/]+\/[^/]+\/review\/[^/]+$/.test(
+        path,
+      )
+    )
+      return true;
+  }
   if (method === 'GET')
     return /^\/api\/tasks\/[^/]+\/room\/(?:agent-requests\/shared(?:-capabilities)?|agent-results\/(?:shared|[^/]+\/[^/]+))$/.test(
       path,
@@ -565,6 +586,7 @@ export function installAccountBoundDeviceGate(
         /^\/api\/projects\/[^/]+\/shared-work(?:\/[^/]+\/(?:history|document|publication))?$/.test(
           path,
         ) ||
+        sharedTaskPresenceLeaf(method, path) ||
         isAccountBoundGuestAdminLeaf(path, method) ||
         isAccountBoundRoomLeaf(path, method) ||
         isAccountBoundLayoutLeaf(path, method) ||
@@ -593,6 +615,11 @@ export function installAccountBoundDeviceGate(
         // status, management and execution leaves stay forbidden.
         (path === '/api/system/identity' &&
           (method === 'GET' || method === 'HEAD')) ||
+        // Shell startup reads two recovery flags before loading bundles.
+        // Keep personal tokens, plugin inventory and recovery writes out.
+        (!accountToken &&
+          method === 'GET' &&
+          path === '/api/plugins/safe-mode') ||
         path === PUBLIC_DEVICE_PAIRING_REQUEST_PATH ||
         path === PUBLIC_DEVICE_PAIRING_EXCHANGE_PATH;
       if (!permitted) {

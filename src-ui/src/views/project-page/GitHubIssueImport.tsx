@@ -11,9 +11,17 @@ import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import {
+  ArrowLeftGlyph,
+  ExternalLinkGlyph,
+  MessageGlyph,
+  PlusGlyph,
+  SearchGlyph,
+} from '../../components/icons/Glyph';
+import {
   TrackerBrand,
   trackerFromUrl,
 } from '../../components/icons/TrackerBrand';
+import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
 import { StatusChip } from '../../components/StatusChip';
 import {
   describeReadFailure,
@@ -160,10 +168,11 @@ export function GitHubIssueImport({
       footer={
         manual ? (
           <Button variant="primary" onClick={() => shape({ url: manual })}>
-            Discuss in chat
+            <MessageGlyph /> Discuss in chat
           </Button>
         ) : issue ? (
           <ActionRow
+            className="issue-import__actions"
             overflowLabel="Issue actions"
             primary={
               existing ? (
@@ -180,14 +189,14 @@ export function GitHubIssueImport({
                     onImport(issue);
                   }}
                 >
-                  Add to backlog
+                  <PlusGlyph /> Add to backlog
                 </Button>
               )
             }
             secondary={
               !existing && (
                 <Button disabled={pending} onClick={() => shape(issue)}>
-                  Discuss in chat
+                  <MessageGlyph /> Discuss in chat
                 </Button>
               )
             }
@@ -199,6 +208,7 @@ export function GitHubIssueImport({
         {manual ? (
           <>
             <Button
+              className="issue-import__back"
               ref={back}
               variant="ghost"
               onClick={() => {
@@ -206,19 +216,17 @@ export function GitHubIssueImport({
                 setManual(undefined);
               }}
             >
-              ← Back to search
+              <ArrowLeftGlyph /> Back to search
             </Button>
             <strong>{manual}</strong>
-            <p>
-              Station hasn’t read this link. Add the issue details to your draft
-              before sending.
-            </p>
+            <p>Link only. Add the issue details before sending your draft.</p>
             {refinement}
             <IssueReference tasks={tasks} url={manual} onOpen={onOpen} />
           </>
         ) : issue ? (
           <>
             <Button
+              className="issue-import__back"
               ref={back}
               variant="ghost"
               disabled={pending}
@@ -228,23 +236,28 @@ export function GitHubIssueImport({
                 setSelected(undefined);
               }}
             >
-              ← All results
+              <ArrowLeftGlyph /> All results
             </Button>
-            <h3>
-              <a href={issue.url} target="_blank" rel="noreferrer">
-                {issue.workItemRef.slice(7)} · {issue.title}
-              </a>
-            </h3>
-            <div className="issue-import__labels">
-              {issue.labels.map((label) => (
-                <Tag key={label}>{label}</Tag>
-              ))}
+            <div className="issue-import__heading">
+              <div className="issue-import__labels">
+                <a href={issue.url} target="_blank" rel="noreferrer">
+                  #{issue.workItemRef.split('#')[1]} <ExternalLinkGlyph />
+                </a>
+                {issue.labels.map((label) => (
+                  <Tag key={label}>{label}</Tag>
+                ))}
+              </div>
+              <h3>{issue.title}</h3>
             </div>
             <section
               className="issue-import__body"
               aria-label="Issue description"
             >
-              {issue.body || 'No description.'}
+              {issue.body ? (
+                <LazyTaskMarkdown>{issue.body}</LazyTaskMarkdown>
+              ) : (
+                'No description.'
+              )}
             </section>
             {existing ? <p>Already linked to {existing.title}</p> : refinement}
             {!pending && (
@@ -287,10 +300,16 @@ export function GitHubIssueImport({
               />
               <Button
                 type="submit"
-                pending={query.isFetching && !otherTrackerLink(text)}
+                pending={query.isFetching && text.trim() === search.query}
                 pendingLabel="Searching…"
               >
-                {otherTrackerLink(text) ? 'Review link' : 'Search'}
+                {otherTrackerLink(text) ? (
+                  'Review link'
+                ) : (
+                  <>
+                    <SearchGlyph /> Search
+                  </>
+                )}
               </Button>
             </form>
             {invalidLink && (
@@ -310,27 +329,26 @@ export function GitHubIssueImport({
                 <option value="assignee:@me">Assigned to me</option>
                 <option value="label:bug">Bugs</option>
                 {!['', 'assignee:@me', 'label:bug'].includes(search.query) && (
-                  <option value={search.query}>Custom search</option>
+                  <option value={search.query}>Custom</option>
                 )}
               </Select>
+              {namespace && data && (
+                <IssueSearches
+                  key={data.repository}
+                  scope={JSON.stringify([
+                    namespace,
+                    projectSlug,
+                    data.repository,
+                  ])}
+                  query={search.query}
+                  onSelect={find}
+                />
+              )}
             </div>
-            <p>
-              Paste a <TrackerBrand name="Linear" />,{' '}
-              <TrackerBrand name="Jira" /> or other tracker link to refine it in
-              chat or attach it as a reference.
+            <p className="issue-import__hint">
+              Paste a link from <TrackerBrand name="Linear" />,{' '}
+              <TrackerBrand name="Jira" /> or another tracker.
             </p>
-            {namespace && data && (
-              <IssueSearches
-                key={data.repository}
-                scope={JSON.stringify([
-                  namespace,
-                  projectSlug,
-                  data.repository,
-                ])}
-                query={search.query}
-                onSelect={find}
-              />
-            )}
             {query.isLoading ? (
               <SkeletonList count={4} label="Loading GitHub issues" />
             ) : !data ? (

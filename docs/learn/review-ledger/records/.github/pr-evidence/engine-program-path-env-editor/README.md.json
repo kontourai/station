@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/engine-program-path-env-editor/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Screenshots from the bundled web UI of an isolated Windows Station showing a found Claude program, a missing program with its readiness warning, and the Codex environment list and re-entry form. Added on 2026-12-10 by commit b73e138eb6 (PR #6133, feat(engines): program path override and write-only environment editor).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. Two of the five images were opened for this review.",
+
+  "sources": [],
+
+  "checks": []
+}

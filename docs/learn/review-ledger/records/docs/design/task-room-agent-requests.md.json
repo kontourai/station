@@ -112,7 +112,25 @@
 
     "src-server/services/orchestration/shared-task-room-turn.ts",
 
-    "src-ui/src/views/account/GuestPendingRequests.tsx"
+    "src-ui/src/views/account/GuestPendingRequests.tsx",
+
+    "src-server/routes/orchestration/task-room-shared-http.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
+    "src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx",
+
+    "packages/sdk/src/client/shared-answer-review.ts",
+
+    "src-server/services/projects/task-room-shared-inference.ts",
+
+    "src-server/services/projects/shared-answer-review-selection.ts",
+
+    "src-ui/src/views/account/GuestReviewSelection.tsx",
+
+    "src-server/services/identity/__tests__/local-account-provider.test.ts"
   ],
 
   "checks": [

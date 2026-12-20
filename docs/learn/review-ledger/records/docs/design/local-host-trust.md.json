@@ -1,0 +1,73 @@
+{
+  "path": "docs/design/local-host-trust.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Security design proposal (#6019) for how the desktop app trusts a local Station: a pinned host identity key, a loopback TLS listener and a single host-enrollment mint that replaces the per-boot local-grant secret. Its background table of existing mechanisms and its partial-enforcement note were checked against the server, CLI and desktop sources; the proposed protocol itself is not implemented. The owning decision is docs/decisions/desktop-host-lifecycle.md (L9, L10).",
+
+  "limits": "Source inspection only; no build, test or running instance was exercised. The proposal body (host identity key, TLS listener, enrollment routes, rotation, migration cutover) is future work and none of it exists in code. Operating-system behavior, keychain access control, private security advisories and the dated transport feasibility check were not re-verified.",
+
+  "sources": [
+    "src-server/security/local-grant-file.ts",
+
+    "src-server/security/__tests__/local-grant-file.test.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "packages/contracts/src/environment-security.ts",
+
+    "packages/cli/src/commands/local-browser.ts",
+
+    "packages/cli/src/commands/environment.ts",
+
+    "src-desktop/src/lib.rs",
+
+    "src-desktop/src/service_state.rs",
+
+    "src-desktop/src/native_secure_entry.rs",
+
+    "src-desktop/Cargo.toml",
+
+    "src-server/utils/child-process-environment.ts",
+
+    "src-server/security/confinement/confinement-provider.ts",
+
+    "src-server/security/confinement/__tests__/confinement-provider.test.ts",
+
+    "src-server/security/confinement/seatbelt.ts",
+
+    "src-server/security/confinement/bubblewrap.ts",
+
+    "src-server/providers/adapters/acp-approval-mode.ts",
+
+    "src-server/providers/adapters/claude-adapter.ts",
+
+    "src-server/services/ssh/device-pairing-service.ts",
+
+    "src-server/runtime/bootstrap/readiness-handshake.ts",
+
+    "scripts/local-grant-inventory.mjs",
+
+    "docs/decisions/desktop-host-lifecycle.md",
+
+    "packages/shared/src/child-workload.ts",
+
+    "packages/shared/src/mcp-connection.ts",
+
+    "src-server/security/confinement/__tests__/seatbelt.process.test.ts",
+
+    "src-server/providers/__tests__/codex-project-config.process.test.ts",
+
+    "src-server/providers/adapters/codex-confinement.ts",
+
+    "packages/cli/src/commands/pinned-local-host.ts",
+
+    "src-server/runtime/__tests__/pinned-host-cli.test.ts",
+
+    "src-server/services/connections/pinned-host-listener.ts"
+  ],
+
+  "checks": []
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/refuse-worktree-submodule-discard.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for discard inspection reporting submodule data, the worktree-has-submodules refusal, discarding a missing folder at its inspected head and returning a completed discard to a second caller.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Concurrent discards by two people were not exercised.",
+
+  "sources": [],
+
+  "checks": []
+}

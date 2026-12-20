@@ -102,6 +102,7 @@ import {
   type AcpAppliedApprovalMode,
   acpAppliedApprovalMode,
   acpApprovalFloor,
+  assertAcpStartConfinement,
   governedModeRefusal,
   isOpenCodeGovernedMode,
 } from './acp-approval-mode.js';
@@ -744,6 +745,7 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
   }
 
   async preflightStart(input: ProviderSessionStartInput): Promise<void> {
+    assertAcpStartConfinement(input);
     input.signal?.throwIfAborted();
     const config = await this.connection(input);
     const plan = await this.nativePlan(input, config);
@@ -798,6 +800,7 @@ export class OpenCodeAdapter implements ProviderAdapterShape {
   async startSession(
     input: ProviderSessionStartInput,
   ): Promise<ProviderSession> {
+    assertAcpStartConfinement(input);
     if (
       input.resumeCursor !== undefined &&
       input.resumeCursor !== null &&

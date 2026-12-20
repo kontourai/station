@@ -23,7 +23,7 @@ interface DialogProps
     | 'initialFocusPolicy'
     | 'returnFocusTarget'
   > {
-  /** Small uppercase line above the title (New Project's `PROJECT SETUP`). */
+  /** @deprecated Use the title to name the dialog and subtitle for context. */
   eyebrow?: ReactNode;
   title: ReactNode;
   /** Optional second line under the title, muted. */
@@ -47,7 +47,7 @@ interface DialogProps
 }
 
 /**
- * The one Station dialog chrome: eyebrow · title · subtitle · close X, a
+ * Standard Station dialogs have a title, optional subtitle, close button,
  * scroll-safe body, and a footer action row.
  *
  * The audit opened four dialogs in one session and found four different

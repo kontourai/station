@@ -21,6 +21,7 @@ import {
   ReturnGlyph,
   WarningGlyph,
 } from '../../../components/icons/Glyph';
+import { Keycap } from '../../../components/Keycap';
 import { ResponsiveSurfaceActions } from '../../../components/ResponsiveDialogSurface';
 import { RoomAvatar } from '../../../components/room/RoomAvatar';
 import { ErrorState } from '../../../components/state';
@@ -575,9 +576,9 @@ export function ReviewThreadCard({
                   >
                     Reply{' '}
                     {!coarse && (
-                      <kbd>
+                      <Keycap>
                         ⌘<ReturnGlyph />
-                      </kbd>
+                      </Keycap>
                     )}
                   </Button>
                   <Button

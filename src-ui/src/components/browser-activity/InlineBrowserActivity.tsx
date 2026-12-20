@@ -1,5 +1,11 @@
 import { authenticatedFetch } from '@kontourai/station-sdk';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useOpenBrowserSessionInRegion } from '../../contexts/useOpenInRegion';
 import {
@@ -14,7 +20,10 @@ import {
   useFloatStoreVersion,
 } from '../../float-over-chat/floatStore';
 import { useInlineSourceVisibility } from '../../float-over-chat/shownSources';
-import { useBrowserSessionReads } from '../../float-over-chat/useBrowserSessionReads';
+import {
+  FloatReadError,
+  useBrowserSessionReads,
+} from '../../float-over-chat/useBrowserSessionReads';
 import type { LiveSurfaceControlState } from '../../live-surface/LiveSurfaceCanvas';
 import {
   DRIVER_TEXT,
@@ -79,8 +88,32 @@ export function InlineBrowserActivity({
     transport,
     enabled,
   );
+  // The access answer is cached once per Station and Project, by every
+  // card and the float. When it disagrees with the bound Station's live
+  // Browser experience switch, ask again, so the card follows a change the
+  // way the Browser pane does instead of keeping the answer from whenever it
+  // first loaded. The effect reruns only when the answer or switch changes,
+  // so a host that keeps disagreeing (an older host) is asked once.
+  const experienceSwitch = scope.experienceEnabled === true;
+  const accessAnswer = access.isSuccess
+    ? access.data.experiencePreviewEnabled === true
+    : null;
+  const refetchAccess = access.refetch;
+  useEffect(() => {
+    if (!enabled || accessAnswer === null || accessAnswer === experienceSwitch)
+      return;
+    void refetchAccess();
+  }, [enabled, accessAnswer, experienceSwitch, refetchAccess]);
+  const agentActionsEnabled =
+    experienceSwitch && access.data?.experiencePreviewEnabled === true;
+  // A refused list read (403, 404) is an answer, as it is for the access
+  // read: the page goes. A transient failure keeps the last list while the
+  // read backs off and asks again.
+  const sessionsRefused =
+    sessions.error instanceof FloatReadError &&
+    (sessions.error.status === 403 || sessions.error.status === 404);
   const session =
-    enabled && access.isSuccess
+    enabled && access.isSuccess && !sessionsRefused
       ? sessions.data?.list.find(
           (row) =>
             row.browserSessionId === browserSessionId &&
@@ -208,7 +241,7 @@ export function InlineBrowserActivity({
           enabled ? (
             <SkeletonBlock label="Loading browser activity" />
           ) : null}
-          {(access.isError || sessions.isError) && (
+          {(access.isError || sessions.isError) && !session && (
             <ErrorState
               variant="compact"
               title="Browser activity unavailable"
@@ -275,9 +308,7 @@ export function InlineBrowserActivity({
                 apiBase={scope.apiBase}
                 authorityKey={scope.requestScope.authorityKey}
                 transport={transport}
-                agentActionsEnabled={
-                  access.data?.experiencePreviewEnabled === true
-                }
+                agentActionsEnabled={agentActionsEnabled}
                 onControlState={onControlState}
                 openInPanel={openInPanel}
                 hostControls

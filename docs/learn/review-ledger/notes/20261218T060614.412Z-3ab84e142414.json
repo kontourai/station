@@ -1,0 +1,9 @@
+{
+  "revision": "bd5bacc6339767ee4156396e926ccd83c030afb3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#6653: test typing only (narrowing on the typed union; the conformance test drops a fallback to AI SDK 4's never-produced text-delta 'delta' field). Assertions and the behavior they cover are unchanged; checked the citing pages' claims about these suites.","inputs":["src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"#6653: test typing only (narrowing on the typed union; the conformance test drops a fallback to AI SDK 4's never-produced text-delta 'delta' field). Assertions and the behavior they cover are unchanged; checked the citing pages' claims about these suites.","inputs":["src-server/runtime/agents/__tests__/durable-agent-conformance.test.ts"]}
+  ]
+}

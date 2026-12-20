@@ -1,0 +1,7 @@
+{
+  "revision": "25fa52208f7f523c7ad8d3392a6f9aa4505f80c9",
+
+  "notes": [
+    {"path":"docs/user/skills.md","note":"BrowseSkills search now ranks results (name, then description words or 3+ char substrings) instead of substring filtering; the page makes no claim about search order or matching, so it stays accurate.","inputs":["docs/user/skills.md","src-ui/src/views/skills/BrowseSkills.tsx"]}
+  ]
+}

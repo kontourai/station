@@ -12,6 +12,25 @@ Status: working implementation design. Owns the package lifecycle slice of
 #1409 and #344; the [personal and hosted topology](conversation-state.md#36-two-implementations-of-one-contract)
 and existing permission/composition owners remain authoritative.
 
+## Opt-in publisher updates
+
+The [update service](../../src-server/services/plugins/plugin-rollout.ts)
+binds a personal operator's standing decision to the selected generation,
+grant revision, original acquisition address and independently verified
+publisher key. The [publisher protocol](../guides/plugins.md#follow-publisher-releases)
+allows a newer signed tree to pass through the same installer, consent
+digest check, admission journal, activation owner and data preservation
+policy. Only the host supplies the staged directory. Development requires
+a fresh manual digest decision. Ordinary update actions defer to enrolled
+policies while the preview is active.
+
+Before publication the installer rechecks the preview, policy revision,
+idle window, selection and access. After activation Station compares jobs
+and, if enabled, the plugin's offline fingerprint. Recovery uses the prior
+artifact in the same origin and data scope. A different selection, missing
+artifact or pending activation stops automatic replacement. After a crash
+a different generation never inherits the previous automatic decision.
+
 ## Responsibilities
 
 Station separates verified package artifacts, installation selection, plugin

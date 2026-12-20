@@ -1,0 +1,9 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Adds AUTOMATION_CHAT_HELD_START_MESSAGE and rewords the AutomationChatHold comment; the contracts reference lists the new constant.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Adds AUTOMATION_CHAT_HELD_START_MESSAGE and rewords the AutomationChatHold comment; the contracts reference lists the new constant.","inputs":["packages/contracts/src/automation.ts"]}
+  ]
+}

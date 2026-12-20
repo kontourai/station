@@ -1,0 +1,9 @@
+{
+  "revision": "709f17b16b4d4b607648a192cc1804fccd9c1c03",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Only the formatter wrapped the recovery error differently. Verified the API references and rehearsal evidence rules still match this code.","inputs":["packages/sdk/src/client/scheduler.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only the formatter wrapped the recovery error differently. Verified the API references and rehearsal evidence rules still match this code.","inputs":["packages/sdk/src/client/scheduler.ts"]}
+  ]
+}

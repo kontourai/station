@@ -1,5 +1,6 @@
 import { type EngineId } from '@kontourai/station-contracts/agent-identity';
 import {
+  type CSSProperties,
   cloneElement,
   isValidElement,
   type ReactNode,
@@ -10,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { shortModelLabel } from '../utils/modelCapabilities';
 import { ComposerChoice } from './ComposerChoice';
 import {
   ComposerChoiceSummary,
@@ -23,7 +25,7 @@ import {
   hasBundledEngineMark,
   resolveBrandKey,
 } from './icons/BrandIcon';
-import { AgentGlyph } from './icons/Glyph';
+import { AgentGlyph, WarningGlyph } from './icons/Glyph';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -36,6 +38,7 @@ export function ComposerRunControl({
   label,
   agentLabel,
   modelLabel,
+  offeredModels,
   effort,
   icon,
   engineId,
@@ -43,6 +46,7 @@ export function ComposerRunControl({
   loadingLabel,
   notice,
   description,
+  autopilotActive = false,
   closeHandle,
   textareaRef,
   triggerRef,
@@ -50,6 +54,11 @@ export function ComposerRunControl({
   label: string;
   agentLabel?: string;
   modelLabel?: string;
+  /**
+   * Every model label the current list offers, so a `route/model` label keeps
+   * its route when another offered model has the same name.
+   */
+  offeredModels?: readonly string[];
   /** The requested reasoning effort, shown after the model; absent when the engine default applies. */
   effort?: string;
   icon: ReactNode;
@@ -60,6 +69,8 @@ export function ComposerRunControl({
   notice?: string;
   /** The trigger's accessible description: the sentence behind `notice`. */
   description?: string;
+  /** Active Autopilot badge when Autopilot is hosted inside this panel on phones. */
+  autopilotActive?: boolean;
   /**
    * Receives the panel's close, for a picker rendered outside the panel whose
    * choice opens a dialog that should replace it (an engine switch on a phone).
@@ -89,6 +100,10 @@ export function ComposerRunControl({
   const displayedModel =
     modelLabel ?? (separator < 0 ? undefined : label.slice(separator + 3));
   const displayedAgent = modelLabel ? agentLabel : label.slice(0, separator);
+  // The trigger reads a `route/model` label as its model; the accessible
+  // name, the tooltip and the panel keep the route.
+  const shownModel =
+    displayedModel && shortModelLabel(displayedModel, offeredModels);
   // Effort qualifies a Model, so it is shown only beside one.
   const shownEffort = displayedModel ? effort : undefined;
   const contentId = useId();
@@ -182,7 +197,7 @@ export function ComposerRunControl({
                   </span>
                 )}
                 <span className="composer-run-control__model">
-                  {displayedModel}
+                  {shownModel}
                 </span>
                 {shownEffort && (
                   <span className="composer-run-control__effort">
@@ -203,14 +218,25 @@ export function ComposerRunControl({
                     <BrandIcon name="" engineId={engineId} size={16} />
                   </span>
                 )}
-              {changed && <span aria-hidden="true">·</span>}
+              {changed && (
+                <span
+                  className="composer-run-control__changed"
+                  aria-hidden="true"
+                />
+              )}
               {safety.length > 0 && (
                 <span
                   className="composer-run-control__safety"
                   aria-hidden="true"
                 >
-                  ⚠
+                  <WarningGlyph />
                 </span>
+              )}
+              {autopilotActive && safety.length === 0 && (
+                <span
+                  className="composer-run-control__autopilot-dot"
+                  aria-hidden="true"
+                />
               )}
             </span>
           }
@@ -224,6 +250,13 @@ export function ComposerRunControl({
                 {notice}
               </span>
             )
+          }
+          // The least of a name worth showing is seven characters, or the
+          // whole of a shorter one (ComposerRunControl.css).
+          style={
+            {
+              '--composer-run-name': Math.min(7, shownModel?.length ?? 7),
+            } as CSSProperties
           }
           title={description ? `${summary}. ${description}` : summary}
           aria-label={summary}

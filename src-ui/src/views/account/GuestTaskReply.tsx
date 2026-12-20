@@ -9,7 +9,7 @@ import {
 import { readToolLibrary } from '@kontourai/station-sdk/tool-library';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { PageRow } from '../../components/PageRow';
 import { ROLE_NAMES } from '../../components/people/projectRoles';
@@ -43,10 +43,13 @@ function replyAccess(
 }
 
 type ReplyProps = {
+  accepted?: string;
   apiBase: string;
   principalId: string;
   shared: ProjectSharedTaskSummary;
+  discussion?: string;
   onSent(): void;
+  onTyping?: (typing: boolean) => void;
 };
 
 export function GuestTaskReply(props: ReplyProps) {
@@ -62,9 +65,18 @@ export function GuestTaskReply(props: ReplyProps) {
   return <ScopedReply key={id} {...props} />;
 }
 
-function ScopedReply({ apiBase, principalId, shared, onSent }: ReplyProps) {
+function ScopedReply({
+  apiBase,
+  principalId,
+  shared,
+  discussion,
+  onSent,
+  onTyping,
+  accepted,
+}: ReplyProps) {
   const id = useId();
   const [draft, setDraft] = useState('');
+  const field = useRef<HTMLTextAreaElement>(null);
   const [notice, setNotice] = useState('');
   const pendingIntent = useRef<
     { proposalId: string; occurredAt: string; text: string } | undefined
@@ -113,6 +125,7 @@ function ScopedReply({ apiBase, principalId, shared, onSent }: ReplyProps) {
   async function reply() {
     if (sending.current || !draft.trim()) return;
     sending.current = true;
+    onTyping?.(false);
     pendingIntent.current ??= {
       proposalId: randomCorrelationId(),
       occurredAt: new Date().toISOString(),
@@ -160,6 +173,9 @@ function ScopedReply({ apiBase, principalId, shared, onSent }: ReplyProps) {
     }, 10_000);
     return () => window.clearInterval(timer);
   }, [waiting, refresh]);
+  useLayoutEffect(() => {
+    if (access === 'allowed' && onTyping) return () => onTyping(false);
+  }, [access, onTyping]);
   const { DiscardModal } = useUnsavedGuard(
     access === 'allowed' && !!draft.trim(),
   );
@@ -171,25 +187,31 @@ function ScopedReply({ apiBase, principalId, shared, onSent }: ReplyProps) {
         title="Couldn’t check reply access"
         action={
           <Button pending={room.isFetching} onClick={() => void room.refetch()}>
-            Retry reply access
+            Retry access
           </Button>
         }
       />
     );
   if (access === 'read-only')
     return (
-      <ReadOnlyReply
-        role={role}
-        checking={room.isFetching}
-        recheck={async () => (await room.refetch()).isSuccess}
-      />
+      <>
+        {discussion && <p role="status">This discussion is unavailable.</p>}
+        <ReadOnlyReply
+          role={role}
+          checking={room.isFetching}
+          recheck={async () => (await room.refetch()).isSuccess}
+        />
+      </>
     );
   return (
     <>
       <GuestTaskAgent
+        accepted={accepted}
         apiBase={apiBase}
         principalId={principalId}
         shared={shared}
+        discussion={discussion}
+        checkingRole={role === undefined}
         recheckRoom={() => void room.refetch()}
         enabled={
           !!role &&
@@ -211,13 +233,21 @@ function ScopedReply({ apiBase, principalId, shared, onSent }: ReplyProps) {
             </StatusChip>
           }
           value={draft}
-          onValueChange={setDraft}
+          textareaRef={field}
+          onValueChange={(value) => {
+            setDraft(value);
+            if (
+              field.current === document.activeElement &&
+              !pendingIntent.current
+            )
+              onTyping?.(!!value.trim());
+          }}
           onSend={() => void reply()}
           canSend={!!draft.trim() && !room.isFetching}
           pending={send.isPending}
           readOnly={!!pendingIntent.current}
           sendLabel={pendingIntent.current ? 'Retry reply' : 'Send reply'}
-          inputProps={{ maxLength: 16384 }}
+          inputProps={{ maxLength: 16384, onBlur: () => onTyping?.(false) }}
           below={notice && <p role="status">{notice}</p>}
         />
       </GuestTaskAgent>
@@ -268,7 +298,11 @@ function useGuestRole(
     gcTime: 0,
     refetchOnWindowFocus: false,
   });
-  return membership.isSuccess ? membership.data : null;
+  return membership.isPending
+    ? undefined
+    : membership.isSuccess
+      ? membership.data
+      : null;
 }
 
 function ReadOnlyReply({
@@ -289,6 +323,7 @@ function ReadOnlyReply({
       : 'Ask the operator to check “Participate in shared Projects” for this browser.';
   return (
     <PageRow
+      className="account-entry__reply-access"
       label={role ? ROLE_NAMES[role] : 'Replies'}
       statusPlacement="label"
       status={
@@ -309,7 +344,7 @@ function ReadOnlyReply({
             setChecked(await recheck());
           }}
         >
-          Check reply access
+          Check access
         </Button>
       }
     />

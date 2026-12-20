@@ -1,0 +1,7 @@
+{
+  "revision": "10d57d133d082d9aa96982a128d2b7a0f3b3283c",
+
+  "notes": [
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the merged Station overview against the tray destinations. Connect a device still opens pairing on the selected Station and Server updates still opens that server’s settings. The preview controls for linked history and Project tasks are separate from both actions. This source review does not exercise native tray behavior.","inputs":["docs/guides/desktop-tray.md","src-ui/src/views/station/StationOverview.tsx"]}
+  ]
+}

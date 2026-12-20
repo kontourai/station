@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/app-audit-wave-1/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Browser captures for the first wave of the app-wide audit: status chip specimens, Customize counts, a danger confirmation, bell rows marked done, a name-taken state after a 409, and a Session Board view without a Builder run, at 390 and 1440 pixels. Added on 2026-12-05 by commit e8eeac1720 (PR #5863, feat(ui,cli): app-wide audit wave 1).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the status-chip frames are specimens with invented rows and that the set is not whole-application qualification.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -11,6 +11,10 @@ import {
   type DesktopSetupState,
   useDesktopSetup,
 } from '../../platform/native/desktopSetup';
+import {
+  connectLocalService,
+  useLocalServiceOffer,
+} from '../../platform/native/localServiceOffer';
 import { invokeTauri } from '../../platform/native/tauriInvoke';
 import { nativeProfileRepository } from '../../platform/PlatformProfileContext';
 import { LazyBoundary } from '../LazyBoundary';
@@ -25,19 +29,34 @@ export default function DesktopConnectionStartup({
   covered,
   onClose,
   onStatus,
+  onLocalService,
 }: {
   requested: boolean;
   covered: boolean;
   onClose: () => void;
   onStatus: (state: DesktopSetupState | null) => void;
+  /** Whether a Station already running on this computer can be used. */
+  onLocalService?: (offered: boolean) => void;
 }) {
-  const { apiBase, activeConnection, connections } = useConnections();
+  const { apiBase, activeConnection, connections, setActiveConnection } =
+    useConnections();
   const forceRefetch = useForceRefetchSystemStatus(apiBase);
   const [setup, setSetup] = useDesktopSetup(true);
+  const [localService, refreshLocalService] = useLocalServiceOffer(true);
   const [dismissed, setDismissed] = useState(false);
   useEffect(() => {
     if (setup !== undefined) onStatus(setup);
   }, [setup, onStatus]);
+  const serviceOffered =
+    localService?.state === 'available' || localService?.state === 'connected';
+  useEffect(() => {
+    onLocalService?.(serviceOffered);
+  }, [serviceOffered, onLocalService]);
+  // Opening the dialog reads the offer again: the service may have started
+  // or stopped since launch.
+  useEffect(() => {
+    if (requested) void refreshLocalService();
+  }, [requested, refreshLocalService]);
 
   // Native code resolves local ownership and grant eligibility; the renderer
   // cannot infer either from saved credential metadata (archive#1715/#1818).
@@ -89,21 +108,36 @@ export default function DesktopConnectionStartup({
 
   const welcome =
     !dismissed &&
-    (setup === 'welcome' || setup === 'ready') &&
+    (setup === 'welcome' ||
+      setup === 'ready' ||
+      (setup === null && localService?.state === 'available')) &&
     !hasRealSavedConnection(connections);
-  if (!setup || covered || (!requested && !welcome)) return null;
+  // An app that cannot install a local host still offers a running one.
+  const state = setup ?? (serviceOffered ? 'welcome' : undefined);
+  if (!state || covered || (!requested && !welcome)) return null;
+  const close = () => {
+    setDismissed(true);
+    onClose();
+  };
   return (
     <LazyBoundary
       load={loadDesktopSetup}
       pending={null}
       componentProps={{
-        state: setup,
+        state,
         firstRun: !requested,
-        onChange: setSetup,
-        onClose: () => {
-          setDismissed(true);
-          onClose();
+        localSetup: setup != null,
+        localService,
+        onUseLocalService: async () => {
+          const name = await connectLocalService();
+          await nativeProfileRepository().refresh();
+          await setActiveConnection(`station-profile:${name.toLowerCase()}`);
+          void forceRefetch();
+          void refreshLocalService();
+          close();
         },
+        onChange: setSetup,
+        onClose: close,
         onConnect: () => openConnectionsModal({ mode: 'connect-station' }),
       }}
     />

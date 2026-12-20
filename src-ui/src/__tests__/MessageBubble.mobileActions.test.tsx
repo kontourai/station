@@ -116,7 +116,6 @@ function renderRow(
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={onCopy}
         {...extra}
       />,

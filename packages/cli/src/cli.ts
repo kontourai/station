@@ -935,9 +935,11 @@ function buildProgram(
       }
       case 'recovery-backups': {
         const parsed = parseCoreArgs(subArgs);
+        const apiBase = resolveApiBase(parsed);
+        configureApiCredential(parsed, apiBase);
         try {
           const result = await requestJson(
-            resolveApiBase(parsed),
+            apiBase,
             '/api/plugins/recovery-backups',
           );
           printJson(result);
@@ -1274,16 +1276,18 @@ function buildProgram(
     }
     const lifecycleArgs = parseLifecycleArgs(homeArgs);
     validateLifecyclePorts(lifecycleArgs.serverPort, lifecycleArgs.uiPort);
+    const homeOptions = {
+      homeSource: lifecycleArgs.homeSource,
+      instanceName: lifecycleArgs.instanceName,
+      projectHome: lifecycleArgs.baseDir,
+      serverPort: lifecycleArgs.serverPort,
+      uiPort: lifecycleArgs.uiPort,
+      json: homeArgs.includes('--json'),
+    };
     if (homeAction === 'verify') {
       let result: ReturnType<typeof homeVerify>;
       try {
-        result = homeVerify({
-          homeSource: lifecycleArgs.homeSource,
-          instanceName: lifecycleArgs.instanceName,
-          projectHome: lifecycleArgs.baseDir,
-          serverPort: lifecycleArgs.serverPort,
-          uiPort: lifecycleArgs.uiPort,
-        });
+        result = homeVerify(homeOptions);
       } catch (error) {
         // A home that does not exist is the documented exit-3 case —
         // "nothing was verified" — not exit 1, which the table reserves for
@@ -1296,7 +1300,7 @@ function buildProgram(
         }
         throw error;
       }
-      if (homeArgs.includes('--json')) console.log(JSON.stringify(result));
+      if (homeOptions.json) console.log(JSON.stringify(result));
       else {
         for (const store of result.results) {
           const detail = store.detail === undefined ? '' : ` — ${store.detail}`;
@@ -1325,14 +1329,10 @@ function buildProgram(
         .find((arg) => arg.startsWith('--output='))
         ?.slice('--output='.length);
       const result = homeBackup({
-        homeSource: lifecycleArgs.homeSource,
-        instanceName: lifecycleArgs.instanceName,
+        ...homeOptions,
         outputDir: output,
-        projectHome: lifecycleArgs.baseDir,
-        serverPort: lifecycleArgs.serverPort,
-        uiPort: lifecycleArgs.uiPort,
       });
-      if (homeArgs.includes('--json'))
+      if (homeOptions.json)
         console.log(
           JSON.stringify({
             backupDir: result.backupDir,
@@ -1354,15 +1354,11 @@ function buildProgram(
           'Usage: station home restore --from=<backup-dir> --confirm [--base=<dir>] [--json]',
         );
       const result = homeRestore({
+        ...homeOptions,
         backupDir,
         confirm: lifecycleArgs.confirm,
-        homeSource: lifecycleArgs.homeSource,
-        instanceName: lifecycleArgs.instanceName,
-        projectHome: lifecycleArgs.baseDir,
-        serverPort: lifecycleArgs.serverPort,
-        uiPort: lifecycleArgs.uiPort,
       });
-      if (homeArgs.includes('--json'))
+      if (homeOptions.json)
         console.log(
           JSON.stringify({
             homeDir: result.homeDir,
@@ -1385,15 +1381,11 @@ function buildProgram(
       return;
     }
     const result = homeReset({
+      ...homeOptions,
       confirm: lifecycleArgs.confirm,
-      homeSource: lifecycleArgs.homeSource,
       ifIncompatible: homeArgs.includes('--if-incompatible'),
-      instanceName: lifecycleArgs.instanceName,
-      projectHome: lifecycleArgs.baseDir,
-      serverPort: lifecycleArgs.serverPort,
-      uiPort: lifecycleArgs.uiPort,
     });
-    if (homeArgs.includes('--json')) {
+    if (homeOptions.json) {
       console.log(JSON.stringify(result));
     } else if (result.archived) {
       console.log(`✓ Archived Station home to ${result.archivePath}`);

@@ -1,0 +1,7 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"The held-chat route list adds the delegated task read and events, interrupt, memory continuation, wait, the command route, the Task brief and agent rename.","inputs":["docs/reference/api.md","src-server/routes/orchestration/orchestration.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/security/pairing-route-scopes.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

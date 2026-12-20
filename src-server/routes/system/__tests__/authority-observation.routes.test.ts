@@ -25,9 +25,11 @@ import { AccountPreferencesStore } from '../../../services/identity/account-pref
 import { loadDeploymentAuthentication } from '../../../services/identity/deployment-authentication-loader.js';
 import { identifyIngress } from '../../../services/identity/identity-source.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
+import { PluginBrowserRecovery } from '../../../services/plugins/plugin-browser-recovery.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import type { Logger } from '../../../utils/logger.js';
 import { createAccountPreferencesRoutes } from '../../me/account-preferences.js';
+import { registerPluginSafeModeRoutes } from '../../plugins/plugin-safe-mode-routes.js';
 import { createDeploymentAuthenticationRoutes } from '../deployment-authentication-routes.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
@@ -232,6 +234,16 @@ async function createHarness(options?: {
       isInternal: () => false,
     }),
   );
+  const plugins = new Hono();
+  registerPluginSafeModeRoutes(plugins, {
+    recovery: new PluginBrowserRecovery(homeDirectory, true),
+    resolvePrincipal: createOrchestrationRequestPrincipalResolver({
+      environmentSecurityService: security,
+      deploymentAuthentication: authentication.service,
+      hostedTenantRegistry: undefined,
+    }),
+  });
+  app.route('/api/plugins', plugins);
   app.route('/api/users', createUserRoutes());
   // Test endpoints allow the real gate's method/path decisions to be observed.
   app.get('/api/me/notifications', (c) => c.json({ ok: true }));
@@ -562,6 +574,32 @@ describe('GET /api/auth/authority through the production composition', () => {
       ['/api/me/preferences/another-person', 'PATCH'],
     ]) {
       const refused = await h.request(path!, { headers, method });
+      expect(refused.status).toBe(403);
+      expect(await readJson(refused)).toEqual({
+        error: { code: 'account_bound_device_route_forbidden' },
+      });
+    }
+  });
+
+  test('a signed-in account Device can read shell recovery but cannot change it or list plugins', async () => {
+    const h = await createHarness();
+    const { credential } = h.pairAccountBoundDevice('relay-browser', true);
+    const headers = new Headers(h.bothCookies(credential).headers);
+    headers.set('Origin', ORIGIN);
+    const path = '/api/plugins/safe-mode';
+    const read = await h.request(path, { headers });
+    expect(read.status, await read.clone().text()).toBe(200);
+    expect(await readJson(read)).toEqual({
+      bootRequested: true,
+      canManage: false,
+    });
+    expect((await h.request(path, h.bearer(credential))).status).toBe(401);
+    for (const [method, url] of [
+      ['PUT', path],
+      ['GET', '/api/plugins'],
+      ['GET', path + '/nested'],
+    ] as const) {
+      const refused = await h.request(url, { method, headers });
       expect(refused.status).toBe(403);
       expect(await readJson(refused)).toEqual({
         error: { code: 'account_bound_device_route_forbidden' },

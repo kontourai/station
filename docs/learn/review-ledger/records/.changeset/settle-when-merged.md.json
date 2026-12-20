@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/settle-when-merged.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for getConversationWorkState returning autoSettled when the host settled a chat because its pull requests merged, under the settle-when-done Feature Preview.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. The self-hosted restriction was not traced.",
+
+  "sources": [],
+
+  "checks": []
+}

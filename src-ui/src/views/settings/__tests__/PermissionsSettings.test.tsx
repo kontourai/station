@@ -13,6 +13,9 @@ import { PermissionsSettings } from '../PermissionsSettings';
 const fixture = vi.hoisted(() => ({
   preview: true,
   codexPreview: false,
+  chatLogRequests: undefined as
+    | undefined
+    | { id: string; enabled: boolean; graduated?: boolean },
   projectRefetch: vi.fn(),
   projectError: false,
   projectRead: vi.fn(),
@@ -70,6 +73,7 @@ vi.mock('@kontourai/station-sdk', async (load) => ({
     data: [
       { id: 'permissions-preview', enabled: fixture.preview },
       { id: 'codex-bound-browser-device-tools', enabled: fixture.codexPreview },
+      ...(fixture.chatLogRequests ? [fixture.chatLogRequests] : []),
     ],
   }),
   usePairedDevicesQuery: () => ({ data: [] }),
@@ -140,12 +144,13 @@ async function setup({ withComposer = false, readOnly = false } = {}) {
 beforeEach(() => {
   fixture.preview = true;
   fixture.codexPreview = false;
+  fixture.chatLogRequests = undefined;
   fixture.projectError = false;
   vi.clearAllMocks();
   window.history.replaceState({}, '', '/');
 });
 
-test('the composer and Permissions page show the same four mode descriptions', async () => {
+test('the composer shares the four Settings modes and explains the selected mode for Codex', async () => {
   await setup({ withComposer: true });
   const chip = screen.getByRole('button', {
     name: /^Approval mode:.*Ask first/,
@@ -174,7 +179,9 @@ test('the composer and Permissions page show the same four mode descriptions', a
         name:
           label === 'Full access'
             ? `${label} Caution ${description} Stays until you change it.`
-            : `${label} ${description}`,
+            : label === 'Ask first'
+              ? 'Ask first Codex asks about untrusted commands; its configured reviewer may approve sandbox escalations automatically.'
+              : `${label} ${description}`,
       }),
     ).toBeTruthy();
     expect(within(page).getByText(description)).toBeTruthy();
@@ -350,6 +357,36 @@ test('a Member with previews off sees no empty grant headings', async () => {
     change.queryByRole('heading', { name: /Autopilot|Delegation/ }),
   ).toBeNull();
 });
+
+test.each([
+  {
+    host: 'a personal Station, which lists the graduated entry',
+    entry: { id: 'chat-server-log-approval', enabled: false, graduated: true },
+    shown: true,
+  },
+  {
+    host: 'a hosted Station, which lists no entry',
+    entry: undefined,
+    shown: false,
+  },
+  {
+    host: 'a Station from before the setting, which offers the old preview',
+    entry: { id: 'chat-server-log-approval', enabled: false },
+    shown: false,
+  },
+])(
+  'Log requests in chat is offered on $host: $shown',
+  async ({ entry, shown }) => {
+    fixture.chatLogRequests = entry;
+    await setup();
+    expect(
+      screen.getByRole('switch', { name: 'Approval guardian' }),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('switch', { name: 'Log requests in chat' }) !== null,
+    ).toBe(shown);
+  },
+);
 
 test('a change to the bound adapter’s wildcard support affects only wildcard rules', async () => {
   const original = ruleSupport.adapterToolRuleSupport;

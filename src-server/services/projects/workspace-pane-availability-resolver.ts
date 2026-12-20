@@ -51,8 +51,18 @@ export interface WorkspacePaneCatalogAvailabilityOptions {
    * exactly as it did before — the distinction the contract's
    * `pluginVisibility` docblock records as "undefined means no owning
    * plugin". The route that DOES answer a person supplies it.
+   *
+   * It also receives the candidate being resolved, so a composition can
+   * answer by pane identity rather than by name alone: a portable Kit pane
+   * and an installed plugin can share a name, and only the descriptor and
+   * instance say which of the two a candidate is (#2901). The resolver
+   * always passes it; a caller filtering by plugin name alone (the
+   * catalogue's discovery projection) has no candidate to pass.
    */
-  canSeePlugin?: (pluginId: string) => boolean | undefined;
+  canSeePlugin?: (
+    pluginId: string,
+    candidate?: WorkspacePaneCatalogAvailabilityCandidate,
+  ) => boolean | undefined;
 }
 
 function mergeAvailabilityInput(
@@ -246,7 +256,7 @@ export function resolveWorkspacePaneCatalogAvailability(
     // shape this whole seam exists to avoid — so no fact is produced.
     const seesOwningPlugin =
       owningPluginId !== undefined && options.canSeePlugin
-        ? options.canSeePlugin(owningPluginId)
+        ? options.canSeePlugin(owningPluginId, candidate)
         : undefined;
     const input: WorkspacePaneAvailabilityInput =
       seesOwningPlugin === undefined

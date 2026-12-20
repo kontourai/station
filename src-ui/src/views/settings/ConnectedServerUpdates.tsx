@@ -1,9 +1,11 @@
+import type { DesktopUpdateState } from '@kontourai/station-contracts/desktop-update';
 import {
   type CoreUpdateStatus,
   useCoreUpdateStatusQuery,
 } from '@kontourai/station-sdk';
 import type { ReactNode } from 'react';
 import { StatusSummary } from '../../components/StatusSummary';
+import { ManagedHostUpdate } from '../../components/updates/ManagedHostUpdate';
 import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import type { ConnectedServerUpdateContext } from '../../hooks/useConnectedServerUpdateContext';
 import {
@@ -127,6 +129,7 @@ function ServerIdentityDetails({
 export function ConnectedServerUpdates({
   active = true,
   headingId,
+  updateAllApp,
   notices,
   downloadPolicy,
   variant = 'settings',
@@ -134,6 +137,7 @@ export function ConnectedServerUpdates({
   active?: boolean;
   /** Renders the server's name as the heading this id labels (Updates). */
   headingId?: string;
+  updateAllApp?: DesktopUpdateState | null;
   /** Update notices for this server, shown under its header. */
   notices?: ReactNode;
   downloadPolicy?: ReactNode;
@@ -165,6 +169,23 @@ export function ConnectedServerUpdates({
   // developer source disclosure below is the only path back to those facts,
   // and it fetches only while a person has it open.
   if (context.kind === 'embedded-sidecar') {
+    if (context.managedHost && context.identity && context.isCurrent()) {
+      return (
+        <div className="server-update content-stack">
+          {active && (
+            <ManagedHostUpdate
+              key={coreUpdateScopeFromContext(context)}
+              apiBase={context.apiBase}
+              updateAllApp={updateAllApp}
+              headingId={headingId}
+              isCurrent={context.isCurrent}
+            />
+          )}
+          {notices}
+          {sourceDisclosure}
+        </div>
+      );
+    }
     if (updates)
       return (
         <div className="server-update content-stack">

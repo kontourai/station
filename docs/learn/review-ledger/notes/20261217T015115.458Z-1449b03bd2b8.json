@@ -1,0 +1,7 @@
+{
+  "revision": "ff610a78d7dc21be891d3d6ac0be0d48e05f839b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Updated the phone + paragraph: Delegate, Continue with and Reset agent context stay in + (no other phone entry point); Commands is left out because / serves it; Open in Coding is in the chat header. Matches ComposerActionsMenu and the phone ChatInputArea props.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

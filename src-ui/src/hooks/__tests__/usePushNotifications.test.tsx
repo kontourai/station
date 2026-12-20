@@ -79,7 +79,7 @@ describe('usePushNotifications', () => {
       value: { register, getRegistration },
     });
     vi.stubGlobal('Notification', {
-      permission: 'default',
+      permission: 'granted',
       requestPermission: vi.fn().mockResolvedValue('granted'),
     });
   });
@@ -87,6 +87,73 @@ describe('usePushNotifications', () => {
   afterEach(() => {
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
+  });
+
+  test.each(['default', 'denied'] as const)(
+    'waits for permission before checking push on focus (%s)',
+    async (state) => {
+      const subscription = browserSubscription('returning');
+      getSubscription.mockResolvedValue(subscription);
+      mocks.fetchWebPushRegistration.mockResolvedValue(
+        readRegistration(subscription.fingerprint),
+      );
+      const notifications: {
+        permission: NotificationPermission;
+        requestPermission: () => void;
+      } = { permission: state, requestPermission: vi.fn() };
+      vi.stubGlobal('Notification', notifications);
+      const { result } = mount();
+      await act(async () => {
+        window.dispatchEvent(new Event('focus'));
+      });
+      expect(getSubscription).not.toHaveBeenCalled();
+      expect(result.current.subscribed).toBe(false);
+      notifications.permission = 'granted';
+      act(() => window.dispatchEvent(new Event('focus')));
+      await waitFor(() => expect(result.current.subscribed).toBe(true));
+      expect(result.current.permission).toBe('granted');
+      notifications.permission = state;
+      act(() => window.dispatchEvent(new Event('focus')));
+      await waitFor(() => expect(result.current.subscribed).toBe(false));
+      expect(result.current.permission).toBe(state);
+      expect(getSubscription).toHaveBeenCalledOnce();
+      expect(notifications.requestPermission).not.toHaveBeenCalled();
+    },
+  );
+
+  test('leaves the worker alone on a fresh device with push off', async () => {
+    vi.stubGlobal('Notification', {
+      permission: 'default',
+      requestPermission: vi.fn(),
+    });
+    await act(async () => {
+      renderHook(() => usePushNotifications({ enabled: false, apiBase: HOME }));
+    });
+    expect(getRegistration).not.toHaveBeenCalled();
+    expect(getSubscription).not.toHaveBeenCalled();
+    expect(Notification.requestPermission).not.toHaveBeenCalled();
+  });
+
+  test('stops enabling push if permission changes during the Station read', async () => {
+    const notifications = {
+      permission: 'default',
+      requestPermission: vi.fn(async () => {
+        notifications.permission = 'granted';
+        return notifications.permission;
+      }),
+    };
+    vi.stubGlobal('Notification', notifications);
+    mocks.fetchWebPushRegistration.mockImplementationOnce(async () => {
+      notifications.permission = 'denied';
+      return readRegistration();
+    });
+    const { result } = mount();
+    await act(async () => result.current.subscribe());
+    expect(result.current.permission).toBe('denied');
+    expect(result.current.subscribed).toBe(false);
+    expect(getSubscription).not.toHaveBeenCalled();
+    expect(pushManagerSubscribe).not.toHaveBeenCalled();
+    expect(mocks.subscribePushNotifications).not.toHaveBeenCalled();
   });
 
   test('mount and reconnect observe the exact Station registration without rewriting it', async () => {

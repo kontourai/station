@@ -14,11 +14,6 @@ import type {
 import type { MoveToolServerArgument } from '@kontourai/station-contracts/tool-server-arguments';
 import type { ApiRequestScope } from '../client/http';
 import {
-  discoverIntegrationEvents,
-  pollIntegrationEvents,
-  streamIntegrationEvents,
-} from '../client/integrations';
-import {
   type MutationOptions,
   type QueryConfig,
   useApiMutation,
@@ -528,16 +523,27 @@ export function useIntegrationAccountQuery(
   );
 }
 
+// Home uses the catalog. Load the MCP event client only for event requests.
 export function useDiscoverIntegrationEventsMutation() {
   return useApiMutation(
-    ({ id, requestScope }: { id: string; requestScope: ApiRequestScope }) =>
-      discoverIntegrationEvents(id, requestScope),
+    async ({
+      id,
+      requestScope,
+    }: {
+      id: string;
+      requestScope: ApiRequestScope;
+    }) => {
+      const { discoverIntegrationEvents } = await import(
+        '../client/integrations'
+      );
+      return discoverIntegrationEvents(id, requestScope);
+    },
   );
 }
 
 export function usePollIntegrationEventsMutation() {
   return useApiMutation(
-    ({
+    async ({
       id,
       input,
       requestScope,
@@ -545,13 +551,16 @@ export function usePollIntegrationEventsMutation() {
       id: string;
       input: ToolServerEventPollInput;
       requestScope: ApiRequestScope;
-    }) => pollIntegrationEvents(id, input, requestScope),
+    }) => {
+      const { pollIntegrationEvents } = await import('../client/integrations');
+      return pollIntegrationEvents(id, input, requestScope);
+    },
   );
 }
 
 export function useStreamIntegrationEventsMutation() {
   return useApiMutation(
-    ({
+    async ({
       id,
       input,
       requestScope,
@@ -563,7 +572,13 @@ export function useStreamIntegrationEventsMutation() {
       requestScope: ApiRequestScope;
       signal: AbortSignal;
       receive: (frame: ToolServerEventStreamFrame) => void;
-    }) => streamIntegrationEvents(id, input, requestScope, signal, receive),
+    }) => {
+      const { streamIntegrationEvents } = await import(
+        '../client/integrations'
+      );
+      signal.throwIfAborted();
+      return streamIntegrationEvents(id, input, requestScope, signal, receive);
+    },
   );
 }
 

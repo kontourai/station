@@ -1,0 +1,7 @@
+{
+  "revision": "878423c2fe6a3d8c607a859ba0517e59a56a07fb",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"The composer writes the reference link with its own copy, pinned by test to conversationReferenceUrl; the rule still parses it with parseConversationReferenceIds","inputs":["docs/guides/self-configuring-agent.md"]}
+  ]
+}

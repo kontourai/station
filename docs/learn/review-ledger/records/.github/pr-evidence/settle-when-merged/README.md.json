@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/settle-when-merged/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Four cropped captures for #5105 of the footer at the end of a chat that Station settled because its pull requests merged, at 1440 and 390 pixels in both themes. Added on 2026-12-08 by commit 0dac19d718 (PR #5978, feat(inbox): settle a chat when the last of its pull requests is seen to merge, behind a preview).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the settled record was written by hand into the work-state file, no pull request was merged on a forge, and the images come from an earlier revision of the work.",
+
+  "sources": [],
+
+  "checks": []
+}

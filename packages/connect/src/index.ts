@@ -133,6 +133,7 @@ export {
   parsePairingDeepLink,
   readPairingCode,
 } from './core/pairingDeepLink';
+export { checkPairingEndpoint } from './core/pairingEndpointCheck';
 export {
   describeAccessRequestFailure,
   stationAddressForDisplay,

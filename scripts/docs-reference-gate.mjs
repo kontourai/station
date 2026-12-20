@@ -5,6 +5,8 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { posix } from 'node:path';
 import { TextDecoder } from 'node:util';
+import { parseDecisionRecord } from '@kontourai/corpus';
+import { trackedFiles } from './lib/hygiene/source-text.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 const ROOT = process.cwd();
@@ -18,6 +20,7 @@ export const LIVE_DOC_DIRECTORIES = [
   'docs/design',
   'docs/contexts',
   'docs/adr',
+  'docs/decisions',
 ];
 
 export const LIVE_DOC_PATTERNS = [
@@ -215,17 +218,44 @@ export function referencedPaths(markdown) {
   return [...found];
 }
 
+class DecisionEvidenceError extends Error {}
+
+// Corpus validates the record format. A local citation also needs to
+// survive a clean checkout, even if an ignored build output exists here.
+function decisionEvidence(file, markdown) {
+  if (!file.startsWith('docs/decisions/') || file === 'docs/decisions/index.md')
+    return [];
+  const { frontmatter, errors } = parseDecisionRecord(markdown);
+  if (errors.length || !Array.isArray(frontmatter?.evidence))
+    throw new DecisionEvidenceError(`Invalid decision metadata in ${file}`);
+  const paths = [];
+  for (const { kind, ref } of frontmatter.evidence) {
+    if (kind !== 'doc' && kind !== 'adr') continue;
+    assertCanonicalTrackedPath(ref, file);
+    paths.push(ref);
+  }
+  return paths;
+}
+
 export function findBrokenReferences(
   files,
   exists = existsSync,
   read = readFileSync,
+  tracked,
 ) {
   const broken = new Map();
+  function report(path, file) {
+    if (!broken.has(path)) broken.set(path, new Set());
+    broken.get(path).add(file);
+  }
   for (const file of files) {
-    for (const path of referencedPaths(read(file, 'utf8'))) {
-      if (exists(path) || ALLOWED_MISSING.has(path)) continue;
-      if (!broken.has(path)) broken.set(path, new Set());
-      broken.get(path).add(file);
+    const markdown = read(file, 'utf8');
+    for (const path of decisionEvidence(file, markdown)) {
+      tracked ??= new Set(trackedFiles(ROOT));
+      if (!tracked.has(path) || !exists(path)) report(path, file);
+    }
+    for (const path of referencedPaths(markdown)) {
+      if (!exists(path) && !ALLOWED_MISSING.has(path)) report(path, file);
     }
   }
   return broken;
@@ -242,7 +272,7 @@ function scopeForLiveDoc(path) {
   );
 }
 
-function assertCanonicalTrackedPath(path) {
+function assertCanonicalTrackedPath(path, decision) {
   const segments = path.split('/');
   if (
     path.startsWith('/') ||
@@ -253,6 +283,8 @@ function assertCanonicalTrackedPath(path) {
     ) ||
     posix.normalize(path) !== path
   ) {
+    if (decision)
+      throw new DecisionEvidenceError(`Invalid local citation in ${decision}`);
     throw new Error(
       `Live-doc discovery returned non-canonical path '${path}'.`,
     );
@@ -371,22 +403,24 @@ export function runDocsReferenceGate({
   let broken;
   try {
     broken = findBrokenReferences(files);
-  } catch {
-    writeError('\nFAIL: live docs contain a malformed repo-path reference.');
+  } catch (error) {
+    const reason =
+      error instanceof DecisionEvidenceError
+        ? error.message
+        : 'Could not check repository paths in live docs.';
+    writeError(`\nFAIL: ${reason}`);
     return 1;
   }
   if (broken.size > 0) {
     writeError(
-      `\nFAIL: ${broken.size} path(s) named in live docs do not exist.`,
+      `\nFAIL: ${broken.size} path(s) in live docs are missing or untracked.`,
     );
     for (const [path, sources] of broken) {
       writeError(`  ${path}`);
       for (const source of sources) writeError(`      <- ${source}`);
     }
     writeError(
-      '\nFix the document, or — if the path is correct as written (owned by a\n' +
-        'dependency, a build output, or named only as something removed) — add it\n' +
-        'to ALLOWED_MISSING in scripts/docs-reference-gate.mjs with the reason.',
+      '\nDecision evidence must name tracked files. For a valid prose reference to a dependency, build output or retired path, document the reason in ALLOWED_MISSING.',
     );
     return 1;
   }

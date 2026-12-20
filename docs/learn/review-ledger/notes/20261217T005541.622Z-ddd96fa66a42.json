@@ -1,0 +1,7 @@
+{
+  "revision": "bf66336edb96b20ca07066cfb678e3f0cd45571a",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the Station Agent relay tests against the quota and rate-limit contract. Both still exercise the production stream writer. The new cutoff fixtures distinguish aborted turns from clean stream endings without changing the classification of provider errors.","inputs":["docs/reference/contracts.md","src-server/providers/__tests__/station-agent-adapter.test.ts"]}
+  ]
+}

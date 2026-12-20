@@ -124,6 +124,138 @@ describe('feature preview routes', () => {
     ).toMatchObject({ enabled: true });
   });
 
+  test('earlier clients can still see that Project Library is on, without a toggle', async () => {
+    const registry = registryWithConsumer();
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const catalog = await app.request('/');
+    expect(catalog.status).toBe(200);
+    expect(
+      ((await catalog.json()) as { data: { id: string }[] }).data.filter(
+        (entry: { id: string }) => entry.id === 'project-library',
+      ),
+    ).toEqual([expect.objectContaining({ enabled: true, transitional: true })]);
+    const toggle = await app.request('/project-library', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(toggle.status).toBe(404);
+    expect(await toggle.json()).toMatchObject({ persisted: false });
+  });
+
+  test('older clients can find the budget editor only on hosts that offer it', async () => {
+    const registry = registryWithConsumer();
+    const app = createFeaturePreviewRoutes(registry, logger, {
+      hostSettings: true,
+    });
+    type CatalogResponse = {
+      data: {
+        id: string;
+        enabled: boolean;
+        graduated?: boolean;
+        transitional?: boolean;
+      }[];
+    };
+    const personal = await app.request('/');
+    expect(personal.status).toBe(200);
+    const catalog = (await personal.json()) as CatalogResponse;
+    const budget = catalog.data.find(
+      (entry) => entry.id === 'workload-budget-settings',
+    );
+    expect(budget).toMatchObject({ enabled: true, graduated: true });
+    expect(budget?.transitional).not.toBe(true);
+    const hosted = createFeaturePreviewRoutes(registry, logger);
+    const hostedResponse = await hosted.request('/');
+    // An error body would also lack the entry, so prove this is a real catalog.
+    expect(hostedResponse.status).toBe(200);
+    const hostedCatalog = (await hostedResponse.json()) as CatalogResponse;
+    expect(Array.isArray(hostedCatalog.data)).toBe(true);
+    expect(hostedCatalog.data.length).toBeGreaterThan(0);
+    expect(hostedCatalog.data).not.toContainEqual(
+      expect.objectContaining({ id: 'workload-budget-settings' }),
+    );
+    const toggled = await app.request('/workload-budget-settings', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(toggled.status).toBe(404);
+  });
+
+  test('a graduated entry kept for older clients reads its setting on every answer and is not a switch', async () => {
+    const registry = registryWithConsumer();
+    let setting = false;
+    registry.keepGraduated({
+      id: 'chat-host-images',
+      label: 'Chat images from the host',
+      description: 'Now a Station setting.',
+      enabled: () => setting,
+    });
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const entry = async () => {
+      const response = await app.request('/');
+      expect(response.status).toBe(200);
+      const { data } = (await response.json()) as {
+        data: { id: string; enabled: boolean; transitional?: boolean }[];
+      };
+      return data.filter((preview) => preview.id === 'chat-host-images');
+    };
+    expect(await entry()).toEqual([
+      {
+        id: 'chat-host-images',
+        label: 'Chat images from the host',
+        description: 'Now a Station setting.',
+        enabled: false,
+        graduated: true,
+      },
+    ]);
+    setting = true;
+    expect(await entry()).toEqual([
+      expect.objectContaining({ enabled: true, graduated: true }),
+    ]);
+    const toggled = await app.request('/chat-host-images', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(toggled.status).toBe(404);
+    expect(await toggled.json()).toMatchObject({ persisted: false });
+    expect(await entry()).toEqual([expect.objectContaining({ enabled: true })]);
+  });
+
+  test('older clients find the coordinator notes on only where Station keeps them', async () => {
+    const registry = registryWithConsumer();
+    type CatalogResponse = {
+      data: { id: string; enabled: boolean; graduated?: boolean }[];
+    };
+    const read = async (app: ReturnType<typeof createFeaturePreviewRoutes>) => {
+      const response = await app.request('/');
+      // An error body would also lack the entry, so prove this is a catalog.
+      expect(response.status).toBe(200);
+      const catalog = (await response.json()) as CatalogResponse;
+      expect(catalog.data.length).toBeGreaterThan(0);
+      return catalog.data.filter((entry) => entry.id === 'coordinator-picture');
+    };
+    const personal = createFeaturePreviewRoutes(registry, logger, {
+      coordinatorNotes: true,
+    });
+    expect(await read(personal)).toEqual([
+      expect.objectContaining({ enabled: true, graduated: true }),
+    ]);
+    expect(await read(createFeaturePreviewRoutes(registry, logger))).toEqual(
+      [],
+    );
+    const toggled = await personal.request('/coordinator-picture', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(toggled.status).toBe(404);
+    expect(await read(personal)).toEqual([
+      expect.objectContaining({ enabled: true }),
+    ]);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);
@@ -158,6 +290,7 @@ describe('feature preview routes', () => {
       'continue-interrupted-turn',
       'visual-skills',
       'inbox-task-questions',
+      'project-library',
     ]);
     expect(catalog).toMatchObject({
       success: true,

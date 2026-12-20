@@ -1183,8 +1183,7 @@
    sticky DetailHeader, at the TOP of the page, not a bottom bar — this
    mirrors `.composer-popover-overlay` (chat.css) but opens DOWNWARD from the
    anchor's BOTTOM edge, the same fix #1303 made for the top-anchored
-   Background tasks panel (`background-tasks-sheet-overlay`,
-   BackgroundTasksSheet.css) after that same bottom-anchored geometry shipped
+   Background tasks panel (since retired) after that same bottom-anchored geometry shipped
    on a top-anchored trigger there. */
 .agent-actions-overlay {
   position: fixed;

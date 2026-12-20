@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import * as contracts from '@kontourai/station-contracts/task-review';
@@ -6,7 +7,11 @@ import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import legacy from '../../../domain/__fixtures__/shared-working-state-v1.json';
 import { EventStore } from '../../orchestration/event-store.js';
 import type { TaskReviewAccess } from '../../orchestration/project-task-room-runtime.js';
-import { TaskReviewError, TaskReviewModule } from '../task-review-module.js';
+import {
+  type SharedAnswerReviewAccess,
+  TaskReviewError,
+  TaskReviewModule,
+} from '../task-review-module.js';
 
 const makeTempDir = trackTempDirs();
 const stores: EventStore[] = [];
@@ -452,4 +457,272 @@ test('ordinal cache budgets anchored revision payloads and retries failed lookup
   ).toBeUndefined();
   await e.read();
   expect(readOrdinals).toHaveBeenCalledTimes(6);
+});
+
+const markdown = 'First\r\nSecond 🌱';
+const reference = {
+  projectId: access.write.projectId,
+  taskId: access.write.taskId,
+  taskCreatedAt: access.write.taskCreatedAt,
+  version: 'station.task-room-shared-result/v1',
+  conversationId: 'conversation',
+  originSessionId: 'origin',
+  sessionId: 'session',
+  turnId: 'turn',
+  sequence: 4,
+  proposalDigest: 'a'.repeat(64),
+  contentDigest: createHash('sha256').update(markdown).digest('hex'),
+} as const;
+function contributor(actorId: string): SharedAnswerReviewAccess {
+  return {
+    actorId,
+    shareId: '9276e367-1429-4418-b845-53b1239d9308',
+    reference,
+    current: () => true,
+    read: async () => ({ reference, markdown }),
+  };
+}
+const comment = {
+  operationId: 'one',
+  body: 'Please clarify.',
+  anchor: {
+    kind: 'text-quote',
+    start: 6,
+    end: 12,
+    exact: 'Second',
+    prefix: 'First\n',
+    suffix: ' 🌱',
+  },
+} as const;
+
+test('two Contributors share only the selected answer thread and can reply, resolve, and reopen', async () => {
+  const { module, store, read, deliveryStatusFor } = setup();
+  const alice = contributor('alice');
+  const bob = contributor('bob');
+  const opened = await module.createSharedAnswer(alice, comment);
+  expect(opened).toEqual({
+    threadId: expect.any(String),
+    anchor: comment.anchor,
+    state: 'open',
+    events: [
+      {
+        kind: 'comment',
+        actorId: 'alice',
+        createdAt: expect.any(String),
+        body: comment.body,
+      },
+    ],
+  });
+  expect(await module.createSharedAnswer(alice, comment)).toEqual(opened);
+  await expect(
+    module.createSharedAnswer(alice, { ...comment, body: 'changed' }),
+  ).rejects.toMatchObject({ code: 'operation-conflict' });
+  const { threadId } = opened;
+  const reply = {
+    kind: 'reply',
+    operationId: 'one',
+    body: 'I can clarify.',
+  } as const;
+  const replied = await module.appendSharedAnswer(bob, threadId, reply);
+  expect(await module.appendSharedAnswer(bob, threadId, reply)).toEqual(
+    replied,
+  );
+  expect(
+    (
+      await module.appendSharedAnswer(alice, threadId, {
+        kind: 'resolved',
+        operationId: 'two',
+        reason: 'Thanks',
+      })
+    ).state,
+  ).toBe('resolved');
+  const reopened = await module.appendSharedAnswer(bob, threadId, {
+    kind: 'reopened',
+    operationId: 'two',
+  });
+  expect(reopened).toEqual({
+    ...opened,
+    events: [
+      ...opened.events,
+      {
+        kind: 'reply',
+        actorId: 'bob',
+        createdAt: expect.any(String),
+        body: reply.body,
+      },
+      {
+        kind: 'resolved',
+        actorId: 'alice',
+        createdAt: expect.any(String),
+        reason: 'Thanks',
+      },
+      { kind: 'reopened', actorId: 'bob', createdAt: expect.any(String) },
+    ],
+  });
+  expect(await module.readSharedAnswer(alice)).toEqual([reopened]);
+  expect(await module.readSharedAnswer(bob)).toEqual([reopened]);
+  expect(store.listThreadEntries(access.write)).toEqual([]);
+  expect((await read()).threads).toEqual([]);
+  expect(deliveryStatusFor).not.toHaveBeenCalled();
+});
+
+test('a new publication, sequence, proposal or thread cannot inherit or retarget comments', async () => {
+  const { module } = setup();
+  const alice = contributor('alice');
+  const { threadId } = await module.createSharedAnswer(alice, comment);
+  for (const change of [
+    { shareId: '13ed9ee1-1c7a-4726-9cbb-0683df765ed1' },
+    { reference: { ...reference, sequence: 5 } },
+    { reference: { ...reference, proposalDigest: 'c'.repeat(64) } },
+    { reference: { ...reference, conversationId: 'other' } },
+    { reference: { ...reference, originSessionId: 'other' } },
+    { reference: { ...reference, projectId: 'other' } },
+    { reference: { ...reference, taskId: 'other' } },
+    { reference: { ...reference, taskCreatedAt: '2026-10-26T00:00:00.000Z' } },
+  ]) {
+    const next = {
+      ...alice,
+      ...change,
+      read: async () => ({
+        reference: change.reference ?? reference,
+        markdown,
+      }),
+    };
+    expect(await module.readSharedAnswer(next)).toEqual([]);
+    await expect(
+      module.appendSharedAnswer(next, threadId, {
+        kind: 'reply',
+        body: 'Hi',
+        operationId: 'reply',
+      }),
+    ).rejects.toMatchObject({ code: 'not-found' });
+  }
+  expect((await module.readSharedAnswer(alice))[0]?.events).toHaveLength(1);
+});
+
+test('raw Markdown bytes are verified before LF-normalized quotation, including on reads and writes', async () => {
+  const { module } = setup();
+  const alice = contributor('alice');
+  await expect(
+    module.createSharedAnswer(alice, {
+      ...comment,
+      anchor: { ...comment.anchor, prefix: 'Other\n' },
+    }),
+  ).rejects.toMatchObject({ code: 'anchor-mismatch' });
+  const opened = await module.createSharedAnswer(alice, comment);
+  for (const answer of [
+    { reference, markdown: markdown.replace('\r\n', '\n') },
+    { reference: { ...reference, sequence: 9 }, markdown },
+    undefined,
+  ]) {
+    const stale = { ...alice, read: async () => answer };
+    await expect(module.readSharedAnswer(stale)).rejects.toMatchObject({
+      code: 'not-found',
+    });
+    await expect(
+      module.createSharedAnswer(stale, comment),
+    ).rejects.toMatchObject({ code: 'not-found' });
+    await expect(
+      module.appendSharedAnswer(stale, opened.threadId, {
+        kind: 'resolved',
+        operationId: 'two',
+        reason: 'OK',
+      }),
+    ).rejects.toMatchObject({ code: 'not-found' });
+  }
+  expect(await module.readSharedAnswer(alice)).toEqual([opened]);
+});
+
+test('a revoked Contributor cannot receive a delayed read or commit a delayed review event', async () => {
+  const { module } = setup();
+  const alice = contributor('alice');
+  const opened = await module.createSharedAnswer(alice, comment);
+  for (const operation of ['read', 'create', 'append']) {
+    let granted = true;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const read = vi.fn(async () => {
+      await gate;
+      return { reference, markdown };
+    });
+    const bob = { ...contributor('bob'), current: () => granted, read };
+    const result =
+      operation === 'read'
+        ? module.readSharedAnswer(bob)
+        : operation === 'create'
+          ? module.createSharedAnswer(bob, comment)
+          : module.appendSharedAnswer(bob, opened.threadId, {
+              kind: 'reply',
+              operationId: 'reply',
+              body: 'Late',
+            });
+    expect(read).toHaveBeenCalledOnce();
+    granted = false;
+    release();
+    await expect(result).rejects.toMatchObject({ code: 'not-found' });
+  }
+  expect(await module.readSharedAnswer(alice)).toEqual([opened]);
+});
+
+test('revocation inside the SQLite transaction rolls back the thread, binding and events', async () => {
+  const { module, store } = setup();
+  const alice = contributor('alice');
+  const revokeAfterWrite = (maxEvents: number) => {
+    let observedWrite = false;
+    return {
+      access: {
+        ...alice,
+        current: () => {
+          const [entry] = store.listSharedAnswerEntries(alice);
+          if (
+            entry?.status === 'available' &&
+            entry.thread.events.length > maxEvents
+          )
+            observedWrite = true;
+          return !observedWrite;
+        },
+      },
+      observed: () => observedWrite,
+    };
+  };
+  const create = revokeAfterWrite(0);
+  await expect(
+    module.createSharedAnswer(create.access, comment),
+  ).rejects.toMatchObject({ code: 'not-found' });
+  expect(create.observed()).toBe(true);
+  expect(store.listThreadEntries(access.write)).toEqual([]);
+  expect(await module.readSharedAnswer(alice)).toEqual([]);
+  const opened = await module.createSharedAnswer(alice, comment);
+  const append = revokeAfterWrite(1);
+  await expect(
+    module.appendSharedAnswer(append.access, opened.threadId, {
+      kind: 'reply',
+      operationId: 'reply',
+      body: 'No longer available.',
+    }),
+  ).rejects.toMatchObject({ code: 'not-found' });
+  expect(append.observed()).toBe(true);
+  expect(await module.readSharedAnswer(alice)).toEqual([opened]);
+});
+
+test('a changed actor or publication during the owner read cannot redirect the pending comment', async () => {
+  const { module } = setup();
+  for (const change of [
+    { actorId: 'bob' },
+    { shareId: '13ed9ee1-1c7a-4726-9cbb-0683df765ed1' },
+    { reference: { ...reference, sequence: 2 } },
+  ]) {
+    const alice = contributor('alice');
+    const read = alice.read;
+    alice.read = async () => {
+      Object.assign(alice, change);
+      return read();
+    };
+    await expect(
+      module.createSharedAnswer(alice, comment),
+    ).rejects.toMatchObject({ code: 'not-found' });
+  }
+  expect(await module.readSharedAnswer(contributor('alice'))).toEqual([]);
 });

@@ -1,0 +1,9 @@
+{
+  "revision": "b38e520c41feab284d62a80a23d89885499572f5",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Re-checked after #6083: an orchestration approval card is now scheduled with the opening event as its occurrence, so a later request.opened that reuses a request ID gets its own live card and decisions stay bound to its event ID. Searched this document for claims about approval notification dedupe and request-ID reuse; none describe the old absorption, so no prose change.","inputs":["src-server/services/approvals/approval-inbox.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Re-checked after #6083: an orchestration approval card is now scheduled with the opening event as its occurrence, so a later request.opened that reuses a request ID gets its own live card and decisions stay bound to its event ID. Searched this document for claims about approval notification dedupe and request-ID reuse; none describe the old absorption, so no prose change.","inputs":["src-server/services/approvals/approval-inbox.ts"]}
+  ]
+}

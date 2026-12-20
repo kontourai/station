@@ -1,0 +1,21 @@
+{
+  "path": "docs/decisions/provider-honesty.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Engine identity, official interfaces and the narrow opt-in usage exceptions.",
+
+  "limits": "Local handshake and usage tests cannot determine provider terms or validate a live account.",
+
+  "sources": [
+    "src-server/provider-handshakes.ts",
+
+    "src-server/services/connections/credential-usage.ts",
+
+    "src-server/providers/__tests__/provider-honesty.test.ts"
+  ],
+
+  "checks": []
+}

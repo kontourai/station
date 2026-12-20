@@ -3975,6 +3975,7 @@ describe('documentation is evidence, not a whole-diff deferral (#2803)', () => {
     'scripts/__tests__/docs-index-reachability.test.ts',
     'scripts/__tests__/docs-reference-gate.test.ts',
     'scripts/__tests__/docs-snippets.test.ts',
+    'scripts/__tests__/first-release-design.test.ts',
     'scripts/__tests__/product-docs-source-links.test.ts',
     'scripts/__tests__/repo-docs-hygiene.test.ts',
   ];

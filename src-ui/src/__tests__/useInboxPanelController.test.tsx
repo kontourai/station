@@ -439,23 +439,26 @@ test('the sidebar status filter persists into the phone Chats panel', async () =
   expect(phone.getByRole('button', { name: /second selection/i })).toBeTruthy();
 });
 
-test('the Chats route suppresses compact sidebar rows and keeps project New chat', async () => {
-  mount('shared', async () => true);
-  const sidebar = within(
-    screen.getByRole('complementary', { name: 'Sidebar chats' }),
-  );
-  expect(
-    await sidebar.findByRole('button', { name: /second selection/i }),
-  ).toBeTruthy();
-  act(() => navigationStore.navigate('/chats/second'));
-  expect(
-    sidebar.queryByRole('button', { name: /second selection/i }),
-  ).toBeNull();
-  expect(sidebar.queryByRole('button', { name: 'Search chats' })).toBeNull();
-  expect(
-    sidebar.getByRole('button', { name: /new chat in workshop/i }),
-  ).toBeTruthy();
-});
+test.each(['/chats/second', '/standing-agents', '/standing-agents/second'])(
+  '%s suppresses compact sidebar rows and keeps project New chat',
+  async (route) => {
+    mount('shared', async () => true);
+    const sidebar = within(
+      screen.getByRole('complementary', { name: 'Sidebar chats' }),
+    );
+    expect(
+      await sidebar.findByRole('button', { name: /second selection/i }),
+    ).toBeTruthy();
+    act(() => navigationStore.navigate(route));
+    expect(
+      sidebar.queryByRole('button', { name: /second selection/i }),
+    ).toBeNull();
+    expect(sidebar.queryByRole('button', { name: 'Search chats' })).toBeNull();
+    expect(
+      sidebar.getByRole('button', { name: /new chat in workshop/i }),
+    ).toBeTruthy();
+  },
+);
 
 test('a resolved side chat follows its parent in the sidebar and palette', async () => {
   const user = userEvent.setup();

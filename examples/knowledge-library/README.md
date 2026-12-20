@@ -34,6 +34,11 @@ when that Project is active. If no relevant root exists, the plugin links back
 to Settings. A Project's older document/namespace surface is a separate API;
 see the [Knowledge guide](../../docs/guides/knowledge.md).
 
+To browse Station's own repository graph, export it and import it into a
+separate Station's Project root with the
+[repository graph example](../repository-knowledge-graph/README.md), then
+choose that root here.
+
 The [component](src/KnowledgeLibrary.tsx) calls the public root, graph, and
 record query hooks and renders the SDK's
 [Knowledge Recall components](../../packages/sdk/src/components/KnowledgeRecall.tsx).

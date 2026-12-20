@@ -1,0 +1,17 @@
+{
+  "revision": "df8e1f9bb288ed4363d1b5949147a45be84e9fdb",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed the benchmark download and reimport steps and the compact composer checks. The gallery now bounds download events and disk writes, checks phone target sizes, opens drafts from Composer actions and checks the rendered warning icon. Screen selection, capture budgets, reduced motion assertions, usage sharing scenes and shared fixture contracts are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the benchmark download and reimport steps and the compact composer checks. The gallery now bounds download events and disk writes, checks phone target sizes, opens drafts from Composer actions and checks the rendered warning icon. Screen selection, capture budgets, reduced motion assertions, usage sharing scenes and shared fixture contracts are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the benchmark download and reimport steps and the compact composer checks. The gallery now bounds download events and disk writes, checks phone target sizes, opens drafts from Composer actions and checks the rendered warning icon. Screen selection, capture budgets, reduced motion assertions, usage sharing scenes and shared fixture contracts are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the benchmark download and reimport steps and the compact composer checks. The gallery now bounds download events and disk writes, checks phone target sizes, opens drafts from Composer actions and checks the rendered warning icon. Screen selection, capture budgets, reduced motion assertions, usage sharing scenes and shared fixture contracts are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the mobile benchmark form with the preview on and off. The disclosure rows and file picker use the shell touch minimum. The controls, names and workflow in Settings remain the same.","inputs":["src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"]},
+
+    {"path":"docs/user/settings.md","note":"Verified both downloaded files against the preview bytes and reimported them in Chromium. Delaying blob cleanup gives the browser time to read the requested file. Editing the form still withdraws the downloads and neither action starts a benchmark.","inputs":["src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx"]}
+  ]
+}

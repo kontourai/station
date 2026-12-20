@@ -1,7 +1,7 @@
 # Station connections and shared conversations
 
 > **Status: implemented, 2026-11-05.** Connection routing, relay, observation,
-> delivery, legacy recovery and shared dock, Activity, attached-session, coding-tab,
+> delivery, legacy recovery and shared dock, Session reader, attached-session, coding-tab,
 > Task-history and Inbox owners are implemented. The two-Station browser journey
 > passed all nine tests on macOS at `8ea8a9793d`. Native shells, physical devices,
 > releases and physical external providers remain unqualified. The
@@ -24,6 +24,12 @@ the bounded HTTP/SSE tunnel. [ConversationBody](../../src-ui/src/components/conv
 and its [controller](../../src-ui/src/components/conversation/useConversationController.ts)
 own shared conversation composition. Record adapters retain attached-session
 access and explicit **Continue in Station** into an owned child.
+The [Chat reader](../../src-ui/src/components/chat-dock/ImportedConversationPane.tsx)
+opens Session links, including older Activity links. When a continuation opens,
+the reader puts the confirmed draft in the current host's chat before sending.
+A tab on another Station or under a separate Device connection can have the
+same conversation ID. Neither receives that draft. If the host tab is missing,
+the reader keeps the message. **Retry opening** reopens the same continuation.
 [Outbound delivery](../../src-ui/src/lib/outboundQueue.ts)
 and [observation](../../src-ui/src/hooks/useServerEvents.ts) use owning-Station
 partitions. Focused JS tests establish diagnostic behavior only.
@@ -51,7 +57,7 @@ component/policy results do not qualify that browser lane or native shells.
 
 A chat on a paired Station uses the same conversation, messages, composer,
 approval controls, delivery feedback, and live events as a chat on this Station.
-Its header says `Via <Station name>`. Route details belong in connection
+Its header shows a monitor icon and the Station name. Route details belong in connection
 details. Differences in access appear at the affected control, with a short
 reason. They do not select a different conversation component.
 
@@ -126,9 +132,9 @@ cancel old readers and cannot publish late results. Host authority change
 retires all leases, including direct leases composed under that host, and clears
 the old query namespace. It does not destroy durable drafts.
 
-The resolver chooses host for the current Station; otherwise it prefers a
-verified, usable, independently paired target Device profile, then the saved
-server peer relationship if no direct route is usable before an operation.
+For a new chat on the current Station, the resolver chooses the host.
+On another Station it prefers a verified direct Device profile. If that
+route is unavailable before starting, it uses the saved peer connection.
 A pairing offer, matching label, discovery result, or server peer credential is
 not a direct Device pairing. Browser reachability, HTTPS/CORS, native binding,
 and broker support are part of usability.
@@ -345,7 +351,16 @@ the table, `:id` is one validated decoded segment, not an arbitrary suffix.
 
 A chat another Station owns does not read the source Station's own
 per-conversation records (summary, skill experience, pull-request links,
-Scheduled); the source holds none for it and the tunnel admits none.
+Scheduled or answer Basis). Session and turn IDs can coincide across Stations.
+Paired chats show answer details and the full text of Task proposals.
+To create a Task from a proposal, rate or share an answer, follow up on the
+Work map or open a developer trace, open the chat on the Station that owns
+it. These actions use that Station’s records.
+A relay uses the Project list and keeps the chat’s Project label. It skips
+Project detail, chat defaults and session continuity reads. The checkpoint
+history and restore routes remain available independently of live rewind.
+Relay chats keep editable drafts while withholding live rewind and MCP
+reconnect controls.
 The connection provider re-resolves a chat only when a profile fact it routes
 on changes, not when a health tick refreshes profile timestamps.
 
@@ -361,8 +376,10 @@ Continuing a source conversation on the paired Station is not a tunnel
 operation. The source's own `conversation-handoffs` route sends its history,
 optionally with a reviewed checkpoint patch. Review stays on the source and
 requires permission to mutate the selected Session. On confirmation,
-the receiver saves it as a new conversation; only that conversation's first
-turn then goes through the tunnel's `chat` leaf. See
+the receiver saves it as a new conversation under the paired Station's
+identity. The Project picker requests a fresh peer connection even when
+a direct Device connection is already open. The tab keeps that peer binding
+for the first turn through the tunnel's `chat` leaf and for later replies. See
 [continuing a chat on a paired Station](chat-composer.md#continuing-a-chat-on-a-paired-station).
 
 Every admitted mutation reparses its body and rejects spoofed actor,
@@ -465,8 +482,11 @@ Use one `describeStationFailure` entry point, composing the established
 provider/domain failures. It returns safe copy, recovery action, retryability,
 authority and delivery disposition. All UI sinks consume the translated result.
 Examples: `Reconnect to <Station>` for target 401;
-`<Station> didn't accept this message.` for target 403;
-`Reconnect to <source>` for source 401.
+`<Station> didn't accept this message.` for a refused (403) chat send;
+`Reconnect to <source>` for source 401. A caller names what a refused request
+was doing: `describeReadFailure` says `<Station> refused this device access.`,
+and `describeWriteFailure` says `<Station> refused to <action>.` (for example
+`create the board`).
 Unknown errors get a useful fixed fallback. Raw `error.message` or `.code` is
 diagnostic data, never UI copy. Preserve domain-specific safe hints and their
 capability gates.
@@ -619,7 +639,7 @@ The implementation updates these owners in the same PR as the behavior they desc
   [API reference](../reference/api.md): document direct versus server peer grants,
   scoped request selectors, capability negotiation and relay failures.
 - [Getting started](../user/getting-started.md) and
-  [Settings](../user/settings.md): explain choosing a Station, the Via label,
+  [Settings](../user/settings.md): explain choosing a Station, the Station label,
   receiver Project selection, direct-only controls and preview-off retention in
   product language. Add this design to the owning documentation map.
 - [UI instructions](../../src-ui/AGENTS.md) and

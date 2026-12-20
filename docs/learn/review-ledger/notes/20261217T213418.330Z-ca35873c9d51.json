@@ -1,0 +1,7 @@
+{
+  "revision": "4be1f4a8b04844d6987d73792a2cec123adaf5f5",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"New conversation-reference export is unrelated to task room agent request contracts; text still accurate","inputs":["docs/design/task-room-agent-requests.md","packages/contracts/package.json#/exports"]}
+  ]
+}

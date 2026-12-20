@@ -1,0 +1,9 @@
+{
+  "revision": "9692c08e6552f4024d7e5ab405531d8a033a699c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the proposal card in MessageBubble and its caller tests. A paired or recorded answer can show the brief without offering host controls. When an automation rule holds the original chat, the proposal explains the restriction until release.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx","src-ui/src/components/conversation/ChatAutopilot.tsx"]},
+
+    {"path":"docs/design/station-routes.md","note":"Checked the guide against the updated Routes test. Route discovery reads the route list independently. Check address sends the chosen HTTPS address to the current Station exactly once. A matching reply makes Save route available and does not itself add an address.","inputs":["docs/design/station-routes.md","src-ui/src/views/settings/__tests__/StationRoutesSection.test.tsx"]}
+  ]
+}

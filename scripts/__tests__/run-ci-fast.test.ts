@@ -30,8 +30,10 @@ import {
   CONTENT_INTEGRITY_FAST_COMMAND,
   classifyCiFastCommandResult,
   describeCiFastCommand,
+  FAST_EARLY_COMMANDS,
   FAST_FEEDBACK_TIMEOUT_MS,
   FAST_SCOPE_ENV,
+  FAST_SCOPE_STATICS,
   FAST_SELECTOR_DISCOVERY_SHARE,
   FAST_STATIC_COMMANDS,
   FAST_STATIC_RESERVE_MS,
@@ -42,6 +44,7 @@ import {
   runCiFastCli,
   SELECTOR_DEFERRED_EXIT_CODE,
   SELECTOR_DEFERRED_MESSAGE,
+  STATE_PRIMITIVES_FAST_COMMAND,
 } from '../run-ci-fast.mjs';
 
 const [, contentIntegrityArgs] = CONTENT_INTEGRITY_FAST_COMMAND;
@@ -128,10 +131,11 @@ describe('bounded ci:fast runner', () => {
     () => {
       const root = makeTempDir('station-ci-fast-missing-npm-');
       mkdirSync(join(root, 'scripts'));
-      writeFileSync(
-        join(root, 'scripts', 'node-runtime-contract.mjs'),
-        'process.exit(0);',
-      );
+      for (const script of [
+        'state-primitives-ratchet.mjs',
+        'node-runtime-contract.mjs',
+      ])
+        writeFileSync(join(root, 'scripts', script), 'process.exit(0);');
       vi.stubEnv('npm_execpath', join(root, 'absent npm', 'npm-cli.js'));
       let errorOutput = '';
 
@@ -165,10 +169,11 @@ describe('bounded ci:fast runner', () => {
         join(root, 'package.json'),
         JSON.stringify({ type: 'module' }),
       );
-      writeFileSync(
-        join(root, 'scripts', 'node-runtime-contract.mjs'),
-        'process.exit(0);',
-      );
+      for (const script of [
+        'state-primitives-ratchet.mjs',
+        'node-runtime-contract.mjs',
+      ])
+        writeFileSync(join(root, 'scripts', script), 'process.exit(0);');
       const cli = join(cliDir, 'npm-cli.js');
       writeFileSync(
         cli,
@@ -190,7 +195,7 @@ describe('bounded ci:fast runner', () => {
     },
   );
 
-  it('runs the affected selector before the fixed static invariant set', () => {
+  it('runs the early ratchet, then the affected selector, then the fixed static invariant set', () => {
     const calls: Array<{ command: string; args: string[]; timeout: number }> =
       [];
     const status = runCiFast({
@@ -204,6 +209,11 @@ describe('bounded ci:fast runner', () => {
     });
     expect(status).toBe(0);
     expect(calls).toEqual([
+      {
+        command: process.execPath,
+        args: ['scripts/state-primitives-ratchet.mjs'],
+        timeout: FAST_FEEDBACK_TIMEOUT_MS,
+      },
       {
         command: process.execPath,
         args: ['scripts/run-changed-verification.mjs', '--base=base-sha'],
@@ -230,13 +240,18 @@ describe('bounded ci:fast runner', () => {
     });
     // 900s lane - 220s static reserve = the selector's 680s allowance, of
     // which related discovery may use a pinned quarter: 170s.
-    expect(calls[0].env).toEqual({
+    const selectorAt = calls.findIndex(
+      ({ args }) => args[0] === 'scripts/run-changed-verification.mjs',
+    );
+    expect(selectorAt).toBe(FAST_EARLY_COMMANDS.length);
+    expect(calls[selectorAt].env).toEqual({
       STATION_CI_FAST_BASE: 'base-sha',
       [CHANGED_DEADLINE_ENV]: String(1_000 + 170_000),
     });
     expect(FAST_FEEDBACK_TIMEOUT_MS - FAST_STATIC_RESERVE_MS).toBe(680_000);
     expect(FAST_SELECTOR_DISCOVERY_SHARE).toBe(0.25);
-    for (const call of calls.slice(1)) expect(call.env).toBeUndefined();
+    for (const call of calls.filter((_, index) => index !== selectorAt))
+      expect(call.env).toBeUndefined();
     // The runner restates the name it cannot import; pin the two equal.
     expect(CHANGED_DEADLINE_ENV).toBe(SELECTOR_DEADLINE_ENV);
   });
@@ -254,14 +269,16 @@ describe('bounded ci:fast runner', () => {
       },
     });
     expect(status).toBe(0);
-    // Every static invariant, in order, each with the whole budget: the
-    // selector's reserve applies only to the selector itself.
+    // The early ratchet and every static invariant, in order, each with the
+    // whole budget: the selector's reserve applies only to the selector.
     expect(calls).toEqual(
-      FAST_STATIC_COMMANDS.map(([command, args]) => ({
-        command,
-        args,
-        timeout: FAST_FEEDBACK_TIMEOUT_MS,
-      })),
+      [...FAST_EARLY_COMMANDS, ...FAST_STATIC_COMMANDS].map(
+        ([command, args]) => ({
+          command,
+          args,
+          timeout: FAST_FEEDBACK_TIMEOUT_MS,
+        }),
+      ),
     );
     expect(fastScope({})).toBe('all');
     expect(fastScope({ [FAST_SCOPE_ENV]: '' })).toBe('all');
@@ -282,6 +299,10 @@ describe('bounded ci:fast runner', () => {
   });
 
   it('pins a small static invariant allowlist with no broad static or full Vitest lane', () => {
+    // #3372: the pre-push state-primitives ratchet, ahead of the selector.
+    expect(FAST_EARLY_COMMANDS).toEqual([
+      [process.execPath, ['scripts/state-primitives-ratchet.mjs']],
+    ]);
     expect(FAST_STATIC_COMMANDS).toEqual([
       [process.execPath, ['scripts/node-runtime-contract.mjs']],
       ['npm', ['run', 'dependencies:verify']],
@@ -346,9 +367,114 @@ describe('bounded ci:fast runner', () => {
       ['npm', ['run', 'builder-delivery-viewer-import:gate']],
       ['npm', ['run', 'gate:test-import-existence']],
     ]);
-    expect(JSON.stringify(FAST_STATIC_COMMANDS)).not.toMatch(
-      /verify:static|test:full|vitest-corpus/,
+    expect(
+      JSON.stringify([...FAST_EARLY_COMMANDS, ...FAST_STATIC_COMMANDS]),
+    ).not.toMatch(/verify:static|test:full|vitest-corpus/);
+  });
+
+  describe('the early state-primitives ratchet (#3372)', () => {
+    const selector = 'scripts/run-changed-verification.mjs';
+    const typecheck = 'scripts/typecheck-aggregate.mjs';
+
+    it.each([
+      ['the whole lane', {}],
+      ['the statics scope', { [FAST_SCOPE_ENV]: FAST_SCOPE_STATICS }],
+    ])(
+      'a failing ratchet stops %s before the selector or typecheck launch',
+      (_name, scope) => {
+        const launched: string[] = [];
+        const status = runCiFast({
+          env: { STATION_CI_FAST_BASE: 'base-sha', ...scope },
+          execute(_command, args) {
+            launched.push(args[0]);
+            return args === STATE_PRIMITIVES_FAST_COMMAND[1] ? 1 : 0;
+          },
+          report: () => {},
+        });
+        expect(status).toBe(1);
+        expect(launched).toEqual(['scripts/state-primitives-ratchet.mjs']);
+        expect(launched).not.toContain(selector);
+        expect(launched).not.toContain(typecheck);
+      },
     );
+
+    it('a passing ratchet hands on to the selector and the typecheck aggregate', () => {
+      const launched: string[] = [];
+      expect(
+        runCiFast({
+          env: { STATION_CI_FAST_BASE: 'base-sha' },
+          execute(_command, args) {
+            launched.push(args[0]);
+            return 0;
+          },
+          report: () => {},
+        }),
+      ).toBe(0);
+      expect(launched.indexOf('scripts/state-primitives-ratchet.mjs')).toBe(0);
+      expect(launched.indexOf(selector)).toBe(1);
+      expect(launched.indexOf(typecheck)).toBeGreaterThan(1);
+      expect(
+        launched.filter(
+          (arg) => arg === 'scripts/state-primitives-ratchet.mjs',
+        ),
+      ).toHaveLength(1);
+    });
+
+    it('through the real launcher, a refusing ratchet stops the lane and an absent one is an infrastructure refusal', () => {
+      const root = makeTempDir('station-ci-fast-early-ratchet-');
+      mkdirSync(join(root, 'scripts'));
+      const run = () => {
+        const reports: string[] = [];
+        let stderr = '';
+        const status = runCiFastCli({
+          run: () =>
+            runCiFast({
+              cwd: root,
+              env: { STATION_CI_FAST_BASE: 'base-sha' },
+              report: (message) => reports.push(message),
+            }),
+          error: (message) => {
+            stderr += message;
+          },
+        });
+        return {
+          status,
+          stderr,
+          steps: reports.filter((line) =>
+            CI_FAST_STEP_MARKER_PATTERN.test(line.trimEnd()),
+          ),
+        };
+      };
+
+      writeFileSync(
+        join(root, 'scripts', 'state-primitives-ratchet.mjs'),
+        'console.error("FAIL: ad-hoc No X count exceeds its ceiling"); process.exit(1);',
+      );
+      expect(run()).toEqual({
+        status: 1,
+        stderr: '',
+        steps: [ciFastStepMarker(...STATE_PRIMITIVES_FAST_COMMAND)],
+      });
+
+      // A missing prerequisite is neither a pass nor an ordinary check
+      // failure: the owner refuses it as infrastructure, and nothing after
+      // the early step is launched.
+      rmSync(join(root, 'scripts', 'state-primitives-ratchet.mjs'));
+      expect(run()).toEqual({
+        status: CI_FAST_INFRASTRUCTURE_EXIT_CODE,
+        stderr: `\n${CI_FAST_OWNER_INFRASTRUCTURE_PREFIX}ci:fast prerequisite is missing: scripts/state-primitives-ratchet.mjs\n`,
+        steps: [ciFastStepMarker(...STATE_PRIMITIVES_FAST_COMMAND)],
+      });
+    });
+
+    it('the real ratchet passes this tree through the fast lane', () => {
+      const result = runOnlyFastGate(
+        process.cwd(),
+        STATE_PRIMITIVES_FAST_COMMAND,
+      );
+      expect(result.status, result.output).toBe(0);
+      expect(result.output).toContain('State-primitives ratchet');
+    }, 60_000);
   });
 
   it('fails the fixed static lane for a tracked source hidden by a literal NUL', () => {
@@ -517,7 +643,9 @@ describe('bounded ci:fast runner', () => {
         execute(command) {
           calls.push(command);
           clock += 1_500;
-          return calls.length === 1 ? SELECTOR_DEFERRED_EXIT_CODE : 0;
+          return calls.length === FAST_EARLY_COMMANDS.length + 1
+            ? SELECTOR_DEFERRED_EXIT_CODE
+            : 0;
         },
         report(message) {
           reports.push(message);
@@ -525,6 +653,7 @@ describe('bounded ci:fast runner', () => {
       }),
     ).toBe(0);
     expect(calls).toEqual([
+      ...FAST_EARLY_COMMANDS.map(([command]) => command),
       process.execPath,
       ...FAST_STATIC_COMMANDS.map(([command]) => command),
     ]);
@@ -536,6 +665,10 @@ describe('bounded ci:fast runner', () => {
       ['scripts/run-changed-verification.mjs', '--base=base-sha'],
     ];
     expect(reports).toEqual([
+      ...FAST_EARLY_COMMANDS.flatMap(([command, args]) => [
+        ciFastStepMarker(command, [...args]),
+        `[ci:fast] ${describeCiFastCommand(command, args)} 1.5s\n`,
+      ]),
       ciFastStepMarker(selectorCommand, selectorArgs),
       `[ci:fast] ${describeCiFastCommand(selectorCommand, selectorArgs)} 1.5s\n`,
       SELECTOR_DEFERRED_MESSAGE,
@@ -563,13 +696,15 @@ describe('bounded ci:fast runner', () => {
     const timings = reports.filter(
       (line) => !CI_FAST_STEP_MARKER_PATTERN.test(line.trimEnd()),
     );
-    expect(timings[0]).toBe(
+    expect(timings[FAST_EARLY_COMMANDS.length]).toBe(
       `[ci:fast] ${describeCiFastCommand(process.execPath, [
         'scripts/run-changed-verification.mjs',
         '--base=base-sha',
       ])} 2.3s\n`,
     );
-    expect(timings).toHaveLength(1 + FAST_STATIC_COMMANDS.length);
+    expect(timings).toHaveLength(
+      FAST_EARLY_COMMANDS.length + 1 + FAST_STATIC_COMMANDS.length,
+    );
     for (const line of timings)
       expect(line).toMatch(/^\[ci:fast\] .+ \d+\.\ds\n$/);
   });
@@ -585,7 +720,7 @@ describe('bounded ci:fast runner', () => {
       execute(command, args) {
         events.push(`run ${describeCiFastCommand(command, args)}`);
         return events.filter((event) => event.startsWith('run ')).length ===
-          failing + 2
+          FAST_EARLY_COMMANDS.length + failing + 2
           ? 1
           : 0;
       },
@@ -723,10 +858,16 @@ describe('bounded ci:fast runner', () => {
         },
       }),
     ).toBe(0);
+    // The early ratchet runs with the whole budget; the selector's own
+    // allowance then leaves the static reserve.
+    const early = FAST_EARLY_COMMANDS.length;
     expect(calls).toEqual([
-      FAST_FEEDBACK_TIMEOUT_MS - FAST_STATIC_RESERVE_MS,
+      ...FAST_EARLY_COMMANDS.map(
+        (_, index) => FAST_FEEDBACK_TIMEOUT_MS - 12_345 * index,
+      ),
+      FAST_FEEDBACK_TIMEOUT_MS - 12_345 * early - FAST_STATIC_RESERVE_MS,
       ...FAST_STATIC_COMMANDS.map(
-        (_, index) => FAST_FEEDBACK_TIMEOUT_MS - 12_345 * (index + 1),
+        (_, index) => FAST_FEEDBACK_TIMEOUT_MS - 12_345 * (early + index + 1),
       ),
     ]);
   });
@@ -743,7 +884,8 @@ describe('bounded ci:fast runner', () => {
           now: () => clock,
           execute(_command, args) {
             launched.push(args[0]);
-            clock += FAST_FEEDBACK_TIMEOUT_MS;
+            if (args[0] === 'scripts/run-changed-verification.mjs')
+              clock += FAST_FEEDBACK_TIMEOUT_MS;
             return 0;
           },
           report: (line) => stdout.push(line),
@@ -751,7 +893,10 @@ describe('bounded ci:fast runner', () => {
       error: (line) => stderr.push(line),
     });
     expect(exitCode).toBe(CI_FAST_INFRASTRUCTURE_EXIT_CODE);
-    expect(launched).toEqual(['scripts/run-changed-verification.mjs']);
+    expect(launched).toEqual([
+      'scripts/state-primitives-ratchet.mjs',
+      'scripts/run-changed-verification.mjs',
+    ]);
     const infrastructureCause = stderr
       .join('')
       .trim()

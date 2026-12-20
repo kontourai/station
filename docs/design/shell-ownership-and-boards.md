@@ -12,8 +12,9 @@
 > authenticated [layout route](../../src-server/routes/me/personal-layouts.ts),
 > [service](../../src-server/services/layouts/personal-layout-service.ts), and
 > [view](../../src-ui/src/views/PersonalBoardView.tsx); the
-> [sidebar](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
-> consumes that surface. [Personal Board authoring](../user/personal-boards.md)
+> [Apps section](../../src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx)
+> reads the list and loads [row controls](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
+> when it has apps to show. [Personal Board authoring](../user/personal-boards.md)
 > adds templates, a visual section editor, live projections and chat proposals
 > with explicit preview and Apply. Existing Layout tabs remain supported.
 > Still unbuilt: instance-shared Boards (storage only, no route or UI), placing
@@ -254,16 +255,12 @@ backups retain their stored section values for compatibility.
 - **Apps** is the project-less section following Projects. It lists one row
   per personal Board, then Discover. Instance-shared Boards remain unbuilt; no
   shared group is shown without a backing list.
-- **Projects** keep their model. Their live-work count reads the shared
-  session classifier. The selected project's child rows name its actual
-  Layout records; these are not a hard-coded list of built-in features.
-  Member presence remains subject to its own backing projection; the map
-  does not manufacture it. With the `project-overview` preview on, a dot
-  marks a Project with Tasks in the Overview's Needs you group (#5064),
-  from the Overview's own rule over the Tasks list and session summaries.
-- **Chat is a Layout.** A configured Chat view opens the existing fullscreen
-  chat workspace. Individual conversations and composer drafts remain in
-  the chat dock (⌘D), which retains its own inbox.
+- **Projects** expand to Overview, Tasks and the project's installed views,
+  followed by channels and chats. An expanded project puts its Waiting on you
+  count beside Tasks. A collapsed project puts the count on its own row.
+- **Chats** opens the full chat workspace. The project tab strip is for the
+  project's views, files and settings. The chat dock still contains drafts
+  and individual conversations.
 - **Footer**: labelled Customize and Settings rows, with Updates and the
   account control beside Settings. Notifications remain in the header, and the
   command palette opens from its keyboard shortcut or the header's **Search or

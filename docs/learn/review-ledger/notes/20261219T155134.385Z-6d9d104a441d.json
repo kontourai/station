@@ -1,0 +1,7 @@
+{
+  "revision": "f5735ce92ca384b10837b0003897174f289d92fc",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Added a test pinning that a running child's Working mark animates; card placement and status copy claims unchanged.","inputs":["src-ui/src/__tests__/SubagentTranscriptCard.interrupted.test.tsx"]}
+  ]
+}

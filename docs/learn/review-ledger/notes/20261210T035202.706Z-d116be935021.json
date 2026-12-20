@@ -1,0 +1,9 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked after the automation operator section gained resetAutomationPollStream and its hook. Other SDK exports are unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked after the automation operator section gained resetAutomationPollStream and its hook. Other SDK exports are unchanged.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

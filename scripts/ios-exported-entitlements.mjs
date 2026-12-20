@@ -14,6 +14,59 @@ function assertObject(value) {
   }
 }
 
+/**
+ * The keys App Store signing writes into every exported Station binary of a
+ * Live Activity build, as the first signed Nightly with both extensions
+ * showed (run 36295895609, recorded on #2745) and as `codesign -d
+ * --entitlements` reads them from the retained Nightly IPA of run
+ * 49731097603: its identity, `get-task-allow` (always false: a
+ * debugger can never attach to a store build) and the keychain groups.
+ * `beta-reports-active` is TestFlight's and may be absent from another
+ * distribution, so it is allowed, never required. Each mode adds only what
+ * its target asks for; anything else, such as an unrelated capability, is
+ * refused, so a new key is a reviewed change here rather than a silent pass.
+ */
+const SIGNED_KEYS = Object.freeze([
+  'application-identifier',
+  'com.apple.developer.team-identifier',
+  'get-task-allow',
+  'keychain-access-groups',
+  'beta-reports-active',
+]);
+const LIVE_ACTIVITY_APP_KEYS = Object.freeze([
+  ...SIGNED_KEYS,
+  'aps-environment',
+]);
+const EXTENSION_KEYS = Object.freeze([...SIGNED_KEYS]);
+
+/**
+ * Refuses a debuggable signature and any key outside `allowed`.
+ *
+ * @param {Record<string, unknown>} value
+ * @param {readonly string[]} allowed
+ * @param {string} label
+ */
+function assertSignedKeySet(value, allowed, label) {
+  if (value['get-task-allow'] !== false)
+    throw new Error(
+      `Exported ${label} get-task-allow must be false, got ${JSON.stringify(value['get-task-allow']) ?? '(absent)'}.`,
+    );
+  if (
+    value['beta-reports-active'] !== undefined &&
+    value['beta-reports-active'] !== true
+  )
+    throw new Error(
+      `Exported ${label} beta-reports-active must be absent or true, got ${JSON.stringify(value['beta-reports-active'])}.`,
+    );
+  const unexpected = Object.keys(value)
+    .filter((key) => !allowed.includes(key))
+    .sort();
+  if (unexpected.length > 0)
+    throw new Error(
+      `Exported ${label} entitlements carry unexpected key(s): ${unexpected.join(', ')}. Allowed: ${allowed.join(', ')}.`,
+    );
+}
+
 function sameList(actual, expected) {
   return (
     Array.isArray(actual) &&
@@ -29,6 +82,10 @@ function sameList(actual, expected) {
  * default group then the one it shares with the widget, in that order (the
  * plugin derives the shared group from the first), and APNs must be
  * `apsEnvironment` — the environment the build wrote, never inferred here.
+ * A Live Activity build's key set is closed (`assertSignedKeySet`, #2745):
+ * `get-task-allow` false, nothing unlisted. A build without the widget (Stable
+ * with its push switch off) keeps the older open check until a signed export
+ * of that shape shows its real key set.
  *
  * @param {unknown} value
  * @param {{ team: string, bundleId: string, liveActivity?: boolean, apsEnvironment?: string }} options
@@ -90,6 +147,7 @@ export function inspectExportedIosEntitlements(
       'Exported iOS entitlements contain an unexpected shared application group.',
     );
   }
+  if (liveActivity) assertSignedKeySet(value, LIVE_ACTIVITY_APP_KEYS, 'iOS');
   return {
     applicationIdentifier,
     teamIdentifier,
@@ -102,7 +160,8 @@ export function inspectExportedIosEntitlements(
 /**
  * An app extension's exported entitlements: its own application identifier
  * (`<app>.<suffix>`) and ONLY the keychain group the app shares with its
- * extensions — no default group, no push, no app group. The Live Activity
+ * extensions — no default group, no push, no app group, and no key outside
+ * the closed signed set (#2745). The Live Activity
  * widget (#2513) and the Notification Service Extension (#2590) share one
  * rule; only the identifier suffix and the wording differ.
  *
@@ -142,6 +201,7 @@ function inspectExportedIosExtensionEntitlements(
     throw new Error(
       `Exported ${label} entitlements contain an unexpected shared application group.`,
     );
+  assertSignedKeySet(value, EXTENSION_KEYS, label);
   return {
     applicationIdentifier,
     teamIdentifier,

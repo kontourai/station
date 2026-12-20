@@ -178,6 +178,7 @@ describe('gate-for report', () => {
     const runnable = plan.ladder.filter((rung) => rung.command !== null);
     expect(runnable.map((rung) => rung.command)).toEqual(
       expect.arrayContaining([
+        'npm run check:implementation',
         expect.stringContaining('test:changed'),
         expect.stringContaining('ci:fast'),
         expect.stringContaining('full:regression'),
@@ -201,6 +202,14 @@ describe('gate-for report', () => {
       [
         'node scripts/lib/liveness-scale-resolve.mjs',
         'resolves the liveness factor the checks inherit (#3302); refuses only a malformed override',
+      ],
+      [
+        'node scripts/lib/prepush-pass-record.mjs --begin',
+        'ends the hook early only when these exact refs already passed every check from this same clean checkout (#6676); checks nothing itself',
+      ],
+      [
+        'node scripts/lib/prepush-pass-record.mjs --record',
+        'records that the hook reached its end (#6676); never refuses',
       ],
     ]);
     const hookCommands = hookChecks();

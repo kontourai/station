@@ -1,0 +1,19 @@
+{
+  "revision": "e87f13c348b49bb78446913685507ae6c22f857b",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Followed account pin resolution into the header, folded Shortcuts fallback and the lazy pin edit controls. The shared account limit, current location and Orbit preview behavior are unchanged by this loading split.","inputs":["docs/user/settings.md","src-ui/src/components/project-sidebar/PinnedRows.tsx","src-ui/src/views/customize/useCustomizePins.ts","src-ui/src/views/customize/useSidebarPins.ts","src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Compared the sidebar projection with the earlier full hook. It reads the same account and preview flags, retains pin and section order, and leaves Board actions, branding and device focus ownership intact. Earlier navigation reviews are historical.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Compared the sidebar projection with the earlier full hook. It reads the same account and preview flags, retains pin and section order, and leaves Board actions, branding and device focus ownership intact. Earlier navigation reviews are historical.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Compared the sidebar projection with the earlier full hook. It reads the same account and preview flags, retains pin and section order, and leaves Board actions, branding and device focus ownership intact. Earlier navigation reviews are historical.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Compared the sidebar projection with the earlier full hook. It reads the same account and preview flags, retains pin and section order, and leaves Board actions, branding and device focus ownership intact. Earlier navigation reviews are historical.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Compared the sidebar projection with the earlier full hook. It reads the same account and preview flags, retains pin and section order, and leaves Board actions, branding and device focus ownership intact. Earlier navigation reviews are historical.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Compared the sidebar projection with the earlier full hook. It reads the same account and preview flags, retains pin and section order, and leaves Board actions, branding and device focus ownership intact. Earlier navigation reviews are historical.","inputs":["src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]}
+  ]
+}

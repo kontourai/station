@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked task-room-work.ts: pending requests now carry target as 'new-thread', 'thread' or a SharedResultRef only when the single verified source is in the destination thread. Presence typing negotiation via X-Station-Typing and GuestAnswerReview usage match the SDK text.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/task-room-work.ts","packages/sdk/src/__tests__/task-room-work-recovery.test.ts","src-ui/src/views/account/GuestAnswerReview.tsx"]}
+  ]
+}

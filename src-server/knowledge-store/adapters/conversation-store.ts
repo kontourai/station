@@ -165,6 +165,25 @@ interface ConversationStoreAdapterDeps {
    * reads no session at all. */
   getReadAuthority?: () => SessionReadScope | undefined;
   canReadFileOwner?: (requesterId: string, ownerId: string) => boolean;
+  /**
+   * #5869: request-scoped, like the read authority: whether a conversation is
+   * a held automation chat kept from the current request. A held one is not
+   * listed, not readable and not a search hit: it reads as absent. A check
+   * that throws counts as held.
+   */
+  isHeldFromRequest?: (conversationId: string) => boolean;
+}
+
+function heldFromRequest(
+  deps: ConversationStoreAdapterDeps,
+  conversationId: string,
+): boolean {
+  if (!deps.isHeldFromRequest) return false;
+  try {
+    return deps.isHeldFromRequest(conversationId);
+  } catch {
+    return true;
+  }
 }
 
 function readAuthority(
@@ -376,7 +395,9 @@ async function allConversationRecords(
   const byId = new Map<string, KitRecord>();
   for (const record of fileRecords) byId.set(record.id, record);
   for (const record of sessionRecords) byId.set(record.id, record);
-  return [...byId.values()];
+  return [...byId.values()].filter(
+    (record) => !heldFromRequest(deps, record.id),
+  );
 }
 
 /** Exact-id lookup only (no alias/prefix resolution — Addendum H is out of scope
@@ -389,6 +410,11 @@ async function getConversationRecord(
   id: string,
 ): Promise<KitRecord | null> {
   const authority = readAuthority(deps);
+  // #5869: a held chat reads as absent, before anything is loaded.
+  if (heldFromRequest(deps, id)) {
+    conversationStoreReadOps.add(1, { op: 'get', leg: 'none' });
+    return null;
+  }
 
   const outcome = authority
     ? await deps.sessionReader.sessionQueries.read(
@@ -494,6 +520,9 @@ class ConversationStoreAdapter implements KnowledgeStoreAdapter {
       }
       for (const id of pending) if (fileIds.has(id)) readable.add(id);
     }
+    // #5869: a held chat is no search hit or graph node for this request.
+    for (const id of [...readable])
+      if (heldFromRequest(this.deps, id)) readable.delete(id);
     return readable;
   }
 

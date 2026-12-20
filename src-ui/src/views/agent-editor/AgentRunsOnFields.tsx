@@ -3,6 +3,7 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { InlineLink } from '../../components/InlineLink';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import { runtimeCatalogVisibleModels } from '../../utils/execution';
@@ -49,7 +50,13 @@ export function AgentRunsOnFields(props: RunsOnFieldsProps) {
   return (
     <div className="content-stack">
       {policy && (
-        <SavedSharedModels key={form.slug} models={policy.allowedModelIds} />
+        <SavedSharedModels
+          key={form.slug}
+          models={policy.allowedModelIds}
+          project={
+            props.isPlugin || form.slug === 'station' ? undefined : form.project
+          }
+        />
       )}
       <AgentEditorEngineSelection
         {...props}
@@ -96,7 +103,13 @@ export function AgentRunsOnFields(props: RunsOnFieldsProps) {
   );
 }
 
-function SavedSharedModels({ models }: { models: readonly string[] }) {
+function SavedSharedModels({
+  models,
+  project,
+}: {
+  models: readonly string[];
+  project?: string;
+}) {
   const [open, setOpen] = useState(false);
   const id = useId();
   return (
@@ -124,6 +137,11 @@ function SavedSharedModels({ models }: { models: readonly string[] }) {
           </li>
         ))}
       </ul>
+      {open && project && (
+        <InlineLink to={`/projects/${encodeURIComponent(project)}/edit#agents`}>
+          Manage models in Project settings
+        </InlineLink>
+      )}
     </div>
   );
 }

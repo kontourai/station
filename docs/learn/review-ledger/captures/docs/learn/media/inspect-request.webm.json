@@ -22,7 +22,15 @@
 
     "src-ui/src/views/page-layout.css",
 
-    "tests/helpers/exact-request-backend.ts"
+    "tests/helpers/exact-request-backend.ts",
+
+    "src-ui/src/components/attention/ExactRequestInline.tsx",
+
+    "src-ui/src/components/attention/ExactRequestInline.css",
+
+    "src-ui/src/components/attention/InboxApprovalDecision.tsx",
+
+    "src-ui/src/components/attention/AttentionCard.tsx"
   ],
 
   "reviewNotes": []

@@ -13,10 +13,12 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
  */
 export function ProposedChangeDetail({
   change,
+  projectName,
   pending,
   onApprove,
   onReject,
 }: {
+  projectName?: string;
   change: ProposedChange;
   pending: boolean;
   onApprove: () => void;
@@ -45,7 +47,7 @@ export function ProposedChangeDetail({
       </header>
 
       <div className="review-queue-detail__meta">
-        <span>Project {change.projectId}</span>
+        <span>Project {projectName ?? change.projectId}</span>
         <span>Created {new Date(change.createdAt).toLocaleString()}</span>
         <span>Status {change.status}</span>
       </div>

@@ -1,0 +1,23 @@
+{
+  "revision": "c6f364d508915979e31f4e80bf6985e8bb754944",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed both merged settings edits. The notification inbox remains separately gated, Team and steps remains in Automations, and managed server updates start off until confirmed on the local desktop. The Updates section and server chooser cover the three restart policies.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the merged notification preview, personal history, automations and local host controls against the feature previews and agent efficiency guidance. The managed setting remains per installation.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the merged notification preview, personal history, automations and local host controls against the feature previews and agent efficiency guidance. The managed setting remains per installation.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked native capability, tray, desktop setup and Android consumers. Required nullable fields still reject omission. Older hosts may omit optional strings. Only boolean true identifies a managed host. Tests cover false, omission, strings and numbers.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"Checked native capability, tray, desktop setup and Android consumers. Required nullable fields still reject omission. Older hosts may omit optional strings. Only boolean true identifies a managed host. Tests cover false, omission, strings and numbers.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked native capability, tray, desktop setup and Android consumers. Required nullable fields still reject omission. Older hosts may omit optional strings. Only boolean true identifies a managed host. Tests cover false, omission, strings and numbers.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked native capability, tray, desktop setup and Android consumers. Required nullable fields still reject omission. Older hosts may omit optional strings. Only boolean true identifies a managed host. Tests cover false, omission, strings and numbers.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Checked native capability, tray, desktop setup and Android consumers. Required nullable fields still reject omission. Older hosts may omit optional strings. Only boolean true identifies a managed host. Tests cover false, omission, strings and numbers.","inputs":["src-ui/src/platform/native/tauri.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the SDK authority tuple before and after simplifying the identity key. All six public fields keep their order and no credential enters the cache key. Mounted switch tests exercise selection changes and stale identity responses.","inputs":["src-ui/src/hooks/useConnectedServerUpdateContext.ts"]}
+  ]
+}

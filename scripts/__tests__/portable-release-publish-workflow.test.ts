@@ -1328,7 +1328,7 @@ describe('publish-release.yml signs and moves the host pointer only behind the o
       "needs.resolve.result == 'success'",
       "needs.publish.outputs.released == 'true'",
     ]);
-    expect(pointerJob.needs).toEqual(['resolve', 'publish']);
+    expect(pointerJob.needs).toEqual(['resolve', 'publish', 'advisory']);
     const effects = [...steps, ...pointerSteps].filter(isHostEffect);
     expect(effects.map((step) => step.name)).toEqual([
       'Sign the host-stream manifest with the pinned release key',

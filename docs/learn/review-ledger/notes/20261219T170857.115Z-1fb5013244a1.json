@@ -1,0 +1,7 @@
+{
+  "revision": "f14bb3b95efdd3a5bc991b42a9644ad37e4828ea",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"settled-height.ts only drops the export on its internal settledHeightRef (code-health unused-export finding). The doc names the public useSettledHeightRef and settledHeight, the storage key, bound, write cadence and 2px rule, all unchanged.","inputs":["docs/patterns/frontend.md","src-ui/src/lib/settled-height.ts"]}
+  ]
+}

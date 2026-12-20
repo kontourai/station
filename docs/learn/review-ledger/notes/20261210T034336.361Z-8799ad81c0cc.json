@@ -1,0 +1,7 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked after the grant check and outside-author helpers moved to the contracts module; validation results are unchanged.","inputs":["src-server/services/automation/automation-config-validation.ts"]}
+  ]
+}

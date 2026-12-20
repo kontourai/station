@@ -202,8 +202,68 @@ newer host requires a newer client, the result says **Update the Station app
 first**. A download must match the exact signed offer from the check. The
 installer publishes the verified files under `staged` and rechecks them
 offline on subsequent checks. Staging leaves `active` and its accepted
-version unchanged. The setup preview does not schedule these operations,
-change the running host or restart it.
+version unchanged.
+
+**Local server updates (preview)** is separate from setup and starts off.
+Open Updates or Settings → System while connected to the verified local
+server. Choose **Restart when idle** or **Ask me** and confirm in the native
+dialog. The [desktop supervisor](../../src-desktop/src/managed_update.rs)
+stores this choice per installation. It checks at startup when the server
+confirms the private restart protocol, on enable and on **Check now**.
+Both policies download a compatible release in the background.
+
+**Ask me** waits for you to choose a restart. The automatic option requests
+an idle restart after staging. For an idle restart the old server waits for turns to
+finish, closes admission and acknowledges shutdown on its private pipe.
+Until shutdown begins you can cancel the request. Choosing **Off** cancels
+a pending reservation and prevents further checks and restarts. A download
+already in progress can finish on disk. If the server cannot confirm the
+protocol, update it manually. The app never signals an older host to force
+an idle restart.
+
+On desktops with a signed app update channel, **Station updates preview**
+can combine an available app update with a staged server or a server held
+for a newer app. **Update all** requires both native snapshots to match
+when you confirm. The desktop records the target app version and the
+verified server offer before invoking the app installer. The next launch
+consumes that request once. Under **Ask me**, Station requests one idle
+restart only if it verifies and stages that same compatible offer within
+15 minutes of confirmation. A changed offer or an expired request needs a
+new confirmation. **Restart when idle** still applies independently to
+compatible updates. Neither policy automatically retries a failed trial
+or applies a held release. The app-only preview has no signed app feed yet,
+so it keeps the manual app-first instructions and never offers a bundled
+desktop package.
+
+A server that advertises restart review also offers **Restart Station
+now** for a staged update. This replaces any pending idle request. New
+turns pause while the app fetches a fresh list of running turns. The list
+must account for the server's count, including private turns. If the count
+changes, close and review again. The desktop requires native confirmation
+for that exact review. Canceling or waiting 30 seconds releases the pause.
+Neither action schedules a later restart.
+
+The [private trial commands](../../scripts/desktop-host/activation.ts) run
+under the desktop's installation lock. Before a trial, the previous host
+must stop. Its own CLI backs up the home, and the installer records the
+home, both releases and the signed offer before it moves any files. The
+desktop keeps the lock until it quits so another app cannot roll back a
+live trial.
+
+Only the acknowledging child's clean exit permits a trial. The app starts
+the new host under the same ownership claim, checks the new boot against
+its profile and local startup proof, and commits while the child is alive.
+If startup fails or runs past two minutes, the app must confirm the child
+has stopped before restoring the previous installation. An interrupted
+restart needs a person to retry it. The [server row](../../src-ui/src/components/updates/ManagedHostUpdate.tsx)
+reports a rollback even if a subsequent check cannot reach the feed.
+
+After an interruption the desktop checks for a pending trial even if the
+active directory is missing. Recovery runs offline before the home schema
+check. An unconfirmed trial restores the previous host and its home backup.
+A recorded commit finishes accepting the new version and keeps the previous
+host files. If the home differs, the backup is missing or the restore fails,
+startup stops. Preserve the backup and restore record for repair.
 
 This build is for development only. Before changing release packaging,
 verify clean installation, offline restart, refusal of incompatible hosts,
@@ -290,10 +350,11 @@ Windows architecture. Winpty assets are absent from the dependency and are not
 required by the lifecycle inventory. Native process tests and artifact staging
 checks remain separate from an installed Tauri-shell receipt.
 
-koffi, the FFI the managed policy's Windows registry and permission reader
-loads, ships without vendored build inputs and docs. Its `src` tree includes
-the JavaScript loader and stays in Windows staging with the native binary; elsewhere nothing loads it, so koffi
-and its platform package keep only their metadata and license.
+koffi supplies the Windows managed policy's registry and permission reader
+and the macOS Project Library's directory-relative file operations. Windows
+and macOS staging keep its JavaScript loader and native binary. Linux staging
+keeps the package metadata and license. All three omit the vendored build inputs
+and documentation.
 The stager and [pruning tests](../../scripts/__tests__/desktop-runtime-pruning.test.ts)
 own these rules. File-count reductions are packaging evidence; they do not
 measure Windows Defender scans or first-launch time.

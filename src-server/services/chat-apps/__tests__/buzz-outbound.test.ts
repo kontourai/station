@@ -116,13 +116,26 @@ async function fixture({ channelOnly = false } = {}) {
       | 'accepted'
       | 'unknown'
       | 'wrong-id'
+      | 'mention'
+      | 'other-channel'
+      | 'other-thread'
       | 'throw'
       | 'silent',
     reply: vi.fn((channel: string, root: string, text: string): string => {
       const lifetime = new AbortController();
+      const actual = template(channel, root, text);
+      if (relay.delivery === 'mention') actual.tags.push(['p', 'e'.repeat(64)]);
+      if (relay.delivery === 'other-channel')
+        actual.tags.push(['h', 'private']);
+      if (relay.delivery === 'other-thread')
+        actual.tags.push(['e', 'f'.repeat(64), '', 'reply']);
+      actual.tags.push(
+        ['client-id', 'fcaeb51f-726e-4328-a31e-8ed535ff00c0'],
+        ['ms', '83'],
+      );
       const complete = observer?.(
         {
-          ...template(channel, root, text),
+          ...actual,
           pubkey: relay.viewer,
           id: relay.delivery === 'wrong-id' ? 'e'.repeat(64) : eventId,
         },
@@ -376,7 +389,14 @@ test('renewing consent restores review without allowing a second publication', a
   expect(f.relay.reply).toHaveBeenCalledOnce();
 });
 
-test.each(['unknown', 'wrong-id', 'throw'] as const)(
+test.each([
+  'unknown',
+  'wrong-id',
+  'mention',
+  'other-channel',
+  'other-thread',
+  'throw',
+] as const)(
   'an enqueue with %s evidence stays unconfirmed across restart',
   async (delivery) => {
     const f = await reviewed();

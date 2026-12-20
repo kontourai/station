@@ -311,7 +311,7 @@ describe('#4774: station doctor reports the Station confinement preflight', () =
     ).toEqual({
       label: 'Confined credential (claude)',
       status: 'warn',
-      detail: `None a confined start can use (confined-credential-unavailable): a start that asks for confinement runs at Auto with nothing engaged. Set ANTHROPIC_API_KEY in the Claude connection environment. ${SCOPE_TEXT}`,
+      detail: `None a confined start can use (confined-credential-unavailable): a confined session cannot start without its own credential. Set ANTHROPIC_API_KEY in the Claude connection environment. ${SCOPE_TEXT}`,
     });
     // Warn-level only: confinement does not change readiness or exit.
     expect(

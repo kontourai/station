@@ -1,0 +1,9 @@
+{
+  "revision": "3c9228d141be071117bb687f05eaae9cb5987193",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Compared the merged runtime dependency builder with main. It passes repository acquisition through separately and leaves plugin gateway resolution, overrides and trust policy unchanged.","inputs":["docs/guides/plugins.md","src-server/runtime/bootstrap/runtime-initialize-deps.ts"]},
+
+    {"path":"docs/user/html-replies.md","note":"Reviewed ConversationBody against the visual reply guide. Provider ambiguity recovery changes unavailable-agent and failure controls. The HTML reply draft context and message list still handle visual replies as documented. No live provider delivery tested.","inputs":["docs/user/html-replies.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

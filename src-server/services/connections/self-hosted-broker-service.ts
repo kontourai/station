@@ -471,6 +471,109 @@ export function validateBrokerScope(value: unknown): BrokerScope {
   };
 }
 
+function checkBrokerDatabase(path: string, create: boolean) {
+  assertSelfHostedBrokerPlatform();
+  if (!isAbsolute(path))
+    throw new Error('broker_database_path_must_be_absolute');
+  const parent = lstatSync(dirname(path));
+  if (
+    !parent.isDirectory() ||
+    parent.isSymbolicLink() ||
+    parent.uid !== posixUid() ||
+    (parent.mode & 0o077) !== 0
+  )
+    throw new Error('broker_database_parent_must_be_private');
+  if (!create) assertPrivateFile(path);
+  else {
+    try {
+      closeSync(openSync(path, 'wx', 0o600));
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
+      assertPrivateFile(path);
+    }
+  }
+  for (const suffix of ['-wal', '-shm', '-journal']) {
+    try {
+      assertPrivateFile(path + suffix);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+    }
+  }
+}
+
+function authenticatedLease(
+  db: DatabaseSync,
+  scope: BrokerScope,
+  credential: BrokerCredential,
+  kind: 'connector' | 'routing',
+) {
+  scope = validateBrokerScope(scope);
+  assertText(credential.id, 'credential_id');
+  const row = db
+    .prepare(`SELECT * FROM broker_leases WHERE station_id=?`)
+    .get(scope.stationId) as LeaseRow | undefined;
+  const hash = row?.[`${kind}_hash`] as Uint8Array | undefined;
+  if (
+    !row ||
+    row.enrollment_id !== scope.enrollmentId ||
+    row.generation !== scope.routingGeneration ||
+    row.browser_origin !== scope.browserOrigin ||
+    row[`${kind}_id`] !== credential.id ||
+    !hash ||
+    !timingSafeEqual(Buffer.from(hash), digest(credential.secret))
+  )
+    throw new Error('broker_credential_refused');
+  return row;
+}
+
+/** Local operator diagnostic. No provisioning, migration, renewal or maintenance. */
+export function inspectBrokerLease(
+  path: string,
+  scope: BrokerScope,
+  routing: BrokerCredential,
+) {
+  checkBrokerDatabase(path, false);
+  const db = new DatabaseSync(path, { readOnly: true, timeout: 5000 });
+  try {
+    db.exec('BEGIN');
+    const version = db.prepare('PRAGMA user_version').get()?.user_version;
+    if (
+      db.prepare('PRAGMA application_id').get()?.application_id !==
+        0x53544252 ||
+      (version !== 7 && version !== 8)
+    )
+      throw new Error('broker_database_schema_refused');
+    const lease = authenticatedLease(db, scope, routing, 'routing');
+    const pausedUntil =
+      version === 8
+        ? db
+            .prepare(
+              'SELECT expires_at FROM broker_pauses WHERE station_id=? AND generation=?',
+            )
+            .get(scope.stationId, scope.routingGeneration)?.expires_at
+        : undefined;
+    const expiresAt =
+      typeof pausedUntil === 'number' ? pausedUntil : lease.expires_at;
+    const now = Date.now();
+    let state: string;
+    if (lease.withdrawn_at !== null) state = 'withdrawn';
+    else if (expiresAt <= now)
+      state = lease.last_seen_at === null ? 'initial_lease_expired' : 'expired';
+    else if (pausedUntil !== undefined) state = 'paused';
+    else if (lease.last_seen_at === null) state = 'awaiting_registration';
+    else state = lease.last_seen_at + 30_000 > now ? 'online' : 'offline';
+    return {
+      state,
+      routingGeneration: lease.generation,
+      revision: lease.lease_revision,
+      lastSeenAt: lease.last_seen_at,
+      expiresAt,
+    };
+  } finally {
+    db.close();
+  }
+}
+
 /** Metadata-only broker authority. It never stores Station credentials, account identity or content. */
 export class SelfHostedBrokerService {
   private readonly db: DatabaseSync;
@@ -491,30 +594,7 @@ export class SelfHostedBrokerService {
     path: string,
     private readonly now = () => Date.now(),
   ) {
-    assertSelfHostedBrokerPlatform();
-    if (!isAbsolute(path))
-      throw new Error('broker_database_path_must_be_absolute');
-    const parent = lstatSync(dirname(path));
-    if (
-      !parent.isDirectory() ||
-      parent.isSymbolicLink() ||
-      parent.uid !== posixUid() ||
-      (parent.mode & 0o077) !== 0
-    )
-      throw new Error('broker_database_parent_must_be_private');
-    try {
-      closeSync(openSync(path, 'wx', 0o600));
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-      assertPrivateFile(path);
-    }
-    for (const suffix of ['-wal', '-shm', '-journal']) {
-      try {
-        assertPrivateFile(path + suffix);
-      } catch (error) {
-        if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      }
-    }
+    checkBrokerDatabase(path, true);
     this.db = new DatabaseSync(path, { timeout: 5000 });
     const application = this.db.prepare('PRAGMA application_id').get() as {
       application_id: number;
@@ -532,7 +612,7 @@ export class SelfHostedBrokerService {
     const version = this.db.prepare('PRAGMA user_version').get() as {
       user_version: number;
     };
-    if (![0, 1, 2, 3, 4, 5, 6, 7].includes(version.user_version)) {
+    if (![0, 1, 2, 3, 4, 5, 6, 7, 8].includes(version.user_version)) {
       this.db.close();
       throw new Error('broker_database_version_refused');
     }
@@ -562,6 +642,7 @@ export class SelfHostedBrokerService {
               ...(version.user_version >= 5
                 ? ['broker_native_request_proofs']
                 : []),
+              ...(version.user_version >= 8 ? ['broker_pauses'] : []),
               ...(version.user_version >= 7
                 ? ['broker_native_invitation_request_proofs']
                 : []),
@@ -680,7 +761,9 @@ export class SelfHostedBrokerService {
         PRIMARY KEY(invitation_id,jti));
       CREATE INDEX IF NOT EXISTS broker_native_invitation_request_proofs_expiry
         ON broker_native_invitation_request_proofs(expires_at);
-      PRAGMA user_version=7;
+      CREATE TABLE IF NOT EXISTS broker_pauses(
+        station_id TEXT PRIMARY KEY, generation INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+      PRAGMA user_version=8;
       COMMIT;`);
     } catch (error) {
       try {
@@ -1356,6 +1439,7 @@ export class SelfHostedBrokerService {
           )
           .run(scope.stationId, scope.routingGeneration);
       if (Number(written.changes) === 1) {
+        this.clearPause(scope.stationId);
         this.db
           .prepare('DELETE FROM broker_native_connections WHERE station_id=?')
           .run(scope.stationId);
@@ -2720,23 +2804,8 @@ export class SelfHostedBrokerService {
     credential: BrokerCredential,
     kind: 'connector' | 'routing',
   ) {
-    scope = validateBrokerScope(scope);
-    assertText(credential.id, 'credential_id');
-    const row = this.db
-      .prepare(`SELECT * FROM broker_leases WHERE station_id=?`)
-      .get(scope.stationId) as LeaseRow | undefined;
-    const hash = row?.[`${kind}_hash`] as Uint8Array | undefined;
-    if (
-      !row ||
-      row.enrollment_id !== scope.enrollmentId ||
-      row.generation !== scope.routingGeneration ||
-      row.browser_origin !== scope.browserOrigin ||
-      row[`${kind}_id`] !== credential.id ||
-      row.withdrawn_at !== null ||
-      !hash ||
-      !timingSafeEqual(Buffer.from(hash), digest(credential.secret))
-    )
-      throw new Error('broker_credential_refused');
+    const row = authenticatedLease(this.db, scope, credential, kind);
+    if (row.withdrawn_at !== null) throw new Error('broker_credential_refused');
     return row;
   }
   /** Operator routing and per-client grants are distinct credential classes. */
@@ -2854,25 +2923,84 @@ export class SelfHostedBrokerService {
       return { expiresAt: next, revision: expectedRevision + 1 };
     });
   }
+  private clearPause(stationId: string) {
+    this.db
+      .prepare('DELETE FROM broker_pauses WHERE station_id=?')
+      .run(stationId);
+  }
+  pause(
+    scope: BrokerScope,
+    credential: BrokerCredential,
+    expectedRevision: number,
+  ) {
+    this.transaction(() => {
+      const lease = this.lease(scope, credential, 'connector');
+      if (
+        lease.last_seen_at === null ||
+        lease.lease_revision !== expectedRevision
+      )
+        throw new Error('lease_conflict');
+      // All admission paths see an expired lease. Only register can restore
+      // the original deadline, and only while that deadline is still live.
+      this.db
+        .prepare('INSERT INTO broker_pauses VALUES(?,?,?)')
+        .run(scope.stationId, scope.routingGeneration, lease.expires_at);
+      this.db
+        .prepare(
+          'UPDATE broker_leases SET expires_at=0,lease_revision=lease_revision+1 WHERE station_id=?',
+        )
+        .run(scope.stationId);
+      // Retain nonce tombstones, never SDP or proof material from a prior peer.
+      for (const table of ['broker_connections', 'broker_native_connections']) {
+        this.db
+          .prepare(
+            `UPDATE ${table} SET offer_sdp='',answer_sdp=NULL,station_proof=NULL,expires_at=0 WHERE station_id=? AND generation=?`,
+          )
+          .run(scope.stationId, scope.routingGeneration);
+      }
+    });
+    for (const item of this.keyCandidates.values()) {
+      if (
+        item.offer.scope.stationId === scope.stationId &&
+        item.offer.scope.routingGeneration === scope.routingGeneration
+      ) {
+        item.refused = true;
+        item.candidate = null;
+      }
+    }
+  }
   register(scope: BrokerScope, credential: BrokerCredential) {
     return this.transaction(() => {
-      const lease = this.lease(scope, credential, 'connector');
+      const lease = this.leaseOwner(scope, credential, 'connector');
+      let expiresAt = lease.expires_at;
+      const registeredAt = this.now();
+      if (expiresAt <= registeredAt) {
+        const pause = this.db
+          .prepare(
+            'SELECT expires_at FROM broker_pauses WHERE station_id=? AND generation=?',
+          )
+          .get(scope.stationId, scope.routingGeneration);
+        if (
+          typeof pause?.expires_at !== 'number' ||
+          pause.expires_at <= registeredAt
+        )
+          throw new Error('broker_credential_refused');
+        expiresAt = pause.expires_at;
+        this.clearPause(scope.stationId);
+      }
       const result = this.db
         .prepare(
-          'UPDATE broker_leases SET last_seen_at=? WHERE station_id=? AND enrollment_id=? AND generation=? AND withdrawn_at IS NULL',
+          'UPDATE broker_leases SET last_seen_at=?,expires_at=? WHERE station_id=? AND enrollment_id=? AND generation=? AND withdrawn_at IS NULL',
         )
         .run(
-          this.now(),
+          registeredAt,
+          expiresAt,
           scope.stationId,
           scope.enrollmentId,
           scope.routingGeneration,
         );
       if (result.changes !== 1) throw new Error('lease_conflict');
-      return {
-        registeredAt: this.now(),
-        revision: lease.lease_revision,
-        expiresAt: lease.expires_at,
-      };
+      return { registeredAt, revision: lease.lease_revision, expiresAt };
     });
   }
   status(scope: BrokerScope, credential: BrokerCredential) {
@@ -2891,6 +3019,7 @@ export class SelfHostedBrokerService {
     this.transaction(() => {
       // Expiry ends admission, but the exact current owner can still retire it.
       this.leaseOwner(scope, credential, 'connector');
+      this.clearPause(scope.stationId);
       const result = this.db
         .prepare(
           'UPDATE broker_leases SET withdrawn_at=? WHERE station_id=? AND generation=?',

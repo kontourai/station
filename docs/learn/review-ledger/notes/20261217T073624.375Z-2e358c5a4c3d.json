@@ -1,0 +1,17 @@
+{
+  "revision": "aeeb5486ce165a5bc2cbb2143ba60c3837273d37",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"#4853: the guard no longer carries a child's untrusted read on result-free catalog reads or navigation. Checked citing pages (config, connections, agent configuration, self-configuring agent, threat model, example): no claim about which leaves carry the mark; authorization behavior is unchanged.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#4853: the guard no longer carries a child's untrusted read on result-free catalog reads or navigation. Checked citing pages (config, connections, agent configuration, self-configuring agent, threat model, example): no claim about which leaves carry the mark; authorization behavior is unchanged.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#4853: the guard no longer carries a child's untrusted read on result-free catalog reads or navigation. Checked citing pages (config, connections, agent configuration, self-configuring agent, threat model, example): no claim about which leaves carry the mark; authorization behavior is unchanged.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#4853: the guard no longer carries a child's untrusted read on result-free catalog reads or navigation. Checked citing pages (config, connections, agent configuration, self-configuring agent, threat model, example): no claim about which leaves carry the mark; authorization behavior is unchanged.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"#4853: the guard no longer carries a child's untrusted read on result-free catalog reads or navigation. Checked citing pages (config, connections, agent configuration, self-configuring agent, threat model, example): no claim about which leaves carry the mark; authorization behavior is unchanged.","inputs":["src-server/security/station-control-authority-guard.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#4853: the guard no longer carries a child's untrusted read on result-free catalog reads or navigation. Checked citing pages (config, connections, agent configuration, self-configuring agent, threat model, example): no claim about which leaves carry the mark; authorization behavior is unchanged.","inputs":["src-server/security/station-control-authority-guard.ts"]}
+  ]
+}

@@ -1,11 +1,15 @@
 import {
   parseTaskWriteBackLog,
+  parseTrackerWritePreview,
   type TaskWriteBackLog,
+  type TrackerWritePreview,
 } from '@kontourai/station-contracts/task-write-back';
 import { envelopeError } from '../client/api-error-message';
 import {
+  type ApiRequestScope,
   type ClientRequestOptions,
   getJson,
+  mutateJson,
   StationHttpError,
 } from '../client/http';
 import { unlessDeadline } from '../client/request-deadline';
@@ -77,4 +81,39 @@ export function useTaskWriteBackQuery(
       keepPreviousData: false,
     },
   );
+}
+
+export async function reviewTrackerWrite(
+  scope: ApiRequestScope,
+  taskId: string,
+  input: {
+    taskCreatedAt: string;
+    action: 'comment' | 'status' | 'task' | 'pull' | 'result';
+    comment: string;
+    revision?: string;
+  },
+): Promise<TrackerWritePreview> {
+  const response = await mutateJson(
+    `${scope.apiBase}/api/tasks/${encodeURIComponent(taskId)}/write-back`,
+    'POST',
+    { requestScope: scope, maxResponseBytes: 98304 },
+    input,
+  );
+  const body: unknown = await response.json().catch(unlessDeadline(() => null));
+  if (!response.ok)
+    throw envelopeError(response, body, 'Could not verify this update.');
+  const data =
+    body &&
+    typeof body === 'object' &&
+    'success' in body &&
+    body.success === true &&
+    'data' in body
+      ? parseTrackerWritePreview(body.data)
+      : null;
+  if (
+    !data ||
+    (input.revision !== undefined && input.revision !== data.revision)
+  )
+    throw new Error('Invalid tracker update response.');
+  return data;
 }

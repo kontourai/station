@@ -1,4 +1,8 @@
-import type { LearningReviewRevisionRef } from '@kontourai/station-contracts/learning-review';
+import {
+  formatLearningCitation,
+  type LearningReviewRevisionRef,
+  type PublishedLessonSummary,
+} from '@kontourai/station-contracts/learning-review';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   type LearningReviewRequestScope,
@@ -6,6 +10,7 @@ import {
 } from '@kontourai/station-sdk/learning-review-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { DisclosureToggle } from '../../components/DisclosureToggle';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { errorText } from '../../utils/errorText';
@@ -47,12 +52,23 @@ export function MemberProjectLessons(props: Props) {
   return <LessonReader {...props} member />;
 }
 
+function matchesLesson({ ref, title }: PublishedLessonSummary, input: string) {
+  if (!input) return true;
+  const text = input.replace(/^> /, '');
+  if (/^Source:/i.test(text)) return text === formatLearningCitation(ref);
+  const query = text.toLowerCase();
+  const name = title.trim().toLowerCase();
+  return name.includes(query) || (name.length > 0 && query.includes(name));
+}
+
 function LessonReader({
   slug,
   projectId,
   authority,
   member,
 }: Props & { member?: boolean }) {
+  const [search, setSearch] = useState('');
+  const [showDetails, setShowDetails] = useState(false);
   const [selected, select] = useState<LearningReviewRevisionRef>();
   const query = usePublishedLessonsQuery(slug, projectId, authority, selected);
   if (!authority.isCurrent()) return null;
@@ -74,37 +90,84 @@ function LessonReader({
     );
   if (!query.data || query.isFetching)
     return <SkeletonBlock label="Checking Project lessons" />;
-  const { lessons, selected: lesson } = query.data;
+  const { lessons, selected: opened } = query.data;
+  const matches = lessons.filter((item) => matchesLesson(item, search.trim()));
+  const lesson =
+    opened && matchesLesson(opened, search.trim()) ? opened : undefined;
+  const citations = new Set(
+    lesson?.body.split(/\r?\n/).map((line) => line.trim().replace(/^> /, '')),
+  );
+  const linked = lessons.filter(
+    ({ ref }) =>
+      ref.id !== lesson?.ref.id && citations.has(formatLearningCitation(ref)),
+  );
   return (
     <section
       className="learning-review published-lessons"
       aria-label="Available lessons"
     >
       {member && <h4>Project lessons</h4>}
-      {lessons.length === 0 ? (
-        <Empty variant="compact" label="Nothing here yet" />
+      {lessons.length > 0 && (
+        <label>
+          Find a lesson
+          <input
+            type="search"
+            autoComplete="off"
+            spellCheck={false}
+            placeholder="Title or Task brief citation"
+            value={search}
+            maxLength={1024}
+            onChange={(event) => setSearch(event.target.value)}
+          />
+        </label>
+      )}
+      {matches.length === 0 ? (
+        <Empty
+          variant="compact"
+          label={lessons.length ? 'No matching lesson' : 'Nothing here yet'}
+        />
       ) : (
         <ul>
-          {lessons.map(({ ref, title }) => (
+          {matches.map(({ ref, title }) => (
             <li key={ref.id}>
               <Button
+                variant="secondary"
                 aria-pressed={lesson?.ref.id === ref.id}
                 onClick={() => select(ref)}
               >
                 {title}
               </Button>
-              <div>
-                {ref.id} · {ref.revision}
-              </div>
+              <div>{ref.id}</div>
             </li>
           ))}
         </ul>
       )}
-      {selected && !lesson && <p>This revision is no longer available.</p>}
+      {selected && !opened && (
+        <p role="status">
+          This revision is unavailable. Earlier copies may remain.
+        </p>
+      )}
       {lesson && (
         <article className="content-stack">
           <h4>{lesson.title}</h4>
           <p>{lesson.body}</p>
+          {linked.length > 0 && (
+            <section aria-label="Cited lessons" className="content-stack">
+              <h4>Cited lessons</h4>
+              {linked.map(({ ref, title }) => (
+                <Button
+                  key={ref.id}
+                  variant="secondary"
+                  onClick={() => {
+                    setSearch('');
+                    select(ref);
+                  }}
+                >
+                  {title}
+                </Button>
+              ))}
+            </section>
+          )}
           <dl className="learning-review__facts">
             <div>
               <dt>Source Task</dt>
@@ -112,7 +175,6 @@ function LessonReader({
                 {lesson.source.taskId} · {lesson.source.recordKind} · v
                 {lesson.source.version}
               </dd>
-              <dd>{lesson.source.revision}</dd>
             </div>
             <div>
               <dt>Written by</dt>
@@ -123,15 +185,33 @@ function LessonReader({
                 {new Date(lesson.publishedAt).toLocaleString()}
               </dd>
             </div>
-            {lesson.replaces.map((prior) => (
-              <div key={prior.id}>
-                <dt>Replaces</dt>
-                <dd>
-                  {prior.id} · {prior.revision}
-                </dd>
-              </div>
-            ))}
           </dl>
+          <DisclosureToggle
+            expanded={showDetails}
+            onToggle={() => setShowDetails(!showDetails)}
+          >
+            Citation and revisions
+          </DisclosureToggle>
+          {showDetails && (
+            <dl className="learning-review__facts">
+              <div>
+                <dt>Task brief citation</dt>
+                <dd>{formatLearningCitation(lesson.ref)}</dd>
+              </div>
+              <div>
+                <dt>Source revision</dt>
+                <dd>{lesson.source.revision}</dd>
+              </div>
+              {lesson.replaces.map((prior) => (
+                <div key={prior.id}>
+                  <dt>Replaces</dt>
+                  <dd>
+                    {prior.id} · {prior.revision}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </article>
       )}
     </section>

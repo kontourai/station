@@ -3,6 +3,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -44,11 +45,58 @@ function ReportUnavailable({ onUnavailable }: { onUnavailable: () => void }) {
 }
 
 /**
+ * Whether the user can see this element now: connected, not inside a hidden
+ * or inert subtree (a phone's Chats list, a New chat draft or a child chat
+ * covers the retained chat that way), and laid out where the browser can say.
+ */
+function shownToUser(element: HTMLElement): boolean {
+  if (!element.isConnected || element.closest('[hidden], [inert]'))
+    return false;
+  return (
+    typeof element.checkVisibility !== 'function' || element.checkVisibility()
+  );
+}
+
+/**
+ * Tracks {@link shownToUser} for `element` while `watch` holds: covers toggle
+ * `hidden`/`inert` on an ancestor, and a stylesheet can hide a pane, so both
+ * attribute changes and intersection changes re-check it.
+ */
+function useShownToUser(element: HTMLElement | null, watch: boolean): boolean {
+  const [shown, setShown] = useState(false);
+  useLayoutEffect(() => {
+    if (!element || !watch) {
+      setShown(false);
+      return;
+    }
+    const check = () => setShown(shownToUser(element));
+    check();
+    const attributes = new MutationObserver(check);
+    attributes.observe(document.documentElement, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['hidden', 'inert'],
+    });
+    const layout =
+      typeof IntersectionObserver === 'undefined'
+        ? undefined
+        : new IntersectionObserver(check);
+    layout?.observe(element);
+    return () => {
+      attributes.disconnect();
+      layout?.disconnect();
+    };
+  }, [element, watch]);
+  return shown;
+}
+
+/**
  * The chat pane's composer status pill, derived from the chat's own record
- * (`deriveChatStatus`). Once the pill is actually on screen and presenting
- * this chat's approvals, it claims the chat's threads, so the app-wide
- * approval queue does not float a second copy of the same decision over the
- * pane.
+ * (`deriveChatStatus`). While the pill is actually visible to the user and
+ * presenting this chat's approvals, it claims the chat's threads, so the
+ * app-wide approval queue does not float a second copy of the same decision
+ * over the pane. A pane that stays mounted under a cover (the phone's Chats
+ * list) claims nothing, so the app-wide pill still shows the request.
  *
  * `statusInPill` says whether the host may leave the chat's status to the
  * pill: true while it loads and once it shows, false if its chunk could not
@@ -102,6 +150,7 @@ export function useChatStatusPill({
   const [view, setView] = useState<'loading' | 'mounted' | 'unavailable'>(
     'loading',
   );
+  const [host, setHost] = useState<HTMLElement | null>(null);
   const onMounted = useCallback(() => setView('mounted'), []);
   const onUnavailable = useCallback(() => setView('unavailable'), []);
   // Requests still waiting on the user: open on the server and not yet
@@ -207,10 +256,12 @@ export function useChatStatusPill({
     streamStatus?.kind !== 'blocked' &&
     streamStatus?.kind !== 'reconnecting' &&
     streamStatus?.kind !== 'catching-up';
-  const presentingApproval =
+  const hasApprovalToPresent =
     showingConversationStatus &&
     pendingApprovals.length > 0 &&
     !observationUnavailable;
+  const presentingApproval =
+    useShownToUser(host, hasApprovalToPresent) && hasApprovalToPresent;
   useEffect(() => {
     if (!presentingApproval) return;
     return claimApprovalThreads(threadIds);
@@ -229,19 +280,40 @@ export function useChatStatusPill({
     activeSession.currentSessionId ?? activeSession.id,
   );
   latestThreadId.current = activeSession.currentSessionId ?? activeSession.id;
-  const onRevealApproval = useCallback(() => {
+  const revealing = useRef<AbortController>(undefined);
+  const threadId = latestThreadId.current;
+  useLayoutEffect(() => {
+    void activeSession.id;
+    void threadId;
+    return () => {
+      revealing.current?.abort();
+      revealing.current = undefined;
+    };
+  }, [activeSession.id, threadId]);
+  const onRevealApproval = useCallback(async () => {
     const requests = latestRequests.current;
-    if (requests.length === 0) return;
+    if (requests.length === 0 || revealing.current) return;
     const requestId = requests[next.current % requests.length]!;
     next.current += 1;
     const reference = latestWindowRequests.current?.find(
       (request) => request.requestId === requestId,
     );
-    void revealApprovalCard(
-      reference ?? { requestId, threadId: latestThreadId.current },
-    ).then((shown) => {
-      if (!shown) window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
-    });
+    const controller = new AbortController();
+    revealing.current = controller;
+    let shown: boolean | undefined;
+    try {
+      shown = await revealApprovalCard(
+        reference ?? { requestId, threadId: latestThreadId.current },
+        document,
+        controller.signal,
+      );
+    } catch {
+      shown = false;
+    } finally {
+      if (revealing.current === controller) revealing.current = undefined;
+    }
+    if (shown === false && !controller.signal.aborted)
+      window.dispatchEvent(new Event(OPEN_APPROVAL_QUEUE_EVENT));
   }, []);
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new request set restarts the cycle.
   useEffect(() => {
@@ -277,6 +349,7 @@ export function useChatStatusPill({
           onRecoveryFocus,
           onMounted,
           onOpenAgents,
+          onHost: setHost,
         }}
       />
     ),

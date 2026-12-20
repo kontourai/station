@@ -1,0 +1,7 @@
+{
+  "revision": "78cf1ec8c39bb1b77688fc942a52b0c5a75c30da",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only the held automation chat case changed: it now shares one ordinary chat after the refusal. The page's claims about minting, listing and revoking share links still hold.","inputs":["src-server/routes/share/__tests__/answer-share-routes.test.ts"]}
+  ]
+}

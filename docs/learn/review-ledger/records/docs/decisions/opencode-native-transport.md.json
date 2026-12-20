@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/opencode-native-transport.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Admission, identity and transport constraints for native OpenCode sessions.",
+
+  "limits": "Captured protocol fixtures cover their recorded build. No current provider or account qualification.",
+
+  "sources": [
+    "src-server/providers/adapters/opencode-serve-fingerprint.ts",
+
+    "src-server/providers/adapters/opencode-adapter.ts",
+
+    "src-server/providers/__tests__/opencode-serve-fixtures.test.ts",
+
+    "src-server/providers/__tests__/opencode-adapter.replay.test.ts",
+
+    "src-server/providers/__tests__/opencode-identity-policy.test.ts"
+  ],
+
+  "checks": []
+}

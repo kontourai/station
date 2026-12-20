@@ -1,0 +1,13 @@
+{
+  "revision": "687c8ccf0ffe7ca38dce05f84dc2b91c5a51e059",
+
+  "notes": [
+    {"path":"docs/design/station-peer-pairing.md","note":"Checked the add-only write under the peer store lock. The duplicate message now covers every scope. Existing credentials, forwarding and receiver authority stay unchanged.","inputs":["docs/design/station-peer-pairing.md","src-server/services/peers/peer-credential-store.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Updated the saved Station action to Review task access. Traced both identity and address matches and checked that a room-mirroring credential alone cannot authorize task dispatch. Duplicate setup preserves that connection.","inputs":["docs/guides/connections.md","src-server/services/peers/__tests__/peer-enrollment-routes.test.ts","src-server/services/peers/peer-enrollment-service.ts","src-ui/src/__tests__/ConnectStationDialog.test.tsx","src-ui/src/views/station/StationSaved.tsx","src-ui/src/views/station/__tests__/StationSaved.test.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the saved profile shortcut and duplicate enrollment against the distinction between Device pairing and sender-held permission. Review opens Other Stations and does not request an additional grant.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md","src-server/services/peers/peer-enrollment-service.ts","src-ui/src/__tests__/ConnectStationDialog.test.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked duplicate starts and a concurrent save during approval. The service keeps the original credential, returns public recovery text and still requires separate receiver approval for new destinations. No exchange or retry contract changed.","inputs":["docs/reference/connect.md","src-server/services/peers/__tests__/peer-enrollment-routes.test.ts","src-server/services/peers/peer-enrollment-service.ts","src-ui/src/__tests__/ConnectStationDialog.test.tsx"]}
+  ]
+}

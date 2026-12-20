@@ -9,7 +9,9 @@ let integrationsError: Error | null = null;
 const refetchIntegrations = vi.fn();
 let pathname = '/customize/tools';
 let detail: any;
-let trustPreview = false;
+// true: offered and on; false: not offered; 'off': offered and off;
+// 'loading': no preview data yet.
+let trustPreview: boolean | 'off' | 'loading' = false;
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   // The REAL save and trust-review hooks, so requests travel the real
@@ -30,9 +32,17 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   useIntegrationQuery: () => ({ data: detail }),
   useSaveToolServerEnvironmentMutation: () => ({ reset: vi.fn() }),
   useFeaturePreviewsQuery: () => ({
-    data: trustPreview
-      ? [{ id: 'integration-content-trust', enabled: true }]
-      : [],
+    data:
+      trustPreview === 'loading'
+        ? undefined
+        : trustPreview === false
+          ? []
+          : [
+              {
+                id: 'integration-content-trust',
+                enabled: trustPreview === true,
+              },
+            ],
   }),
   useDeleteIntegrationMutation: () => ({ mutate: vi.fn() }),
   useReconnectIntegrationMutation: () => ({ mutate: vi.fn() }),
@@ -192,6 +202,92 @@ describe('IntegrationsView (#771)', () => {
       untrustedContentPermissions: { tools: { send_reply: 'deny' } },
     });
     expect(JSON.parse(request.body)).not.toHaveProperty('contentTrust');
+  });
+
+  test.each([
+    { preview: false, state: 'not offered' },
+    { preview: 'off', state: 'offered and off' },
+    { preview: 'loading', state: 'still loading' },
+  ] as const)(
+    'hides trust controls and omits trust fields on save when the preview is $state',
+    async ({ preview }) => {
+      const { _setApiBase } = await vi.importActual<
+        typeof import('@kontourai/station-sdk')
+      >('@kontourai/station-sdk');
+      _setApiBase('http://localhost');
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      pathname = '/customize/tools/mail';
+      trustPreview = preview;
+      detail = {
+        id: 'mail',
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'node',
+        contentTrust: 'untrusted',
+        untrustedContentPermissions: { default: 'deny' },
+        trustReadOnlyHints: true,
+      };
+      integrations = [detail];
+      renderView();
+      fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+      // The rest of Advanced renders, so the absence below is the gate.
+      fireEvent.change(screen.getByLabelText('Description'), {
+        target: { value: 'Reads mail' },
+      });
+      expect(
+        screen.queryByRole('heading', { name: 'Content and tool permissions' }),
+      ).toBeNull();
+      expect(screen.queryByLabelText('Content classification')).toBeNull();
+      expect(
+        screen.queryByLabelText('Default after untrusted content'),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      const [url, request] = fetchMock.mock.calls[0];
+      expect(url).toBe('http://localhost/integrations/mail');
+      const body = JSON.parse(request.body);
+      expect(body).toMatchObject({ description: 'Reads mail' });
+      expect(body).not.toHaveProperty('contentTrust');
+      expect(body).not.toHaveProperty('untrustedContentPermissions');
+      expect(body).not.toHaveProperty('trustReadOnlyHints');
+    },
+  );
+
+  test('shows the saved trust policy in its controls once the preview is on', () => {
+    pathname = '/customize/tools/mail';
+    trustPreview = true;
+    detail = {
+      id: 'mail',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: 'node',
+      contentTrust: 'untrusted',
+      untrustedContentPermissions: { default: 'deny' },
+      trustReadOnlyHints: true,
+    };
+    integrations = [detail];
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    expect(
+      screen.getByRole('heading', { name: 'Content and tool permissions' }),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Content classification')).toHaveProperty(
+      'value',
+      'untrusted',
+    );
+    expect(
+      screen.getByLabelText('Default after untrusted content'),
+    ).toHaveProperty('value', 'deny');
+    expect(screen.getByLabelText('Trust read-only hints')).toHaveProperty(
+      'checked',
+      true,
+    );
   });
 
   test.each([false, true])(

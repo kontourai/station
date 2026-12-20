@@ -45,7 +45,20 @@ afterEach(() => {
 });
 
 describe('LocalUiSessionGate (station#2093)', () => {
-  test('accepts a fresh launcher link in an already open access screen without reloading or replaying a spent link', async () => {
+  test('accepts a fresh launcher link in an already open access screen without reloading or replaying a spent link', async ({
+    onTestFinished,
+  }) => {
+    onTestFinished(() => {
+      Reflect.deleteProperty(navigator, 'serviceWorker');
+    });
+    const postMessage = vi.fn();
+    const worker = Object.assign(new EventTarget(), {
+      ready: Promise.resolve({ active: { postMessage } }),
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: worker,
+    });
     const fetchMock = vi
       .fn()
       .mockImplementation((_url, init) =>
@@ -58,12 +71,16 @@ describe('LocalUiSessionGate (station#2093)', () => {
     renderGate(<ProtectedDataProbe onMount={protectedMount} />);
     await screen.findByRole('heading', { name: 'Connect to your Station' });
 
+    expect(postMessage).not.toHaveBeenCalled();
     const first = 'a'.repeat(43);
     await act(async () => {
       window.location.hash = `#station-ui-bootstrap=${first}`;
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     await screen.findByText('Protected application mounted');
+    await waitFor(() =>
+      expect(postMessage).toHaveBeenCalledWith('station:warm-workspace'),
+    );
     expect(window.location.hash).toBe('');
 
     const second = 'b'.repeat(43);
@@ -83,6 +100,30 @@ describe('LocalUiSessionGate (station#2093)', () => {
       window.dispatchEvent(new HashChangeEvent('hashchange'));
     });
     expect(exchanges()).toHaveLength(2);
+  });
+
+  test('a code-only host fills its own address and omits the unsupported access request', async () => {
+    const hint = document.createElement('meta');
+    hint.name = 'station-pairing';
+    hint.content = 'code-only';
+    document.head.append(hint);
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(new Response('{}', { status: 401 })),
+    );
+    try {
+      renderGate(<p>Protected application mounted</p>);
+      const address =
+        await screen.findByLabelText<HTMLInputElement>('Station address');
+      expect(address.value).toBe(window.location.origin);
+      expect(
+        screen.queryByRole('button', { name: /Ask for access/ }),
+      ).toBeNull();
+      expect(screen.getByLabelText('Pairing code')).toBeTruthy();
+      expect(screen.queryByText('Protected application mounted')).toBeNull();
+    } finally {
+      hint.remove();
+    }
   });
 
   test('keeps protected providers unmounted after one missing-session probe and exposes only pairing/access actions', async () => {

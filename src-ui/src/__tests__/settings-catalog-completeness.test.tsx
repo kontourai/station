@@ -13,6 +13,7 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import type { StorageReport } from '@kontourai/station-contracts/system-status';
+import type { TelemetryDeliveryStatus } from '@kontourai/station-contracts/telemetry-delivery';
 import type { ModelConnectionConfig } from '@kontourai/station-contracts/tool';
 import {
   authenticatedFetch,
@@ -28,7 +29,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { type ComponentProps, Suspense } from 'react';
+import { type ComponentProps, Profiler, Suspense } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -49,6 +50,80 @@ import {
 import { RESETTABLE_STATION_SETTING_KEYS } from '../views/settings/station-reset';
 import { visibleCatalogIds } from './helpers/settings-catalog-visibility';
 
+const deliveryObservation = {
+  scope: 'current-process',
+  observedAt: '2026-12-10T12:00:00.000Z',
+  phase: 'unconfigured',
+  endpointConfigured: false,
+  probe: { phase: 'never', checkedAt: null, scope: null, failure: null },
+} as const;
+const exporter = {
+  lastResult: 'never',
+  attempts: 0,
+  accepted: 0,
+  failed: 0,
+  lastAttemptAt: null,
+  lastAcceptedAt: null,
+  lastFailureAt: null,
+} as const;
+const catalogTelemetryDelivery: TelemetryDeliveryStatus = {
+  protocol: 'station-telemetry-delivery/v1',
+  product: {
+    ...deliveryObservation,
+    keyConfigured: false,
+    enabled: false,
+    disclosureAcknowledged: false,
+    sending: false,
+    queued: 0,
+    counts: {
+      buffered: 0,
+      acknowledged: 0,
+      overflowDropped: 0,
+      withdrawn: 0,
+      shutdownDropped: 0,
+      rejected: 0,
+      attempts: 0,
+      failedAttempts: 0,
+    },
+    lastAttemptAt: null,
+    lastAcknowledged: null,
+    lastFailure: null,
+  },
+  otel: {
+    ...deliveryObservation,
+    identity: 'unconfigured',
+    downstreamDelivery: 'unverified',
+    metrics: exporter,
+    traces: exporter,
+  },
+};
+
+vi.mock(
+  '@kontourai/station-sdk/external-session-history-settings-query',
+  () => ({
+    useExternalSessionHistorySettingsQuery: () => ({
+      isLoading: false,
+      error: null,
+      data: {
+        enabled: false,
+        providers: {
+          claude: false,
+          codex: false,
+          opencode: false,
+          grok: false,
+          acp: false,
+        },
+        acpListing: false,
+      },
+      refetch: vi.fn(),
+    }),
+    useUpdateExternalSessionHistorySettings: () => ({
+      mutate: vi.fn(),
+      isPending: false,
+      error: null,
+    }),
+  }),
+);
 // The memory review panel has its own tests; this catalog test does not render it.
 vi.mock('../views/settings/MemoryReview', () => ({ MemoryReview: () => null }));
 vi.mock('../views/settings/DeviceHostsPanel', () => ({
@@ -100,6 +175,7 @@ vi.mock('@kontourai/station-connect', () => ({
 let storagePreviewEnabled = false;
 let overviewPreviewEnabled = false;
 let permissionsPreviewEnabled = false;
+let legacyBudgetDisabled = false;
 let settingsObservation: AuthorityObservation | null = null;
 let activeOverviewUrl = 'http://station.test';
 let savedOverviewStations: SavedConnection[] = [];
@@ -333,13 +409,23 @@ vi.mock('@kontourai/station-sdk', async () => {
     useConfigQuery: () => ({ data: { telemetryEnabled: true } }),
     useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
     useTelemetryDeliveryStatusQuery: () => {
-      throw new Error('Catalog fixture has no captured telemetry authority');
+      if (!projectSharingPreviewEnabled)
+        throw new Error('Catalog fixture has no captured telemetry authority');
+      return {
+        data: catalogTelemetryDelivery,
+        isFetching: false,
+        isError: false,
+      };
     },
-    useCheckTelemetryConnectionMutation: () => {
-      throw new Error(
-        'Catalog fixture must not initiate a telemetry connection check',
-      );
-    },
+    useCheckTelemetryConnectionMutation: () => ({
+      isError: false,
+      isPending: false,
+      mutate: () => {
+        throw new Error(
+          'Catalog fixture must not initiate a telemetry connection check',
+        );
+      },
+    }),
     useInvalidateQuery: () => invalidateQuery,
     useSystemStatusForApiBaseQuery: () => {
       systemStatusRead();
@@ -360,6 +446,11 @@ vi.mock('@kontourai/station-sdk', async () => {
       };
     },
     WorkloadBudgetsUnsupportedError: class extends Error {},
+    useUpdateWorkloadBudgetSettingsMutation: () => ({
+      mutate: vi.fn(),
+      isPending: false,
+      error: null,
+    }),
     useWorkloadBudgetsQuery: () => ({
       isLoading: false,
       error: null,
@@ -390,12 +481,49 @@ vi.mock('@kontourai/station-sdk', async () => {
           description: 'Show the overview',
           enabled: overviewPreviewEnabled,
         },
+        // A host that serves Third-party history as a setting.
+        // A personal Station lists Log requests in chat as graduated, which
+        // shows its setting in Permissions and safety.
+        {
+          id: 'chat-server-log-approval',
+          label: 'Log requests in chat',
+          description: '',
+          enabled: false,
+          graduated: true,
+        },
+        {
+          id: 'external-session-history',
+          label: 'Third-party history',
+          description: 'Now a setting in Host options.',
+          enabled: false,
+          graduated: true,
+        },
+        ...(legacyBudgetDisabled
+          ? [
+              {
+                id: 'workload-budget-settings',
+                enabled: false,
+                label: 'Workload budget settings',
+                description: 'Edit memory budgets.',
+              },
+            ]
+          : []),
         ...(permissionsPreviewEnabled
           ? [
               {
                 id: 'permissions-preview',
                 label: 'Preview approval modes',
                 description: 'Try an example.',
+                enabled: true,
+              },
+            ]
+          : []),
+        ...(projectSharingPreviewEnabled
+          ? [
+              {
+                id: 'project-sharing-setting',
+                label: 'Project sharing setting',
+                description: 'Show project sharing setup.',
                 enabled: true,
               },
             ]
@@ -452,14 +580,40 @@ vi.mock('@kontourai/station-sdk', async () => {
 });
 const updateAppLogLevel = vi.fn();
 vi.mock('@kontourai/station-sdk/app-config', () => ({ updateAppLogLevel }));
+vi.mock('@kontourai/station-sdk/local-accounts', async (load) => ({
+  ...(await load<typeof import('@kontourai/station-sdk/local-accounts')>()),
+  getLocalAccounts: async () => ({ kind: 'none' }),
+  getAccountSharingSetting: async () => ({
+    source: 'setting',
+    lockedBy: [],
+    active: {
+      projectSharing: false,
+      localAccounts: false,
+      externalProvider: false,
+    },
+    stored: { enabled: false },
+    origins: [],
+    restart: 'unavailable',
+  }),
+}));
+let projectSharingPreviewEnabled = false;
 let deviceSetupScope: {
   apiBase: string;
   authorityKey: string;
   isCurrent?: () => boolean;
 } | null = null;
+
+function enableProjectSharingSetting() {
+  projectSharingPreviewEnabled = true;
+  deviceSetupScope = {
+    apiBase: 'http://station.test',
+    authorityKey: 'operator',
+    isCurrent: () => true,
+  };
+}
+
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
-  // This catalog fixture has no request-scoped account administration authority.
   useHostRequestAuthorityScope: () => deviceSetupScope,
 }));
 const updateConfig = vi.fn();
@@ -615,8 +769,6 @@ function deviceDefault<T>(key: string): T {
     .defaultValue as unknown as T;
 }
 let deviceChatSettings = {
-  chatShowReasoning: deviceDefault<boolean>('chatShowReasoning'),
-  chatShowToolDetails: deviceDefault<boolean>('chatShowToolDetails'),
   showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
   chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
   diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
@@ -742,8 +894,15 @@ vi.mock('../components/ModelSelector', async (importOriginal) => {
       ),
   };
 });
+// The order the page renders and commits in, for the search-echo test: the
+// Appearance section's theme control logs each render, the harness's
+// Profiler each commit.
+const renderLog = vi.hoisted(() => ({ events: [] as string[] }));
 vi.mock('../components/header/ThemeToggle', () => ({
-  ThemeToggle: () => <button type="button">theme</button>,
+  ThemeToggle: () => {
+    renderLog.events.push('page');
+    return <button type="button">theme</button>;
+  },
 }));
 vi.mock('../views/settings/CoreUpdateCheck', () => ({
   CoreUpdateCheck: ({
@@ -771,6 +930,8 @@ describe('settings catalog completeness', () => {
     storagePreviewEnabled = false;
     overviewPreviewEnabled = false;
     permissionsPreviewEnabled = false;
+    projectSharingPreviewEnabled = false;
+    deviceSetupScope = null;
     settingsObservation = {
       schemaVersion: 'station.authority-observation/v1',
       environmentId: 'local-station',
@@ -806,8 +967,6 @@ describe('settings catalog completeness', () => {
     deviceChatFontSize = 14;
     deviceFeatureSettings = DEFAULT_DEVICE_FEATURE_SETTINGS;
     deviceChatSettings = {
-      chatShowReasoning: deviceDefault<boolean>('chatShowReasoning'),
-      chatShowToolDetails: deviceDefault<boolean>('chatShowToolDetails'),
       showEstimatedCosts: deviceDefault<boolean>('showEstimatedCosts'),
       chatDockAutoHide: deviceDefault<boolean>('chatDockAutoHide'),
       diffStyle: deviceDefault<'unified' | 'split'>('diffStyle'),
@@ -847,14 +1006,19 @@ describe('settings catalog completeness', () => {
           <Suspense
             fallback={<div role="status" aria-label="Loading Settings page" />}
           >
-            <ChatWorkspacePreviewContext.Provider
-              value={{
-                ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
-                enabled: chatWorkspaceEnabled,
-              }}
+            <Profiler
+              id="settings"
+              onRender={() => renderLog.events.push('commit')}
             >
-              <SettingsView onBack={vi.fn()} />
-            </ChatWorkspacePreviewContext.Provider>
+              <ChatWorkspacePreviewContext.Provider
+                value={{
+                  ...DEFAULT_CHAT_WORKSPACE_PREVIEW,
+                  enabled: chatWorkspaceEnabled,
+                }}
+              >
+                <SettingsView onBack={vi.fn()} />
+              </ChatWorkspacePreviewContext.Provider>
+            </Profiler>
           </Suspense>
         </AuthorityPersistenceContext.Provider>
       </QueryClientProvider>
@@ -1269,6 +1433,11 @@ describe('settings catalog completeness', () => {
 
   async function renderedCatalogIds(): Promise<string[]> {
     const { container } = await renderSettings();
+    if (projectSharingPreviewEnabled) {
+      await screen.findByRole('switch', {
+        name: 'Project sharing with local accounts',
+      });
+    }
     const view = new URLSearchParams(window.location.search).get('view');
     if (view === 'overview' || view === 'telemetry') {
       await screen.findByRole('group', { name: 'Usage sharing' });
@@ -1352,6 +1521,84 @@ describe('settings catalog completeness', () => {
     expect(retry).toHaveBeenCalledTimes(1);
   });
 
+  // #207: a cold start with the Station unreachable failed the config read
+  // and every section showed "Unable to load settings", hiding the settings
+  // this device stores itself.
+  test('a failed config read keeps this device’s Chat settings usable and says the Station’s chat rows could not load', async () => {
+    const retry = vi.fn();
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry,
+    };
+    deviceChatSettings = { ...deviceChatSettings, showEstimatedCosts: false };
+    window.history.replaceState({}, '', '/settings?view=chat');
+
+    const { container } = await renderSettings();
+
+    expect(container.querySelector('.settings__skeleton')).toBeNull();
+    const chat = container.querySelector('#section-chat') as HTMLElement;
+    expect(chat).toBeTruthy();
+    // No Station default is claimed while the Station's settings are unread.
+    expect(chat.textContent).not.toContain('Station default');
+    // The Station's own chat rows say they could not load, in the section,
+    // with a way back; they are not silently dropped.
+    expect(
+      within(chat).getByText("Couldn't load Station chat settings"),
+    ).toBeTruthy();
+    expect(screen.queryByLabelText('Default chat font size')).toBeNull();
+    fireEvent.click(within(chat).getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    fireEvent.click(
+      screen.getByRole('switch', { name: 'Show estimated costs' }),
+    );
+    expect(setDeviceSetting.mock.calls).toEqual([['showEstimatedCosts', true]]);
+  });
+
+  test('a failed config read answers a search for a Station chat row with the failure, not nothing', async () => {
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry: vi.fn(),
+    };
+    window.history.replaceState({}, '', '/settings?view=chat');
+    await renderSettings();
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: 'Filter settings' }),
+      { target: { value: 'chat title model' } },
+    );
+    expect(
+      await screen.findByText("Couldn't load Station chat settings"),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
+  });
+
+  test('a failed config read on a mixed page renders the device section beside the Station failure', async () => {
+    const retry = vi.fn();
+    configSnapshot = {
+      config: null,
+      dataUpdatedAt: 0,
+      error: new Error('config read failed'),
+      retry,
+    };
+    window.history.replaceState({}, '', '/settings?view=advanced');
+
+    const { container } = await renderSettings();
+
+    expect(screen.getByText('Unable to load settings')).toBeTruthy();
+    expect(container.querySelector('#section-developer-tools')).toBeTruthy();
+    expect(
+      screen.getByRole('switch', { name: 'Enable developer tools' }),
+    ).toBeTruthy();
+    expect(
+      container.querySelector('[aria-label="This Station settings"]'),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retry).toHaveBeenCalledTimes(1);
+  });
+
   test('an in-flight config read still renders the skeleton, not a failure', async () => {
     configSnapshot = { config: null, dataUpdatedAt: 0 };
 
@@ -1361,7 +1608,7 @@ describe('settings catalog completeness', () => {
     expect(screen.queryByText('Unable to load settings')).toBeNull();
   });
 
-  test('Host options lists engine workloads Station couldn’t stop, with the budget preview off', async () => {
+  test('Host options lists engine workloads Station couldn’t stop with Developer tools off', async () => {
     workloadCleanup.current = {
       pending: [],
       abandoned: [
@@ -1390,19 +1637,57 @@ describe('settings catalog completeness', () => {
     ).toBeTruthy();
   });
 
-  test('Host options adds nothing when no workload is abandoned', async () => {
+  test.each([
+    ['owner', false, true],
+    ['member', false, false],
+    ['owner', true, false],
+  ] as const)(
+    'Host options with Developer tools for %s and a disabled legacy preview %s shows the editor %s',
+    async (role, disabled, visible) => {
+      developerToolsEnabled = true;
+      legacyBudgetDisabled = disabled;
+      if (role === 'member') {
+        settingsObservation = {
+          schemaVersion: 'station.authority-observation/v1',
+          environmentId: 'local-station',
+          principal: { kind: 'human', id: 'human:account:member' },
+          grant: {
+            kind: 'device',
+            deviceId: 'paired-device',
+            grantedScopes: ['orchestration:read'],
+          },
+        };
+      }
+      try {
+        window.history.replaceState({}, '', '/settings?view=host-runtime');
+        const { container } = await renderSettings();
+        expect(container.querySelector('#section-host-runtime')).toBeTruthy();
+        expect(
+          Boolean(screen.queryByLabelText('Per-engine memory (MiB)')),
+        ).toBe(visible);
+      } finally {
+        developerToolsEnabled = false;
+        legacyBudgetDisabled = false;
+      }
+    },
+  );
+
+  test('Host options hides the editor with Developer tools off and has no abandoned workload notice when all workloads stopped', async () => {
     window.history.replaceState({}, '', '/settings?view=host-runtime');
     const { container } = await renderSettings();
     expect(container.querySelector('#section-host-runtime')).toBeTruthy();
     expect(screen.queryByText('Workloads Station couldn’t stop')).toBeNull();
+    expect(screen.queryByLabelText('Per-engine memory (MiB)')).toBeNull();
   });
 
   test('the rendered desktop Settings view and catalog enumerate the same exact ids', async () => {
+    enableProjectSharingSetting();
     const rendered = await renderedCatalogIds();
     const expected = visibleCatalogIds({
       isMobile: false,
       isDesktop,
       isOperator: true,
+      projectSharingSettingEnabled: true,
     });
     expectExactCatalog(rendered, expected);
   });
@@ -1727,11 +2012,13 @@ describe('settings catalog completeness', () => {
 
   test('the rendered mobile Settings view and catalog enumerate the same exact ids', async () => {
     isMobile = true;
+    enableProjectSharingSetting();
     const rendered = await renderedCatalogIds();
     const expected = visibleCatalogIds({
       isMobile: true,
       isDesktop,
       isOperator: true,
+      projectSharingSettingEnabled: true,
     });
     expectExactCatalog(rendered, expected);
     expect(rendered).toContain('haptic-feedback');
@@ -2483,6 +2770,21 @@ describe('settings catalog completeness', () => {
     expect(screen.getByText('Available in the desktop app.')).toBeTruthy();
   });
 
+  test('a sharing highlight with its Feature Preview off strips itself as unavailable', async () => {
+    Element.prototype.scrollIntoView = vi.fn();
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=system&highlight=project-sharing',
+    );
+    const { container } = await renderSettings();
+    await waitFor(() => expect(window.location.search).toBe('?view=system'));
+    expect(container.querySelector('#project-sharing')).toBeNull();
+    expect(
+      screen.getByText('That Settings target is no longer available.'),
+    ).toBeTruthy();
+  });
+
   test('repeats the same mounted leaf request and focuses its editable control', async () => {
     Element.prototype.scrollIntoView = vi.fn();
     window.history.replaceState(
@@ -2725,6 +3027,66 @@ describe('settings catalog completeness', () => {
     expect(screen.queryByRole('checkbox', { name: 'Quiet hours' })).toBeNull();
   });
 
+  test('filters Chat down to the matching controls and restores the full page on clear', async () => {
+    settingsObservation = null;
+    window.history.replaceState({}, '', '/settings?view=chat');
+    await renderSettings();
+    const search = screen.getByRole('searchbox', { name: 'Filter settings' });
+    const costs = () =>
+      screen.queryByRole('switch', { name: 'Show estimated costs' });
+    expect(costs()).toBeTruthy();
+    fireEvent.change(search, { target: { value: 'auto-hide chat dock' } });
+    const autoHide = screen.getByRole('switch', {
+      name: 'Auto-hide chat dock',
+    });
+    expect(costs()).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Confirmations' })).toBeNull();
+    expect(
+      screen.queryByRole('group', { name: 'Station chat settings' }),
+    ).toBeNull();
+    expect(screen.queryByText('Default chat font size')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open providers' })).toBeNull();
+    fireEvent.click(autoHide);
+    expect(setDeviceSetting).toHaveBeenCalledWith(
+      'chatDockAutoHide',
+      !deviceChatSettings.chatDockAutoHide,
+    );
+    fireEvent.change(search, { target: { value: 'defaultChatFontSize' } });
+    expect(
+      screen
+        .getByRole('spinbutton', { name: 'Default chat font size' })
+        .matches(':disabled'),
+    ).toBe(true);
+    expect(
+      screen.queryByRole('switch', { name: 'Auto-hide chat dock' }),
+    ).toBeNull();
+    fireEvent.change(search, { target: { value: '' } });
+    expect(costs()).toBeTruthy();
+  });
+
+  test.each([
+    [
+      'Haptic feedback',
+      'Available on a mobile device with haptic feedback support.',
+    ],
+    ['Open last Station on launch', 'Available in the mobile app.'],
+    ['Desktop app updates', 'Available in the desktop app.'],
+  ])(
+    'explains where to find %s when searching on the web',
+    async (title, reason) => {
+      window.history.replaceState({}, '', '/settings?view=chat');
+      await renderSettings();
+      const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
+      fireEvent.change(filter, { target: { value: title } });
+      expect(screen.getByRole('status').textContent).toContain(reason);
+      fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+      expect(document.activeElement).toBe(filter);
+      expect(
+        screen.getByRole('switch', { name: 'Show estimated costs' }),
+      ).toBeTruthy();
+    },
+  );
+
   test('keeps the Settings filter focused while a result editor loads', async () => {
     overviewPreviewEnabled = true;
     configSnapshot = {
@@ -2755,6 +3117,32 @@ describe('settings catalog completeness', () => {
     ).toBeTruthy();
     fireEvent.change(filter(), { target: { value: '' } });
     expect(document.activeElement).toBe(filter());
+  });
+
+  test('commits each Settings filter key before the page renders its results', async () => {
+    window.history.replaceState({}, '', '/settings?view=appearance');
+    await renderSettings();
+    const filter = screen.getByRole('searchbox', { name: 'Filter settings' });
+    // Opening a view moves focus to its section on the next frame; type
+    // after it.
+    await waitFor(() =>
+      expect(document.activeElement?.id).toBe('section-appearance'),
+    );
+    filter.focus();
+    for (const value of ['t', 'th', 'the', 'them', 'theme', 'them', '']) {
+      renderLog.events = [];
+      fireEvent.change(filter, { target: { value } });
+      await act(async () => {});
+      // The key's own commit comes first; the page follows it, so mounting
+      // the matching sections never holds the typed character back.
+      expect(renderLog.events.slice(0, 2), `after "${value}"`).toEqual([
+        'commit',
+        'page',
+      ]);
+      expect(filter).toHaveProperty('value', value);
+      expect(document.activeElement, `focus after "${value}"`).toBe(filter);
+    }
+    expect(screen.getByRole('button', { name: 'theme' })).toBeTruthy();
   });
 
   test('searches across topics and restores the selected topic when cleared', async () => {
@@ -3218,10 +3606,11 @@ describe('settings catalog completeness', () => {
    * meaning rather than two controls that happen to look alike.
    */
   /**
-   * #2144 slice 4. Each of these five had a device-settings contract row and
-   * no Settings row, so nothing on this page could change them. Three of them
-   * (`chatShowReasoning`, `chatShowToolDetails`, `chatDockAutoHide`) were
-   * reachable only from the in-chat gear panel; the two diff keys were
+   * #2144 slice 4. Each of these had a device-settings contract row and no
+   * Settings row, so nothing on this page could change them.
+   * `chatDockAutoHide` was reachable only from the in-chat gear panel (the
+   * reasoning and tool-detail toggles that shared it are retired); the two
+   * diff keys were
    * reachable only from `DiffPanel`'s own toolbar, which is why this file
    * covers both directions for every one of them rather than trusting the
    * other surface's test. Both directions per row, because either half alone
@@ -3234,8 +3623,6 @@ describe('settings catalog completeness', () => {
   describe('Chat section device rows', () => {
     test.each([
       // label, stored value to seed, device key, value the click must write
-      ['Show reasoning', 'chatShowReasoning', false, true],
-      ['Show tool details', 'chatShowToolDetails', false, true],
       ['Auto-hide chat dock', 'chatDockAutoHide', true, false],
       ['Diff line wrap', 'diffWrap', true, false],
     ] as const)(

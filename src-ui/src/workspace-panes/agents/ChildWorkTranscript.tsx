@@ -116,11 +116,13 @@ export function ChildWorkTranscript({
   } = transcript;
   // Placed once the transcript is read, so they do not jump when it lands.
   const sent = transcript.isPending ? undefined : instructions?.entries;
+  // A record read in pages: every row is history, shown rather than
+  // entering, including a page loaded above or below.
   const messages = useMemo(
     () =>
       withChildInstructions(childTranscriptMessages(entries), sent ?? [], {
         fromStart: !hasPreviousPage,
-      }),
+      }).map((message) => ({ ...message, historyEntry: true as const })),
     [entries, sent, hasPreviousPage],
   );
   // Each instruction's delivery, read by its message bubble.
@@ -204,7 +206,6 @@ export function ChildWorkTranscript({
             emptyState={null}
             fontSize={14}
             showReasoning={false}
-            showToolDetails
             suppressStreamingRow
             hasOlderMessages={hasPreviousPage}
             historyLoading={isFetchingPreviousPage}

@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only the hold reader's type gained the paired-Station check.","inputs":["src-server/routes/chat/conversation-reference-read.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the hold reader's type gained the paired-Station check.","inputs":["src-server/routes/chat/conversation-reference-read.ts"]}
+  ]
+}

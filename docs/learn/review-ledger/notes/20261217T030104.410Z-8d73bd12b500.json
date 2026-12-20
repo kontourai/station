@@ -1,0 +1,9 @@
+{
+  "revision": "ad40e007a671b5d91644fa7ce3b9d26412eecf99",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the three operator event hooks against IntegrationEventsSection, IntegrationEventLive and the SDK tests. The event transport loads on demand. Discovery, cursor polling, stream cancellation and Station authority still follow the documented API. Agent selection, tool exposure and MCP setup are unchanged.","inputs":["packages/sdk/src/query-domains/catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the three operator event hooks against IntegrationEventsSection, IntegrationEventLive and the SDK tests. The event transport loads on demand. Discovery, cursor polling, stream cancellation and Station authority still follow the documented API. Agent selection, tool exposure and MCP setup are unchanged.","inputs":["packages/sdk/src/query-domains/catalog.ts"]}
+  ]
+}

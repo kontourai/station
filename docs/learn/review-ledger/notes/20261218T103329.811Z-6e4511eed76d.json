@@ -1,0 +1,29 @@
+{
+  "revision": "293c9a66a5df4422e01eecf8e5012627e8e55243",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked the personal Task benchmark mount in runtime routes. Its Task read authority and file inspection do not change Knowledge MCP credentials, store ownership or Walkthrough Project access checks.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The personal Task benchmark handlers read Task and worktree records, render files for download and inspect supplied files in memory. No new persistent owner, home lease, runtime lifecycle or restore rule is introduced.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Verified the merged Task benchmark section against the export and inspection handlers and the worktree source reader. The starting point is the recorded base commit when verifiable. The operator supplies criteria, and neither endpoint starts a run. The generated topic preserves the upstream text and this section.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked the three Task benchmark pairing leaves against the engine design. They classify Station handlers under the Task prefix. There is no new VoltAgent route group or provider invocation, and the framework route classifications remain intact.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"The three benchmark leaves leave Task status and resume endpoints unchanged. The draft and export require a done Task and neither reopens it. Parity records person-only export and tracks file inspection under #6583 without changing the resume tool surface.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Reviewed the Task benchmark GET and POST scopes and runtime binding. They operate on reviewed case fields and uploaded YAML. They leave event content lookup, approval reads and the session window authority unchanged.","inputs":["docs/design/event-content-spill.md","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The personal Task routes check the current operator and Task access after preview selection. They consume established request authority without changing desktop trust, pairing or per-boot grants.","inputs":["docs/design/local-host-trust.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Compared the new Plan panel, settings guidance and API section with the shared Task workspace. Case review and download are operator actions. They leave the Task room, membership and shared projections intact. The settings guide warns that downloaded files leave Station access checks.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/TaskWorkspaceView.tsx","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"The added pairing entries and personal routes match only Task benchmark draft, export and inspection. They do not expose new troubleshooting tools or change the seed, consent or report flow.","inputs":["docs/design/troubleshoot-in-app.md","src-server/security/pairing-route-scopes.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/plans/remote-delegation-recovery.md","note":"The benchmark panel is in the Task Plan tab. The Overview still owns inspection of remote attempts from the lead Session. Export does not dispatch work, reconcile an attempt or alter continuation authority.","inputs":["docs/plans/remote-delegation-recovery.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the personal benchmark route composition. Reading a Task and its worktree record and returning a rendering do not create a turn or change Monument request keys, delivery decisions or persistence.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"scripts/README.md","note":"The benchmark route and starting-point suites use real Git repositories and are classified in the process-heavy resource manifest. The existing scripts guide accurately describes the child-process test policy.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

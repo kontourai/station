@@ -1,0 +1,9 @@
+{
+  "revision": "7391576955d9502e99aa8168375d77875cbbc92b",
+
+  "notes": [
+    {"path":"README.md","note":"The voice adapter accepts a socket factory for a Station on the pinned listener and then uses the listener's /api/voice/socket path instead of the dedicated port; its socket type is now the structural subset it uses. Every other Station still queries the voice port and derives ws:/wss: from the endpoint, as described.","inputs":["src-ui/src/providers/voice/NovaVoiceSessionAdapter.ts"]},
+
+    {"path":"docs/architecture.md","note":"The voice adapter accepts a socket factory for a Station on the pinned listener and then uses the listener's /api/voice/socket path instead of the dedicated port; its socket type is now the structural subset it uses. Every other Station still queries the voice port and derives ws:/wss: from the endpoint, as described.","inputs":["src-ui/src/providers/voice/NovaVoiceSessionAdapter.ts"]}
+  ]
+}

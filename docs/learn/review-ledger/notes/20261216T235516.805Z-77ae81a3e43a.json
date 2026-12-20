@@ -1,0 +1,7 @@
+{
+  "revision": "22a0cbba1daab02d8a5354e82165594759ff881b",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The Walkthroughs guide gained one sentence on separate Local speech consent; its index description of imports, clips, reads, limits and media dependencies remains accurate.","inputs":["docs/README.md","docs/guides/walkthroughs.md"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"This PR's edit (#4853) says the station-control guard carries a child's untrusted read only on routes that can return a child's output, matching DELEGATED_RESULT_FREE_ROUTES in station-control-policy.ts. The connections.md changes (connection check pins to the checked address, Ready engine header gains New chat) touch nothing here; the page's address-pinning text covers catalog-added MCP servers, a separate path.","inputs":["docs/design/mcp-subregistry-curation.md","docs/guides/connections.md"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The API reference's held-chat section was rewritten; this page's pointer to it still holds.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API reference's held-chat section was rewritten; this page's pointer to it still holds.","inputs":["docs/reference/api.md"]}
+  ]
+}

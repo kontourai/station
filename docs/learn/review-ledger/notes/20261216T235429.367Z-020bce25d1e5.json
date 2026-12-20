@@ -1,0 +1,7 @@
+{
+  "revision": "22a0cbba1daab02d8a5354e82165594759ff881b",
+
+  "notes": [
+    {"path":"docs/design/walkthroughs.md","note":"The guide gained one sentence on separate Local speech and download consent; the design status paragraph and its guide anchors (record-a-task-clip, limits-and-storage) remain accurate.","inputs":["docs/design/walkthroughs.md","docs/guides/walkthroughs.md"]}
+  ]
+}

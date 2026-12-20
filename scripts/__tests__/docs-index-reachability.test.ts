@@ -921,15 +921,16 @@ describe('learning atlas', () => {
     });
     const advisory = formatFreshnessAdvisory(result.policy, result.advisory);
     if (advisory) console.warn(advisory);
-    expect(() => assertDocumentationFresh(result)).not.toThrow();
-    const missingGuides = listTrackedMarkdownFiles().filter(
+    const missingReviews = listTrackedMarkdownFiles().filter(
       (file) =>
-        /^docs\/(guides|user)\//.test(file) && !result.reviews.has(file),
+        /^docs\/(guides|user|decisions)\//.test(file) &&
+        !result.reviews.has(file),
     );
     expect(
-      missingGuides,
-      'Add a review record with scope and limits for each guide',
+      missingReviews,
+      'Add a review record with scope and limits for each guide, user page and decision',
     ).toEqual([]);
+    expect(() => assertDocumentationFresh(result)).not.toThrow();
     expect(result.reviews.size).toBe(ledger.records.length);
     expect(result.reviews.size).toBeGreaterThan(0);
     // On a change that advances coverageBaseline, the scoped check proves the

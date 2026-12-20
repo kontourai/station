@@ -1,0 +1,13 @@
+.linked-history {
+  overflow-wrap: anywhere;
+}
+
+.linked-history__message {
+  padding: var(--k-space-3);
+  border-inline-start: 2px solid var(--k-line-strong);
+}
+
+.linked-history__message p {
+  margin: var(--k-space-1) 0 0;
+  white-space: pre-wrap;
+}

@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/copilot-sdk-engine.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Copilot SDK transport, preview restrictions and package distribution decision.",
+
+  "limits": "The Windows package inspection is historical. No Copilot login, binary launch or packaging claim.",
+
+  "sources": [
+    "package.json#/dependencies/@github~1copilot-sdk",
+
+    "pnpm-workspace.yaml#/ignoredOptionalDependencies",
+
+    "src-server/providers/adapters/copilot-sdk-adapter.ts",
+
+    "src-server/providers/adapters/copilot-sdk-port.ts",
+
+    "src-server/providers/__tests__/copilot-sdk-adapter.test.ts"
+  ],
+
+  "checks": []
+}

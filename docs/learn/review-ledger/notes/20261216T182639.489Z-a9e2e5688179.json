@@ -1,0 +1,19 @@
+{
+  "revision": "2501108ff38327d103db3252ce9c015342fe9f7f",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Inspected the responsive grid and Create placement at 390px and 1440px. Verified saved image and theme settings in both modes, including 19px with 125% text scaling. Measured the photo reading surfaces in each theme family, including faint text and accents.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/appearance-studio.browser.test.ts","src-ui/src/__tests__/custom-appearance.browser.test.ts","src-ui/src/lib/custom-appearance/visual-css.ts","src-ui/src/pages/AppearanceStudio.css","src-ui/src/pages/AppearanceStudio.tsx","src-ui/src/pages/CustomAppearanceSection.tsx","src-ui/src/tokens.css"]},
+
+    {"path":"docs/design/motion.md","note":"Compared the new shared photo override with the motion layer. It applies only to increased contrast or forced colors. Motion preferences and reduced-motion fallback rules stay unchanged.","inputs":["docs/design/motion.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the shell decoration change against brand roles and theme ownership. A high-contrast photo override is local to Station's painter and does not expand plugin or distribution inputs.","inputs":["docs/design/shell-plugins-distributions.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the paired background choices and 44px controls with the phone guidance. No new page breakpoint, layout predicate, modal or motion behavior is introduced.","inputs":["docs/guides/responsive-ui.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/guides/theming.md","note":"Traced the photo override and the protected visual sheet. Uploads use existing theme reading surfaces and hide the image under increased contrast. Palette measurement and decision-time suspension remain independent.","inputs":["docs/guides/theming.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Inspected the shared CSS change against backend guidance. It only suppresses an uploaded background in high-contrast modes. File format, service boundaries, validation and transport are unchanged.","inputs":["docs/patterns/backend.md","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the decoration token, layout, focus and controls against the shared presentation guidance. The photo rule reuses existing reading surfaces, the responsive grid uses no page-specific media query, and the core controls retain their owners.","inputs":["docs/patterns/frontend.md","src-ui/src/tokens.css"]}
+  ]
+}

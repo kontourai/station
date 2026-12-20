@@ -177,7 +177,7 @@ it('the installer read names the failure kinds this client knows, so an older ho
   expect(seenQueries[seenQueries.length - 1]).toContain('script-blocked');
 });
 
-it('a preview kept only for older clients is not offered by this one', async () => {
+it('keeps graduated capabilities for consumers but drops legacy transitional entries', async () => {
   serve(() =>
     ok([
       { id: 'real-consumer', label: 'Real', description: 'x', enabled: false },
@@ -188,8 +188,19 @@ it('a preview kept only for older clients is not offered by this one', async () 
         enabled: true,
         transitional: true,
       },
+      {
+        id: 'workload-budget-settings',
+        label: 'Workload budget settings',
+        description: 'x',
+        enabled: true,
+        graduated: true,
+      },
     ]),
   );
   const previews = await fetchFeaturePreviews(scope.apiBase, scope);
-  expect(previews.map((preview) => preview.id)).toEqual(['real-consumer']);
+  expect(previews.map((preview) => preview.id)).toEqual([
+    'real-consumer',
+    'workload-budget-settings',
+  ]);
+  expect(previews[1]).toMatchObject({ enabled: true, graduated: true });
 });

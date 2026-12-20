@@ -1,0 +1,19 @@
+{
+  "revision": "94a358e49a2a9526c20a2ca089d9e01aedd6f274",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"ConversationBody again offers another engine only when this client can start it, matching chat-composer.md; no other claim on these pages changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"ConversationBody again offers another engine only when this client can start it, matching chat-composer.md; no other claim on these pages changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"ConversationBody again offers another engine only when this client can start it, matching chat-composer.md; no other claim on these pages changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"ConversationBody again offers another engine only when this client can start it, matching chat-composer.md; no other claim on these pages changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"ConversationBody again offers another engine only when this client can start it, matching chat-composer.md; no other claim on these pages changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"ConversationBody again offers another engine only when this client can start it, matching chat-composer.md; no other claim on these pages changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"ConversationBody again offers another engine only when this client can start it, matching chat-composer.md; no other claim on these pages changes","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

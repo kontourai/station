@@ -1,0 +1,23 @@
+{
+  "path": "docs/decisions/device-agent-control.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Bound device control, host identity and shared input lease rules.",
+
+  "limits": "Route and capture fixtures do not qualify real devices, remote hosts or device toolchains.",
+
+  "sources": [
+    "src-server/services/devices/device-agent-authority.ts",
+
+    "src-server/services/devices/device-automation.ts",
+
+    "src-server/routes/__tests__/device-agent-capture.test.ts",
+
+    "src-server/routes/__tests__/device-agent.routes.test.ts"
+  ],
+
+  "checks": []
+}

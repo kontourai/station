@@ -1,0 +1,31 @@
+{
+  "path": "scripts/__tests__/fixtures/required-tests-ran/README.md",
+
+  "kind": "fixture",
+
+  "state": "source-reviewed",
+
+  "summary": "Explains the captured Vitest reports and the frozen Seatbelt profile used to test the required-tests check, and warns that they are not evidence the newer kernel tests ran. The counts, the profile's origin commit, the production profile path and the described test behavior were checked against the fixture files, the check's test and repository history.",
+
+  "limits": "The tests were not executed and no kernel run was observed. That the macOS and Linux reports are unmodified real runs is the fixture's own statement and was not verified.",
+
+  "sources": [
+    "scripts/__tests__/check-required-tests-ran.test.ts",
+
+    "scripts/check-required-tests-ran.mjs",
+
+    "scripts/required-test-profiles.json",
+
+    "scripts/__tests__/fixtures/required-tests-ran/captured-seatbelt-profile.json",
+
+    "scripts/__tests__/fixtures/required-tests-ran/seatbelt-process-macos.report.json",
+
+    "scripts/__tests__/fixtures/required-tests-ran/bubblewrap-process-linux.report.json",
+
+    ".github/workflows/seatbelt-kernel.yml",
+
+    ".github/workflows/bubblewrap-kernel.yml"
+  ],
+
+  "checks": []
+}

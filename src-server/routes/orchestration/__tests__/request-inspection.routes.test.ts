@@ -19,6 +19,7 @@ import {
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import type { ProviderAdapterShape } from '../../../providers/adapter-shape.js';
 import { executeForegroundMessage } from '../../../services/execution-target/execution-target-execution.js';
+import { computeAllowedApprovalDecisions } from '../../../services/orchestration/approval-choices';
 import { EventBus } from '../../../services/orchestration/event-bus';
 import { EventStore } from '../../../services/orchestration/event-store';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service';
@@ -541,6 +542,7 @@ describe('exact attention request route and immediate response guard', () => {
       requestType: 'permission',
     });
     expect(JSON.stringify(body)).not.toContain('secret-value-must-not-appear');
+    expect(body.data).not.toHaveProperty('decisionBody');
     const decision = await respondRequest(f.app);
     expect(decision.status).toBe(200);
     const result = (await decision.json()) as any;
@@ -549,6 +551,104 @@ describe('exact attention request route and immediate response guard', () => {
       'accepted',
     );
   });
+  test('offers the session choices the engine published, previews the call, and answers a session grant under the same guard', async () => {
+    const f = await fixture();
+    const sessionRequest: RequestOpenedEvent = {
+      ...opened('opened-session'),
+      title: 'Allow Bash',
+      payload: {
+        toolName: 'Bash',
+        toolInput: {
+          command: 'git status',
+          description: 'Show status',
+        },
+        sessionGrantAll: true,
+      },
+    };
+    const allowedDecisions = computeAllowedApprovalDecisions(sessionRequest);
+    f.store.appendEvent({ ...sessionRequest, allowedDecisions });
+    const response = await f.app.request(
+      '/sessions/session-a/requests/request-a?eventId=opened-session',
+    );
+    const data = ((await response.json()) as any).data;
+    expect(data).toMatchObject({
+      state: 'open',
+      toolName: 'Bash',
+      preview: 'git status',
+      body: 'git status',
+    });
+    // Every person's choice the engine published, with the standard label;
+    // `cancel` is not one of them.
+    expect(
+      data.allowedDecisions.map(
+        (choice: { id: string; label: string; sessionGrantScope?: string }) => [
+          choice.id,
+          choice.label,
+          choice.sessionGrantScope ?? null,
+        ],
+      ),
+    ).toEqual([
+      ['allow-once', 'Allow once', null],
+      ['allow-session', 'Allow all Bash commands for this session', null],
+      ['allow-all-session', 'Allow everything for this session', 'all'],
+      ['deny', 'Deny', null],
+    ]);
+    const answer = (expectedRequestEventId: string) =>
+      f.app.request('/commands', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'respondToRequest',
+          threadId: 'session-a',
+          requestId: 'request-a',
+          expectedRequestEventId,
+          decision: 'acceptForSession',
+          sessionGrantScope: 'all',
+        }),
+      });
+    // A session grant against a superseded opening is refused like an allow.
+    const stale = await answer('opened-a');
+    expect(stale.status).toBeGreaterThanOrEqual(400);
+    expect(f.respond).not.toHaveBeenCalled();
+    const current = await answer('opened-session');
+    expect(current.status).toBe(200);
+    expect(f.respond).toHaveBeenCalledOnce();
+    expect(f.respond.mock.calls[0]?.slice(0, 3)).toEqual([
+      'session-a',
+      'request-a',
+      'acceptForSession',
+    ]);
+  });
+
+  test('an inspected exact request publishes complete tool scope when it can be displayed', async () => {
+    const f = await fixture();
+    f.store.appendEvent({
+      eventId: 'resolved-a',
+      provider: 'claude',
+      threadId: 'session-a',
+      requestId: 'request-a',
+      method: 'request.resolved',
+      status: 'approved',
+      createdAt: NOW,
+    });
+    const replacement = {
+      ...opened('opened-b'),
+      payload: { toolName: 'fixture', toolInput: { query: 'Read the report' } },
+    };
+    f.store.appendEvent(replacement);
+    const response = await f.app.request(READ.replace('opened-a', 'opened-b'));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body).toMatchObject({
+      data: {
+        state: 'open',
+        decisionBody: 'fixture\n{\n  "query": "Read the report"\n}',
+      },
+    });
+    expect((await respondRequest(f.app)).status).toBe(409);
+    expect(f.respond).not.toHaveBeenCalled();
+  });
+
   test('denies a different user and an expired request principal without revealing content', async () => {
     const f = await fixture();
     f.setUser('other');

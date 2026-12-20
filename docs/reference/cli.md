@@ -660,6 +660,38 @@ registry, refuses unless exactly one live instance answers, mints a one-time
 local UI-bootstrap token, and hands the browser the same redeemable URL the
 launcher does (station#1991).
 
+When the Station's home has an identity key, because the **Private
+connection for the Station app** preview has been on, the token comes from the pinned local listener
+(host enrollment's `browser` purpose) instead of the per-boot local-grant
+secret. A refusal there names its state, such as `unreachable` or
+`identity-mismatch`, and is not retried over plain HTTP. Every other CLI
+request for that saved Station goes over the same pinned listener.
+`station mcp-clients authorize --station=<name>` authorizes the CLI there
+again, for example after the home gets a new identity key.
+
+If you turned off **Private connection for the Station app** after the
+home acquired its identity, `station open` can report `unreachable` even
+while the ordinary API is healthy. In a signed-in browser, turn the preview
+back on under **Settings → Advanced → Feature previews** and allow a few
+seconds for the listener to return.
+
+If you are signed out everywhere and own the Station home, recover on that
+computer.
+
+1. Stop that Station using its usual launcher or service manager. Keep the
+   same home and instance name.
+2. Back up `<home>/config/feature-previews.json` privately. In the existing
+   `"pinned-local-host"` entry, change only `"enabled": false` to
+   `"enabled": true`. Preserve the other settings and file permissions.
+   If the entry is missing or already enabled, check the selected home and
+   the listener's startup logs. Leave the identity files in place.
+3. Start Station again with the same home. Run
+   `station open --home=<directory> --instance=<name>` to sign in.
+
+These steps address a disabled preview. An `identity-mismatch` means the
+listener could not prove the expected identity. Investigate what is running
+on that port before trying again.
+
 ```text
 station open [--home=<directory>] [--instance=<name>] [--dev-ui-port=<port>] [--manage] [--print]
 ```
@@ -1564,6 +1596,9 @@ with its `interruptedTurn`. It is never reported as settled, and never as a
 silent idle, because nothing proves its work completed. With no cursor, it is
 reported only while it is still the Session's newest turn end and nothing is
 running.
+A Station-engine turn that a drain or restart cuts off mid-stream is recorded
+as aborted, so the wait reports it as `failed` (exit 3), never as completed
+(#6294).
 
 Some conditions make the wait keep going rather than end:
 
@@ -1576,12 +1611,20 @@ Some conditions make the wait keep going rather than end:
   to avoid this.
 - **Every wait slot is taken** (4 per person, 256 per Station). The wait waits
   for a free slot within its budget.
+- **The Session is blocked on a person**: its turn is running but waiting on
+  an unanswered approval or question (#6292). The Session is still running,
+  so the outcome and exit code stay the same and answering in Station lets
+  the turn finish. Each new set of requests is named on stderr (not under
+  `--json`). The result carries the route's `waitingOnPerson` (`count`, and
+  the newest three requests' `requestId`, `type` and `title`), and a
+  `wait-timeout` line says how many requests are unanswered.
 
 A superseded Session is reported as `superseded`, even when it is idle,
 because its being idle says nothing about the conversation's work. A wait that ends with
 `wait-timeout` prints the `eventCursor` to pass back as `--after-cursor`.
 `--json` prints one `{ ok, kind: "sessions.wait", data }` line, where `data`
-has the outcome, exit code, last state and turn fields, and a safe
+has the outcome, exit code, last state and turn fields, `waitingOnPerson`
+while the last answer was blocked on a person, and a safe
 `lastError` category for `observation-lost`.
 
 **`digest`** is the Session's recorded summary, newest turn first, with no
@@ -1735,13 +1778,18 @@ point, or a target Agent not available in the Project). An agent forks through
 Station Control's `fork_conversation`, which the route holds to the agent's
 scope; a person's fork is not.
 
-`settle` and `reopen` move a conversation between **Open** and **Settled** in
-your own inbox (`PUT /api/conversations/:id/work-state`, SDK
-`setConversationWorkState`) and need the **Open and Settled inbox** Feature
-Preview. Your next message, a question, a failure or a stop reopens it on its
-own. `--json` prints `{ok, kind: "conversation.work-state", data}`. Exit codes:
-0 done, 1 usage error, 2 Station unreachable, 3 refused (preview off, or a
-conversation you cannot read). An agent uses Station Control's
+`settle` and `reopen` are the inbox's **Mark done** and **Reopen**: they move
+a conversation between **Open** and **Settled** in your own inbox
+(`PUT /api/conversations/:id/work-state`, SDK `setConversationWorkState`) and
+need the **Open and Settled inbox** Feature Preview. Your next message, a
+question, a failure or a stop reopens it on its own. Any conversation you can
+read can be settled, including one that no longer opens. A conversation that
+is waiting on your answer or approval is refused (`conversation_needs_you`)
+and stays open: answer it with `station approvals respond`, or stop it, then
+settle. Nothing answers a request for you. `--json` prints
+`{ok, kind: "conversation.work-state", data}`. Exit codes: 0 done, 1 usage
+error, 2 Station unreachable, 3 refused (preview off, a conversation you
+cannot read, or one waiting on you). An agent uses Station Control's
 `settle_conversation`, only when you ask.
 
 ### `claims`
@@ -2167,6 +2215,7 @@ rejected.
 station tasks list [--api-base=<url>]
 station tasks get <task-id> [--api-base=<url>]
 station tasks create --json='<task-json>' [--api-base=<url>]
+station tasks set-status <task-id> <status> [--api-base=<url>]
 station tasks attach-turn <task-id> --session=<session-id> --turn=<turn-id> [--api-base=<url>]
 station tasks show-turn <task-id> [--api-base=<url>]
 station tasks attach-input <task-id> --session=<session-id> --event=<event-id> [--api-base=<url>]
@@ -2193,6 +2242,7 @@ Examples:
 station tasks list
 station tasks get 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b
 station tasks create --json='{"projectId":"station","title":"Document durable Task recovery","workspaceBinding":{"sourceSurface":"cli"}}'
+station tasks set-status 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b done
 station tasks attach-turn 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --session=session-1 --turn=turn-1
 station tasks show-turn 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b
 station tasks attach-result 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --session=session-1 --event=tool-result-event-1
@@ -2201,6 +2251,16 @@ station tasks basis 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --format=json
 station tasks keep-output 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --path=dist/report.json --title="Release report" --operation=keep-report-1
 station tasks download-output 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b <output-id> --out=/tmp/report.json
 ```
+
+`set-status` changes a Task's status, as the Tasks board's status button does
+(`PATCH /api/tasks/:taskId/status`). The statuses are `todo`, `ready`,
+`triage`, `in_progress`, `blocked`, `review`, `verification`, `done` and
+`canceled`; any other word is refused before a request is sent. Station
+refuses a move the Task cannot make and prints why: only a Task that is
+`in_progress`, `review` or `verification` can become `done`, so cancel one
+that never started, and a Task that is `done` or `canceled` never moves
+again. It prints the stored Task. This is a person's command: agents cannot
+change a Task's status, so Station Control has no counterpart.
 
 `attach-turn` persists only the exact Session/turn identity. Station
 reauthorizes the Session and confirms a completed assistant answer before it
@@ -2718,6 +2778,7 @@ station automation source-create --data=<json>|--file=<path>
 station automation source-enable <source-id> [--expected-fingerprint=<sha256>]
 station automation source-disable <source-id>
 station automation source-delete <source-id>
+station automation stream-reset <source-id> <issue|pull_request>
 station automation rules
 station automation rule-create --data=<json>|--file=<path>
 station automation rule-update <rule-id> --data=<json>|--file=<path>
@@ -2741,6 +2802,11 @@ management access. Configuration changes and retries require the operator
 in person. Agent sessions and Station Control cannot make those changes. Everything except `disable`,
 `source-disable`, `delete` and `source-delete` also needs the **GitHub
 automation observations** Feature Preview.
+
+`stream-reset` starts a stopped new issue or pull request stream again from
+now. Its next look takes a new baseline, so items opened while it was stopped
+never start runs. It needs the **GitHub new issue and pull request triggers**
+preview, and a stream that has not stopped is refused.
 
 `deliveries` prints `deliveries` (default 50) and `polls`: each row's outcome
 (`matched`, `no-match`, `ignored`, `suppressed` or `refused` with a reason,
@@ -3364,11 +3430,15 @@ describe an earlier install. On Windows the command comes from the manifest
 beside the task's wrapper. A service that runs an installer-owned archive is
 reinstalled through that install's channel launcher (`station` or
 `station-nightly`); the launcher sets `STATION_ROOT`
-itself, so when the unit records another root no command is given. Otherwise
-the command is prefixed with `STATION_ROOT=…` when the unit's recorded root
-differs from the one a shell without `STATION_ROOT` would derive. When no
-command can be given, the explanation names the installed unit file to
-inspect.
+itself, so when the unit records another root no command is given. A service
+that runs a source checkout is reinstalled through that checkout's own
+`./station`, and one that runs an archive copy no installer owns through that
+copy's own `bin/station`, never a `station` found on `PATH`, which is usually
+another install's launcher. A unit that runs anything else gets no command.
+Otherwise the command is prefixed with `STATION_ROOT=…` when the unit's
+recorded root differs from the one a shell without `STATION_ROOT` would
+derive. When no command can be given, the explanation names the installed unit
+file to inspect.
 
 If the installed unit's `--base` is another home than the one `status` read,
 this home's manifest is left over from an earlier install. Two spellings of
@@ -3396,8 +3466,11 @@ exit 1, and name the `--base` that addresses the installed service. When the
 unit's home has no readable manifest, `start` and `stop` there cannot converge
 either, so the refusal instead names the two commands that resolve it:
 `service install --instance=<id>` from this home, which rewrites the unit to
-run from it, or `service uninstall --instance=<id> --base=<unit home>`, which
-removes the installed unit and reports it as uninstalled.
+run from it on this home's ports and host with no allowed origins (the refusal
+names the installed unit's `--port`, `--ui-port`, `--host` and
+`--allowed-origin` values to pass to keep them), or `service uninstall
+--instance=<id> --base=<unit home>`, which removes the installed unit and
+reports it as uninstalled.
 
 `service start` and `service stop` require the private service manifest that
 `service install` creates; they never infer a service registration from a
@@ -3501,7 +3574,7 @@ station start [--port=<n>] [--ui-port=<n>] [--host=<address>] [--clean] [--force
 | `--watch` | — | Development mode: server under `tsx watch`, UI as the Vite dev server proxying to it; loopback only, builds nothing. See [Development](../guides/development.md#running-a-second-station-in-development-mode) |
 | `--home=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | Runtime home for this instance — isolated **and** persistent. It never changes shared profiles; cannot be combined with `--temp-home` or `--base` |
 | `--base=<dir>` | current `STATION_HOME` or `<STATION_ROOT>/instances/<channel>` | The same runtime-only setting as `--home` |
-| `--temp-home` | — | Create and use a temporary home under the system temp directory (`TMPDIR`). If that candidate is under the `tmp/` tree of `STATION_HOME` or the resolved Station root (an agent Station spawns has its `TMPDIR` there: `<home>/tmp/engine-spawn`, which Station reaps by age, or with the `chat-host-images` preview a per-session directory removed when the session exits), or is inside such a per-session directory in Station's short root (`<system temp>/stn-<uid>/<pid>-<digest>`, used instead of `<home>/tmp/session-tmp` when the home is too long to leave room for Unix socket paths), or is refused as a runtime home, it is removed and the home is created under `/tmp/station` instead; a refused retry is reported with the original refusal. On Windows the refusal stands |
+| `--temp-home` | — | Create and use a temporary home under the system temp directory (`TMPDIR`). If that candidate is under the `tmp/` tree of `STATION_HOME` or the resolved Station root (an agent Station spawns has its `TMPDIR` there: `<home>/tmp/engine-spawn`, which Station reaps by age, or with the Chat images from the host setting on a per-session directory removed when the session exits), or is inside such a per-session directory in Station's short root (`<system temp>/stn-<uid>/<pid>-<digest>`, used instead of `<home>/tmp/session-tmp` when the home is too long to leave room for Unix socket paths), or is refused as a runtime home, it is removed and the home is created under `/tmp/station` instead; a refused retry is reported with the original refusal. On Windows the refusal stands |
 | `--instance=<name>` | derived from `{cwd, base, ports}` | Stable instance name for targeted stop/restart flows |
 | `--log[=<path>]` | `/tmp/station-server.log` | Redirect server stdout/stderr to a log file |
 
@@ -3586,7 +3659,7 @@ the mistake is visible.
 The UI server's own origin is a genuine reverse proxy for backend HTTP + SSE
 calls (`/api/*` and the bare backend mounts — `/agents`, `/acp`, `/events`,
 `/integrations`, `/config`, `/bedrock`, `/monitoring`, `/scheduler`,
-`/notifications`, `/tools`, `/observability`), and by default the UI client
+`/notifications`), and by default the UI client
 talks to **its own origin** (`window.location.origin`) — no configuration is
 required to reach Station from:
 
@@ -4023,14 +4096,17 @@ started without the supervisor is refused with the `station start --force`
 remedy.
 
 A restart interrupts every agent turn that is running: engines do not survive
-the swap, and each of those chats shows **Turn interrupted** afterwards.
+the swap, and each of those chats shows **Interrupted when Station restarted**
+afterwards.
 Before the handoff, `restart` prints how many turns are running and will be
 interrupted, with up to ten of the titles this device may read and a count of
 the rest. It reads them from the instance
 (`GET /api/system/core-update/running-turns`) with the credential of a Station
 saved on this device whose endpoint is the instance's server port over `http`
 on a loopback IP address (`127.x.x.x` or `[::1]`, not the name `localhost`;
-`station setup local` saves one). It never asks for confirmation. When it
+`station setup local` saves one). When that saved Station's credential came
+from the pinned local listener, the read goes over that listener instead.
+It never asks for confirmation. When it
 cannot read them (no such saved Station, a refused or unanswered read within
 three seconds, an older server) it prints nothing and restarts as before.
 
@@ -4156,6 +4232,11 @@ prints one `station.home-recovery-plan/v1` object. The plan never allows apply
 
 ### `home verify`
 
+For `home verify`, `home backup`, `home restore` and `home reset`, use
+`--json` to read the result as a single JSON object on standard output.
+Station announces the selected home on standard error before acting. Keep
+the two streams separate in scripts and check the exit code.
+
 Run an integrity check over `data/orchestration.sqlite` and
 `scheduler/scheduler.sqlite` and report each one. This command does not inspect
 the home's other authentication, membership, native replay or Knowledge stores.
@@ -4216,7 +4297,8 @@ station home backup [--output=<directory>] [--home=<dir>] [--base=<dir>] [--json
 ```
 
 If `--output` is omitted, Station creates a timestamped sibling of the home.
-The destination must not already exist or be inside the home.
+Choose a new directory outside the home. Station checks the location of the
+parent directory on disk, including ancestors reached through links.
 
 New backups use `station.home-backup/v2` and retain empty directories as well
 as file content. Restore them with a CLI that supports v2; older tools refuse
@@ -4236,6 +4318,10 @@ For v2 archives, directory paths and contents must match the manifest before
 the current home is replaced. Duplicate, aliased, unsafe or incomplete directory
 plans are refused. Directory preservation does not reconcile effect history
 created after the backup or grant a restored home execution authority.
+
+Keep the backup and target home in separate directories. Neither can contain
+the other. To try a restore without replacing your home, choose a new sibling
+directory outside the backup. Leave the backup's own `home/` directory intact.
 
 The CLI identifies the result as **recovered from a copy**, prints the backup's
 snapshot time, and notes that work after that snapshot may be missing. Its JSON
@@ -4442,8 +4528,8 @@ be remote. Per engine:
 - `Confined credential (<engine>)`: `pass` when a credential a confined
   start can use is in its environment or enrolled in Station's confined
   configuration; `warn` naming `confined-credential-unavailable` and the
-  setup step when none is, because such a start runs at Auto with nothing
-  engaged; `warn` "Not verified" when the server could not resolve the
+  setup step when none is. A confined Claude start needs a credential of
+  its own. The row shows `warn` "Not verified" when the server could not resolve the
   connection or credential profile the check needs, including a credential
   profile whose home a start could not create (its path or an ancestor is
   not a directory, or the directory it would go in is not writable), where
@@ -4709,8 +4795,11 @@ the payload explicitly contains:
 ```
 
 Start Station with `--log` (optionally `--log=<path>`) to include recent server
-logs in the bundle. Log text and JSON-encoded configuration values pass through
-the same diagnostic redaction boundary. A bundle with log text includes a
+logs in the bundle. If the 256 KiB cutoff splits a line, Station reads up to
+64 KiB farther back to find its start before redacting it. If the start is
+still missing, Station leaves out that fragment. Log text and JSON-encoded
+configuration values pass through the same diagnostic redaction boundary.
+A bundle with log text includes a
 `sharingWarning`. Before sharing, review the logs for private host names,
 file paths and tokens in third-party error text that redaction may miss.
 
@@ -4782,7 +4871,7 @@ Unified catalog and plugin registry behavior behind Apps › Discover and the ca
 ```bash
 station registry
 station registry <url>
-station registry install <plugin-id>
+station registry install <plugin-id> [--yes] [--api-base=<url>]
 
 station registry agents list [--api-base=<url>]
 station registry agents installed [--api-base=<url>]
@@ -4835,11 +4924,19 @@ station registry
 station registry install demo-layout
 ```
 
-The install command currently submits the ID without a preview decision.
-Executable or lifecycle-bearing entries are refused by the canonical installer;
-[#2809](https://github.com/kontourai/station/issues/2809) tracks the missing CLI
-consent flow. Use Apps › Discover or `station plugin install <source>` to review
-and submit consent. A successful catalog read does not prove installation.
+`station registry install <plugin-id>` previews before it installs, like
+`station plugin install <source>` and Apps › Discover
+([#2809](https://github.com/kontourai/station/issues/2809)). Station resolves
+and stages the entry's source, and the CLI prints what Station derived from
+it: the content digest, the permissions it requires and any it would approve,
+the dependencies it installs alongside it, and code contributions no
+permission names (an in-page bundle, a layout, workspace panes, Agents). The
+install is sent only after an approval: `--yes` typed in the same command, or
+an interactive yes. A run with no terminal and no `--yes`, or a declined
+prompt, sends nothing. The approval is bound to the previewed content digest
+and permission revisions, so an entry whose bytes or grants changed since the
+preview is refused rather than installed. A successful catalog read does not
+prove installation.
 
 `examples/registry/manifest.json` is the reproducible local fixture used by
 `npm run proof:registry-manifest`. It is not a hosted registry proof by itself:

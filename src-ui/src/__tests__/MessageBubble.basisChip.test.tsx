@@ -41,6 +41,8 @@ import {
   registerSessionInventoryHost,
   useSessionInventoryOccurrence,
 } from '../components/chat-dock/sessionInventoryOccurrence';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
+import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import type { ChatMessage } from '../types';
 
 const mocks = vi.hoisted(() => ({
@@ -61,6 +63,16 @@ vi.mock('remark-gfm', () => ({ default: () => null }));
 vi.mock('../components/chat/message-bubble/MessageRating', () => ({
   MessageRating: () => null,
 }));
+vi.mock('../contexts/VoiceProviderContext', () => {
+  const voice = {
+    stationVoice: true,
+    activeTTS: { isSupported: true, speaking: false },
+  };
+  return {
+    useOptionalVoiceProviderContext: () => voice,
+    useVoiceProviderContext: () => voice,
+  };
+});
 vi.mock('../components/icons/UserIcon', () => ({ UserIcon: () => null }));
 vi.mock('../hooks/useIsMobile', async (original) => ({
   ...(await original<typeof import('../hooks/useIsMobile')>()),
@@ -172,7 +184,6 @@ function renderTranscript(
           agents={[]}
           chatFontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           onCopy={() => {}}
         />
       )),
@@ -223,6 +234,67 @@ describe('MessageBubble answer Basis chip', () => {
     fireEvent.click(chip);
     expectOpenedBasisFor('turn-7', chip);
   });
+
+  it.each(['direct', 'relay'] as const)(
+    'keeps host answer actions off a %s answer even with identical IDs',
+    async (route) => {
+      const bubble = (
+        <MessageBubble
+          msg={answer('turn-7', { id: 'answer-7' })}
+          idx={0}
+          activeSession={{
+            id: CHAT_STORE,
+            agentSlug: 'agent',
+            followUpEnabled: true,
+            messageCount: 1,
+          }}
+          agents={[]}
+          chatFontSize={14}
+          showReasoning={false}
+          onCopy={() => {}}
+        />
+      );
+      const transcript = (kind: 'host' | typeof route) => {
+        const station = conversationConnection(kind);
+        return withQueryClient(
+          <ConversationConnectionProvider
+            value={{ apiBase: station.targetApiBase, station }}
+          >
+            {bubble}
+          </ConversationConnectionProvider>,
+        );
+      };
+      const view = render(transcript('host'));
+      await screen.findByRole('button', { name: CHIP });
+      const actions = { name: 'More answer actions' };
+      const follow = { name: 'Keep follow-up…' };
+      const playback = { name: 'Read aloud' };
+      fireEvent.click(await screen.findByRole('button', actions));
+      expect(await screen.findByRole('menuitem', follow)).toBeTruthy();
+      expect(screen.getByRole('menuitem', playback)).toBeTruthy();
+      const share = { name: 'Share answer (turn turn-7)' };
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Answer details' }));
+      expect(await screen.findByRole('button', share)).toBeTruthy();
+      // Switch with sharing already mounted so a pending lazy import cannot
+      // make the absence check pass.
+      view.rerender(transcript(route));
+      expect(
+        screen.getByLabelText('Answer provenance for turn turn-7'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('button', share)).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Close provenance' }));
+      fireEvent.click(await screen.findByRole('button', actions));
+      expect(
+        await screen.findByRole('menuitem', { name: 'Answer details' }),
+      ).toBeTruthy();
+      expect(screen.queryByRole('menuitem', follow)).toBeNull();
+      expect(screen.queryByRole('menuitem', playback)).toBeNull();
+      expect(screen.getByText('Answer for turn-7.')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: CHIP })).toBeNull();
+      view.rerender(transcript('host'));
+      await screen.findByRole('button', { name: CHIP });
+    },
+  );
 
   it('names each chip for its own answer, and each opens its own turn', async () => {
     renderTranscript([

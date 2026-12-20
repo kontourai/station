@@ -1,0 +1,7 @@
+{
+  "revision": "5078269918ee3e12423599d452f498f695670772",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Compared the regenerated TaskDispatcher and TaskGraph topic with the benchmark module description. Only the reviewed case, recorded starting point and in-memory file checks are added. Topic identity, lookup, permissions and live-state limits are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

@@ -20,7 +20,7 @@
   },
   "devDependencies": {
     "@types/pg": "8.23.1",
-    "@electric-sql/pglite": "0.6.1"
+    "@electric-sql/pglite": "0.6.3"
   },
   "license": "Apache-2.0"
 }

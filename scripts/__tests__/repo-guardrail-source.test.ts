@@ -73,9 +73,7 @@ describe('pane-host composition guardrail', () => {
     [
       'project host delegation',
       'projectLayoutRenderer',
-      `const Pane =
-      descriptor &&
-      getBuiltinWorkspacePaneRenderer(`,
+      /const Pane =\s+descriptor &&\s+getBuiltinWorkspacePaneRenderer\(/,
       'ProjectLayoutRenderer must delegate builtin renderer selection to the pane registry.',
     ],
   ] as const)(

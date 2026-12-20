@@ -33,6 +33,50 @@ a pane package it also names the gallery screens whose module graph loads the
 path and the commands to capture just those
 ([gallery product assertions](testing.md#gallery-product-assertions)).
 
+## During implementation
+
+Find the existing owner, callers and closest behavioral test before adding a
+helper or dependency. After each coherent edit run `npm run check:implementation`.
+It compares changed JavaScript, TypeScript and package manifests with the merge
+base of `origin/main`, including untracked, non-ignored sources. Use
+`npm run check:implementation -- --staged` for the Git index alone. The
+pre-commit hook runs that variant even for shell edits and partial commits.
+
+A new production assertion to `any` or a double assertion through `unknown`
+fails with exit 1. The scanner parses syntax, including grouped and angle
+assertions. It does not resolve aliases. An incomplete check exits 2. Fix
+the input or setup before proceeding. The full cast gate still owns baseline
+removals. Review prompts are advisory. For each new prompt, fix the issue or
+record why the behavior is intentional. In particular,
+
+- Check the real caller for redundant forwarding, copied logic and cycles.
+  Local cycle detection follows relative static value imports among changed
+  modules. Use the [code-health report](#code-health-prevention) for broader
+  duplication and unused code.
+- Exercise errors, teardown and slow ticks. For I/O inside loops compare call
+  counts on the same workload and verify freshness and user isolation.
+- Test redaction with synthetic secrets and a neighboring public field. Check
+  both permitted and denied identities at the route. Review new install
+  scripts and run `npm run dependencies:check` and `npm run audit:policy` for
+  dependency changes.
+- Run the focused caller tests. For a matching mutation, use the printed
+  command from a clean commit and confirm the intended assertion fails and
+  passes again after restoration.
+
+Use `npm run --silent check:implementation -- --json` to record file and
+finding counts and internal elapsed time. Compare like scopes and count only
+confirmed issues as defects. A clean report cannot prove runtime behavior.
+
+`npm run doctor:hooks` checks tracked Codex settings, simulates an edit with
+Veritas and compares the local dispatcher with the pinned installer in a
+temporary home. Exit 1 means the probe failed. Exit 2 means the dispatcher is
+missing, different or duplicated. Review the configuration before using
+`npm run veritas:codex-hook:install`. Even exit 0 leaves host trust and actual
+delivery unverified. Inspect `/hooks` and a normal edit in the active host.
+Keep running the manual checks when the host cannot deliver edit guidance.
+
+## Before pushing
+
 The pre-push hook runs these checks, in this order. Costs in this table are
 historical measurements, not deadlines or guarantees on the current host. The hook file,
 `.githooks/pre-push`, is the source of truth if this table drifts:
@@ -48,6 +92,15 @@ historical measurements, not deadlines or guarantees on the current host. The ho
 | `node scripts/check-prepush-static-gates.mjs` | ~7s before the windowsHide ratchet (~4s) joined, and only when the push changes something these gates read | a UI-contract ratchet or content-gate violation (#3208), or a new child-process launch without `windowsHide` |
 | `node scripts/check-prepush-sdk-barrel.mjs` | ~6s, and only when the push changes the SDK's own sources | an SDK export missing from the public barrel (#3629) |
 | `node scripts/commit-message-gate.mjs --prepush-stdin` | instant | a commit subject in the push range that breaks the conventional grammar the forthcoming deploy-ledger changelog (station#4572) will generate from |
+
+Before the first check, and after the last, the hook runs
+[`prepush-pass-record.mjs`](../../scripts/lib/prepush-pass-record.mjs)
+(#6676). The last step records that this push passed. The first lets the same
+push through without repeating the checks when that record is for the exact
+refs being pushed, this HEAD with a clean working tree, and the same base, so
+a push that GitHub dropped after an idle SSH wait can be repeated at once.
+Anything else runs every check
+([the recorded pass](testing.md#pre-push-orchestration-transfer-gate)).
 
 Repository-wide Veritas readiness and all typecheck lanes belong to hosted
 `fast-checks-statics`, via `FAST_STATIC_COMMANDS` in
@@ -353,7 +406,12 @@ full `docs:truth:gate` as required evidence, including recorded review
 freshness for source-only changes: a stale record blocks when the change's own
 diff touches it ([keep reviews fresh](documentation-review-ledger.md#keep-reviews-fresh)).
 The separate **Repository source scans** job remains non-required and only
-reports freshness. Merge-queue static verification also includes the
+reports freshness. It installs the pinned Chromium on GitHub Actions because
+the overlay scan measures every discovered dialog panel in a real browser.
+For a local run, use `npm run install:playwright` before `npm run test:repo-scans`
+or point `PLAYWRIGHT_BROWSERS_PATH` at an existing matching installation.
+Missing browser evidence fails the scan.
+Merge-queue static verification also includes the
 documentation truth gate, where freshness is advisory. These checks catch stale
 recorded inputs and structural defects; they cannot establish prose accuracy or
 discover every missing dependency. Follow the

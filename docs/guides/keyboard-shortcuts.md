@@ -23,6 +23,14 @@ shortcuts are included in Settings export/import; they do not automatically
 synchronize across Devices. The editor is read-only in the mobile layout,
 including narrow desktop windows.
 
+## Agent and model
+
+In the reply composer’s **Agent & model** picker, use the arrow keys to move
+through models and Enter to select. Mod+1 through Mod+9 select a model by its
+position in the displayed list. Closing the picker returns those keys to chat
+switching. **Change this chat’s permission mode** in the command palette opens
+the picker at its approval control.
+
 ## Command palette
 
 Press **⌘K** on macOS or **Ctrl+K** on Windows and Linux to open the command
@@ -61,10 +69,13 @@ search Task and message content. The **Chats**, **Tasks**, **Messages** and
 Tasks. Search from a Project starts there. Use **Project scope** to switch
 Projects or choose **All Projects**.
 
-Choose **Read matched message** to inspect the exact historical text. **Back
-to search** restores the selected result and scroll position. From **Messages**,
-choose **Search connected Stations** to search other Stations. With Global find
-off, choose **Search tasks and messages** in the palette to open workspace search.
+With Global find off, choose **Search tasks and messages** in the palette.
+With it on, the **Messages** filter also offers **Search connected Stations**.
+
+Select a message excerpt to read the original message. Use **Next page** and
+**Previous page** for long messages. **Retry** requests the same page again
+after a temporary failure. **Back to search** returns to your query and keeps the
+selected result in view if it’s still available.
 
 Use the arrow keys to move and Enter to open the highlighted item. **⌘Enter**
 (or **Ctrl+Enter**) opens an app beside the page in a dock region. For other

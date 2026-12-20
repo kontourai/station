@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/session-wait-waiting-on-person.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for station sessions wait carrying waitingOnPerson when a running Session is blocked on an unanswered approval or question.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Exit codes and stderr output were not observed.",
+
+  "sources": [],
+
+  "checks": []
+}

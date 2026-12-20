@@ -25,7 +25,10 @@ import { AccountPreferencesSection } from './settings/AccountPreferencesSection'
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
 import { SettingsScopeBadge } from './settings/SettingsScopeBadge';
 import './SettingsView.css';
-import { APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE } from '@kontourai/station-contracts/orchestration';
+import {
+  APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
+  EXTERNAL_SESSION_HISTORY_PREVIEW,
+} from '@kontourai/station-contracts/orchestration';
 import {
   PROJECT_OVERRIDABLE_APP_SETTING_KEYS,
   type ProjectOverridableAppSettingKey,
@@ -43,7 +46,15 @@ import {
 import { updateAppLogLevel } from '@kontourai/station-sdk/app-config';
 import { Select } from '@kontourai/ui/react';
 import { useMutation } from '@tanstack/react-query';
-import { type ReactNode, Suspense, useEffect, useRef, useState } from 'react';
+import {
+  type ReactNode,
+  Suspense,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+} from 'react';
 import { Button } from '../components/Button';
 import { DesktopSetupAction } from '../components/first-run/DesktopSetupAction';
 import { ThemeToggle } from '../components/header/ThemeToggle';
@@ -104,6 +115,7 @@ import {
   downloadDiagnosticsBundle,
 } from './settings/diagnostics-download';
 import { EnvironmentStatus } from './settings/EnvironmentStatus';
+import { ExternalSessionHistorySettings } from './settings/ExternalSessionHistorySettings';
 import { FeaturePreviewsSection } from './settings/FeaturePreviewsSection';
 import { KeyboardShortcutsSection } from './settings/KeyboardShortcutsSection';
 import { KnowledgeStoreSection } from './settings/KnowledgeStoreSection';
@@ -141,7 +153,9 @@ import {
   SETTINGS_CATALOG,
   SETTINGS_SECTIONS,
   type SettingsNavGroup,
+  settingsPlatformMessage,
   settingsRow,
+  unavailableSettingsPlatform,
 } from './settings/settings-catalog';
 import {
   SETTINGS_PAGES,
@@ -245,30 +259,29 @@ function AppearanceSettings({
   const { isMobile } = usePlatformProfile();
   const { hapticsEnabled, terminalScreenReader } = useDeviceSettings();
   const { setDeviceSetting } = useDeviceSettingsActions();
-  const show = (id: string) =>
-    !matches || matches.some((entry) => entry.id === id);
   return (
-    <Section icon="◐" title="Appearance" id="section-appearance">
-      {show('theme') && (
-        <PageRow
-          {...settingsRow('theme')}
-          description="Choose colors, fonts and density in Appearance."
-          control={
-            <span className="settings__appearance-controls">
-              <ThemeToggle />
-              <OpenAppearanceButton section="theme" />
-            </span>
-          }
-        />
-      )}
-      {show('text-size') && (
-        <PageRow
-          {...settingsRow('text-size')}
-          description="Scales text across Station."
-          control={<TextSizeControl />}
-        />
-      )}
-      {isMobile && show('haptic-feedback') && (
+    <Section
+      icon="◐"
+      title="Appearance"
+      id="section-appearance"
+      matches={matches}
+    >
+      <PageRow
+        {...settingsRow('theme')}
+        description="Choose colors, fonts and density in Appearance."
+        control={
+          <span className="settings__appearance-controls">
+            <ThemeToggle />
+            <OpenAppearanceButton section="theme" />
+          </span>
+        }
+      />
+      <PageRow
+        {...settingsRow('text-size')}
+        description="Scales text across Station."
+        control={<TextSizeControl />}
+      />
+      {isMobile && (
         <PageRow
           {...settingsRow('haptic-feedback')}
           description="Vibrate while replies stream and when you copy, pair, or confirm a destructive action."
@@ -283,28 +296,24 @@ function AppearanceSettings({
           }
         />
       )}
-      {show('terminal-screen-reader') && (
-        <PageRow
-          {...settingsRow('terminal-screen-reader')}
-          description="Keep a text copy of each terminal for screen readers and announce new output."
-          control={
-            <Toggle
-              checked={terminalScreenReader}
-              onChange={(checked) =>
-                setDeviceSetting('terminalScreenReader', checked)
-              }
-              label={settingsRow('terminal-screen-reader').title}
-            />
-          }
-        />
-      )}
-      {show('accent-color') && (
-        <PageRow
-          {...settingsRow('accent-color')}
-          description="Set the color of buttons, links and focus outlines."
-          control={<OpenAppearanceButton section="accent" />}
-        />
-      )}
+      <PageRow
+        {...settingsRow('terminal-screen-reader')}
+        description="Keep a text copy of each terminal for screen readers and announce new output."
+        control={
+          <Toggle
+            checked={terminalScreenReader}
+            onChange={(checked) =>
+              setDeviceSetting('terminalScreenReader', checked)
+            }
+            label={settingsRow('terminal-screen-reader').title}
+          />
+        }
+      />
+      <PageRow
+        {...settingsRow('accent-color')}
+        description="Set the color of buttons, links and focus outlines."
+        control={<OpenAppearanceButton section="accent" />}
+      />
     </Section>
   );
 }
@@ -316,6 +325,26 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   const overviewEnabled =
     previews.data?.some(
       ({ id, enabled }) => id === 'settings-overview' && enabled,
+    ) === true;
+  // The System sharing row renders only while its Feature Preview is on.
+  const projectSharingSetting =
+    previews.data?.some(
+      ({ id, enabled }) => id === 'project-sharing-setting' && enabled,
+    ) === true;
+  const previewsPending = previews.data === undefined && previews.isPending;
+  // Older hosts always report workload status but refuse writes while the
+  // former preview is off. Drop this check when those hosts age out.
+  const budgetEditorAvailable =
+    previews.data?.every(
+      ({ id, enabled }) => id !== 'workload-budget-settings' || enabled,
+    ) === true;
+  // Third-party history graduated to a setting. Only a host that serves it
+  // lists the retired preview as graduated; an older one keeps its switch in
+  // Feature previews instead.
+  const externalHistorySettingServed =
+    previews.data?.some(
+      ({ id, graduated }) =>
+        id === EXTERNAL_SESSION_HISTORY_PREVIEW && graduated === true,
     ) === true;
   const stationAccess = settingsStationAccess(observation);
   const stationReadOnly = stationAccess !== 'Owner';
@@ -374,10 +403,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     featureSettings,
     developerToolsEnabled,
     confirmConversationDelete,
-    // #2144 decision 2: these five had a device-settings contract row and no
+    // #2144 decision 2: these had a device-settings contract row and no
     // Settings row, so the in-chat gear was the only place to change them.
-    chatShowReasoning,
-    chatShowToolDetails,
     showEstimatedCosts,
     chatDockAutoHide,
     dockSlotPlacement,
@@ -385,7 +412,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     diffWrap,
   } = useDeviceSettings();
   const { setDeviceSetting, resetDeviceSetting } = useDeviceSettingsActions();
-  const { isMobile, isDesktop } = usePlatformProfile();
+  const platform = usePlatformProfile();
+  const { isMobile, isDesktop } = platform;
   const stationName = useActiveStationName();
   const regionModel = useRegionModelOptional();
   const chatDockRegion = regionModel && chatRegion(regionModel.regions);
@@ -448,8 +476,13 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         clearHighlightOnNavigate: true,
       },
     );
-  const configJson = JSON.stringify(config);
-  const baselineJson = JSON.stringify(savedConfig);
+  // Keyed on the objects: a search key or an unrelated state write
+  // re-renders the page without serializing either config again.
+  const configJson = useMemo(() => JSON.stringify(config), [config]);
+  const baselineJson = useMemo(
+    () => JSON.stringify(savedConfig),
+    [savedConfig],
+  );
   const hasChanges =
     configJson !== baselineJson || telemetryConsentRevision !== null;
   const overrideDelta = projectOverrideDelta(overrideDraft, savedOverrides);
@@ -537,15 +570,22 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     OPERATOR_PROOF_SECTION_IDS.has(section)
       ? isOperator
       : operatorSectionsSelectable || !OPERATOR_ONLY_SECTION_IDS.has(section);
-  const matches = searchQuery.trim()
+  const results = searchQuery.trim()
     ? matchingSettingsRows(searchQuery, {
         isOperator,
         developerToolsEnabled,
         experimentalTrustEnabled: developerFeatures.trust,
         experimentalStationRoutesEnabled: stationRoutesEnabled,
         chatWorkspaceEnabled: chatWorkspace,
+        projectSharingSettingEnabled: projectSharingSetting,
       })
     : null;
+  const matches =
+    results?.filter((entry) => !unavailableSettingsPlatform(entry, platform)) ??
+    null;
+  const singleResult = results?.length === 1 ? results[0] : undefined;
+  const requiredPlatform =
+    singleResult && unavailableSettingsPlatform(singleResult, platform);
   const visibleSections = new Set(
     matches
       ? matches.map((entry) => entry.section)
@@ -585,10 +625,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     const entry = SETTINGS_CATALOG.find(
       (candidate) => candidate.id === highlight,
     );
+    // Wait for the previews answer before calling a preview row unavailable.
+    if (entry?.conditional === 'project-sharing-setting' && previewsPending)
+      return;
     if (
       !highlight ||
       !entry ||
-      (entry.conditional === 'chat-workspace' && !chatWorkspace)
+      (entry.conditional === 'chat-workspace' && !chatWorkspace) ||
+      (entry.conditional === 'project-sharing-setting' &&
+        !projectSharingSetting)
     ) {
       if (highlight) {
         const url = new URL(window.location.href);
@@ -615,21 +660,16 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       window.history.replaceState(window.history.state, '', url);
       return;
     }
-    if (entry.conditional === 'mobile' && !isMobile) {
+    const required = unavailableSettingsPlatform(entry, {
+      isMobile,
+      isDesktop,
+    });
+    if (required) {
       const url = new URL(window.location.href);
       url.searchParams.delete('highlight');
       window.history.replaceState(window.history.state, '', url);
       setHighlightAnnouncement(
-        formatSettingsMessage('unavailableMobile', locale),
-      );
-      return;
-    }
-    if (entry.conditional === 'desktop' && !isDesktop) {
-      const url = new URL(window.location.href);
-      url.searchParams.delete('highlight');
-      window.history.replaceState(window.history.state, '', url);
-      setHighlightAnnouncement(
-        formatSettingsMessage('unavailableDesktop', locale),
+        settingsPlatformMessage(entry.id, required, locale),
       );
       return;
     }
@@ -753,6 +793,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     developerFeatures.trust,
     stationRoutesEnabled,
     chatWorkspace,
+    previewsPending,
+    projectSharingSetting,
   ]);
 
   // Reconciling the server snapshot with the form is a question about *time*,
@@ -1230,7 +1272,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
             overviewEnabled={overviewEnabled}
             searchRef={searchRef}
             searchQuery={searchQuery}
-            onSearchChange={setSearchQuery}
+            onSearchChange={(query) => {
+              setHighlightAnnouncement('');
+              setSearchQuery(query);
+            }}
             activeSection={activeSection}
             hrefForSection={hrefForSection}
             navigateToSection={navigateToSection}
@@ -1265,22 +1310,15 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
     </>
   );
 
-  if (!configData || showOverview) {
+  // A failed Station settings read hides only the settings the Station
+  // owns. This device's settings live here and stay usable offline.
+  const stationSettingsUnavailable = !configData && Boolean(configError);
+  if ((!configData && !stationSettingsUnavailable) || showOverview) {
     return renderSettingsFrame(
       showOverview ? (
         <SettingsOverview
           access={stationAccess}
           hrefForSection={hrefForSection}
-        />
-      ) : configError ? (
-        <ErrorState
-          title="Unable to load settings"
-          description={describeReadFailure(configError)}
-          action={
-            <Button size="sm" onClick={retryConfigRead}>
-              Retry
-            </Button>
-          }
         />
       ) : (
         <SkeletonBlock
@@ -1291,14 +1329,50 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       ),
     );
   }
+  const stationGroupVisible = (group: SettingsNavGroup) =>
+    !stationSettingsUnavailable && groupVisible(group);
+  const stationSectionVisible = (section: string) =>
+    !stationSettingsUnavailable && sectionVisible(section);
+  const stationSettingsHidden =
+    stationSettingsUnavailable &&
+    [...visibleSections].some((section) =>
+      SETTINGS_SECTIONS.some(
+        (entry) =>
+          entry.id === section &&
+          (entry.group !== 'you' || section === 'account-preferences'),
+      ),
+    );
 
   return renderSettingsFrame(
     <>
+      {stationSettingsHidden && (
+        <ErrorState
+          title="Unable to load settings"
+          description={describeReadFailure(configError)}
+          action={
+            <Button size="sm" onClick={retryConfigRead}>
+              Retry
+            </Button>
+          }
+        />
+      )}
       {searchQuery.trim() && visibleSections.size === 0 && (
         <div role="status">
           <FilteredEmpty
             query={searchQuery}
-            title={`No settings match “${searchQuery}”.`}
+            title={
+              singleResult?.title ??
+              `No settings match “${searchQuery.trim()}”.`
+            }
+            description={
+              singleResult && requiredPlatform
+                ? settingsPlatformMessage(
+                    singleResult.id,
+                    requiredPlatform,
+                    locale,
+                  )
+                : undefined
+            }
             clearLabel="Clear search"
             onClear={() => {
               setSearchQuery('');
@@ -1308,9 +1382,9 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         </div>
       )}
       {stationReadOnly &&
-        (groupVisible('this-station') ||
-          groupVisible('control') ||
-          groupVisible('knowledge')) && (
+        (stationGroupVisible('this-station') ||
+          stationGroupVisible('control') ||
+          stationGroupVisible('knowledge')) && (
           <PageCallout
             calloutId="station-settings-read-only"
             ariaLabel="Read-only Station settings"
@@ -1325,7 +1399,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       than one of them, and the sentence beside it names exactly what a
       project may override — the selector governs attribution for the
       whole page, but only these settings are a project's to change. */}
-      {sectionVisible('agent-runs') && (
+      {stationSectionVisible('agent-runs') && (
         <div className="settings__project-scope">
           <label
             className="settings__project-scope-label"
@@ -1352,10 +1426,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         </div>
       )}
 
-      {sectionVisible('account-preferences') && <AccountPreferencesSection />}
+      {stationSectionVisible('account-preferences') && (
+        <AccountPreferencesSection />
+      )}
 
       {/* ── Station scope ── */}
-      {groupVisible('this-station') && (
+      {stationGroupVisible('this-station') && (
         <StationFields
           aria-label="This Station settings"
           className="settings__scope-group"
@@ -1452,10 +1528,16 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 projectOverride={projectOverride}
               />
               <TerminalHistoryUsage />
-              {/* The budget editor is behind the
-            workload-budget-settings Feature Preview; workloads Station
-            couldn't stop show either way. */}
-              <WorkloadBudgetSettings />
+              <WorkloadBudgetSettings
+                showEditor={
+                  developerToolsEnabled &&
+                  !stationReadOnly &&
+                  budgetEditorAvailable
+                }
+              />
+              {externalHistorySettingServed && !stationReadOnly && (
+                <ExternalSessionHistorySettings />
+              )}
             </EnvironmentStatus>
           )}
 
@@ -1632,7 +1714,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       )}
 
       {/* ── Defaults scope ── */}
-      {groupVisible('control') && (
+      {stationGroupVisible('control') && (
         <section
           aria-label="Control settings"
           className="settings__scope-group"
@@ -1706,7 +1788,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           )}
 
           {sectionVisible('chat') && (
-            <Section icon="◇" title="Chat" id="section-chat">
+            <Section icon="◇" title="Chat" id="section-chat" matches={matches}>
               {/* The personal override falls back to the saved Station default below. */}
               <PageRow
                 {...settingsRow('chat-font-size')}
@@ -1717,7 +1799,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 // `defaultChatFontSize` is not in force anywhere yet, so
                 // moving the slider with it would show a fallback no chat is
                 // using.
-                description={`Message text size (10–24px). Station default: ${savedConfig.defaultChatFontSize ?? 14}px.`}
+                description={
+                  stationSettingsUnavailable
+                    ? 'Message text size (10–24px).'
+                    : `Message text size (10–24px). Station default: ${savedConfig.defaultChatFontSize ?? 14}px.`
+                }
                 control={
                   <div className="settings__range-row">
                     <input
@@ -1753,26 +1839,35 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   </div>
                 }
               />
-              {/* #2182: the Station default the slider above falls back
-            to, beside it rather than in a Station card a reader would
-            have to know to look in. It is the one STATION-scope row in
-            a device box, so `containerScope="device"` makes it print a
-            "Station" chip — the chip is a DIFFERENCE from the group's
-            caption, and this is the first row that actually differs. */}
-              <StationSettingFields
-                label="Station chat settings"
-                readOnly={stationReadOnly}
-              >
+              {stationSettingsUnavailable ? (
+                // The Station's chat defaults (default text size, title
+                // model) live on the Station: say they could not load, here,
+                // rather than dropping their rows without a word, unless the
+                // page already says so above.
+                stationSettingsHidden ? null : (
+                  <ErrorState
+                    variant="compact"
+                    title="Couldn't load Station chat settings"
+                    description={describeReadFailure(configError)}
+                    action={
+                      <Button size="sm" onClick={retryConfigRead}>
+                        Retry
+                      </Button>
+                    }
+                  />
+                )
+              ) : (
                 <StationConfigSection
                   section="chat"
                   embedded
+                  readOnly={stationReadOnly}
                   config={config}
                   provenance={provenance}
                   onChange={setConfig}
                   containerScope="device"
                   projectOverride={projectOverride}
                 />
-              </StationSettingFields>
+              )}
               {chatWorkspace && (
                 <PageRow
                   {...settingsRow('chat-return-behavior')}
@@ -1849,32 +1944,6 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                       </option>
                     ))}
                   </Select>
-                }
-              />
-              <PageRow
-                {...settingsRow('chat-show-reasoning')}
-                description="Show the model’s reasoning when available."
-                control={
-                  <Toggle
-                    checked={chatShowReasoning}
-                    onChange={(checked) =>
-                      setDeviceSetting('chatShowReasoning', checked)
-                    }
-                    label={settingsRow('chat-show-reasoning').title}
-                  />
-                }
-              />
-              <PageRow
-                {...settingsRow('chat-show-tool-details')}
-                description="Expand tool calls to see arguments and results."
-                control={
-                  <Toggle
-                    checked={chatShowToolDetails}
-                    onChange={(checked) =>
-                      setDeviceSetting('chatShowToolDetails', checked)
-                    }
-                    label={settingsRow('chat-show-tool-details').title}
-                  />
                 }
               />
               <PageRow
@@ -1977,17 +2046,12 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   />
                 }
               />
-              {/* #2144 slice 6 item E. A group, not a new section: only
-            ONE destructive confirm has an action behind it today —
-            archive and quit do not exist, and "Clear all conversations"
-            deliberately keeps asking. It moved here from Appearance
-            with its heading (#2182): whether deleting a conversation
-            asks first is a fact about conversations, not about how the
-            app looks. */}
-              <h3 className="settings__group-title">Confirmations</h3>
+              {!matches && (
+                <h3 className="settings__group-title">Confirmations</h3>
+              )}
               <PageRow
                 {...settingsRow('confirm-conversation-delete')}
-                description="Ask before deleting a conversation. Deletion is permanent; clearing all conversations always asks."
+                description="Deletion is permanent. Clearing all conversations always asks for confirmation."
                 control={
                   <Toggle
                     checked={confirmConversationDelete}
@@ -2060,7 +2124,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
       this card sits outside every scope group, so without its own
       caption nothing on the page said knowledge lives on the Station
       and follows you across devices. */}
-      {groupVisible('knowledge') && (
+      {stationGroupVisible('knowledge') && (
         <section
           aria-label="Knowledge settings"
           className="settings__scope-group"
@@ -2190,15 +2254,48 @@ function SettingsSectionNav({
       showSelection={!searchQuery.trim()}
       onNavigate={choosePage}
     >
-      <input
-        ref={searchRef}
-        type="search"
-        className="settings__search"
-        placeholder="Search settings…"
-        value={searchQuery}
-        onChange={(event) => onSearchChange(event.target.value)}
-        aria-label="Filter settings"
+      <SettingsSearchField
+        searchRef={searchRef}
+        query={searchQuery}
+        onQueryChange={onSearchChange}
       />
     </SectionNavigation>
+  );
+}
+
+/**
+ * The field echoes each key at once; the page follows in a transition, so
+ * mounting the matching sections never holds the typed character back and a
+ * newer key interrupts the older result.
+ */
+function SettingsSearchField({
+  searchRef,
+  query,
+  onQueryChange,
+}: {
+  searchRef: React.Ref<HTMLInputElement>;
+  query: string;
+  onQueryChange: (query: string) => void;
+}) {
+  const [draft, setDraft] = useState(query);
+  const [filtering, startFiltering] = useTransition();
+  // A query the page set itself (Clear search, choosing a page) is adopted
+  // once none of this field's keys is still on its way; while one is, the
+  // page may briefly hold an older query than the field shows.
+  if (!filtering && draft !== query) setDraft(query);
+  return (
+    <input
+      ref={searchRef}
+      type="search"
+      className="settings__search"
+      placeholder="Search settings…"
+      value={draft}
+      onChange={(event) => {
+        const next = event.target.value;
+        setDraft(next);
+        startFiltering(() => onQueryChange(next));
+      }}
+      aria-label="Filter settings"
+    />
   );
 }

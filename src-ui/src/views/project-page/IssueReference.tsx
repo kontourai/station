@@ -3,7 +3,8 @@ import { useCreateTaskReferenceMutation } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
-import { describeReadFailure, ErrorState } from '../../components/state';
+import { AttachmentGlyph } from '../../components/icons/Glyph';
+import { describeWriteFailure, ErrorState } from '../../components/state';
 
 export function IssueReference({
   url,
@@ -22,8 +23,10 @@ export function IssueReference({
   if (!open.length) return null;
   return (
     <details>
-      <summary>Attach as a reference to an existing Task</summary>
-      <p>This adds a link only. The Task keeps its primary issue.</p>
+      <summary>
+        <AttachmentGlyph /> Attach to an existing Task
+      </summary>
+      <p>The Task keeps its primary issue.</p>
       <div className="issue-import__filters">
         <Select
           aria-label="Existing Task"
@@ -61,7 +64,7 @@ export function IssueReference({
         <ErrorState
           variant="compact"
           title="Couldn’t attach link"
-          description={describeReadFailure(attach.error)}
+          description={describeWriteFailure(attach.error, 'attach the link')}
         />
       )}
     </details>

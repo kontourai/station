@@ -1,0 +1,23 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked after the dock, with the new item triggers preview on, withholds handoff, context reset, engine change, fork, resend and side chat for a Task an automation rule started. Composer, placement and pane behavior this page describes is unchanged with the preview off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked after the dock, with the new item triggers preview on, withholds handoff, context reset, engine change, fork, resend and side chat for a Task an automation rule started. Composer, placement and pane behavior this page describes is unchanged with the preview off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked after the dock, with the new item triggers preview on, withholds handoff, context reset, engine change, fork, resend and side chat for a Task an automation rule started. Composer, placement and pane behavior this page describes is unchanged with the preview off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked after the dock, with the new item triggers preview on, withholds handoff, context reset, engine change, fork, resend and side chat for a Task an automation rule started. Composer, placement and pane behavior this page describes is unchanged with the preview off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked after the dock, with the new item triggers preview on, withholds handoff, context reset, engine change, fork, resend and side chat for a Task an automation rule started. Composer, placement and pane behavior this page describes is unchanged with the preview off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked after the dock, with the new item triggers preview on, withholds handoff, context reset, engine change, fork, resend and side chat for a Task an automation rule started. Composer, placement and pane behavior this page describes is unchanged with the preview off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked after the dock, with the new item triggers preview on, withholds handoff, context reset, engine change, fork, resend and side chat for a Task an automation rule started. Composer, placement and pane behavior this page describes is unchanged with the preview off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked after the dock, with the new item triggers preview on, withholds handoff, context reset, engine change, fork, resend and side chat for a Task an automation rule started. Composer, placement and pane behavior this page describes is unchanged with the preview off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked after the dock, with the new item triggers preview on, withholds handoff, context reset, engine change, fork, resend and side chat for a Task an automation rule started. Composer, placement and pane behavior this page describes is unchanged with the preview off.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

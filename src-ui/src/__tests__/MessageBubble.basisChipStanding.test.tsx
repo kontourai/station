@@ -183,7 +183,6 @@ function renderTranscript(client = new QueryClient()) {
             agents={[]}
             chatFontSize={14}
             showReasoning={false}
-            showToolDetails={false}
             onCopy={() => {}}
           />
         </div>
@@ -366,7 +365,6 @@ describe('answer Basis chip dwell cleanup', () => {
             agents={[]}
             chatFontSize={14}
             showReasoning={false}
-            showToolDetails={false}
             onCopy={() => {}}
           />
         </div>

@@ -9,6 +9,7 @@
 import { existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runPlaywrightInstallWithRetry } from './install-playwright-browsers.mjs';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { DOCS_FRESHNESS_MODE_ENV } from './lib/documentation-freshness.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -44,15 +45,29 @@ function buildCliBundle(root) {
 }
 
 /**
- * @param {{ run?: (args: string[]) => Promise<number>, ensureCli?: () => boolean, env?: NodeJS.ProcessEnv }} [options]
- * @returns {Promise<number>} the focused runner's exit code, unchanged
+ * @param {{
+ *   run?: (args: string[]) => Promise<number>,
+ *   ensureCli?: () => boolean,
+ *   install?: (options: { browsers: string[], env: NodeJS.ProcessEnv }) => Promise<{ok:boolean}>,
+ *   env?: NodeJS.ProcessEnv
+ * }} [options]
+ * @returns {Promise<number>} 2 for a failed install, otherwise the focused runner's exit code
  */
 export async function runRepoScans({
   run = runFocusedTests,
   ensureCli = () => ensureCliBundle(),
+  install = runPlaywrightInstallWithRetry,
   env = process.env,
 } = {}) {
   ensureCli();
+  // The overlay scan discovers panels from source but measures them in Chromium.
+  // Match the cascade fixture's worktree default before Playwright is loaded.
+  env.PLAYWRIGHT_BROWSERS_PATH ||= '0';
+  env.STATION_REQUIRE_CHROMIUM = '1';
+  if (env.GITHUB_ACTIONS === 'true') {
+    const result = await install({ browsers: ['chromium'], env });
+    if (!result.ok) return 2;
+  }
   // #2923: two scan suites also read recorded documentation freshness. The
   // repo-scans job checks out one commit, so it cannot compute the PR's own
   // change scope, and the strict fallback would fail it on staleness other

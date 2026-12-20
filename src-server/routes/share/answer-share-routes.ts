@@ -3,11 +3,16 @@ import {
   type AnswerShareViewResult,
 } from '@kontourai/station-contracts/answer-share';
 import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_MESSAGE,
+} from '@kontourai/station-contracts/automation';
+import {
   isHostedSessionReadAuthority,
   type SessionReadAuthority,
 } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import type { AnswerShareService } from '../../services/share/answer-share-service.js';
 import {
   AnswerShareStoreError,
@@ -55,6 +60,8 @@ export function createAnswerShareRoutes(
   service: AnswerShareService,
   options: {
     readAuthorityForRequest?: (request: Request) => SessionReadAuthority;
+    /** #5869: a chat whose content stays in it is never shared by link. */
+    automationChatHold?: Pick<AutomationChatHoldReader, 'forSession'>;
   } = {},
 ) {
   const app = new Hono();
@@ -106,12 +113,27 @@ export function createAnswerShareRoutes(
           409,
         );
       }
+      // #5869: a held chat is not shared. Asked after the hosted refusal
+      // and once the caller's own read found the answer, so it tells no one
+      // about a chat they could not read.
+      const admit = () =>
+        options.automationChatHold?.forSession(body.sessionId)?.held !== true;
       const result = authority
         ? await service.mint(
             { ...body, ownerUserId: authority.userId },
             authority,
+            admit,
           )
-        : await service.mint(body);
+        : await service.mint(body, undefined, admit);
+      if ('error' in result && result.error === 'not-admitted')
+        return c.json(
+          {
+            success: false,
+            code: AUTOMATION_CHAT_HELD_CODE,
+            error: AUTOMATION_CHAT_HELD_MESSAGE,
+          },
+          403,
+        );
       if ('error' in result) {
         return c.json(
           {

@@ -6,10 +6,13 @@ import {
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
+import { copyToClipboard } from '../../lib/clipboard';
+import { sharedWorkPath } from './account-entry-continuation';
 import type { GuestAgentRead } from './GuestTaskAgent';
 
 export function GuestAnswerDecision({
   apiBase,
+  shareId,
   principalId,
   source,
   review,
@@ -18,6 +21,7 @@ export function GuestAnswerDecision({
   refresh,
 }: {
   apiBase: string;
+  shareId: string;
   principalId: string;
   source: SharedTaskRoomResultSummary;
   review: SharedAnswerDecisions;
@@ -26,6 +30,7 @@ export function GuestAnswerDecision({
   refresh(): Promise<void>;
 }) {
   const [state, setState] = useState<'idle' | 'saving' | 'unknown'>('idle');
+  const [copied, setCopied] = useState<boolean>();
   const { reference, requesterId, agentId, modelId } = source;
   const accepted = review.accepted.find(
     (item) => item.reference.conversationId === reference.conversationId,
@@ -55,10 +60,32 @@ export function GuestAnswerDecision({
     <>
       <div className="guest-agent__row guest-agent__actions">
         {exact ? (
-          <StatusChip role="status">
-            Accepted by{' '}
-            {accepted.approverId === principalId ? 'you' : 'a teammate'}
-          </StatusChip>
+          <>
+            <StatusChip role="status">
+              Accepted by{' '}
+              {accepted.approverId === principalId ? 'you' : 'a teammate'}
+            </StatusChip>
+            <Button
+              variant="ghost"
+              onClick={async () => {
+                const path = sharedWorkPath({
+                  projectId: reference.projectId,
+                  shareId,
+                  accepted: reference.proposalDigest,
+                });
+                setCopied(await copyToClipboard(new URL(path, apiBase).href));
+              }}
+            >
+              Copy decision link
+            </Button>
+            {copied !== undefined && (
+              <p role="status">
+                {copied
+                  ? 'Link copied. Recipients still need access to this answer.'
+                  : 'Could not copy the decision link.'}
+              </p>
+            )}
+          </>
         ) : accepted ? (
           <StatusChip>Another version was accepted</StatusChip>
         ) : !latest ? (

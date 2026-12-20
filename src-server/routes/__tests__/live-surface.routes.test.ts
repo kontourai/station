@@ -202,6 +202,46 @@ describe('live surface routes through runtime authentication', () => {
     },
   );
 
+  test('agent actions follow the Browser experience switch off, on and off again for every viewer that negotiates them', async () => {
+    const experience = { enabled: false };
+    const h = harness({
+      routes: { agentActionsEnabled: () => experience.enabled },
+    });
+    h.registry
+      .get(SURFACE)!
+      .hub.publishAgentActivity({ generation: 0, kind: 'key' });
+    const firstState = async () => {
+      const response = await h.request(
+        `${base}/frames?agentActions=2`,
+        'operator',
+      );
+      expect(response.status).toBe(200);
+      const reader = recordReader(response);
+      try {
+        const record = await reader.next();
+        if (record?.kind !== 'state') throw new Error('Expected a state');
+        return record.state;
+      } finally {
+        await reader.cancel();
+      }
+    };
+    try {
+      const off = await firstState();
+      expect(off).not.toHaveProperty('agentActions');
+      expect(off).not.toHaveProperty('agentActivity');
+      experience.enabled = true;
+      const on = await firstState();
+      expect(on).toHaveProperty('agentActions');
+      expect(on.agentActivity?.events).toMatchObject([{ kind: 'key' }]);
+      experience.enabled = false;
+      const offAgain = await firstState();
+      expect(offAgain).not.toHaveProperty('agentActions');
+      expect(offAgain).not.toHaveProperty('agentActivity');
+    } finally {
+      await h.registry.dispose();
+    }
+  });
+
   test('with no producer registered every route is an inert typed 404', async () => {
     const h = harness({ register: false });
     for (const [path, body] of [

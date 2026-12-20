@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/side-chats/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Headless Chromium captures for #5865 of side chats with the side-chats preview on: the composer menu row, the side chat and its way back, a cold reopen, and how side chats appear in Home, the Open chat picker and History, at 1440 and 390 pixels in both themes. Added on 2026-12-08 by commit 8dc09b5523 (PR #5979).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says every engine was off, turns ran on the scripted model, and native shell rendering is not shown.",
+
+  "sources": [],
+
+  "checks": []
+}

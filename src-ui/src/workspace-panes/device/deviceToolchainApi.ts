@@ -48,6 +48,12 @@ const deviceToolchainStatusKey = (scope: ApiRequestScope) => [
   scope.authorityKey,
 ];
 
+const deviceAccessProposalsKey = (scope: ApiRequestScope) => [
+  'device-access-proposal',
+  scope.apiBase,
+  scope.authorityKey,
+];
+
 /** True while the server is doing something the status will change under. */
 function statusIsMoving(status: DeviceToolchainStatus | undefined): boolean {
   if (!status) return false;
@@ -174,6 +180,11 @@ export function useDeviceToolchainAction(scope: ApiRequestScope) {
       queryClient.setQueryData(deviceToolchainStatusKey(scope), status);
       void queryClient.invalidateQueries({
         queryKey: deviceToolchainStatusKey(scope),
+      });
+      // An approved chat request reports the install live: a retry here
+      // shows on any open card.
+      void queryClient.invalidateQueries({
+        queryKey: deviceAccessProposalsKey(scope),
       });
     },
   });
@@ -306,7 +317,7 @@ export function useRunningAvds(
 
 export function useDeviceAccessProposal(scope: ApiRequestScope, id: string) {
   const client = useQueryClient();
-  const key = ['device-access-proposal', scope.apiBase, scope.authorityKey, id];
+  const key = [...deviceAccessProposalsKey(scope), id];
   const url = `${scope.apiBase}/api/mobile-devices/toolchain/agent-access-proposals/${encodeURIComponent(id)}`;
   const proposal = useQuery<DeviceAccessProposal, DeviceToolchainRequestError>({
     queryKey: key,
@@ -314,8 +325,12 @@ export function useDeviceAccessProposal(scope: ApiRequestScope, id: string) {
       data<DeviceAccessProposal>(
         await getJson(url, { requestScope: scope, signal }),
       ),
+    // Poll while the decision or the install it started is still open.
     refetchInterval: (query) =>
-      query.state.data?.state === 'pending' ? 3000 : false,
+      query.state.data?.state === 'pending' ||
+      query.state.data?.install?.state === 'installing'
+        ? 3000
+        : false,
     retry: false,
   });
   const decision = useMutation({

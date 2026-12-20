@@ -1,6 +1,7 @@
 export { sentTurnKey } from './client/sent-turn-key';
 export {
   fetchTaskWriteBack,
+  reviewTrackerWrite,
   type TaskWriteBackEntry,
   type TaskWriteBackLog,
   useTaskWriteBackQuery,
@@ -197,6 +198,7 @@ export {
   invokeAgent,
   invokeWithRunReceipt,
   NativeInvocationIndeterminateError,
+  StreamMessageError,
   scanKnowledgeDirectory,
   searchKnowledge,
   sendMessage,
@@ -205,7 +207,19 @@ export {
   updateKnowledgeNamespace,
   uploadKnowledge,
 } from './api';
-export type { InvokeRunReceipt } from './api-agent-runtime';
+export type {
+  InvokeRunReceipt,
+  SendMessageOptions,
+  SendMessageResult,
+  StreamMessageOptions,
+  StreamMessageResult,
+} from './api-agent-runtime';
+export type {
+  AudioInputActivity,
+  DeviceAudioActivity,
+  DeviceNotifications,
+  PluginActivationContext,
+} from './audioActivity.js';
 export { hasCapability } from './capability';
 export type {
   ClientRawEgressPolicy,
@@ -234,6 +248,7 @@ export {
 } from './client/http';
 export {
   cancelPeerEnrollment,
+  canReviewPeerEnrollment,
   completePeerEnrollment,
   getPeerEnrollment,
   startPeerEnrollment,
@@ -554,10 +569,12 @@ export {
   type CredentialUsageWindow,
   canMaterializeKitProjectLayout,
   checkACPConnection,
+  checkFleetPlacement,
   cleanupTerminalProcess,
   clearFeedbackAnalysis,
   clearNotificationActivity,
   clearNotifications,
+  completeInboxUpdate,
   confirmLanListenerNetwork,
   connectAndMaterializeACPRegistryEngine,
   createACPConnection,
@@ -1107,6 +1124,7 @@ export {
   useFleetRoutingReceiptsQuery,
   useFleetServeReceiptsQuery,
   useFlowDefinitionsQuery,
+  useFlowFleetAssignments,
   useFlowRunConsoleQuery,
   useFlowRunsQuery,
   useForceRefetchSystemStatus,
@@ -1258,6 +1276,7 @@ export {
   useRejectProposedChangeMutation,
   useReloadPluginsMutation,
   useRemoteSessionsQuery,
+  useRemovePeerCredentialMutation,
   useRemoveSshEnvironmentMutation,
   useRenameCodingFileMutation,
   useRenameConversationMutation,
@@ -1265,6 +1284,7 @@ export {
   useReopenTaskOnOverviewMutation,
   useReorderProjectsMutation,
   useReposQuery,
+  useResetAutomationPollStream,
   useResetUsageStatsMutation,
   useResolveDiffCommentMutation,
   useResolveIndeterminateJobMonitor,
@@ -1281,6 +1301,7 @@ export {
   useRewindSessionToTurnMutation,
   useRunIndependentReviewMutation,
   useRunJob,
+  useRunnerCapacity,
   useRunQuery,
   useRunSkill,
   useRunsQuery,
@@ -1640,6 +1661,7 @@ export {
   fetchTaskReviewItem,
   fetchTaskReviewThread,
   fetchTaskWalkthroughPage,
+  sharedAnswerReviewQueryKey,
   TASK_REVIEW_OPENING_PREVIEW_CHARS,
   type TaskCapture,
   type TaskCaptureBrowserSession,

@@ -1,0 +1,7 @@
+{
+  "revision": "c1959d5f3467010a1be517b69ad1cd132fbb67fd",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Confirmed the existing guidance on distinctive terms against the minimum length used for short notes in rankMatches. Ran the search route with a shorter competing status note, complete temporal queries, price evidence and identifier mismatches. The floor changes the length penalty, preserving existing source and passage constraints.","inputs":["docs/guides/knowledge.md","src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts","src-server/services/knowledge/recall-ranking.ts"]}
+  ]
+}

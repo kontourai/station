@@ -1,0 +1,19 @@
+{
+  "revision": "32581e1c769c4bd93788c4c92f2ee42af375fb90",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the shared start button to VoiceOrb and the existing dictation hook. Delaying the control leaves the composer, provider registry and local transcription owners unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared start bar, Home paint signal, Project entry and dock submit path. Home reserves the mic slot until paint. The same control handles unavailable input and the initiating composer still owns the transcript. The four dated comparisons predate the mic.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Confirmed Home and New Chat share StartComposer, Project picks still use the same controls, and Send and start another stops listening or transcription before dispatch. Only the mic button load time changed.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Inspected the baseline phone Agent list and its caption. This historical New Chat capture predates the microphone, so its illustration is unchanged by deferred loading.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Inspected the redesigned New Chat phone frame and the comparison in the composer guide. Its dated Agent and model controls predate the mic. No recapture.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the dated Project phone frame with the separate Start a chat action. It predates the shared mic control and remains a historical comparison.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the Project start frame and its historical caption. The frame predates the mic. Project starts do not wait for the Home paint signal.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

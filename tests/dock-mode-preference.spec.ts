@@ -15,7 +15,10 @@ import {
   installE2EWorkspacePaneCatalog,
 } from './helpers/current-station-contract';
 import { chooseChatRegionRow, dragDockTo } from './helpers/region-placement';
-import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
+import {
+  enableChatWorkspacePreview,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 const STATUS_READY = JSON.stringify({
   ready: true,
@@ -77,6 +80,7 @@ const CODING_LAYOUT = {
 
 async function seedRoutes(page: import('@playwright/test').Page) {
   await installE2EMockedStationConnection(page);
+  await mockShellRecoveryStatus(page);
   await installE2EWorkspacePaneCatalog(page, {
     projectSlug: 'dev',
     projectId: DEV_CONFIG.id,
@@ -305,49 +309,58 @@ test.describe('Dock Mode Preference', () => {
     );
     expect(openWidth).toBeGreaterThanOrEqual(240);
     expect(openWidth).toBeLessThanOrEqual(360);
-    const collapse = await hide.evaluateHandle(
-      (toggle, width) => ({
-        widths: new Promise<{ first?: number; intermediate?: number }>(
-          (resolve) => {
-            const observer = new MutationObserver(() => {
-              if (toggle.getAttribute('aria-pressed') !== 'false') return;
-              observer.disconnect();
-              const panel = document.querySelector('aside[aria-label="Chats"]');
-              if (!panel) return resolve({});
-              const first = panel.getBoundingClientRect().width;
-              const sample = () => {
-                if (!panel.isConnected) return resolve({ first });
-                const intermediate = panel.getBoundingClientRect().width;
-                if (intermediate > 1 && intermediate < width - 1)
-                  return resolve({ first, intermediate });
-                requestAnimationFrame(sample);
-              };
-              requestAnimationFrame(sample);
+    // Every frame of the exit: the panel's width and opacity, and the
+    // widths of what shares its row.
+    const collapse = await hide.evaluateHandle((toggle) => ({
+      frames: new Promise<
+        Array<{ width: number; opacity: number; row: string }>
+      >((resolve) => {
+        const frames: Array<{ width: number; opacity: number; row: string }> =
+          [];
+        const observer = new MutationObserver(() => {
+          if (toggle.getAttribute('aria-pressed') !== 'false') return;
+          observer.disconnect();
+          const panel = document.querySelector('aside[aria-label="Chats"]');
+          if (!panel?.parentElement) return resolve(frames);
+          const row = panel.parentElement;
+          const sample = () => {
+            if (!panel.isConnected) return resolve(frames);
+            frames.push({
+              width: panel.getBoundingClientRect().width,
+              opacity: Number(getComputedStyle(panel).opacity),
+              row: Array.from(row.children, (child) =>
+                child === panel
+                  ? 'panel'
+                  : Math.round(child.getBoundingClientRect().width),
+              ).join(','),
             });
-            observer.observe(toggle, {
-              attributes: true,
-              attributeFilter: ['aria-pressed'],
-            });
-          },
-        ),
+            requestAnimationFrame(sample);
+          };
+          sample();
+        });
+        observer.observe(toggle, {
+          attributes: true,
+          attributeFilter: ['aria-pressed'],
+        });
       }),
-      openWidth,
-    );
+    }));
     // Exiting makes the landmark inert before the DOM node is detached.
     const panel = page.locator('aside[aria-label="Chats"]');
     await hide.click();
     await expect(show).toHaveAttribute('aria-pressed', 'false');
-    const { first, intermediate } = await collapse.evaluate(
-      ({ widths }) => widths,
-    );
-    expect(first, 'Inbox starts closing from its open width').toBeCloseTo(
-      openWidth,
-      0,
-    );
+    const frames = await collapse.evaluate(({ frames }) => frames);
+    expect(frames.length, 'Inbox stays for its exit').toBeGreaterThan(1);
+    for (const frame of frames)
+      expect(frame.width, 'Inbox keeps its width while it leaves').toBeCloseTo(
+        openWidth,
+        0,
+      );
     expect(
-      intermediate,
-      'Inbox visibly collapses before detaching',
-    ).toBeDefined();
+      Math.min(...frames.map((frame) => frame.opacity)),
+      'Inbox visibly fades before detaching',
+    ).toBeLessThan(1);
+    // The conversation takes the column back once, not a frame at a time.
+    expect(new Set(frames.map((frame) => frame.row)).size).toBe(1);
     await expect(panel).toHaveCount(0);
     const reopen = await show.evaluateHandle((toggle) => ({
       committed: new Promise<boolean>((resolve) => {

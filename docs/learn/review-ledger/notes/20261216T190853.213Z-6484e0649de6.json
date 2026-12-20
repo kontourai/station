@@ -1,0 +1,9 @@
+{
+  "revision": "d006de37aa0c5d9f9feb7c791cee16d3b32435d3",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced typed, scanned and linked offers through Connect's existing exports into the split pairing payload module. Compared the moved codec and validation byte for byte. Canonical fields, expiry, scope, HTTPS and loopback requirements are unchanged. Home still reads pending approval records without downloading the offer parser.","inputs":["packages/connect/src/core/devicePairing.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Traced typed, scanned and linked offers through Connect's existing exports into the split pairing payload module. Compared the moved codec and validation byte for byte. Canonical fields, expiry, scope, HTTPS and loopback requirements are unchanged. Home still reads pending approval records without downloading the offer parser.","inputs":["packages/connect/src/core/devicePairing.ts"]}
+  ]
+}

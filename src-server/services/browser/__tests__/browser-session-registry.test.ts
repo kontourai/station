@@ -122,6 +122,7 @@ function harness(
     stationHome?: string;
     idleShutdownMs?: number;
     holds?: Holds;
+    experience?: { enabled: boolean };
   } = {},
 ) {
   const stationHome =
@@ -131,7 +132,7 @@ function harness(
   let ids = 0;
   const registry = new BrowserSessionRegistry({
     stationHome,
-    experienceEnabled: () => true,
+    experienceEnabled: () => options.experience?.enabled ?? true,
     idleShutdownMs: options.idleShutdownMs ?? 1_000,
     hostResolver: createLocalBrowserHostResolver(() => {
       const host = fakeHost(hosts.length + 1, options.holds);
@@ -196,6 +197,61 @@ describe('BrowserSessionRegistry', () => {
     ).rejects.toMatchObject({ code: 'invalid-zoom' });
     await registry.shutdown();
   });
+  test('turning Browser experience off refuses zoom and appearance, drops zoom on the next viewport change and both on reopen, and turning it on again restores control', async () => {
+    const experience = { enabled: true };
+    const { registry, hosts } = harness({ experience });
+    const session = await registry.createSession({
+      projectId: 'alpha',
+      projectSlug: 'alpha',
+      url: 'https://example.com',
+      actor: OPERATOR,
+    });
+    const id = session.browserSessionId;
+    const control = { actor: OPERATOR, guard: () => {} };
+    await registry.setZoom(id, 1.5, control);
+    await registry.setColorScheme(id, 'dark', control);
+    expect(registry.getSession(id)).toMatchObject({
+      zoomFactor: 1.5,
+      colorScheme: 'dark',
+    });
+
+    experience.enabled = false;
+    await expect(registry.setZoom(id, 1, control)).rejects.toMatchObject({
+      code: 'feature-preview-disabled',
+    });
+    await expect(
+      registry.setColorScheme(id, 'light', control),
+    ).rejects.toMatchObject({ code: 'feature-preview-disabled' });
+    hosts[0]!.sent.length = 0;
+    await registry.setViewport(
+      id,
+      { width: 600, height: 400, deviceScaleFactor: 1 },
+      { actor: OPERATOR, generation: session.generation },
+    );
+    // The nominal size, not 600/1.5 x 400/1.5: the earlier zoom is gone.
+    expect(hosts[0]!.sent).toContainEqual({
+      method: 'Emulation.setDeviceMetricsOverride',
+      params: { width: 600, height: 400, deviceScaleFactor: 1, mobile: false },
+      sessionId: 'H1-S1',
+    });
+    expect(registry.getSession(id)?.zoomFactor).toBeUndefined();
+
+    // Tab recovery while off: the reopened page gets no earlier appearance.
+    hosts[0]!.crash();
+    const reopened = await registry.reopenSession(id, OPERATOR);
+    expect(reopened).toMatchObject({ state: 'live', generation: 2 });
+    expect(reopened.colorScheme).toBeUndefined();
+    expect(reopened.zoomFactor).toBeUndefined();
+    expect(
+      hosts[1]!.sent.filter((m) => m.method === 'Emulation.setEmulatedMedia'),
+    ).toEqual([]);
+
+    experience.enabled = true;
+    const zoomed = await registry.setZoom(id, 0.75, control);
+    expect(zoomed).toMatchObject({ zoomFactor: 0.75, generation: 2 });
+    await registry.shutdown();
+  });
+
   test('a title observed while the first navigation is in flight is kept', async () => {
     const hostsRef: Array<ReturnType<typeof fakeHost>> = [];
     const { registry, hosts } = harness({

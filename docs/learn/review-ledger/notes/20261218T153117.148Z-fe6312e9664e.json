@@ -1,0 +1,7 @@
+{
+  "revision": "7db1e0444290c397534fc3c31cfa00701f7a146f",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Only the unknown-Agent refusal assertion changed, to StationHttpError's message field","inputs":["src-server/routes/chat/__tests__/chat-sdk-turn-key.integration.test.ts"]}
+  ]
+}

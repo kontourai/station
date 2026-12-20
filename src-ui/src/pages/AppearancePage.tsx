@@ -18,7 +18,7 @@ import {
   useDeviceSettingsActions,
 } from '../contexts/DeviceSettingsContext';
 import { useShortcutRegistry } from '../contexts/KeyboardShortcutsContext';
-import { useAppearanceStudioEnabled } from '../hooks/useAppearanceStudioEnabled';
+import { useAppearancePreviews } from '../hooks/useAppearanceStudioEnabled';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useIsMobile } from '../hooks/useIsMobile';
 import {
@@ -215,7 +215,24 @@ const DENSITY_OPTIONS: readonly { value: DensityPreference; label: string }[] =
 const MOTION_OPTIONS: readonly { value: MotionPreference; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'reduce', label: 'Reduced' },
+  { value: 'expressive', label: 'Expressive' },
 ];
+
+const DEVICE_REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
+
+function subscribeDeviceReducedMotion(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => {};
+  const query = window.matchMedia(DEVICE_REDUCED_MOTION);
+  query.addEventListener('change', onChange);
+  return () => query.removeEventListener('change', onChange);
+}
+
+function readDeviceReducedMotion(): boolean {
+  return (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia(DEVICE_REDUCED_MOTION).matches
+  );
+}
 
 const APPLIED_ATTRIBUTES = [
   COLOR_THEME_ATTRIBUTE,
@@ -279,7 +296,8 @@ function appliedKey(resolved: ResolvedColorTheme): string {
 export function AppearancePage() {
   useEffect(() => {
     const section = new URLSearchParams(window.location.search).get('section');
-    if (section !== 'accent' && section !== 'text') return;
+    if (section !== 'accent' && section !== 'text' && section !== 'motion')
+      return;
     const group = document.getElementById(`appearance-${section}`);
     const control =
       group?.querySelector<HTMLElement>(
@@ -293,10 +311,16 @@ export function AppearancePage() {
     reveal();
   }, []);
   const settings = useDeviceSettings();
+  const deviceReducesMotion = useSyncExternalStore(
+    subscribeDeviceReducedMotion,
+    readDeviceReducedMotion,
+    () => false,
+  );
   const { setDeviceSetting, setDeviceSettings } = useDeviceSettingsActions();
   const { locale } = useLocale();
   const appearanceScope = useHostRequestAuthorityScope();
-  const studioEnabled = useAppearanceStudioEnabled(appearanceScope);
+  const { studioEnabled } = useAppearancePreviews(appearanceScope);
+  const motion = resolveMotion(settings.motion);
   // The mode on screen (System resolves against the device) drives the
   // gallery; the preference drives the Mode choice (#4407).
   const mode: ColorThemeMode = useResolvedThemeMode();
@@ -390,74 +414,7 @@ export function AppearancePage() {
           description="System follows this device’s light or dark mode."
           control={<ModeControl preference={preference} onChange={setMode} />}
         />
-        <PageRow
-          title="Density"
-          description="Compact uses smaller text and tighter spacing."
-          control={
-            <SegmentedChoice
-              name="appearance-density"
-              label="Density"
-              options={DENSITY_OPTIONS}
-              value={resolveDensity(settings.density)}
-              onChange={(next) => setDeviceSetting('density', next)}
-            />
-          }
-        />
-        <PageRow
-          title="Motion"
-          description="Reduced limits animation."
-          control={
-            <SegmentedChoice
-              name="appearance-motion"
-              label="Motion"
-              options={MOTION_OPTIONS}
-              value={resolveMotion(settings.motion)}
-              onChange={(next) => setDeviceSetting('motion', next)}
-            />
-          }
-        />
-        <PageRow
-          title="Answer width"
-          description="Applies to replies in chat."
-          control={
-            <SegmentedChoice
-              name="appearance-answer-width"
-              label="Answer width"
-              options={ANSWER_WIDTH_OPTIONS}
-              value={settings.chatAnswerWidth}
-              onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
-            />
-          }
-        />
       </PageSection>
-
-      <PageSection
-        className="appearance__section"
-        title="Text"
-        id="appearance-text"
-        description={formatSettingsMessage('scopeDevice', locale)}
-      >
-        <PageRow
-          title="Text size"
-          description="Scales text across Station."
-          control={<TextSizeControl />}
-        />
-        <FontChoiceRow
-          kind="interface"
-          title="Interface font"
-          description="Buttons, lists and chat."
-          value={settings.interfaceFont}
-          onChange={(next) => setDeviceSetting('interfaceFont', next)}
-        />
-        <FontChoiceRow
-          kind="code"
-          title="Code font"
-          description="Code blocks and paths."
-          value={settings.codeFont}
-          onChange={(next) => setDeviceSetting('codeFont', next)}
-        />
-      </PageSection>
-
       <PageSection
         className="appearance__section"
         title="Theme"
@@ -625,6 +582,83 @@ export function AppearancePage() {
         )}
       </PageSection>
       <CustomAppearanceSection studioEnabled={studioEnabled} />
+      <PageSection
+        className="appearance__section"
+        title="Layout and motion"
+        description={formatSettingsMessage('scopeAccount', locale)}
+      >
+        <PageRow
+          title="Density"
+          description="Compact uses smaller text and tighter spacing."
+          control={
+            <SegmentedChoice
+              name="appearance-density"
+              label="Density"
+              options={DENSITY_OPTIONS}
+              value={resolveDensity(settings.density)}
+              onChange={(next) => setDeviceSetting('density', next)}
+            />
+          }
+        />
+        <PageRow
+          id="appearance-motion"
+          title="Motion"
+          description={
+            deviceReducesMotion
+              ? 'Your device reduces motion, so Expressive adds nothing here.'
+              : 'Expressive adds page and component transitions and celebrates successes. Reduced limits animation.'
+          }
+          control={
+            <SegmentedChoice
+              name="appearance-motion"
+              label="Motion"
+              options={MOTION_OPTIONS}
+              value={motion}
+              onChange={(next) => setDeviceSetting('motion', next)}
+            />
+          }
+        />
+        <PageRow
+          title="Answer width"
+          description="Applies to replies in chat."
+          control={
+            <SegmentedChoice
+              name="appearance-answer-width"
+              label="Answer width"
+              options={ANSWER_WIDTH_OPTIONS}
+              value={settings.chatAnswerWidth}
+              onChange={(width) => setDeviceSetting('chatAnswerWidth', width)}
+            />
+          }
+        />
+      </PageSection>
+
+      <PageSection
+        className="appearance__section"
+        title="Text"
+        id="appearance-text"
+        description={formatSettingsMessage('scopeDevice', locale)}
+      >
+        <PageRow
+          title="Text size"
+          description="Scales text across Station."
+          control={<TextSizeControl />}
+        />
+        <FontChoiceRow
+          kind="interface"
+          title="Interface font"
+          description="Buttons, lists and chat."
+          value={settings.interfaceFont}
+          onChange={(next) => setDeviceSetting('interfaceFont', next)}
+        />
+        <FontChoiceRow
+          kind="code"
+          title="Code font"
+          description="Code blocks and paths."
+          value={settings.codeFont}
+          onChange={(next) => setDeviceSetting('codeFont', next)}
+        />
+      </PageSection>
     </div>
   );
 }

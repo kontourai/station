@@ -1,5 +1,5 @@
 import type { AgentId } from '@kontourai/station-contracts/agent-identity';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useNavigation } from '../hooks';
 import { AuthStatusBadge } from './AuthStatusBadge';
 import './LayoutHeader.css';
@@ -30,7 +30,7 @@ interface LayoutHeaderProps {
    * #5463: the app this header belongs to, shown before its tabs as the app
    * bar's identity. Absent: the header shows only the tabs, as before.
    */
-  identity?: { name: string; icon?: string };
+  identity?: { name: string; icon?: ReactNode };
   tabs?: LayoutTab[];
   activeTabId?: string;
   onTabChange?: (tabId: string) => void;

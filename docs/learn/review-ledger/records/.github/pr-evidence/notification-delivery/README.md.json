@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/notification-delivery/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after Chromium captures for #2759 of the Web Push status in Settings after a controlled 401, at 1440 and 390 pixels in both themes: a generic retry before, a request to sign in to the selected Station after. Added on 2026-11-19 by commit b9cc026a62 (PR #5225, fix(notifications): preserve delivery ownership and wakeups).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says live push delivery, physical devices, native notification display and gateway deployment need separate verification.",
+
+  "sources": [],
+
+  "checks": []
+}

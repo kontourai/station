@@ -1,3 +1,4 @@
+import { SESSION_STATUS_WORDS } from '@kontourai/station-contracts/session-attention';
 import { formatDuration } from '../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
@@ -52,16 +53,29 @@ const RUNG_GLYPHS: Record<
   external: MonitorGlyph,
 };
 
-export function InboxRowStatusGlyph({ rung }: { rung: WorkStatusRung }) {
-  const Glyph = RUNG_GLYPHS[rung];
+export function InboxRowStatusGlyph({
+  status,
+  compact,
+  animate,
+}: {
+  status: Pick<WorkStatus, 'rung' | 'word'>;
+  compact?: boolean;
+  /** Last known rows keep the Working mark and stay still. */
+  animate?: boolean;
+}) {
+  const Glyph =
+    RUNG_GLYPHS[
+      compact && status.rung === 'childWork' ? 'running' : status.rung
+    ];
   if (typeof Glyph !== 'string')
     return <Glyph className="inbox-row__status-glyph" />;
-  const kind = workStatusGlyph(Glyph);
+  const kind =
+    status.word === SESSION_STATUS_WORDS.done ? 'done' : workStatusGlyph(Glyph);
   return (
     kind && (
       <LiveStatusGlyph
         kind={kind}
-        animate={false}
+        animate={animate ?? kind === 'working'}
         className="inbox-row__status-glyph"
       />
     )
@@ -201,7 +215,7 @@ export function InboxRowStatusLine({
       data-testid="inbox-row-status"
       title={status.reason}
     >
-      <InboxRowStatusGlyph rung={status.rung} />
+      <InboxRowStatusGlyph status={status} animate={status.tone === 'active'} />
       <span className="inbox-row__word">{status.word}</span>
       {status.reason && (
         <>

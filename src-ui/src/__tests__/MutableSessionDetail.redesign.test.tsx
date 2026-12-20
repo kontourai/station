@@ -1,3 +1,4 @@
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
 import { ChatHttpError } from '@kontourai/station-sdk/client';
 import { PreviewProvider } from '../contexts/PreviewContext';
 // @vitest-environment jsdom
@@ -5,6 +6,7 @@ import { PreviewProvider } from '../contexts/PreviewContext';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
+  act,
   fireEvent,
   render,
   screen,
@@ -29,11 +31,18 @@ const acknowledge = vi.hoisted(() => vi.fn());
 const attention = vi.hoisted(() => ({ items: [] as unknown[] }));
 const receipts = vi.hoisted(() => ({ data: [] as unknown[] }));
 const runProbes = vi.hoisted(() => ({
+  workflows: vi.fn((_slug?: string) => ({ data: [] })),
   flow: vi.fn((..._args: unknown[]) => ({ data: null })),
   builder: vi.fn((..._args: unknown[]) => ({ data: null })),
 }));
 const agents = vi.hoisted(() => ({
   list: [{ slug: 'reviewer', name: 'Code Reviewer' }] as unknown[],
+}));
+// #5869: what the chat's Station says about its Session, read to withhold a
+// new Task built from a held chat.
+const station = vi.hoisted(() => ({
+  hold: { held: false },
+  reads: [] as string[],
 }));
 
 vi.mock('../contexts/AuthContext', () => ({ useAuth: () => ({ user: null }) }));
@@ -41,6 +50,10 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
   interruptTurn: (apiBase: string, input: { threadId: string }) =>
     interruptOrchestrationTurn({ ...input, apiBase }),
+  readSessionAutomationHold: async (_apiBase: string, threadId: string) => {
+    station.reads.push(threadId);
+    return station.hold;
+  },
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
@@ -51,7 +64,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     error: null,
     refetch: vi.fn(),
   }),
-  useWorkflowTasksQuery: () => ({ data: [] }),
+  useWorkflowTasksQuery: runProbes.workflows,
   useSessionFlowRunQuery: runProbes.flow,
   useSessionBuilderRunQuery: runProbes.builder,
   useOrchestrationCommandReceiptsQuery: () => ({
@@ -143,7 +156,7 @@ import {
   resetSequencedLiveEventsForTests,
 } from '../hooks/orchestration/sequencedLiveEvents';
 
-const THREAD = 'station:thread-redesign';
+const THREAD = 'task-thread-redesign-1';
 
 function baseSession(overrides: Record<string, unknown> = {}) {
   return {
@@ -215,13 +228,52 @@ async function renderDetail(
 beforeEach(() => {
   resetSequencedLiveEventsForTests();
   attention.items = [];
+  runProbes.workflows.mockClear();
   receipts.data = [];
+  station.hold = { held: false };
+  station.reads = [];
   interruptOrchestrationTurn.mockClear();
   acknowledge.mockClear();
 });
 
 afterEach(() => {
   vi.restoreAllMocks();
+});
+
+describe('a Task an automation rule started (#5869)', () => {
+  const moreMenuLabels = () => {
+    const header = screen
+      .getByTestId('session-detail')
+      .querySelector('.sessions-detail__header') as HTMLElement;
+    fireEvent.click(
+      within(header).getByRole('button', { name: 'More session actions' }),
+    );
+    return within(screen.getByRole('menu', { name: 'More session actions' }))
+      .getAllByRole('menuitem')
+      .map((item) => item.textContent);
+  };
+  const openRecord = async () => {
+    await renderDetail(baseSession(), [
+      ev({ method: 'turn.started', turnId: 't1', prompt: 'Review #7' }),
+    ]);
+    await waitFor(() => expect(station.reads).toContain(THREAD));
+    // Let the read's answer reach the menu.
+    await act(async () => {});
+  };
+
+  test('a held chat lists New Task disabled, with the reason', async () => {
+    station.hold = { held: true };
+    await openRecord();
+    expect(moreMenuLabels()).toEqual([
+      `New Task from this${AUTOMATION_CHAT_HELD_REASON}`,
+      'Copy session ID',
+    ]);
+  });
+
+  test('any other chat still offers it', async () => {
+    await openRecord();
+    expect(moreMenuLabels()).toEqual(['New Task from this', 'Copy session ID']);
+  });
 });
 
 describe('composer', () => {
@@ -435,7 +487,7 @@ describe('needs you: one failure card', () => {
         blockedReason: 'The model provider returned an error (HTTP 500).',
       }),
     );
-    expect(screen.getAllByTestId('session-failure')).toHaveLength(1);
+    expect(await screen.findAllByTestId('session-failure')).toHaveLength(1);
     expect(screen.getByTestId('session-failure').textContent).toContain(
       'The model provider returned an error (HTTP 500).',
     );
@@ -566,11 +618,16 @@ describe('fix round', () => {
         hasActiveTurn: false,
         delegation: {
           taskId: 'task:peer-2',
+          projectSlug: 'shared-slug',
           environmentKind: 'peer',
           mode: 'isolated-child',
         },
       }),
     );
+    expect(runProbes.workflows).toHaveBeenCalledWith(undefined);
+    expect(runProbes.workflows).not.toHaveBeenCalledWith('shared-slug');
+    expect(screen.queryByTestId('pr-links-stub')).toBeNull();
+    expect(screen.queryByLabelText('Reading linked pull requests')).toBeNull();
     for (const probe of [runProbes.flow, runProbes.builder]) {
       expect(probe).toHaveBeenCalled();
       expect(
@@ -590,9 +647,15 @@ describe('fix round', () => {
     runProbes.flow.mockClear();
     await renderDetail(
       baseSession({
-        delegation: { taskId: 'task:local-1', mode: 'isolated-child' },
+        delegation: {
+          taskId: 'task:local-1',
+          mode: 'isolated-child',
+          projectSlug: 'shared-slug',
+        },
       }),
     );
+    expect(runProbes.workflows).toHaveBeenCalledWith('shared-slug');
+    expect(await screen.findByTestId('pr-links-stub')).toBeTruthy();
     expect(
       runProbes.flow.mock.calls.some(
         (call) => (call[2] as { enabled?: boolean }).enabled === true,

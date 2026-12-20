@@ -176,8 +176,6 @@
 
     "src-server/routes/system/account-sharing-routes.ts",
 
-    "src-server/routes/consent/consent-native-routes.ts",
-
     "src-ui/src/platform/native/accountSharingConsent.ts",
 
     "src-ui/src/platform/native/__tests__/accountSharingConsent.test.ts",
@@ -224,13 +222,39 @@
 
     "src-server/services/lsp/lsp-pool-service.ts",
 
+    "src-server/routes/environments/peer-enrollment-review.ts",
+
+    "src-server/services/projects/fleet-placement.ts",
+
+    "src-server/services/orchestration/runner-capacity.ts",
+
+    "src-server/services/orchestration/flow-assignment-store.ts",
+
+    "src-server/services/projects/flow-fleet-dispatch.ts",
+
+    "src-server/domain/migrations/033-runner-capacity.ts",
+
+    "src-server/services/orchestration/__tests__/runner-capacity.test.ts",
+
+    "src-server/routes/consent/consent-native-routes.ts",
+
     "src-server/runtime/routes/project-room-setup.ts",
 
     "src-server/runtime/routes/project-room-setup-transport.ts",
 
     "src-server/runtime/routes/project-room-setup-storage.ts",
 
-    "src-server/runtime/routes/__tests__/project-room-setup.test.ts"
+    "src-server/runtime/routes/__tests__/project-room-setup.test.ts",
+
+    "src-server/routes/projects/shared-task-presence.ts",
+
+    "src-server/services/projects/shared-task-presence.ts",
+
+    "src-server/routes/projects/__tests__/shared-task-presence.test.ts",
+
+    "src-ui/src/views/account/GuestTaskPresence.tsx",
+
+    "src-ui/src/views/account/guest-task-presence.ts"
   ],
 
   "checks": [

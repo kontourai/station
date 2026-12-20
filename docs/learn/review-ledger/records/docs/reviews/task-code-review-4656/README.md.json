@@ -1,0 +1,15 @@
+{
+  "path": "docs/reviews/task-code-review-4656/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Delivery receipt for Task code review (issue #4656), added with pull request #4997 on 2026-11-15, with sixteen inspected frames and a manifest. Checked the retention line, every linked image against the manifest, the commands it names, and whether the feature still exists.",
+
+  "limits": "The journeys, regressions and fault injections it reports were not repeated, and their counts and timings are taken as recorded. Two of the three source revisions are not objects in this checkout. No reviewer provider, device, hosted or release behavior is established.",
+
+  "sources": [],
+
+  "checks": []
+}

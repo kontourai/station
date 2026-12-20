@@ -44,6 +44,7 @@ import {
   createOrchestrationRoutes,
   isForegroundIndeterminateShape,
 } from '../../../routes/orchestration/orchestration.js';
+import { createTaskRoutes } from '../../../routes/orchestration/tasks.js';
 import { currentUnattendedPrincipal } from '../../../runtime/agents/unattended-principal-context.js';
 import { createAutomationActionsRuntime } from '../../../runtime/automation-actions-runtime.js';
 import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
@@ -5053,6 +5054,14 @@ test.each(['tick', 'answer'] as const)(
         action: { ...action, budget: { ...action.budget, maxTokens: 15_000 } },
       };
     });
+    const mayAnswer = w.runtime.inboxQuestions({ operator: true });
+    expect(
+      mayAnswer(w.graph.readTaskView(intent.taskId!)!, {
+        runId: intent.intentId,
+        waitId: intent.wait!.id,
+      }),
+    ).toBe(false);
+    expect(w.ledger.readIntent(intent.intentId)).toEqual(intent);
     if (firstCheck === 'tick') {
       await w.runtime.tick();
       expect(w.ledger.readIntent(intent.intentId)?.state).toBe('failed');
@@ -7601,6 +7610,76 @@ test('an amended run keeps its steps: other mandate fields may differ', async ()
 
 const teamWorld = () =>
   steppedWorld({ team: true, projects: [{ id: 'project', slug: 'project' }] });
+
+test('Inbox counts just the actual reviewer’s live wait across redelivery, restart and removal', async () => {
+  const w = await teamWorld();
+  const intent = await waitingAfterStepOne(w);
+  await w.crashAndRestart();
+  expect(w.intake().duplicateLayer).toBe('transport');
+  const { assignment, setOwner } = w.team!;
+  const task = w.graph.readTaskView(intent.taskId!)!;
+  const memory = w.eventStore.taskMemoryStore();
+  const waits = vi.spyOn(w.ledger, 'waitingIntents');
+  let reviewerId: string | undefined;
+  let preview = true;
+  const app = createTaskRoutes(w.graph, {
+    taskDispatcher: w.dispatcher,
+    prepareQuestionInbox: async () =>
+      preview
+        ? w.runtime.inboxQuestions({ operator: true, reviewerId })
+        : undefined,
+    openQuestionCounts: (tasks, filter) =>
+      memory.countOpenQuestions(
+        tasks.map((t) => ({ taskId: t.id, taskCreatedAt: t.createdAt })),
+        filter,
+      ),
+  });
+  const read = async () => {
+    const response = await app.request('/');
+    expect(response.status).toBe(200);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
+    const body = (await response.json()) as {
+      data: {
+        id: string;
+        openQuestionCount?: number;
+        openQuestionCountUnavailable?: true;
+      }[];
+    };
+    expect(body.data).toHaveLength(1);
+    expect(body.data[0]?.id).toBe(task.id);
+    expect(body.data[0]?.openQuestionCountUnavailable).toBeUndefined();
+    return body.data[0]!;
+  };
+  expect((await read()).openQuestionCount).toBeUndefined();
+  reviewerId = assignment.owner.principalId;
+  expect((await read()).openQuestionCount).toBeUndefined();
+  reviewerId = assignment.reviewer.principalId;
+  expect(await read()).toMatchObject({
+    openQuestionCount: 1,
+    openAutomationWaitIds: [intent.wait!.id],
+  });
+  expect(waits).toHaveBeenCalledTimes(3);
+  expect(
+    memory.writeRecord({
+      taskId: task.id,
+      taskCreatedAt: task.createdAt,
+      projectId: task.projectId,
+      author: { kind: 'person', principalId: assignment.owner.principalId },
+      write: { kind: 'question', key: 'other', text: 'What else?' },
+    }).kind,
+  ).toBe('recorded');
+  expect((await read()).openQuestionCount).toBe(2);
+  await setOwner(1, 'revoked');
+  expect(await read()).toMatchObject({
+    openQuestionCount: 1,
+    openAutomationWaitIds: [],
+  });
+  preview = false;
+  expect((await read()).openQuestionCount).toBe(2);
+  expect(waits).toHaveBeenCalledTimes(5);
+  expect(w.ledger.readIntent(intent.intentId)?.wait).toEqual(intent.wait);
+  expect(w.adapter.sends).toHaveLength(0);
+});
 
 test('only the named Project reviewer can continue the single team Task after redelivery and restart', async () => {
   const w = await teamWorld();

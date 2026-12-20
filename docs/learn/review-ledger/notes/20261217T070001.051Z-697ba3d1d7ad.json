@@ -1,0 +1,7 @@
+{
+  "revision": "b7fb26d70ef9d601bde4ef6d453d0fa97d6d9d06",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"ConversationBody's role with the HTTP/SSE tunnel and the dock is unchanged; edits are limited to the reply composer's picker props and handoff entry from +.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

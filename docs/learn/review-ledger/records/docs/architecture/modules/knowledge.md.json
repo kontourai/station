@@ -1,0 +1,115 @@
+{
+  "path": "docs/architecture/modules/knowledge.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The Knowledge subsystem map describes the Knowledge MCP server, the store provider and its registry, the sqlite-vec index provider, shared file transactions, source observation, the learning review projection, and the Walkthrough importer. Each section was checked by source inspection against its primary source, the runtime composition that constructs it, the Knowledge routes, and the named test files.",
+
+  "limits": "This was source inspection only; no test, build, or generator was run. It does not establish live AWS, embedding-provider, Neo4j, model-provider or recognizer behavior, power-loss durability, or a device journey. Several memory, learning-review and document-import behaviors were confirmed to symbol and composition level only and are listed as not verified.",
+
+  "sources": [
+    "src-server/tools/station-knowledge-mcp-server.ts",
+
+    "src-server/tools/station-knowledge-tools.ts",
+
+    "src-server/tools/station-control-mcp-server.ts",
+
+    "src-server/routes/mcp/station-control-mcp-route.ts",
+
+    "src-server/runtime/mcp/station-knowledge-native-tools.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-routes-station-control-read-scope.test.ts",
+
+    "src-server/runtime/routes/runtime-routes.ts",
+
+    "src-server/services/projects/project-s3-sources.ts",
+
+    "src-server/services/projects/project-tools.ts",
+
+    "src-server/services/knowledge/knowledge-document-import-service.ts",
+
+    "src-server/knowledge-store/knowledge-store-provider.ts",
+
+    "src-server/knowledge-store/__tests__/knowledge-store-provider.test.ts",
+
+    "src-server/runtime/bootstrap/runtime-service-bootstrap.ts",
+
+    "src-server/domain/file-storage-adapter.ts",
+
+    "src-server/knowledge-store/adapters/markdown-folder.ts",
+
+    "src-server/services/knowledge/local-recall.ts",
+
+    "src-server/services/knowledge/recall-ranking.ts",
+
+    "src-server/routes/knowledge/knowledge-index-routes.ts",
+
+    "src-server/routes/knowledge/__tests__/knowledge-index.routes.test.ts",
+
+    "src-server/knowledge-store/memory-root.ts",
+
+    "src-server/knowledge-store/chat-memory-capture.ts",
+
+    "src-server/knowledge-store/chat-memory-intent.ts",
+
+    "src-server/knowledge-store/chat-memory-policy.ts",
+
+    "src-server/knowledge-store/memory-brief-provider.ts",
+
+    "src-server/security/memory-reviewer-kind.ts",
+
+    "src-server/services/knowledge/delegated-knowledge.ts",
+
+    "src-server/routes/knowledge/neo4j-graph-routes.ts",
+
+    "src-server/knowledge-index/sqlite-vec-index-provider.ts",
+
+    "src-server/knowledge-index/embedding-identity.ts",
+
+    "src-server/knowledge-index/__tests__/sqlite-vec-index-provider.test.ts",
+
+    "src-server/knowledge-index/__tests__/partition-scoping.test.ts",
+
+    "src-server/knowledge-index/__tests__/lossless-rebuild.test.ts",
+
+    "src-server/knowledge-store/adapters/shared/file-transactions.ts",
+
+    "src-server/knowledge-store/adapters/__tests__/file-transactions.test.ts",
+
+    "packages/shared/src/fs-windows-compat.ts",
+
+    "src-server/knowledge-store/knowledge-source-observation-policy.ts",
+
+    "src-server/routes/knowledge/knowledge-source-routes.ts",
+
+    "src-server/services/ssh/device-pairing-service.ts",
+
+    "src-server/knowledge-store/__tests__/knowledge-record-observation.test.ts",
+
+    "src-server/knowledge-store/__tests__/knowledge-record-observation.process.test.ts",
+
+    "src-server/routes/knowledge/__tests__/knowledge-source.routes.test.ts",
+
+    "tests/learning-source.spec.ts",
+
+    "packages/contracts/src/learning-review.ts",
+
+    "src-server/runtime/learning-review-runtime.ts",
+
+    "src-server/routes/projects/learning-review-routes.ts",
+
+    "src-server/services/walkthroughs/walkthrough-service.ts",
+
+    "src-server/services/walkthroughs/frame-selection.ts",
+
+    "packages/contracts/src/walkthrough.ts",
+
+    "src-server/routes/walkthroughs.ts",
+
+    "src-server/tools/station-control-walkthrough-tools.ts"
+  ],
+
+  "checks": []
+}

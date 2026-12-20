@@ -1,0 +1,7 @@
+{
+  "revision": "1843c432c7eaca4d84b21e8155f900af37cc9a86",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"IsolatedRepairController: a grant is usable only under the preview choice it was given in; each tick revokes unconsumed grants the current choice no longer covers. Checked against repair-controller.ts and repair-controller.test.ts.","inputs":["docs/architecture/modules/background-services.md"]}
+  ]
+}

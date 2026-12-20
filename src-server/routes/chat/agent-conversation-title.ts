@@ -11,6 +11,7 @@ import {
   isPrincipalScopedAgentRequest,
   stationControlRequestAuthority,
 } from '../../security/station-control-request-authority.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import {
   CONVERSATION_TITLE_MAX_CODE_POINTS,
   hasUnsafeTitleCharacters,
@@ -21,6 +22,7 @@ import {
   stationControlScopeRefusal,
 } from '../../tools/station-control-policy.js';
 import type { Logger } from '../../utils/logger.js';
+import { automationChatHeldSendRefusal } from '../automation-chat-held-refusal.js';
 import { errorMessage, getBody, validate } from '../schemas/schemas.js';
 
 /** Refusal codes an agent can act on. The tool relays the body unchanged. */
@@ -90,6 +92,11 @@ export function createAgentConversationTitleRoutes(deps: {
   };
   authorityFor: (request: Request) => SessionReadAuthority;
   scope?: StationControlDispatchScope;
+  /**
+   * #5869: a held chat's Agent writes a title only into its own chat and
+   * its delegates. Absent (a narrow composition), no chat is held.
+   */
+  automationChatHold?: Pick<AutomationChatHoldReader, 'sendsOutside'>;
   logger: Logger;
 }) {
   const app = new Hono();
@@ -184,6 +191,9 @@ export function createAgentConversationTitleRoutes(deps: {
               };
         const refusal = stationControlScopeRefusal(agent.caller, target);
         if (refusal) return c.json(stationControlRefusalBody(refusal), 403);
+        // #5869: decided once the conversation was found and in scope.
+        if (deps.automationChatHold?.sendsOutside(agent.caller, id))
+          return automationChatHeldSendRefusal(c);
 
         // Compare-and-set inside the store's per-conversation write queue: the
         // updater reads the LATEST committed record, so a person's rename that

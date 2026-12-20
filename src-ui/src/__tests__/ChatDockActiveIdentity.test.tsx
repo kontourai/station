@@ -7,6 +7,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ChatDockActiveIdentity } from '../components/chat-dock/ChatDockActiveIdentity';
 import type { AgentData } from '../contexts/AgentsContext';
+import { NavigationProvider } from '../contexts/NavigationContext';
 import type { ChatSession } from '../types';
 import { identiconHue } from '../utils/identicon';
 
@@ -606,5 +607,69 @@ describe('a chat sent from an app (#5463)', () => {
   test('a chat started anywhere else carries no such label', () => {
     render(<ChatDockActiveIdentity session={session} onClose={() => {}} />);
     expect(screen.queryByText(/Sent from/)).toBeNull();
+  });
+});
+
+describe('a chat an automation owns', () => {
+  const session = {
+    id: 'chat-automation',
+    title: 'Stale pull requests',
+    agentSlug: 'station',
+    agentName: 'Station Assistant',
+  } as ChatSession;
+  const automation = {
+    name: 'stale pull/requests',
+    label: 'Stale pull requests',
+  };
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/');
+  });
+
+  test('tags it before the agent, and the tag opens the automation', () => {
+    window.history.replaceState(null, '', '/');
+    render(
+      <NavigationProvider>
+        <ChatDockActiveIdentity
+          session={session}
+          automation={automation}
+          onClose={vi.fn()}
+        />
+      </NavigationProvider>,
+    );
+    const tag = screen.getByRole('button', {
+      name: 'Automation: Stale pull requests',
+    });
+    const context = document.querySelector(
+      '.chat-dock__active-identity-context',
+    )!;
+    expect(context.contains(tag)).toBe(true);
+    const agent = context.querySelector('.chat-dock__active-identity-agent')!;
+    expect(agent.textContent).toBe('Station Assistant');
+    expect(
+      tag.compareDocumentPosition(agent) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+
+    fireEvent.click(tag);
+    expect(window.location.pathname).toBe(
+      '/automations/stale%20pull%2Frequests',
+    );
+  });
+
+  test('outside a navigable shell the tag is plain text', () => {
+    render(
+      <ChatDockActiveIdentity
+        session={session}
+        automation={automation}
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByTestId('automation-owner').tagName).toBe('SPAN');
+    expect(screen.queryByRole('button', { name: /^Automation/ })).toBeNull();
+  });
+
+  test('any other chat has no tag', () => {
+    render(<ChatDockActiveIdentity session={session} onClose={vi.fn()} />);
+    expect(screen.queryByTestId('automation-owner')).toBeNull();
   });
 });

@@ -1,0 +1,29 @@
+{
+  "revision": "93364bfca58085f76d10ddb1113e74eb0917ac67",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the link to PendingPairingCompletion and its exact-claim, abort and recovery rules. Stopping the local approval wait clears its matching pending record while an uncertain exchange remains in the journal.","inputs":["docs/architecture/module-map.md","packages/connect/src/core/devicePairing.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the requester Stop waiting path against operator-side request review and device authority. The action clears the matching local wait and preserves exchange recovery. Operator authorization and decision paths are unaffected.","inputs":["docs/design/operator-device-access.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the documented Stop waiting control in the manager and requester panel. The focused regression clicked it during an in-flight exchange and verified that the approval status clears and the recovery record remains.","inputs":["docs/guides/connections.md","packages/connect/src/__tests__/DevicePairingPanel.test.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked ChatDock shortcut registration after integrating main. The automation changes add header and turn actions without changing command registration, native close visibility checks, focus guards or browser reservations.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the pairing panel approval entry points and operator sign-in flow. Clearing a requester's local wait leaves the operator's approval and passkey requirements intact.","inputs":["docs/guides/operator-passkeys.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the gallery reader against real default, sidebar and rail lazy boundaries, including an ordinary Projects read failure as a control. The injected QuietSidebar failure passed one fresh capture through the existing bounded retry.","inputs":["docs/guides/testing.md","tests/helpers/gallery-app-error-state.ts","tests/helpers/lazy-surface-readiness.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the manager's pairing completion callback and local cancellation path. Clearing a waiting record leaves paired-device subscription admission and browser delivery evidence unchanged.","inputs":["docs/guides/web-push-notifications.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the pairing panel's Recognize this device control and the explicit operator decision path. Stop waiting updates browser persistence without changing the request, exchange or approval HTTP contracts.","inputs":["docs/reference/api.md","packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked pending approval display, the matching pending-record deletion and retained journal recovery. The in-flight cancellation regression confirms the approval disappears while the exchange claim still loads for recovery.","inputs":["docs/reference/connect.md","packages/connect/src/core/devicePairing.ts","packages/connect/src/react/DevicePairingPanel.tsx","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Reviewed the pinned focus audit against the manager diff. The new cancellation write applies only to a pending request and supplies no new evidence for the historical focus observations.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the pinned manager focus observations against the Stop waiting handler. Dialog ownership and trigger restoration still use their existing paths. The original capture scope and source remain historical.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the pairing custody description against approval-slot cancellation. The matching approval record clears on Stop waiting. An exchange that may already have been sent retains its journal claim for recovery.","inputs":["packages/connect/README.md","packages/connect/src/react/ConnectionManagerModalContent.tsx"]}
+  ]
+}

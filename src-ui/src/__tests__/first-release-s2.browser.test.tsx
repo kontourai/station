@@ -376,6 +376,12 @@ test.each([1440, 390])(
           name: 'Reference Library',
         });
         await listing.waitFor();
+        // Even reduced motion can finish the panel's entrance between reads.
+        await addDialog.evaluate(async (panel) => {
+          await Promise.all(
+            panel.getAnimations().map((animation) => animation.finished),
+          );
+        });
         const sourceToolbar = addDialog.locator('.marketplaces__toolbar');
         expect(
           await sourceToolbar.evaluate((el) => getComputedStyle(el).display),

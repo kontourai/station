@@ -141,10 +141,20 @@ describe('plugin commands report a deadline miss as a timeout (#369)', () => {
     expect(printed).not.toContain('not reachable');
   });
 
-  it('plugins registry install: a timed-out install may have been applied', async () => {
+  it('plugins registry install: a timed-out preview is a read, a timed-out install may have been applied', async () => {
     vi.stubGlobal('fetch', stationThatHangs());
+    const previewTimeout = await printedFailure(() =>
+      installRegistryPlugin('demo', parsed, null),
+    );
+    expect(previewTimeout).toContain(READ_TIMEOUT);
+    expect(previewTimeout).not.toContain('not reachable');
+
+    vi.stubGlobal(
+      'fetch',
+      stationThatHangs({ '/api/plugins/preview': PREVIEW }),
+    );
     const printed = await printedFailure(() =>
-      installRegistryPlugin('demo', parsed),
+      installRegistryPlugin('demo', parsed, null),
     );
     expect(printed).toContain(WRITE_TIMEOUT);
     expect(printed).not.toContain('not reachable');
@@ -160,7 +170,7 @@ describe('plugin commands report a deadline miss as a timeout (#369)', () => {
     for (const command of [
       () => list(parsed),
       () => update('demo', parsed),
-      () => installRegistryPlugin('demo', parsed),
+      () => installRegistryPlugin('demo', parsed, null),
     ]) {
       const printed = await printedFailure(command);
       expect(printed).toContain(`Can't reach Station at ${WHERE}`);

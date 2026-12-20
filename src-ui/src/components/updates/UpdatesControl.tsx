@@ -8,7 +8,6 @@ import {
 import { serverIdentityMatchesView } from '../../lib/serverUpdateStatus';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import { Dialog } from '../Dialog';
-import { desktopUpdateControlView } from '../desktop-update/desktopUpdatePresentation';
 import { useDesktopUpdateState } from '../desktop-update/useDesktopUpdateState';
 import { LazyBoundary } from '../LazyBoundary';
 import { ErrorState, SkeletonBlock } from '../state';
@@ -52,31 +51,21 @@ export function UpdatesControl({
       },
     },
   );
-  const { state } = useDesktopUpdateState(profile.isDesktop);
-  const desktop = desktopUpdateControlView(state);
+  const desktopRead = useDesktopUpdateState(profile.isDesktop);
+  const { state, control: desktop } = desktopRead;
   const notices = useUpdateNotices();
   const progress =
-    desktop.kind === 'downloading'
-      ? {
-          percent: desktop.percent,
-          text: desktop.progressText,
-          label: 'Downloading app update',
-        }
-      : notices.find((notice) => notice.progress)?.progress;
+    desktop.progress ?? notices.find((notice) => notice.progress)?.progress;
   const request = useOpenUpdatesRequest();
   const serverKey = `${server.apiBase}:${server.identity?.instanceId ?? ''}`;
   // Resolve both pending versions before mounting either dialog: child effects
   // cannot arbitrate focus/history when app and server upgrades arrive together.
-  const appChangelog = usePostUpdateChangelog(
-    profile.isDevBuild
-      ? null
-      : profile.isDesktop
-        ? (state?.currentVersion ?? null)
-        : readClientReleaseVersion(),
-  );
   const bundleVersion = profile.isDesktop
     ? state?.currentVersion
     : readClientReleaseVersion();
+  const appChangelog = usePostUpdateChangelog(
+    profile.isDevBuild ? null : (bundleVersion ?? null),
+  );
   const duplicateServerNotes =
     !profile.isTauri &&
     (installedServer?.currentVersion === bundleVersion ||
@@ -101,21 +90,13 @@ export function UpdatesControl({
     }
   }, [request.sequence]);
   const status =
-    desktop.kind === 'downloading'
-      ? `App downloading ${desktop.progressText}`
-      : desktop.kind === 'restart'
-        ? 'App ready to restart'
-        : desktop.kind === 'installing'
-          ? 'Installing app update…'
-          : desktop.kind === 'download'
-            ? desktop.failed
-              ? 'App download failed'
-              : 'App update available'
-            : progress
-              ? `Server downloading ${progress.text}`
-              : notices.some((notice) => notice.updateAvailable)
-                ? 'Update available'
-                : null;
+    desktop.status ??
+    (progress
+      ? `Server downloading ${progress.text}`
+      : notices.some((notice) => notice.updateAvailable)
+        ? 'Update available'
+        : null);
+  const label = status ? `Updates: ${status}` : 'Updates';
   const close = () => setOpen(false);
   const loadingDialog = (children: ReactNode) => (
     <Dialog
@@ -133,8 +114,8 @@ export function UpdatesControl({
         ref={triggerRef}
         type="button"
         className={`updates-control${collapsed ? ' updates-control--collapsed' : ''}`}
-        aria-label={status ? `Updates: ${status}` : 'Updates'}
-        title={status ? `Updates: ${status}` : 'Updates'}
+        aria-label={label}
+        title={label}
         aria-haspopup="dialog"
         aria-expanded={open}
         onClick={() => openUpdates()}
@@ -187,6 +168,7 @@ export function UpdatesControl({
               : null
           }
           componentProps={{
+            desktopRead,
             open,
             onClose: close,
             onNavigate: (path: string) => {

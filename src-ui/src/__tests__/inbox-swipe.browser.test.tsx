@@ -989,6 +989,7 @@ const taskFixture = `
   import {MobileInboxPanel} from './src-ui/src/components/chat-dock/MobileInboxPanel';
   import {useInboxNeedsYouCount} from './src-ui/src/components/chat-dock/useInboxGroups';
   import {buildHomeWorkItems} from './src-ui/src/views/home/home-view-model';
+  import {useHomeTaskStatus} from './src-ui/src/views/home/home-task-status-loader';
   import {buildWorkFacts} from './src-ui/src/views/home/work-facts';
   _setApiBase(location.origin);
   const root = createRoot(document.getElementById('root'));
@@ -996,10 +997,12 @@ const taskFixture = `
   const now = Date.now();
   const createdAt = '2026-12-12T00:00:00Z';
   function Inbox({mobile, at, count}) {
-    const task = {id:'triage', projectId:'Station', title:'Review the release plan and choose a runner', status:'in_progress', openQuestionCount:count, createdAt, updatedAt:createdAt};
+    const task = {id:'triage', projectId:'Station', title:'Review the release plan and choose a runner', status:'in_progress', openQuestionCount:count, openQuestionCountUnavailable:count===null, openAutomationWaitIds:['current'], createdAt, updatedAt:createdAt};
     const tasks = [task, {...task,id:'check',title:'Verify the published tag',status:'blocked',openQuestionCount:0,pullRequestWatchHold:{at, pullRequest:'acme/app#7',checks:['Release build']}},
       {...task, id:'review',title:'Inspect the proposed fix',status:'review',openQuestionCount:0}];
-    const items = buildHomeWorkItems({tasks, agents:[],sessions:[],chats:{}});
+    // As the dock does: Tasks show once their wording has loaded.
+    const {status: taskStatus} = useHomeTaskStatus(tasks);
+    const items = buildHomeWorkItems({tasks, taskStatus, agents:[],sessions:[],chats:{}});
     const workFacts = buildWorkFacts({items,tasks});
     const total = useInboxNeedsYouCount(items, now, workFacts);
     const props = { now, workFacts, authority:window.fixtureRequestScope, activeChatSessionId:null, openChatSessionIds:[], onFocusChat:()=>{}, onOpenConversation:()=>{}, onOpenSession:()=>{}, onCloseChat:()=>{} };
@@ -1048,7 +1051,7 @@ test.each([false, true])(
           enabled?: boolean;
           namespace?: string;
           at?: string;
-          count?: number;
+          count?: number | null;
         } = {},
       ) =>
         page.evaluate((options) => Reflect.get(window, 'mountTasks')(options), {
@@ -1115,7 +1118,18 @@ test.each([false, true])(
                   state: 'answered',
                   text: 'Already answered',
                 },
-                { ...record, key: 'scope', text: 'Ship the CLI?' },
+                {
+                  ...record,
+                  key: 'scope',
+                  text: 'Ship the CLI?',
+                  automation: { runId: 'run', waitId: 'current' },
+                },
+                {
+                  ...record,
+                  key: 'unassigned',
+                  text: 'Teammate choice',
+                  automation: { runId: 'run', waitId: 'earlier' },
+                },
                 {
                   ...record,
                   key: 'budget',
@@ -1129,7 +1143,16 @@ test.each([false, true])(
       const button = (name: string) =>
         page.getByRole('button', { name, exact: true });
       const count = page.getByTestId('needs-count');
+      await mountTasks({ count: null });
+      await expectBrowser(
+        page.getByText('Some Task questions may be missing'),
+      ).toHaveCount(1);
+      await expectBrowser(button('Mark reviewed')).toBeVisible();
+      await expectBrowser(count).toHaveText('2');
       await mountTasks({ enabled: false });
+      await expectBrowser(
+        page.getByText('Some Task questions may be missing'),
+      ).toHaveCount(0);
       await expectBrowser(button('2 open questions')).toBeVisible();
       await expectBrowser(button('Mark reviewed')).toHaveCount(0);
       await mountTasks();
@@ -1181,7 +1204,7 @@ test.each([false, true])(
       if (mobile) {
         const cdp = await page.context().newCDPSession(page);
         await swipe(cdp, page, -140, 0, {
-          name: 'Open task Review the release plan and choose a runner',
+          name: /^Open task Review the release plan and choose a runner\b/,
         });
         const tray = page.locator('.inbox-row__swipe-actions');
         await expectBrowser(tray.getByText('Snooze')).toBeVisible();
@@ -1191,6 +1214,8 @@ test.each([false, true])(
       await expectBrowser(button('Try again')).toBeVisible();
       await expectBrowser(count).toHaveText('3');
       await button('Try again').click();
+      await expectBrowser(button('Review choices')).toBeVisible();
+      await expectBrowser(page.getByText('Teammate choice')).toHaveCount(0);
       await expectBrowser(page.getByText('Already answered')).toHaveCount(0);
       const reply = page
         .getByRole('listitem')

@@ -1,0 +1,15 @@
+{
+  "path": "docs/plans/browser-activity-inline.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Implementation plan for inline browser activity (#4660): the turn-level card, shared owners, delivery lanes, preview and authority rules, and acceptance criteria. The issue is closed and the work landed in pull requests #4826 and #5061; the Browser workspace guide owns the supported behaviour.",
+
+  "limits": "The plan is prescriptive and does not mark steps done, so this record does not establish that each acceptance item was met. No test, browser journey or visual inspection at 390 or 1440 pixels was run. The external KiroCrew reference at cfaffc76d3 was not inspected.",
+
+  "sources": [],
+
+  "checks": []
+}

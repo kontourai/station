@@ -15,6 +15,7 @@ import {
   parseHostedTenantRegistry,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
+import type { ToolAccessRequest } from '@kontourai/station-contracts/tool-library';
 import { afterAll, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createLogger } from '../../../utils/logger.js';
@@ -94,6 +95,7 @@ function decorate(unanswerable: string[]) {
 function makeService(opts: {
   snoozing?: ConstructorParameters<typeof AttentionProjectionService>[12];
   notifications?: Notification[];
+  toolLibrary?: ConstructorParameters<typeof AttentionProjectionService>[11];
   sessions?: unknown[];
   flowRuns?: Record<string, unknown>;
   console?: Record<string, { gates: unknown[] }>;
@@ -227,7 +229,7 @@ function makeService(opts: {
         ? gateReviews
         : async () => ({ items: gateReviews, unavailableProjects: [] }),
     pluginProposals,
-    undefined,
+    opts.toolLibrary,
     opts.snoozing,
   );
 }
@@ -375,6 +377,8 @@ describe('AttentionProjectionService', () => {
 
     await expect(projection.list()).resolves.toEqual({
       pendingCount: 2,
+      needsYouCount: 2,
+      needsYouCountByProject: {},
       items: expect.arrayContaining([
         expect.objectContaining({
           kind: 'approval',
@@ -415,6 +419,8 @@ describe('AttentionProjectionService', () => {
 
     await expect(projection.list()).resolves.toEqual({
       pendingCount: 1,
+      needsYouCount: 1,
+      needsYouCountByProject: { 'my project': 1 },
       items: [
         expect.objectContaining({
           kind: 'review_pending',
@@ -495,6 +501,7 @@ describe('AttentionProjectionService', () => {
             status: 'block',
             is_open: true,
             limit_exceeded: true,
+            attempt: 3,
           },
         ],
       },
@@ -527,6 +534,7 @@ describe('AttentionProjectionService', () => {
         }),
         expect.objectContaining({
           kind: 'gate-exception',
+          requestInstanceId: 'gate-exception:run-3:verify-gate:3',
           title: 'Exception pending: verify',
           limitExceeded: true,
           openHref: '/projects/proj-a/flow-console?run=run-3',
@@ -1179,8 +1187,9 @@ describe('AttentionProjectionService', () => {
       // the PR body's example table (title AND full body) — previously
       // only verified by code trace (review finding #5).
       expect(item.title).toBe('Tool call awaiting approval: http_request');
+      // "Allow http_request" only names the tool the title names.
       expect(item.body).toBe(
-        `Allow http_request — {"apiKey":"[REDACTED]","authorization":"Bearer [REDACTED]","body":"${'x'.repeat(92)}…`,
+        `{"apiKey":"[REDACTED]","authorization":"Bearer [REDACTED]","body":"${'x'.repeat(92)}…`,
       );
     });
 
@@ -1231,7 +1240,7 @@ describe('AttentionProjectionService', () => {
             requestOpened({
               threadId: 'thread-bidi',
               requestType: 'approval',
-              title: `Allow ${RLO}Bash${PDF}`,
+              title: `Allow ${RLO}Bash${PDF} to run`,
               payload: {
                 toolName: `Ba${RLO}sh`,
                 toolInput: {
@@ -1246,7 +1255,7 @@ describe('AttentionProjectionService', () => {
       const item = (await projection.list()).items[0];
 
       expect(item.title).toBe('Tool call awaiting approval: Bash');
-      expect(item.body).toBe('Allow Bash \u2014 echo a \u23ce rm -rf /');
+      expect(item.body).toBe('Allow Bash to run \u2014 echo a \u23ce rm -rf /');
     });
 
     test('a secret used as an object key (not just a value) is bounded per-key, never leaked verbatim (review finding #4)', async () => {
@@ -1362,6 +1371,64 @@ describe('AttentionProjectionService', () => {
   // (`{"title":"Allow bash","body":"test wants approval to use bash."}`).
   // This describe proves the two paths now converge (issue archive#1185 Ask #4).
   describe('live approval presentation convergence (station#1185 fix round, Ask #4)', () => {
+    test('an approval and its lifecycle shadow share one event identity across needs-load rewrites and Session revisions', async () => {
+      const threadId = 'same-session';
+      const first = requestOpened({ threadId, eventId: 'first-opening' });
+      const notifications: Notification[] = [];
+      const session = baseSession({
+        threadId,
+        lifecycleState: 'review_pending',
+      });
+      const options = {
+        notifications,
+        sessions: [session],
+        sessionEvents: { [threadId]: [first] },
+      };
+      const projection = makeService(options);
+      expect((await projection.list()).items[0]).toMatchObject({
+        kind: 'review_pending',
+        requestInstanceId: 'event:first-opening',
+      });
+      notifications.push(
+        registryApproval({
+          metadata: {
+            requestKind: 'orchestration',
+            threadId,
+            sessionId: threadId,
+            requestId: 'req-1',
+            requestEventId: 'first-opening',
+          },
+        }),
+      );
+      expect((await projection.list()).items).toMatchObject([
+        { kind: 'approval', requestInstanceId: 'event:first-opening' },
+      ]);
+      notifications[0] = {
+        ...notifications[0],
+        actions: [{ id: 'needs-load', label: 'Open chat' }],
+      };
+      session.updatedAt = '2026-07-23T12:01:00.000Z';
+      expect((await projection.list()).items[0]?.requestInstanceId).toBe(
+        'event:first-opening',
+      );
+
+      notifications[0].status = 'actioned';
+      const reopened = makeService({
+        ...options,
+        sessionEvents: {
+          [threadId]: [
+            first,
+            requestResolved({ threadId }),
+            requestOpened({ threadId, eventId: 'new-opening' }),
+          ],
+        },
+      });
+      expect((await reopened.list()).items[0]).toMatchObject({
+        kind: 'review_pending',
+        requestInstanceId: 'event:new-opening',
+      });
+    });
+
     test('a live orchestration-kind approval notification converges onto the same evidenced presentation as the lifecycle path', async () => {
       // Mirrors exactly what wireApprovalInboxNotifications
       // (approval-inbox.ts) schedules for a live `request.opened`: the
@@ -1423,7 +1490,8 @@ describe('AttentionProjectionService', () => {
       // the one that fails against unconverged `projectApproval` (see the
       // red-output transcript in the PR).
       expect(item?.title).toBe('Tool call awaiting approval: bash');
-      expect(item?.body).toBe('Allow bash — ls -la');
+      // 'Allow bash' only names the tool the title already names.
+      expect(item?.body).toBe('ls -la');
       // Convergence must not regress the existing approval-kind contract:
       // kind, actions, and the approval-notification source shape stay put.
       expect(item?.kind).toBe('approval');
@@ -1447,7 +1515,11 @@ describe('AttentionProjectionService', () => {
       const result = await projection.list();
 
       expect(result.items[0]).toEqual(
-        expect.objectContaining({ kind: 'approval', title: 'Allow tool' }),
+        expect.objectContaining({
+          kind: 'approval',
+          requestInstanceId: 'registry:approval-registry-1',
+          title: 'Allow tool',
+        }),
       );
     });
 
@@ -2867,6 +2939,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
     expect(result.items).toEqual([
       {
         id: 'device-pairing:pair-req-1',
+        requestInstanceId: 'pairing:pair-req-1',
         kind: 'device-pairing',
         title: 'A device is asking to connect',
         body: 'Test Phone is waiting for approval on this Station.',
@@ -2879,7 +2952,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
         viewerCanDecide: true,
         viewerCanApprove: true,
         viewerCanDeny: true,
-        openHref: '/notifications?pairing=pair-req-1',
+        openHref: '/inbox?pairing=pair-req-1',
         source: { requestId: 'pair-req-1' },
       },
     ]);
@@ -2896,6 +2969,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
     expect(result.items).toEqual([
       {
         id: 'device-pairing:pair-req-1',
+        requestInstanceId: 'pairing:pair-req-1',
         kind: 'device-pairing',
         title: 'A device is asking to connect',
         body: 'A device is waiting for approval on this Station.',
@@ -2905,7 +2979,7 @@ describe('device pairing requests need attention (#765 D5)', () => {
         viewerCanDecide: false,
         viewerCanApprove: false,
         viewerCanDeny: false,
-        openHref: '/notifications?pairing=pair-req-1',
+        openHref: '/inbox?pairing=pair-req-1',
         source: { requestId: 'pair-req-1' },
       },
     ]);
@@ -2984,6 +3058,8 @@ describe('device pairing requests need attention (#765 D5)', () => {
     await expect(projection.list()).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 
@@ -2992,6 +3068,8 @@ describe('device pairing requests need attention (#765 D5)', () => {
     await expect(projection.list()).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 
@@ -3052,6 +3130,8 @@ describe('device pairing requests need attention (#765 D5)', () => {
     await expect(projection.list(alpha)).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 
@@ -3073,10 +3153,13 @@ describe('device pairing requests need attention (#765 D5)', () => {
       },
     });
 
+    const before = (await projection.list()).items[0]?.requestInstanceId;
+    expect(before).toBe('pairing:pair-req-1');
     expect(await projection.acknowledge('device-pairing:pair-req-1')).toBe(
       true,
     );
     const result = await projection.list();
+    expect(result.items[0]?.requestInstanceId).toBe(before);
     expect(result.pendingCount).toBe(0);
     expect(result.items).toEqual([
       expect.objectContaining({
@@ -3123,6 +3206,8 @@ describe('Station cannot run its own Agent (#1536 D8)', () => {
     await expect(service.list()).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 
@@ -3132,6 +3217,8 @@ describe('Station cannot run its own Agent (#1536 D8)', () => {
     await expect(service.list()).resolves.toEqual({
       items: [],
       pendingCount: 0,
+      needsYouCount: 0,
+      needsYouCountByProject: {},
     });
   });
 
@@ -3309,6 +3396,32 @@ describe('exact attention request references', () => {
   });
 });
 
+test('tool requests project their instance ID for the operator', async () => {
+  const request: ToolAccessRequest = {
+    id: 'tool-request-1',
+    projectId: 'project',
+    projectSlug: 'project',
+    projectName: 'Fixture project',
+    requesterId: 'member',
+    requesterName: 'Fixture member',
+    sourceId: 'tool',
+    sourceName: 'Fixture tool',
+    sourceKind: 'plugin',
+    status: 'pending',
+    createdAt: now,
+    updatedAt: now,
+  };
+  const projection = makeService({
+    toolLibrary: { requests: () => [request] },
+  });
+  expect(
+    (await projection.list(undefined, { isOperator: true })).items,
+  ).toMatchObject([
+    { kind: 'tool-request', requestInstanceId: 'tool-request:tool-request-1' },
+  ]);
+  expect((await projection.list()).items).toEqual([]);
+});
+
 /**
  * #2064 (D4): the inbox widened to carry every item meaning "a human must
  * decide" — proposed-change decisions and paused gate reviews, which used to
@@ -3356,6 +3469,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
     );
     expect(item).toMatchObject({
       id: 'proposed-change:change-1',
+      requestInstanceId: 'proposed-change:change-1',
       title: 'src/index.ts',
       projectSlug: 'campfit',
       path: 'src/index.ts',
@@ -3383,6 +3497,7 @@ describe('AttentionProjectionService proposed changes and gate reviews', () => {
     );
     expect(item).toMatchObject({
       id: 'gate-review:review-session-1',
+      requestInstanceId: 'gate-review:review-session-1',
       kind: 'gate-review',
       title: 'Survey gate review',
       projectSlug: 'campfit',
@@ -3594,6 +3709,7 @@ describe('#2323 S5 plugin lifecycle proposal attention', () => {
     expect(items).toEqual([
       expect.objectContaining({
         id: `plugin-lifecycle-proposal:${proposal.id}`,
+        requestInstanceId: `plugin-proposal:${proposal.id}`,
         kind: 'plugin-lifecycle-proposal',
         title: 'Install plugin from a local folder',
         rationale: 'Adds the pulse pane.',
@@ -3870,6 +3986,57 @@ describe('versioned attention snooze', () => {
     expect(result.items[0]).not.toHaveProperty('snoozedUntil');
   });
 
+  test('a failure in a successor Session resurfaces through its folded row, which snoozes on its own', async () => {
+    const f = await fixture();
+    const service = makeService(f);
+    await service.snooze(id, until);
+    expect((await service.list()).pendingCount).toBe(0);
+
+    const failSuccessor = (threadId: string) => {
+      for (const session of f.sessions)
+        Object.assign(session, { currentSessionId: threadId });
+      f.sessions.push(
+        baseSession({
+          threadId,
+          currentSessionId: threadId,
+          lifecycleState: 'failed',
+        }),
+      );
+    };
+
+    failSuccessor('snooze:b');
+    const resurfaced = await service.list();
+    expect(resurfaced.pendingCount).toBe(1);
+    expect(resurfaced.items).toHaveLength(1);
+    expect(resurfaced.items[0]).toMatchObject({
+      id: 'session-failed:snooze:b',
+      earlierFailureThreadIds: ['snooze'],
+    });
+    expect(resurfaced.items[0]).not.toHaveProperty('snoozedUntil');
+
+    expect(await service.snooze('session-failed:snooze:b', until)).toBe(until);
+    expect(await service.list()).toMatchObject({
+      pendingCount: 0,
+      items: [
+        {
+          id: 'session-failed:snooze:b',
+          earlierFailureCount: 1,
+          snoozedUntil: until,
+        },
+      ],
+    });
+
+    failSuccessor('snooze:c');
+    const again = await service.list();
+    expect(again.pendingCount).toBe(1);
+    expect(again.items).toHaveLength(1);
+    expect(again.items[0]).toMatchObject({
+      id: 'session-failed:snooze:c',
+      earlierFailureCount: 2,
+    });
+    expect(again.items[0]).not.toHaveProperty('snoozedUntil');
+  });
+
   test('snooze persists across service/store recreation and unsnooze restores pending', async () => {
     const f = await fixture();
     await makeService(f).snooze(id, until);
@@ -3956,6 +4123,9 @@ describe('versioned attention snooze', () => {
     const result = await service.list();
     expect(result.pendingCount).toBe(0);
     expect(result.items).toHaveLength(2);
+    expect(result.items.map((item) => item.requestInstanceId)).toEqual(
+      initial.items.map((item) => item.requestInstanceId),
+    );
     expect(
       result.items.every(
         (item) => item.snoozedUntil === until && !item.acknowledgedAt,

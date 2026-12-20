@@ -11,10 +11,10 @@
  * before that tail assignment ever runs. Every custom agent silently failed to
  * load (soft-swallowed by a per-agent try/catch in `initializeRuntimeAgents`).
  *
- * The VoltAgent mock mirrors the dependency's lifecycle boundary: `ready`
- * resolves independently while provider startup runs fire-and-forget. The
- * retry test delays Hono's internal route construction and pins archive#212's
- * invariant that Station awaits the actual provider startup operation.
+ * The VoltAgent mock resolves `ready` on its own; Station starts its own API
+ * server after it (#6654). The retry test delays the server's route
+ * construction and pins archive#212's invariant that Station awaits the
+ * actual server startup operation.
  *
  * All three network surfaces are mocked or replaced below. This keeps the
  * regression hermetic under Vitest file parallelism; advisory "free port"
@@ -238,14 +238,11 @@ vi.mock('@voltagent/core', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@voltagent/core')>();
   return {
     ...actual,
-    // Invoke the server provider during construction so a route-service
-    // assignment that moves below `new VoltAgent(...)` fails deterministically.
     // Do NOT mock `Agent` — real agent construction inside
     // `framework.createAgent(...)` remains part of the archive#208 proof.
+    // #6654: VoltAgent receives no server; Station starts its own after
+    // `ready`, which the server mock below records.
     VoltAgent: vi.fn().mockImplementation(function MockVoltAgent(options: any) {
-      const server = options.server?.({});
-      const startServer = () => server?.start();
-      void startServer();
       return {
         agents: options.agents,
         ready: Promise.resolve(),
@@ -256,22 +253,14 @@ vi.mock('@voltagent/core', async (importOriginal) => {
   };
 });
 
-vi.mock('../frameworks/voltagent-hono-runtime.js', () => ({
-  stationHonoServer: vi.fn((config: any) => () => {
+vi.mock('../bootstrap/station-http-server.js', () => ({
+  stationHttpServer: vi.fn((config: any) => {
     return {
       start: vi.fn(async () => {
         if (routeMocks.deferServerFactory) {
           await new Promise((resolve) => setTimeout(resolve, 0));
         }
-        const handlers = new Proxy({}, { get: () => vi.fn() }) as Record<
-          string,
-          () => void
-        >;
-        await config.configureFullApp({
-          app: new Hono(),
-          routes: handlers,
-          middlewares: handlers,
-        });
+        await config.configure(new Hono());
         return { port: 0 };
       }),
       stop: vi.fn(async () => {}),
@@ -282,6 +271,7 @@ vi.mock('../frameworks/voltagent-hono-runtime.js', () => ({
 
 vi.mock('../../routes/operations/voice.js', () => ({
   attachVoiceWebSocket: vi.fn(),
+  pinnedVoiceUpgrade: vi.fn(() => () => undefined),
 }));
 
 vi.mock('../../providers/llm/bedrock.js', async (importOriginal) => {
@@ -433,8 +423,8 @@ const { OllamaLLMProvider } = await import(
 const { checkBedrockCredentials } = await import(
   '../../providers/llm/bedrock.js'
 );
-const { stationHonoServer } = await import(
-  '../frameworks/voltagent-hono-runtime.js'
+const { stationHttpServer } = await import(
+  '../bootstrap/station-http-server.js'
 );
 const { attachVoiceWebSocket } = await import(
   '../../routes/operations/voice.js'
@@ -2167,12 +2157,11 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         }
       ).bedrockClient.config.region(),
     ).resolves.toBe('eu-west-1');
-    expect(stationHonoServer).toHaveBeenCalledWith(
+    expect(stationHttpServer).toHaveBeenCalledWith(
       expect.objectContaining({
         hostname: '127.0.0.1',
         port,
-        enableWebSocket: false,
-        configureFullApp: expect.any(Function),
+        configure: expect.any(Function),
       }),
       undefined,
       expect.objectContaining({
@@ -2183,6 +2172,11 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       expect.objectContaining({
         attach: expect.any(Function),
         configure: expect.any(Function),
+      }),
+      // #6019: so does the pinned listener for the Station app and CLI.
+      expect.objectContaining({
+        attach: expect.any(Function),
+        detach: expect.any(Function),
       }),
     );
     expect(attachVoiceWebSocket).toHaveBeenCalledWith(
@@ -3020,8 +3014,27 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       routeMocks.servicePairs[0].notificationService.shutdown,
     ).toHaveBeenCalledTimes(1);
     expect(failedVoltAgent.shutdown).toHaveBeenCalledTimes(1);
+    // #6654: Station, not VoltAgent, owns its API server. A boot that fails
+    // after the server started stops it before stopping the framework.
+    const failedServer = vi.mocked(stationHttpServer).mock.results.at(-1)!
+      .value as {
+      start: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+    };
+    expect(failedServer.start).toHaveBeenCalledTimes(1);
+    expect(failedServer.stop).toHaveBeenCalledTimes(1);
+    expect(failedServer.stop.mock.invocationCallOrder[0]).toBeLessThan(
+      failedVoltAgent.shutdown.mock.invocationCallOrder[0]!,
+    );
 
     await expect(runtime.initialize()).resolves.toBeUndefined();
+    const retriedServer = vi.mocked(stationHttpServer).mock.results.at(-1)!
+      .value as {
+      start: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+    };
+    expect(retriedServer).not.toBe(failedServer);
+    expect(retriedServer.start).toHaveBeenCalledTimes(1);
     expect(policies.read()?.identity.configured).toBe(true);
     expect(attachVoiceWebSocket).toHaveBeenCalledTimes(1);
     expect(attachVoiceWebSocket).toHaveBeenCalledWith(
@@ -3033,6 +3046,10 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         browserOrigins: stationBrowserOriginsFor(port).browserOrigins,
       }),
     );
+    expect(retriedServer.stop).not.toHaveBeenCalled();
+    await runtime.shutdown();
+    runtime = undefined;
+    expect(retriedServer.stop).toHaveBeenCalledTimes(1);
   });
 
   it('failed initialization blocks replacement while search retirement is pending, then a fresh hosted owner really reads', async () => {

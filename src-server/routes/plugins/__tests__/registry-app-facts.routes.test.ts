@@ -86,6 +86,7 @@ describe('GET /plugins carries app facts', () => {
       'matt-pocock-engineering',
       'meeting-notes',
       'product-workshop',
+      'project-board',
     ]);
     for (const item of official) {
       expect(item.showcase?.steps).toHaveLength(3);

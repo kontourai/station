@@ -1,0 +1,7 @@
+{
+  "revision": "692eddd1e1e9a505e71266377c5df3e1b6653a52",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked multilingual direct search and hybrid query parsing against the Knowledge guide. Encoding the fullwidth question mark and Spanish and French price patterns as Unicode escapes preserves all 324 synthetic query plans. Reproduced the failing server build before the edit and verified all 22 generated JavaScript bundles pass the ASCII check afterward. No retrieval, privacy or storage contract changed.","inputs":["docs/guides/knowledge.md","src-server/services/knowledge/recall-ranking.ts"]}
+  ]
+}

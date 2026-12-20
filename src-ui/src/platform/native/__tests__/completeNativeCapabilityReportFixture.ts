@@ -43,6 +43,10 @@ const COMPLETE_NATIVE_CAPABILITY_FIXTURE = {
     state: 'enabled',
     reason: 'fixture',
   },
+  'audio-input-activity': {
+    state: 'unsupported',
+    reason: 'Microphone activity requires a supported desktop host.',
+  },
   'local-browser-preview': {
     state: 'disabled',
     reason: 'fixture',

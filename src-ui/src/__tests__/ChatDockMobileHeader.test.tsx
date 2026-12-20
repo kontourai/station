@@ -15,6 +15,7 @@ import {
   type ChatDockMobileExtentToggle,
   ChatDockMobileHeader,
 } from '../components/chat-dock/ChatDockMobileHeader';
+import { orbitChatCommands } from '../components/chat-dock/chatHeaderActions';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { renderWithIsolatedConnections } from './renderWithIsolatedConnections';
 
@@ -118,12 +119,14 @@ function renderHeader(
     onTurnIntoTask?: () => void;
     onNewChat?: ReturnType<typeof vi.fn<() => void>>;
     onOpenInventory?: (trigger: HTMLElement) => void;
+    sessionInventory?: { sessionId: string; chatStoreId: string };
     onToggleInbox?: ReturnType<typeof vi.fn<() => void>>;
     sessionProjectMismatchLabel?: string | null;
     dockToggle?: ChatDockMobileDockToggle | null;
     projectScope?: { name: string; onClear: () => void } | null;
     agentIdentity?: { name: string; slug: string; icon?: string } | null;
     onOpenProject?: (() => void) | null;
+    openInCoding?: { label: string; onSelect: () => void };
     openProjectName?: string | null;
     showConnection?: boolean;
     regionPanes?: { id: string; title: string; selected: boolean }[];
@@ -137,9 +140,14 @@ function renderHeader(
       onOpen: () => void;
     };
     activeCount?: number;
+    activeChatWorking?: boolean;
     unreadCount?: number;
+    onOpenChatSettings?: ReturnType<typeof vi.fn<() => void>>;
+    identityLine?: string;
     extentToggle?: ChatDockMobileExtentToggle | null;
     hasConversation?: boolean;
+    draftOpen?: boolean;
+    taskStation?: string;
     inboxActive?: boolean;
     childTrail?: string;
     /** The subagent on screen under the trail, as `ChildChatNavigation` sets it. */
@@ -148,6 +156,7 @@ function renderHeader(
     /** Side chats preview: the chat this side chat was asked from. */
     sideChatParent?: { title: string; onOpen: () => void };
     sentFromApp?: string;
+    automationLabel?: string;
   } = {},
 ) {
   const onClear = overrides.onClear ?? vi.fn<() => void>();
@@ -169,9 +178,12 @@ function renderHeader(
       }
     >
       <ChatDockMobileHeader
+        taskStation={overrides.taskStation}
         sentFromApp={overrides.sentFromApp}
+        automationLabel={overrides.automationLabel}
         inboxActive={overrides.inboxActive}
         hasConversation={overrides.hasConversation}
+        draftOpen={overrides.draftOpen}
         extentToggle={overrides.extentToggle}
         showDrawerToggle={false}
         showConnection={overrides.showConnection ?? true}
@@ -198,7 +210,9 @@ function renderHeader(
             : { name: 'Codex', slug: 'codex' }
         }
         activeCount={overrides.activeCount ?? 0}
+        activeChatWorking={overrides.activeChatWorking}
         unreadCount={overrides.unreadCount ?? 0}
+        identityLine={overrides.identityLine}
         inboxTriggerRef={createRef<HTMLButtonElement>()}
         onToggleInbox={overrides.onToggleInbox ?? vi.fn()}
         onToggleSidebar={vi.fn()}
@@ -208,9 +222,11 @@ function renderHeader(
         overflow={{
           onTurnIntoTask: overrides.onTurnIntoTask,
           onOpenInventory: overrides.onOpenInventory,
+          sessionInventory: overrides.sessionInventory,
           onOpenConversation: vi.fn(),
           onOpenInbox: vi.fn(),
-          onOpenChatSettings: vi.fn(),
+          onOpenChatSettings: overrides.onOpenChatSettings ?? vi.fn(),
+          openInCoding: overrides.openInCoding,
           onOpenProject: overrides.onOpenProject ?? null,
           openProjectName: overrides.openProjectName ?? null,
           sideChatParent: overrides.sideChatParent,
@@ -248,6 +264,12 @@ beforeAll(async () => {
   ]);
 });
 
+/** The text an element's `aria-describedby` points at. */
+function describedBy(element: HTMLElement) {
+  const id = element.getAttribute('aria-describedby');
+  return id ? document.getElementById(id)?.textContent : undefined;
+}
+
 async function openActions() {
   fireEvent.click(screen.getByRole('button', { name: 'Chat actions' }));
   await screen.findByRole('menu');
@@ -270,6 +292,17 @@ test.each([
 );
 
 describe('mobile conversation focus', () => {
+  test('the dock phone sheet opens Orbit once and closes the menu', async () => {
+    const putInOrbit = vi.fn();
+    renderHeader({ copyActions: orbitChatCommands(putInOrbit) });
+    const sheet = await openActions();
+    fireEvent.click(
+      within(sheet).getByRole('menuitem', { name: 'Put in Orbit…' }),
+    );
+    expect(putInOrbit).toHaveBeenCalledOnce();
+    expect(screen.queryByRole('menu', { name: 'Chat actions' })).toBeNull();
+  });
+
   test('the preview-off sheet keeps the main ordering and coordinator row', async () => {
     const coordinate = vi.fn();
     renderHeader({
@@ -299,8 +332,8 @@ describe('mobile conversation focus', () => {
     const rows = Array.from(sheet.querySelectorAll('[role^="menuitem"]')).map(
       (item) => item.textContent?.trim(),
     );
+    // New chat is on the bar beside the sheet's trigger, not a row of it.
     expect(rows).toEqual([
-      'New chat',
       'Changed files (2)',
       'Make project coordinator',
       'Copy chat ID',
@@ -321,7 +354,6 @@ describe('mobile conversation focus', () => {
     expect(
       screen.queryByRole('button', { name: /^Switch project/ }),
     ).toBeNull();
-    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
   });
   test.each([
     { hasConversation: false },
@@ -335,7 +367,6 @@ describe('mobile conversation focus', () => {
         name: /Switch project|New chats:|Choose a project/,
       }),
     ).toBeNull();
-    expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
     expect(
       screen.getByText(state.inboxActive ? 'Chats' : 'New chat', {
         selector: '.chat-dock__mobile-title-text',
@@ -377,29 +408,73 @@ describe('mobile conversation focus', () => {
     expect(screen.getByRole('button', { name: 'Chat actions' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Chats' })).toBeTruthy();
   });
-  test('the activity dot on chat actions says what it means', () => {
-    renderHeader({ activeCount: 2, unreadCount: 1 });
-    const trigger = screen.getByRole('button', { name: 'Chat actions' });
-    // Name unchanged; the dot's meaning is the description, for a screen
-    // reader, and the tooltip, for a pointer.
-    const describedBy = trigger.getAttribute('aria-describedby');
-    expect(describedBy).toBeTruthy();
-    expect(document.getElementById(describedBy ?? '')?.textContent).toBe(
-      '2 chats working, 1 unread',
+  test('Back to Chats carries the one mark about the chats behind this one, said in words', () => {
+    renderHeader({ activeCount: 2, unreadCount: 3 });
+    const back = screen.getByRole('button', { name: 'Chats' });
+    // The name is unchanged; what the mark means is the description, for a
+    // screen reader, and the tooltip, for a pointer.
+    expect(describedBy(back)).toBe('2 other chats working, 3 unread');
+    expect(back.getAttribute('title')).toBe(
+      'Back to chats, 2 other chats working, 3 unread',
     );
-    expect(trigger.getAttribute('title')).toBe(
-      'Chat actions — 2 chats working, 1 unread',
-    );
+    // One mark, drawn for the eye only: the working dot, then the count.
+    const marks = back.querySelectorAll('.chats-back__behind');
+    expect(marks).toHaveLength(1);
+    expect(marks[0].getAttribute('aria-hidden')).toBe('true');
     expect(
-      trigger.querySelector('.chat-dock__mobile-activity-dot'),
-    ).not.toBeNull();
+      Array.from(marks[0].children).map((child) => child.className),
+    ).toEqual(['chat-dock__working-glyph', 'count-pill count-pill--attention']);
+    expect(back.querySelector('.count-pill')?.textContent).toBe('3');
+    // Chat actions no longer wears a mark of its own.
+    const actions = screen.getByRole('button', { name: 'Chat actions' });
+    expect(actions.getAttribute('aria-describedby')).toBeNull();
+    expect(actions.getAttribute('title')).toBeNull();
+    expect(actions.textContent).toBe('⋯');
   });
 
-  test('no activity means no dot and no description', () => {
+  test('a chat working behind this one draws the working dot alone', () => {
+    renderHeader({ activeCount: 1 });
+    const back = screen.getByRole('button', { name: 'Chats' });
+    expect(back.querySelector('.chat-dock__working-glyph')).not.toBeNull();
+    expect(back.querySelector('.count-pill')).toBeNull();
+    expect(describedBy(back)).toBe('1 other chat working');
+  });
+
+  test('the chat on screen working is not one of the chats behind it', () => {
+    renderHeader({ activeCount: 1, activeChatWorking: true });
+    const back = screen.getByRole('button', { name: 'Chats' });
+    expect(back.querySelector('.chats-back__behind')).toBeNull();
+    expect(back.getAttribute('aria-describedby')).toBeNull();
+    expect(back.getAttribute('title')).toBe('Back to chats');
+  });
+
+  test('this chat and another both working: the dot speaks for the other', () => {
+    renderHeader({ activeCount: 2, activeChatWorking: true });
+    const back = screen.getByRole('button', { name: 'Chats' });
+    expect(back.querySelector('.chat-dock__working-glyph')).not.toBeNull();
+    expect(describedBy(back)).toBe('1 other chat working');
+  });
+
+  test('a long unread count is capped in the mark and exact in words', () => {
+    renderHeader({ unreadCount: 12 });
+    const back = screen.getByRole('button', { name: 'Chats' });
+    expect(back.querySelector('.count-pill')?.textContent).toBe('9+');
+    expect(describedBy(back)).toBe('12 unread');
+  });
+
+  test('nothing waiting means no mark and no description', () => {
     renderHeader();
-    const trigger = screen.getByRole('button', { name: 'Chat actions' });
-    expect(trigger.getAttribute('aria-describedby')).toBeNull();
-    expect(trigger.querySelector('.chat-dock__mobile-activity-dot')).toBeNull();
+    const back = screen.getByRole('button', { name: 'Chats' });
+    expect(back.getAttribute('aria-describedby')).toBeNull();
+    expect(back.getAttribute('title')).toBe('Back to chats');
+    expect(back.querySelector('.chats-back__behind')).toBeNull();
+  });
+
+  test('the line under the title is the one the open chat shows', () => {
+    renderHeader({ identityLine: 'Codex · GPT 6.3 Astra' });
+    expect(
+      document.querySelector('.chat-dock__mobile-eyebrow')?.textContent,
+    ).toBe('Codex · GPT 6.3 Astra');
   });
 
   test('reports and retries the failure of the actual Chat actions surface', async () => {
@@ -458,18 +533,18 @@ describe('mobile conversation focus', () => {
     expect(onFiles).toHaveBeenCalledWith(opener);
   });
 
-  test('keeps New chat callable from the actions sheet', async () => {
+  test('New chat is one tap on an open chat’s bar, and not also a row of its sheet', async () => {
     const onNewChat = vi.fn();
     renderHeader({ onNewChat });
-    await openActions();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'New chat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New chat' }));
     expect(onNewChat).toHaveBeenCalledOnce();
+    await openActions();
+    expect(screen.queryByRole('menuitem', { name: 'New chat' })).toBeNull();
   });
   test('chat overflow is chats and dock chrome, not Profile or a second conversation list', async () => {
     renderHeader();
     await openActions();
     expect(screen.getByRole('menuitem', { name: 'Chats' })).toBeTruthy();
-    expect(screen.getByRole('menuitem', { name: 'New chat' })).toBeTruthy();
     expect(screen.queryByRole('menuitem', { name: 'Profile' })).toBeNull();
     expect(screen.queryByRole('menuitem', { name: 'Settings' })).toBeNull();
     expect(
@@ -492,12 +567,40 @@ describe('mobile conversation focus', () => {
     expect(onClear).toHaveBeenCalledOnce();
   });
 
-  test('New chat opens from the active chat overflow', async () => {
-    const onNewChat = vi.fn();
-    renderHeader({ onNewChat, showConnection: false });
+  test('Open in Coding is a row of the sheet, since the bar has no button for it', async () => {
+    const onSelect = vi.fn();
+    renderHeader({ openInCoding: { label: 'Open in Coding', onSelect } });
+    // The bar's three trailing slots are the menu, New chat and the size
+    // control: no Coding button beside them.
+    expect(screen.queryByRole('button', { name: 'Open in Coding' })).toBeNull();
     await openActions();
-    fireEvent.click(screen.getByRole('menuitem', { name: 'New chat' }));
-    expect(onNewChat).toHaveBeenCalledOnce();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open in Coding' }));
+    expect(onSelect).toHaveBeenCalledOnce();
+  });
+  test('Browse turns is a row of the sheet like the one under it, not a centred button among them', async () => {
+    renderHeader({
+      sessionInventory: { sessionId: 'session-1', chatStoreId: 'chat-1' },
+      onOpenInventory: vi.fn(),
+    });
+    await openActions();
+    const turns = screen.getByRole('menuitem', { name: 'Browse turns' });
+    const inventory = screen.getByRole('menuitem', { name: 'Chat inventory' });
+    // The sheet's row class alone styles a row: the shared button's own
+    // classes centred this one and gave it the ghost button's muted ink.
+    expect(turns.className).toBe(inventory.className);
+    expect(turns.tagName).toBe('BUTTON');
+    expect(turns.getAttribute('type')).toBe('button');
+    expect(turns.getAttribute('aria-haspopup')).toBe('dialog');
+  });
+  test('the sheet has no Coding row for a chat with no Coding layout to open', async () => {
+    renderHeader({});
+    await openActions();
+    expect(
+      screen.queryByRole('menuitem', { name: 'Open in Coding' }),
+    ).toBeNull();
+  });
+  test('the sheet keeps chat settings without the connection row', async () => {
+    renderHeader({ showConnection: false });
     await openActions();
     expect(screen.queryByTestId('chat-dock-mobile-connection')).toBeNull();
     expect(
@@ -530,6 +633,28 @@ describe('a chat sent from an app (#5463)', () => {
   test('a chat started anywhere else carries no such label', () => {
     renderHeader();
     expect(screen.queryByText(/Sent from/)).toBeNull();
+  });
+});
+
+describe('a chat an Automation owns', () => {
+  test('the phone header names it an Automation chat before the agent', () => {
+    renderHeader({
+      automationLabel: 'Stale pull requests',
+      agentIdentity: { name: 'Station Assistant', slug: 'station-assistant' },
+    });
+    const eyebrow = document.querySelector('.chat-dock__mobile-eyebrow');
+    expect(eyebrow?.textContent).toContain(
+      'Automation: Stale pull requests · Station Assistant',
+    );
+    expect(
+      screen.getByTitle('Automation: Stale pull requests').textContent,
+    ).toContain('Automation');
+  });
+  test('a chat no Automation owns says nothing about one', () => {
+    renderHeader({
+      agentIdentity: { name: 'Station Assistant', slug: 'station-assistant' },
+    });
+    expect(screen.queryByTitle(/^Automation:/)).toBeNull();
   });
 });
 
@@ -780,7 +905,21 @@ test('opens Chat inventory from the actions sheet, not a third bar control', asy
 });
 
 describe('full-screen and peek control (#4391)', () => {
-  test('a collapsed conversation keeps its title and opens before showing Chat actions', async () => {
+  test('a collapsed task names its Station and reopens the reader', () => {
+    const onExpand = vi.fn();
+    renderHeader({
+      taskStation: 'Studio',
+      hasConversation: true,
+      dockToggle: { state: 'collapsed', onExpand, onCollapse: vi.fn() },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: /Open read-only task on Studio/ }),
+    );
+    expect(screen.getByText('Studio')).toBeTruthy();
+    expect(onExpand).toHaveBeenCalledOnce();
+  });
+
+  test('a collapsed conversation keeps its title, which resumes it', () => {
     const onExpand = vi.fn();
     const onToggleInbox = vi.fn();
     renderHeader({
@@ -790,10 +929,9 @@ describe('full-screen and peek control (#4391)', () => {
       dockToggle: { state: 'collapsed', onExpand, onCollapse: vi.fn() },
       extentToggle: { maximized: false, onToggle: vi.fn() },
     });
-    expect(
+    fireEvent.click(
       screen.getByRole('button', { name: 'Open chat: New chat' }),
-    ).toBeTruthy();
-    await openActions();
+    );
     expect(onExpand).toHaveBeenCalledOnce();
     expect(onToggleInbox).not.toHaveBeenCalled();
   });
@@ -845,6 +983,112 @@ describe('full-screen and peek control (#4391)', () => {
     expect(screen.queryByRole('button', { name: 'Full screen chat' })).toBe(
       null,
     );
+  });
+});
+
+// Every state of the rule (`dockChromeActions`), as this bar draws it: the
+// controls beside the title, by name, in the order they stand.
+describe('the bar’s actions in each state of the dock', () => {
+  const collapsed = {
+    state: 'collapsed' as const,
+    onExpand: vi.fn(),
+    onCollapse: vi.fn(),
+  };
+  const half = { maximized: false, onToggle: vi.fn() };
+  const full = { maximized: true, onToggle: vi.fn() };
+  test.each([
+    [
+      'collapsed, nothing selected',
+      { dockToggle: collapsed, extentToggle: half, hasConversation: false },
+      ['New chat', 'Full screen chat'],
+    ],
+    [
+      'collapsed on the inbox',
+      { dockToggle: collapsed, extentToggle: half, inboxActive: true },
+      ['New chat', 'Full screen chat'],
+    ],
+    [
+      'collapsed on a chat',
+      { dockToggle: collapsed, extentToggle: half },
+      ['New chat', 'Full screen chat'],
+    ],
+    [
+      'open at half on a chat',
+      { extentToggle: half },
+      ['Chat actions', 'New chat', 'Full screen chat'],
+    ],
+    [
+      'open at full on a chat',
+      { extentToggle: full },
+      ['Chat actions', 'New chat', 'Restore chat size'],
+    ],
+    [
+      'open on a subagent of a chat',
+      { extentToggle: full, childTrail: 'Parent / Child', childTitle: 'Child' },
+      ['Chat actions', 'New chat', 'Restore chat size'],
+    ],
+    [
+      'open on the inbox list',
+      { extentToggle: full, inboxActive: true },
+      ['Restore chat size'],
+    ],
+    [
+      'open on the start composer',
+      { extentToggle: full, draftOpen: true },
+      ['Chat actions', 'Restore chat size'],
+    ],
+    [
+      'open with no chat',
+      { extentToggle: full, hasConversation: false },
+      ['Chat actions', 'New chat', 'Restore chat size'],
+    ],
+  ])('%s', (_state, overrides, expected) => {
+    renderHeader(overrides);
+    const actions = document.querySelector('.chat-dock__mobile-actions')!;
+    expect(
+      Array.from(actions.querySelectorAll('button')).map((button) =>
+        button.getAttribute('aria-label'),
+      ),
+    ).toEqual(expected);
+    // Open in Coding is a row of the menu, never a fourth control here.
+    expect(screen.queryByRole('button', { name: /^Open in / })).toBeNull();
+  });
+
+  test('the Chats list’s own tools stand before the size control, which keeps the corner', () => {
+    renderHeader({ extentToggle: full, inboxActive: true });
+    const actions = document.querySelector('.chat-dock__mobile-actions')!;
+    expect(
+      Array.from(actions.children).map((child) => child.className),
+    ).toEqual([
+      'chat-dock__mobile-inbox-tools',
+      expect.stringContaining('chat-dock__mobile-extent'),
+    ]);
+  });
+
+  test('from a draft the sheet still reaches Chat settings and the region’s other pane', async () => {
+    const onOpenChatSettings = vi.fn<() => void>();
+    const onSelectRegionPane = vi.fn<(id: string) => void>();
+    const draft = {
+      extentToggle: full,
+      draftOpen: true,
+      onOpenChatSettings,
+      onSelectRegionPane,
+      regionPanes: [
+        { id: 'chat', title: 'Chat', selected: true },
+        { id: 'activity', title: 'Activity', selected: false },
+      ],
+    };
+    renderHeader(draft);
+    await openActions();
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Chat settings' }),
+    );
+    expect(onOpenChatSettings).toHaveBeenCalledOnce();
+    await openActions();
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Switch to Activity' }),
+    );
+    expect(onSelectRegionPane).toHaveBeenCalledWith('activity');
   });
 });
 

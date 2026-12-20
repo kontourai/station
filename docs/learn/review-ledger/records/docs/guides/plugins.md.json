@@ -240,7 +240,25 @@
 
     "src-ui/src/layouts/index.tsx",
 
-    "src-server/routes/plugins/__tests__/plugin-public-routes.test.ts"
+    "src-server/routes/plugins/__tests__/plugin-public-routes.test.ts",
+
+    "examples/registry/kontour.json",
+
+    "examples/registry/optional-packages.json",
+
+    "src-server/providers/registries/__tests__/register-manifest-registry.test.ts",
+
+    "src-server/routes/plugins/__tests__/registry-app-facts.routes.test.ts",
+
+    "src-server/services/plugins/plugin-release-feed.ts",
+
+    "src-server/services/plugins/plugin-rollout.ts",
+
+    "src-server/services/plugins/plugin-rollout-checks.ts",
+
+    "scripts/sign-plugin-release.mjs",
+
+    "src-ui/src/views/plugin-management/PluginUpdates.tsx"
   ],
 
   "checks": [

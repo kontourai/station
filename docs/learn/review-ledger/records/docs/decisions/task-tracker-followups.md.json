@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/task-tracker-followups.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Bounded GitHub observations and lead wake rules for live and recently ended Tasks.",
+
+  "limits": "Fixture results do not establish live GitHub freshness or wall-clock delivery.",
+
+  "sources": [
+    "src-server/services/work-item-providers/task-follow-up-poller.ts",
+
+    "src-server/services/work-item-providers/task-follow-up-wake.ts",
+
+    "src-server/services/work-item-providers/__tests__/task-follow-ups.test.ts",
+
+    "src-server/services/work-item-providers/__tests__/github-work-item-observer.test.ts",
+
+    "src-server/runtime/routes/__tests__/runtime-route-support-task-follow-ups.test.ts"
+  ],
+
+  "checks": []
+}

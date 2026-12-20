@@ -1,0 +1,7 @@
+{
+  "revision": "2d8bbf6ab28588d09f4816afbec5fe631cb90884",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Regenerated with npm run docs:mcp:generate after the #6654 doc edits (API reference endpoint note, CLI proxy mount list, connections link, monitoring row). station-docs.md's claims about how topics are generated and shipped are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

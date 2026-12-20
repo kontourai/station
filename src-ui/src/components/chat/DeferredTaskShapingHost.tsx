@@ -1,5 +1,5 @@
 import {
-  type ComponentType,
+  type ReactElement,
   useEffect,
   useEffectEvent,
   useRef,
@@ -34,10 +34,7 @@ export function TaskShapingHost() {
   const navigation = useNavigationActions();
   const pending = useRef<TaskShapingOperation | null>(null);
   const pendingDraft = useRef<TaskShapingRequest | null>(null);
-  const [operation, setOperation] = useState<TaskShapingOperation | null>(null);
-  const [Controller, setController] = useState<ComponentType<{
-    operation: TaskShapingOperation | null;
-  }> | null>(null);
+  const [controller, setController] = useState<ReactElement | null>(null);
 
   const start = useEffectEvent(async (request: TaskShapingRequest) => {
     if (pending.current) return;
@@ -97,20 +94,18 @@ export function TaskShapingHost() {
         return true;
       },
       finish: () => {
+        unsubscribe();
         lifetime.abort();
         if (pending.current !== current) return;
         pending.current = null;
-        setOperation(null);
+        setController(null);
       },
     };
-    lifetime.signal.addEventListener('abort', unsubscribe, { once: true });
     pending.current = current;
-    setOperation(current);
-    if (Controller) return;
     try {
       const { TaskShapingController } = await import('./TaskShapingComposer');
       if (current.isCurrent()) {
-        setController(() => TaskShapingController);
+        setController(<TaskShapingController operation={current} />);
         return;
       }
     } catch {
@@ -137,5 +132,5 @@ export function TaskShapingHost() {
       pendingDraft.current = null;
     };
   }, []);
-  return Controller ? <Controller operation={operation} /> : null;
+  return controller;
 }

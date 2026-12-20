@@ -421,12 +421,12 @@ describe('invitation entry through real account SDK requests', () => {
       }
       return request(input, init);
     });
-    const navigate = (shareId: string) => {
+    const navigate = (shareId: string, discussion = '') => {
       const oldURL = window.location.href;
       window.history.replaceState(
         null,
         '',
-        `/account#project=project-1&share=${shareId}`,
+        `/account#project=project-1&share=${shareId}${discussion}`,
       );
       fireEvent(
         window,
@@ -446,6 +446,19 @@ describe('invitation entry through real account SDK requests', () => {
     fireEvent.change(composer, { target: { value: 'Keep this draft here' } });
     navigate(shares[0]!.shareId);
     expect(screen.queryByRole('button', { name: 'Discard' })).toBeNull();
+    expect(screen.getByDisplayValue('Keep this draft here')).toBe(composer);
+    navigate(shares[0]!.shareId, `&discussion=${'d'.repeat(64)}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(window.location.hash).toBe(
+      `#project=project-1&share=${shares[0]!.shareId}`,
+    );
+    expect(screen.getByDisplayValue('Keep this draft here')).toBe(composer);
+    // A decision in the same publication changes the destination, too.
+    navigate(shares[0]!.shareId, `&accepted=${'a'.repeat(64)}`);
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(window.location.hash).toBe(
+      `#project=project-1&share=${shares[0]!.shareId}`,
+    );
     expect(screen.getByDisplayValue('Keep this draft here')).toBe(composer);
     navigate(shares[1]!.shareId);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
@@ -506,6 +519,23 @@ describe('invitation entry through real account SDK requests', () => {
     expect(
       screen.queryByRole('button', { name: 'Accept invitation' }),
     ).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Project invitation' }),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expect(sessionStorage.getItem(INVITATION_STATE_KEY)).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Open shared Projects' }),
+    );
+    await screen.findByLabelText('Email address');
+    expect(window.location.pathname).toBe('/account');
+    expect(window.location.hash).toBe('');
+    expect(
+      screen.queryByRole('button', { name: 'Create an account' }),
+    ).toBeNull();
+    expect(
+      calls.filter(({ path }) => path.endsWith('/invitation-preview')),
+    ).toHaveLength(1);
     window.history.replaceState(null, '', '/');
   });
   test('shows the offered Project and role before sign-in and never places invitation proof in a URL', async () => {
@@ -534,7 +564,11 @@ describe('invitation entry through real account SDK requests', () => {
     mount();
     await screen.findByRole('heading', { name: 'Join Example Project' });
     expect(screen.getByText('Project admin')).toBeTruthy();
-    expect(screen.getByText(/Manage members and shared layouts/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Manage members and shared layouts. Only the operator approves browsers.',
+      ),
+    ).toBeTruthy();
     expect(screen.getByText(/separate compute access/)).toBeTruthy();
     expect(
       screen.queryByRole('button', { name: 'Accept invitation' }),
@@ -552,12 +586,13 @@ describe('invitation entry through real account SDK requests', () => {
     ).toBeNull();
   });
   test.each([
-    { signedInAlready: true, approved: true },
-    { signedInAlready: false, approved: true },
-    { signedInAlready: true, approved: false },
+    { signedInAlready: true, approved: true, malformed: false },
+    { signedInAlready: false, approved: true, malformed: false },
+    { signedInAlready: true, approved: false, malformed: false },
+    { signedInAlready: true, approved: true, malformed: true },
   ])(
-    'leaves a refused invitation for the current account (signed in: $signedInAlready, browser approved: $approved)',
-    async ({ signedInAlready, approved }) => {
+    'leaves an unavailable invitation for the current account (signed in: $signedInAlready, browser approved: $approved, malformed: $malformed)',
+    async ({ signedInAlready, approved, malformed }) => {
       const previous = window.location.href;
       signedIn = signedInAlready;
       deviceReady = approved;
@@ -566,13 +601,21 @@ describe('invitation entry through real account SDK requests', () => {
         window.history.replaceState(
           null,
           '',
-          `/account/join#invitation=${invitation}&share=previous-publication`,
+          `/account/join#invitation=${malformed ? 'incomplete' : invitation}&share=previous-publication`,
         );
         mount(readAccountEntryContinuation());
         const open = await screen.findByRole('button', {
           name: 'Open shared Projects',
         });
-        expect(sessionStorage.getItem(INVITATION_STATE_KEY)).not.toBeNull();
+        expect(
+          screen.getByRole('heading', { name: 'Project invitation' }),
+        ).toBeTruthy();
+        expect(sessionStorage.getItem(INVITATION_STATE_KEY) === null).toBe(
+          malformed,
+        );
+        expect(
+          calls.some(({ path }) => path.endsWith('/invitation-preview')),
+        ).toBe(!malformed);
         expect(calls.some(({ path }) => path === '/api/projects')).toBe(false);
         fireEvent.click(open);
         expect(window.location.pathname).toBe('/account');
@@ -684,6 +727,15 @@ describe('invitation entry through real account SDK requests', () => {
     mount();
     await screen.findByLabelText('Email address');
     await enterCredentials();
+    const password = screen.getByLabelText('Password') as HTMLInputElement;
+    expect(password.type).toBe('password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
+    expect(password.type).toBe('text');
+    expect(password.value).toBe('example-test-password');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide password' }));
+    expect(password.type).toBe('password');
+    expect(password.value).toBe('example-test-password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
     const create = screen.getByRole('button', { name: 'Create an account' });
     const existing = screen.getByRole('button', { name: 'Existing account' });
     expect(existing.getAttribute('aria-pressed')).toBe('true');
@@ -692,7 +744,7 @@ describe('invitation entry through real account SDK requests', () => {
     expect(
       (screen.getByLabelText('Email address') as HTMLInputElement).value,
     ).toBe('invitee@example.test');
-    const password = screen.getByLabelText('Password') as HTMLInputElement;
+    expect(password.type).toBe('password');
     expect(password.value).toBe('');
     expect(password.autocomplete).toBe('new-password');
     fireEvent.change(password, { target: { value: 'new-example-password' } });
@@ -972,7 +1024,11 @@ describe('invitation entry through real account SDK requests', () => {
     signInFails = true;
     mount();
     await enterCredentials();
+    fireEvent.click(screen.getByRole('button', { name: 'Show password' }));
     fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
+    expect((screen.getByLabelText('Password') as HTMLInputElement).type).toBe(
+      'password',
+    );
     await screen.findByRole('alert');
     await waitFor(() =>
       expect(

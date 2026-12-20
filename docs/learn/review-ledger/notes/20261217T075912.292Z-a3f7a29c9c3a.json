@@ -1,0 +1,7 @@
+{
+  "revision": "e6ef3e9236013dfff8c2e7ffaa70bb64b5871d7c",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Re-reviewed after #6604 added one sentence to the Linked pull request facts paragraph of modules/work-and-projects.md (UI shared cache: 30s reuse on mount, 60s visible poll, refresh on link/unlink/removal, checked against useConversationPullRequestLinks.ts and its cache test). The module map only links that module's section anchors; no heading, anchor or module boundary changed, so the map's entries stay accurate.","inputs":["docs/architecture/module-map.md","docs/architecture/modules/work-and-projects.md"]}
+  ]
+}

@@ -1122,6 +1122,8 @@ describe('CI verification workflow contracts', () => {
         'desktop-rust.yml type-checks the Android target on pull requests; full APK assembly stays post-merge',
       '.github/workflows/ios-rust-cache-warm.yml':
         'writes the iOS Rust cache from trusted main only; build-ios.yml is the pull-request and merge-queue signal and only restores it',
+      '.github/workflows/room-copy-platforms.yml':
+        'the Windows PR floor covers native setup and transfer. Separate hosts replay the same signed room commands after merge',
       '.github/workflows/seatbelt-kernel.yml':
         'macOS-only Seatbelt kernel legs (#4772), path-filtered to confinement code; the Linux and Windows PR lanes skip them and the workflow gate refuses a new candidate-controlled pull_request trigger, so a regression shows after merge',
     };
@@ -3428,6 +3430,18 @@ describe('CI verification workflow contracts', () => {
     expect(windowsPortable.split(/\s+/)).toContain(
       'packages/cli/src/__tests__/windows-process-identity.process.test.ts',
     );
+    for (const suite of [
+      'src-server/security/__tests__/continuity-storage.test.ts',
+      'src-server/runtime/bootstrap/__tests__/personal-home-authority-database.test.ts',
+      'src-server/runtime/routes/__tests__/project-room-setup-storage.test.ts',
+      'src-server/runtime/routes/__tests__/project-room-setup.test.ts',
+      'src-server/runtime/routes/__tests__/project-room-continuity.test.ts',
+      'src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts',
+      'src-server/services/projects/project-room-replica.test.ts',
+      'src-server/services/projects/__tests__/project-room-copy.test.ts',
+      'scripts/__tests__/room-copy-platforms.test.ts',
+    ])
+      expect(windowsPortable.split(/\s+/)).toContain(suite);
     // The only real-ConPTY run of the terminal session, socket and
     // retention suites (#3994).
     for (const suite of [
@@ -3625,6 +3639,14 @@ describe('every pinned Playwright image matches the lockfile', () => {
       >;
     };
     const job = jobs['ui-journeys'];
+    // The Playwright container needs Python for node-gyp before node-pty builds.
+    const install = job.steps.findIndex(
+      (step) => step.run === 'npm run dependencies:ci',
+    );
+    expect(install).toBeGreaterThan(0);
+    expect(job.steps.slice(0, install)).toContainEqual({
+      run: 'bash scripts/install-ci-ubuntu-packages.sh build-essential python3',
+    });
     expect(job.strategy).toMatchObject({
       'fail-fast': false,
       matrix: { browser: ['chromium', 'webkit'] },

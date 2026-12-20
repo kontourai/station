@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/pull-request-agent-feedback.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Feedback delivery, per-head review and bounded Task participation in watched pull requests.",
+
+  "limits": "No live forge delivery, external reviewer or unattended agent qualification.",
+
+  "sources": [
+    "src-server/services/pull-requests/pull-request-feedback-delivery.ts",
+
+    "src-server/services/pull-requests/pull-request-feedback-task-branches.ts",
+
+    "src-server/services/pull-requests/pull-request-head-review.ts",
+
+    "src-server/services/pull-requests/__tests__/pull-request-feedback.test.ts",
+
+    "src-server/services/pull-requests/__tests__/pull-request-head-review.test.ts"
+  ],
+
+  "checks": []
+}

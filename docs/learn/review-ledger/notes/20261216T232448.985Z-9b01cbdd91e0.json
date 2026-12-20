@@ -1,0 +1,7 @@
+{
+  "revision": "c5d2b0804824139b94f40bbb9c6f3f0c7737cbb1",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Transitive check only: the dependency change is the GitHub status probe wording in api.md/connections.md (--no-refresh on every status read, one retry for gh older than 2.103.0). This document makes no claim about gh auth status, --no-refresh or /api/integrations/status (searched); no prose change needed. Other claims were not re-reviewed.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

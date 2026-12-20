@@ -1,0 +1,13 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"#3467: default skill roots resolve <CODEX_HOME>/skills and <CLAUDE_CONFIG_DIR>/.agents/skills when set, else ~/.codex and ~/.claude, plus the unchanged app-home profile roots. Citing pages name the registry without stating default root paths; no prose change needed.","inputs":["src-server/providers/registries/filesystem-skill-registry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#3467: default skill roots resolve <CODEX_HOME>/skills and <CLAUDE_CONFIG_DIR>/.agents/skills when set, else ~/.codex and ~/.claude, plus the unchanged app-home profile roots. Citing pages name the registry without stating default root paths; no prose change needed.","inputs":["src-server/providers/registries/filesystem-skill-registry.ts"]},
+
+    {"path":"docs/reference/api.md","note":"#3467: default skill roots resolve <CODEX_HOME>/skills and <CLAUDE_CONFIG_DIR>/.agents/skills when set, else ~/.codex and ~/.claude, plus the unchanged app-home profile roots. Citing pages name the registry without stating default root paths; no prose change needed.","inputs":["src-server/providers/registries/filesystem-skill-registry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"#3467: default skill roots resolve <CODEX_HOME>/skills and <CLAUDE_CONFIG_DIR>/.agents/skills when set, else ~/.codex and ~/.claude, plus the unchanged app-home profile roots. Citing pages name the registry without stating default root paths; no prose change needed.","inputs":["src-server/providers/registries/filesystem-skill-registry.ts"]}
+  ]
+}

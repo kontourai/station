@@ -1,0 +1,24 @@
+.detail-panel__body > .app-agent-setup,
+.plugins__launch {
+  font-size: var(--k-text-sm);
+  margin-bottom: var(--k-space-3);
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--k-space-3);
+  padding: var(--k-space-3);
+  background: var(--k-panel);
+  border: 1px solid var(--k-line);
+  border-radius: var(--k-radius-md);
+}
+.detail-panel__body > .app-agent-setup > span,
+.plugins__launch > span {
+  flex: 1 1 8rem;
+  overflow-wrap: anywhere;
+}
+
+.plugins__retention {
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+  margin-block: var(--k-space-4);
+}

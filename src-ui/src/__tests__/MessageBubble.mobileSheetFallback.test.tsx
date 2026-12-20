@@ -35,7 +35,6 @@ describe('phone user-message sheet when its menu cannot load', () => {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         onNewChatFromMessage={() => {}}
       />,

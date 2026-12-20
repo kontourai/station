@@ -1,0 +1,7 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked getting-started's Chats refresh claims: a failed refresh over held rows still says Couldn't refresh your chats with Retry; with the hidden-warnings preview it adds Hide until it changes keyed on the failed reads and held time. The documented header status and offline note are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]}
+  ]
+}

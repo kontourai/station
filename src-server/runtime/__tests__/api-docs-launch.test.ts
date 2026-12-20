@@ -176,42 +176,35 @@ describe('the docs stay credentialed at the runtime seam (#934 acceptance)', () 
       setLevel: vi.fn(),
       getLevel: vi.fn(() => 'info' as const),
     };
-    const { createVoltAgentApp } = await import('@voltagent/server-hono');
-    const { app } = await createVoltAgentApp({ agentRegistry: {} } as never, {
-      configureFullApp: ({ app, routes }) => {
-        configureRuntimeHttp({
-          app: app as never,
-          logger,
-          eventBus: { emit: vi.fn() } as never,
-          security: {
-            verifyCredential: (candidate: string) => candidate === CREDENTIAL,
-            resolveGrantedScope: (candidate: string) =>
-              candidate === CREDENTIAL
-                ? DEFAULT_GRANT_PAIRING_SCOPE
-                : undefined,
-            audit: () => {},
-            allowedOrigins: ['https://station.example.test'],
-          },
-        } as Parameters<typeof configureRuntimeHttp>[0]);
-        app.get('/agents', (c) => c.json({ success: true, data: [] }));
-        app.get('/api/system/identity', (c) => c.json({}));
-        app.get('/api/system/core-update/state', (c) => c.json({}));
-        app.post('/api/system/core-update', (c) => c.json({}));
-        app.get('/api/tasks', (c) => c.json({}));
-        app.post('/api/tasks', (c) => c.json({}));
-        app.get('/api/tasks/internal', (c) => c.json({}));
-        app.post('/api/plugins/command-effects/settlements', (c) => c.json({}));
-        app.get('/api/tasks/:taskId/review', (c) => c.json({}));
-        app.get('/api/orchestration/delegations', (c) => c.json({}));
-        app.get('/api/inference/manifest', (c) => c.json({}));
-        app.get('/api/projects/:slug/room', (c) => c.json({}));
-        app.get('/api/skills/:name', (c) => c.json({}));
-        app.put('/api/skills/:name', (c) => c.json({}));
-        app.use('/api/tasks/*', async (_, next) => next());
-        routes.agents();
-        registerApiDocs(app);
+    const app = new Hono();
+    configureRuntimeHttp({
+      app: app as never,
+      logger,
+      eventBus: { emit: vi.fn() } as never,
+      security: {
+        verifyCredential: (candidate: string) => candidate === CREDENTIAL,
+        resolveGrantedScope: (candidate: string) =>
+          candidate === CREDENTIAL ? DEFAULT_GRANT_PAIRING_SCOPE : undefined,
+        audit: () => {},
+        allowedOrigins: ['https://station.example.test'],
       },
-    });
+    } as Parameters<typeof configureRuntimeHttp>[0]);
+    app.get('/agents', (c) => c.json({ success: true, data: [] }));
+    app.get('/api/system/identity', (c) => c.json({}));
+    app.get('/api/system/core-update/state', (c) => c.json({}));
+    app.post('/api/system/core-update', (c) => c.json({}));
+    app.get('/api/tasks', (c) => c.json({}));
+    app.post('/api/tasks', (c) => c.json({}));
+    app.get('/api/tasks/internal', (c) => c.json({}));
+    app.post('/api/plugins/command-effects/settlements', (c) => c.json({}));
+    app.get('/api/tasks/:taskId/review', (c) => c.json({}));
+    app.get('/api/orchestration/delegations', (c) => c.json({}));
+    app.get('/api/inference/manifest', (c) => c.json({}));
+    app.get('/api/projects/:slug/room', (c) => c.json({}));
+    app.get('/api/skills/:name', (c) => c.json({}));
+    app.put('/api/skills/:name', (c) => c.json({}));
+    app.use('/api/tasks/*', async (_, next) => next());
+    registerApiDocs(app);
     return (path: string, headers: Record<string, string> = {}) =>
       app.request(path, { headers }, {
         incoming: { socket: { remoteAddress: loopback() } },

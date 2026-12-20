@@ -1,22 +1,20 @@
 # Desktop tray
 
-The [client-only preview](desktop-build.md#client-only-build-preview)
-shows **Remote Station client** and omits local service controls. The
-server actions below apply to the standard desktop build.
+The first line shows which local server the tray controls and whether it’s
+running. **Start**, **Stop** or **Restart** appears only when available.
 
-In the [app-only preview](desktop-build.md#app-only-host-download-preview),
-choose **Set up on this computer…** to reopen setup after skipping it.
-The menu opens the same choices as Settings. Downloading requires
-confirmation. After installation, restart the app to start the local host.
-Use **Quit Station** to stop it. Closing just the window keeps the tray open.
-
-The menu bar or system tray controls the **local Station server** for this
-desktop app. Check the server state and owner at the top of the menu. Choose
-**Refresh server status** to check again without waiting for the next poll.
+| I want to… | Choose |
+| --- | --- |
+| Return to Station | **Open Station** or **Open in browser** |
+| Pair a phone or computer | **Manage local Station…** or **Manage selected Station…** → **Connect a device** |
+| Review a new connection | **Review access request…** appears while a request is waiting |
+| Update Station | **Updates** → choose the server or desktop app |
+| Check connected devices | **More** → **Devices with access** |
+| Check again now | **More** → **Refresh server status** |
 
 - **Built-in server** runs with Desktop. Choose **Restart built-in server…**
   while it is running or after it exhausts automatic retries. The action is
-  disabled during startup, shutdown and retry, and for failures that require
+  hidden during startup, shutdown and retry, and for failures that require
   fixing the home or managed policy. Quitting Desktop stops this server.
 - **Installed service** can keep running after Desktop quits. Choose **Start
   installed service** or **Stop installed service…** when offered. See
@@ -25,6 +23,15 @@ desktop app. Check the server state and owner at the top of the menu. Choose
 Stop and Restart ask for confirmation because they can interrupt work on
 other devices. Desktop checks the local target again before acting. If it
 changed, check the new status and choose the action again.
+
+The [client-only preview](desktop-build.md#client-only-build-preview)
+shows **Remote Station client**, **Open Station**, **Desktop app updates…**
+and **Quit Station**. The [app-only preview](desktop-build.md#app-only-host-download-preview)
+also offers **Set up on this computer…** after you skip setup. Confirm the
+download, then restart the app to start the local host. Closing the window
+keeps the tray open.
+
+## How the tray selects a server
 
 Desktop reads shared, secret-free saved-Station metadata from
 `$STATION_ROOT/config/profiles.json`, selects the unique local entry whose
@@ -122,10 +129,10 @@ tray tells you it expired or was already handled.
 | --- | --- |
 | Manage local Station… | The installed service's Station overview in your browser. Choose **Connect a device** to invite a phone or computer. |
 | Manage selected Station… | With the built-in server, Desktop opens the overview for the selected connection. Check the Station name before pairing. |
-| Devices with access | The device list. The menu count shows currently connected devices and clients when available. |
-| Installed service updates… | The service's own update settings in your browser, even when Desktop has a different connection selected. |
-| Desktop app updates… | The Desktop updater, which also updates the built-in server. |
-| Connected server updates… | With a built-in backend, the update settings for the selected connection. |
+| More → Devices with access | The device list. The menu count shows currently connected devices and clients when available. |
+| Updates → Installed service updates… | The service's own update settings in your browser, even when Desktop has a different connection selected. |
+| Updates → Desktop app updates… | The Desktop updater, which also updates the built-in server. |
+| Updates → Connected server updates… | With a built-in backend, the update settings for the selected connection. |
 | More → Open API docs | A single-use sign-in to the local [Swagger UI](../reference/endpoints.md) or the production OpenAPI JSON. |
 | More → Refresh server status | Recheck local ownership and health. |
 
@@ -134,9 +141,9 @@ in your browser. If it has another Station selected, check the address and
 choose **Switch to local Station**. This also switches other tabs for the
 same site. To keep the current selection, close the tab without switching.
 
-**Open Station UI (port N)** opens the attached service's validated UI
-listener. If the browser needs a fresh sign-in, run `station open --manage`
-on that host. A built-in server uses the desktop window.
+**Open in browser** opens the attached service’s validated UI listener.
+**More** shows the service name and UI port, app version and build. If the browser needs a fresh sign-in, run `station open --manage`
+on that host. With a built-in server, **Open Station** shows the desktop window.
 
 ### Without Desktop
 
@@ -169,14 +176,14 @@ desktop app's own window remains available while the built-in backend is
 starting or restarting; browser destinations remain health-gated.
 
 On macOS, if another Tauri window keeps the process alive after the main window
-closes, **Show Station UI** recreates the main window from the checked-in Tauri
+closes, **Open Station** recreates the main window from the checked-in Tauri
 configuration and requires a fresh identity and renderer-mount proof before
 revealing its contents. Windows and Linux disable that item when the main window
 is absent because their native reconstruction path is not implemented.
 
 ## Service actions and CLI parity
 
-Open Station UI uses the owned runtime manifest's UI port. Start and Stop run the
+**Open in browser** uses the owned runtime manifest's UI port. Start and Stop run the
 installed checkout's absolute Node, `tsx`, and `scripts/station-cli.ts` paths
 with an explicit PATH; the desktop process never trusts a GUI-launcher PATH.
 The tray resolves only those source-checkout paths. A service installed from a
@@ -215,9 +222,9 @@ Run this on a release build from an installed checkout; do not use the bundled
 desktop server as the target.
 
 1. In an authorized disposable setup, install a user service and launch the desktop shell. Record time to Running; ten seconds is the poll interval, not a bound on startup plus identity probes.
-2. Choose Open Station UI and confirm the browser opens the owned runtime manifest's displayed UI port, not another channel's UI port.
+2. Choose Open in browser and confirm the port matches the service shown under More. Verify that a pending access request adds a review action and clearing it removes that action.
 3. Choose More → Open API docs and confirm the displayed API port serves Swagger UI at `/ui` or, in production mode, the JSON document at `/doc`.
-   Open Manage local Station and confirm pairing and update controls are visible. Select a different connection in Desktop and verify Installed service updates still opens the original service's settings.
+   Open Manage local Station and confirm pairing and update controls are visible. Select a different connection in Desktop and verify Updates → Installed service updates still opens the original service's settings.
 4. From the desktop app's More actions menu, choose Open desktop tray. On macOS or Windows, confirm the native menu appears; on Linux, record the explicit unsupported notice and confirm the normal indicator still opens.
 5. Choose Stop and cancel. Confirm the server stays running. Choose Stop again and confirm the action. Confirm the tray moves through Stopped, `station service status --json` reports the unit inactive, and a macOS service does not relaunch through KeepAlive.
 6. Choose Start. Confirm the service becomes Running, UI opens successfully, and `station service status --json` is healthy.

@@ -8,6 +8,7 @@ import {
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { createStationControlCallerRecordResolver } from '../../../runtime/mcp/station-control-caller.js';
 import { createStationControlDispatchScope } from '../../../runtime/mcp/station-control-dispatch-scope.js';
+import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
@@ -154,6 +155,12 @@ test('outside transcript search admits the granted Project before native ranking
         eventStore,
         orchestrationService,
         dispatchScope,
+        // No rule started any of these chats.
+        automationChatHold: createAutomationChatHold({
+          conversationForSession: (id) => eventStore.conversationForSession(id),
+          conversationSessions: (id) => eventStore.conversationSessions(id),
+          ruleStartFor: (id) => eventStore.readAutomationRuleSessionStart(id),
+        }),
         transcripts,
       };
     },

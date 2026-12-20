@@ -1,0 +1,13 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/adr/0016-merge-playbooks-into-skills-behind-a-boot-flag.md","note":"Checked after the automation help gained the stream-reset action and its one paragraph. No other command's help changed.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/guides/authoring-skill-experiences.md","note":"Checked after the automation help gained the stream-reset action and its one paragraph. No other command's help changed.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked after the automation help gained the stream-reset action and its one paragraph. No other command's help changed.","inputs":["packages/cli/src/help.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked after the automation help gained the stream-reset action and its one paragraph. No other command's help changed.","inputs":["packages/cli/src/help.ts"]}
+  ]
+}

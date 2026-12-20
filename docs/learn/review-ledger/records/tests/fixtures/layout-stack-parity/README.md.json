@@ -1,0 +1,27 @@
+{
+  "path": "tests/fixtures/layout-stack-parity/README.md",
+
+  "kind": "fixture",
+
+  "state": "source-reviewed",
+
+  "summary": "Describes a test-only plugin whose layout declares a primary chat, a stack presentation and two drill-ins, used by an end-to-end spec to compare a plugin layout with built-in Coding. The plugin name, layout fields, permission, install path and the legacy bookmark journey were checked against the fixture's manifest and layout files, the spec and its install helper.",
+
+  "limits": "The end-to-end spec was not run, so the behavior it asserts (drill-ins, bounded occurrence ids, the legacy bookmark) is established from the test's source only. The server code that issues occurrence ids and accepts the legacy bookmark was not traced.",
+
+  "sources": [
+    "tests/layout-stack-parity.spec.ts",
+
+    "tests/helpers/install-plugin.ts",
+
+    "tests/fixtures/layout-stack-parity/plugin.json",
+
+    "tests/fixtures/layout-stack-parity/layout.json",
+
+    "tests/fixtures/layout-stack-parity/src/index.tsx",
+
+    "tests/e2e-manifest.mjs"
+  ],
+
+  "checks": []
+}

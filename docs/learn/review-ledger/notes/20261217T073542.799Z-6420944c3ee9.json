@@ -1,0 +1,7 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/guides/discord-gateway.md","note":"#3908: fatal close codes 4004/4010-4014 stop reconnecting with a failed status naming the code, a warn log and fatal_close metric; retryable closes use capped exponential backoff with equal jitter reset by READY/RESUMED. discord-gateway.md updated accordingly.","inputs":["src-server/services/discord/discord-gateway-service.ts"]}
+  ]
+}

@@ -88,6 +88,7 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
 import { BrowserActivityContext } from '../components/chat/BrowserActivityContext';
 import { ChatMessageList } from '../components/chat/ChatMessageList';
 import { CHAT_READER_RESTORE_EVENT } from '../components/chat/chatScrollAnchor';
+import { conversationConnection } from '../components/conversation/__tests__/fixtures';
 import { ConversationConnectionProvider } from '../components/conversation/ConversationConnectionContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -173,7 +174,6 @@ test('keeps one live browser activity through persisted rows and settlement', as
           }}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           suppressStreamingRow={suppress}
         />
       </BrowserActivityContext.Provider>
@@ -240,7 +240,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
       />,
     );
     expect(screen.getByText('Current Station result')).toBeTruthy();
@@ -301,7 +300,6 @@ describe('ChatMessageList', () => {
         activeSession={resizeSession()}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
       />,
     );
     const log = screen.getByRole('log');
@@ -337,7 +335,6 @@ describe('ChatMessageList', () => {
         activeSession={resizeSession()}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={loadOlder}
       />,
@@ -380,7 +377,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={options.onLoadOlder}
       />,
@@ -510,7 +506,6 @@ describe('ChatMessageList', () => {
         activeSession={{ ...resizeSession(), id: 'other-session' }}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={loadOlder}
       />,
@@ -587,7 +582,6 @@ describe('ChatMessageList', () => {
         activeSession={{ ...resizeSession(), id: 'other-session' }}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={loadOlder}
       />,
@@ -610,7 +604,6 @@ describe('ChatMessageList', () => {
         activeSession={resizeSession()}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         hasOlderMessages
         onLoadOlder={loadOlder}
       />,
@@ -632,7 +625,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={400}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -650,7 +642,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={300}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -666,7 +657,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={250}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -681,7 +671,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={400}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -720,7 +709,6 @@ describe('ChatMessageList', () => {
         fontSize={14}
         layoutHeight={350}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -750,7 +738,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -802,7 +789,6 @@ describe('ChatMessageList', () => {
           }}
           fontSize={14}
           showReasoning
-          showToolDetails
           renderOverride={(message) => <>{message.content}</>}
         />,
       );
@@ -842,7 +828,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -865,7 +850,6 @@ describe('ChatMessageList', () => {
         activeSession={{ ...resizeSession(), id: 'short-session', messages }}
         fontSize={14}
         showReasoning
-        showToolDetails
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -917,7 +901,6 @@ describe('ChatMessageList', () => {
           activeSession={{ ...resizeSession(), messages }}
           fontSize={14}
           showReasoning
-          showToolDetails
         />
       </QueryClientProvider>,
     );
@@ -964,7 +947,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
 
@@ -996,7 +978,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
 
@@ -1028,12 +1009,7 @@ describe('ChatMessageList', () => {
       messages: [message],
     };
     const { container, rerender } = render(
-      <ChatMessageList
-        activeSession={session}
-        fontSize={14}
-        showReasoning
-        showToolDetails
-      />,
+      <ChatMessageList activeSession={session} fontSize={14} showReasoning />,
     );
     const before = container.querySelector('.message-row');
 
@@ -1046,7 +1022,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
 
@@ -1068,59 +1043,65 @@ describe('ChatMessageList', () => {
   }
 
   test('only attributed personal Project answers on the current host offer profiles', async () => {
-    const scope = {
-      apiBase: 'http://localhost:3242',
-      authorityKey: 'local',
-      isCurrent: () => true,
-    };
-    const view = (record = false) => (
-      <ConversationConnectionProvider
-        value={{
-          apiBase: scope.apiBase,
-          requestScope: scope,
-          ...(record ? { record: { readOnly: true } } : {}),
-        }}
-      >
-        <ChatMessageList
-          activeSession={{
-            id: 'after-switch',
-            conversationId: 'conversation',
-            agentSlug: agentId('builder'),
-            agentName: 'Builder',
-            projectSlug: 'store',
-            title: 'Store',
-            input: '',
-            attachments: [],
-            queuedMessages: [],
-            inputHistory: [],
-            status: 'idle',
-            createdAt: 1,
-            updatedAt: 2,
-            source: 'manual',
-            messages: [
-              {
-                role: 'assistant',
-                content: 'First answer',
-                timestamp: 1,
-                agentSlug: agentId('investigator'),
-                agentDisplayName: 'Investigator',
-                sessionId: 'before-switch',
-              },
-              { role: 'assistant', content: 'No attribution', timestamp: 2 },
-            ],
-          }}
-          fontSize={14}
-          showReasoning
-          showToolDetails
-        />
-      </ConversationConnectionProvider>
-    );
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const tree = (record = false) => (
-      <QueryClientProvider client={client}>{view(record)}</QueryClientProvider>
-    );
+    const tree = (kind: 'host' | 'record' | 'direct' | 'relay' = 'host') => {
+      const station = conversationConnection(kind === 'record' ? 'host' : kind);
+      return (
+        <QueryClientProvider client={client}>
+          <ConversationConnectionProvider
+            value={{
+              apiBase: station.targetApiBase,
+              station,
+              requestScope: {
+                apiBase: station.targetApiBase,
+                authorityKey: station.authorityNamespace,
+                isCurrent: station.isCurrent,
+              },
+              ...(kind === 'record' ? { record: { readOnly: true } } : {}),
+            }}
+          >
+            <ChatMessageList
+              activeSession={{
+                id: 'after-switch',
+                stationBinding: station.binding,
+                conversationId: 'conversation',
+                agentSlug: agentId('builder'),
+                agentName: 'Builder',
+                projectSlug: 'store',
+                title: 'Store',
+                input: '',
+                attachments: [],
+                queuedMessages: [],
+                inputHistory: [],
+                status: 'idle',
+                createdAt: 1,
+                updatedAt: 2,
+                source: 'manual',
+                messages: [
+                  {
+                    role: 'assistant',
+                    content: 'First answer',
+                    timestamp: 1,
+                    agentSlug: agentId('investigator'),
+                    agentDisplayName: 'Investigator',
+                    sessionId: 'before-switch',
+                  },
+                  {
+                    role: 'assistant',
+                    content: 'No attribution',
+                    timestamp: 2,
+                  },
+                ],
+              }}
+              fontSize={14}
+              showReasoning
+            />
+          </ConversationConnectionProvider>
+        </QueryClientProvider>
+      );
+    };
     const mounted = render(tree());
     expect(await screen.findByText('First answer')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
@@ -1137,11 +1118,16 @@ describe('ChatMessageList', () => {
       expect(
         await screen.findByRole('dialog', { name: 'Agent profile' }),
       ).toBeTruthy();
-      mounted.rerender(tree(true));
-      expect(screen.queryByRole('button', { name: /View profile/ })).toBeNull();
-      expect(
-        screen.queryByRole('dialog', { name: 'Agent profile' }),
-      ).toBeNull();
+      for (const kind of ['direct', 'relay', 'record'] as const) {
+        mounted.rerender(tree(kind));
+        expect(await screen.findByText('First answer')).toBeTruthy();
+        expect(
+          screen.queryByRole('button', { name: /View profile/ }),
+        ).toBeNull();
+        expect(
+          screen.queryByRole('dialog', { name: 'Agent profile' }),
+        ).toBeNull();
+      }
     } finally {
       previewFlags.clear();
     }
@@ -1170,7 +1156,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         owner={{ id: 'casey', label: 'Casey Example' }}
       />,
     );
@@ -1199,7 +1184,6 @@ describe('ChatMessageList', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
       />,
     );
     expect(screen.queryByText(/^via /)).toBeNull();
@@ -1228,7 +1212,6 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -1257,16 +1240,13 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
     expect(scroller.scrollTop).toBe(1_500);
   });
 
-  test('a scrolled-up reader can return through the composer control and resume following', () => {
-    const target = document.createElement('div');
-    document.body.append(target);
+  test('a scrolled-up reader can return through Scroll to bottom and resume following', () => {
     const base = {
       ...resizeSession(),
       id: 'projected-stream-reader',
@@ -1281,11 +1261,9 @@ describe('ChatMessageList', () => {
     const view = render(
       <ChatMessageList
         activeSession={base}
-        scrollControlsTarget={target}
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -1300,7 +1278,10 @@ describe('ChatMessageList', () => {
     fireEvent.wheel(scroller);
     fireEvent.scroll(scroller);
     const button = screen.getByRole('button', { name: 'Scroll to bottom' });
-    expect(target.contains(button)).toBe(true);
+    // Beside the transcript in its own zero-height host, not a row of it or
+    // of the composer.
+    expect(button.parentElement?.className).toBe('chat-scroll-to-bottom-host');
+    expect(scroller.contains(button)).toBe(false);
     fireEvent.click(button);
     expect(scroller.scrollTop).toBe(1_000);
     // Follow resumes: the next projected delta re-pins without another click.
@@ -1324,12 +1305,10 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
     expect(scroller.scrollTop).toBe(1_500);
-    target.remove();
   });
 
   function projectedStreamSession(id: string) {
@@ -1355,7 +1334,6 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -1378,7 +1356,6 @@ describe('ChatMessageList', () => {
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
       />,
     );
@@ -1480,7 +1457,6 @@ describe('ChatMessageList', () => {
           }}
           fontSize={14}
           showReasoning
-          showToolDetails
         />,
       );
     }

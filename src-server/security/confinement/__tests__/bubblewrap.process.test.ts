@@ -803,23 +803,42 @@ describe.skipIf(!probe.ok)(
       mkdirSync(dockerd, { recursive: true });
       const socket = join(dockerd, 'docker.sock');
       const control = join(outside, 'live-control.sock');
+      // Keep the bus outside Docker's shadow. Without a separate mask the
+      // replacement socket would be visible through the root mount.
+      const bus = join(outside, 'session,bus');
+      const previousBus = process.env.DBUS_SESSION_BUS_ADDRESS;
       const previous = process.env.DOCKER_HOST;
+      const servers = [
+        await listen(socket),
+        await listen(control),
+        await listen(bus),
+      ];
       process.env.DOCKER_HOST = `unix://${socket}`;
-      const servers = [await listen(socket), await listen(control)];
+      process.env.DBUS_SESSION_BUS_ADDRESS = `unix:path=${bus.replace(',', '%2C')}`;
       try {
+        expect(connectsFromHost(bus)).toBe(true);
+        const initial = await confined(worktree, connectScript(bus));
+        expect(initial.status, initial.stderr).toBe(3);
         const live = await confinedLive(
           worktree,
-          `${connectScript(socket)}; echo "before=$?"; ${connectScript(control)}; echo "control=$?"`,
+          `${connectScript(socket)}; echo "before=$?"; ${connectScript(bus)}; echo "bus=$?"; ${connectScript(control)}; echo "control=$?"`,
         );
         // The daemon restarts: its socket is unlinked and created again.
         await new Promise((resolve) => servers[0]!.close(resolve));
         servers[0] = await listen(socket);
         expect(connectsFromHost(socket)).toBe(true);
+        await new Promise((resolve) => servers[2]!.close(resolve));
+        servers[2] = await listen(bus);
+        expect(connectsFromHost(bus)).toBe(true);
         live.release();
         const result = await live.done;
         expect(result.stdout).toMatch(/before=3/);
+        expect(result.stdout).toMatch(/bus=3/);
         expect(result.stdout).toMatch(/control=0/);
       } finally {
+        if (previousBus === undefined)
+          delete process.env.DBUS_SESSION_BUS_ADDRESS;
+        else process.env.DBUS_SESSION_BUS_ADDRESS = previousBus;
         if (previous === undefined) delete process.env.DOCKER_HOST;
         else process.env.DOCKER_HOST = previous;
         for (const server of servers) server.close();

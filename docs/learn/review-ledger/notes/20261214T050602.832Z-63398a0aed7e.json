@@ -1,0 +1,15 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that the hold query remains keyed by Station authority and Session, and that the reason follows the existing conversation provider. #5869","inputs":["src-ui/src/components/conversation/ConversationConnectionContext.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the hold query remains keyed by Station authority and Session, and that the reason follows the existing conversation provider. #5869","inputs":["src-ui/src/components/conversation/ConversationConnectionContext.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked that the hold query remains keyed by Station authority and Session, and that the reason follows the existing conversation provider. #5869","inputs":["src-ui/src/components/conversation/ConversationConnectionContext.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the hold query remains keyed by Station authority and Session, and that the reason follows the existing conversation provider. #5869","inputs":["src-ui/src/components/conversation/ConversationConnectionContext.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that the hold query remains keyed by Station authority and Session, and that the reason follows the existing conversation provider. #5869","inputs":["src-ui/src/components/conversation/ConversationConnectionContext.tsx"]}
+  ]
+}

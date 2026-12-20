@@ -169,6 +169,9 @@ describe('configureRuntimeRoutes: the station-control authority guard', () => {
           reconcile: () => ({ kind: 'available', interrupted: [] }),
         }),
         conversationForSession: () => undefined,
+        // The held-chat read (#5869) lists a conversation's Sessions; none
+        // of these Sessions is a rule's chat.
+        conversationSessions: () => [],
       }),
       orchestrationService: deepStub({
         // The production caller derivation reads the session's owner here.

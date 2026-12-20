@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Added AUTOMATION_CHAT_HELD_SEND_MESSAGE and AUTOMATION_CHAT_HELD_REASON to the automation contract list.","inputs":["docs/reference/contracts.md","packages/contracts/src/automation.ts","src-server/routes/chat/conversation-reference-read.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

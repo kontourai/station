@@ -19,6 +19,7 @@ import {
   DocumentGlyph,
   MessageGlyph,
 } from '../../../components/icons/Glyph';
+import { Keycap } from '../../../components/Keycap';
 import { useCoarsePointer } from '../../../hooks/useCoarsePointer';
 import { useIsMobile } from '../../../hooks/useIsMobile';
 import { quoteFromHref } from '../../../utils/answer-quotes';
@@ -567,7 +568,7 @@ export function ReviewDocumentView({
           >
             <Button size="sm" onClick={() => setComposing(true)}>
               <MessageGlyph />
-              Comment {!coarse && <kbd>C</kbd>}
+              Comment {!coarse && <Keycap>C</Keycap>}
             </Button>
             <Button size="sm" aria-label="Dismiss selection" onClick={dismiss}>
               <CloseGlyph />

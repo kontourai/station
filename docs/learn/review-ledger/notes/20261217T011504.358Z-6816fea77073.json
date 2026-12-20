@@ -1,0 +1,11 @@
+{
+  "revision": "0269e44367f45428b5e8f71abde3a85e3af48ba9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Test-only change for the task-capabilities retirement qualification (#6294). Rechecked the Task capabilities claims against TaskCapabilityPath and the SDK tool-library hooks: the preview row's read and no-Agent wording, the Starter Work steps (Plan, Work chats, Artifacts and receipts), management-only catalog loading, five-second refresh while open and stopping reads on collapse or disable, and the module map routing. The new tests now observe those refresh and stop claims; no prose changed.","inputs":["src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Test-only change for the task-capabilities retirement qualification (#6294). Rechecked the Task capabilities claims against TaskCapabilityPath and the SDK tool-library hooks: the preview row's read and no-Agent wording, the Starter Work steps (Plan, Work chats, Artifacts and receipts), management-only catalog loading, five-second refresh while open and stopping reads on collapse or disable, and the module map routing. The new tests now observe those refresh and stop claims; no prose changed.","inputs":["src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Test-only change for the task-capabilities retirement qualification (#6294). Rechecked the Task capabilities claims against TaskCapabilityPath and the SDK tool-library hooks: the preview row's read and no-Agent wording, the Starter Work steps (Plan, Work chats, Artifacts and receipts), management-only catalog loading, five-second refresh while open and stopping reads on collapse or disable, and the module map routing. The new tests now observe those refresh and stop claims; no prose changed.","inputs":["src-ui/src/views/task-workspace/__tests__/TaskCapabilityPath.test.tsx"]}
+  ]
+}

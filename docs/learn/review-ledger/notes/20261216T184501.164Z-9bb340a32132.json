@@ -1,0 +1,11 @@
+{
+  "revision": "2ccbfb24d2eeedd2750dca557a0c09248c8fde49",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Checked the Change motion settings link against the guide and product test. It still opens Motion in Appearance. The preview, per-device alert levels and delivery policy are unchanged.","inputs":["src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Change motion settings link against the guide and product test. It still opens Motion in Appearance. The preview, per-device alert levels and delivery policy are unchanged.","inputs":["src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Change motion settings link against the guide and product test. It still opens Motion in Appearance. The preview, per-device alert levels and delivery policy are unchanged.","inputs":["src-ui/src/components/notifications/ToastSettings.tsx"]}
+  ]
+}

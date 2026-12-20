@@ -1,6 +1,7 @@
 import {
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   statSync,
   writeFileSync,
@@ -82,6 +83,7 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
+      expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
       expect.objectContaining({
         id: 'adaptive-skill-questions',
@@ -103,7 +105,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
-      expect.objectContaining({ id: 'chat-apps', enabled: false }),
       expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
       expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
       expect.objectContaining({ id: 'native-project-browser', enabled: false }),
@@ -129,6 +130,7 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
+      expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
       expect.objectContaining({
         id: 'adaptive-skill-questions',
@@ -150,7 +152,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
-      expect.objectContaining({ id: 'chat-apps', enabled: false }),
       expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
       expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
       expect.objectContaining({ id: 'native-project-browser', enabled: false }),
@@ -240,6 +241,32 @@ describe('FeaturePreviewRegistry', () => {
     ).rejects.toBeInstanceOf(FeaturePreviewNotOfferedError);
   });
 
+  test('the retired Chat apps preview stays hidden and refused while its saved choice is preserved', async () => {
+    const directory = home();
+    mkdirSync(join(directory, 'config'), { recursive: true });
+    writeFileSync(
+      featurePreviewStatePath(directory),
+      JSON.stringify({ 'chat-apps': { enabled: true } }),
+    );
+    const registry = new FeaturePreviewRegistry(directory, logger);
+
+    expect(registry.list().map((preview) => preview.id)).not.toContain(
+      'chat-apps',
+    );
+    await expect(registry.setEnabled('chat-apps', true)).rejects.toBeInstanceOf(
+      FeaturePreviewNotOfferedError,
+    );
+    // Changing another preview rewrites the store without discarding the
+    // retired choice: removal hides the switch, it does not delete data.
+    await registry.setEnabled('task-review', true);
+    expect(
+      JSON.parse(readFileSync(featurePreviewStatePath(directory), 'utf8')),
+    ).toEqual({
+      'chat-apps': { enabled: true },
+      'task-review': { enabled: true },
+    });
+  });
+
   test('cannot toggle or list a persisted id that has no live consumer', async () => {
     const directory = home();
     const registry = new FeaturePreviewRegistry(directory, logger);
@@ -253,6 +280,7 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'task-review', enabled: false }),
       expect.objectContaining({ id: 'several-model-start', enabled: false }),
       expect.objectContaining({ id: 'send-and-start-another', enabled: false }),
+      expect.objectContaining({ id: 'citations', enabled: false }),
       expect.objectContaining({ id: 'draft-references', enabled: false }),
       expect.objectContaining({
         id: 'adaptive-skill-questions',
@@ -274,7 +302,6 @@ describe('FeaturePreviewRegistry', () => {
       expect.objectContaining({ id: 'chat-workspace', enabled: false }),
       expect.objectContaining({ id: 'pull-request-workspace', enabled: false }),
       expect.objectContaining({ id: 'apps-library', enabled: false }),
-      expect.objectContaining({ id: 'chat-apps', enabled: false }),
       expect.objectContaining({ id: 'native-attention-badge', enabled: false }),
       expect.objectContaining({ id: 'linux-tray-actions', enabled: false }),
       expect.objectContaining({ id: 'native-project-browser', enabled: false }),

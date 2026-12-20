@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/browser-agent-actions-and-bound-channel.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Browser session authority, live control leases and the optional bound engine channel.",
+
+  "limits": "Policy review excludes real Chrome crash reproduction and live engine channel qualification.",
+
+  "sources": [
+    "src-server/services/browser/browser-automation.ts",
+
+    "src-server/services/browser/browser-session-registry.ts",
+
+    "docs/guides/browser-workspace.md",
+
+    "src-server/services/browser/__tests__/browser-automation.test.ts",
+
+    "src-server/services/browser/__tests__/browser-session-registry.test.ts"
+  ],
+
+  "checks": []
+}

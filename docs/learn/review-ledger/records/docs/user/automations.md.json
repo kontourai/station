@@ -10,6 +10,10 @@
   "limits": "Fixtures do not establish live GitHub delivery, paid model behavior or the timing of a deployed scheduler.",
 
   "sources": [
+    "src-server/tools/station-control-automation-proposal-tools.ts",
+
+    "src-server/tools/__tests__/station-control-policy-routes.test.ts",
+
     "src-ui/src/views/schedule/nextSevenDays.ts",
 
     "src-server/routes/operations/automations.ts",
@@ -56,7 +60,23 @@
 
     "src-server/services/scheduling/__tests__/project-schedules.test.ts",
 
-    "src-server/routes/operations/__tests__/automations.routes.test.ts"
+    "src-server/routes/operations/__tests__/automations.routes.test.ts",
+
+    "src-server/services/automation/github-poll.ts",
+
+    "src-server/services/automation/automation-proposals.ts",
+
+    "src-ui/src/components/chat-dock/AgentScheduleNotes.tsx",
+
+    "src-server/security/__tests__/automation-proposal-authority.routes.test.ts",
+
+    "src-server/services/automation/__tests__/github-poll.test.ts",
+
+    "src-server/services/automation/__tests__/automation-store.test.ts",
+
+    "src-ui/src/components/chat-dock/ScheduleCardActions.tsx",
+
+    "src-ui/src/__tests__/AgentSchedule.test.tsx"
   ],
 
   "checks": [

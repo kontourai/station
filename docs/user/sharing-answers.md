@@ -19,9 +19,10 @@ can reach your Station can still read the answer. Revoke old links when you
 replace them.
 
 **Share answer** appears on answers with provenance in a browser using
-`http` or `https`. To share from the desktop or phone app, open Station in
-a browser first. Pair only your own trusted browser. Pairing gives it full
-access to your Station. The reader just needs the link.
+`http` or `https`, and not in a chat an automation rule started
+([automations](automations.md)). To share from the desktop or phone app,
+open Station in a browser first. Pair only your own trusted browser. Pairing
+gives it full access to your Station. The reader just needs the link.
 
 ## What the reader sees
 

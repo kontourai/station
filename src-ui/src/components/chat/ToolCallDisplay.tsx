@@ -1,4 +1,5 @@
 import type { McpAppPreviewReference } from '@kontourai/station-contracts/board';
+import type { EngineToolActivity } from '@kontourai/station-contracts/engine-tool-phrases';
 import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import { parseMcpToolRef } from '@kontourai/station-contracts/layout';
 import { runtimeEventContentForDisplay } from '@kontourai/station-contracts/runtime-event-content';
@@ -12,48 +13,38 @@ import {
   hasHiddenCharacters,
   revealHiddenCharacters,
 } from '@kontourai/station-shared/display-reveal';
-import { publishedApprovalDecisionBody } from '@kontourai/station-shared/input-request';
 import {
   type ToolRequestRuleGrant,
   type ToolRequestServerGrant,
   type ToolRequestSessionGrant,
 } from '@kontourai/station-shared/tool-request-preview';
-import {
-  memo,
-  type ReactNode,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
-import {
-  type ApprovalAnswerReference,
-  readApprovalAnswerState,
-  subscribeApprovalAnswers,
-} from '../../hooks/orchestration/answerRequest';
-import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
-import { useIsMobile } from '../../hooks/useIsMobile';
+import { memo, useMemo, useState } from 'react';
 import { useRevealOnce } from '../../hooks/useRevealOnce';
 import { formatBytes } from '../../utils/formatBytes';
-import { describeStationFailure } from '../../utils/stationFailure';
 import { attentionWord } from '../../views/home/work-status';
-import { Button } from '../Button';
-import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
 import {
+  AgentGlyph,
+  ArrowDownGlyph,
+  ArrowRightGlyph,
+  CameraGlyph,
+  ChecklistGlyph,
   DiscardGlyph,
   DocumentGlyph,
   EditGlyph,
+  GlobeGlyph,
   PauseGlyph,
   PlugGlyph,
+  QuestionGlyph,
   SearchGlyph,
+  SparkleGlyph,
   TerminalGlyph,
+  TimeGlyph,
 } from '../icons/Glyph';
 import { StationMarkGlyph } from '../icons/StationMarkGlyph';
 import { LazyBoundary } from '../LazyBoundary';
 import { StatusChip } from '../StatusChip';
-import { ErrorState, SkeletonBlock } from '../state';
-import { useApprovalSheet } from './ApprovalSheetContext';
+import { SkeletonBlock } from '../state';
+import { Tag } from '../Tag';
 import { OutgoingSessionMessage } from './agent-message/OutgoingSessionMessage';
 import { hasStationControlCallRow } from './agent-message/station-control-calls';
 import {
@@ -71,35 +62,31 @@ import {
   deviceAccessProposalId,
   isDeviceAccessProposalCall,
 } from './device-access-proposal-result';
-import { DecisionActionRow, DecisionButtons } from './InputRequestDecision';
 import { LoadFullContent } from './LoadFullContent';
 import { transcriptMcpToolRef } from './mcp-app-tool-ref';
-import {
-  RequestSheet,
-  RequestSheetTrigger,
-  useRequestSheet,
-} from './RequestSheet';
 import { useStationSessionTitle } from './station-session-titles';
+import type { ToolApprovalHandler } from './ToolApprovalControls';
 import { ToolCallElapsed } from './ToolCallElapsed';
 import { TranscriptAppTools } from './TranscriptAppTools';
 import {
   callLabel,
   classifyToolCall,
+  describedCommandParts,
+  engineToolActivityOf,
   isToolCallActive,
   isToolCallAwaitingApproval,
   TOOL_CALL_OUTCOME_WORDS,
   type ToolCallKind,
   toolCallOutcomes,
   toolCallPhase,
+  toolCallServerLabel,
 } from './tool-call-labels';
 import type { ToolCallLike } from './tool-call-runs';
 import { toolDisplayView } from './tool-display-view';
-import {
-  type ApprovalContentGate,
-  useApprovalContent,
-} from './useApprovalContent';
+import { useApprovalContent } from './useApprovalContent';
 import { useCallWithObservedRunning } from './useObservedRunningToolCalls';
 
+const loadToolApprovalControls = () => import('./ToolApprovalControls');
 const loadTranscriptMCPApp = () => import('./TranscriptMCPApp');
 const loadAppearanceProposalCard = () =>
   import('./AppearanceProposalCard').then((module) => ({
@@ -123,6 +110,9 @@ export interface ToolCallData {
   toolName?: string;
   /** The engine's own category (ACP `ToolKind`), when it reported one. */
   toolKind?: string;
+  /** The engine's own display names for the tool and its server. */
+  toolTitle?: string;
+  toolServerTitle?: string;
   server?: string;
   originalName?: string;
   purpose?: string;
@@ -175,17 +165,7 @@ export interface ToolCallData {
  * closed by the engine, cancelled, or expired) — verified against the
  * request itself, not inferred from an error.
  */
-export type ToolApprovalOutcome = 'answered' | 'already-settled';
-
-type ToolApprovalHandler = (
-  action:
-    | 'once'
-    | 'trust'
-    | 'trust-server'
-    | 'trust-rule'
-    | 'trust-all'
-    | 'deny',
-) => undefined | Promise<ToolApprovalOutcome | undefined>;
+export type { ToolApprovalOutcome } from './ToolApprovalControls';
 
 interface ToolCallDisplayProps {
   toolCall: ToolCallData;
@@ -212,15 +192,39 @@ const KIND_GLYPH: Record<
   other: PlugGlyph,
 };
 
+/** An engine built-in's own glyph, in place of the generic plug. */
+const ACTIVITY_GLYPH: Record<
+  EngineToolActivity,
+  React.ComponentType<{ className?: string }>
+> = {
+  plan: ChecklistGlyph,
+  'plan-mode': ChecklistGlyph,
+  'web-fetch': GlobeGlyph,
+  'web-search': GlobeGlyph,
+  skill: SparkleGlyph,
+  'tool-load': SparkleGlyph,
+  subagent: AgentGlyph,
+  question: QuestionGlyph,
+  background: TerminalGlyph,
+  input: TerminalGlyph,
+  resource: DocumentGlyph,
+  image: CameraGlyph,
+  time: TimeGlyph,
+};
+
 /** The row's kind glyph: decorative, except Station's mark, named "Station". */
 export function ToolCallGlyph({
   kind,
+  activity,
   className,
 }: {
   kind: ToolCallKind;
+  /** An engine built-in's activity, for `other` calls. */
+  activity?: EngineToolActivity;
   className?: string;
 }) {
-  const Glyph = KIND_GLYPH[kind];
+  const Glyph =
+    kind === 'other' && activity ? ACTIVITY_GLYPH[activity] : KIND_GLYPH[kind];
   return kind === 'station' ? (
     <span
       className={`${className} tool-call__glyph--station`}
@@ -354,10 +358,25 @@ function ToolCallRow({
   // The flags beside the label (Failed, Cancelled, No result recorded, User
   // denied, Blocked by Station) come from `toolCallOutcomes`: one derivation.
   const outcomes = toolCallOutcomes({ ...toolCall, outputTruncated });
+  const toolTitle = toolCall.toolTitle;
   const label = useMemo(
-    () => callLabel(kind, toolName, args, phase, { server, sessionTitle }),
-    [kind, toolName, args, phase, server, sessionTitle],
+    () =>
+      callLabel(kind, toolName, args, phase, {
+        server,
+        sessionTitle,
+        title: toolTitle,
+      }),
+    [kind, toolName, args, phase, server, sessionTitle, toolTitle],
   );
+  const describedCommand = describedCommandParts(kind, args, label);
+  // The server tag needs a name that cannot be a path: Claude's `mcp__`
+  // form, an ACP `Tool:` title, a reported `server`, or a call no file,
+  // command or search verb describes. A bare `a/b` title on a read is a path.
+  const serverLabel =
+    kind === 'other' || server || /^(?:mcp__|Tool: )/u.test(toolName)
+      ? toolCallServerLabel(toolName, server, toolCall.toolServerTitle)
+      : undefined;
+  const activity = engineToolActivityOf(toolName, server, args);
 
   const hasArgs =
     typeof args === 'string'
@@ -384,7 +403,14 @@ function ToolCallRow({
 
   const lineContent = (
     <>
-      <ToolCallGlyph kind={kind} className="tool-call__glyph" />
+      <ToolCallGlyph
+        kind={kind}
+        activity={activity}
+        className="tool-call__glyph"
+      />
+      {/* Another server's tool names its server first: "GitHub · Created
+          pull request". */}
+      {serverLabel && <Tag className="tool-call__server">{serverLabel}</Tag>}
       {/* Right-to-left words isolated, as in the details, so the label and
           the details show the same word order. */}
       <span
@@ -394,7 +420,17 @@ function ToolCallRow({
             : 'tool-call__label'
         }
       >
-        {isolateRightToLeft(label, 0)}
+        {describedCommand ? (
+          <>
+            {isolateRightToLeft(describedCommand.description, 0)}
+            <span className="tool-call__command">
+              {' · '}
+              {isolateRightToLeft(describedCommand.command, 1)}
+            </span>
+          </>
+        ) : (
+          isolateRightToLeft(label, 0)
+        )}
       </span>
       {purpose && <span className="tool-call__purpose">Why: {purpose}</span>}
       {outcomes.map((outcome) => (
@@ -444,7 +480,7 @@ function ToolCallRow({
           >
             {lineContent}
             <span className="tool-call__chevron" aria-hidden="true">
-              {isExpanded ? '⌄' : '›'}
+              {isExpanded ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
             </span>
           </button>
         ) : (
@@ -510,23 +546,31 @@ function ToolCallRow({
       {contentLoader}
       {awaitingApproval && onApprove && (
         <div className="tool-call__actions">
-          <ToolApprovalControls
-            request={{
-              requestId: toolCall.approvalId ?? '',
-              threadId: toolCall.approvalThreadId,
-              requestEventId: toolCall.approvalEventId,
+          <LazyBoundary
+            load={loadToolApprovalControls}
+            shareAcrossMounts
+            surface={{
+              id: 'tool-approval-controls',
+              label: 'approval controls',
             }}
-            onApprove={onApprove}
-            toolCall={toolCall}
-            contentGate={contentGate}
-            allowedDecisions={
-              contentGate.status === 'ready'
-                ? contentGate.allowedDecisions
-                : toolCall.allowedDecisions
+            pending={
+              <SkeletonBlock count={1} label="Loading approval controls" />
             }
-            summary={label}
-            details={
-              hasDetail ? (
+            componentProps={{
+              request: {
+                requestId: toolCall.approvalId ?? '',
+                threadId: toolCall.approvalThreadId,
+                requestEventId: toolCall.approvalEventId,
+              },
+              onApprove,
+              toolCall,
+              contentGate,
+              allowedDecisions:
+                contentGate.status === 'ready'
+                  ? contentGate.allowedDecisions
+                  : toolCall.allowedDecisions,
+              summary: label,
+              details: hasDetail ? (
                 <ToolCallDetails
                   id={id}
                   server={server}
@@ -541,515 +585,12 @@ function ToolCallRow({
                   unresolved={unresolved}
                   approvalStatus={approvalStatus}
                 />
-              ) : null
-            }
+              ) : null,
+            }}
           />
         </div>
       )}
     </div>
-  );
-}
-
-/**
- * #2316: a decision is not done until Station accepts it. While it is in
- * flight the buttons are disabled (a second click would answer a request the
- * first may already have settled). A confirmed refusal re-enables them; an
- * uncertain delivery stays disabled until inspection confirms the request.
- * After success they stay disabled until the durable
- * `request.resolved` settles the row and unmounts this control.
- */
-type ApprovalPhase =
-  | 'idle'
-  | 'sending'
-  | 'sent'
-  | 'already-settled'
-  | 'unconfirmed';
-
-/**
- * The decision body a gate allows: the full body once the request is loaded
- * (or needed no loading), Deny alone until then. Declining needs no content.
- */
-function gatedDecisionBody(
-  gate: ApprovalContentGate | undefined,
-  allowedDecisions: AllowedApprovalDecision[] | undefined,
-) {
-  return publishedApprovalDecisionBody(
-    allowedDecisions,
-    !gate || gate.allowable,
-  );
-}
-
-/** Loading and failure of an approval's out-of-line content. */
-function ApprovalContentStatus({ gate }: { gate?: ApprovalContentGate }) {
-  const reason =
-    useOptionalConversationConnection()?.record?.answeringDeniedReason;
-  if (reason) return <p className="tool-call__approval-loading">{reason}</p>;
-  if (!gate || gate.status === 'not-needed' || gate.status === 'ready')
-    return null;
-  if (gate.status === 'loading')
-    return (
-      <div className="tool-call__approval-loading">
-        {/* Why there is no Allow yet; the skeleton is the wait itself. */}
-        <p>Allow is offered once the full request has loaded.</p>
-        <SkeletonBlock count={1} label="Loading the full request" />
-      </div>
-    );
-  return (
-    <ErrorState
-      variant="compact"
-      title="Couldn't load the full request"
-      description="It cannot be allowed until it has loaded. You can still deny it."
-      action={<Button onClick={gate.retry}>Retry</Button>}
-    />
-  );
-}
-
-/** The decision lifecycle above, shared by the inline buttons and the sheet. */
-function useApprovalDecision(
-  onApprove: ToolApprovalHandler,
-  onCheck?: () => Promise<'pending' | 'already-settled'>,
-  reference?: ApprovalAnswerReference,
-) {
-  const target = useOptionalConversationConnection();
-  const denied = Boolean(
-    target?.record?.readOnly || target?.record?.answeringDeniedReason,
-  );
-  reference = reference
-    ? { ...reference, authorityKey: target?.requestScope?.authorityKey }
-    : undefined;
-  const admission = useRef(false);
-  const checkingRef = useRef(false);
-  const [checking, setChecking] = useState(false);
-  const [localPhase, setPhase] = useState<ApprovalPhase>('idle');
-  const shared = useSyncExternalStore(subscribeApprovalAnswers, () =>
-    reference ? readApprovalAnswerState(reference) : null,
-  );
-  const phase = shared?.phase ?? localPhase;
-  const previousShared = useRef(shared);
-  useEffect(() => {
-    const recovered =
-      (previousShared.current?.phase === 'unconfirmed' ||
-        previousShared.current?.phase === 'sent') &&
-      shared === null;
-    previousShared.current = shared;
-    if (
-      shared?.phase === 'already-settled' &&
-      localPhase !== 'already-settled'
-    ) {
-      admission.current = true;
-      setPhase('already-settled');
-      setFailure(null);
-      setChosen(undefined);
-    } else if (
-      recovered &&
-      (localPhase === 'unconfirmed' || localPhase === 'sent')
-    ) {
-      admission.current = false;
-      setPhase('idle');
-      setFailure(null);
-      setChosen(undefined);
-    }
-  }, [shared, localPhase]);
-
-  const [localFailure, setFailure] = useState<{
-    summary: string;
-    detail?: string;
-  } | null>(null);
-  const [localChosen, setChosen] = useState<
-    'once' | 'trust' | 'trust-server' | 'trust-rule' | 'trust-all' | 'deny'
-  >();
-  const chosen = shared
-    ? shared.decision === 'decline'
-      ? 'deny'
-      : shared.decision === 'acceptForSession'
-        ? shared.sessionGrantScope === 'server'
-          ? 'trust-server'
-          : shared.sessionGrantScope === 'rule'
-            ? 'trust-rule'
-            : shared.sessionGrantScope === 'all'
-              ? 'trust-all'
-              : 'trust'
-        : 'once'
-    : localChosen;
-  const failure =
-    localFailure ??
-    (shared?.phase === 'unconfirmed'
-      ? {
-          summary:
-            'Station has not confirmed this decision. Check its status before trying again.',
-        }
-      : null);
-  const decide = (
-    action:
-      | 'once'
-      | 'trust'
-      | 'trust-server'
-      | 'trust-rule'
-      | 'trust-all'
-      | 'deny',
-  ) => {
-    if (denied || phase !== 'idle' || admission.current) return;
-    admission.current = true;
-    setChosen(action);
-    setPhase('sending');
-    setFailure(null);
-    // The handler is called in the click, and the buttons are disabled before
-    // it returns, so a second click cannot race it. The request itself may
-    // leave a tick later: the answer path is loaded on demand
-    // (`useToolApproval`). Only the outcome is awaited here.
-    let sent: ReturnType<ToolApprovalHandler>;
-    try {
-      sent = onApprove(action);
-    } catch (error) {
-      sent = Promise.reject(error);
-    }
-    Promise.resolve(sent).then(
-      (outcome) =>
-        setPhase(outcome === 'already-settled' ? 'already-settled' : 'sent'),
-      async (error: unknown) => {
-        const unconfirmed =
-          error instanceof Error &&
-          'code' in error &&
-          error.code === 'approval_delivery_unconfirmed';
-        setPhase(unconfirmed ? 'unconfirmed' : 'idle');
-        admission.current = unconfirmed;
-        const translated = describeStationFailure(error, target?.station);
-        if (
-          unconfirmed &&
-          reference &&
-          readApprovalAnswerState(reference)?.phase !== 'unconfirmed'
-        )
-          return;
-        setFailure({
-          summary: translated.body,
-        });
-      },
-    );
-  };
-  const runCheck = async (manual: boolean): Promise<'settled' | 'pending'> => {
-    if (!onCheck || checkingRef.current) return 'pending';
-    checkingRef.current = true;
-    if (manual) setChecking(true);
-    try {
-      const outcome = await onCheck();
-      setPhase(outcome === 'pending' ? 'idle' : 'already-settled');
-      admission.current = outcome !== 'pending';
-      setFailure(null);
-      return 'settled';
-    } catch (error) {
-      if (manual) {
-        setFailure({
-          summary: describeStationFailure(error, target?.station).body,
-        });
-      }
-      return 'pending';
-    } finally {
-      checkingRef.current = false;
-      if (manual) setChecking(false);
-    }
-  };
-  const backgroundCheck = useBackgroundStatusReconciliation({
-    active: Boolean(onCheck) && (phase === 'sent' || phase === 'unconfirmed'),
-    resetKey: `${reference?.apiBase ?? ''}:${reference?.authorityKey ?? ''}:${reference?.threadId ?? ''}:${reference?.requestId ?? ''}:${reference?.requestEventId ?? ''}:${phase}`,
-    initialDelayMs: phase === 'unconfirmed' ? 2_000 : 2_500,
-    intervalsMs: [2_000, 4_000, 8_000],
-    check: () => runCheck(false),
-  });
-  const check = onCheck
-    ? async () => {
-        await runCheck(true);
-      }
-    : undefined;
-  return {
-    phase,
-    failure,
-    decide,
-    chosen,
-    checking,
-    check,
-    showSentCheck: phase === 'sent' && backgroundCheck.exhausted,
-    busy: denied || phase !== 'idle',
-  };
-}
-
-function ApprovalDecisionStatus({
-  phase,
-  failure,
-  check,
-  checking,
-  showSentCheck,
-}: {
-  phase: ApprovalPhase;
-  failure: { summary: string; detail?: string } | null;
-  check?: () => Promise<void>;
-  checking?: boolean;
-  showSentCheck?: boolean;
-}) {
-  // The chosen button already reads "Allowing…" / "Denying…" while a
-  // decision is in flight, so no sentence or extra row interrupts the normal
-  // happy path. Accepted decisions reconcile quietly in the background and
-  // offer Check status only if background checks exhaust without settling.
-  return (
-    <>
-      {phase === 'sent' && showSentCheck && check && (
-        <p className="tool-call__approve-status">
-          <Button pending={checking} onClick={() => void check()}>
-            Check status
-          </Button>
-        </p>
-      )}
-      {phase === 'already-settled' && (
-        <p className="tool-call__approve-status" role="status">
-          Already answered.
-        </p>
-      )}
-      {failure && (
-        <div className="tool-call__approve-error" role="alert">
-          <p>
-            {phase === 'unconfirmed'
-              ? 'Delivery is not confirmed.'
-              : phase === 'sent'
-                ? 'Current status is not confirmed.'
-                : 'Your decision was not delivered.'}{' '}
-            {failure.summary}
-          </p>
-          {phase === 'unconfirmed' && check && (
-            <Button pending={checking} onClick={() => void check()}>
-              Check status
-            </Button>
-          )}
-          {failure.detail && (
-            <details>
-              <summary>Details</summary>
-              <p>{failure.detail}</p>
-            </details>
-          )}
-        </div>
-      )}
-    </>
-  );
-}
-
-interface ToolApprovalControlProps {
-  onApprove: ToolApprovalHandler;
-  /** Allow is offered only once `contentGate.allowable` (see useApprovalContent). */
-  contentGate?: ApprovalContentGate;
-  allowedDecisions?: AllowedApprovalDecision[];
-  reference?: ApprovalAnswerReference;
-  onCheck?: () => Promise<'pending' | 'already-settled'>;
-}
-
-function ToolApprovalControls({
-  summary,
-  details,
-  request,
-  toolCall,
-  ...props
-}: ToolApprovalControlProps & {
-  summary: ReactNode;
-  details: ReactNode;
-  request: { requestId: string; threadId?: string; requestEventId?: string };
-  toolCall: ToolCallData;
-}) {
-  const isMobile = useIsMobile();
-  const approvalSheet = useApprovalSheet();
-  const reference =
-    approvalSheet?.apiBase !== undefined &&
-    request.threadId &&
-    request.requestEventId
-      ? {
-          apiBase: approvalSheet.apiBase,
-          threadId: request.threadId,
-          requestId: request.requestId,
-          requestEventId: request.requestEventId,
-        }
-      : undefined;
-  const check = approvalSheet ? () => approvalSheet.check(request) : undefined;
-  if (!props.allowedDecisions && props.contentGate?.status === 'not-needed')
-    return request.threadId ? (
-      <a href={`/?chat=${encodeURIComponent(request.threadId)}&dock=open`}>
-        Open
-      </a>
-    ) : null;
-  if (approvalSheet?.insideSheet)
-    return (
-      <ToolApprovalSheet
-        {...props}
-        reference={reference}
-        onCheck={check}
-        summary={summary}
-        details={null}
-        openGrouped={() => false}
-        grouped
-      />
-    );
-  const review = approvalSheet?.review;
-  if (
-    review &&
-    request.requestEventId &&
-    !review.requiresIndividualApproval(toolCall)
-  ) {
-    const first = review.first;
-    if (
-      first?.requestId !== request.requestId ||
-      first.threadId !== request.threadId ||
-      first.requestEventId !== request.requestEventId
-    )
-      return null;
-    return (
-      <div className="approval-review-card">
-        {review.approvalCount > 1 && (
-          <Button
-            size="sm"
-            variant="ghost"
-            tone="link"
-            aria-haspopup="dialog"
-            onClick={() => approvalSheet.show(request)}
-          >
-            {`1 of ${review.approvalCount} · Review all`}
-          </Button>
-        )}
-        <ToolApprovalButtons {...props} reference={reference} onCheck={check} />
-      </div>
-    );
-  }
-  return isMobile ? (
-    <ToolApprovalSheet
-      {...props}
-      reference={reference}
-      onCheck={check}
-      summary={summary}
-      details={details}
-      openGrouped={() => approvalSheet?.show(request) ?? false}
-    />
-  ) : (
-    <ToolApprovalButtons {...props} reference={reference} onCheck={check} />
-  );
-}
-
-function ToolApprovalSheet({
-  allowedDecisions,
-  contentGate,
-  reference,
-  onApprove,
-  onCheck,
-  summary,
-  details,
-  openGrouped,
-  grouped = false,
-}: ToolApprovalControlProps & {
-  summary: ReactNode;
-  details: ReactNode;
-  openGrouped: () => boolean;
-  grouped?: boolean;
-}) {
-  const {
-    phase,
-    failure,
-    decide,
-    chosen,
-    busy,
-    check,
-    checking,
-    showSentCheck,
-  } = useApprovalDecision(onApprove, onCheck, reference);
-  const sheet = useRequestSheet(true);
-  // Accepted but not yet settled reads as in progress, not as a frozen
-  // sheet: the row stays until the durable `request.resolved` removes it.
-  const inFlight = phase === 'sending' || phase === 'sent';
-  const status = (
-    <ApprovalDecisionStatus
-      phase={phase}
-      failure={failure}
-      check={check}
-      checking={checking}
-      showSentCheck={showSentCheck}
-    />
-  );
-  const actions = (
-    <DecisionActionRow
-      body={gatedDecisionBody(contentGate, allowedDecisions)}
-      busy={busy}
-      inFlight={inFlight}
-      chosen={chosen}
-      onChoose={decide}
-    />
-  );
-  if (grouped)
-    return (
-      <>
-        <ApprovalContentStatus gate={contentGate} />
-        {actions}
-        {status}
-      </>
-    );
-  return (
-    <>
-      <RequestSheetTrigger
-        ref={sheet.triggerRef}
-        onClick={() => {
-          if (!openGrouped()) sheet.show();
-        }}
-        compact
-      />
-      {!sheet.open && status}
-      {sheet.open && (
-        <RequestSheet
-          title={attentionWord('approval')}
-          subtitle={summary}
-          onDismiss={sheet.dismiss}
-          returnFocusTarget={sheet.triggerRef.current}
-          actions={actions}
-        >
-          {details ?? <p className="request-sheet__status">{summary}</p>}
-          <ApprovalContentStatus gate={contentGate} />
-          {status}
-        </RequestSheet>
-      )}
-    </>
-  );
-}
-
-function ToolApprovalButtons({
-  allowedDecisions,
-  reference,
-  onCheck,
-  onApprove,
-  contentGate,
-}: ToolApprovalControlProps) {
-  const {
-    phase,
-    failure,
-    decide,
-    chosen,
-    check,
-    checking,
-    showSentCheck,
-    busy,
-  } = useApprovalDecision(onApprove, onCheck, reference);
-  // #2915/#2916: undefined where no session grant is offered.
-  // #3390: the options come from the approval's decision body. #2316: the
-  // session option's label is the same words as the toast and the inbox
-  // card for the same grant, and names the REQUEST's tool, never the row's
-  // `toolName`, which can be an ACP title — a whole command line.
-  return (
-    <>
-      <ApprovalContentStatus gate={contentGate} />
-      <DecisionButtons
-        body={gatedDecisionBody(contentGate, allowedDecisions)}
-        busy={busy}
-        inFlight={phase === 'sending' || phase === 'sent'}
-        chosen={chosen}
-        onChoose={decide}
-      />
-      <ApprovalDecisionStatus
-        phase={phase}
-        failure={failure}
-        check={check}
-        checking={checking}
-        showSentCheck={showSentCheck}
-      />
-    </>
   );
 }
 
@@ -1193,7 +734,13 @@ function ToolCallDetails({
       {result !== undefined && (
         <div className="tool-call__section">
           <strong>Response:</strong>
-          <pre className="tool-call__code tool-call__code--scrollable">
+          <pre
+            className="tool-call__code tool-call__code--scrollable"
+            // Citable as the tool's output; the message it belongs to is
+            // the enclosing bubble's citation scope.
+            data-citation-source={id ? 'tool' : undefined}
+            data-citation-tool-call={id || undefined}
+          >
             {fullResult ?? boundedResult.head}
             {!showFullResult && boundedResult.truncated && (
               <>

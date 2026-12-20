@@ -1,0 +1,7 @@
+{
+  "revision": "d357a8f92347dc3ed38ef5275d8f135a0e3bd242",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reproduced a shortcut arriving after the transcript mounted but before its composer was available. Checked that Orbit holds one pending draft for the same chat and authority, leaves sending to the user, and clears it on timeout or hiding the chat. Reviewed the new delayed-composer case.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/StandingAgentHomeChat.tsx","src-ui/src/views/standing-agents/__tests__/OrbitDashboard.test.tsx"]}
+  ]
+}

@@ -1,6 +1,7 @@
 {
   "capabilities": { "name": "native_capability_report", "keys": [] },
   "externalLink": { "name": "open_external_link", "keys": ["url"] },
+  "audioActivity": { "name": "station_audio_activity", "keys": ["request"] },
   "badge": { "name": "station_attention_badge", "keys": ["count"] },
   "tray": { "name": "station_linux_tray_actions", "keys": ["enabled"] },
   "projectBrowser": { "name": "station_project_browser", "keys": ["request"] }

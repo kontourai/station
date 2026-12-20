@@ -1,14 +1,12 @@
 import { createHash, randomUUID } from 'node:crypto';
-import {
-  copyFileSync,
-  mkdirSync,
-  renameSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, mkdirSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
+import {
+  assertContinuityFiles,
+  prepareContinuityDirectory,
+} from '../../security/continuity-storage.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
 import { createWitnessJournal } from './project-room-mirror-journal.js';
 import { createProjectRoomRuntime } from './project-room-store.js';
@@ -403,20 +401,18 @@ describe('Project room replication across independent Station homes', () => {
   });
 });
 
-it.skipIf(process.platform === 'win32')(
-  'keeps the witness key private and refuses cloned or repurposed witness files',
-  () => {
-    const path = join(temp('witness-room-'), 'config.json');
-    writeFileSync(path, '{}', { mode: 0o600 });
-    const db = `${path}.sqlite`;
-    const { journal } = createWitnessJournal(path, 'enrollment');
-    journal.close();
-    expect(statSync(db).mode & 0o077).toBe(0);
-    expect(statSync(`${path}.key`).mode & 0o077).toBe(0);
-    expect(() => createWitnessJournal(path, 'different')).toThrow();
-    const original = `${path}.original`;
-    renameSync(db, original);
-    copyFileSync(original, db);
-    expect(() => createWitnessJournal(path, 'enrollment')).toThrow();
-  },
-);
+it('keeps the witness key private and refuses cloned or repurposed witness files', () => {
+  const directory = join(temp('witness-room-'), 'private');
+  prepareContinuityDirectory(directory);
+  const path = join(directory, 'config.json');
+  writeFileSync(path, '{}', { mode: 0o600 });
+  const db = `${path}.sqlite`;
+  const { journal } = createWitnessJournal(path, 'enrollment');
+  journal.close();
+  assertContinuityFiles([db, `${path}.key`]);
+  expect(() => createWitnessJournal(path, 'different')).toThrow();
+  const original = `${path}.original`;
+  renameSync(db, original);
+  copyFileSync(original, db);
+  expect(() => createWitnessJournal(path, 'enrollment')).toThrow();
+});

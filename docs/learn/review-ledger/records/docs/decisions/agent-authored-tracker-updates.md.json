@@ -1,0 +1,33 @@
+{
+  "path": "docs/decisions/agent-authored-tracker-updates.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Policy for Agent comments and pull request links on tracker-backed Tasks.",
+
+  "limits": "The policy does not establish what an Agent actually posted or whether the host login can write.",
+
+  "sources": [
+    "docs/design/work-plane-composition.md",
+
+    "docs/design/tracker-backed-tasks.md",
+
+    "src-server/services/projects/tracker-account.ts",
+
+    "src-server/services/projects/tracker-work.ts",
+
+    "src-server/services/projects/__tests__/tracker-work.test.ts",
+
+    "src-server/routes/orchestration/task-write-back.ts",
+
+    "src-server/routes/orchestration/__tests__/task-write-back.test.ts",
+
+    "src-server/services/work-item-providers/work-item-task-brief.ts",
+
+    "src-server/services/work-item-providers/__tests__/work-item-task-brief.test.ts"
+  ],
+
+  "checks": []
+}

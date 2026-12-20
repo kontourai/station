@@ -128,6 +128,16 @@ describe('derived spawned-script edges', () => {
     expect(selectedTests(root, 'scripts/lib/fixture-leaf.mjs')).toEqual([]);
   });
 
+  it.each(['spawnSyncBounded', 'execFileSyncBounded'])(
+    'tracks %s through the capture helper only when called',
+    (name) => {
+      const load = `import { ${name} } from '../lib/bounded-capture.mjs';`;
+      expect(sourceSpawns(load)).toBe(false);
+      expect(sourceSpawns(`${name}('node');`)).toBe(false);
+      expect(sourceSpawns(`${load}\n${name}('node');`)).toBe(true);
+    },
+  );
+
   it('treats the spawn signal as an import plus a call', () => {
     expect(
       sourceSpawns(`${SPAWN_IMPORT}\nspawnSync('x');`),
@@ -250,6 +260,19 @@ describe('fan-out budget (#2922 review)', () => {
 
 describe('the real tree', () => {
   const built = buildTestImpactManifest({ root: ROOT });
+
+  it.each(['implementation-check', 'agent-hook-doctor'])(
+    'selects the bounded CLI tests for %s',
+    (name) => {
+      const selection = selectChangedVerification(
+        [`scripts/${name}.mjs`],
+        built as never,
+      );
+      expect(selection.tests.map((test) => test.path)).toContain(
+        `scripts/__tests__/${name}.test.ts`,
+      );
+    },
+  );
 
   it('selects guardrail-process-boundary for a change to learning-markdown (#2886)', () => {
     const changed = 'scripts/lib/learning-markdown.mjs';

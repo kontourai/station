@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"readSessionAutomationHold now returns only held; ask for any Session; show refused actions disabled with the shared reason.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/orchestration.ts","src-server/routes/orchestration/tasks.ts","src-server/routes/search.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

@@ -8,6 +8,8 @@ One Details panel with Setup, Usage and Work tabs replaces four separate chat su
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - Three surfaces answer "what is this chat?" in three places: the dock's "THIS CHAT" aside, the Conversation Statistics modal, and the Basis or "Chat inventory" dialog. Each has its own entry point.
 - Stats is a ten-section wall of label and value rows, with a helper subtitle under each heading and no visual. On an engine that does not report usage it prints In: 0 / Out: 0 / Total: 0 for figures the engine never reported. It has no answer for "what's left", because the account's 5-hour and 7-day figures show only on the engine page. The slash command posts its result into the transcript as a message. After an engine switch the stats total is wrong, by-model is empty for outside-engine chats, and the context figure stays stale until the first usage report from the new engine.
 - Chat inventory leads with metadata, not results. It has eleven groups in a two-column browser, three "At a glance" tiles that say "Not captured, count unavailable", and Outputs as the sixth group. Its copy explains authorization.
@@ -26,7 +28,7 @@ One Details panel with Setup, Usage and Work tabs replaces four separate chat su
 - Basis and Chat inventory become one surface with two scopes, Whole chat and This answer. With no answer selected, the second reads Latest answer. An assessment, when one exists, heads the This answer scope.
 - Details opens from the header Details icon and ⌘I, from an answer's ⋯ menu as "About this answer", from /usage and /tools, and from the context ring's popover through "Usage details". On a phone it is a pushed screen with the same tabs.
 - The context ring opens a small popover with three answers: context percent, this chat's tokens and turns, and the account's tightest limit. The ring shows its percentage next to the arc. Transcript markers show a model change, a fresh context and an engine switch.
-- Display preferences (Return key, font size, answer delivery, auto-hide dock, agent browser sessions) move to Settings › Chat and voice. Event replay moves to Developer. Show reasoning and Show tool details stay in Setup as quick toggles.
+- Display preferences (Return key, font size, answer delivery, auto-hide dock, agent browser sessions) move to Settings › Chat and voice. Event replay moves to Developer. Show reasoning and Show tool details were quick toggles in Setup; they are retired, because reasoning rows are headlined and expand inline and every tool row expands.
 - Inside a project's Chats view, Details is the first icon in the pane rail and shares the pane slot with Files, Changes and Terminal. Outside a project it opens as the chat's own right panel. Beside an app, Details opens inside the side pane as a pushed view ("‹ Chat"). Changes stays the whole folder's diff, and Work lists what this chat changed.
 - Actions get one name each. The three undo actions differ on one axis: Rewind chat to here (the agent forgets after this point), Start fresh context (the agent forgets the whole chat) and Restore files to here (files only). /clear is removed and /new really starts a new chat.
 
@@ -182,7 +184,7 @@ On a phone: A pushed screen with the same tabs.
 3. **"Folder: Notes API · main" with a copy icon and "Set when the chat started".** The folder is fixed for the chat, so it is read-only with the reason. _(layout; slice 4.1)_
 4. **"Tool servers": GitHub and Linear, with "Linear: sign in" and "Sign in to Linear in Customize › Tools".** Moved from the stats modal's "Engine MCP servers". _(layout; slice 4.1)_
 5. **No Goal section on a Claude Code chat.** Session goals exist only for Codex (with a token budget) and Muse (no budget). Claude Code has none. _(layout; slice 4.1)_
-6. **"Display · All chats": Show reasoning, Show tool details, and "More in Settings › Chat and voice".** Device and display preferences leave the chat. _(layout; slice 4.1)_
+6. **"Chat and voice settings".** Device and display preferences leave the chat. Show reasoning and Show tool details, first planned here, are retired: reasoning rows are headlined and expand inline, and every tool row expands. _(layout; slice 4.1)_
 7. **Gone from this surface: the sync caption, Return key, font size, answer delivery, auto-hide dock, browser sessions, event replay.** "Summarize chat" is gone too. It moves to the chat menu as "Add summary". _(layout; slice 4.1)_
 
 ### `chat-10b` Setup tab, Codex chat with a goal
@@ -226,7 +228,7 @@ On a phone: The same choices in the request sheet, with the grants in its menu.
 On a phone: The same sheet without keyboard hints. It replaces the phone Actions sheet's extra dozen rows.
 
 1. **Header icons: New chat (+), Details (panel) and ⋯.** Today the stats open on desktop only by typing `/stats`, and the inventory and settings each open from a different place. _(layout; slice 4.11)_
-2. **The menu: Details ⌘I, Jump to a turn…, Add summary, Turn into Task, Switch agent…, Start fresh context…, Copy ▸, Mark done, Close chat ⌘W.** Switch agent says "From your next message". Start fresh says "Agent forgets the whole chat. You still see it." Copy holds Chat ID and folder path. This chat is in a project, so "Move to a project…" is omitted. Mark done replaces Settle. _(copy, layout; slice 4.11)_
+2. **The menu, in three parts. Under This chat: Details ⌘I, Rename, Jump to a turn… and Mark done. Then the groups Agent (Switch agent…, Start fresh context…, Private memory), Continue elsewhere (Open a side chat, New chat from here, Turn into Task, Put in Orbit…) and View (Add summary, Task context, Open project and where the chat opens). Last, Close chat ⌘W.** The flat list had grown to about twenty rows. The desktop menu lists each group under its name; the phone sheet opens with each group folded behind one row, so it fits its first screen, and a group of one row is that row. A row a chat cannot use yet (a side chat or a fork before the first finished reply, Mark done while the chat is working or waiting on the person) is left out. One table places every row for both surfaces (`CHAT_MENU_GROUPS`). Switch agent says "From your next message". Start fresh says "Agent forgets the whole chat. You still see it." The chat's copy actions are in Details, not this menu. This chat is in a project, so "Move to a project…" is omitted. Mark done replaces Settle. _(copy, layout; slice 4.11)_
 
 ### `chat-15b` Chat menu, chat with no project
 
@@ -366,7 +368,7 @@ On a phone: Same content in one column.
 | Chat settings panel | Simplify | Replaced by the Setup tab, because it held the wrong contents. |
 | Session goal and token budget | Keep | In Setup, only where the engine supports goals (Codex with a budget, Muse without). A real per-chat setting. |
 | Return key, Font size, Answer delivery, Auto-hide dock, Agent browser sessions | Simplify | Move to Settings › Chat and voice. They are device and display preferences. |
-| Show reasoning and Show tool details | Keep | Quick toggles in Setup, also in Settings. People flip them while reading. |
+| Show reasoning and Show tool details | Retire | Reasoning rows are headlined and expand inline, and every tool row expands, so neither choice remains. |
 | Summarize, Dismiss and Show dismissed summary | Simplify | Merged into one "Add summary" toggle in the chat menu. |
 | Event replay | Hide for the first release | Moves to Developer. |
 | "More chat settings" link | Keep | Becomes "More in Settings › Chat and voice". |
@@ -408,7 +410,7 @@ On a phone: Same content in one column.
 | Inbox and Browse all conversations (phone) | Simplify | Merged into a back arrow to the inbox in the phone header. |
 | Open chat… ⌘O | Keep | Keyboard and palette. |
 | Attach files and Voice | Keep | Visible composer icons. |
-| Reference chat… and @ files | Simplify | Was two entries. Now "Mention a file or chat" (@). |
+| Reference chat… and @ files | Simplify | Was two entries. Now "Mention a file or chat" (@). Built in #6606: one `@` menu with Files and Chats groups, and the + row types `@`. Files come first so a coding chat's `@` still lands on a file. |
 | Commands launcher (⌘⇧L) | Keep | Shown as "Commands (/)" in the composer + menu. |
 | Saved drafts | Keep | Moved into the composer + menu. |
 | Open terminal, Open in Coding, Delegate… | Keep | In the composer + menu under "Work in this project". |

@@ -1,0 +1,293 @@
+{
+  "revision": "f26bd847f74d453d5773a1d1750dabd5981ae8c9",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Traced all six personal replay endpoints, both preview switches, the cancellation exception and Task incarnation checks. Reviewed prompt privacy and plan binding, per-chat checkout receipts, the stop and restart paths and the distinction between human verdicts and reported usage.","inputs":["docs/reference/api.md","scripts/cli-mcp-parity.json","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/orchestration-service.ts","src-server/routes/orchestration/__tests__/task-benchmark-replay-routes.test.ts","src-server/routes/orchestration/task-benchmark-replay-routes.ts","src-server/runtime/routes/runtime-task-benchmark-replay.ts","src-server/services/benchmarks/__tests__/task-benchmark-replay-fixture.ts","src-server/services/benchmarks/__tests__/task-benchmark-replay-plan.test.ts","src-server/services/benchmarks/__tests__/task-benchmark-replay-runner.test.ts","src-server/services/benchmarks/task-benchmark-replay-plan.ts","src-server/services/benchmarks/task-benchmark-replay-runner.ts","src-server/services/benchmarks/task-benchmark-replay-store.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the separate opt-in, suggested model mappings, exact prompt, shared history warning and scope, approval and cost choices against the setup UI. Compared the outcome and warning labels with saved run data, including unreported cost and uncertain stops.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskBenchmarkPanel.css","src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx","config/feature-previews/open-factory-benchmark-runs.json","src-ui/src/views/task-workspace/TaskBenchmarkReplay.css","src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx","src-ui/src/views/task-workspace/__tests__/TaskBenchmarkReplay.test.tsx","src-ui/src/views/task-workspace/taskBenchmarkRequest.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the added replay subpath, accepted approval modes, required confirmations and the distinction between plan text, saved digests, engine observations and the operator’s verdict.","inputs":["docs/reference/contracts.md","packages/contracts/package.json","packages/contracts/package.json#/exports","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/orchestration/orchestration-service.ts","packages/contracts/src/__tests__/task-benchmark-replay.test.ts","packages/contracts/src/task-benchmark-replay.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked personal-only mounting, explicit previews, current operator checks, dispatch access and the use of the existing worktree provisioner. Other runtime registrations keep their existing scope.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Reviewed both read routes and all four operate routes against the mounted replay leaves and their additional in-person operator check. Existing leaves retain their scopes.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the done Task and authority key, the additional preview switch, invalidation of previewed files on edits, and the shared client’s local refusal wording. Replay becomes available only after opening the case.","inputs":["src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the disclosure and upload controls against the touch target minimum. Desktop keeps intrinsic sizing and the benchmark case workflow remains unchanged.","inputs":["src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Confirmed the setup form has an active unsaved guard with explicit local Close handling and a discard modal. The registration adds coverage without an exemption.","inputs":["scripts/unsaved-guard-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"The real worktree runner and route tests create local Git repositories and subprocesses. Both suites now use the existing heavy resource classification.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The real worktree runner and route tests create local Git repositories and subprocesses. Both suites now use the existing heavy resource classification.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the light and dark phone and desktop setup journeys, with real feature switches and case export. Only model discovery is supplied by a fixture. The journey does not authorize or launch a provider.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the light and dark phone and desktop setup journeys, with real feature switches and case export. Only model discovery is supplied by a fixture. The journey does not authorize or launch a provider.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the light and dark phone and desktop setup journeys, with real feature switches and case export. Only model discovery is supplied by a fixture. The journey does not authorize or launch a provider.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the light and dark phone and desktop setup journeys, with real feature switches and case export. Only model discovery is supplied by a fixture. The journey does not authorize or launch a provider.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/architecture.md","note":"Verified that the new task-benchmark-replay entry points directly to the contract types and constants and leaves all existing public subpaths intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Verified that the new task-benchmark-replay entry points directly to the contract types and constants and leaves all existing public subpaths intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified that the new task-benchmark-replay entry points directly to the contract types and constants and leaves all existing public subpaths intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Verified that the new task-benchmark-replay entry points directly to the contract types and constants and leaves all existing public subpaths intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Verified that the new task-benchmark-replay entry points directly to the contract types and constants and leaves all existing public subpaths intact.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked plan, start, list, cancel, verdict and engine discovery against their mounted paths, access checks and per-arm failure states.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked plan, start, list, cancel, verdict and engine discovery against their mounted paths, access checks and per-arm failure states.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Cross-checked the added replay entry against the package export and plan, run, approval and warning types.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Cross-checked the added replay entry against the package export and plan, run, approval and warning types.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Cross-checked the added replay entry against the package export and plan, run, approval and warning types.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the separate preview setup and limitations, shared repository history, provider cost, and the difference between the operator’s judgment and an automated grade.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the separate preview setup and limitations, shared repository history, provider cost, and the difference between the operator’s judgment and an automated grade.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the replay path from the existing case codec through the existing execution binding and orchestration service to the run store. Session context suppression is limited to the internal benchmark launch.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Traced the internal replay flag to the single project context lookup. Ordinary session startup and successor context handling are unchanged. A new benchmark chat starts without the project brief or memory.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"The optional internal flag reaches only server-owned session startup. No request-body field or new public session lifecycle transition is added.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional internal flag reaches only server-owned session startup. No request-body field or new public session lifecycle transition is added.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"The optional internal flag reaches only server-owned session startup. No request-body field or new public session lifecycle transition is added.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"The optional internal flag reaches only server-owned session startup. No request-body field or new public session lifecycle transition is added.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The optional internal flag reaches only server-owned session startup. No request-body field or new public session lifecycle transition is added.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The optional internal flag reaches only server-owned session startup. No request-body field or new public session lifecycle transition is added.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The optional internal flag reaches only server-owned session startup. No request-body field or new public session lifecycle transition is added.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"The optional internal flag reaches only server-owned session startup. No request-body field or new public session lifecycle transition is added.","inputs":["src-server/services/orchestration/session-command-module.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Verified that the generated shipped topic bundle follows the reviewed benchmark settings and API sources. The topic selection and reader are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the two person-only entries for launching a paid comparison after explicit confirmation and for the operator’s verdict. Neither operation is delegated to an agent.","inputs":["scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The completed Task Plan panel loads the benchmark code only when its preview is enabled. The panel still owns the additional replay switch. The other tabs and their existing actions retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The completed Task Plan panel loads the benchmark code only when its preview is enabled. The panel still owns the additional replay switch. The other tabs and their existing actions retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The completed Task Plan panel loads the benchmark code only when its preview is enabled. The panel still owns the additional replay switch. The other tabs and their existing actions retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The completed Task Plan panel loads the benchmark code only when its preview is enabled. The panel still owns the additional replay switch. The other tabs and their existing actions retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The completed Task Plan panel loads the benchmark code only when its preview is enabled. The panel still owns the additional replay switch. The other tabs and their existing actions retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The completed Task Plan panel loads the benchmark code only when its preview is enabled. The panel still owns the additional replay switch. The other tabs and their existing actions retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The completed Task Plan panel loads the benchmark code only when its preview is enabled. The panel still owns the additional replay switch. The other tabs and their existing actions retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The completed Task Plan panel loads the benchmark code only when its preview is enabled. The panel still owns the additional replay switch. The other tabs and their existing actions retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The completed Task Plan panel loads the benchmark code only when its preview is enabled. The panel still owns the additional replay switch. The other tabs and their existing actions retain their behavior.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

@@ -10,7 +10,9 @@ Tasks, approvals or conversations into it.
 Enable **Apps library** in **Settings → Advanced → Feature previews**, then
 choose **Your apps** in the **Apps** section. On a phone, open the
 navigation drawer first. Expand the rail to see **Your apps**. Use
-**Discover** to add apps.
+**Discover** to add apps. Turning the preview off closes Apps and removes
+**Your apps**. Your Boards and their details stay under **Apps**, and Apps
+stays closed when you turn the preview on again.
 
 The Apps launcher searches your personal layouts by name, description, address
 and plugin. **Your Boards** lists records without a plugin source; **Plugin
@@ -130,6 +132,12 @@ With the **Plugin apps** preview on, the menu is an app's menu instead:
 you choose for you alone, across devices. **Remove…** asks first and offers
 **Undo** like **Delete**; removing an installed app's Board leaves the app
 installed.
+
+Open **About** to check an installed app’s permissions and setup. If the
+app needs a model, choose **Connect a model**. Adding a Project view keeps
+your personal entry. The app controls where its records are saved.
+For example, [Meeting Notes](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#kontour-ai) lets you
+choose a store before saving the transcript.
 
 After you confirm **Delete**, or choose a Project in **Move to project…**, the
 Board leaves the sidebar and a notice offers **Undo**. **⌘Z** on macOS or

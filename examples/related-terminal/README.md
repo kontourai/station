@@ -10,10 +10,10 @@ the public SDK.
 
 ## What it demonstrates
 
-- The plugin names a binding (`project`, or `thread:<id>` for a session of
-  the same Project) and asks for a `new` shell. It never names a program or a
-  working directory: the server resolves the shell and decides the cwd from
-  the binding.
+- The launcher requests a new shell with `binding: 'project'`. The server
+  chooses the program and working directory. The SDK also accepts
+  `thread:<id>` for a session in this Project, but this example always
+  uses the Project binding.
 - Station renders the terminal itself, on its own socket, as the person
   viewing. A new shell needs their `terminal:operate`; without it the open is
   `not-authorized`. Opening an existing `terminalId` needs
@@ -25,11 +25,25 @@ the public SDK.
 
 ## Install and try
 
-1. Build it with `station plugin build` in this directory, then install the
-   directory with `station plugin install ./examples/related-terminal` (or
-   through **Apps › Library → Install plugin**).
+Start in the Station checkout with its dependencies installed. Use a
+[local Station target](../../docs/guides/build-your-first-plugin.md#install-it-into-station)
+that the CLI discovers automatically. An explicit API address or saved
+Station requires a Git URL for installation.
+
+1. From the repository root, run these commands. Check the target before
+   installing, then review the requested permissions.
+
+   ```sh
+   cd examples/related-terminal
+   ../../station plugin build
+   ../../station target
+   ../../station plugin install .
+   ```
+
 2. Open a Project, choose **Add pane**, and open **Terminal launcher**.
-3. Choose **Open a terminal**. A shell opens with the Tools, below.
+3. Choose **Open a terminal**. On desktop the shell opens in Tools. Use
+   **Show terminal** to reveal it. **Close terminal pane** leaves it running.
+   Exit the shell when you finish.
 
 ## Verify
 

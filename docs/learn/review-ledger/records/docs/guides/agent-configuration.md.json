@@ -270,7 +270,23 @@
 
     "src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx",
 
-    "src-ui/src/views/project-settings/AgentsSection.tsx"
+    "src-ui/src/views/project-settings/AgentsSection.tsx",
+
+    "src-ui/src/views/account/GuestTaskAgent.tsx",
+
+    "src-ui/src/views/account/GuestAgentAnswers.tsx",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
+    "tests/helpers/guest-answer-review.ts",
+
+    "src-ui/src/views/account/GuestReviewSelection.tsx",
+
+    "src-server/routes/agents/shared-task-models.ts",
+
+    "src-server/routes/agents/__tests__/agent-audience-contract.routes.test.ts",
+
+    "src-server/services/agents/station-tools-server.ts"
   ],
 
   "checks": [

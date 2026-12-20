@@ -26,7 +26,9 @@ import {
   type PluginManifest,
 } from '@kontourai/station-contracts/plugin';
 import type { PluginRegistryTrust } from '@kontourai/station-contracts/registry-trust';
+import { pluginAgentInstallationBinding } from '../../domain/plugin-agent-ownership.js';
 import { errorMessage } from '../../routes/schemas/schemas.js';
+import { isPortableKitPaneId } from '../../services/projects/portable-kit-workspace-panes.js';
 import { readCurrentWorkspacePaneCatalog } from '../../services/projects/workspace-pane-catalog.js';
 import { execGit, isLocalGitSource } from '../../utils/git-exec.js';
 import {
@@ -673,6 +675,33 @@ export async function fetchPluginSource(
   return { tempDir, tempName };
 }
 
+// Reinstall replaces this plugin's own definitions. Offering to skip one
+// would remove the old definition and omit its replacement. The installer
+// independently rechecks ownership before publishing anything.
+function replacesOwnAgent(
+  pluginsDir: string,
+  plugin: string,
+  agentDir: string,
+  slug: string,
+): boolean {
+  if (
+    !isCanonicalPluginId(plugin) ||
+    pluginAgentInstallationBinding(agentDir)?.plugin !== plugin
+  )
+    return false;
+  try {
+    const installed = readPluginManifestFileSync(
+      join(pluginsDir, plugin, 'plugin.json'),
+    ) as PluginManifest;
+    return (
+      installed.name === plugin &&
+      !!installed.agents?.some((agent) => agent.slug === slug)
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function detectPluginConflicts(
   manifest: PluginManifest,
   agentsDir: string,
@@ -683,7 +712,11 @@ export function detectPluginConflicts(
 
   for (const agent of manifest.agents || []) {
     const slug = agent.slug;
-    if (existsSync(join(agentsDir, slug, 'agent.json'))) {
+    const directory = join(agentsDir, slug);
+    if (
+      existsSync(join(directory, 'agent.json')) &&
+      !replacesOwnAgent(pluginsDir, manifest.name, directory, slug)
+    ) {
       conflicts.push({
         type: 'agent',
         id: slug,
@@ -692,6 +725,10 @@ export function detectPluginConflicts(
     }
   }
 
+  // #2901: a layout slug of `portable` is not a conflict here. It collides
+  // only when an installed Kit's ref equals this plugin's name, and the pane
+  // catalogue already leaves out any tab pane whose id equals a Kit pane's id,
+  // so flagging every `portable` slug would untick a harmless layout.
   if (!manifest.layout && !manifest.workspacePanes?.length) return conflicts;
   if (!existsSync(pluginsDir)) return conflicts;
 
@@ -734,6 +771,10 @@ export function detectWorkspacePaneCatalogConflicts(
     '__plugin-install-preflight__',
   );
   return manifest.workspacePanes.flatMap((pane) => {
+    // #2901: Kit pane ids are reserved even when no Kit holds this one yet;
+    // a Kit installed later would otherwise share the plugin pane's id.
+    if (isPortableKitPaneId(pane.id))
+      return [{ type: 'pane' as const, id: pane.id, existingSource: 'kit' }];
     const existing = existingCatalog.descriptors.find(
       (descriptor) => descriptor.id === pane.id,
     );

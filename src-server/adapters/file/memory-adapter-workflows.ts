@@ -1,4 +1,4 @@
-import type { WorkflowStateEntry } from '@voltagent/core';
+import type { WorkflowStateEntry } from '../../domain/conversation-memory-storage.js';
 
 type SerializedSuspension = Omit<
   NonNullable<WorkflowStateEntry['suspension']>,

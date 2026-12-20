@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
-import { InboxTaskRow } from '../components/chat-dock/ChatDockInboxRows';
+import { InboxTaskRow } from '../components/chat-dock/InboxTaskRow';
 import { useSwipeActions } from '../hooks/useSwipeActions';
 import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 import {

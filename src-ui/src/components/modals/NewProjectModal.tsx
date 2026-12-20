@@ -9,7 +9,7 @@ export interface NewProjectModalProps {
   returnFocusTarget?: HTMLElement | null;
 }
 
-/** Thin route-modal orchestrator; details, starter selection, and submit retry stay focused. */
+/** The route modal and the Project picker share the same setup flow. */
 export function NewProjectModal({
   isOpen,
   onClose,

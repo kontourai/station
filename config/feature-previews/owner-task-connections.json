@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-12-12",
+  "reviewBy": "2027-01-26",
+  "promotionCriteria": "Verify sender review and receiver approval on desktop and in a local browser, including refusal after revocation, and record 30 days without a security or setup regression.",
+  "extensions": []
+}

@@ -10,6 +10,7 @@ import {
 import {
   gitHubIssueUrlFromWorkItemRef,
   type ProviderWorkItem,
+  trackerIssueUrl,
   workItemRefFromGitHubIssueUrl,
   workItemRefKey,
 } from '@kontourai/station-contracts/work-item-provider';
@@ -62,8 +63,8 @@ export const trackers = (i: WorkItem) => [
   ),
 ];
 export function trackerUrl(ref: string) {
-  const github = gitHubIssueUrlFromWorkItemRef(ref);
-  if (github) return github;
+  const canonical = gitHubIssueUrlFromWorkItemRef(ref) ?? trackerIssueUrl(ref);
+  if (canonical) return canonical;
   try {
     const url = new URL(ref);
     if (url.protocol === 'https:' && !url.username && !url.password)
@@ -233,7 +234,8 @@ export function buildWorkGroups(
           if (!refs.length) add('', 'No tracker item');
           const seen = new Set<string>();
           for (const ref of refs) {
-            const normalized = workItemRefFromGitHubIssueUrl(ref) ?? ref;
+            const normalized =
+              workItemRefFromGitHubIssueUrl(ref) ?? trackerIssueUrl(ref) ?? ref;
             const key = normalized.includes(':')
               ? workItemRefKey(normalized)
               : JSON.stringify([item.key, ref]);

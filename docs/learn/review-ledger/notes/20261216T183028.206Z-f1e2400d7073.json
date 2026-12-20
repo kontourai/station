@@ -1,0 +1,49 @@
+{
+  "revision": "a7c0fa063bf13f75c63087a178a7e0001ca0aa98",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Compared the native route priorities with the health coordinator. The focused route test exercises healthy loopback, approved HTTPS failover and return. On this Mac the Nightly UI stayed on loopback with route publication enabled.","inputs":["docs/design/station-routes.md","src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked troubleshooting against desktop bundle admission and the native Station menu. Verified the local app screens in Nightly and legacy retry in the renderer test.","inputs":["docs/guides/plugins.md","src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/design/mobile-credential-authority.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"docs/design/station-routes.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked native profile projection and health selection. Only this desktop’s own loopback service moves ahead of admitted HTTPS routes. Pairing, authorization, persisted endpoints, and alternate eligibility are unchanged. The route design records the order.","inputs":["src-ui/src/platform/native/stationProfileStorage.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the unsupported tab fallback. Legacy tabs can retry when the layout names a failed plugin. Inventory, consent, hidden tabs, and unrelated missing components keep their previous behavior. The plugin guide covers recovery.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the unsupported tab fallback. Legacy tabs can retry when the layout names a failed plugin. Inventory, consent, hidden tabs, and unrelated missing components keep their previous behavior. The plugin guide covers recovery.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the unsupported tab fallback. Legacy tabs can retry when the layout names a failed plugin. Inventory, consent, hidden tabs, and unrelated missing components keep their previous behavior. The plugin guide covers recovery.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the unsupported tab fallback. Legacy tabs can retry when the layout names a failed plugin. Inventory, consent, hidden tabs, and unrelated missing components keep their previous behavior. The plugin guide covers recovery.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the unsupported tab fallback. Legacy tabs can retry when the layout names a failed plugin. Inventory, consent, hidden tabs, and unrelated missing components keep their previous behavior. The plugin guide covers recovery.","inputs":["src-ui/src/layouts/index.tsx"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked retry through the renderer for typed and legacy tabs plus an unrelated failed plugin. The first-plugin guide still directs authors to verify a real control in the pane.","inputs":["src-ui/src/__tests__/layout-renderer-dispatch.test.tsx"]},
+
+    {"path":"README.md","note":"Reviewed links to plugin setup and verification. The guide adds an active route check for desktop app failures and retains the same bundle, permission and SDK contracts.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Reviewed links to plugin setup and verification. The guide adds an active route check for desktop app failures and retains the same bundle, permission and SDK contracts.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed links to plugin setup and verification. The guide adds an active route check for desktop app failures and retains the same bundle, permission and SDK contracts.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed links to plugin setup and verification. The guide adds an active route check for desktop app failures and retains the same bundle, permission and SDK contracts.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

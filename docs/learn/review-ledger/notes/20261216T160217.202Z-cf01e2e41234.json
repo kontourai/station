@@ -1,0 +1,7 @@
+{
+  "revision": "aecfb8df22ea32031625790cac7caaa2a7171260",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Checked the revised alert pointer and hover styling against keyboard focus, hit testing and reduced motion. Delivery and gesture semantics are unchanged.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/ToastStack.css"]}
+  ]
+}

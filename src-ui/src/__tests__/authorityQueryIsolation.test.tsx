@@ -22,7 +22,11 @@
  * @vitest-environment jsdom
  */
 
-import { useConnections } from '@kontourai/station-connect';
+import {
+  ConnectionStore,
+  ConnectionsProvider,
+  useConnections,
+} from '@kontourai/station-connect';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import { useUserLookup } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
@@ -37,6 +41,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -47,7 +52,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // through (`api.ts` re-exports `./api-core`), so the global-origin hazard
 // under test is the real one.
 import { _getApiBase } from '../../../packages/sdk/src/api-core';
-import { ApiBaseProvider } from '../contexts/ApiBaseContext';
+import {
+  ApiBaseProvider,
+  useHostRequestAuthorityScope,
+} from '../contexts/ApiBaseContext';
 import {
   useAuthorityPersistence,
   useClientBootstrapReadiness,
@@ -480,6 +488,48 @@ afterEach(async () => {
 });
 
 describe('authority query isolation (real provider tree, mocked wire)', () => {
+  it('re-renders host scopes without fetching dispatch credentials and retires a rotated scope', () => {
+    const values = new Map<string, string>();
+    const store = new ConnectionStore({
+      storage: {
+        get: (key) => values.get(key) ?? null,
+        set: (key, value) => {
+          values.set(key, value);
+        },
+        remove: (key) => {
+          values.delete(key);
+        },
+      },
+    });
+    const station = store.add('Home', 'https://scope.test');
+    store.setCredential(station.id, 'first');
+    const read = vi.spyOn(store, 'getCredential');
+    const generation = vi.spyOn(store, 'credentialGeneration');
+    const { result, rerender } = renderHook(
+      () => useHostRequestAuthorityScope(),
+      {
+        wrapper: ({ children }) => (
+          <ConnectionsProvider store={store} defaultUrl={station.url}>
+            {children}
+          </ConnectionsProvider>
+        ),
+      },
+    );
+    const initial = result.current;
+    if (!initial) throw new Error('missing host scope');
+    rerender();
+    expect(initial.isCurrent()).toBe(true);
+    expect(result.current).toBe(initial);
+    expect(read).not.toHaveBeenCalled();
+    expect(generation).not.toHaveBeenCalled();
+    act(() => {
+      store.setCredential(station.id, 'rotated');
+      expect(initial.isCurrent()).toBe(false);
+    });
+    expect(result.current?.isCurrent()).toBe(true);
+    expect(result.current?.authorityKey).not.toBe(initial.authorityKey);
+  });
+
   it('verifies the first authority with its captured scope and serves its data from a namespaced shelf', async () => {
     const harness = createHarness();
     harness.observationPlan.set('default', async () => OBS_DEFAULT);

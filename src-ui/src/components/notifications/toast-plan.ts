@@ -1,0 +1,132 @@
+import type { FeatureSettings } from '@kontourai/station-contracts/device-settings';
+import type { AgentNotificationLevel } from '@kontourai/station-contracts/notification-preferences';
+import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
+import { activeChatsStore } from '../../contexts/active-chats-store';
+import type { useNotificationHistory } from '../../contexts/ToastContext';
+import { notificationOpenTarget } from '../../lib/notificationStationOpen';
+import { selectToastStackItems } from './toast-stack-layout';
+
+export type Notice = ReturnType<typeof useNotificationHistory>[number];
+export interface ToastPreferences {
+  mode: NonNullable<FeatureSettings['toastMode']>;
+  projects: readonly { slug: string; id: string; name: string }[];
+  perProject: Record<string, AgentNotificationLevel>;
+  perAgent?: Record<string, AgentNotificationLevel>;
+  agentNotifications?: AgentNotificationLevel;
+  loading?: boolean;
+}
+
+function describe(item: Notice, preferences: ToastPreferences) {
+  const envelope = readNotificationEnvelope({ metadata: item.metadata });
+  const source = envelope?.source;
+  const projectId =
+    source && 'projectId' in source ? source.projectId : undefined;
+  const slug =
+    !projectId && item.sessionId
+      ? activeChatsStore.getChatForExecutionSession(item.sessionId)?.projectSlug
+      : undefined;
+  const project = preferences.projects.find((candidate) =>
+    projectId ? candidate.id === projectId : candidate.slug === slug,
+  );
+  const projectLevel = preferences.perProject[projectId ?? project?.id ?? ''];
+  const level =
+    source?.kind === 'agent'
+      ? (preferences.perAgent?.[source.agent ?? ''] ??
+        projectLevel ??
+        preferences.agentNotifications)
+      : projectLevel;
+  const important = Boolean(
+    item.dedupeKey === 'settings-alert-preview' ||
+      item.actionError ||
+      item.pendingAction !== undefined ||
+      item.needsAttention ||
+      item.type === 'error' ||
+      item.type === 'warning' ||
+      envelope?.urgency === 'failed' ||
+      envelope?.urgency === 'attention' ||
+      item.actions?.some(
+        (action) =>
+          !action.opensDestination && action.onClick !== item.onNavigate,
+      ) ||
+      item.metadata?.surface === 'connections:pairing',
+  );
+  return {
+    project,
+    important,
+    muted:
+      level === 'off' ||
+      preferences.mode === 'quiet' ||
+      (!important &&
+        (level === 'attention-only' || preferences.mode === 'important')),
+  };
+}
+
+// Once a burst folds, freeing a slot must never replay the older cards.
+export function planToasts(
+  items: Notice[],
+  phone: boolean,
+  preferences?: ToastPreferences,
+) {
+  const group: Notice[] = [];
+  const quiet: Notice[] = [];
+  const compact: Notice[] = [];
+  const projects = new Map<string, string>();
+  const available = items.filter((item) => item.presentation !== 'quiet');
+  if (!preferences)
+    return {
+      cards: selectToastStackItems(available, phone),
+      group,
+      quiet,
+      compact,
+      projects,
+      importantCount: 0,
+    };
+  const priority: Notice[] = [];
+  const routine: Notice[] = [];
+  const undo: Notice[] = [];
+  let importantCount = 0;
+  for (const item of available) {
+    if (item.undo && !item.actionError) {
+      if (item.presentation === 'compact' || undo.length) compact.push(item);
+      else undo.push(item);
+      continue;
+    }
+    const { important, project, muted } = describe(item, preferences);
+    if (project) projects.set(item.id, project.name);
+    if (item.pendingAction !== undefined || item.actionError)
+      priority.unshift(item);
+    else if (muted) quiet.push(item);
+    else if (preferences.loading && (item.sessionId || item.metadata?.envelope))
+      continue;
+    else if (item.presentation === 'grouped') {
+      group.push(item);
+      if (important) importantCount++;
+    } else if (important) priority.push(item);
+    else routine.push(item);
+  }
+  const cards = selectToastStackItems([...undo, ...priority], phone);
+  const overflow = priority.slice(cards.length - undo.length);
+  importantCount += overflow.length;
+  group.unshift(...overflow);
+  if (
+    group.length ||
+    selectToastStackItems([...cards, ...routine], phone).length <
+      cards.length + routine.length
+  ) {
+    group.push(...routine);
+  } else cards.push(...routine);
+  return { cards, group, quiet, compact, projects, importantCount };
+}
+
+export function toastTarget(item: Notice) {
+  const metadata = item.metadata;
+  if (!metadata || metadata.envelope) return;
+  const nav = metadata.navigateTo;
+  if (nav && typeof nav === 'object') {
+    if ('project' in nav && typeof nav.project === 'string' && nav.project)
+      return nav;
+    if ('mode' in nav && nav.mode === 'pair-device') return nav;
+    if ('path' in nav && notificationOpenTarget(nav.path)) return nav;
+  }
+  if (notificationOpenTarget(metadata.link)) return { path: metadata.link };
+}

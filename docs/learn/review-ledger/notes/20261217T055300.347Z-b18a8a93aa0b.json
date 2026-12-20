@@ -1,0 +1,7 @@
+{
+  "revision": "c77df1e048184a04d2a0e18c1225c0fb15acddca",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the phone bar and dock geometry claims; the picker's 560-768px 44px rule and the bar's side-only inset do not contradict the edge-reserve and visual-viewport text.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/control-surfaces.css"]}
+  ]
+}

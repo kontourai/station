@@ -90,6 +90,17 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* Longer labels such as Expressive need room on a narrow three-way
+   track. Scale with its width, bounded by the user's scaled type tokens,
+   without shrinking the equal-width radio targets. */
+.segmented--choice:has(> :nth-child(3):last-child) {
+  container-type: inline-size;
+}
+
+.segmented--choice:has(> :nth-child(3):last-child) > .segmented__option {
+  font-size: clamp(var(--k-text-xs), 6cqi, var(--st-body));
+}
+
 .segmented--choice input[type="radio"] {
   position: absolute;
   inset: 0;

@@ -1,0 +1,67 @@
+.task-markdown {
+  min-width: 0;
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.task-markdown > * {
+  margin: 0;
+}
+.task-markdown > * + * {
+  margin-block-start: var(--k-space-2);
+}
+.task-markdown :is(h1, h2, h3, h4, h5, h6) {
+  font-size: var(--k-text-md);
+  line-height: 1.35;
+}
+.task-markdown :is(ul, ol) {
+  padding-inline-start: var(--k-space-5);
+  margin-block-end: 0;
+}
+.task-markdown ul {
+  list-style: disc;
+}
+.task-markdown li {
+  border: 0;
+}
+.task-markdown li + li {
+  margin-block-start: var(--k-space-1);
+}
+.task-markdown .task-list-item {
+  list-style: none;
+}
+.task-markdown .task-list-item > input {
+  margin-inline: calc(-1 * var(--k-space-5)) var(--k-space-1);
+  accent-color: var(--k-action);
+}
+.task-markdown blockquote {
+  margin-inline: 0;
+  border-inline-start: 3px solid var(--k-line-strong);
+  padding-inline-start: var(--k-space-3);
+}
+.task-markdown :is(pre, section) {
+  max-width: 100%;
+  overflow: auto;
+}
+.task-markdown code {
+  font-size: var(--k-text-sm);
+  background: var(--k-panel-raised);
+  border-radius: var(--k-radius-sm);
+  padding-inline: var(--k-space-1);
+}
+.task-markdown pre {
+  padding: var(--k-space-2);
+  white-space: pre-wrap;
+}
+.task-markdown table {
+  border-collapse: collapse;
+}
+.task-markdown :is(th, td) {
+  min-width: 7em;
+  padding: var(--k-space-2);
+  text-align: start;
+  border: var(--k-border-thin) solid var(--k-line);
+}
+.task-markdown a {
+  color: var(--k-action);
+}

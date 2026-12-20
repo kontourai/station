@@ -1,0 +1,11 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked that the message action menu gets the same hold reason and restrictions through the conversation context. #5869","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked that the message action menu gets the same hold reason and restrictions through the conversation context. #5869","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked that the message action menu gets the same hold reason and restrictions through the conversation context. #5869","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

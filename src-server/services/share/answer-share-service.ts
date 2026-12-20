@@ -231,7 +231,16 @@ export class AnswerShareService {
       ownerUserId?: string | null;
     },
     authority?: SessionReadAuthority,
-  ): Promise<AnswerShareMintResult | { error: 'answer-not-found' }> {
+    /**
+     * Asked once the caller's read found the answer, before anything is
+     * minted: false refuses the share (#5869, a held automation chat).
+     */
+    admit?: () => boolean,
+  ): Promise<
+    | AnswerShareMintResult
+    | { error: 'answer-not-found' }
+    | { error: 'not-admitted' }
+  > {
     const message = this.#findTurnMessage(
       input.sessionId,
       input.turnId,
@@ -240,6 +249,10 @@ export class AnswerShareService {
     if (!message) {
       answerSharesMinted.add(1, { outcome: 'answer_not_found' });
       return { error: 'answer-not-found' };
+    }
+    if (admit && !admit()) {
+      answerSharesMinted.add(1, { outcome: 'not_admitted' });
+      return { error: 'not-admitted' };
     }
     // Recorded at mint, never derived at read (archive#1598). Derivation's
     // failure mode — the session-to-channel mapping changes and the derived

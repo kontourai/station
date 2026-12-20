@@ -11,6 +11,7 @@ import {
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react';
 import type React from 'react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -59,7 +60,7 @@ vi.mock('../hooks/useExecutionStationCatalog', () => ({
         id: 'asleep',
         name: 'Asleep',
         kind: 'paired',
-        unavailableReason: 'Unreachable',
+        readiness: { status: 'unreachable' },
       },
     ],
   }),
@@ -77,6 +78,10 @@ vi.mock('../hooks/useStationModelCatalog', () => ({
         available: true,
         executionAgentId: 'receiver-engine',
         expectedDefinitionFingerprint: 'sha256:profile',
+        capabilities: {
+          supportsEffort: true,
+          supportedEffortLevels: ['low', 'high'],
+        },
       },
     ],
   }),
@@ -200,6 +205,44 @@ describe('continuing a chat on a paired Station', () => {
       behind: 0,
       lastCommit: null,
     });
+  });
+
+  test('passes picker effort to the first send after reloading an uncertain handoff', async () => {
+    handoffConversationToStation
+      .mockRejectedValueOnce(new Error('Unconfirmed'))
+      .mockResolvedValueOnce(receipt);
+    const first = renderDialog();
+    await chooseReceiver();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Agent & model: Claude, Receiver model',
+      }),
+    );
+    const picker = within(
+      screen.getByRole('dialog', { name: 'Agent & model' }),
+    );
+    fireEvent.click(picker.getByRole('radio', { name: 'High' }));
+    fireEvent.keyDown(picker.getByRole('searchbox'), { key: 'Escape' });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Continue on Receiver' }),
+    );
+    await screen.findByRole('button', { name: 'Retry safely' });
+    first.unmount();
+    const second = renderDialog();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry safely' }),
+    );
+    await waitFor(() =>
+      expect(second.onContinuedOnStation).toHaveBeenCalledWith(
+        expect.objectContaining({
+          modelId: 'model-r',
+          providerOptions: { effort: 'high' },
+        }),
+      ),
+    );
+    expect(handoffConversationToStation.mock.calls[1]?.[2]).toEqual(
+      handoffConversationToStation.mock.calls[0]?.[2],
+    );
   });
 
   test('says what stays behind, retries an unconfirmed handoff with the same key, then hands the dock the new chat', async () => {

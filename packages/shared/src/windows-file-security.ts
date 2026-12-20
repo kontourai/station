@@ -10,7 +10,15 @@ import {
 
 type Koffi = typeof import('koffi');
 type NativeFunction = ReturnType<ReturnType<Koffi['load']>['func']>;
-type FileOperation = 'read' | 'append' | 'create' | 'log';
+type FileOperation = 'read' | 'continuity' | 'append' | 'create' | 'log';
+
+const fileAccess = {
+  read: 0x80060000,
+  continuity: 0x800e0000, // GENERIC_READ | READ_CONTROL | WRITE_DAC | WRITE_OWNER
+  log: 0x80060004,
+  create: 0xc0070000,
+  append: 0xc0060000,
+} satisfies Record<FileOperation, number>;
 
 let native:
   | { koffi: Koffi; functions: Record<string, NativeFunction>; sid: Buffer }
@@ -30,6 +38,12 @@ function api() {
   const runtime = koffi.load(null);
   const functions: Record<string, NativeFunction> = {
     uv_open_osfhandle: runtime.func('int uv_open_osfhandle(intptr_t handle)'),
+    GetDriveTypeW: kernel.func(
+      'uint32_t __stdcall GetDriveTypeW(const char16_t *root)',
+    ),
+    CreateDirectoryW: kernel.func(
+      'int __stdcall CreateDirectoryW(const char16_t *path, const void *security)',
+    ),
     CreateFileW: kernel.func(
       'intptr_t __stdcall CreateFileW(const char16_t *path, uint32_t access, uint32_t share, const void *security, uint32_t disposition, uint32_t flags, intptr_t templateFile)',
     ),
@@ -51,6 +65,9 @@ function api() {
     ),
     GetTokenInformation: security.func(
       'int __stdcall GetTokenInformation(intptr_t token, uint32_t kind, _Out_ uint8_t *information, uint32_t size, _Out_ uint32_t *needed)',
+    ),
+    IsWellKnownSid: security.func(
+      'int __stdcall IsWellKnownSid(const void *sid, int kind)',
     ),
     GetLengthSid: security.func(
       'uint32_t __stdcall GetLengthSid(const void *sid)',
@@ -88,8 +105,8 @@ function api() {
     InitializeAcl: security.func(
       'int __stdcall InitializeAcl(_Out_ uint8_t *acl, uint32_t size, uint32_t revision)',
     ),
-    AddAccessAllowedAce: security.func(
-      'int __stdcall AddAccessAllowedAce(uint8_t *acl, uint32_t revision, uint32_t mask, const void *sid)',
+    AddAccessAllowedAceEx: security.func(
+      'int __stdcall AddAccessAllowedAceEx(uint8_t *acl, uint32_t revision, uint32_t flags, uint32_t mask, const void *sid)',
     ),
     ReadFile: kernel.func(
       'int __stdcall ReadFile(intptr_t handle, _Out_ uint8_t *buffer, uint32_t size, _Out_ uint32_t *read, void *overlapped)',
@@ -150,7 +167,43 @@ function assertNoReparse(file: string): void {
   }
 }
 
-function assertPrivateHandle(handle: number, requireProtected = true): boolean {
+// An elevated Windows process can have BUILTIN\Administrators as its
+// TokenOwner even though the file inherits only the user's full-control ACE.
+// Compare the actual process default, never just administrator membership.
+function isDefaultAdminOwner(owner: unknown): boolean {
+  const { functions, koffi } = api();
+  if (!functions.IsWellKnownSid(owner, 26 /* WinBuiltinAdministratorsSid */))
+    return false;
+  const token = [0];
+  if (!functions.OpenProcessToken(functions.GetCurrentProcess(), 8, token))
+    return false;
+  try {
+    const needed = [0];
+    const info = Buffer.alloc(8 + 68); // TOKEN_OWNER pointer + SECURITY_MAX_SID_SIZE
+    return Boolean(
+      functions.GetTokenInformation(
+        token[0],
+        4 /* TokenOwner */,
+        info,
+        info.length,
+        needed,
+      ) && functions.EqualSid(owner, koffi.decode(info, 'void *')),
+    );
+  } finally {
+    functions.CloseHandle(token[0]);
+  }
+}
+
+function assertPrivateHandle(
+  handle: number,
+  policy:
+    | 'protected'
+    | 'inheritable'
+    | 'allow-inherited'
+    | 'continuity' = 'protected',
+): boolean {
+  const requireInheritance = policy === 'inheritable';
+  const requireProtected = policy === 'protected' || requireInheritance;
   const { koffi, functions, sid } = api();
   const owner = [null];
   const dacl = [null];
@@ -173,7 +226,6 @@ function assertPrivateHandle(handle: number, requireProtected = true): boolean {
     const information = Buffer.alloc(12);
     const ace = [null];
     if (
-      !functions.EqualSid(owner[0], sid) ||
       !functions.GetSecurityDescriptorControl(security[0], control, revision) ||
       (requireProtected && (control[0] & 0x1000) === 0) ||
       !dacl[0] ||
@@ -194,12 +246,25 @@ function assertPrivateHandle(handle: number, requireProtected = true): boolean {
     );
     if (
       header[0] !== 0 ||
+      // SQLite creates its own sidecars. The only ACE must cover this
+      // directory, child directories and files, without propagation limits.
+      (requireInheritance && (header[1] & 0x0f) !== 3) ||
       (header.readUInt32LE(4) & 0x1f01ff) !== 0x1f01ff ||
       !functions.EqualSid(bytes.subarray(8), sid)
     ) {
       throw new Error('Windows private file permits unrelated access');
     }
-    return (control[0] & 0x1000) !== 0;
+    const protectedDacl = (control[0] & 0x1000) !== 0;
+    if (!functions.EqualSid(owner[0], sid)) {
+      if (
+        policy !== 'continuity' ||
+        protectedDacl ||
+        (header[1] & ~0x10) !== 0 ||
+        !isDefaultAdminOwner(owner[0])
+      )
+        throw new Error('Windows private file is not current-user owned');
+    }
+    return protectedDacl;
   } finally {
     functions.LocalFree(security[0]);
   }
@@ -212,7 +277,7 @@ export function assertWindowsPrivateDirectory(directory: string): void {
   );
   try {
     const handle = ancestors[ancestors.length - 1];
-    if (!assertPrivateHandle(handle, false)) {
+    if (!assertPrivateHandle(handle, 'allow-inherited')) {
       const { functions } = api();
       const dacl = [null];
       const descriptor = [null];
@@ -303,6 +368,19 @@ function releaseAncestors(ancestors: number[]): void {
     );
 }
 
+/** Keep the containing directories in place for a Windows pathname operation. */
+export async function withWindowsPlainAncestors<T>(
+  file: string,
+  use: () => Promise<T>,
+): Promise<T> {
+  const ancestors = retainAncestors(file);
+  try {
+    return await use();
+  } finally {
+    releaseAncestors(ancestors);
+  }
+}
+
 function retainAncestors(file: string, privateDirectory = false): number[] {
   const { functions } = api();
   const paths: string[] = [];
@@ -357,20 +435,22 @@ function retainAncestors(file: string, privateDirectory = false): number[] {
   }
 }
 
-function openPrivateFile(
-  file: string,
-  operation: FileOperation,
-  ancestors: number[],
-  runtimeDescriptor: boolean,
-): WindowsPrivateFile {
+function privateAttributes(directory: boolean) {
   const { koffi, functions, sid } = api();
-  assertNoReparse(file);
-  if (operation === 'log') assertExecutionSafeParent(ancestors, file);
-  const acl = Buffer.alloc(8 + 8 + sid.length);
-  const security = Buffer.alloc(40);
+  // Both native pointers stay live with SECURITY_ATTRIBUTES in one allocation.
+  const data = Buffer.alloc(24 + 40 + 16 + sid.length);
+  const attributes = data.subarray(0, 24);
+  const security = data.subarray(24, 64);
+  const acl = data.subarray(64);
   if (
     !functions.InitializeAcl(acl, acl.length, 2) ||
-    !functions.AddAccessAllowedAce(acl, 2, 0x1f01ff, sid) ||
+    !functions.AddAccessAllowedAceEx(
+      acl,
+      2,
+      directory ? 3 : 0,
+      0x1f01ff,
+      sid,
+    ) ||
     !functions.InitializeSecurityDescriptor(security, 1) ||
     !functions.SetSecurityDescriptorOwner(security, sid, 0) ||
     !functions.SetSecurityDescriptorDacl(security, 1, acl, 0) ||
@@ -380,21 +460,64 @@ function openPrivateFile(
       `Windows private file ACL setup failed: ${functions.GetLastError()}`,
     );
   }
-  const attributes = Buffer.alloc(24);
   attributes.writeUInt32LE(attributes.length, 0);
   attributes.writeBigUInt64LE(koffi.address(security), 8);
+  return { attributes, acl };
+}
+
+export function isWindowsFixedDrive(root: string): boolean {
+  return api().functions.GetDriveTypeW(root) === 3;
+}
+
+/** Create with the final DACL, never repair or take ownership of a pre-existing directory. */
+export function verifyWindowsPrivateTree(
+  directory: string,
+  create = false,
+): void {
+  if (create) {
+    const parents = retainAncestors(directory);
+    try {
+      const { functions } = api();
+      const descriptor = privateAttributes(true);
+      if (!functions.CreateDirectoryW(directory, descriptor.attributes)) {
+        const error = functions.GetLastError();
+        if (error !== 183)
+          throw new Error(
+            `Windows private directory creation failed: ${error}`,
+          );
+      }
+    } finally {
+      releaseAncestors(parents);
+    }
+  }
+  const handles = retainAncestors(join(directory, '.station-directory-check'));
+  try {
+    assertPrivateHandle(handles[handles.length - 1], 'inheritable');
+  } finally {
+    releaseAncestors(handles);
+  }
+}
+
+function openPrivateFile(
+  file: string,
+  operation: FileOperation,
+  ancestors: number[],
+  runtimeDescriptor: boolean,
+): WindowsPrivateFile {
+  const { functions, sid } = api();
+  assertNoReparse(file);
+  if (operation === 'log') assertExecutionSafeParent(ancestors, file);
+  const continuity = operation === 'continuity';
+  // Retain and verify the parent before accepting any inherited child ACE.
+  if (continuity)
+    assertPrivateHandle(ancestors[ancestors.length - 1], 'inheritable');
+  const { attributes, acl } = privateAttributes(false);
   const handle = functions.CreateFileW(
     file,
-    operation === 'read'
-      ? 0x80060000
-      : operation === 'log'
-        ? 0x80060004
-        : operation === 'create'
-          ? 0xc0070000
-          : 0xc0060000,
+    fileAccess[operation],
     runtimeDescriptor ? (operation === 'log' ? 3 : 7) : 1,
     attributes,
-    operation === 'read' ? 3 : operation === 'create' ? 1 : 4,
+    operation === 'read' || continuity ? 3 : operation === 'create' ? 1 : 4,
     0x00200000,
     0,
   ) as number;
@@ -404,7 +527,9 @@ function openPrivateFile(
     );
   try {
     assertNoReparse(file);
-    fileInformation(handle);
+    const information = fileInformation(handle);
+    if (continuity && information.readUInt32LE(40) !== 1)
+      throw new Error('Windows continuity storage requires one link');
     if (operation === 'log') {
       const owner = [null];
       const descriptor = [null];
@@ -442,12 +567,17 @@ function openPrivateFile(
         functions.LocalFree(descriptor[0]);
       }
     }
-    if (!assertPrivateHandle(handle, false)) {
+    if (
+      !assertPrivateHandle(
+        handle,
+        continuity ? 'continuity' : 'allow-inherited',
+      )
+    ) {
       const status = functions.SetSecurityInfo(
         handle,
         1,
-        0x80000004,
-        null,
+        continuity ? 0x80000005 : 0x80000004,
+        continuity ? sid : null,
         null,
         acl,
         null,
@@ -676,6 +806,22 @@ class WindowsPrivateFile {
         `Windows private file truncate failed: ${functions.GetLastError()}`,
       );
     this.flush();
+    this.verify();
+  }
+
+  /** FILE_RENAME_INFO with ReplaceIfExists=false arbitrates concurrent installers. */
+  publishNew(target: string): void {
+    if (dirname(resolve(target)) !== dirname(resolve(this.file)))
+      throw new Error('Windows publication must retain its directory');
+    this.verify();
+    assertPrivateHandle(
+      this.ancestors[this.ancestors.length - 1],
+      'inheritable',
+    );
+    if (fileInformation(this.handle).readUInt32LE(40) !== 1)
+      throw new Error('Windows publication requires one link');
+    renamePrivateFile(this.handle, target, false);
+    this.file = target;
     this.verify();
   }
 

@@ -1,0 +1,7 @@
+{
+  "revision": "8ce7e2c703e7e55038fbc7afeaf4ae4eb29fa3fa",
+
+  "notes": [
+    {"path":"docs/user/personal-boards.md","note":"Added the off and on behavior of the Apps library preview: turning it off closes Apps and removes Your apps, Boards and details stay under Apps, and turning it on again leaves Apps closed. Checked against ProjectSidebarBoards and its live off/on/off sidebar test.","inputs":["docs/user/personal-boards.md","src-ui/src/__tests__/ProjectSidebarBoards.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]}
+  ]
+}

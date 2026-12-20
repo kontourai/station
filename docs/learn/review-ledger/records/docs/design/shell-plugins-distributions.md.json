@@ -74,7 +74,9 @@
 
     "src-ui/src/components/chat-dock/ChatDock.tsx",
 
-    "src-ui/src/views/HomeView.tsx"
+    "src-ui/src/views/HomeView.tsx",
+
+    "src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"
   ],
 
   "checks": [

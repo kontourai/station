@@ -2,7 +2,9 @@
 
 Status: implementation plan for [#5386](https://github.com/kontourai/station/issues/5386). GitHub owns live delivery state.
 
-This plan delivers [the first-release design](../design/first-release.md) as 105 slices in six phases. Each slice is one issue. A phase lands in parts: slices that have been reviewed and verified merge as soon as the phase's branch holds a coherent set of them, several slices to a pull request. Every numbered change in the design belongs to exactly one slice, or is listed under [Not in the first release](#not-in-the-first-release).
+This plan delivers [the first-release design](../design/first-release.md) in six phases. Each slice is one issue. A phase lands in parts: slices that have been reviewed and verified merge as soon as the phase's branch holds a coherent set of them, several slices to a pull request. Each numbered change belongs to one or more slices or appears under [Not in the first release](#not-in-the-first-release). A change that spans two surfaces can have a slice for each.
+
+When you edit the screens, update the area counts and the corresponding delivery or deferral rows. Run `npm run test:focused -- scripts/__tests__/first-release-design.test.ts` to check the counts and references.
 
 ## Rules
 
@@ -123,17 +125,17 @@ Done when: A person answers "what does it run on, what did it use, what did it d
 | 4.2 | #5443 | Build the Usage tab, with its chart tooltip and table view | `chat-02` 1, 2, 3, 4, 6, 7; `chat-03` 1, 2, 3, 4, 5, 6; `chat-04` 1, 2, 3; `chat-05` 1, 2; `chat-02` 5; `chat-02b` 1; `chat-02c` 1, 2 | M | 4.1, 0.3, 0.4 |
 | 4.4 | #5444 | Keep usage honest across model and engine changes | `chat-21` 1, 2, 3; `chat-22b` 1, 2; `chat-23` 1, 2 | M | 4.2, 0.3 |
 | 4.5 | #5445 | Draw the context ring's number and popover | `chat-01` 1, 2, 3, 4; `chat-25` 1 | S | 4.4 |
-| 4.6 | #5446 | Mark model changes, fresh contexts and engine switches in the transcript | `chat-24` 1, 2 | S | 0.4 |
+| 4.6 | #5446 | Mark model changes, fresh contexts and engine switches in the transcript | `chat-24` 1, 2, 3, 4, 5, 6 | S | 0.4 |
 | 4.7 | #5447 | Build the Work tab for the whole chat | `chat-07` 1, 2, 3, 4, 5, 6 | M | 4.1 |
 | 4.8 | #5448 | Build "About this answer" and show the Basis chip only on assessed answers | `chat-08` 1, 2, 3, 4, 5; `chat-09` 1, 2, 3, 4, 5, 6, 7 | M | 4.7 |
 | 4.9 | #5449 | Give message and answer actions one name each | `chat-12` 1, 2; `chat-13` 1, 2; `chat-20` 1, 2, 3, 4, 5 | M | 4.8 |
 | 4.10 | #5450 | Cut tool approval to three choices | `chat-14` 1, 2 | S |  |
 | 4.11 | #5451 | Reorganise the chat, composer and slash menus, and confirm a switch of agent | `chat-15` 1, 2; `chat-15b` 1; `chat-16` 1; `chat-17` 1; `chat-19` 1; `navigation-22` 1; `chat-26` 1, 2 | M | 4.1, 4.2, 0.5, 2.18 |
-| 4.13 | #5452 | Give inbox items one status, Mark done and one snooze list | `automations-inbox-13` 1, 2, 3, 4; `chat-18` 1; `automations-inbox-11` 10, 12 | M | 0.16 |
+| 4.13 | #5452 | Give inbox items one status, Mark done and one snooze list | `automations-inbox-13` 1, 2, 3, 4, 5; `chat-18` 1; `automations-inbox-11` 10, 12 | M | 0.16 |
 | 4.14 | #5453 | Rename Notifications to Inbox and simplify it | `automations-inbox-11` 1, 2, 3, 4, 5, 6, 7, 11; `automations-inbox-12` 1 | M | 4.13 |
 | 4.15 | #5454 | Let the bell popover answer what needs you | `automations-inbox-10` 1, 2, 3, 4, 5, 6, 7 | M | 4.13 |
-| 4.16 | #5487 | Say the "more than one model connection" refusal in plain words on chat, Home and the dock | follow-up of 0.17 | M | 0.17, 1.1 |
-| 4.17 | #5488 | Read a refused bound-agent start as not sent | follow-up of 0.17 | S | 2.20 |
+| 4.16 | #5487 | Say the "more than one provider" refusal in plain words on chat, Home and the dock | follow-up of 0.17 | M | 0.17, 1.1 |
+| 4.17 | #5488 | Read a proven pre-effect Station-agent relay refusal as not sent | follow-up of 0.17 | S | 2.20 |
 | 4.18 | #5489 | Remove the unused "delivery-unconfirmed" status word | follow-up of 0.16 | S | 0.16 |
 | 4.19 | #5490 | Read Cut off for every engine and on every surface | follow-up of 0.5 | M | 0.5 |
 | 4.20 | #5491 | Keep answered slash commands out of drafts, and keep New chat text | follow-up of 0.5 | S | 0.5 |

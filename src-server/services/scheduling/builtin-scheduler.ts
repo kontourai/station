@@ -267,8 +267,16 @@ const OWED_ANNOUNCEMENT_RETRY_JITTER_MS = 500;
 export type ScheduledTurnOutcome =
   | { kind: 'completed'; output: string }
   /** The turn ran and ended in failure (targeted runs only). */
-  | { kind: 'failed'; error: string }
-  | { kind: 'definitely-not-invoked'; error: string }
+  | {
+      kind: 'failed';
+      error: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    }
+  | {
+      kind: 'definitely-not-invoked';
+      error: string;
+      failureCode?: SchedulerLogEntry['failureCode'];
+    }
   | { kind: 'indeterminate'; error: string };
 
 export interface ScheduledTurnAdapter {
@@ -471,6 +479,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
   readonly requestKeyReplayMs = RUN_REQUEST_KEY_RETENTION_MS;
 
   private timer: ReturnType<typeof setInterval> | null = null;
+  private oneShotTimer?: ReturnType<typeof setTimeout>;
+  private oneShotAt = Infinity;
   private watchdog: ReturnType<typeof setInterval> | null = null;
   private runningJobs = new Map<string, Promise<void>>();
   /** Invocation permits, intentionally narrower than whole retry lifecycles. */
@@ -580,6 +590,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
 
   async stop() {
     this.stopping = true;
+    clearTimeout(this.oneShotTimer);
     this.stopController.abort(new Error('Scheduler is stopping'));
     for (const timer of this.monitorDeadlineTimers.values())
       clearTimeout(timer);
@@ -923,10 +934,63 @@ export class BuiltinScheduler implements ISchedulerProvider {
     // Independent of scheduler storage: an unreadable job ledger must not
     // stop Automation sources from being observed.
     this.pollAutomations();
+    this.dispatchDue(false);
+  }
+
+  // One timer covers the next minute. The regular tick also covers clock
+  // changes, writes by other processes, held jobs and unavailable storage.
+  // A wakeup is only a hint. The ledger still authorizes every invocation.
+  private armOneShot(after: number) {
+    if (!this.timer || this.stopping) return;
+    const jobs = this.ledger.list();
+    if (jobs.kind !== 'available') return;
+    let next = Infinity;
+    for (const job of jobs.value) {
+      if (
+        !job.enabled ||
+        job.lastRunMs !== undefined ||
+        job.schedule?.kind !== 'at'
+      )
+        continue;
+      const time = job.schedule.timeMs;
+      if (time > after && time <= after + 60_000) next = Math.min(next, time);
+    }
+    this.scheduleWake(next);
+  }
+
+  private scheduleWake(next: number) {
+    if (
+      !this.timer ||
+      this.stopping ||
+      next >= this.oneShotAt ||
+      next > Date.now() + 60_000
+    )
+      return;
+    clearTimeout(this.oneShotTimer);
+    this.oneShotAt = next;
+    this.oneShotTimer = setTimeout(
+      () => {
+        this.oneShotAt = Infinity;
+        if (this.stopping || this.closed) return;
+        void this.trackAnnouncement(this.reconcileFatigue());
+        this.dispatchDue(true);
+      },
+      Math.max(1, Math.ceil(next - Date.now())),
+    );
+  }
+
+  private dispatchDue(onlyOneShot: boolean) {
+    const now = Date.now();
     let receipts: SchedulerDispatchReceipt[];
     try {
+      const held = this.heldJobPredicate();
       receipts = this.requireRead(
-        this.ledger.claimDue(Date.now(), this.heldJobPredicate()),
+        this.ledger.claimDue(
+          now,
+          onlyOneShot
+            ? (job) => job.schedule?.kind !== 'at' || Boolean(held?.(job))
+            : held,
+        ),
       );
     } catch (error) {
       // Damage and contention used to produce the identical line, once a
@@ -945,8 +1009,9 @@ export class BuiltinScheduler implements ISchedulerProvider {
       }
       return;
     }
-    this.lastTickAt = Date.now();
+    if (!onlyOneShot) this.lastTickAt = Date.now();
     for (const receipt of receipts) this.executeInBackground(receipt);
+    this.armOneShot(now);
   }
 
   private executeInBackground(receipt: SchedulerDispatchReceipt): void {
@@ -2206,12 +2271,15 @@ export class BuiltinScheduler implements ISchedulerProvider {
           ...(approval ? { jobId: result.jobId } : {}),
           replayed: true,
         };
-      if (result.kind !== 'exists')
+      if (result.kind !== 'exists') {
+        if (schedule?.kind === 'at' && opts.enabled !== false)
+          this.scheduleWake(schedule.timeMs);
         return {
           output: `Job '${name}' created`,
           name,
           ...(approval ? { jobId: result.jobId } : {}),
         };
+      }
     }
     throw opts.name?.trim()
       ? new SchedulerJobConflictError(opts.name)
@@ -2362,6 +2430,8 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (result.kind === 'not-found')
       throw new SchedulerJobNotFoundError(target);
     if (result.kind === 'busy') throw new Error(monitorBusyMessage(target));
+    if (schedule?.kind === 'at') this.scheduleWake(schedule.timeMs);
+    else if (normalized.enabled === true) this.armOneShot(Date.now() - 1);
     return `Job '${target}' updated`;
   }
 

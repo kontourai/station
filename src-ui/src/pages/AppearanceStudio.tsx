@@ -1,7 +1,7 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   CUSTOM_APPEARANCE_IMAGE_MAX_BYTES,
   type CustomAppearance,
-  type CustomAppearanceDocument,
   type CustomAppearanceVisual,
   createCustomAppearanceThemePack,
   parseCustomAppearanceThemePack,
@@ -11,7 +11,7 @@ import {
   useCustomAppearanceLibraryQuery,
 } from '@kontourai/station-sdk';
 import { Field, Select } from '@kontourai/ui/react';
-import { useId, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../components/ActionRow';
 import { Button } from '../components/Button';
 import { CheckGlyph, PlusGlyph } from '../components/icons/Glyph';
@@ -24,6 +24,7 @@ import {
 } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useResolvedThemeMode } from '../hooks/useResolvedThemeMode';
+import { SCENE_NAMES } from '../lib/appearance-scenes';
 import type { ResolvedThemeMode } from '../lib/theme-mode';
 import './AppearanceStudio.css';
 
@@ -65,7 +66,9 @@ async function prepareImage(file: File): Promise<string> {
     canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
     const context = canvas.getContext('2d');
     if (!context)
-      throw new Error('Image editing is unavailable in this browser.');
+      throw new Error(
+        `Image editing is unavailable ${currentDeviceNoun().location}.`,
+      );
     for (let attempt = 0; attempt < 5; attempt++) {
       context.drawImage(image, 0, 0, canvas.width, canvas.height);
       const dataUrl = canvas.toDataURL('image/webp', 0.82);
@@ -133,85 +136,78 @@ function BackgroundChoices({
   chooseImage(): void;
   loading: boolean;
 }) {
-  const background = visual?.background;
+  const selected = visual?.background
+    ? 'image'
+    : visual?.landscape
+      ? (visual.scene ?? 'valley')
+      : 'plain';
   return (
     <>
       <div className="appearance-studio__backgrounds">
-        <Button
-          className="appearance-studio__choice"
-          aria-pressed={!background && !visual?.landscape}
-          onClick={() => {
-            onChange({
-              ...visual,
-              landscape: undefined,
-              background: undefined,
-            });
-          }}
-        >
-          <span className="appearance-studio__sample" />
-          <span>Plain</span>
-          {!background && !visual?.landscape && <CheckGlyph />}
-        </Button>
-        <Button
-          className="appearance-studio__choice"
-          aria-pressed={!!visual?.landscape}
-          onClick={() => {
-            onChange({
-              ...visual,
-              landscape: visual?.landscape ?? 0.65,
-              background: undefined,
-            });
-          }}
-        >
-          <span className="appearance-studio__sample">
-            <StationLandscape />
-          </span>
-          <span>River valley</span>
-          {visual?.landscape && <CheckGlyph />}
-        </Button>
-        <Button
-          className="appearance-studio__choice"
-          aria-pressed={!!background}
-          aria-label={background ? 'Replace image' : 'Choose image'}
-          pending={loading}
-          onClick={chooseImage}
-        >
-          <span className="appearance-studio__sample">
-            {background ? (
-              <img src={background.dataUrl} alt="Your background" />
-            ) : (
-              <PlusGlyph />
-            )}
-          </span>
-          <span>{background ? 'Replace image' : 'Choose image'}</span>
-          {background && <CheckGlyph />}
-        </Button>
+        {(
+          [
+            ['valley', 'coast'],
+            ['dunes', 'plain'],
+          ] as const
+        ).map((pair) => (
+          <div key={pair[0]} className="appearance-studio__pair">
+            {pair.map((key) => {
+              const scene =
+                key === 'valley' || key === 'plain' ? undefined : key;
+              return (
+                <Button
+                  key={key}
+                  className="appearance-studio__choice"
+                  aria-pressed={selected === key}
+                  onClick={() => {
+                    // The background in use is not a change: a tap on it,
+                    // as when a finger lands there to scroll, previews nothing.
+                    if (selected === key) return;
+                    onChange({
+                      ...visual,
+                      scene,
+                      landscape:
+                        key === 'plain'
+                          ? undefined
+                          : (visual?.landscape ?? 0.65),
+                      background: undefined,
+                    });
+                  }}
+                >
+                  <span className="appearance-studio__sample">
+                    {key !== 'plain' && <StationLandscape scene={scene} />}
+                  </span>
+                  <span>{key === 'plain' ? 'Plain' : SCENE_NAMES[key]}</span>
+                  {selected === key && <CheckGlyph />}
+                </Button>
+              );
+            })}
+          </div>
+        ))}
       </div>
-      {visual?.landscape ? (
-        <RangeField
-          label="Landscape strength"
-          value={visual.landscape}
-          min={0.05}
-          max={1}
-          step={0.05}
-          unit="%"
-          onChange={(landscape) => onChange({ ...visual, landscape })}
-        />
-      ) : null}
-      <p className="appearance-custom__note">
-        {visual?.landscape
-          ? 'The valley follows your theme and changes with light and dark mode.'
-          : 'Choose or drop a PNG, JPEG or WebP image. It stays inside your theme pack.'}
-      </p>
+      <div className="appearance-studio__image">
+        {visual?.background && (
+          <img src={visual.background.dataUrl} alt="Your background" />
+        )}
+        <Button pending={loading} onClick={chooseImage}>
+          <PlusGlyph />
+          {visual?.background ? 'Replace image' : 'Choose image'}
+        </Button>
+        <span className="appearance-custom__note">PNG, JPEG or WebP</span>
+      </div>
     </>
   );
 }
 
-export function AppearanceVisualControls({
+export function BackgroundControls({
+  quick = false,
+  disabled = false,
   visual,
   onChange,
   onPreparing,
 }: {
+  quick?: boolean;
+  disabled?: boolean;
   onPreparing?(preparing: boolean): void;
   visual: CustomAppearanceVisual | undefined;
   onChange(visual: CustomAppearanceVisual): void;
@@ -223,6 +219,11 @@ export function AppearanceVisualControls({
   const fitId = useId();
   const positionId = useId();
   const background = visual?.background;
+  // Decoding may outlive this picker or overlap a separate layout edit.
+  const current = useRef({ disabled, visual, onChange });
+  useLayoutEffect(() => {
+    current.current = { disabled, visual, onChange };
+  });
   const upload = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
@@ -230,9 +231,15 @@ export function AppearanceVisualControls({
     onPreparing?.(true);
     try {
       const dataUrl = await prepareImage(file);
-      if (!scope?.isCurrent()) return;
-      onChange({
-        ...visual,
+      if (
+        !imageInput.current ||
+        current.current.disabled ||
+        !scope?.isCurrent()
+      )
+        return;
+      current.current.onChange({
+        ...current.current.visual,
+        scene: undefined,
         landscape: undefined,
         background: { dataUrl, size: 'cover', position: 'center', dim: 0.35 },
       });
@@ -246,9 +253,9 @@ export function AppearanceVisualControls({
   return (
     <fieldset
       className="appearance-studio__visual content-stack"
-      disabled={loading}
+      disabled={disabled || loading}
     >
-      <legend>Visual style</legend>
+      <legend className={quick ? 'sr-only' : undefined}>Background</legend>
       <fieldset
         className="appearance-studio__upload content-stack"
         onDragOver={(event) => {
@@ -256,10 +263,9 @@ export function AppearanceVisualControls({
         }}
         onDrop={(event) => {
           event.preventDefault();
-          if (!loading) void upload(event.dataTransfer.files[0]);
+          if (!disabled && !loading) void upload(event.dataTransfer.files[0]);
         }}
       >
-        <legend>Background</legend>
         <BackgroundChoices
           visual={visual}
           loading={loading}
@@ -293,7 +299,18 @@ export function AppearanceVisualControls({
           }
         />
       )}
-      {background && (
+      {!quick && visual?.landscape && (
+        <RangeField
+          label="Landscape strength"
+          value={visual.landscape}
+          min={0.05}
+          max={1}
+          step={0.05}
+          unit="%"
+          onChange={(landscape) => onChange({ ...visual, landscape })}
+        />
+      )}
+      {!quick && background && (
         <div className="appearance-studio__fields">
           <Field label="Image size" htmlFor={fitId}>
             <Select
@@ -350,34 +367,45 @@ export function AppearanceVisualControls({
           />
         </div>
       )}
-      <div className="appearance-studio__fields">
-        <RangeField
-          label="Panel opacity"
-          value={visual?.panelOpacity ?? 1}
-          min={0.5}
-          max={1}
-          step={0.05}
-          unit="%"
-          onChange={(panelOpacity) => onChange({ ...visual, panelOpacity })}
-        />
-        <RangeField
-          label="Corner rounding"
-          value={visual?.radius ?? 14}
-          min={0}
-          max={24}
-          unit="px"
-          onChange={(radius) => onChange({ ...visual, radius })}
-        />
-        <RangeField
-          label="Text size"
-          value={visual?.fontSize ?? 14}
-          min={12}
-          max={20}
-          unit="px"
-          onChange={(fontSize) => onChange({ ...visual, fontSize })}
-        />
-      </div>
     </fieldset>
+  );
+}
+
+export function AppearanceVisualControls({
+  visual,
+  onChange,
+}: {
+  visual: CustomAppearanceVisual | undefined;
+  onChange(visual: CustomAppearanceVisual): void;
+}) {
+  return (
+    <div className="appearance-studio__fields">
+      <RangeField
+        label="Panel opacity"
+        value={visual?.panelOpacity ?? 1}
+        min={0.5}
+        max={1}
+        step={0.05}
+        unit="%"
+        onChange={(panelOpacity) => onChange({ ...visual, panelOpacity })}
+      />
+      <RangeField
+        label="Corner rounding"
+        value={visual?.radius ?? 14}
+        min={0}
+        max={24}
+        unit="px"
+        onChange={(radius) => onChange({ ...visual, radius })}
+      />
+      <RangeField
+        label="Text size"
+        value={visual?.fontSize ?? 14}
+        min={12}
+        max={20}
+        unit="px"
+        onChange={(fontSize) => onChange({ ...visual, fontSize })}
+      />
+    </div>
   );
 }
 
@@ -404,7 +432,9 @@ function ThemeThumbnail({
       aria-hidden="true"
       style={colors}
     >
-      {appearance.visual?.landscape && <StationLandscape />}
+      {appearance.visual?.landscape && (
+        <StationLandscape scene={appearance.visual.scene} />
+      )}
       {appearance.visual?.background && (
         <img src={appearance.visual.background.dataUrl} alt="" />
       )}
@@ -424,12 +454,10 @@ function ThemeThumbnail({
 }
 
 export function AppearanceLibrary({
-  document,
   disabled,
   onEdit,
   onApply,
 }: {
-  document: CustomAppearanceDocument;
   disabled: boolean;
   onEdit(
     appearance: CustomAppearance | null,
@@ -470,22 +498,18 @@ export function AppearanceLibrary({
       <h3>Theme library</h3>
       <ActionRow
         overflowLabel="More theme library actions"
-        primary={<Button onClick={() => onEdit(null)}>New theme</Button>}
-        secondary={
-          <Button onClick={() => importInput.current?.click()}>
-            Import theme pack
+        primary={
+          <Button disabled={disabled} onClick={() => onEdit(null)}>
+            New theme
           </Button>
         }
-        overflow={
-          document.active
-            ? [
-                {
-                  key: 'edit-current',
-                  label: 'Edit current theme',
-                  onSelect: () => onEdit(document.active),
-                },
-              ]
-            : []
+        secondary={
+          <Button
+            disabled={disabled}
+            onClick={() => importInput.current?.click()}
+          >
+            Import theme pack
+          </Button>
         }
       />
       <input
@@ -522,14 +546,16 @@ export function AppearanceLibrary({
       ) : null}
       {query.data && (
         <>
-          <label className="appearance-studio__filter">
-            <input
-              type="checkbox"
-              checked={favoritesOnly}
-              onChange={(event) => setFavoritesOnly(event.target.checked)}
-            />
-            Favorites only
-          </label>
+          {!!query.data.themes.length && (
+            <label className="appearance-studio__filter">
+              <input
+                type="checkbox"
+                checked={favoritesOnly}
+                onChange={(event) => setFavoritesOnly(event.target.checked)}
+              />
+              Favorites only
+            </label>
+          )}
           {themes.length === 0 ? (
             favoritesOnly ? (
               <FilteredEmpty

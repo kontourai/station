@@ -1,0 +1,7 @@
+{
+  "revision": "4be1f4a8b04844d6987d73792a2cec123adaf5f5",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Test import moved to conversation-reference; SDK reference unaffected","inputs":["docs/reference/sdk.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-conversation-read.test.ts"]}
+  ]
+}

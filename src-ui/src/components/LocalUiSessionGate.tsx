@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { developerFeatures } from '../hooks/developer-features';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import {
   browserRelayAccountScopeKey,
@@ -99,7 +100,11 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
   const [resolution, setResolution] = useState<
     Awaited<ReturnType<typeof resolveLocalUiSession>> | undefined
   >();
-  const { activeConnection, captureCredentialEvidence } = useConnections();
+  const connections = useConnections();
+  const { activeConnection, captureCredentialEvidence } = connections;
+  const liveConnections = useRef(connections);
+  liveConnections.current = connections;
+  const restoring = useRef<Promise<'unavailable' | undefined> | null>(null);
   // A device connected by a bearer of its own is known to its Station by that
   // bearer alone (an address the operator only added never answers a cookie),
   // so the gate asks the selected Station who it is with that bearer. It reads
@@ -172,7 +177,31 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
       setCheckingRecovery(true);
       const resolve =
         reason === 'launcher' ? resolveLocalUiSession : recheckLocalUiSession;
-      void resolve(apiBase, identityTarget)
+      const launch = async () => {
+        const selected = liveConnections.current;
+        if (
+          reason !== 'pairing' &&
+          !new URLSearchParams(window.location.hash.slice(1)).has(
+            'station-ui-bootstrap',
+          ) &&
+          selected.activeConnection?.credentialState === 'saved' &&
+          !selected.captureCredentialEvidence()?.credential &&
+          developerFeatures(deviceSettingsStore.getSnapshot()).stationRoutes
+        ) {
+          restoring.current ??= import('../lib/remembered-device')
+            .then(({ resumeDevice }) => resumeDevice(selected))
+            .catch(() => {
+              return undefined;
+            });
+          const result = await restoring.current;
+          if (sessionCheck.current !== check) return;
+          restoring.current = null;
+          if (result === 'unavailable')
+            return { kind: 'host-unavailable' } as const;
+        }
+        return resolve(apiBase, identityTarget);
+      };
+      void launch()
         .then((next) => {
           if (sessionCheck.current === check) setResolution(next);
         })
@@ -288,6 +317,26 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
       ? ({ kind: 'authenticated' } as const)
       : ({ kind: 'access-required' } as const)
     : resolution;
+
+  useEffect(() => {
+    if (effectiveResolution?.kind !== 'authenticated') return;
+    const worker = navigator.serviceWorker;
+    if (!worker) return;
+    let cancelled = false;
+    const warm = () => {
+      void worker.ready
+        .then(({ active }) => {
+          if (!cancelled) active?.postMessage('station:warm-workspace');
+        })
+        .catch(() => {});
+    };
+    warm();
+    worker.addEventListener('controllerchange', warm);
+    return () => {
+      cancelled = true;
+      worker.removeEventListener('controllerchange', warm);
+    };
+  }, [effectiveResolution?.kind]);
 
   const recheckSession = useCallback(
     (reason: 'pairing' | 'recovery' = 'recovery') => {

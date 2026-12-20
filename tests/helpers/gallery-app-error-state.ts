@@ -26,9 +26,9 @@ import { LAZY_BOUNDARY_ERROR_SELECTOR } from './lazy-surface-readiness';
  * download failed: `LazyBoundary` shows its row for any error its child
  * throws, including a render error. Whether a chunk download failed is read
  * from the failed requests instead (`chunkLoadFailed`).
- * - `lazy-boundary-row`: `LazyBoundaryError`'s `.lazy-boundary__error` row
- *   (`src-ui/src/components/LazyBoundary.tsx`). The ones `App.tsx` mounts
- *   above `.app` push the whole page down.
+ * - `lazy-boundary-row`: the error markup from `LazyBoundaryError`, including
+ *   sidebar rows and collapsed rail controls. Boundaries mounted above `.app`
+ *   can push the whole page down.
  * - `extension-registry-toast`: the notification `DeferredCapabilityBoundary`
  *   shows (notification mode) when the plugin registry chunk fails on a
  *   healthy connection: a `data-testid="toast-card"` carrying

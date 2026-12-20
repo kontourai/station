@@ -1,0 +1,9 @@
+{
+  "revision": "c4a0a71ddb729b1dba72be8a901324ce2ad51d7a",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked workspaceDirectory and the real Task diff cases. The available binding selects the worktree before the project root. The fixture supplies viewport dimensions for CodeView in jsdom while keeping the real route, Task binding, parser and rendered file assertions. It changes no inspection permission or workspace ownership.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the Task view's keyed Room provider and the test for agent invocation in the resolved Project and exact Task incarnation. Only the independent worktree diff tests install the viewport fixture. The Room authority, selection and dispatch checks passed unchanged. This adds no live provider evidence.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

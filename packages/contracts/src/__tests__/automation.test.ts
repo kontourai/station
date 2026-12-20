@@ -7,6 +7,7 @@ import type {
   AutomationEvent,
   AutomationEventType,
   AutomationMatcher,
+  AutomationRule,
   AutomationSource,
   AutomationSourceProjection,
 } from '../automation.js';
@@ -170,5 +171,75 @@ describe('@kontourai/station-contracts/automation', () => {
       subpath.AUTOMATION_SEMANTIC_DEDUPE_OUTCOMES;
     expect(accepted).not.toContain('refused');
     expect(accepted).not.toContain('duplicate');
+  });
+  /** #5869: armed comes from the configuration and the preview, never a record. */
+  it('arms a poll stream only for a rule that is not off, that the source grants, item streams only with the preview', () => {
+    const grant = {
+      projectId: 'p1',
+      agentId: 'a1',
+      actions: ['dispatch-task'] as const,
+    };
+    const source = {
+      id: 's1',
+      kind: 'github-poll',
+      name: 'Main',
+      repository: 'acme/widgets',
+      enabled: true,
+      grants: [grant],
+    } as const;
+    const rule = (type: string, mode = 'live', agentId = 'a1') =>
+      ({
+        id: `${type}-${mode}-${agentId}`,
+        name: type,
+        mode,
+        sourceId: 's1',
+        match: { type, where: {} },
+        action: { kind: 'dispatch-task', projectId: 'p1', agentId },
+      }) as unknown as AutomationRule;
+    const armed = subpath.armedAutomationPollStreams;
+    const all = [
+      rule('github.workflow_run.completed'),
+      rule('github.issue.opened'),
+      rule('github.pull_request.opened', 'off'),
+    ];
+    expect(armed(source, all, true)).toEqual(['workflow_run', 'issue']);
+    // The preview off arms the workflow stream alone.
+    expect(armed(source, all, false)).toEqual(['workflow_run']);
+    // A rule whose action the source does not grant arms nothing.
+    expect(
+      armed(source, [rule('github.issue.opened', 'live', 'other')], true),
+    ).toEqual([]);
+    // A disabled or revoked source arms nothing; neither does a webhook source.
+    expect(armed({ ...source, enabled: false }, all, true)).toEqual([]);
+    expect(
+      armed({ ...source, revokedAt: '2026-11-06T00:00:00.000Z' }, all, true),
+    ).toEqual([]);
+    expect(
+      armed(
+        { ...source, kind: 'github-webhook' } as unknown as typeof source,
+        all,
+        true,
+      ),
+    ).toEqual([]);
+  });
+
+  it('counts an author outside the repository only by an association other than owner, member or collaborator', () => {
+    for (const inside of subpath.GITHUB_TRUSTED_AUTHOR_ASSOCIATIONS)
+      expect(subpath.isOutsideGitHubAuthor(inside)).toBe(false);
+    for (const outside of ['CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR', 'NONE'])
+      expect(subpath.isOutsideGitHubAuthor(outside)).toBe(true);
+    expect(
+      subpath.admitsOutsideGitHubAuthors('github.issue.opened', {
+        'issue.author_association': ['OWNER', 'MEMBER'],
+      }),
+    ).toBe(false);
+    expect(
+      subpath.admitsOutsideGitHubAuthors('github.pull_request.opened', {
+        'pull_request.author_association': ['MEMBER', 'CONTRIBUTOR'],
+      }),
+    ).toBe(true);
+    expect(
+      subpath.admitsOutsideGitHubAuthors('github.workflow_run.completed', {}),
+    ).toBe(false);
   });
 });

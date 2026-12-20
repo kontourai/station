@@ -18,6 +18,7 @@ import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
 import { TrackerBrand } from '../icons/TrackerBrand';
+import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
 import { ErrorState } from '../state';
 import { TaskProposalDetails } from './TaskProposalDetails';
 import './TaskShaping.css';
@@ -163,7 +164,7 @@ export function TaskProposalCard({
           ? 'Task proposal · Accepted'
           : 'Task proposal · Review before creating'}
       </span>
-      <TaskProposalDetails proposal={proposal} />
+      <TaskProposalDetails proposal={proposal} Text={LazyTaskMarkdown} />
       {!taskId && issueRef && (
         <div>
           {mismatch && (

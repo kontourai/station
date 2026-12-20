@@ -1,18 +1,45 @@
 /**
  * WebSpeechSTTProvider — STTProvider backed by the Web Speech API.
  */
-import type { STTOptions, STTProvider, STTState } from '@kontourai/station-sdk';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
+import type { STTProvider, STTState } from '@kontourai/station-sdk';
 import { ListenerManager } from '@kontourai/station-sdk';
 
-const ERROR_RESET_MS = 1500;
+import type { CallInputOptions } from './voiceActivity';
+
+// What each recognizer error needs from the person. Anything else keeps the
+// generic line. `service-not-allowed` names the device, so it is read when
+// the error arrives (see `recognitionFailure`).
+const RECOGNITION_FAILURES: Record<string, string> = {
+  'not-allowed':
+    'Microphone permission was denied. Allow microphone access and try again.',
+  network:
+    'The browser’s speech service could not be reached. Check the connection and try again.',
+  'no-speech': 'No speech detected. Try again.',
+  'audio-capture':
+    'No microphone was found. Check the input device and try again.',
+  'language-not-supported':
+    'The browser’s speech service does not support this language.',
+};
+
+function recognitionFailure(error: string | undefined): string | undefined {
+  if (error === 'service-not-allowed') {
+    return `${currentDeviceNoun().sentenceStart} does not allow speech recognition. Choose another input service in Voice settings.`;
+  }
+  return error && Object.hasOwn(RECOGNITION_FAILURES, error)
+    ? RECOGNITION_FAILURES[error]
+    : undefined;
+}
 
 interface Recognizer {
   continuous: boolean;
   interimResults: boolean;
   lang: string;
   onstart: () => void;
+  onspeechstart: () => void;
+  onspeechend: () => void;
   onresult: (event: SpeechRecognitionEvent) => void;
-  onerror: () => void;
+  onerror: (event?: { error?: string }) => void;
   onend: () => void;
   start(): void;
   stop(): void;
@@ -36,21 +63,22 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
   private _rec: Recognizer | null = null;
   private _generation = 0;
   private _errorMessage: string | undefined;
-  private _errorTimer: ReturnType<typeof setTimeout> | null = null;
 
   get isSupported(): boolean {
     return this.unsupportedReason === undefined;
   }
 
   get unsupportedReason(): string | undefined {
+    // Asked first: a page served over plain HTTP from another computer has no
+    // `navigator.mediaDevices` either, and that is not the browser's limit.
+    if (window.isSecureContext === false) {
+      return 'Microphone input needs a secure connection. Open Station over HTTPS.';
+    }
     if (!recognitionConstructor()) {
-      return 'Speech recognition is unavailable in this browser.';
+      return `Speech recognition is unavailable ${currentDeviceNoun().location}. Choose another input service in Voice settings.`;
     }
     if (typeof navigator.mediaDevices?.getUserMedia !== 'function') {
-      return 'Microphone capture is unavailable in this browser.';
-    }
-    if (window.isSecureContext === false) {
-      return 'Microphone input requires a secure browser connection.';
+      return `Microphone capture is unavailable ${currentDeviceNoun().location}.`;
     }
     return undefined;
   }
@@ -66,7 +94,7 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
     return this._transcript;
   }
 
-  startListening(opts?: STTOptions): void {
+  startListening(opts?: CallInputOptions): void {
     const SpeechRec = recognitionConstructor();
     if (!SpeechRec || !this.isSupported) return;
 
@@ -96,13 +124,19 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
       });
   }
 
-  private startRecognizer(rec: Recognizer, opts?: STTOptions) {
+  private startRecognizer(rec: Recognizer, opts?: CallInputOptions) {
     this._rec = rec;
     rec.continuous = opts?.continuous ?? false;
     rec.interimResults = opts?.interimResults ?? false;
     if (opts?.lang) rec.lang = opts.lang;
     rec.onstart = () => {
       if (this._rec === rec) this._setState('listening');
+    };
+    rec.onspeechstart = () => {
+      if (this._rec === rec) opts?.onActivity?.(true);
+    };
+    rec.onspeechend = () => {
+      if (this._rec === rec) opts?.onActivity?.(false);
     };
     rec.onresult = ({ results }) => {
       if (this._rec !== rec) return;
@@ -114,9 +148,12 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
         this._notify();
       }
     };
-    rec.onerror = () => {
+    rec.onerror = (event) => {
       if (this._rec === rec)
-        this._setError('Speech recognition failed. Try the microphone again.');
+        this._setError(
+          recognitionFailure(event?.error) ??
+            'Speech recognition failed. Try the microphone again.',
+        );
     };
     rec.onend = () => {
       if (this._rec !== rec) return;
@@ -127,7 +164,6 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
   }
 
   stopListening(): void {
-    this._clearErrorTimer();
     if (!this._rec) {
       if (this._state === 'listening') this.cancelListening();
       return;
@@ -137,7 +173,6 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
   }
 
   cancelListening(): void {
-    this._clearErrorTimer();
     this._generation++;
     const rec = this._rec;
     this._rec = null;
@@ -152,22 +187,12 @@ class WebSpeechSTTProvider extends ListenerManager implements STTProvider {
     this.cancelListening();
   }
 
+  // The error stays until the next attempt or a cancel, so its sentence can
+  // be read; a timed reset showed it for a second and a half.
   private _setError(message: string): void {
     this.cancelListening();
     this._errorMessage = message;
     this._setState('error');
-    this._errorTimer = setTimeout(() => {
-      this._errorTimer = null;
-      this._errorMessage = undefined;
-      this._setState('idle');
-    }, ERROR_RESET_MS);
-  }
-
-  private _clearErrorTimer(): void {
-    if (this._errorTimer !== null) {
-      clearTimeout(this._errorTimer);
-      this._errorTimer = null;
-    }
   }
 
   private _setState(s: STTState): void {

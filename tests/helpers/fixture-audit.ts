@@ -4,6 +4,10 @@ import { test as base, expect, type Page, type Route } from '@playwright/test';
 const MANAGED_POLICY_STATUS_PATH = '/api/settings/managed-policy';
 const SESSION_CONTINUITY_PATH =
   /^\/api\/orchestration\/sessions\/[^/]+\/continuity$/;
+const AUTOMATION_HOLD_PATH =
+  /^\/api\/orchestration\/sessions\/[^/]+\/automation-hold$/;
+
+const AGENT_STATION_TOOLS_PATH = /^\/agents\/[^/]+\/station-tools$/;
 
 const unexpected = new WeakMap<Page, Set<string>>();
 
@@ -52,6 +56,36 @@ export async function rejectUnexpectedFixtureRequest(
         success: true,
         data: { live: false, rewind: 'none', fork: 'none' },
       }),
+    });
+    return;
+  }
+  // Every open chat asks its Station whether an automation rule holds it
+  // (#5869). A fixture models no rule's start, so the route's answer is
+  // "not held"; journeys that show a held chat route it themselves.
+  if (
+    route.request().method() === 'GET' &&
+    AUTOMATION_HOLD_PATH.test(url.pathname)
+  ) {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: true, data: { held: false } }),
+    });
+    return;
+  }
+  // Every Agent editor Tools tab asks what a chat on the Agent gets from its
+  // Station tools server (#6067). A fixture models no session resolver, so
+  // the route's answer is the one a Station without the read gives: a 404,
+  // which the tab reads as "cannot answer" and shows no row for. Journeys
+  // that show the row route it themselves.
+  if (
+    route.request().method() === 'GET' &&
+    AGENT_STATION_TOOLS_PATH.test(url.pathname)
+  ) {
+    await route.fulfill({
+      status: 404,
+      contentType: 'application/json',
+      body: JSON.stringify({ success: false, error: 'Not found' }),
     });
     return;
   }

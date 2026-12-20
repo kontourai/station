@@ -11,7 +11,12 @@
  *   operator's credential, and a Session's own Station token;
  * - a credential that is no longer current (revoked, signed out, expired).
  */
-import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
+
+import {
+  isOperatorInPersonNotAgent,
+  requestMayBeAnAgent,
+} from '../../security/coding-authority.js';
+import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import type { DeploymentAuthenticationService } from '../../services/identity/deployment-authentication-service.js';
 import type { AutomationOperator } from './automations.js';
 
@@ -45,6 +50,17 @@ export function automationOperatorProof(deps: AutomationOperatorProofDeps) {
     await assertCurrent();
     return { id: deps.operatorId(), assertCurrent };
   };
+}
+
+export function mayReviewAutomation(request: Request) {
+  const caller = getRuntimeAuthenticatedRequestPrincipal(request);
+  return (
+    !requestMayBeAnAgent(request) &&
+    caller?.kind === 'credential' &&
+    (caller.authority === 'operator-credential' ||
+      (caller.authority === 'device-credential' &&
+        caller.deviceKind === 'device'))
+  );
 }
 
 /** A team answer must retain the same directly authenticated account through the body read. */

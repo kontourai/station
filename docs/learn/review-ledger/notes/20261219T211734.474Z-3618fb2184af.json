@@ -1,0 +1,7 @@
+{
+  "revision": "1d76b6a890b510ded5ebaaf7924725fa8dbfcea4",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Checked the regenerated workspace-surfaces topic against the canonical Coding compatibility paragraph and the passing shipped-content check. The static bundle carries the updated route explanation through the credential-free documentation server.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

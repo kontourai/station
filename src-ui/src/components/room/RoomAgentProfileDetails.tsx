@@ -6,6 +6,17 @@ import { Button } from '../Button';
 import { ROLE_NAMES } from '../people/projectRoles';
 import { StatusSummary } from '../StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
+
+const setupHelp = {
+  'model-connection': 'Check the provider settings.',
+  'engine-disabled': 'Check whether the engine is enabled.',
+  'cli-missing': 'Check the engine installation.',
+  'connection-broken': 'Check the engine connection.',
+  'agent-configuration': 'Check the agent configuration.',
+  policy: 'Check the policy for starting this agent.',
+  unknown: undefined,
+  none: undefined,
+};
 export interface Profile {
   scope: ApiRequestScope;
   projectSlug: string;
@@ -90,6 +101,10 @@ export default function ProfileDetails({
     return <Empty variant="compact" label="Agent profile unavailable" />;
 
   const readiness = agentRunnability(agent);
+  const help =
+    !readiness.runnable &&
+    agent.unavailableFix &&
+    setupHelp[agent.unavailableFix.kind];
   const audience = agent.audience;
   const engine = agent.engineDisplayName ?? agent.engineId;
   return (
@@ -105,6 +120,7 @@ export default function ProfileDetails({
               : { label: 'Availability unknown', tone: 'neutral' }
         }
       />
+      {help && <p>{help}</p>}
       {agent.description && <p>{agent.description}</p>}
       <dl>
         <dt>Agent ID</dt>
@@ -168,6 +184,9 @@ export default function ProfileDetails({
         Availability reflects setup. Runner activity, funding and spending
         limits are unknown.
       </p>
+      <Button variant="ghost" onClick={() => void catalog.refetch()}>
+        Refresh profile
+      </Button>
       {onViewWork && <Button onClick={onViewWork}>View work</Button>}
     </div>
   );

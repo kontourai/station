@@ -96,7 +96,8 @@ export type LazySurfaceScreens = {
 };
 
 /** Shared class for consumers that look for any failure, such as Gallery. */
-export const LAZY_BOUNDARY_ERROR_SELECTOR = '.lazy-boundary__error';
+export const LAZY_BOUNDARY_ERROR_SELECTOR =
+  ':is(.lazy-boundary__error, .lazy-boundary__row, .sidebar__projects-failed-rail[data-lazy-surface])';
 
 /** Read the first visible candidate, preserving the caller's locator order. */
 export async function firstVisibleMatch(

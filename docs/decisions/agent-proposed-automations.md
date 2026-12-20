@@ -14,7 +14,19 @@ evidence:
   - kind: doc
     ref: docs/design/automations.md
   - kind: doc
+    ref: src-server/tools/station-control-automation-proposal-tools.ts
+  - kind: doc
     ref: src-server/services/automation/automation-proposals.ts
+  - kind: doc
+    ref: src-server/services/automation/github-poll.ts
+  - kind: doc
+    ref: src-server/routes/operations/automations.ts
+  - kind: doc
+    ref: src-server/routes/operations/automation-operator-proof.ts
+  - kind: doc
+    ref: src-server/runtime/automation-actions-runtime.ts
+  - kind: doc
+    ref: src-server/services/automation/automation-store.ts
   - kind: doc
     ref: src-server/routes/orchestration/automation-proposals.ts
   - kind: doc
@@ -37,11 +49,14 @@ This is the `propose_job` pattern Station already uses for scheduled jobs.
   a plain description that Station writes, not the agent: what it watches,
   what it opens, which agent it wakes, and with what authority. It creates
   nothing.
-- The person sees the proposal as a card in the chat that proposed it, where
-  job proposals already appear, and confirms or declines it. Confirming needs
-  the Station operator in person, because sources and rules are Station-wide
-  configuration. The source or rule is then created through the ordinary
-  configuration store.
+- The proposal appears as a card in the chat where the agent proposed it.
+  **Decline** and **Confirm** both require a person with permission to change
+  that conversation. **Confirm** also requires the Station operator in person
+  because it creates a Station-wide source or rule through the configuration
+  store.
+- A [team reviewer](../user/automations.md#assign-recurring-triage-to-a-team)
+  can answer a step assigned to them. That assignment grants no permission
+  to confirm proposals or change sources and rules.
 - **Default deny is kept.** A confirmed source starts disabled and a
   confirmed rule starts in `observe` mode, which records decisions but never
   acts. The person can tick "Turn it on now" in the same confirmation to
@@ -144,11 +159,19 @@ This is the `propose_job` pattern Station already uses for scheduled jobs.
 
 ## Where sources come from
 
-Today's source kind is Station's own GitHub poll. Sources are moving to
-[Telltale](https://github.com/kontourai/telltale), the suite's event actor,
-tracked in [#4832](https://github.com/kontourai/station/issues/4832). Once a
-source type's `plan()` can describe the source, it should write a proposal's
-"watches" text. Nothing here depends on Telltale yet.
+Station schedules the GitHub poll and reads GitHub. [Telltale](https://github.com/kontourai/telltale)
+normalizes the observations and calculates how far the poll has progressed.
+Station still writes the proposal descriptions. Moving that wording to a
+source type’s `plan()` remains a design goal ([#4832](https://github.com/kontourai/station/issues/4832)).
+
+A [new issue or pull request rule](../design/automations.md#new-issues-and-pull-requests)
+requires the new item preview at proposal and confirmation. Station takes
+the event from the validated `match.type` and names it on the card. The
+agent’s conditions stay under **Written by the agent**. When the chat or
+agent lists pending proposals saved by an older host, Station corrects the
+workflow wording for poll sources and new item rules. It also restores the
+warning when people outside the repository can start the rule. Reading a
+proposal leaves its stored rule, grants and confirmation state unchanged.
 
 ## Limits
 
@@ -156,15 +179,11 @@ source type's `plan()` can describe the source, it should write a proposal's
   has the known steer race and stuck-`pending` case described above, until
   a turn-bound credential lands ([#4882](https://github.com/kontourai/station/issues/4882)). An agent can at most
   create a proposal card; nothing exists until the operator confirms it.
-- Only the agent leaves are reachable by an agent. Confirm and Decline are
-  person leaves that no station-control tool maps, and Confirm also needs
-  the operator gate the isolated-repair setup uses.
+- Station Control exposes no tool for **Confirm** or **Decline**. Both
+  routes reject agent requests, even when the agent acts for the operator.
 - If a restart interrupts a Confirm after creation but before enabling, the
   object is adopted in its default-deny state. The person enables it
   separately.
-- An Agent recreated with an identical definition under the same slug
-  matches the recorded binding. It is indistinguishable, and it grants the
-  same authority.
 - Every engine's session carries a verified caller, Station's own engine
   included (#2377 slice D), and so does a Station-engine run an
   authenticated request starts without a session (the invoke endpoints, the
@@ -174,6 +193,6 @@ source type's `plan()` can describe the source, it should write a proposal's
   no credential, which is offered no Station tools, or a job with no recorded
   owner on a shared or hosted Station) cannot propose: the guard refuses it
   (`station_control_caller_required`).
-- Station does not yet have a route that removes a source or rule (it is
-  proposed in [#4646](https://github.com/kontourai/station/pull/4646)), so
-  "removing a rule leaves things exactly as before" is not covered here.
+- An operator can disable or delete a rule or source even when the
+  observations preview is off. Delete the rules that refer to a source
+  before deleting that source. These actions do not undo work already done.

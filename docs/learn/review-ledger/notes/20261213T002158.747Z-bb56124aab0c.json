@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"The session record lists New Task disabled with the reason for a held chat.","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]}
+  ]
+}

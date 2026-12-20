@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/mobile-retry-20261206/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after frames for #5930 from a 375 by 667 Chromium fixture with a simulated 250-pixel visual viewport and a queued retry, showing Discard moved into the visible composer row. Retention is stated as until 2027-04-30. Added on 2026-12-06 by commit 76bd43f6da (PR #5930, fix(ui): keep Retry discard reachable in short chat docks).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the frames show reachability only, with no physical-device, live delivery or speed claim.",
+
+  "sources": [],
+
+  "checks": []
+}

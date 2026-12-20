@@ -1,6 +1,10 @@
 {
-  "pageLocalMediaQueryCeiling": 96,
+  "pageLocalMediaQueryCeiling": 89,
   "pageLocal": {
+    "src-ui/src/app-shell/view-transitions.css": {
+      "count": 1,
+      "reason": "prefers-reduced-motion: no-preference. The opt-in page transitions name the route outlet only while the device allows motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
+    },
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
       "reason": "The shared checkbox control's own 44px touch floor. Nothing above it owns this control's box."
@@ -17,21 +21,9 @@
       "count": 1,
       "reason": "The shared path field's dropdown drops absolute positioning on touch so it cannot open off-screen."
     },
-    "src-ui/src/components/ProjectTaskBoard.css": {
-      "count": 2,
-      "reason": "The Project Tasks board's own geometry: one container query puts five lanes across only when the board itself is wide enough (the Project page's navigation column makes viewport width the wrong measure), and one hover/fine-pointer query reveals a card's action without reflowing it. No shared primitive owns a lane board."
-    },
-    "src-ui/src/components/TasksLayout.css": {
-      "count": 1,
-      "reason": "One tighter page gutter at 640px."
-    },
     "src-ui/src/components/Toggle.css": {
       "count": 2,
       "reason": "Two blocks. The shared toggle's 44px pseudo-element hit box on touch \u2014 deliberately larger than the switch it wraps. And #2441's `@media (forced-colors: active)`, a CAPABILITY query rather than responsive layout (the same shape as the `(hover: hover)` block recorded for ChatInputArea): forced colors drop the track's box-shadow ring and repaint its fill as Canvas, so off and on rendered identically until this block repainted them in system colours. It belongs to the one component whose state it keeps readable; no layout primitive owns forced colors."
-    },
-    "src-ui/src/components/attention/AttentionCard.css": {
-      "count": 1,
-      "reason": "Left-aligns the card's action row on small screens."
     },
     "src-ui/src/components/chat-dock/BackgroundTasksSheet.css": {
       "count": 1,
@@ -41,13 +33,17 @@
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
     },
+    "src-ui/src/components/flow/FlowRunConsole.css": {
+      "count": 1,
+      "reason": "The Flow run console's own two-pane geometry: at 768px the fixed 300px run list stacks above the run detail and the console scrolls as one page, so the detail is never a squeezed region that scrolls with nothing to focus (Gallery axe scrollable-region-focusable on project-legacy-flow). It is a builtin layout component, not a SplitPaneLayout surface."
+    },
     "src-ui/src/components/home/HomeSlotNarrow.css": {
       "count": 1,
       "reason": "First-run Home on a phone: a found-engine row's step wraps under its text, and the card under the composer moves its action under the text. One shared rule for both blocks."
     },
     "src-ui/src/components/control-surfaces.css": {
-      "count": 6,
-      "reason": "Shared shell, composer and transcript-action control families keep their base, variants and six responsive conditions together in original source order. These move from chat.css without increasing the existing aggregate responsive-rule ceiling."
+      "count": 5,
+      "reason": "Shared shell, composer and transcript-action control families keep their base, variants and five responsive conditions together in original source order. These move from chat.css without increasing the existing aggregate responsive-rule ceiling."
     },
     "src-ui/src/components/modals/TaskChatStart.css": {
       "count": 1,
@@ -105,10 +101,6 @@
       "count": 1,
       "reason": "The toast stack's small-screen box (safe-area gutters, a viewport-bounded height). The dismiss touch target is no longer a block of its own."
     },
-    "src-ui/src/components/notifications/NotificationHistory.css": {
-      "count": 1,
-      "reason": "prefers-reduced-motion. Keeps `animation: none` because the dismiss-collapse animation is `forwards`: under the motion primitive alone the row would snap to `opacity: 0.35` instead of staying legible."
-    },
     "src-ui/src/components/project-sidebar/ProjectSidebar.css": {
       "count": 3,
       "reason": "The app-shell navigation rail: the mobile drawer and its backdrop, the touch-only reorder/chevron geometry that has to stay inside a 44px row, and the desktop-side hides."
@@ -120,10 +112,6 @@
     "src-ui/src/components/project-sidebar/ProjectSidebarFooter.css": {
       "count": 1,
       "reason": "The drawer's footer anchors to the device safe-area, not to the dock height \u2014 on mobile the drawer covers that dock. The same block raises the footer actions and the Updates control to the 44px touch floor."
-    },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
-      "count": 1,
-      "reason": "Catalog rows drop to two columns at 480px."
     },
     "src-ui/src/components/session/SessionModelPicker.css": {
       "count": 1,
@@ -150,16 +138,16 @@
       "reason": "The voice pill lifts above the safe-area inset and its mute control takes a 44px box."
     },
     "src-ui/src/index.css": {
-      "count": 12,
-      "reason": "The app-shell stylesheet, and the largest remaining concentration (10 blocks, down from 12 \u2014 #1636 folded the maximized-bar mobile-agent-avatar and mobile-project-name breakpoints into the unconditional `.chat-dock__mobile-project`/`.chat-dock__mobile-identity` flex layout, removing two `@media` blocks outright; corrected here because the ratchet never reports an over-recorded file, same as #1160). It is deliberately NOT a primitive entry: it mixes genuine shell primitives (the responsive dialog surface, the toolbar, the chat dock, the global touch-target net) with page-ish rules (the command/delegation launchers, the new-chat modal), and exempting the file would let any page hide a responsive rule by moving it here. Two blocks are reduced-motion END STATES the motion primitive cannot express; one is a `prefers-color-scheme` fork that should be reading theme tokens; the rest are the shell's own mobile and desktop-only geometry. Three same-condition folds were REFUSED because a `chat-input`/`chat-dock` property is decided again in between. The twelfth is a `(hover: hover) and (pointer: fine)` capability query on `.chat-scroll-to-bottom`, so a tap cannot leave the button scaled. It is not a layout breakpoint, and no other query in this file has that condition."
-    },
-    "src-ui/src/pages/NotificationsPage.css": {
-      "count": 1,
-      "reason": "Stacked filter and card-footer rows on a phone. The dock clearance that used to live here is gone \u2014 the shell reserves it once (station#3902)."
+      "count": 11,
+      "reason": "The app-shell stylesheet, and the largest remaining concentration (10 blocks, down from 12 \u2014 #1636 folded the maximized-bar mobile-agent-avatar and mobile-project-name breakpoints into the unconditional `.chat-dock__mobile-project`/`.chat-dock__mobile-identity` flex layout, removing two `@media` blocks outright; corrected here because the ratchet never reports an over-recorded file, same as #1160). It is deliberately NOT a primitive entry: it mixes genuine shell primitives (the responsive dialog surface, the toolbar, the chat dock, the global touch-target net) with page-ish rules (the command/delegation launchers, the new-chat modal), and exempting the file would let any page hide a responsive rule by moving it here. Two blocks are reduced-motion END STATES the motion primitive cannot express; one is a `prefers-color-scheme` fork that should be reading theme tokens; the rest are the shell's own mobile and desktop-only geometry. Three same-condition folds were REFUSED because a `chat-input`/`chat-dock` property is decided again in between."
     },
     "src-ui/src/pages/ProfilePage.css": {
       "count": 1,
       "reason": "The profile hero and stats grid stack and centre at 700px."
+    },
+    "src-ui/src/styles/component-motion.css": {
+      "count": 1,
+      "reason": "prefers-reduced-motion: no-preference. The opt-in component transitions sheet (fetched only after someone turns transitions on) gates every rule on the device allowing motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
     },
     "src-ui/src/views/HomeView.css": {
       "count": 1,
@@ -186,8 +174,8 @@
       "reason": "One narrow-gutter override on the shared project-surface frame: `.project-page__inner` drops from 2.5rem/2rem to 1.5rem/1rem so content does not overflow a phone. It moved out of ProjectPage.css with the frame (#1636) because two lazily loaded routes render that frame \u2014 the project page and the workspace pane route \u2014 and both import this file, so the gutter is declared once and both surfaces narrow together."
     },
     "src-ui/src/views/ProjectSettingsView.css": {
-      "count": 2,
-      "reason": "The section-nav horizontal scroller at 640px, and the wrapping of identity paths that would otherwise force a horizontal page scroll."
+      "count": 1,
+      "reason": "Phone padding at 640px for the Project settings body, with room below for the bottom dock so the last control is not hidden under it."
     },
     "src-ui/src/views/RegistryView.css": {
       "count": 1,

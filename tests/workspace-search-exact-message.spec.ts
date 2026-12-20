@@ -2,11 +2,17 @@
 import { randomUUID } from 'node:crypto';
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, join } from 'node:path';
+import type { Page } from '@playwright/test';
 import { getOrchestrationDatabasePath } from '../src-server/domain/migrations/003-orchestration-events';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../src-server/services/identity/principal-resolver';
 import { EventStore } from '../src-server/services/orchestration/event-store';
 import { expect, test } from './helpers/authenticated-request';
+import { contrastRatio } from './helpers/color-contrast';
 import { resolveE2EApiBase } from './helpers/e2e-target';
+import {
+  test as fixtureTest,
+  rejectUnexpectedFixtureRequest,
+} from './helpers/fixture-audit';
 
 function runnerOwnedHome(): string {
   const home = process.env.STATION_E2E_HOME;
@@ -52,10 +58,111 @@ function runnerOwnedHome(): string {
   return realpathSync(home);
 }
 
-test('global search opens a historical message from the header and restores its selection', async ({
+async function checkWorkspaceSearch(
+  page: Page,
+  needle: string,
+  threadId: string,
+) {
+  const testInfo = test.info();
+  await page.goto('/');
+  await page
+    .getByRole('banner')
+    .getByRole('button', { name: /Search or run a command/ })
+    .click();
+  await page.getByRole('button', { name: 'Search tasks and messages' }).click();
+  const workspace = page.getByRole('dialog', { name: 'Search this Station' });
+  const field = workspace.getByRole('combobox');
+  await field.fill(needle);
+  const earlier = workspace.getByRole('option', {
+    name: /^Prepare the heliotrope release checklist/,
+  });
+  const recent = workspace.getByRole('option', {
+    name: /^Confirm the heliotrope release date/,
+  });
+  await expect(recent).toHaveAttribute('aria-selected', 'true');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    for (const theme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: theme, reducedMotion: 'reduce' });
+      await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+      for (const option of [recent, earlier]) {
+        await expect(option.locator('mark').first()).toBeInViewport({
+          ratio: 1,
+        });
+        expect(
+          await option.evaluate((el) => el.getBoundingClientRect().height),
+        ).toBeGreaterThanOrEqual(44);
+      }
+      await test.info().attach(`workspace-${width}-${theme}`, {
+        contentType: 'image/png',
+        body: await workspace.screenshot({
+          path: testInfo.outputPath(`workspace-${width}-${theme}.png`),
+        }),
+      });
+    }
+  }
+  await earlier.click();
+  const reading = page.getByRole('dialog', { name: 'Matched message' });
+  const text = reading.getByRole('region', { name: 'Exact matched message' });
+  await expect(text).toHaveAttribute(
+    'data-search-event-id',
+    `${threadId}:exact`,
+  );
+  await expect(text).toBeFocused();
+  await expect(reading.getByText(/Text page 1/)).toBeInViewport({ ratio: 1 });
+  await reading.screenshot({ path: testInfo.outputPath('reading.png') });
+  await reading.getByRole('button', { name: 'Next page' }).click();
+  await expect(text).toContainText('Second canonical text page');
+  await reading.getByText('Details', { exact: true }).click();
+  const event = reading.getByText(`${threadId}:exact`, { exact: true });
+  await expect(event).toBeInViewport({ ratio: 1 });
+  expect(
+    await reading.evaluate((el) => el.scrollWidth - el.clientWidth),
+  ).toBeLessThanOrEqual(1);
+  await reading.screenshot({ path: testInfo.outputPath('details.png') });
+  await reading.getByRole('button', { name: 'Previous page' }).click();
+  await expect(text).toContainText('Prepare the heliotrope release checklist');
+  await expect(text).toBeFocused();
+  await expect(reading.getByText(/Text page 1/)).toBeInViewport({ ratio: 1 });
+  await reading.getByRole('button', { name: 'Back to search' }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue(needle);
+  await expect(earlier).toHaveAttribute('aria-selected', 'true');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await field.fill('archived');
+  const matches = workspace.getByRole('option');
+  await expect(matches.nth(5)).toBeVisible();
+  await field.press('ArrowUp');
+  const last = matches.last();
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await expect(last).toBeInViewport();
+  await field.press('Enter');
+  await expect(text).toContainText('archived');
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.evaluate(() => {
+    document.documentElement.dataset.density = 'compact';
+    document.documentElement.style.setProperty('--st-font-scale', '1.25');
+  });
+  await reading.getByRole('button', { name: 'Back to search' }).click();
+  await expect(last).toHaveAttribute('aria-selected', 'true');
+  await expect(last.locator('mark')).toBeInViewport({ ratio: 1 });
+  await workspace.screenshot({ path: testInfo.outputPath('compact.png') });
+  await page.evaluate(() =>
+    document.documentElement.style.setProperty('--st-font-scale', '0.9'),
+  );
+  expect(
+    await field.evaluate((el) => parseFloat(getComputedStyle(el).fontSize)),
+  ).toBeGreaterThanOrEqual(16);
+  await field.press('Escape');
+  await expect(workspace).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+}
+
+test('workspace search and Global find restore the selected historical message', async ({
   page,
   authenticatedRequest,
 }) => {
+  test.setTimeout(60_000);
   const home = runnerOwnedHome();
   const store = new EventStore(getOrchestrationDatabasePath(home));
   const a = `search-a-${randomUUID()}`;
@@ -102,7 +209,13 @@ test('global search opens a historical message from the header and restores its 
     });
   };
   const previewUrl = `${resolveE2EApiBase()}/api/feature-previews/global-find`;
-  let restorePreview = false;
+  let original: boolean | undefined;
+  async function setPreview(enabled: boolean) {
+    const result = await authenticatedRequest.put(previewUrl, {
+      data: { enabled },
+    });
+    expect(result.ok()).toBe(true);
+  }
   try {
     const catalog = await authenticatedRequest.get(
       `${resolveE2EApiBase()}/api/feature-previews`,
@@ -112,16 +225,8 @@ test('global search opens a historical message from the header and restores its 
       (entry: { id: string }) => entry.id === 'global-find',
     );
     expect(preview).toBeDefined();
-    if (!preview.enabled) {
-      restorePreview = true;
-      expect(
-        (
-          await authenticatedRequest.put(previewUrl, {
-            data: { enabled: true },
-          })
-        ).ok(),
-      ).toBe(true);
-    }
+    original = preview.enabled;
+    if (original) await setPreview(false);
     seed(a, body, '2026-09-03T00:00:00.000Z');
     store.reserveNextConversationSession({
       conversationId: a,
@@ -142,7 +247,7 @@ test('global search opens a historical message from the header and restores its 
         provider: 'claude',
         method: 'turn.started',
         createdAt: new Date(Date.UTC(2026, 8, 3, 1, index)).toISOString(),
-        prompt: `Later unrelated message ${index}`,
+        prompt: `${'W'.repeat(80)} archived report ${index} ${context.repeat(2)}`,
       });
     expect(store.conversationSessions(a).at(-1)?.sessionId).toBe(b);
     expect(
@@ -150,6 +255,8 @@ test('global search opens a historical message from the header and restores its 
         .listEventWindowByTurn(a, { turnLimit: 10 })
         .events.some((entry) => entry.payload.eventId === `${a}:exact`),
     ).toBe(false);
+    await checkWorkspaceSearch(page, needle, a);
+    await setPreview(true);
     const legacyReads: string[] = [];
     page.on('request', (request) => {
       if (new URL(request.url()).pathname === '/api/conversations/search')
@@ -210,11 +317,12 @@ test('global search opens a historical message from the header and restores its 
       'Confirm the heliotrope release date',
     );
     await expect(inspector).toContainText('Agent: retired-search-agent');
-    await inspector.getByRole('button', { name: 'Next text page' }).click();
+    await inspector.getByRole('button', { name: 'Next page' }).click();
     await expect(exact).toContainText(
       'Second canonical text page from historical A.',
     );
     await expect(inspector).not.toContainText(prefix.trim());
+    await expect(exact).toBeFocused();
     await inspector
       .getByRole('button', { name: /Back to (search|results)/ })
       .click();
@@ -276,12 +384,222 @@ test('global search opens a historical message from the header and restores its 
       store.deleteThread(a);
       await expect.poll(() => store.close().kind).toBe('closed');
     } finally {
-      if (restorePreview) {
-        const restored = await authenticatedRequest.put(previewUrl, {
-          data: { enabled: false },
-        });
-        expect(restored.ok()).toBe(true);
-      }
+      if (original !== undefined) await setPreview(original);
     }
   }
 });
+
+for (const width of [1440, 390]) {
+  for (const theme of ['light', 'dark'] as const) {
+    fixtureTest(
+      `Project search fits ${width} in ${theme} and reports a removed scope`,
+      async ({ page, baseURL }, testInfo) => {
+        await page.setViewportSize({ width, height: 900 });
+        await page.emulateMedia({
+          colorScheme: theme,
+          reducedMotion: 'reduce',
+        });
+        const slug = `search-fixture-${randomUUID().slice(0, 8)}`;
+        const project = await page.request.post('/api/projects', {
+          data: { name: 'Search fixture', slug },
+          headers: { Origin: baseURL! },
+        });
+        expect(project.ok(), await project.text()).toBe(true);
+        await page.route('**/api/search', async (route) => {
+          if (route.request().method() !== 'POST')
+            return rejectUnexpectedFixtureRequest(route);
+          const request = route.request().postDataJSON();
+          expect(request.filters.projectId).toBe(slug);
+          if (request.query === 'removed scope') {
+            await route.fulfill({
+              status: 400,
+              json: {
+                success: false,
+                error: 'Unknown project',
+                code: 'project_not_found',
+              },
+            });
+            return;
+          }
+          if (request.query === 'unavailable fixture') {
+            await route.fulfill({
+              status: 503,
+              json: { success: false, error: 'Search unavailable' },
+            });
+            return;
+          }
+          const version = 'station.unified-search/v1';
+          const providerId = 'station.tasks';
+          const owner = { kind: 'station', stationId: 'fixture-station' };
+          await route.fulfill({
+            json: {
+              success: true,
+              data: {
+                version,
+                state: request.query === 'no matches' ? 'complete' : 'partial',
+                sources: [
+                  {
+                    providerId,
+                    owner,
+                    state:
+                      request.query === 'no matches' ? 'available' : 'partial',
+                  },
+                ],
+                results: Array.from(
+                  { length: request.query === 'no matches' ? 0 : 12 },
+                  (_, index) => ({
+                    version,
+                    owner,
+                    providerId,
+                    id: `fixture-task-${index}`,
+                    key: `fixture-key-${index}`,
+                    kind: 'task',
+                    title: `Release checklist ${index + 1}`,
+                    snippet: 'Review the deployment checklist before shipping.',
+                    scope: {
+                      projectId: 'sample',
+                      taskId: `fixture-task-${index}`,
+                    },
+                    matchedFields: ['title'],
+                    currentness: {
+                      state: 'current',
+                      observedAt: '2026-01-01T00:00:00.000Z',
+                    },
+                    relevance: 1,
+                    openIntent: {
+                      kind: 'task',
+                      projectId: 'sample',
+                      taskId: `fixture-task-${index}`,
+                    },
+                  }),
+                ),
+              },
+            },
+          });
+        });
+
+        await page.goto(`/projects/${slug}`);
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        const palette = page.getByRole('dialog', { name: 'Search project' });
+        const input = palette.getByRole('combobox');
+        await input.fill('release');
+        await expect(palette.getByRole('option')).toHaveCount(12);
+        await expect(palette.getByText('Partial', { exact: true })).toHaveCount(
+          1,
+        );
+        await expect(
+          palette.getByRole('listbox').getByText('Partial'),
+        ).toHaveCount(0);
+        const selected = palette.getByRole('option', { selected: true });
+        const edge = await selected.evaluate((row) => {
+          const style = getComputedStyle(row, '::after');
+          return {
+            content: style.content,
+            width: style.borderInlineStartWidth,
+          };
+        });
+        expect(edge).toEqual({ content: '""', width: '2px' });
+        for (const text of [
+          'Release checklist 1',
+          'Task',
+          'Review the deployment checklist before shipping.',
+        ]) {
+          expect(
+            await contrastRatio(selected.getByText(text, { exact: true })),
+            text,
+          ).toBeGreaterThanOrEqual(5);
+        }
+        const bounds = await palette.boundingBox();
+        expect(bounds!.width).toBeLessThanOrEqual(width);
+        if (width === 390) {
+          const field = palette.locator('.workspace-search__field');
+          const fieldBounds = (await field.boundingBox())!;
+          const results = palette.getByRole('listbox');
+          await input.press('ArrowUp');
+          await expect(palette.getByRole('option').last()).toHaveAttribute(
+            'aria-selected',
+            'true',
+          );
+          expect(
+            await results.evaluate((list) => list.scrollTop),
+          ).toBeGreaterThan(0);
+          expect((await field.boundingBox())!.y).toBeCloseTo(fieldBounds.y, 0);
+          expect((await results.boundingBox())!.y).toBeGreaterThanOrEqual(
+            fieldBounds.y + fieldBounds.height,
+          );
+        }
+        await palette.screenshot({
+          path: testInfo.outputPath(`project-search-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        await input.fill('removed scope');
+        await expect(
+          palette.getByText("Can't find that project on this Station."),
+        ).toBeVisible();
+        await expect(
+          palette.getByRole('button', { name: 'Retry' }),
+        ).toHaveCount(0);
+        await palette.screenshot({
+          path: testInfo.outputPath(`search-unknown-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        await input.fill('no matches');
+        await expect(
+          palette.getByText('No matching work in this project'),
+        ).toBeVisible();
+        await palette.screenshot({
+          path: testInfo.outputPath(`search-empty-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        await input.fill('unavailable fixture');
+        await expect(palette.getByText(/^Couldn't search /)).toBeVisible();
+        await expect(
+          palette.getByRole('button', { name: 'Retry' }),
+        ).toBeVisible();
+        await palette.screenshot({
+          path: testInfo.outputPath(`search-unavailable-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+
+        await page.route('**/api/feature-previews', async (route) => {
+          if (route.request().method() !== 'GET')
+            return rejectUnexpectedFixtureRequest(route);
+          const response = await route.fetch();
+          expect(response.ok()).toBe(true);
+          const catalog = await response.json();
+          const preview = catalog.data.find(
+            (item: { id: string }) => item.id === 'global-find',
+          );
+          expect(preview).toBeDefined();
+          preview.enabled = true;
+          await route.fulfill({ response, json: catalog });
+        });
+        const previewCatalog = page.waitForResponse((response) =>
+          response.url().endsWith('/api/feature-previews'),
+        );
+        const [catalog] = await Promise.all([previewCatalog, page.reload()]);
+        expect(await catalog.finished()).toBeNull();
+        await page.getByRole('button', { name: 'Search', exact: true }).click();
+        const globalFind = page.getByRole('dialog', { name: 'Search project' });
+        const scope = globalFind.getByRole('combobox', {
+          name: 'Project scope',
+        });
+        await expect(
+          scope.getByRole('option', { name: 'All projects', exact: true }),
+        ).toHaveCount(1);
+        await globalFind
+          .getByRole('combobox', { name: 'Search' })
+          .fill('removed scope');
+        await expect(
+          globalFind.getByRole('button', { name: 'Search all projects' }),
+        ).toBeVisible();
+        await globalFind.screenshot({
+          path: testInfo.outputPath(
+            `global-find-unknown-${width}-${theme}.png`,
+          ),
+          animations: 'disabled',
+        });
+      },
+    );
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "b6f8af310471d02bc3a20b959269d47267ab5c4c",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Re-read the Station Control discovery and Project activity claims that cite runtime-routes-station-control-project-activity.test.ts. The only change to that test file adds a milestone feed test (two Project readers paging across interleaved writes, repeated-cursor reads); it touches no work-discovery, list_active_work, list_project_activity or digest behavior, MCP registration or authorization, so the guide's claims remain accurate. No prose change.","inputs":["docs/guides/self-configuring-agent.md","src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]}
+  ]
+}

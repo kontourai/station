@@ -16,18 +16,23 @@ import {
   describeConnectedAccess,
   type PairedDeviceSummary,
 } from '@kontourai/station-connect';
+import { useState } from 'react';
 import { Button } from './Button';
+import { RememberDevice } from './RememberDevice';
 
 export function ConnectedToStation({
   paired,
   stationName,
+  tabAccess = false,
   onOpen,
 }: {
   paired: PairedDeviceSummary;
   /** The Station's own name when this device already knows one. */
   stationName?: string;
+  tabAccess?: boolean;
   onOpen: () => void;
 }) {
+  const [saving, setSaving] = useState(false);
   const station =
     stationName?.trim() || paired.access?.stationName?.trim() || 'the Station';
   const access = describeConnectedAccess({
@@ -46,7 +51,11 @@ export function ConnectedToStation({
       <img src="/favicon.png" alt="" className="guided-connect__logo" />
       <h1 className="guided-connect__title">Connected to {station}</h1>
       <p className="guided-connect__description">
-        This device stays signed in until you remove it from {station}.
+        {tabAccess ? (
+          'You’re signed in to this tab.'
+        ) : (
+          <>This device stays signed in until you remove it from {station}.</>
+        )}
       </p>
       <div className="guided-connect__card">
         <dl className="connected-to-station__facts">
@@ -91,6 +100,7 @@ export function ConnectedToStation({
             </dd>
           </div>
         </dl>
+        {tabAccess && <RememberDevice onSaving={setSaving} />}
         <p className="guided-connect__footer">
           Someone on {station} can change this or remove the device in Station ›
           Devices with access.
@@ -98,6 +108,7 @@ export function ConnectedToStation({
         <Button
           variant="primary"
           className="guided-connect__action guided-connect__action--primary"
+          disabled={saving}
           onClick={onOpen}
         >
           Open Station

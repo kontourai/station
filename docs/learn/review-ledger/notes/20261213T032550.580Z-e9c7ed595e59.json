@@ -1,0 +1,9 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"The held check for caller-less and forwarded reads moved after the transcript read; nothing this page states changes.","inputs":["src-server/routes/chat/conversation-reference-read.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The held check for caller-less and forwarded reads moved after the transcript read; nothing this page states changes.","inputs":["src-server/routes/chat/conversation-reference-read.ts"]}
+  ]
+}

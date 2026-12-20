@@ -6,7 +6,7 @@
 }
 
 .task-write-back > summary {
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
+  min-height: 44px;
   align-content: center;
   cursor: pointer;
   font-weight: 600;
@@ -34,25 +34,90 @@
 }
 
 .task-write-back__entry-heading {
+  margin-block: var(--k-space-1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
 }
 
 .task-write-back__entries p {
-  margin: var(--k-space-1) 0 0;
+  margin: 0;
 }
 
-.task-write-back__entries time {
-  color: var(--k-text-muted);
-  font-size: var(--k-text-sm);
+.task-write-back__entries p:first-child {
+  font-weight: 500;
+}
+
+.task-write-back__entries .tracker-brand {
+  margin-inline-end: var(--k-space-1);
 }
 
 .task-write-back__entries a {
   display: inline-flex;
   align-items: center;
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
+  min-height: 44px;
   color: var(--k-action);
   text-decoration: underline;
+}
+
+.task-write-back__review {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  margin-block-end: var(--k-space-3);
+}
+
+.task-write-back__review summary {
+  min-height: 44px;
+  align-content: center;
+  cursor: pointer;
+}
+
+.task-write-back__review label {
+  display: grid;
+  gap: var(--k-space-2);
+  min-width: 0;
+}
+
+.task-write-back__input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  padding: var(--k-space-2);
+  font: inherit;
+  color: inherit;
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  resize: vertical;
+}
+
+.task-write-back__preview {
+  margin: 0;
+  font: inherit;
+  border-radius: var(--k-radius-sm);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-block-size: 16rem;
+  overflow: auto;
+  padding: var(--k-space-3);
+  border: 1px solid var(--k-line);
+}
+
+.task-write-back__review > p {
+  margin: 0;
+}
+.task-write-back__review .button {
+  min-height: 44px;
+}
+.task-write-back__actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--k-space-2);
+}
+.task-write-back__entries time {
+  margin-inline-start: auto;
 }

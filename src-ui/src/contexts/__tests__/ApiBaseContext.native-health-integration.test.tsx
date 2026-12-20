@@ -409,6 +409,49 @@ describe('ApiBaseContext native health integration', () => {
     });
   });
 
+  it('keeps the desktop plugin origin while local health succeeds and returns to it after failover', async () => {
+    const local = 'http://127.0.0.1:3774';
+    const alternate = 'https://desktop.example.ts.net';
+    profileStore.profiles[0] = {
+      ...profileStore.profiles[0],
+      endpoint: local,
+      setupSource: 'local',
+      localService: {
+        instanceId: 'desktop-sidecar-nightly',
+        baseDir: '/home/station',
+        serverPort: 3774,
+        uiPort: 3775,
+      },
+    };
+    profileStore.revision += 1;
+    await native.repository!.refresh();
+    native.repository!.selectProfileForProcess(profileStore.profiles[0].name);
+    await native.repository!.authorizeDefaultProfile();
+    render(
+      <ApiBaseProvider>
+        <NativeHealthProbe />
+      </ApiBaseProvider>,
+    );
+    await waitFor(() => expect(health?.status).toBe('connected'));
+    const localId = currentConnection().selectedEndpointId;
+    authorizedOrigins = [alternate];
+    await act(async () =>
+      native.repository!.refreshNativeRoutes(currentConnection().id),
+    );
+    await waitFor(() => expect(health?.routes).toHaveLength(2));
+    expect(health?.routes).toContainEqual({
+      endpointId: localId,
+      state: 'in-use',
+    });
+    expect(connections?.apiBase).toBe(local);
+
+    nativeTransport.mockRejectedValueOnce(new Error('local unavailable'));
+    await act(async () => health?.recheck());
+    await waitFor(() => expect(connections?.apiBase).toBe(alternate));
+    await act(async () => health?.recheck());
+    await waitFor(() => expect(connections?.apiBase).toBe(local));
+  });
+
   it('selects host-authorized HTTPS through health and the SDK while retaining local HTTP recovery', async () => {
     const anchor = 'http://127.0.0.1:3774';
     const alternate = 'https://kontour.example.test';

@@ -52,10 +52,11 @@
   root.dataset.theme = theme;
   // Density and motion (#4692), from the same source as the mode and resolved
   // like lib/display-preferences.ts: anything but `compact` is Comfortable,
-  // anything but `reduce` follows the device.
+  // unknown motion choices follow the device.
   root.dataset.density =
     saved?.density === 'compact' ? 'compact' : 'comfortable';
-  if (saved?.motion === 'reduce') root.dataset.motion = 'reduce';
+  if (saved?.motion === 'reduce' || saved?.motion === 'expressive')
+    root.dataset.motion = saved.motion;
 
   // Text size and the two fonts (lib/font-preferences.ts). Per-device choices,
   // so they come from the device envelope only: the account cache never holds

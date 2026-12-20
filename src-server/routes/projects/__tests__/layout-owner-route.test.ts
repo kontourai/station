@@ -102,8 +102,8 @@ describe('project layout routes and non-project owners', () => {
     });
 
     for (const [slug, expected] of [
-      ['demo', ['coding']],
-      ['other', []],
+      ['demo', ['tasks', 'coding']],
+      ['other', ['tasks']],
     ] as const) {
       const res = await app.request(`/${slug}/layouts`);
       expect(res.status).toBe(200);

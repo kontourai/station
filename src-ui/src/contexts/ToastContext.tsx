@@ -41,6 +41,8 @@ type ToastAction = {
   label: string;
   onClick: () => unknown;
   touchTarget?: boolean;
+  /** Safe to run from the whole card. Commands require their own control. */
+  opensDestination?: boolean;
   /** `danger` is an approval's Deny: the secondary shape in the danger ink. */
   variant?: 'primary' | 'secondary' | 'danger';
   /**
@@ -52,12 +54,15 @@ type ToastAction = {
   inMenu?: boolean;
 };
 
+type Presentation = 'grouped' | 'quiet' | 'compact';
+
 type ToastTone = 'info' | 'success' | 'warning' | 'error';
 
 type Toast = {
   id: string;
   stationScope?: string;
   dedupeKey?: string;
+  undo?: boolean;
   recallText?: string;
   occurrences?: number;
   pendingAction?: number;
@@ -67,6 +72,7 @@ type Toast = {
   duration?: number;
   type?: ToastTone | 'tool-approval' | 'tool-activity' | 'turn-activity';
   toolName?: string;
+  needsAttention?: boolean;
   /**
    * #1545: a bounded, single-line, redacted preview naming which command, or
    * which file, the tool call will touch — derived by
@@ -99,6 +105,7 @@ export type ToastOptions = {
   id?: string;
   stationScope?: string;
   dedupeKey?: string;
+  undo?: boolean;
   message: string;
   tone?: ToastTone;
   duration?: number;
@@ -125,7 +132,11 @@ const ordinary = (toast: Toast) =>
 
 class ToastStore {
   private toasts: Toast[] = [];
-  private history: (Toast & { timestamp: number; dismissed: boolean })[] = [];
+  private history: (Toast & {
+    timestamp: number;
+    dismissed: boolean;
+    presentation?: Presentation;
+  })[] = [];
   private listeners = new Set<() => void>();
   private historyListeners = new Set<() => void>();
   private snapshot = this.toasts;
@@ -294,7 +305,11 @@ class ToastStore {
     this.schedule(id);
   }
 
-  upsert(options: ToastOptions) {
+  upsert(
+    options: ToastOptions,
+    metadata?: Record<string, unknown>,
+    repeat = false,
+  ) {
     const scope = options.stationScope ?? this.stationScope;
     if (scope !== this.stationScope) return options.id ?? '';
     const existing = this.toasts.find(
@@ -311,6 +326,7 @@ class ToastStore {
       id,
       stationScope: scope,
       dedupeKey: options.dedupeKey,
+      undo: options.undo,
       message: stripAnsi(options.message),
       type: options.tone ?? 'info',
       sessionId: options.sessionId,
@@ -318,13 +334,13 @@ class ToastStore {
       actions: options.actions,
       metadata: options.detail
         ? { detail: stripAnsi(options.detail) }
-        : undefined,
+        : metadata,
       recallText: options.recallText
         ? stripAnsi(options.recallText).slice(0, 500)
         : undefined,
       occurrences: existing
         ? (existing.occurrences ?? 1) +
-          (!options.id && options.dedupeKey ? 1 : 0)
+          (repeat || (!options.id && options.dedupeKey) ? 1 : 0)
         : 1,
     };
     if (existing) {
@@ -333,7 +349,11 @@ class ToastStore {
       );
       this.history = this.history.map((item) =>
         item.id === id
-          ? { ...toast, timestamp: item.timestamp, dismissed: false }
+          ? {
+              ...toast,
+              timestamp: repeat ? Date.now() : item.timestamp,
+              dismissed: false,
+            }
           : item,
       );
     } else {
@@ -347,17 +367,24 @@ class ToastStore {
     }
     if (options.onDismiss) this.dismissHandlers.set(id, options.onDismiss);
     this.resetExpiration(toast);
+    this.limitTransients();
+    this.notify();
+    this.notifyHistory();
+    return id;
+  }
+
+  private limitTransients() {
     const transients = this.toasts.filter(
-      (item) => item.type !== 'tool-approval',
+      (item) =>
+        item.type !== 'tool-approval' &&
+        !item.undo &&
+        item.pendingAction === undefined,
     );
     for (const item of transients.slice(
       0,
       Math.max(0, transients.length - this.maxHistory),
     ))
       this.dismiss(item.id);
-    this.notify();
-    this.notifyHistory();
-    return id;
   }
 
   update(id: string, patch: Partial<Omit<ToastOptions, 'id'>>) {
@@ -375,6 +402,7 @@ class ToastStore {
       duration: toast.duration,
       actions: toast.actions,
       dedupeKey: toast.dedupeKey,
+      undo: toast.undo,
       sessionId: toast.sessionId,
       detail:
         typeof toast.metadata?.detail === 'string'
@@ -492,37 +520,33 @@ class ToastStore {
     tone: ToastTone = 'info',
   ) {
     const clean = stripAnsi(message);
-    const existing = actions?.length
-      ? undefined
-      : this.toasts.find(
-          (toast) =>
-            ordinary(toast) &&
-            !toast.actions?.length &&
-            toast.type === tone &&
-            toast.message === clean &&
-            toast.sessionId === sessionId,
-        );
-    const id = this.upsert({
-      id: existing?.id,
-      message: clean,
-      sessionId,
-      duration,
-      actions,
-      tone,
-    });
-    if (metadata) {
-      const toast = this.toasts.find((item) => item.id === id);
-      if (toast) {
-        toast.metadata = metadata;
-        this.history = this.history.map((item) =>
-          item.id === id ? { ...item, metadata } : item,
-        );
-        this.resetExpiration(toast);
-        this.notify();
-        this.notifyHistory();
-      }
-    }
-    return id;
+    const existing =
+      actions?.length || metadata
+        ? undefined
+        : this.toasts.find(
+            (toast) =>
+              ordinary(toast) &&
+              !toast.metadata &&
+              !toast.dedupeKey &&
+              !toast.recallText &&
+              !this.dismissHandlers.has(toast.id) &&
+              !toast.actions?.length &&
+              toast.type === tone &&
+              toast.message === clean &&
+              toast.sessionId === sessionId,
+          );
+    return this.upsert(
+      {
+        id: existing?.id,
+        message: clean,
+        sessionId,
+        duration,
+        actions,
+        tone,
+      },
+      metadata,
+      Boolean(existing),
+    );
   }
 
   showToolApproval(options: {
@@ -609,6 +633,7 @@ class ToastStore {
       message: `${options.agentName} ${verb} ${options.toolName}`,
       sessionId: options.sessionId,
       type: 'tool-activity',
+      needsAttention: options.status !== 'completed',
       toolName: options.toolName,
       agentName: options.agentName,
       conversationTitle: options.conversationTitle,
@@ -627,6 +652,7 @@ class ToastStore {
     this.history.unshift({ ...toast, timestamp: Date.now(), dismissed: false });
 
     this.resetExpiration(toast);
+    this.limitTransients();
     this.notify();
     this.notifyHistory();
 
@@ -644,6 +670,7 @@ class ToastStore {
     message: string;
     conversationTitle: string;
     detail?: string;
+    metadata?: Toast['metadata'];
     /** A failure stays up longer, as a tool failure does. */
     failed: boolean;
     onNavigate: () => void;
@@ -656,21 +683,43 @@ class ToastStore {
       message: stripAnsi(options.message),
       sessionId: options.sessionId,
       type: 'turn-activity',
+      needsAttention: options.failed,
       conversationTitle: options.conversationTitle,
       onNavigate: options.onNavigate,
       actions: [
         { label: 'Open', variant: 'primary', onClick: options.onNavigate },
       ],
       duration,
-      metadata: options.detail ? { detail: options.detail } : undefined,
+      metadata: options.detail ? { detail: options.detail } : options.metadata,
     };
 
     this.toasts.push(toast);
     this.history.unshift({ ...toast, timestamp: Date.now(), dismissed: false });
     this.resetExpiration(toast);
+    this.limitTransients();
     this.notify();
     this.notifyHistory();
     return id;
+  }
+
+  // Keep callbacks only in the live Station. Changing display never settles a write.
+  present(ids: string[], presentation: Presentation) {
+    if (!ids.length) return;
+    const selected = new Set(ids);
+    let changed = false;
+    this.history = this.history.map((item) => {
+      if (
+        item.dismissed ||
+        !selected.has(item.id) ||
+        item.presentation === presentation ||
+        item.type === 'tool-approval' ||
+        Boolean(item.undo) !== (presentation === 'compact')
+      )
+        return item;
+      changed = true;
+      return { ...item, presentation };
+    });
+    if (changed) this.notifyHistory();
   }
 
   dismiss(id: string) {
@@ -744,10 +793,13 @@ class ToastStore {
     for (const id of closing) this.runDismissHandler(id, 'closed');
   }
 
-  clearRecentMessages() {
-    this.history = this.history.filter((item) => !ordinary(item));
+  clearRecentMessages(includeActivity = false) {
+    const clearable = (item: Toast & { dismissed?: boolean }) =>
+      (item.dismissed || (!item.undo && item.pendingAction === undefined)) &&
+      (ordinary(item) || (includeActivity && item.type !== 'tool-approval'));
+    this.history = this.history.filter((item) => !clearable(item));
     for (const toast of [...this.toasts])
-      if (ordinary(toast)) this.dismiss(toast.id);
+      if (clearable(toast)) this.dismiss(toast.id);
     this.notifyHistory();
   }
 

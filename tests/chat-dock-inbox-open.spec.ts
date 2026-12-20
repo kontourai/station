@@ -1,5 +1,10 @@
 import { copyFile } from 'node:fs/promises';
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import {
+  expect,
+  type Page,
+  type Request,
+  type TestInfo,
+} from '@playwright/test';
 import { createLongSessionEventWindowHandler } from './fixtures/long-session';
 import { mockChatShell } from './helpers/chat-shell-fixture';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -8,8 +13,10 @@ import {
   profileJourney,
 } from './helpers/journey-profile';
 import {
+  emitMockOrchestrationEvent,
   installMockOrchestrationSse,
   seedActiveChats,
+  waitForMockOrchestrationSse,
 } from './helpers/orchestration';
 import { chooseChatRegionRow } from './helpers/region-placement';
 import {
@@ -20,6 +27,10 @@ import {
   THREAD_ID,
   UPDATED_AT,
 } from './helpers/stored-conversation-fixture';
+import {
+  recordPaintedRowTops,
+  transcriptRowKey,
+} from './helpers/transcript-frame-sampler';
 
 const APPROVAL_REFERENCE = {
   threadId: THREAD_ID,
@@ -27,6 +38,129 @@ const APPROVAL_REFERENCE = {
   requestEventId: 'approval-open-event-1',
 };
 const APPROVAL_BODY = 'Allow the agent to write the report to pricing.txt.';
+const APPROVAL_SUMMARY = 'Write · pricing.txt';
+
+/** The 64-row Inbox both profiles open: the stored, writable conversation first. */
+function inboxSessions() {
+  return Array.from({ length: 64 }, (_, index) => ({
+    threadId: index === 0 ? THREAD_ID : `inbox-refresh-${index}`,
+    conversationId: index === 0 ? THREAD_ID : `inbox-refresh-${index}`,
+    displayTitle: index === 0 ? 'Stored pricing review' : `Inbox chat ${index}`,
+    provider: 'bedrock',
+    model: 'model-selected',
+    projectSlug: 'default',
+    assignedAgentSlug: 'station',
+    status: 'ready',
+    lifecycleState: 'idle',
+    answerability: { answerable: true },
+    createdAt: UPDATED_AT,
+    updatedAt: new Date(Date.parse(UPDATED_AT) - index * 60_000).toISOString(),
+    isLoaded: true,
+    isPersisted: true,
+    eventCount: index === 0 ? 2 : 0,
+  }));
+}
+
+/**
+ * Routes every read the open Inbox makes. `currentSessions` answers the session
+ * read-model and the conversation inventory, so a test changes what the next
+ * read returns by changing what it returns.
+ */
+async function mountInboxFixture(
+  page: Page,
+  currentSessions: () => ReturnType<typeof inboxSessions>,
+): Promise<void> {
+  await installJourneyProfile(page);
+  await mockChatShell(page);
+  await installMockOrchestrationSse(page);
+  await storeConversation(page);
+  await seedActiveChats(page, [
+    {
+      sessionId: THREAD_ID,
+      conversationId: THREAD_ID,
+      agentSlug: 'station',
+      projectSlug: 'default',
+      projectName: 'Default',
+      model: 'model-selected',
+      title: 'Stored pricing review',
+      provider: 'bedrock',
+      orchestrationSessionStarted: true,
+    },
+  ]);
+  for (const session of currentSessions().slice(1)) {
+    await page.route(
+      `**/api/orchestration/conversations/${session.conversationId}/event-window?*`,
+      createLongSessionEventWindowHandler({
+        threadId: session.threadId,
+        conversationId: session.conversationId,
+        provider: session.provider,
+        availableTurns: () => [],
+      }),
+    );
+    await page.route(
+      `**/api/orchestration/sessions/${session.threadId}/inventory?*`,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              ...json({
+                success: false,
+                error: 'Workspace inventory unavailable',
+              }),
+              status: 503,
+            })
+          : rejectUnexpectedFixtureRequest(route),
+    );
+    const history = createLongSessionEventWindowHandler({
+      threadId: session.threadId,
+      provider: session.provider,
+      availableTurns: () => [],
+    });
+    await page.route(
+      `**/api/orchestration/sessions/${session.threadId}/event-window?*`,
+      (route) => {
+        const query = new URL(route.request().url()).searchParams;
+        return route.request().method() === 'GET' &&
+          query.get('direction') === 'newest' &&
+          query.get('turnLimit') === '1' &&
+          !query.has('cursor')
+          ? history(route)
+          : rejectUnexpectedFixtureRequest(route);
+      },
+    );
+  }
+  await page.route('**/api/orchestration/sessions/read-model', (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json({ success: true, data: currentSessions() }))
+      : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(/\/api\/conversations(?:\?.*)?$/, (route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(
+          json({
+            success: true,
+            data: {
+              items: currentSessions().map((session) => ({
+                id: session.conversationId,
+                source: 'runtime',
+                lifecycleState: session.lifecycleState,
+                agentSlug: 'station',
+                provider: session.provider,
+                model: session.model,
+                projectSlug: 'default',
+                title: session.displayTitle,
+                createdAt: session.createdAt,
+                updatedAt: session.updatedAt,
+                messageCount: session.eventCount,
+                mutable: true,
+                answerability: { answerable: true },
+              })),
+              hasMore: false,
+            },
+          }),
+        )
+      : rejectUnexpectedFixtureRequest(route),
+  );
+}
 
 for (const viewport of [
   { width: 1440, height: 900 },
@@ -36,124 +170,16 @@ for (const viewport of [
     page,
   }, testInfo) => {
     await page.setViewportSize(viewport);
-    await installJourneyProfile(page);
-    await mockChatShell(page);
-    await installMockOrchestrationSse(page);
-    await storeConversation(page);
-    await seedActiveChats(page, [
-      {
-        sessionId: THREAD_ID,
-        conversationId: THREAD_ID,
-        agentSlug: 'station',
-        projectSlug: 'default',
-        projectName: 'Default',
-        model: 'model-selected',
-        title: 'Stored pricing review',
-        provider: 'bedrock',
-        orchestrationSessionStarted: true,
-      },
-    ]);
     let refreshed = false;
-    const sessions = Array.from({ length: 64 }, (_, index) => ({
-      threadId: index === 0 ? THREAD_ID : `inbox-refresh-${index}`,
-      conversationId: index === 0 ? THREAD_ID : `inbox-refresh-${index}`,
-      displayTitle:
-        index === 0 ? 'Stored pricing review' : `Inbox chat ${index}`,
-      provider: 'bedrock',
-      model: 'model-selected',
-      projectSlug: 'default',
-      assignedAgentSlug: 'station',
-      status: 'ready',
-      lifecycleState: 'idle',
-      answerability: { answerable: true },
-      createdAt: UPDATED_AT,
-      updatedAt: new Date(
-        Date.parse(UPDATED_AT) - index * 60_000,
-      ).toISOString(),
-      isLoaded: true,
-      isPersisted: true,
-      eventCount: index === 0 ? 2 : 0,
-    }));
+    const sessions = inboxSessions();
     const freshTitle = 'Refreshed Inbox chat 32';
-    for (const session of sessions.slice(1)) {
-      await page.route(
-        `**/api/orchestration/conversations/${session.conversationId}/event-window?*`,
-        createLongSessionEventWindowHandler({
-          threadId: session.threadId,
-          conversationId: session.conversationId,
-          provider: session.provider,
-          availableTurns: () => [],
-        }),
-      );
-      await page.route(
-        `**/api/orchestration/sessions/${session.threadId}/inventory?*`,
-        (route) =>
-          route.request().method() === 'GET'
-            ? route.fulfill({
-                ...json({
-                  success: false,
-                  error: 'Workspace inventory unavailable',
-                }),
-                status: 503,
-              })
-            : rejectUnexpectedFixtureRequest(route),
-      );
-      const history = createLongSessionEventWindowHandler({
-        threadId: session.threadId,
-        provider: session.provider,
-        availableTurns: () => [],
-      });
-      await page.route(
-        `**/api/orchestration/sessions/${session.threadId}/event-window?*`,
-        (route) => {
-          const query = new URL(route.request().url()).searchParams;
-          return route.request().method() === 'GET' &&
-            query.get('direction') === 'newest' &&
-            query.get('turnLimit') === '1' &&
-            !query.has('cursor')
-            ? history(route)
-            : rejectUnexpectedFixtureRequest(route);
-        },
-      );
-    }
     const currentSessions = () =>
       sessions.map((session, index) =>
         refreshed && index === 32
           ? { ...session, displayTitle: freshTitle }
           : session,
       );
-    await page.route('**/api/orchestration/sessions/read-model', (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill(json({ success: true, data: currentSessions() }))
-        : rejectUnexpectedFixtureRequest(route),
-    );
-    await page.route(/\/api\/conversations(?:\?.*)?$/, (route) =>
-      route.request().method() === 'GET'
-        ? route.fulfill(
-            json({
-              success: true,
-              data: {
-                items: currentSessions().map((session) => ({
-                  id: session.conversationId,
-                  source: 'runtime',
-                  lifecycleState: session.lifecycleState,
-                  agentSlug: 'station',
-                  provider: session.provider,
-                  model: session.model,
-                  projectSlug: 'default',
-                  title: session.displayTitle,
-                  createdAt: session.createdAt,
-                  updatedAt: session.updatedAt,
-                  messageCount: session.eventCount,
-                  mutable: true,
-                  answerability: { answerable: true },
-                })),
-                hasMore: false,
-              },
-            }),
-          )
-        : rejectUnexpectedFixtureRequest(route),
-    );
+    await mountInboxFixture(page, currentSessions);
     const waitForReads = (clickedAt?: () => Promise<number>) =>
       Promise.all(
         [
@@ -195,6 +221,12 @@ for (const viewport of [
     const readerUrl = page.url();
     const transcriptTop = await answer.evaluate(
       (element) => element.getBoundingClientRect().top,
+    );
+    const answerRow = await transcriptRowKey(answer);
+    const answerRowTop = await answer.evaluate(
+      (element) =>
+        element.closest('.chat-message-anchor')?.getBoundingClientRect().top ??
+        Number.NaN,
     );
     if (viewport.width === 390)
       await page.getByRole('button', { name: 'Chats', exact: true }).click();
@@ -267,9 +299,22 @@ for (const viewport of [
     await clickObservation.dispose();
     if (viewport.width === 390) {
       await trigger.click();
+      // Every frame that shows the reader again keeps its place, not only the
+      // one a final read happens to land on: a reservation made while the
+      // Inbox hid the reader painted a squeezed composer and an unpadded
+      // transcript for the first frames back.
+      const painted = await recordPaintedRowTops(page, answerRow);
       await page
         .getByRole('menuitem', { name: 'Back to chat', exact: true })
         .click();
+      const shown = (await painted.stop()).filter(
+        (top): top is number => top !== null,
+      );
+      const drift = shown.map((top) => Math.abs(top - answerRowTop));
+      expect(
+        Math.max(...drift),
+        `answer row top per frame: ${shown.join(', ')}; before ${answerRowTop}`,
+      ).toBeLessThanOrEqual(2);
     }
     await expect(page).toHaveURL(readerUrl);
     await expect(composer).toHaveValue(draft);
@@ -283,6 +328,82 @@ for (const viewport of [
     ).toBeLessThanOrEqual(2);
   });
 }
+
+// While any session runs, the server's projection frames ask for the whole
+// session read-model about once a second. Each frame here advances only one
+// quiet row's event counter, as a turn-progress tick does; the last one also
+// renames it, so the phase proves the throttled read still lands and renders.
+test('profiles background session projection updates with the Inbox open', async ({
+  page,
+}, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const updates = 8;
+  const runningTitle = 'Renamed while running';
+  let progress = 0;
+  const sessions = inboxSessions();
+  const progressing = sessions[1];
+  const currentSessions = () =>
+    sessions.map((session) =>
+      session === progressing
+        ? {
+            ...session,
+            eventCount: progress,
+            lastEventAt: new Date(
+              Date.parse(UPDATED_AT) + progress * 1000,
+            ).toISOString(),
+            ...(progress === updates ? { displayTitle: runningTitle } : {}),
+          }
+        : session,
+    );
+  await mountInboxFixture(page, currentSessions);
+  const isReadModelRead = (url: string, method: string) =>
+    method === 'GET' &&
+    new URL(url).pathname === '/api/orchestration/sessions/read-model';
+  const readModelResponse = () =>
+    page.waitForResponse(
+      (response) =>
+        isReadModelRead(response.url(), response.request().method()) &&
+        response.ok(),
+    );
+  const initialRead = readModelResponse();
+  await page.goto(`/?chat=${THREAD_ID}&dock=open&maximize=true`);
+  await initialRead;
+  const inbox = page.getByRole('complementary', { name: 'Chats', exact: true });
+  await expect(page.getByText(ANSWER, { exact: true })).toBeVisible();
+  await expect(
+    inbox.getByText(progressing.displayTitle, { exact: true }),
+  ).toBeVisible();
+  await waitForMockOrchestrationSse(page);
+  let phaseReads = 0;
+  const countRead = (request: Request) => {
+    if (isReadModelRead(request.url(), request.method())) phaseReads++;
+  };
+  page.on('request', countRead);
+  await profileJourney(
+    page,
+    testInfo,
+    'session-projection-churn',
+    { sessions: sessions.length, projectionUpdates: updates },
+    async () => {
+      for (let update = 1; update <= updates; update++) {
+        progress = update;
+        const read = readModelResponse();
+        await emitMockOrchestrationEvent(
+          page,
+          'orchestration:session-projection-updated',
+          { threadId: progressing.threadId },
+        );
+        await read;
+      }
+      await expect(
+        inbox.getByText(runningTitle, { exact: true }),
+      ).toBeVisible();
+    },
+  );
+  page.off('request', countRead);
+  // One throttled read per frame: rendering less must not mean reading less.
+  expect(phaseReads).toBe(updates);
+});
 
 for (const [mode, width, theme, decision] of [
   ['permitted', 390, 'light', 'accept'],
@@ -355,9 +476,38 @@ for (const [mode, width, theme, decision] of [
               requestType: 'approval',
               provider: 'bedrock',
               title: 'Allow file write',
-              ...(mode === 'missing body' ? {} : { body: APPROVAL_BODY }),
+              ...(mode === 'missing body'
+                ? {}
+                : {
+                    body: APPROVAL_BODY,
+                    toolName: 'Write',
+                    preview: 'pricing.txt',
+                  }),
               answerability: { answerable: true },
               canRespond: mode !== 'read-only',
+              allowedDecisions: [
+                {
+                  id: 'allow-once',
+                  label: 'Allow once',
+                  effect: 'allow',
+                  scope: 'once',
+                  decision: 'accept',
+                },
+                {
+                  id: 'allow-session',
+                  label: 'Allow all Write calls for this session',
+                  effect: 'allow',
+                  scope: 'session',
+                  decision: 'acceptForSession',
+                },
+                {
+                  id: 'deny',
+                  label: 'Deny',
+                  effect: 'deny',
+                  scope: 'once',
+                  decision: 'decline',
+                },
+              ],
             },
           }),
         );
@@ -378,7 +528,7 @@ for (const [mode, width, theme, decision] of [
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     if (mode !== 'permitted') {
       await expect(
-        row.getByRole('button', { name: /Approve once|Deny/ }),
+        row.getByRole('button', { name: /Allow once|Deny|Review/ }),
       ).toHaveCount(0);
       await expect(row.getByText(APPROVAL_BODY)).toHaveCount(0);
       await row
@@ -391,16 +541,25 @@ for (const [mode, width, theme, decision] of [
       expect(attempted).toBe(0);
       return;
     }
-    await expect(row.getByText(APPROVAL_BODY)).toBeVisible();
+    // Folded: one fixed-height line (summary and Review), no request body
+    // and no decisions, so the row's height does not depend on the request.
+    const review = row.getByRole('button', { name: 'Review', exact: true });
+    await expect(
+      row.getByText(APPROVAL_SUMMARY, { exact: true }),
+    ).toBeVisible();
+    await expect(row.getByText(APPROVAL_BODY)).toHaveCount(0);
+    await expect(
+      row.getByRole('button', { name: /Allow once|Deny/ }),
+    ).toHaveCount(0);
+    await expect(review).toHaveAttribute('aria-expanded', 'false');
     if (width === 390) {
       const primary = row.getByRole('button', { name: /^Station session/ });
       const box = await primary.boundingBox();
-      const approvalBox = await row
-        .getByRole('button', { name: 'Approve once', exact: true })
-        .boundingBox();
+      const reviewBox = await review.boundingBox();
       expect(box).not.toBeNull();
-      expect(approvalBox).not.toBeNull();
-      expect(box!.y + box!.height).toBeLessThanOrEqual(approvalBox!.y);
+      expect(reviewBox).not.toBeNull();
+      expect(box!.y + box!.height).toBeLessThanOrEqual(reviewBox!.y);
+      expect(reviewBox!.height).toBeGreaterThanOrEqual(44);
     }
     const screenshot = await row.screenshot();
     await testInfo.attach('approval-row', {
@@ -450,13 +609,22 @@ for (const [mode, width, theme, decision] of [
       await menu.press('Escape');
       await expect(trigger).toBeFocused();
     }
+    await review.click();
+    await expect(review).toHaveAttribute('aria-expanded', 'true');
+    await expect(row.getByText(APPROVAL_BODY)).toBeVisible();
+    await expect(
+      row.getByRole('button', { name: 'Allow for this session' }),
+    ).toBeVisible();
     await row
       .getByRole('button', {
-        name: decision === 'accept' ? 'Approve once' : 'Deny',
+        name: decision === 'accept' ? 'Allow once' : 'Deny',
         exact: true,
       })
       .click();
-    await expect(row.getByText('Decision sent.')).toBeVisible();
+    // In place: the decision does not navigate away from the Inbox.
+    await expect(
+      row.getByText(decision === 'accept' ? 'Allowed once.' : 'Denied.'),
+    ).toBeVisible();
     expect(attempted).toBe(1);
   });
 }

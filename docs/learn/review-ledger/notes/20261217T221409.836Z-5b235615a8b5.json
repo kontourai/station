@@ -1,0 +1,7 @@
+{
+  "revision": "c14d6f1d20d5aca6a07044d1b8328eecfba4ede8",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Reviewed the combined adapter tests after integrating #6550. The real SDK sends the scoped MCP proxy URL via its initialization frame. The remote bearer stays out of the frame and launch arguments. The Linux launch test refuses the abstract bus alternative before SDK startup and omits the address from its error. Both tests passed locally. Kernel socket isolation still needs Linux.","inputs":["src-server/providers/__tests__/claude-adapter-seatbelt.test.ts"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/room-message-actions/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Gallery captures for #4796, #4797 and #4812 of reactions, the reaction picker, edited and deleted messages and attachments in Project channels, at phone and desktop widths in both themes. Images are linked from an orphan asset branch at a pinned commit. Added on 2026-11-15 by commit c8a361dcf8 (PR #4852).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the frames are local captures, not native shells or physical devices, and that most scenes are new with no before. The image links are web addresses that were not fetched.",
+
+  "sources": [],
+
+  "checks": []
+}

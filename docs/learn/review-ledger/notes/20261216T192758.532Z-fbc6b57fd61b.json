@@ -1,0 +1,241 @@
+{
+  "revision": "45bf9ca1e9c166cc743fe87ce37e0236743fdabf",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked the external integration prerequisites for personal MCP resource sign-in, deployment and rollback against the server and SDK.","inputs":["docs/guides/integrating-station.md","docs/guides/plugins.md","docs/reference/api.md","docs/reference/contracts.md","docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Verified Connect, OAuth callback, disconnect, fixed JSON constraints and the in-process trust boundary against the preview client and runtime tests.","inputs":["docs/guides/plugins.md","src-server/routes/agents/tools.ts","src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified status and read payloads, preview-off 404, signed person requirement, no-store and bounded JSON against the new integration route and OpenAPI.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts","packages/sdk/src/client/index.ts","src-server/routes/agents/tools.ts","src-server/routes/schemas/schema-definitions/runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the optional appResourceUri field on ToolDef and tool schema. It does not grant a tool or change existing launch definitions.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked createConnectedAppResource export, status results, current Station checks, personal sign-in and account removal against SDK source.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed official and source build destinations, independent permissions and event IDs against the author build check and publisher tests. No collection changes.","inputs":["docs/reference/usage-telemetry.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Confirmed Connected app data is opt-in, uses the visible registry label and affects reads only. Other settings, previews and operator sign-in are unchanged.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the external integration prerequisites for personal MCP resource sign-in, deployment and rollback against the server and SDK.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"README.md","note":"Verified Connect, OAuth callback, disconnect, fixed JSON constraints and the in-process trust boundary against the preview client and runtime tests.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Verified Connect, OAuth callback, disconnect, fixed JSON constraints and the in-process trust boundary against the preview client and runtime tests.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified Connect, OAuth callback, disconnect, fixed JSON constraints and the in-process trust boundary against the preview client and runtime tests.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified Connect, OAuth callback, disconnect, fixed JSON constraints and the in-process trust boundary against the preview client and runtime tests.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Verified status and read payloads, preview-off 404, signed person requirement, no-store and bounded JSON against the new integration route and OpenAPI.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified status and read payloads, preview-off 404, signed person requirement, no-store and bounded JSON against the new integration route and OpenAPI.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Verified the optional appResourceUri field on ToolDef and tool schema. It does not grant a tool or change existing launch definitions.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the optional appResourceUri field on ToolDef and tool schema. It does not grant a tool or change existing launch definitions.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Verified the optional appResourceUri field on ToolDef and tool schema. It does not grant a tool or change existing launch definitions.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked createConnectedAppResource export, status results, current Station checks, personal sign-in and account removal against SDK source.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked createConnectedAppResource export, status results, current Station checks, personal sign-in and account removal against SDK source.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/opt-in-installation-analytics.md","note":"Reviewed official and source build destinations, independent permissions and event IDs against the author build check and publisher tests. No collection changes.","inputs":["docs/reference/usage-telemetry.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Confirmed Connected app data is opt-in, uses the visible registry label and affects reads only. Other settings, previews and operator sign-in are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Confirmed Connected app data is opt-in, uses the visible registry label and affects reads only. Other settings, previews and operator sign-in are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture.md","note":"The optional appResourceUri adds a personal read target to ToolDef. Existing MCP connections, shared payloads and tool contracts retain their defaults.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/glossary.md","note":"The optional appResourceUri adds a personal read target to ToolDef. Existing MCP connections, shared payloads and tool contracts retain their defaults.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The optional appResourceUri adds a personal read target to ToolDef. Existing MCP connections, shared payloads and tool contracts retain their defaults.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The optional appResourceUri adds a personal read target to ToolDef. Existing MCP connections, shared payloads and tool contracts retain their defaults.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The optional appResourceUri adds a personal read target to ToolDef. Existing MCP connections, shared payloads and tool contracts retain their defaults.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The optional appResourceUri adds a personal read target to ToolDef. Existing MCP connections, shared payloads and tool contracts retain their defaults.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The optional appResourceUri adds a personal read target to ToolDef. Existing MCP connections, shared payloads and tool contracts retain their defaults.","inputs":["packages/contracts/src/tool.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked the optional URI field against the starter integration examples. Existing examples require no new fields.","inputs":["schemas/tool.schema.json"]},
+
+    {"path":"docs/reference/endpoints.md","note":"The new integration operation is under the existing API root. Endpoint resolution and transport selection are unchanged.","inputs":["src-server/openapi/spec.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The preview adds one personal resource POST alongside account management. Existing tool, probe, UI bridge and OAuth routes retain their handlers and permission rules.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The preview adds one personal resource POST alongside account management. Existing tool, probe, UI bridge and OAuth routes retain their handlers and permission rules.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The preview adds one personal resource POST alongside account management. Existing tool, probe, UI bridge and OAuth routes retain their handlers and permission rules.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The preview adds one personal resource POST alongside account management. Existing tool, probe, UI bridge and OAuth routes retain their handlers and permission rules.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The preview adds one personal resource POST alongside account management. Existing tool, probe, UI bridge and OAuth routes retain their handlers and permission rules.","inputs":["src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"The strict app resource request and optional integration URI leave existing runtime and visual assistance payloads unchanged.","inputs":["src-server/routes/schemas/schema-definitions/runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The strict app resource request and optional integration URI leave existing runtime and visual assistance payloads unchanged.","inputs":["src-server/routes/schemas/schema-definitions/runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The strict app resource request and optional integration URI leave existing runtime and visual assistance payloads unchanged.","inputs":["src-server/routes/schemas/schema-definitions/runtime.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Checked the single registration change at createToolRoutes. The preview selector only gates personal integration reads. No change to existing route mounts, runtime services, operator sign-in screens or step-up flow shown in the captures.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Checked the one added integration POST leaf under the existing operate family. No new scopes, pairing grants, relay behavior, or changes to other route families.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The new personal resource read uses its own claim. Existing tools, agent connections, invocation and transcript previews retain their behavior.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"The new personal resource read uses its own claim. Existing tools, agent connections, invocation and transcript previews retain their behavior.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The new personal resource read uses its own claim. Existing tools, agent connections, invocation and transcript previews retain their behavior.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"The new personal resource read uses its own claim. Existing tools, agent connections, invocation and transcript previews retain their behavior.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The new personal resource read uses its own claim. Existing tools, agent connections, invocation and transcript previews retain their behavior.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The new personal resource read uses its own claim. Existing tools, agent connections, invocation and transcript previews retain their behavior.","inputs":["src-server/services/plugins/mcp-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The new client export is additive and does not alter existing HTTP operations or API resolution.","inputs":["packages/sdk/src/client/index.ts"]}
+  ]
+}

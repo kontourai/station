@@ -75,6 +75,23 @@ jobs:
       # thing it exists to guard.
       PUBLISH_RUN: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
+      - name: Require current release advisory decisions
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DECISION: ${{ needs.advisory.outputs.decision }}
+          SOURCE: ${{ github.sha }}
+          POLICY: ${{ github.workflow_sha }}
+          BOUNDARY: packages
+          JOB_MINUTES: '60'
+        run: |
+          set -euo pipefail
+          expires=${DECISION##*/}
+          now=$(date +%s)
+          if [[ ! "$expires" =~ ^[1-9][0-9]{9}$ || "$DECISION" != "npm/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$BOUNDARY/$SOURCE/$POLICY/$expires" ]] ||
+             (( now + JOB_MINUTES * 60 >= expires || expires > now + 21600 )); then
+            echo '::error::Missing, mismatched or expired release scans. Reconcile any partial delivery before starting fresh scans.'
+            exit 1
+          fi
       # `persist-credentials: false` removes the credential a git-CLI push
       # would need — which is fine: the changesets step below pushes through
       # the GitHub API (action v2's default; `push-with-git-cli` stays false),

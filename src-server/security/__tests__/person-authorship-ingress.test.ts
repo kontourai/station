@@ -132,6 +132,10 @@ const TURN_INGRESS: Record<string, [Classification, string]> = {
     'never-person',
     'Answers a request; starts no turn.',
   ],
+  'src-server/services/benchmarks/task-benchmark-replay-runner.ts': [
+    'never-person',
+    'The operator authorizes replay, but each turn uses the prompt from the benchmark file.',
+  ],
   'src-server/services/discord/discord-gateway-service.ts': [
     'never-person',
     'Chat bridge (Discord).',
@@ -199,8 +203,19 @@ describe('who may mark a turn as the person (#4827)', () => {
     expect(callers.map((file) => file.path)).toEqual([
       'src-server/routes/orchestration/orchestration.ts',
     ]);
-    // /chat (composer), /conversations/:id/inbox, /commands steerTurn.
-    expect(callers[0]!.text.match(/personTypedRequest\(/g)).toHaveLength(3);
+    // /chat (composer), /conversations/:id/inbox, /commands steerTurn: the
+    // three seams that mark a turn. The fourth call (#6067) marks no turn:
+    // on a /commands `respondToRequest` it says whether the answer was typed
+    // into one of Station's apps (`personTypedAnswer`), which is all that
+    // settles Station's own question about a chat's default tools.
+    expect(callers[0]!.text.match(/personTypedRequest\(/g)).toHaveLength(4);
+    expect(callers[0]!.text.match(/personTypedAnswer: true/g)).toHaveLength(1);
+    // The answer check is not a second way to mark a turn.
+    expect(
+      callers[0]!.text.match(
+        /personTypedRequest\([^)]*\)\)?\s*\? \{ personTypedAnswer: true as const \}/g,
+      ),
+    ).toHaveLength(1);
   });
 
   test('only reviewed files carry or read the mark', () => {

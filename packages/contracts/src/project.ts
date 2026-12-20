@@ -130,7 +130,16 @@ export const PROJECT_BRIEF_RECORD_FIELDS = [
   'taskEffort',
 ] as const;
 
+export interface ProjectViewPreferences {
+  order?: string[];
+  hidden?: string[];
+}
+
 export interface ProjectConfig {
+  /** Operator presentation preferences for Project tabs. */
+  views?: ProjectViewPreferences;
+  /** Project sharing status for a caller already authorized to read this Project. */
+  sharingEnabled?: boolean;
   personalLayouts?: 'off' | 'project-panes' | 'allowed-plugins';
   personalLayoutAllowedPlugins?: string[];
   id: string;
@@ -155,12 +164,10 @@ export interface ProjectConfig {
    * `PROJECT_INSTRUCTIONS_MAX_CHARS`. Changes reach new Sessions only.
    */
   instructions?: string;
-  /**
-   * When Station copied this Project's legacy `project-rules.md` (the `rules`
-   * knowledge namespace) into `instructions`, once. Present means the copy
-   * ran, so it never runs again, and the `rules` namespace no longer injects.
-   */
+  /** Historical brief migration stamp. Some versions also stamped new Projects. */
   instructionsMigratedAt?: string;
+  /** The operator’s saved choice for the legacy Rules namespace. */
+  legacyRulesResolution?: 'copied' | 'dismissed';
   /**
    * Reasoning effort for the Project's own conversations (its coordinator,
    * #5068), applied to a new non-Task Session whose engine takes an effort
@@ -258,6 +265,9 @@ export interface ProjectCreationRequest {
 }
 
 export interface ProjectMetadata {
+  views?: ProjectViewPreferences;
+  /** Project sharing status for a caller already authorized to read this Project. */
+  sharingEnabled?: boolean;
   /** Verified repository acquisition, when this Project has one. */
   repositorySource?: ProjectRepositorySource;
   id: string;
@@ -615,7 +625,7 @@ export interface RepositoryAcquisition {
   request: RepositoryAcquisitionRequest;
   phase: 'acquiring' | 'ready' | 'failed' | 'cancelled';
   attempt: number;
-  /** Owned directory, retained even after a failed or interrupted acquisition. */
+  /** Owned directory. Failures retain it for diagnosis until explicitly cancelled. Cancellation and interruption request cleanup. */
   checkoutPath: string;
   /** Verified starting directory within the owned checkout. */
   workingDirectory?: string;
@@ -623,6 +633,8 @@ export interface RepositoryAcquisition {
   canonicalRemote?: string;
   /** Fixed UI-safe summary; subprocess output is never returned here. */
   error?: string;
+  interrupted?: true;
+  cleanup?: 'pending';
   updatedAt: string;
 }
 
@@ -647,4 +659,22 @@ export interface OperatorSetupReceipt {
   updatedAt: string;
   exitCode?: number;
   observedDigest?: string;
+}
+
+/** Whether the previous Rules source has been replaced or switched off. */
+export function projectLegacyRulesResolved(
+  project: Pick<
+    ProjectConfig,
+    | 'legacyRulesResolution'
+    | 'instructionsMigratedAt'
+    | 'createdAt'
+    | 'instructions'
+  >,
+): boolean {
+  if (project.legacyRulesResolution) return true;
+  return Boolean(
+    project.instructionsMigratedAt &&
+      project.instructionsMigratedAt !== project.createdAt &&
+      project.instructions?.trim(),
+  );
 }

@@ -1,0 +1,9 @@
+{
+  "revision": "bf1e209ae933d70943638822f7cc5663dce2baa9",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Traced the post-screenshot animation wait through the gallery audit. It no longer waits for suspended animations on fields the browser does not render. It still waits for a visible summary and fading content, runs axe on the same page, and keeps the documented serious and critical findings and exceptions.","inputs":["tests/helpers/accessibility.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the closed details fixture in Chromium. It verifies that both animations are running, that the audit waits for the visible summary only, and that an unnamed button on the same page still produces an axe finding. No threshold or allowlist changed.","inputs":["scripts/__tests__/gallery-ui-audit.browser.test.ts"]}
+  ]
+}

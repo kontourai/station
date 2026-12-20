@@ -1,0 +1,7 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Threat model changed by one bullet in the pinned local listener section on the browser purpose; the citing page links other sections, which are unchanged.","inputs":["docs/security/remote-access-threat-model.md"]}
+  ]
+}

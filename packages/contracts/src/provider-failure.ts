@@ -18,6 +18,7 @@ import {
   MANAGED_POLICY_REMOTE_CLIENTS_CODE,
   MANAGED_POLICY_UPDATES_REFUSED_CODE,
 } from './managed-policy-codes.js';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from './model-provider-ambiguous.js';
 import {
   APPROVAL_FULL_ACCESS_NOT_GRANTED_CODE,
   CONVERSATION_CONTEXT_UNAVAILABLE_CODE,
@@ -110,12 +111,6 @@ export const CONFINED_FULL_ACCESS_UNAVAILABLE_CODE =
  */
 export const CONFINED_NETWORK_DENIED_CODE = 'confined_network_denied';
 export const WORKTREE_UNAVAILABLE_CODE = 'worktree_unavailable';
-/**
- * Station tools from chat: a running Session whose Agent now attaches Station
- * Control could not gain it in place (a `runtime.warning`; the turn still ran).
- */
-export const AGENT_STATION_TOOLS_UNAVAILABLE_CODE =
-  'agent_station_tools_unavailable';
 export const SESSION_START_IN_FLIGHT_CODE = 'session_start_in_flight';
 export const RESOURCE_ENGINE_START_CAPACITY_CODE =
   'resource_engine_start_capacity';
@@ -227,6 +222,7 @@ export function sessionFailureClassification(
 
 /** Existing diagnostic codes retain their wire spelling, including warning codes. */
 export const PROVIDER_FAILURE_KINDS = {
+  [MODEL_PROVIDER_AMBIGUOUS_CODE]: 'model_unavailable',
   [MCP_SIGN_IN_REQUIRED_CODE]: 'auth',
   delegation_files_unsupported: 'input_unsupported',
   delegation_files_duplicate_name: 'input_unsupported',
@@ -263,7 +259,6 @@ export const PROVIDER_FAILURE_KINDS = {
   [SESSION_START_INDETERMINATE_CODE]: 'indeterminate',
   [CONFINED_FULL_ACCESS_UNAVAILABLE_CODE]: 'permission_denied',
   [CONFINED_NETWORK_DENIED_CODE]: 'permission_denied',
-  [AGENT_STATION_TOOLS_UNAVAILABLE_CODE]: 'warning',
   [SESSION_START_IN_FLIGHT_CODE]: 'busy',
   [WORKTREE_UNAVAILABLE_CODE]: 'permission_denied',
   [PARALLEL_WRITER_REFUSED_CODE]: 'permission_denied',

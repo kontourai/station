@@ -1,0 +1,45 @@
+{
+  "revision": "837e4219f3fc37a2b1476a46fc024d5da1907396",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"The focused runner still validates the worktree and runs Veritas proof targets. The per-file result check changes evidence acceptance only. Tracked hooks and dispatcher trust remain separate.","inputs":[".veritas/README.md","scripts/run-focused-tests.mjs"]},
+
+    {"path":"AGENTS.md","note":"Checked setup, owner lookup, manual implementation checks and focused evidence against the scripts and gate:for ladder. The protected governance block and scoped routes remain intact.","inputs":["AGENTS.md","scripts/gate-for.mjs","scripts/run-focused-tests.mjs","scripts/implementation-check.mjs","scripts/agent-hook-doctor.mjs"]},
+
+    {"path":"CLAUDE.md","note":"The import still loads root instructions including the new implementation check. No separate Claude hook or loading behavior changes.","inputs":["CLAUDE.md","AGENTS.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The additional staged-cast mutation targets scripts and invokes its Git fixture through the existing runner. It introduces no product module, service or runtime edge.","inputs":["docs/architecture/module-map.md","scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the testing guide change against the promotion lane description. Per-file focused evidence does not change exact-revision promotion, deployment or operations contracts.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Both new npm scripts are explicit Node commands. Neither changes the managed pnpm install, dependency graph or automatic lifecycle scripts.","inputs":["docs/design/pnpm-workspace-installation.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Verified gate:for continues to use the Veritas plan, hygiene and pre-push selectors. The new local check is a separate step, without changing hygiene exemptions.","inputs":["docs/guides/code-hygiene.md","package.json#/scripts","scripts/gate-for.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the pre-commit index path, changed-source scanner, severity and exit semantics, mutation selection and dispatcher comparison. The existing pre-push sequence still runs separately.","inputs":["docs/guides/code-quality.md","AGENTS.md","docs/guides/testing.md","package.json#/scripts","scripts/run-focused-tests.mjs",".githooks/pre-commit","scripts/install-git-hooks.mjs","scripts/agent-hook-doctor.mjs","scripts/implementation-check.mjs","scripts/lib/changed-sources.mjs","scripts/lib/implementation-review.mjs","scripts/type-laundering-gate.mjs","scripts/__tests__/implementation-check.test.ts","scripts/__tests__/agent-hook-doctor.test.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"The new commands add no package, lifecycle or lockfile change. Reviewed the six audit views and managed dependency checks. Historical intake figures stay dated.","inputs":["docs/guides/dependency-security.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the selector-first commands against the stricter focused runner. The staged-cast mutation uses the existing clean-worktree runner and restoration contract. No change to qualification or landing.","inputs":["docs/guides/development.md","package.json#/scripts","scripts/run-focused-tests.mjs","scripts/run-test-mutations.mjs"]},
+
+    {"path":"docs/guides/repository-knowledge-graph.md","note":"Neither new package script changes graph export, ledger ownership, or the independent history-based freshness check.","inputs":["docs/guides/repository-knowledge-graph.md","package.json#/scripts"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Verified the root still routes by scope and uses gate:for and focused tests. The implementation check lives under scripts and the commit hook under .githooks as documented.","inputs":["docs/guides/repository-layout.md","AGENTS.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked file identity, skipped-only files, aggregate totals, named selection and temporary report cleanup. Both new CLI tests use bounded child processes and have manifest entries.","inputs":["docs/guides/testing.md","package.json#/scripts","scripts/run-focused-tests.mjs","scripts/vitest-resource-manifest.mjs","scripts/__tests__/vitest-worktree-exclusion.test.ts","scripts/__tests__/run-connected-agent-tests.test.ts"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"The new tooling commands leave gate:ui-contracts and each copy, style and naming ratchet unchanged.","inputs":["docs/guides/ui-copy.md","package.json#/scripts"]},
+
+    {"path":"docs/reference/verification-receipts.md","note":"Neither new command produces a verification receipt. The focused example still names exact test files, and qualification and reuse rules are unchanged.","inputs":["docs/reference/verification-receipts.md","package.json#/scripts"]},
+
+    {"path":"scripts/AGENTS.md","note":"Reviewed the bounded CLI test registrations and focused result semantics. Scripts guidance continues to require real failures, child classification and separate code-health review.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md","docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"src-desktop/AGENTS.md","note":"The added implementation command in gate:for leaves desktop scope selection and native verification routes unchanged.","inputs":["src-desktop/AGENTS.md","scripts/gate-for.mjs"]},
+
+    {"path":"src-server/AGENTS.md","note":"The stricter focused result check preserves fixture, teardown, storage and server verification requirements. No server behavior changed.","inputs":["src-server/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Focused file checks do not change UI test selection, rendering evidence, ownership or gallery routes.","inputs":["src-ui/AGENTS.md","docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The reviewed runner change concerns focused Vitest files. Playwright prerequisites, suites, exact spec selection and ports remain unchanged.","inputs":["tests/AGENTS.md","docs/guides/testing.md"]}
+  ]
+}

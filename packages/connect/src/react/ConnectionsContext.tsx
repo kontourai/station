@@ -104,6 +104,7 @@ interface ConnectionsContextType {
    * that can forget it.
    */
   canForgetConnection: (id: string) => boolean;
+  restoreTabCredential: ConnectionStore['restoreTabCredential'];
   setCredential: (id: string, credential: string) => void;
   markDeviceSession: (id: string) => void;
   removeCredential: (id: string) => void;
@@ -151,6 +152,8 @@ interface ConnectionsContextType {
    * cannot un-send the credential.
    */
   captureCredentialEvidence: () => RequestCredentialEvidence | null;
+  /** Public scope for render-time keys. Only dispatch needs the credential. */
+  captureRequestAuthority: () => RequestAuthorityEvidence | null;
   captureCredentialEvidenceForConnection: (
     id: string,
   ) => RequestCredentialEvidence | null;
@@ -158,7 +161,7 @@ interface ConnectionsContextType {
     evidence: RequestCredentialEvidence,
   ) => boolean;
   /** Checks a prior evidence record against the live store, never React state. */
-  isCredentialEvidenceCurrent: (evidence: RequestCredentialEvidence) => boolean;
+  isCredentialEvidenceCurrent: (evidence: RequestAuthorityEvidence) => boolean;
   /**
    * Retires the stale evidence a rejected credential left behind, from an
    * accepted AUTHENTICATED response. `generation` and `url` must be the ones
@@ -226,6 +229,11 @@ export interface RequestCredentialEvidence {
   brokerRoute?: NonNullable<SavedConnection['brokerRoute']>;
   nativeBrokerRoute?: NonNullable<SavedConnection['nativeBrokerRoute']>;
 }
+
+type RequestAuthorityEvidence = Omit<
+  RequestCredentialEvidence,
+  'generation' | 'credential'
+>;
 
 const ConnectionsContext = createContext<ConnectionsContextType | undefined>(
   undefined,
@@ -462,6 +470,34 @@ export function ConnectionsProvider({
   const activeConnection = useSyncExternalStore(subscribe, getActive);
 
   const value = useMemo<ConnectionsContextType>(() => {
+    // Capture from the live row even between a switch and React committing.
+    // Key construction and dispatch must agree on every public authority fact.
+    const authority = (
+      connection: SavedConnection,
+      activationEpoch: string,
+    ) => ({
+      connectionId: connection.id,
+      activationEpoch,
+      authorityGeneration: resolvedStore.credentialAuthorityGeneration(
+        connection.id,
+      ),
+      credentialState: connection.credentialState,
+      origin: connection.url ?? defaultUrl,
+      ...(connection.nativeBrokerRoute
+        ? { nativeBrokerRoute: structuredClone(connection.nativeBrokerRoute) }
+        : {}),
+      ...(connection.brokerRoute
+        ? { brokerRoute: structuredClone(connection.brokerRoute) }
+        : {}),
+    });
+    const captureRequestAuthority = () => {
+      const active = resolvedStore.getActive();
+      return active ? authority(active, advanceActivation()) : null;
+    };
+    const credentials = (id: string) => ({
+      generation: resolvedStore.credentialGeneration(id),
+      credential: resolvedStore.getCredential(id) ?? undefined,
+    });
     const selectActiveConnection = async (
       id: string,
       expectedSelectionIntent?: number,
@@ -572,6 +608,8 @@ export function ConnectionsProvider({
           expected: { name: connection.name, url: connection.url },
         });
       },
+      restoreTabCredential: (...args) =>
+        resolvedStore.restoreTabCredential(...args),
       setCredential: (id, credential) =>
         resolvedStore.setCredential(id, credential),
       markDeviceSession: (id) => resolvedStore.markDeviceSession(id),
@@ -593,29 +631,10 @@ export function ConnectionsProvider({
         resolvedStore.recordEndpointSuccess(id, url, at, bootId),
       recordBrokerRouteSuccess: (id, at, bootId) =>
         resolvedStore.recordBrokerRouteSuccess(id, at, bootId),
+      captureRequestAuthority,
       captureCredentialEvidence: () => {
-        const active = resolvedStore.getActive();
-        if (!active) return null;
-        return {
-          connectionId: active.id,
-          activationEpoch: advanceActivation(),
-          generation: resolvedStore.credentialGeneration(active.id),
-          authorityGeneration: resolvedStore.credentialAuthorityGeneration(
-            active.id,
-          ),
-          credentialState: active.credentialState,
-          credential: resolvedStore.getCredential(active.id) ?? undefined,
-          // Byte-for-byte the expression `apiBase` is derived from, read here
-          // so the address belongs to the same live snapshot as the credential
-          // rather than to whatever React last rendered.
-          origin: active.url ?? defaultUrl,
-          ...(active.nativeBrokerRoute
-            ? { nativeBrokerRoute: structuredClone(active.nativeBrokerRoute) }
-            : {}),
-          ...(active.brokerRoute
-            ? { brokerRoute: structuredClone(active.brokerRoute) }
-            : {}),
-        };
+        const active = captureRequestAuthority();
+        return active && { ...active, ...credentials(active.connectionId) };
       },
       isCredentialEvidenceCurrent: (evidence) => {
         const active = resolvedStore.getActive();
@@ -638,24 +657,9 @@ export function ConnectionsProvider({
         const leaseEpoch = resolvedStore.connectionLeaseEpoch(id);
         if (!connection || !leaseEpoch) return null;
         return {
-          connectionId: id,
+          ...authority(connection, `profile:${leaseEpoch}`),
+          ...credentials(id),
           leaseEpoch,
-          activationEpoch: `profile:${leaseEpoch}`,
-          generation: resolvedStore.credentialGeneration(id),
-          authorityGeneration: resolvedStore.credentialAuthorityGeneration(id),
-          credentialState: connection.credentialState,
-          credential: resolvedStore.getCredential(id) ?? undefined,
-          origin: connection.url,
-          ...(connection.nativeBrokerRoute
-            ? {
-                nativeBrokerRoute: structuredClone(
-                  connection.nativeBrokerRoute,
-                ),
-              }
-            : {}),
-          ...(connection.brokerRoute
-            ? { brokerRoute: structuredClone(connection.brokerRoute) }
-            : {}),
         };
       },
       isConnectionCredentialEvidenceCurrent: (evidence) =>

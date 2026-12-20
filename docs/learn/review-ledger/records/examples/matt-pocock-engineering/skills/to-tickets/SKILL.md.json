@@ -1,0 +1,35 @@
+{
+  "path": "examples/matt-pocock-engineering/skills/to-tickets/SKILL.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The to-tickets skill as adapted for the Station-curated engineering example. Compared it line by line with its retained upstream copy and with the adaptation record, and traced it from the plugin manifest through the experience definitions to the validator and loader.",
+
+  "limits": "This review does not establish how a model behaves when it follows the text, how any provider treats implicit invocation, or any installed, browser, native or released-package journey. No test, build or author validation was executed.",
+
+  "sources": [
+    "examples/matt-pocock-engineering/plugin.json",
+
+    "examples/matt-pocock-engineering/io.kontourai.station/experiences/to-tickets.json",
+
+    "examples/matt-pocock-engineering/ADAPTATIONS.json",
+
+    "examples/matt-pocock-engineering/SOURCE-REVIEW.json",
+
+    "examples/matt-pocock-engineering/upstream/skills/to-tickets/SKILL.md",
+
+    "examples/matt-pocock-engineering/skills/to-tickets/agents/openai.yaml",
+
+    "packages/shared/src/skill-experience-author.ts",
+
+    "src-server/services/plugins/agent-plugin-loader.ts",
+
+    "examples/matt-pocock-engineering/SOURCE-TRACE.json",
+
+    "src-server/routes/agents/__tests__/skill-experiences.routes.test.ts"
+  ],
+
+  "checks": []
+}

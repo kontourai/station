@@ -4,6 +4,7 @@ import {
   type StationControlScope,
   sameScope,
 } from '../../tools/station-control-policy.js';
+import type { AutomationChatHoldReader } from '../automation/automation-chat-hold.js';
 import type { EventStore } from '../orchestration/event-store.js';
 import type { OrchestrationService } from '../orchestration/orchestration-service.js';
 import { SESSION_LOCAL_PROJECT_ID_METADATA_KEY } from '../orchestration/session-project-identity.js';
@@ -21,6 +22,13 @@ export interface OutsideWorkAdmissionDeps {
     OrchestrationService,
     'firstStartedMetadataOfThread'
   >;
+  /**
+   * #5869: an outside Agent is not a held chat's own Agent, so a held chat
+   * is not admitted: search, active work and project activity leave it out,
+   * the same as a chat outside the grant. Required, so a composition cannot
+   * forget it.
+   */
+  automationChatHold: Pick<AutomationChatHoldReader, 'forConversation'>;
 }
 
 export function createOutsideWorkAdmission(
@@ -72,6 +80,16 @@ export function createOutsideWorkAdmission(
     }
     return host ? 'host' : 'readable';
   };
+  /** A hold that cannot be read counts as held. */
+  const heldConversation = (conversationId: string) => {
+    try {
+      return (
+        deps.automationChatHold.forConversation(conversationId)?.held === true
+      );
+    } catch {
+      return true;
+    }
+  };
   // The shared projection reads the root's title/prompt and sibling activity.
   const classify = (
     threadId: string,
@@ -91,7 +109,8 @@ export function createOutsideWorkAdmission(
       ...members.map((member) => member.sessionId),
     ]);
     const access =
-      lineage && !ids.has(lineage.conversationId)
+      (lineage && !ids.has(lineage.conversationId)) ||
+      heldConversation(lineage?.conversationId ?? threadId)
         ? undefined
         : classifyLineage(ids, canListInInventory);
     cache.set(key, access);

@@ -8,7 +8,7 @@
  */
 
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
-import { cleanup, render } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
 import {
   SubagentTranscriptCard,
@@ -25,7 +25,7 @@ const SUMMARY = [
   '- `ToolCallBatch` misses a state',
 ].join('\n');
 
-function card(summary: string) {
+function card(summary: string, stationName?: string) {
   const item: ChildWorkItem = {
     producer: 'engine-subagent',
     reporterThreadId: 'thread-1',
@@ -39,7 +39,7 @@ function card(summary: string) {
   } as ChildWorkItem;
   const { container } = render(
     <SubagentTranscriptCard
-      child={{ item, provider: 'claude', toolAnchor: true }}
+      child={{ item, provider: 'claude', toolAnchor: true, stationName }}
     />,
   );
   return container.querySelector('.subagent-card__preview')?.textContent;
@@ -53,6 +53,18 @@ describe('subagent card preview', () => {
     );
     expect(preview).not.toContain('`');
     expect(preview).not.toContain('*');
+  });
+
+  test('the Station stays visible as the reader expands the result', () => {
+    card(SUMMARY, 'Workshop');
+    const toggle = screen.getByRole('button', { expanded: false });
+    expect(toggle.contains(screen.getByText('Workshop'))).toBe(true);
+    fireEvent.click(toggle);
+    expect(
+      screen
+        .getByRole('button', { expanded: true })
+        .contains(screen.getByText('Workshop')),
+    ).toBe(true);
   });
 
   test('a plain first line is shown as it reads', () => {

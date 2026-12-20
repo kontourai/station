@@ -1,0 +1,23 @@
+{
+  "revision": "12f7bc04c75806df8a0cd61189cca891fafdb677",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Checked the staged bridge against desktop home preparation. Declaring the module type before Node starts changes no choice of service, sidecar, or host lifetime.","inputs":["docs/decisions/desktop-host-lifecycle.md"]},
+
+    {"path":"docs/decisions/process-supervisor.md","note":"The package scope selects the loader for the already emitted ES modules. Listener custody, restart handoff, and rollback stay with their existing owners.","inputs":["docs/decisions/process-supervisor.md"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"Checked the packaged entrypoint and the CommonJS parent fixture. Neither assigns local authority nor changes pairing, credential custody, or the pinned transport.","inputs":["docs/design/local-host-trust.md"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Traced desktop resources through stageDesktopServerBundle. The installed dist-server gains an ES module declaration. Static import checks, source map filtering, dependency pruning, and the private Node executable are unchanged.","inputs":["docs/guides/desktop-build.md","scripts/__tests__/server-build-portability.test.ts","scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Added the installed ES module scope to the sandbox rehearsal. A sandboxed parent with the packaged Node, birth helper, and bridge reproduced the denied ancestor manifest read. Staging with the local package scope let the bridge verify the parent and open a fresh and then existing schema. This covers the helper path only.","inputs":["docs/guides/native-releases.md","scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"The new manifest is inside the staged server. Checked that it does not select a release ring or change feed configuration, signing order, or portable archive delivery.","inputs":["docs/guides/nightly.md","scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"docs/reference/cedar-policy.md","note":"The emitted Cedar probe already uses ES modules. Its external CommonJS dependency retains its own package scope, wasm path, and license staging.","inputs":["docs/reference/cedar-policy.md","scripts/lib/desktop-server-runtime.mjs"]},
+
+    {"path":"packages/supervisor/README.md","note":"Checked supervisorBuildOptions and the desktop package stage. The supervisor remains an ES module importing only Node built-ins. The staged manifest adds no runtime dependency.","inputs":["packages/supervisor/README.md"]},
+
+    {"path":"README.md","note":"Checked the desktop download and source setup instructions. The package declaration travels with desktop resources and requires no setup or launch flag from the user.","inputs":["README.md"]}
+  ]
+}

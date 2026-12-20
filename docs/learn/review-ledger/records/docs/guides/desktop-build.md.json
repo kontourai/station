@@ -232,8 +232,6 @@
 
     "scripts/lib/server-static-imports.mjs",
 
-    "pnpm-lock.yaml#/packages/koffi@3.3.8",
-
     "src-desktop/src/windows_frame.rs",
 
     "src-desktop/src/desktop_companion.rs",
@@ -284,7 +282,27 @@
 
     "src-ui/src/components/first-run/DesktopSetupAction.tsx",
 
-    "src-ui/src/__tests__/settings-catalog-completeness.test.tsx"
+    "src-ui/src/__tests__/settings-catalog-completeness.test.tsx",
+
+    "scripts/desktop-host/activation.ts",
+
+    "packages/shared/src/station-home-restore-record.ts",
+
+    "src-desktop/src/managed_update.rs",
+
+    "src-ui/src/platform/native/managedUpdate.ts",
+
+    "src-ui/src/components/updates/ManagedHostUpdate.tsx",
+
+    "src-ui/src/views/settings/ServerUpdateStageApply.tsx",
+
+    "pnpm-lock.yaml#/packages/koffi@3.5.0",
+
+    "src-ui/src/components/updates/UpdateAll.tsx",
+
+    "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
+
+    "src-ui/src/components/desktop-update/__tests__/fakeNativeUpdater.ts"
   ],
 
   "checks": [

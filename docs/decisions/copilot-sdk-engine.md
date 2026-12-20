@@ -39,9 +39,10 @@ MIT, but they contain the Copilot CLI runtime itself (`runtime.node`,
 GitHub Copilot CLI License. They also contain Microsoft's `OneAuthInterop`
 binary, whose Microsoft Software License Terms (section 3e) forbid
 distributing it. The packages carry neither license's own text for the CLI.
-Inspected: the 1.0.33 `win32-x64` package, 2026-11-13. Station pins 1.0.32
-(1.0.33 was still inside the repository's 24-hour release-age floor); its
-platform packages were not opened, and none is installed either way.
+The inspection on 2026-11-13 covered the 1.0.33 `win32-x64` package. Station
+pinned 1.0.32 at the time. The [root manifest](../../package.json) gives the
+current SDK version. The [workspace exclusions](../../pnpm-workspace.yaml)
+keep the optional runtime packages out of the install.
 
 ### How Station runs it
 
@@ -185,9 +186,15 @@ name it.
 - **Fork** (`sessions.fork`): Station's native fork runs through
   `adoptSession`, whose adoption ledger and creation hooks this first slice
   does not implement. Continuity declares `fork: 'none'`.
-- **Station Control MCP passthrough**: not wired; the matrix declares
-  `toolServers: unsupported`. The engine's own MCP servers are reported and
-  can be restarted.
+- **Station Control MCP passthrough**: not wired for the whole server or for
+  an Agent's own tool servers. Since #6067 the adapter passes one HTTP MCP
+  server in `SessionConfig.mcpServers`, a chat's
+  [default Station tools](../guides/self-configuring-agent.md#station-tools-in-your-own-chats),
+  on a credential held to that list, and keeps it only when the runtime lists
+  the server as configured (`session.mcp.listConfigured`). The matrix
+  declares `toolServers` as `session` with `scope: 'default-tools'`, which
+  `deliversAuthoredToolServers` reads as no authored delivery. The engine's
+  own MCP servers are reported and can be restarted.
 - **Staged pre-tool policy** (`onPreToolUse`): not wired;
   `toolPolicy: unsupported`.
 - **Attachments, authored system prompt** (`systemMessage`), **per-subagent

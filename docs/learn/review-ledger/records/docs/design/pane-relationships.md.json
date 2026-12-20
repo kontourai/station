@@ -3,11 +3,11 @@
 
   "kind": "design",
 
-  "state": "partial",
+  "state": "source-reviewed",
 
-  "summary": "Pane workspace contract across file previews, direct/frame SDK related panes and Main Activity quick review: locked relations, Station fences, captured openers and exact targets, existing region and SessionDetail owners, source-preserving review, draft protection, Keep, guarded close, phone history and host-stamped exact Project-pane references for canonical Up.",
+  "summary": "File previews, guarded returns to a Project pane, child transcripts in Chat, plugin targets and terminal placement. The design also describes future Coding and inspector behavior.",
 
-  "limits": "Partial implementation and qualification. Coding presentation, phone inbox/conversation roots, selection-properties sheets, cold child links and closed built-in SDK targets remain planned. This local source consolidation is unqualified as a combined tree. Fresh SDK-Up source review and Activity independent review remain pending; canonical review notes for the final SDK repair remain pending. Older unattested plugin opener records retain their legacy fallback. Prior source/focused/browser evidence does not establish combined native, hosted, publication or landing acceptance.",
+  "limits": "Source review covers the implemented paths. Cold child links, selection sheets and the shared Coding presentation remain design targets. No native isolation, installed plugin, cross-device or release qualification.",
 
   "sources": [
     "src-ui/src/regions/pane-relations.ts",
@@ -66,7 +66,27 @@
 
     "tests/helpers/related-pane-upgrade.ts",
 
-    "src-ui/src/components/conversation/ConversationReader.tsx"
+    "src-ui/src/components/conversation/ConversationReader.tsx",
+
+    "src-ui/src/components/chat-dock/ChildChatNavigation.tsx",
+
+    "src-ui/src/app-shell/routing.ts",
+
+    "src-ui/src/components/project-sidebar/QuietSidebar.tsx",
+
+    "src-ui/src/workspace-panes/TerminalSessionPane.tsx",
+
+    "src-ui/src/regions/__tests__/pane-relations.test.ts",
+
+    "src-ui/src/contexts/__tests__/PaneRelations-file-preview.test.tsx",
+
+    "src-ui/src/workspace-panes/__tests__/TerminalSessionPane.test.tsx",
+
+    "src-ui/src/__tests__/app-routing.test.ts",
+
+    "src-ui/src/__tests__/child-transcript-navigation.test.tsx",
+
+    "src-ui/src/__tests__/QuietSidebar.test.tsx"
   ],
 
   "checks": []

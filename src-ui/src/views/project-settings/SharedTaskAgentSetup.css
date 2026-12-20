@@ -1,0 +1,17 @@
+.shared-model-row .page-row__content {
+  overflow-wrap: anywhere;
+}
+
+.shared-model-row--choice.page-row {
+  padding-block: var(--k-space-1);
+}
+
+.shared-model-row--choice label {
+  cursor: pointer;
+}
+
+.shared-model-row--choice .cb {
+  min-inline-size: 44px;
+  min-block-size: 44px;
+  justify-content: flex-end;
+}

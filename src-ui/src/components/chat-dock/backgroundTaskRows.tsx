@@ -1,4 +1,5 @@
 import type { StationConnection } from '../../connections/station-connection';
+import { StationRunLabel } from '../StationRunLabel';
 // #2050: the row every background-task list renders, lifted out of
 // `BackgroundTasksSheet.tsx` so the sheet and the Agents pane show ONE row
 // rather than two that drift. The class names and the stylesheet stay the
@@ -39,7 +40,12 @@ import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { BackgroundTaskActivity } from '../chat/BackgroundTaskActivity';
 import { ChildWorkIdentity } from '../chat/ChildWorkIdentity';
 import { DelegatedWorkCard } from '../chat/DelegatedWorkCard';
-import { AgentGlyph, ArrowRightGlyph, TerminalGlyph } from '../icons/Glyph';
+import {
+  AgentGlyph,
+  ArrowDownGlyph,
+  ArrowRightGlyph,
+  TerminalGlyph,
+} from '../icons/Glyph';
 import './BackgroundTasksSheet.css';
 import { StatusChip } from '../StatusChip';
 
@@ -342,9 +348,10 @@ export function TaskRow({
             {entry.title}
           </strong>
           {station && (
-            <span className="background-tasks-sheet__meta">
-              Via {station.stationName}
-            </span>
+            <StationRunLabel
+              className="background-tasks-sheet__meta"
+              label={station.stationName}
+            />
           )}
           <BackgroundTaskActivity
             entry={entry}
@@ -363,7 +370,7 @@ export function TaskRow({
           />
         )}
         <span className="background-tasks-sheet__chevron" aria-hidden="true">
-          {opens ? <ArrowRightGlyph /> : expanded ? '▾' : '▸'}
+          {expanded && !opens ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
       </button>
       {expanded && !opens && (

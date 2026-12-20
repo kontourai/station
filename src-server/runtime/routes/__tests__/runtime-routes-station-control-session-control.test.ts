@@ -223,6 +223,9 @@ describe('configureRuntimeRoutes: Station Control Session tools (#3160)', () => 
       monitoringEvents: [],
       // Every preview is one switch here; the selector is read per request.
       featurePreviews: {
+        // configureRuntimeRoutes subscribes to preview changes at setup.
+        subscribe: () => () => {},
+        generation: () => 0,
         bind: () => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
             support.previewOn ? branches.enabled() : branches.disabled(),

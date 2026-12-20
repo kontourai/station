@@ -1,0 +1,17 @@
+{
+  "revision": "930a43e426c1499f45d69213e506ec75a1cc58b9",
+
+  "notes": [
+    {"path":"README.md","note":"Verified the session route and mounted two-account budget tests. Only successful session reads use the separate 240 per person and peer allowance. Failed, pending and excess attempts still count toward the 120 per-peer limit. Invitation and Device permissions are unchanged.","inputs":["README.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified the session route and mounted two-account budget tests. Only successful session reads use the separate 240 per person and peer allowance. Failed, pending and excess attempts still count toward the 120 per-peer limit. Invitation and Device permissions are unchanged.","inputs":["docs/architecture/module-map.md","src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified the session route and mounted two-account budget tests. Only successful session reads use the separate 240 per person and peer allowance. Failed, pending and excess attempts still count toward the 120 per-peer limit. Invitation and Device permissions are unchanged.","inputs":["docs/guides/deployment-authentication.md","src-server/routes/system/deployment-authentication-routes.ts","src-server/services/identity/__tests__/deployment-authentication-http.test.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the session route and mounted two-account budget tests. Only successful session reads use the separate 240 per person and peer allowance. Failed, pending and excess attempts still count toward the 120 per-peer limit. Invitation and Device permissions are unchanged.","inputs":["docs/guides/integrating-station.md","docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified the session route and mounted two-account budget tests. Only successful session reads use the separate 240 per person and peer allowance. Failed, pending and excess attempts still count toward the 120 per-peer limit. Invitation and Device permissions are unchanged.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/system/deployment-authentication-routes.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the session route and mounted two-account budget tests. Only successful session reads use the separate 240 per person and peer allowance. Failed, pending and excess attempts still count toward the 120 per-peer limit. Invitation and Device permissions are unchanged.","inputs":["docs/user/getting-started.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

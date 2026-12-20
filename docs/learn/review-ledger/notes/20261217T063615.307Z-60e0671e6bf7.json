@@ -1,0 +1,7 @@
+{
+  "revision": "853ce98398d3c6a14a3c66c28a20bb3fcab9bbc7",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Checked the Routes panel, route learner and remote access guide. Either preview can expose Routes. With both off, the panel renders nothing and requests no routes. The tests now wait for pending imports and also check that an HTTPS address requires explicit saving and that relay enrollment remains separate.","inputs":["docs/design/station-routes.md","src-ui/src/views/settings/__tests__/StationRoutesSection.test.tsx"]}
+  ]
+}

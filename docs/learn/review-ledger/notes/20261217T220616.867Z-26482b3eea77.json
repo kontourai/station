@@ -1,0 +1,7 @@
+{
+  "revision": "b4926d4c6fe83b571b850a72698500ac6dbcb75f",
+
+  "notes": [
+    {"path":"docs/reference/endpoints.md","note":"#6642 type-only change in this source: the Hono app parameter type is now the Station-owned StationHttpApp alias (Hono<Env, BlankSchema, \"/\">) instead of Parameters<NonNullable<HonoServerConfig[\"configureApp\"]>>[0] from @voltagent/server-hono. No route, handler, middleware, authorization or response changed; typecheck:server-tests compiles it and the focused route/auth suites pass. Searched this document for app-type, HonoServerConfig and configureApp claims: none, so its claims are unaffected.","inputs":["src-server/openapi/runtime.ts"]}
+  ]
+}

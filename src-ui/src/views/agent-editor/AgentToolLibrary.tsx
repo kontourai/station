@@ -32,6 +32,23 @@ const Registry = lazy(() =>
   })),
 );
 
+/**
+ * A source's searchable text, lower-cased once per source object. The
+ * library read and a discovery result keep their source objects across
+ * renders, so each search key reuses this instead of joining every tool's
+ * name and description again.
+ */
+const sourceSearchText = new WeakMap<ToolLibrarySource, string>();
+function searchTextFor(source: ToolLibrarySource) {
+  let text = sourceSearchText.get(source);
+  if (text === undefined) {
+    text =
+      `${source.name} ${source.from} ${source.description ?? ''} ${source.tools.map((tool) => `${tool.name} ${tool.description ?? ''}`).join(' ')}`.toLowerCase();
+    sourceSearchText.set(source, text);
+  }
+  return text;
+}
+
 function sourceCatalog(source: ToolLibrarySource) {
   if (source.origin?.registryId)
     return {
@@ -156,9 +173,7 @@ export function AgentToolLibrary({
   const matching = sources.filter(
     (source) =>
       (!catalog || sourceCatalog(source)?.id === catalog.id) &&
-      `${source.name} ${source.from} ${source.description ?? ''} ${source.tools.map((tool) => `${tool.name} ${tool.description ?? ''}`).join(' ')}`
-        .toLowerCase()
-        .includes(query),
+      searchTextFor(source).includes(query),
   );
   function origin(source: ToolLibrarySource) {
     const target = sourceCatalog(source);

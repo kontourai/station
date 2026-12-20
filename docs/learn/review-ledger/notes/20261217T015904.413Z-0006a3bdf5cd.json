@@ -1,0 +1,29 @@
+{
+  "revision": "1ce01385d047c275301d3c43777c7d70acb6eb52",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked every citing page for Chat settings and Session goal claims after ChatDock withheld goalSessionId for chats another Station owns with Chat workspace off. None claims a peer chat reaches a host Goal; station-connection's relay allowlist already admits no goal read or mutation. Prose remains accurate.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

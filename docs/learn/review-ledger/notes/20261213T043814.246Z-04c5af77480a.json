@@ -1,0 +1,9 @@
+{
+  "revision": "8b0c7796adffda5d1ce48a3d9b5cd85ed89045de",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Only the expected reason sentence changed.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the expected reason sentence changed.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

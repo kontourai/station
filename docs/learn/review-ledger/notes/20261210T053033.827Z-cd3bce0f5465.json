@@ -1,0 +1,7 @@
+{
+  "revision": "9b6fddd5e2d86cb41e71f581810c2d026d5aeff0",
+
+  "notes": [
+    {"path":"docs/learn/media/shared-task-document.png","note":"The capture shows a person's shared Task; the Task view change only affects an automation Task's Approval row while the new item preview is on, so the image still matches.","inputs":["docs/learn/media/shared-task-document.png"]}
+  ]
+}

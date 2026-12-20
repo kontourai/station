@@ -1,5 +1,9 @@
 import type { AnswerShareViewResult } from '@kontourai/station-contracts/answer-share';
 import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_MESSAGE,
+} from '@kontourai/station-contracts/automation';
+import {
   parseHostedTenantRegistry,
   sessionReadAuthorityFromRequest,
   tenantId,
@@ -112,6 +116,72 @@ describe('createAnswerShareRoutes', () => {
     );
   });
 
+  it("refuses to share an answer from a held chat, after the hosted check and the caller's read (#5869)", async () => {
+    // The service's own order: read the answer, then ask `admit`, then mint.
+    const stored: string[] = [];
+    const mint = vi.fn(
+      async (
+        input: { sessionId: string },
+        _authority?: unknown,
+        admit?: () => boolean,
+      ) => {
+        if (input.sessionId === 'unreadable')
+          return { error: 'answer-not-found' as const };
+        if (admit && !admit()) return { error: 'not-admitted' as const };
+        stored.push(input.sessionId);
+        return { share: SUMMARY, token: 'the-token' };
+      },
+    );
+    const forSession = vi.fn((sessionId: string) =>
+      sessionId === 'held' || sessionId === 'unreadable'
+        ? { held: true, taskId: 'task-1' }
+        : undefined,
+    );
+    const app = createAnswerShareRoutes(mockService({ mint }), {
+      automationChatHold: { forSession },
+    });
+    const refused = await post(app, { sessionId: 'held', turnId: 'turn-1' });
+    expect(refused.status).toBe(403);
+    expect(await json(refused)).toEqual({
+      success: false,
+      code: AUTOMATION_CHAT_HELD_CODE,
+      error: AUTOMATION_CHAT_HELD_MESSAGE,
+    });
+    expect(stored).toEqual([]);
+    // A caller whose read finds no answer gets the ordinary not-found, and
+    // the hold is never asked.
+    forSession.mockClear();
+    const unreadable = await post(app, {
+      sessionId: 'unreadable',
+      turnId: 'turn-1',
+    });
+    expect(unreadable.status).toBe(404);
+    expect(forSession).not.toHaveBeenCalled();
+    const ordinary = await post(app, {
+      sessionId: 'ordinary',
+      turnId: 'turn-1',
+    });
+    expect(ordinary.status).toBe(201);
+    expect((await json(ordinary)).data.token).toBe('the-token');
+    expect(stored).toEqual(['ordinary']);
+    // A hosted Station answers its own refusal first, held or not.
+    const registry = parseHostedTenantRegistry({
+      schemaVersion: 1,
+      tenants: [{ id: 'alpha', authority: 'alpha.station.test' }],
+    });
+    const hosted = createAnswerShareRoutes(mockService({ mint }), {
+      automationChatHold: { forSession },
+      readAuthorityForRequest: () =>
+        sessionReadAuthorityFromRequest(
+          'account-user',
+          { tenantId: tenantId('alpha') },
+          registry,
+        ),
+    });
+    const hostedHeld = await post(hosted, { sessionId: 'held', turnId: 't' });
+    expect(hostedHeld.status).toBe(409);
+  });
+
   it('refuses a hosted mint the hosted view could never open (#2561)', async () => {
     const registry = parseHostedTenantRegistry({
       schemaVersion: 1,
@@ -160,6 +230,7 @@ describe('createAnswerShareRoutes', () => {
     expect(mint).toHaveBeenCalledWith(
       expect.objectContaining({ ownerUserId: 'alpha' }),
       authority,
+      expect.any(Function),
     );
   });
 
@@ -177,13 +248,20 @@ describe('createAnswerShareRoutes', () => {
     // from it cannot serve the share page.
     expect(JSON.stringify(body)).not.toContain('http');
     // And the service is never handed one to compose from.
+    // The body, no authority, and the held-chat admission: no origin.
     expect(service.mint).toHaveBeenCalledWith(
       expect.objectContaining({ sessionId: 'thread-1', turnId: 'turn-1' }),
+      undefined,
+      expect.any(Function),
     );
     expect(
       (service.mint as unknown as { mock: { calls: unknown[][] } }).mock
         .calls[0],
-    ).toHaveLength(1);
+    ).toHaveLength(3);
+    expect(
+      (service.mint as unknown as { mock: { calls: unknown[][] } }).mock
+        .calls[0]?.[0],
+    ).not.toHaveProperty('origin');
   });
 
   it.each([

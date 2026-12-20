@@ -116,6 +116,37 @@ function offer(overrides: Partial<UndoableAction> = {}) {
   return { commit, onUndo };
 }
 
+test.each([true, false])(
+  'Quiet keeps minimized Undo available for the remaining window (undo=%s)',
+  async (cancel) => {
+    render(
+      <ToastProvider stationScope="station-a">
+        <NotificationContainer
+          preview={{
+            mode: 'quiet',
+            projects: [],
+            perProject: {},
+          }}
+        />
+      </ToastProvider>,
+    );
+    const { commit, onUndo } = offer();
+    advance(2000);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Minimize undo notice' }),
+    );
+    act(() => toastStore.clearRecentMessages(true));
+    advance(UNDO_WINDOW_MS - 2001);
+    expect(commit).not.toHaveBeenCalled();
+    const undo = screen.getByRole('button', { name: 'Undo' });
+    if (cancel) fireEvent.click(undo);
+    advance(1);
+    await flush();
+    expect(onUndo).toHaveBeenCalledTimes(cancel ? 1 : 0);
+    expect(commit).toHaveBeenCalledTimes(cancel ? 0 : 1);
+  },
+);
+
 test('the write waits for the window, then commits once when it expires', async () => {
   mount();
   const { commit } = offer();

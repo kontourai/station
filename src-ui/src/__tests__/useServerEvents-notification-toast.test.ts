@@ -78,7 +78,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
     });
   });
 
-  test('a job-failure delivery shows a toast bounded to the fixed display duration, not the 24h record TTL', () => {
+  test('a job-failure delivery shows a toast bounded to the fixed display duration, not the 24h record TTL', async () => {
     const featureSettings = deviceSettingsStore.get('featureSettings');
     deviceSettingsStore.set('featureSettings', {
       ...featureSettings,
@@ -106,9 +106,11 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
     expect(duration).toBeLessThan(60_000); // sanity: nowhere near 24h
     expect(actions).toBeUndefined();
     expect(metadata).toEqual({ link: '/schedule?job=nightly-sync' });
-    expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
-      'job-failure',
-      expect.objectContaining({ 'job-failure': 'bell' }),
+    await vi.waitFor(() =>
+      expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
+        'job-failure',
+        expect.objectContaining({ 'job-failure': 'bell' }),
+      ),
     );
   });
 
@@ -128,7 +130,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
   // of the user. The server record must not add a second toast.
   test.each(['turn-completed', 'turn-failed', 'turn-stopped'])(
     'a turn-completion %s delivery is not toasted but still chimes',
-    (category) => {
+    async (category) => {
       handleNotificationDeliveredToast({
         source: 'turn-completion',
         category,
@@ -138,9 +140,11 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
       });
 
       expect(show).not.toHaveBeenCalled();
-      expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
-        category,
-        expect.any(Object),
+      await vi.waitFor(() =>
+        expect(playDeliveredNotificationSound).toHaveBeenCalledWith(
+          category,
+          expect.any(Object),
+        ),
       );
     },
   );
@@ -155,6 +159,22 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
     });
     expect(show).toHaveBeenCalledTimes(1);
   });
+
+  test.each(['scheduler-unhealthy', 'job-missed', 'agent-failed'])(
+    'keeps %s visible as a failure',
+    (category) => {
+      handleNotificationDeliveredToast({ title: 'Needs attention', category });
+      expect(show.mock.calls[0][5]).toBe('error');
+    },
+  );
+
+  test.each(['high', 'urgent'])(
+    'preserves %s priority for Important only',
+    (priority) => {
+      handleNotificationDeliveredToast({ title: 'Action needed', priority });
+      expect(show.mock.calls[0][5]).toBe('warning');
+    },
+  );
 
   test('a delivery with no title is a no-op (nothing to show)', () => {
     handleNotificationDeliveredToast({ category: 'job-failure', body: 'x' });
@@ -186,6 +206,7 @@ describe('handleNotificationDeliveredToast (station#1100 review fix, HIGH)', () 
       NOTIFICATION_TOAST_DISPLAY_MS,
       undefined,
       { navigateTo },
+      undefined,
     );
   });
 });
@@ -222,7 +243,9 @@ describe('handleNotificationDeliveredToast for an enveloped delivery (#2587)', (
     expect(show.mock.calls.map(([title]) => title)).toEqual([
       'Other chat failed',
     ]);
-    expect(playDeliveredNotificationSound).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() =>
+      expect(playDeliveredNotificationSound).toHaveBeenCalledTimes(1),
+    );
   });
 
   test('adds the agent attribution and an Open action', async () => {

@@ -595,6 +595,14 @@ function ensureTrustedInstallDirectory(path: string): void {
   ]);
 }
 
+// Give the replacement valid permissions so publication and removal must
+// detect the changed identity even under an elevated Windows account.
+function replacePrivateState(path: string, contents: string): void {
+  rmSync(path);
+  writeFileSync(path, contents, { mode: 0o600, flag: 'wx' });
+  hardenWindowsPathsTrusted(runFixtureWindowsTrust, [{ kind: 'file', path }]);
+}
+
 function expectPrivateDirectoryAndFile(directory: string, file: string): void {
   if (process.platform === 'win32') {
     assertWindowsPathsTrusted(runFixtureWindowsTrust, [
@@ -767,6 +775,15 @@ function stoppedServiceProbe(
   }
   return null;
 }
+
+/**
+ * The launcher a reinstall remedy names for the default stale-manifest
+ * fixture, a unit that runs the source checkout at /srv/station: that
+ * checkout's own `./station`, never a `station` found on PATH (#4238). A
+ * Windows remedy still reads the manifest, which names no launcher.
+ */
+const SOURCE_UNIT_LAUNCHER =
+  process.platform === 'win32' ? 'station' : '/srv/station/station';
 
 function expectServiceGuidance(
   message: string | null,
@@ -2109,7 +2126,7 @@ describe('lifecycle instance state', () => {
     expect(readFileSync(target, 'utf8')).toBe('{}');
   });
 
-  it('honors platform directory-fsync behavior when publishing instance state', async () => {
+  it('publishes instance state with private Windows permissions from creation and directory fsync on POSIX', async () => {
     ensureDir(TEST_CWD);
     ensureBuildOutputs('dir-sync');
     ensureDir(TEST_ALT_HOME);
@@ -2122,11 +2139,37 @@ describe('lifecycle instance state', () => {
       .spyOn(process, 'kill')
       .mockImplementation((() => true) as typeof process.kill);
     let directorySyncAttempts = 0;
+    // A service readiness probe can inspect the directory as soon as mkdir
+    // returns, before a subsequent PowerShell process could harden it.
+    let checkedDirectory = false;
+    const observeDirectory = <
+      T extends typeof mkdirSync | typeof actualFs.lstatSync,
+    >(
+      operation: T,
+    ) =>
+      new Proxy(operation, {
+        apply(target, receiver, args) {
+          const result = Reflect.apply(target, receiver, args);
+          if (
+            process.platform === 'win32' &&
+            !checkedDirectory &&
+            args[0] === TEST_INSTANCE_STATE_DIR
+          ) {
+            checkedDirectory = true;
+            // Read through the same instance listing as service readiness.
+            // An empty private directory has no running instance yet.
+            expect(lifecycle.isRunning()).toBe(false);
+          }
+          return result;
+        },
+      });
     const instanceDirectoryDescriptors = new Set<number>();
     vi.stubGlobal('fetch', vi.fn(readyLifecycleFetch));
     const { lifecycle } = await loadLifecycleModule({
       childProcessMock: { execSync: vi.fn(), spawn },
       fsOverrides: {
+        mkdirSync: observeDirectory(actualFs.mkdirSync),
+        lstatSync: observeDirectory(actualFs.lstatSync),
         openSync: (path, flags, mode) => {
           const descriptor = actualFs.openSync(path, flags, mode);
           if (path === TEST_INSTANCE_STATE_DIR) {
@@ -2158,6 +2201,7 @@ describe('lifecycle instance state', () => {
       const statePath = getInstanceStatePath('dir-sync');
       if (process.platform === 'win32') {
         await expect(started).resolves.toBeUndefined();
+        expect(checkedDirectory).toBe(true);
         expect(directorySyncAttempts).toBe(0);
         expect(JSON.parse(readFileSync(statePath, 'utf8'))).toMatchObject({
           instanceId: 'dir-sync',
@@ -2200,10 +2244,7 @@ describe('lifecycle instance state', () => {
             String(source).includes('.instance-') &&
             destination === statePath
           ) {
-            actualFs.rmSync(destination);
-            actualFs.writeFileSync(destination, '{"replacement":true}', {
-              mode: 0o600,
-            });
+            replacePrivateState(statePath, '{"replacement":true}');
           }
         },
       },
@@ -2243,8 +2284,7 @@ describe('lifecycle instance state', () => {
             source === statePath &&
             String(destination).includes('.quarantine-')
           ) {
-            actualFs.rmSync(source);
-            actualFs.writeFileSync(source, replacement, { mode: 0o600 });
+            replacePrivateState(statePath, replacement);
           }
           actualFs.renameSync(source, destination);
         },
@@ -5795,13 +5835,18 @@ describe('upgrade', () => {
           }),
         ),
       ).toMatchObject({ sha: '0123456789abcdef0123456789abcdef01234567' });
-      expectServiceGuidance(log.mock.calls.flat().join('\n'), 'install', [
-        '--instance=beta-upgrade',
-        `--base=${channelHome}`,
-        '--port=3141',
-        '--ui-port=3000',
-        '--host=127.0.0.1',
-      ]);
+      expectServiceGuidance(
+        log.mock.calls.flat().join('\n'),
+        'install',
+        [
+          '--instance=beta-upgrade',
+          `--base=${channelHome}`,
+          '--port=3141',
+          '--ui-port=3000',
+          '--host=127.0.0.1',
+        ],
+        SOURCE_UNIT_LAUNCHER,
+      );
     } finally {
       log.mockRestore();
     }
@@ -6351,13 +6396,18 @@ describe('upgrade', () => {
       expect(log.mock.calls.flat().join('\n')).toContain(
         'Service scheduling is stale for source-guidance',
       );
-      expectServiceGuidance(log.mock.calls.flat().join('\n'), 'install', [
-        '--instance=source-guidance',
-        `--base=${serviceHome}`,
-        '--port=3141',
-        '--ui-port=3000',
-        '--host=127.0.0.1',
-      ]);
+      expectServiceGuidance(
+        log.mock.calls.flat().join('\n'),
+        'install',
+        [
+          '--instance=source-guidance',
+          `--base=${serviceHome}`,
+          '--port=3141',
+          '--ui-port=3000',
+          '--host=127.0.0.1',
+        ],
+        SOURCE_UNIT_LAUNCHER,
+      );
     } finally {
       log.mockRestore();
     }
@@ -7690,7 +7740,7 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     expect(upstreamHits).toEqual(['/api/system/status']);
   });
 
-  it('proxies /observability (code-review M3 — a real bare VoltAgent-framework mount previously missing from the allowlist)', async () => {
+  it('no longer forwards the retired framework /observability and /tools mounts (#6654)', async () => {
     uiDir = mkdtempSync(join(tmpdir(), 'station-ui-'));
     writeFileSync(join(uiDir, 'index.html'), '<head></head><body>app</body>');
     await startUpstream((_req, res) => {
@@ -7699,12 +7749,19 @@ describe('uiRequestHandler (static UI server SPA fallback + reverse proxy)', () 
     });
     serverModule = await startServer();
 
-    const res = await fetch(
-      `http://127.0.0.1:${serverModule.port}/observability/status`,
-      { headers: { Accept: 'application/json' } },
+    for (const pathname of ['/observability/status', '/tools']) {
+      const res = await fetch(
+        `http://127.0.0.1:${serverModule.port}${pathname}`,
+        { headers: { Accept: 'application/json' } },
+      );
+      await res.body?.cancel();
+    }
+    expect(upstreamHits).toEqual([]);
+    const { UI_PROXY_BACKEND_PREFIXES } = await import(
+      '../commands/ui-proxy-prefixes.js'
     );
-    expect(res.status).toBe(200);
-    expect(upstreamHits).toEqual(['/observability/status']);
+    expect(UI_PROXY_BACKEND_PREFIXES).not.toContain('/observability');
+    expect(UI_PROXY_BACKEND_PREFIXES).not.toContain('/tools');
   });
 
   it('outside OAuth and MCP paths never reach the UI proxy backend, including well-known and mutation fallbacks', async () => {

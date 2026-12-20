@@ -17,7 +17,7 @@ import {
   computeViewedContentDigest,
 } from '@kontourai/station-sdk/runtime-event-content';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
@@ -646,5 +646,100 @@ test.each(['host', 'direct', 'relay'] as const)(
     expect(requests).toHaveLength(2);
     mounted.unmount();
     client.clear();
+  },
+);
+
+test.each([
+  { trust: 'allowed', scope: undefined, sends: true },
+  { trust: 'denied', scope: undefined, sends: false },
+  { trust: 'allowed', scope: 'all', sends: true },
+] as const)(
+  'an exact session grant needs the trust capability ($trust) and forwards its scope ($scope)',
+  async ({ trust, scope, sends }) => {
+    const connection = conversationConnection('direct');
+    const station = {
+      ...connection,
+      capabilities: {
+        ...connection.capabilities,
+        approvalAnswer: { state: 'allowed' as const },
+        approvalTrustTool:
+          trust === 'allowed'
+            ? { state: 'allowed' as const }
+            : {
+                state: 'denied' as const,
+                reason: 'permission-required' as const,
+              },
+      },
+    };
+    const requestScope = {
+      ...connection.requestScope,
+      isCurrent: connection.isCurrent,
+    };
+    setClientCredentialResolver(() => ({
+      origin: requestScope.apiBase,
+      credential: 'grant-fixture-token',
+      requestAuthority: requestScope,
+    }));
+    const bodies: unknown[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn<typeof fetch>(async (input, init) => {
+        if (!String(input).endsWith('/api/orchestration/commands'))
+          throw new Error(`Unexpected request: ${String(input)}`);
+        bodies.push(JSON.parse(String(init?.body)));
+        return Response.json({ success: true, data: {} });
+      }),
+    );
+    const { result, unmount } = renderHook(
+      () => useApprovalAnswering('http://wrong-host.test'),
+      {
+        wrapper: ({ children }) => (
+          <ConversationConnectionProvider
+            value={{
+              apiBase: connection.targetApiBase,
+              station,
+              requestScope,
+            }}
+          >
+            {children}
+          </ConversationConnectionProvider>
+        ),
+      },
+    );
+    const choice = {
+      decision: 'acceptForSession' as const,
+      ...(scope ? { sessionGrantScope: scope } : {}),
+    };
+    const reference = {
+      threadId: 'grant-child',
+      requestId: 'grant-request',
+      requestEventId: 'grant-event',
+    };
+    try {
+      expect(result.current.choiceAllowed(choice)).toBe(sends);
+      expect(result.current.choiceAllowed({ decision: 'accept' })).toBe(true);
+      const sent = result.current.exact(reference, choice, requestScope, 'sha');
+      if (!sends) {
+        await expect(sent).rejects.toThrow();
+        expect(bodies).toEqual([]);
+        return;
+      }
+      await sent;
+      expect(bodies).toEqual([
+        {
+          type: 'respondToRequest',
+          threadId: 'grant-child',
+          requestId: 'grant-request',
+          expectedRequestEventId: 'grant-event',
+          viewedContentDigest: 'sha',
+          decision: 'acceptForSession',
+          ...(scope ? { sessionGrantScope: scope } : {}),
+        },
+      ]);
+    } finally {
+      unmount();
+      setClientCredentialResolver(undefined);
+      vi.unstubAllGlobals();
+    }
   },
 );

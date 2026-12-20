@@ -18,6 +18,8 @@ export interface FeaturePreview {
    * It is not a choice, so this client does not offer it.
    */
   transitional?: boolean;
+  /** Enabled for older consumers. Omit from lists of editable switches. */
+  graduated?: boolean;
 }
 
 export async function fetchFeaturePreviews(

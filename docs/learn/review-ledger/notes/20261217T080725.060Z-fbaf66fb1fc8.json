@@ -1,0 +1,7 @@
+{
+  "revision": "b38e520c41feab284d62a80a23d89885499572f5",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Re-checked after #6079: the suite adds a durable approval case proving a session grant answers a later durable request for the same tool and a different tool still waits. Searched this document's citing claims; they concern other Station agent contracts and remain accurate, so no prose change.","inputs":["src-server/providers/__tests__/station-agent-adapter.test.ts"]}
+  ]
+}

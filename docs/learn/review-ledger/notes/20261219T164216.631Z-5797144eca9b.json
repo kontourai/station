@@ -1,0 +1,119 @@
+{
+  "revision": "2c569fedc8b305cca018dd43c92d3391051d4776",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The member-route evidence now covers the synthesized Tasks layout, denied private layout reads and omitted host paths. The Project membership and shared-work ownership links still reach the same route composition. The shell now registers palette openers before loading the command projection. Its destination and shortcut owners stay the same.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/components/chat-dock/ChatPalette.tsx","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/architecture/modules/knowledge.md","note":"The runtime merge changes Project layout and Overview wiring. Reviewed the Knowledge route registration and authority boundary in the same composition. The store and library reads still use the existing Knowledge services.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reviewed configureRuntimeRoutes after merging Project and automation dependencies. The route composition still retains the same startup owners. The new Project sharing predicate and retired Overview preview are confined to their runtime consumers.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The Overview now presents Waiting on you, In progress and Recent chats, with the Projects count and operator Folder facts following their source reads. Kept the independent close-on-merge documentation and checked the bounded repository-scoped merge queue observation passed to the Task read.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/projects/projects.ts","src-server/routes/orchestration/tasks.ts","src-server/services/pull-requests/pull-request-identity-read.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the revised palette suite against the destination registry examples. The production keyboard and event host supplies the same preview and Project scope to the deferred projection. Tests wait for the reachable command input and still drive registry actions.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The merged runtime still selects the declared MCP App resource and composes its transcript preview at the existing event renderer. Project Overview and sharing wiring do not change that path.","inputs":["docs/decisions/mcp-app-transcript-previews.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the shared Home start composer and its Project caller. Overview supplies a fixed Project context and can arrange its defaults beside the composer. Drafts and the Home start path retain their existing setup and execution owners.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatPalette.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Reviewed the runtime delta alongside the existing ended-task continuation ownership. The lane changes the Project Overview Task read and repository status hint. Resuming an ended Task still uses its dedicated route and authority.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the runtime change for event-content handling. The Project layout and member catalogue changes leave content retention and delivery in the documented event store path.","inputs":["docs/design/event-content-spill.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"Reconciled the accepted screens with canonical Project tabs, the separate Chats route, operator-only Folder changes and row actions, and the coordinator rule for general. The member Tasks route reads shared work.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Reviewed the referenced Project design after the merge. The project tab strip, separate Chats route, current sidebar rules and mobile pane chooser match the recorded owner decisions.","inputs":["docs/design/first-release.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The reviewed runtime diff introduces no new trust route or credential relationship. Existing device, hosted and personal authority checks remain at their original boundaries.","inputs":["docs/design/local-host-trust.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Reviewed the canonical route rewrite. The installed tool management destination still receives legacy registry integration paths, with the new Project and Inbox rewrites kept distinct.","inputs":["docs/design/mcp-subregistry-curation.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the changed Project gallery routes and settlement assertions. The fixtures wait for the framed Project surfaces and retain the existing motion tests and motion modes.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked the viewer-scoped Inbox row menu and preferences refresh. Project-level muting targets agent notifications for the selected Project and retains the Station default when the Project has no override.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationEnvelopeControls.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed canonical Project addresses and preservation of pane selection. Quiet sidebar apps and Orbit pins coexist with the pane and Project route ownership, and legacy Coding URLs reach the scoped Chat workspace.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/project-sidebar/QuietSidebar.tsx","src-ui/src/app-shell/routing.ts","src-ui/src/__tests__/app-routing.test.ts","src-ui/src/__tests__/QuietSidebar.test.tsx"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the member route tests against the Task-room history boundary. The new member Tasks layout checks cover metadata and the omitted host path. Task-room history retains its own access check.","inputs":["docs/design/project-task-room-history.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the documented shared-work route and Coordinated Room gate against the Project layout changes. The Tasks declaration does not grant a channel or expose its content.","inputs":["docs/design/shared-task-channels.md","docs/reference/api.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the quiet sidebar Projects and Apps sections. The collapsed project count uses the Overview Task projection after first paint, while the Orbit pinned rows, personal Apps, and existing footer affordances still use their documented owners.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx","src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the real member route suite. The added view assertions cover the Project catalogue and leave the existing request composition and Task-room writer and reader boundaries in place.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Checked the Task route options and terminology. The new optional merge-queue observation is tied to the Project repository. Tracker hydration and work-item links still flow through the existing Task and tracker adapters.","inputs":["docs/design/tracker-backed-tasks.md","src-server/runtime/routes/runtime-route-support.ts","src-server/routes/orchestration/tasks.ts","docs/glossary.md"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Reviewed the runtime changes alongside the existing Troubleshoot registration. The Project read changes leave collection and submission at the documented Troubleshoot routes and authority.","inputs":["docs/design/troubleshoot-in-app.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The responsive Project Settings test continues to verify the reachable Settings controls beside the dock. The removed per-Project notification controls have no role in deployment authentication.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the reserved shortcut registration and native startup focus path after moving the palette content behind its entry host. The tray and shortcut list continue to use the documented bindings and the palette can open while the shell is active.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx","vite.config.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the Project forms and lifecycle fixtures. The same Chromium cases drive create, edit, delete, canonical Settings and disposable Project recovery. The shell attention read now uses its typed fixture before these interactions. The compact form now checks the Finish setup dialog before retrying selection in the same Home draft.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/project-forms.spec.ts","tests/project-lifecycle.spec.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the member route fixture for the built-in Tasks view. Project Overview now renders as part of the Project page. The Room and other previews keep their own availability and authority checks.","inputs":["docs/guides/feature-previews.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed Mod+K, the toolbar trigger, search scope and focus return after deferring the palette content. Both entry paths still register in the shell and retain the documented shortcut, combobox and Escape behavior.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Verified the Knowledge Connections links and tests now target the canonical Project Settings address. The links still pick the Knowledge leaf for each Project.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/KnowledgeConnectionView.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the action inventory for the shared Project row menu and retired ProjectPage and Live work controls. The drawer still meets the guide’s mobile action floor using the same shared menu.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the revised Project gallery selection, disposable scoped reads, readiness and screenshot settlement. The revised cases use the documented capture path and continue to rely on assertions to qualify rendered states. The collapsed rail fixture scopes its visible count to the labelled Project row and checks the opened channel list separately.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the Project action inventory changes. The menu and gallery continue to use the shared dialog and token system. The action coverage entries change with the retired controls.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the linked responsive action inventory change. It adds the current Project row menu and removes retired controls. The inventory changes only UI evidence and has no bearing on the documented backend ownership and request paths.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the Project row menu action inventory against the shared overflow control, its phone sheet and the removal of retired Project actions. The same shared typography, sizing, and action rules still apply.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Reviewed Project navigation, Overview, row actions and pane chooser against the accepted slices. The plan points to current design decisions for the separate Chat workspace and member access.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked the new member tests on the real route composition. Private and missing layouts are refused, Tasks metadata carries no host path, and member requests cannot write a layout.","inputs":["docs/plans/multiplayer-access-control.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Reviewed the GitHub status cache separation and Project repository choice. The observation adds merge-queue context to a Task read and leaves tracker writeback ownership independent.","inputs":["docs/plans/task-tracker-sync-upstream-gaps.md","src-server/services/pull-requests/pull-request-identity-read.ts","src-server/services/pull-requests/github-pull-request-provider.ts","docs/glossary.md"]},
+
+    {"path":"docs/plans/ui-style-consistency.md","note":"Reviewed the canonical Project Settings route through the same shared kit selector and responsive frame. The historical measurements remain scoped to their recorded snapshot.","inputs":["docs/plans/ui-style-consistency.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked layout list, default Tasks detail, member path omission and shared work against the route composition. The new test covers both admitted metadata and a denied private Project.","inputs":["docs/reference/api.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the pull request identity read and provider status-only versus queue cache keys. The option for a bounded queue observation preserves the documented provider identity and status shapes.","inputs":["docs/reference/contracts.md","src-server/services/pull-requests/github-pull-request-provider.ts","src-server/services/pull-requests/pull-request-identity-read.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Reviewed the runtime merge against Local V1 Gateway construction and authority. The Project Overview read does not enter the local inference gateway.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed member layout isolation and the canonical Project Settings browser route. Shared Task-room reads continue through the member grant and the operator still owns Settings.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/__tests__/project-settings.browser.test.tsx","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the Project search handoff, feature-preview decision and deferred command projection. The workspace search still uses the existing SDK reads and plugin command scope. There is no SDK API or command contribution change.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the Project gallery changes against the shared fixture and control references. The cases use the same shared primitives and settlement helper. They do not extend a shared package export or type.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Project gallery fixture changes. They change framed navigation and screenshot assertions and do not exercise a new emitter, payload, collection route or telemetry setting.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Reviewed the pinned sidebar focus packet beside the current Project sidebar changes. Its evidence still describes the recorded runtime and captures. The current Overview count and Project row menu are outside that historical receipt.","inputs":["docs/reviews/sidebar-focus-20261107/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed the manager packet’s recorded runtime and source bindings. Current Project rows gain the revised count and menu. The historical Stations manager repair and its captures refer to the pinned source.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/reviews/workspace-map-20261015/README.md","note":"Reviewed the archived workspace-map evidence and the current Project row assertions. The evidence still describes the original Quiet tree test and captures. The new Project menu, canonical route and Tasks indicators belong to the current lane.","inputs":["docs/reviews/workspace-map-20261015/README.md","src-ui/src/__tests__/ProjectSidebarRow.test.tsx","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Reviewed the GitHub provider cache changes. Queue reads stay confined to the exact repository and PR identity. The provider-neutral seam and other forge adapters retain their role.","inputs":["docs/strategy/kontour-integration-surface.md","src-server/services/pull-requests/github-pull-request-provider.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the clone and recovery steps, canonical Files route and the Overview composer. The Project page has a fixed context, a chat or Task choice and current operator Folder facts.","inputs":["docs/user/getting-started.md","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Apps sidebar section, Orbit pins and retained warning state in the merged Project sidebar. Existing viewer Board ownership and menu actions still enter through the documented Apps row.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the quiet sidebar entry points with Orbit pins and the canonical Project settings route. Project Overview is part of the normal Project page. Agent notification overrides still use the viewer’s preferences.","inputs":["docs/user/settings.md","src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"examples/custom-branding/README.md","note":"Reviewed the Project sidebar assembly relative to the branding example. The browser sidebar still consumes the configured Station name, and the Project count and row menus do not change the branding settings.","inputs":["examples/custom-branding/README.md","src-ui/src/components/project-sidebar/ProjectSidebar.tsx"]},
+
+    {"path":"examples/related-reports/README.md","note":"Checked the Project view and related-pane entry points after moving the Project routes under the shared frame. The example continues to use the pane host contribution and its declared related surface.","inputs":["examples/related-reports/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Checked the Project and workspace-pane routes after composing the new Project frame. The example’s related terminal still enters through its declared host relationship and runtime admission.","inputs":["examples/related-terminal/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"packages/monument/README.md","note":"Reviewed the runtime merge beside the existing Monument integration path. The changed Project behaviour concerns view metadata, notification preferences and repository-scoped Task status. Monument’s runtime boundary is unchanged.","inputs":["packages/monument/README.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the historical before image and its composer source. The current Project defaults are composed as a column slot. The retained image still documents its original start-composer revision.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the historical after image and its composer source. The current Project fixes the context and composes the defaults alongside the existing form. The image retains its original revision and evidence scope.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

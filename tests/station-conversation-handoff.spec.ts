@@ -4,11 +4,12 @@ import type { PeerConversationHandoffReceiptV1 } from '@kontourai/station-contra
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { stationRootForLiveHome } from './helpers/live-station-task';
 import {
+  addDirectReceiver,
+  expectChatStation,
   startConnectionChat,
   stationJson,
   test,
 } from './helpers/peer-chat-stations';
-import { runSetupControl } from './helpers/run-setup';
 
 // The source Station needs its own model to hold the conversation first.
 test.use({ hostModel: true, hostCheckpoints: true });
@@ -41,11 +42,12 @@ async function shoot(page: Page, testInfo: TestInfo, name: string) {
   if (original) await page.setViewportSize(original);
 }
 
-test('a conversation continues on a paired Station with its history, and a retry reuses it', async ({
+test('a handoff keeps its peer identity alongside a direct pairing and reuses the imported chat on retry', async ({
   page,
   stations,
 }, testInfo) => {
   const { source, receiverId, streams } = stations;
+  await addDirectReceiver(page, stations.receiver);
   const transcript = page.getByRole('log', { name: 'Conversation transcript' });
   const handoffPath = `/api/environments/peers/${receiverId}/conversation-handoffs`;
   const initialChat = page.waitForResponse(
@@ -124,12 +126,23 @@ test('a conversation continues on a paired Station with its history, and a retry
   await expect(transcript).toContainText('Step two: switch traffic.');
   await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
 
-  const agentTrigger = await runSetupControl(page, (panel) =>
-    panel.getByRole('button', { name: /^Agent: .*\. Change Agent$/ }),
-  );
-  await agentTrigger.click();
+  // Continuing with another Agent opens from the composer's `+` (#6559).
+  await page
+    .getByRole('button', { name: 'Composer actions', exact: true })
+    .click();
+  await page
+    .getByRole('menu', { name: 'Composer actions' })
+    .getByRole('menuitem', { name: /^Continue with another agent/ })
+    .click();
   const picker = page.getByRole('dialog', { name: 'Switch agent' });
   await expect(picker).toBeVisible();
+  const peerProjects = `/api/environments/peers/${receiverId}/chat-api/api/projects`;
+  const projectRequest = page.waitForRequest(
+    (request) =>
+      request.method() === 'GET' &&
+      (new URL(request.url()).pathname === peerProjects ||
+        request.url() === `${stations.receiver.api}/api/projects`),
+  );
   await picker
     .getByRole('radiogroup', { name: 'Station' })
     .getByRole('radio', { name: 'Receiver' })
@@ -139,6 +152,7 @@ test('a conversation continues on a paired Station with its history, and a retry
   await expect(dialog).toBeVisible();
   const project = dialog.getByLabel('Project on Receiver');
   await expect(project).toBeEnabled();
+  expect(new URL((await projectRequest).url()).pathname).toBe(peerProjects);
   await project.selectOption({ label: 'Receiver work' });
   const submit = dialog.getByRole('button', {
     name: 'Continue on Receiver',
@@ -212,7 +226,7 @@ test('a conversation continues on a paired Station with its history, and a retry
   await expect(transcript).toContainText(
     'Receiver here: starting with step one.',
   );
-  await expect(page.getByText('Via Receiver', { exact: true })).toBeVisible();
+  await expectChatStation(page, 'Receiver');
   await expect(page.getByPlaceholder(/^Type a message/)).toBeEditable();
   await shoot(page, testInfo, 'continued');
 
@@ -227,7 +241,7 @@ test('a conversation continues on a paired Station with its history, and a retry
   await expect(transcript).toContainText(
     'You are taking over this conversation.',
   );
-  await expect(page.getByText('Via Receiver', { exact: true })).toBeVisible();
+  await expectChatStation(page, 'Receiver');
   await shoot(page, testInfo, 'continued-reloaded');
   // The source conversation is left as it was: still one Session there.
   const sourceSessions = await stationJson<{ data: unknown[] }>(

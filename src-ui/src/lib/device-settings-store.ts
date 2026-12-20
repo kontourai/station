@@ -42,6 +42,7 @@ import {
   type NotificationSound,
   normalizePriorShortcutBinding,
   priorStringList,
+  SIDEBAR_SECTION_IDS,
 } from '@kontourai/station-contracts/device-settings';
 import type { SettingValueDescriptor } from '@kontourai/station-contracts/settings-registry';
 import {
@@ -277,6 +278,7 @@ const COMPOSITE_BOOLEAN_FIELDS: Readonly<Record<string, readonly string[]>> = {
     'engine',
   ],
   sidebarSections: [
+    ...SIDEBAR_SECTION_IDS,
     'openChatsCollapsed',
     'openChatsHidden',
     'draftsCollapsed',
@@ -328,6 +330,13 @@ function validateFeatureSettings(
       Object.values(candidate.agentVoices).some(
         (voice) => typeof voice !== 'string',
       ))
+  )
+    return { valid: false };
+  if (
+    candidate.toastMode !== undefined &&
+    candidate.toastMode !== 'all' &&
+    candidate.toastMode !== 'important' &&
+    candidate.toastMode !== 'quiet'
   )
     return { valid: false };
   const sounds = candidate.notificationSounds;
@@ -577,16 +586,19 @@ function validateImportedValue<K extends keyof DeviceSettings>(
           : { valid: true, value: parsed };
       }
 
-      if (
-        definition.key === 'inboxSections' &&
-        Object.hasOwn(candidate, 'order')
-      ) {
+      const sectionIds =
+        definition.key === 'inboxSections'
+          ? INBOX_SECTION_IDS
+          : definition.key === 'sidebarSections'
+            ? SIDEBAR_SECTION_IDS
+            : undefined;
+      if (sectionIds && Object.hasOwn(candidate, 'order')) {
         const order = candidate.order;
         if (
           !Array.isArray(order) ||
-          order.length > INBOX_SECTION_IDS.length ||
+          order.length > sectionIds.length ||
           new Set(order).size !== order.length ||
-          order.some((id) => !INBOX_SECTION_IDS.some((known) => known === id))
+          order.some((id) => !sectionIds.some((known) => known === id))
         )
           return { valid: false };
       }
@@ -875,7 +887,7 @@ class DeviceSettingsStore {
     for (const definition of DEVICE_SETTINGS_REGISTRY) {
       // archive#settings-revamp: a setting with neither `priorRead`
       // nor `priorStorageKey` was never persisted pre-unification (e.g.
-      // `chatShowReasoning`, `chatFontSize`) — nothing to migrate for it.
+      // `chatFontSize`) — nothing to migrate for it.
       if (!definition.priorRead && !definition.priorStorageKey) continue;
 
       if (definition.priorRead) {

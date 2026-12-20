@@ -2,7 +2,7 @@
 
 *Generated working copy from Station's declared privacy inventory. Code and tests establish only the operational facts and checks described here. Store classifications, completeness, provider practices, and publication status require separate review.*
 
-Station can run on a user's own machine or an operator's server. Networked features send data according to their configuration, registration, and use. Built-in Lite daily aggregates are identifier-free. Plugin Lite is opt-in and contains plugin-chosen counts which can encode identifiers; Station adds no identifier. Full product-usage telemetry is pseudonymous: it uses a publisher-specific monthly-rotating hash of a random installation secret, never linked to an account by Station. It is not anonymous; this does not describe every field in OpenTelemetry exports. Desktop builds with an updater contact their configured release feed. Agent execution sends messages, supported attachments, tool results, and selected context to the chosen Model connection or engine. A local executable may use hosted inference or external tools; its service configuration and privacy practices still apply.
+Station can run on a user's own machine or an operator's server. Networked features send data according to their configuration, registration, and use. Built-in Lite daily aggregates are identifier-free. Plugin Lite is opt-in and contains plugin-chosen counts which can encode identifiers; Station adds no identifier. Full product-usage telemetry is pseudonymous: it uses a publisher-specific monthly-rotating hash of a random installation secret, never linked to an account by Station. It is not anonymous; this does not describe every field in OpenTelemetry exports. Desktop builds with an updater contact their configured release feed. Agent execution sends messages, supported attachments, tool results, and selected context to the chosen Provider or engine. A local executable may use hosted inference or external tools; its service configuration and privacy practices still apply.
 
 The operator can opt in to account allowance reads from an undocumented Anthropic or OpenAI endpoint. Station sends that account’s saved sign-in token only to its named provider endpoint for this read. Each account starts with this choice off. See [Provider honesty](decisions/provider-honesty.md).
 
@@ -41,7 +41,7 @@ The audit inspected source and pinned dependencies, with synthetic tests for sel
 - Knowledge delivery follows the configured storage, embedding, and vector providers; review remote provider settings before adding content.
 - The QR pairing scanner reads camera frames while it is open. The selected voice adapter controls microphone capture and its transport; these statements do not certify every possible extension's use of a device.
 - Native push requires device registration and current delivery eligibility. Removing registration prevents future selection; it does not recall a message already sent or displayed.
-- Browser push has its own subscription and unsubscribe controls. Turning off its feature setting hides the controls; it does not itself unsubscribe an existing browser registration.
+- While browser notification permission is granted, turning off Push notifications in Settings or choosing Unsubscribe asks the browser to unsubscribe and Station to remove the registration. Revoking browser permission first can leave the Station registration in place.
 
 ## Contact and public URL
 

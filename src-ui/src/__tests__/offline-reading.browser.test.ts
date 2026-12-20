@@ -461,7 +461,7 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
   }
 }, 30000);
 
-test('the worker warms named chunks without credentials and keeps hashed binaries offline', async () => {
+test('the worker waits for a session to warm named chunks anonymously and keeps hashed binaries offline', async () => {
   const context = await browser.newContext();
   context.setDefaultTimeout(5000);
   try {
@@ -495,13 +495,16 @@ test('the worker warms named chunks without credentials and keeps hashed binarie
           )
         ).flat(),
       );
-    await expect
-      .poll(async () =>
-        (await cached()).some((url) =>
-          /^\/assets\/warm-surface-[\w-]+\.js$/.test(url),
-        ),
-      )
-      .toBe(true);
+    const hasWarmChunk = async () =>
+      (await cached()).some((url) =>
+        /^\/assets\/warm-surface-[\w-]+\.js$/.test(url),
+      );
+    expect(await cached()).toContain('/offline.html');
+    expect(await hasWarmChunk()).toBe(false);
+    await page.evaluate(() =>
+      navigator.serviceWorker.controller!.postMessage('station:warm-workspace'),
+    );
+    await expect.poll(hasWarmChunk).toBe(true);
     const warmFetches = requests.filter((request) =>
       request.path.startsWith('/assets/warm-surface-'),
     );

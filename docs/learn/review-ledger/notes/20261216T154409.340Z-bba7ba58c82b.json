@@ -1,0 +1,7 @@
+{
+  "revision": "b08f9d06364df5dbbae7943883e3d629564b18d8",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Main added the notification inbox preview row; this change only adds new item stream rows to the GitHub automations section, behind its preview (#5869).","inputs":["docs/user/settings.md","src-ui/src/views/settings/AutomationsSection.tsx"]}
+  ]
+}

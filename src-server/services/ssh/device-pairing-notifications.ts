@@ -3,6 +3,7 @@ import {
   BLOCKING_NOTIFICATION_CATEGORIES,
   type ScheduleNotificationOpts,
 } from '@kontourai/station-contracts/notification';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import type {
   INotificationProvider,
   NotificationStatusUpdate,
@@ -86,9 +87,9 @@ export class DevicePairingNotificationProvider
             expiresAt: request.expiresAt,
             // Where to go to decide. Not a grant.
             surface: 'connections:pairing',
-            link: `/notifications?pairing=${encodeURIComponent(request.requestId)}`,
+            link: `${INBOX_PATH}?pairing=${encodeURIComponent(request.requestId)}`,
             navigateTo: {
-              path: `/notifications?pairing=${encodeURIComponent(request.requestId)}`,
+              path: `${INBOX_PATH}?pairing=${encodeURIComponent(request.requestId)}`,
             },
           },
         }))

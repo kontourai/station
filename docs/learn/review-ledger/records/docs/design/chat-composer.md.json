@@ -76,8 +76,6 @@
 
     "src-ui/src/components/modals/NewChatModal.tsx",
 
-    "src-ui/src/components/badges/EngineApprovalDisclosureChip.tsx",
-
     "src-ui/src/components/chat/MessageBubble.tsx",
 
     "src-ui/src/components/chat/message-bubble/MessageContent.tsx",
@@ -406,7 +404,29 @@
 
     "src-server/services/agents/__tests__/agent-definition-fingerprint.test.ts",
 
+    "src-ui/src/components/chat-dock/FleetPlacement.tsx",
+
+    "src-ui/src/components/chat-dock/useFleetPlacement.ts",
+
+    "src-ui/src/__tests__/FleetPlacement.browser.test.tsx",
+
+    "src-ui/src/components/chat/ConversationHistory.tsx",
+
+    "src-ui/src/components/chat/StationHistoryChooser.tsx",
+
+    "src-ui/src/connections/history-profile.ts",
+
+    "src-ui/src/__tests__/station-history-chooser.browser.test.tsx",
+
     "src-ui/src/hooks/useStationModelCatalog.ts",
+
+    "src-ui/src/components/conversation/AutopilotPostureControl.tsx",
+
+    "src-ui/src/views/settings/__tests__/AutopilotGrantSettings.test.tsx",
+
+    "src-ui/src/__tests__/MessageBubble.basisChip.test.tsx",
+
+    "src-ui/src/components/conversation/ChatAutopilot.tsx",
 
     "src-server/services/peers/peer-handoff-checkpoint.ts",
 
@@ -424,7 +444,19 @@
 
     "src-ui/src/components/voice/ChatVoiceCall.tsx",
 
-    "src-ui/src/providers/voice/voicePlayback.ts"
+    "src-ui/src/providers/voice/voicePlayback.ts",
+
+    "src-ui/src/components/chat-dock/InboxTaskRow.tsx",
+
+    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx",
+
+    "src-ui/src/components/conversation/ConversationComposer.tsx",
+
+    "src-ui/src/views/station/station-health.ts",
+
+    "src-ui/src/components/chat-start/StartStationMenu.css",
+
+    "src-ui/src/components/chat-start/StartFileThumbnail.tsx"
   ],
 
   "checks": [

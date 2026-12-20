@@ -1,0 +1,27 @@
+{
+  "path": "docs/decisions/agent-extension-bindings.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Protocol and identity requirements for engine extensions, including Gemini resume recovery.",
+
+  "limits": "The upstream Gemini files describe one pinned revision. Other vendors and live engines need their own qualification.",
+
+  "sources": [
+    "src-server/providers/adapters/acp-reattach-identity.ts",
+
+    "src-server/services/acp/acp-handshake-facts.ts",
+
+    "src-shared/extension-notification-bindings.ts",
+
+    "src-server/services/acp/__tests__/acp-handshake-facts.test.ts",
+
+    "src-server/services/acp/__tests__/acp-inbound-extension-policy.test.ts",
+
+    "src-server/providers/__tests__/acp-steer.test.ts"
+  ],
+
+  "checks": []
+}

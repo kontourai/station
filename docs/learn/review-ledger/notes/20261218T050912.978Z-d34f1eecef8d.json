@@ -1,0 +1,13 @@
+{
+  "revision": "32e8260c09c587c3429ba748ab1db36833a29b10",
+
+  "notes": [
+    {"path":"docs/design/project-task-room-history.md","note":"Only importArchive changed: a canceled, refused or failed FIRST third-party import request now deletes the thread facts it wrote (envelope session.started/configured); later-request batches stay. Checked each citing doc: none claims residue after a failed import; getting-started's cancel/resume and retained-import claims remain accurate; session-api now states it. Lifecycle tests in src-server/routes/__tests__/external-session-history.lifecycle.test.ts.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only importArchive changed: a canceled, refused or failed FIRST third-party import request now deletes the thread facts it wrote (envelope session.started/configured); later-request batches stay. Checked each citing doc: none claims residue after a failed import; getting-started's cancel/resume and retained-import claims remain accurate; session-api now states it. Lifecycle tests in src-server/routes/__tests__/external-session-history.lifecycle.test.ts.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only importArchive changed: a canceled, refused or failed FIRST third-party import request now deletes the thread facts it wrote (envelope session.started/configured); later-request batches stay. Checked each citing doc: none claims residue after a failed import; getting-started's cancel/resume and retained-import claims remain accurate; session-api now states it. Lifecycle tests in src-server/routes/__tests__/external-session-history.lifecycle.test.ts.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only importArchive changed: a canceled, refused or failed FIRST third-party import request now deletes the thread facts it wrote (envelope session.started/configured); later-request batches stay. Checked each citing doc: none claims residue after a failed import; getting-started's cancel/resume and retained-import claims remain accurate; session-api now states it. Lifecycle tests in src-server/routes/__tests__/external-session-history.lifecycle.test.ts.","inputs":["src-server/services/orchestration/attached-session-follow-service.ts"]}
+  ]
+}

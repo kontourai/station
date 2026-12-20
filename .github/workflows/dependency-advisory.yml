@@ -23,7 +23,7 @@ concurrency:
 jobs:
   audit:
     runs-on: ubuntu-22.04
-    timeout-minutes: 20
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,6 +47,18 @@ jobs:
       - name: Audit every committed dependency scope
         timeout-minutes: 9
         run: npm run audit:policy
+      - name: Audit both Cargo locks even if the npm audit failed
+        if: '!cancelled()'
+        timeout-minutes: 10
+        run: node scripts/native-advisory-gate.mjs "$GITHUB_WORKSPACE" "$GITHUB_SHA" "$GITHUB_SHA" "$RUNNER_TEMP/native-advisory.json"
+      - name: Retain native dependency decision
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: native-advisory-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/native-advisory.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Upload bounded dependency audit diagnostics
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

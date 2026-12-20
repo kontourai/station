@@ -1,0 +1,27 @@
+{
+  "revision": "bd48777092313c6e3a14b41c36aeb8fc68b7a359",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the new Task benchmark section through the personal routes, Task worktree base lookup, reviewed case and in-memory codec. It adds an opt-in read of a done Task, with no dispatch, worktree change or automatic export.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Confirmed the new Task form imports useUnsavedGuard, guards Close and renders its discard modal. The extra editor registration makes the existing rule apply to this form without changing exemptions or navigation behavior.","inputs":["scripts/unsaved-guard-gate.mjs"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Git subprocess options in the real route fixture. windowsHide keeps fixture creation from opening a Windows console and does not alter the authorization checks or expected response.","inputs":["src-server/routes/orchestration/__tests__/task-benchmark-routes.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the repository fixture against the recorded-base tests. Hiding the Git console on Windows changes no fixture bytes, commit selection or network behavior.","inputs":["src-server/services/benchmarks/__tests__/task-benchmark-source.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the one-shot Node SHA-256 with the prior streaming call for UTF-8 content. The output is the same lowercase hex digest. The codec still reads bounded supplied bytes without sending or saving them.","inputs":["src-server/services/benchmarks/open-factory-benchmark.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Confirmed an unknown host route gives an update suggestion. A preview-disabled response keeps its own handling. Personal mode, on-demand draft reads, review before download and unsaved edit protection remain the same.","inputs":["src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the older-host test exercises the form action against a missing route. It caught the generic error masking the update suggestion before the message was handled by the panel.","inputs":["src-ui/src/views/task-workspace/__tests__/TaskBenchmarkPanel.test.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Checked the disabled and enabled variants of the same done Task on desktop and phone. Both require the Plan tab to render. The disabled case checks the panel is absent, and the enabled case compares download bytes, checks upload and invalidates edited output.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the disabled and enabled variants of the same done Task on desktop and phone. Both require the Plan tab to render. The disabled case checks the panel is absent, and the enabled case compares download bytes, checks upload and invalidates edited output.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the disabled and enabled variants of the same done Task on desktop and phone. Both require the Plan tab to render. The disabled case checks the panel is absent, and the enabled case compares download bytes, checks upload and invalidates edited output.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the disabled and enabled variants of the same done Task on desktop and phone. Both require the Plan tab to render. The disabled case checks the panel is absent, and the enabled case compares download bytes, checks upload and invalidates edited output.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

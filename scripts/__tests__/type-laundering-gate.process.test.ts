@@ -20,6 +20,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -58,6 +59,12 @@ function spacedCheckout(source: string): string {
   const base = realpathSync(makeTempDir('station-type-laundering-entry-'));
   const checkout = join(base, 'checkout with space');
   mkdirSync(join(checkout, 'scripts', 'lib'), { recursive: true });
+  mkdirSync(join(base, 'node_modules'));
+  symlinkSync(
+    realpathSync('node_modules/typescript-api'),
+    join(base, 'node_modules/typescript-api'),
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
   copyFileSync(GATE, join(checkout, 'scripts', 'type-laundering-gate.mjs'));
   copyFileSync(
     ENTRY_HELPER,

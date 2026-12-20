@@ -1,0 +1,9 @@
+{
+  "revision": "1a3182d63c4bf9c1d61df590e4231eae40a9d625",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"#5869: checked the transcript tool card, its approval controls, and the separate MCP App preview path. Approval controls share their lazy load and report pending or failed imports with recovery actions. Tool details, App routing, and approval decision dispatch keep their documented behavior.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#5869: checked the transcript tool card, its approval controls, and the separate MCP App preview path. Approval controls share their lazy load and report pending or failed imports with recovery actions. Tool details, App routing, and approval decision dispatch keep their documented behavior.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]}
+  ]
+}

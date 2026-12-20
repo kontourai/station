@@ -1,0 +1,15 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"README.md","note":"Checked after the automation command reference gained stream-reset and one paragraph on it. Other commands this page cites are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked after the automation command reference gained stream-reset and one paragraph on it. Other commands this page cites are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked after the automation command reference gained stream-reset and one paragraph on it. Other commands this page cites are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked after the automation command reference gained stream-reset and one paragraph on it. Other commands this page cites are unchanged.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked after the automation command reference gained stream-reset and one paragraph on it. Other commands this page cites are unchanged.","inputs":["docs/reference/cli.md"]}
+  ]
+}

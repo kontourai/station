@@ -889,6 +889,40 @@ describe('ConnectedServerUpdates', () => {
     });
   });
 
+  it('routes a verified managed sidecar to desktop updates without a source probe', async () => {
+    const invoke = vi.fn().mockResolvedValue({
+      sequence: 1,
+      state: 'idle',
+      policy: 'disabled',
+      supported: true,
+      current: null,
+      version: null,
+      turns: null,
+      error: null,
+    });
+    vi.doMock('../platform/native/tauriInvoke', () => ({
+      invokeTauri: invoke,
+      listenTauri: async () => () => {},
+    }));
+    try {
+      await renderHarness({
+        bundledStatus: sidecarStatus({ managedHost: true }),
+        identity: DEFAULT_IDENTITY,
+      });
+      await waitConnected();
+      expect(
+        await screen.findByRole('combobox', { name: /Local server updates/ }),
+      ).toBeTruthy();
+      expect(invoke).toHaveBeenCalledWith('managed_host_update', {
+        action: 'status',
+      });
+      expect(screen.queryByText(/Built-in server/)).toBeNull();
+      expect(transportCalls.filter(isCoreUpdateCall)).toHaveLength(0);
+    } finally {
+      vi.doUnmock('../platform/native/tauriInvoke');
+    }
+  });
+
   it('renders the built-in copy for an established embedded sidecar and never requests the source check', async () => {
     await renderHarness({
       bundledStatus: sidecarStatus(),

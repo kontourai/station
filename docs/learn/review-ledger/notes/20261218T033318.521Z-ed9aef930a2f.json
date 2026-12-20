@@ -1,0 +1,7 @@
+{
+  "revision": "26827c036e02352a8324dbcba46d3996be6e4785",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Engine details and Default differs text match; composer now reads managed policy only where approvals show, and the chip description keeps the connection route","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

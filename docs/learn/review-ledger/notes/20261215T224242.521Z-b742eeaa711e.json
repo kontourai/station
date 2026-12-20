@@ -1,0 +1,101 @@
+{
+  "revision": "129ec6cd30c4eee0cb7b038000f6d13149c7089e",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed Task Details with a GitHub skip and synthetic Jira and Linear history at 390px. The vendor and issue lead to their original destination. Unrecognized hosts remain plain text. Reviewing and sending stay separate. Checked issue 3703 at phone and desktop widths in both themes. Headings, checklists and links render with no active HTML or remote image loads. Verified keyboard navigation, saved searches, the editable draft, original proposal text on acceptance and source review before sending.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/__tests__/TaskProposalFlow.test.tsx","src-ui/src/components/chat/TaskProposalCard.tsx","src-ui/src/lib/task-shaping.ts","src-ui/src/views/project-page/GitHubIssueImport.tsx","src-ui/src/views/project-page/IssueReference.tsx","src-ui/src/views/project-page/IssueRefinement.tsx","src-ui/src/views/project-page/IssueSearches.tsx","src-ui/src/views/task-workspace/TaskWriteBackSection.tsx","src-ui/src/views/task-workspace/TrackerDelivery.tsx","src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx","src-ui/src/components/TaskMarkdown.tsx","src-ui/src/components/TaskMarkdown.css","src-ui/src/components/LazyTaskMarkdown.tsx","src-ui/src/views/project-page/GitHubIssueImport.css","src-ui/src/views/task-workspace/TaskWriteBackSection.css","src-ui/src/__tests__/TaskRoomEditorPane.test.tsx"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Compared all four exact Flow Agents 11.4.0 pins and the shared Flow 6.0.0 composition check. The GitHub read and renderer load on demand. The verified label swap uses one command. The earlier dated observations still describe their historical releases.","inputs":["docs/strategy/kontour-integration-surface.md","package.json#/dependencies/@kontourai~1flow-agents","scripts/__tests__/flow-major-composition.test.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Checked the 11.4.0 pin against the package composition test, the desktop staging and import rules, and the Survey public adapter. The new status renderer runs on demand on the host. The release keeps the same Flow version and does not change the Survey interface or startup loading.","inputs":["package.json#/dependencies/@kontourai~1flow-agents"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the 11.4.0 pin against the package composition test, the desktop staging and import rules, and the Survey public adapter. The new status renderer runs on demand on the host. The release keeps the same Flow version and does not change the Survey interface or startup loading.","inputs":["package.json#/dependencies/@kontourai~1flow-agents"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the 11.4.0 pin against the package composition test, the desktop staging and import rules, and the Survey public adapter. The new status renderer runs on demand on the host. The release keeps the same Flow version and does not change the Survey interface or startup loading.","inputs":["package.json#/dependencies/@kontourai~1flow-agents"]},
+
+    {"path":"docs/reference/contracts.md","note":"Inspected the manifest diff. Only Flow Agents changes version. The tracker preview parser ships in the existing task-write-back subpath and adds no export-map entries.","inputs":["packages/contracts/package.json"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked that the version change does not alter SDK entry points or plugin boundaries. The SDK reference documents reviewTrackerWrite, exported through the existing query and root entries.","inputs":["packages/sdk/package.json"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the version change does not alter SDK entry points or plugin boundaries. The SDK reference documents reviewTrackerWrite, exported through the existing query and root entries.","inputs":["packages/sdk/package.json"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Compared the example pin with the root and the Flow composition test. The viewer reads the same trust and workflow exports. It does not call the new tracker functions.","inputs":["examples/builder-delivery-viewer/package.json"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared package keys and integrity with the registry. Only the Flow Agents entry changes. There are no extra dependencies, mobile analytics providers or lifecycle script approvals. The GitHub update uses the host GitHub CLI with explicit review.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared package keys and integrity with the registry. Only the Flow Agents entry changes. There are no extra dependencies, mobile analytics providers or lifecycle script approvals. The GitHub update uses the host GitHub CLI with explicit review.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared package keys and integrity with the registry. Only the Flow Agents entry changes. There are no extra dependencies, mobile analytics providers or lifecycle script approvals. The GitHub update uses the host GitHub CLI with explicit review.","inputs":["pnpm-lock.yaml#/packages"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared all dependency snapshots after substituting the Flow Agents version. The same transitive graph and Console peer bindings remain, with no changes to native analytics libraries or mobile data collection.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/privacy-policy.md","note":"Compared all dependency snapshots after substituting the Flow Agents version. The same transitive graph and Console peer bindings remain, with no changes to native analytics libraries or mobile data collection.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Compared all dependency snapshots after substituting the Flow Agents version. The same transitive graph and Console peer bindings remain, with no changes to native analytics libraries or mobile data collection.","inputs":["pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the card and its unavailable and loading states. The plain title, goal, checklist and first step remain readable if controls cannot load. Retry still requires separate acceptance.","inputs":["src-ui/src/components/chat/TaskProposalDetails.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified that the loaded proposal formats goal, criteria and first step, while both the description and the saved brief use the original Markdown. No change to Session identity, links, retry or creation.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Verified that the loaded proposal formats goal, criteria and first step, while both the description and the saved brief use the original Markdown. No change to Session identity, links, retry or creation.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Verified that the loaded proposal formats goal, criteria and first step, while both the description and the saved brief use the original Markdown. No change to Session identity, links, retry or creation.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified that the loaded proposal formats goal, criteria and first step, while both the description and the saved brief use the original Markdown. No change to Session identity, links, retry or creation.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Verified that the loaded proposal formats goal, criteria and first step, while both the description and the saved brief use the original Markdown. No change to Session identity, links, retry or creation.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified that the loaded proposal formats goal, criteria and first step, while both the description and the saved brief use the original Markdown. No change to Session identity, links, retry or creation.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the real import dialog for disabled HTML, inert images, HTTPS links, read-only checklists and the saved search pin. It still opens a draft or imports on a distinct user action.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the real import dialog for disabled HTML, inert images, HTTPS links, read-only checklists and the saved search pin. It still opens a draft or imports on a distinct user action.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked a linked plan with emphasis, a code fragment and an external image in the Task rail. The preview does not fetch the image or change completion state.","inputs":["src-ui/src/__tests__/TaskRoomPage.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task rail for linked plans. Only the preview renderer changes. The same goal and completion sections come from the saved brief or description and Starter behavior is unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Task rail for linked plans. Only the preview renderer changes. The same goal and completion sections come from the saved brief or description and Starter behavior is unchanged.","inputs":["src-ui/src/views/task-workspace/TaskRoomPage.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the linked preview does not resolve remote images and Edit brief reopens the original text. Ordinary plans keep their existing renderer. Document identity, save and conflict recovery are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked that the linked preview does not resolve remote images and Edit brief reopens the original text. Ordinary plans keep their existing renderer. Document identity, save and conflict recovery are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked that the linked preview does not resolve remote images and Edit brief reopens the original text. Ordinary plans keep their existing renderer. Document identity, save and conflict recovery are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked that the linked preview does not resolve remote images and Edit brief reopens the original text. Ordinary plans keep their existing renderer. Document identity, save and conflict recovery are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked that the linked preview does not resolve remote images and Edit brief reopens the original text. Ordinary plans keep their existing renderer. Document identity, save and conflict recovery are unchanged.","inputs":["src-ui/src/workspace-panes/TaskRoomEditorPane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the linked-issue flag on the existing brief pane and the independent history and GitHub send controls. This does not change Task identity, document lifetime or route access.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the linked-issue flag on the existing brief pane and the independent history and GitHub send controls. This does not change Task identity, document lifetime or route access.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the linked-issue flag on the existing brief pane and the independent history and GitHub send controls. This does not change Task identity, document lifetime or route access.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the linked-issue flag on the existing brief pane and the independent history and GitHub send controls. This does not change Task identity, document lifetime or route access.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the linked-issue flag on the existing brief pane and the independent history and GitHub send controls. This does not change Task identity, document lifetime or route access.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the linked-issue flag on the existing brief pane and the independent history and GitHub send controls. This does not change Task identity, document lifetime or route access.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the linked-issue flag on the existing brief pane and the independent history and GitHub send controls. This does not change Task identity, document lifetime or route access.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the linked-issue flag on the existing brief pane and the independent history and GitHub send controls. This does not change Task identity, document lifetime or route access.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the linked-issue flag on the existing brief pane and the independent history and GitHub send controls. This does not change Task identity, document lifetime or route access.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the actual proposal parser accepts the example sent as hidden shaping context, while the visible send preserves the existing draft and queues on a busy turn.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that the actual proposal parser accepts the example sent as hidden shaping context, while the visible send preserves the existing draft and queues on a busy turn.","inputs":["src-ui/src/__tests__/TaskShapingComposer.test.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"After the agent interview produced ordinary JSON, checked the proposal fence and four-field example against the parser. The agent may ask questions and cannot accept or start work.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"After the agent interview produced ordinary JSON, checked the proposal fence and four-field example against the parser. The agent may ask questions and cannot accept or start work.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/api.md","note":"After the agent interview produced ordinary JSON, checked the proposal fence and four-field example against the parser. The agent may ask questions and cannot accept or start work.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"After the agent interview produced ordinary JSON, checked the proposal fence and four-field example against the parser. The agent may ask questions and cannot accept or start work.","inputs":["src-ui/src/lib/task-shaping.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"After the agent interview produced ordinary JSON, checked the proposal fence and four-field example against the parser. The agent may ask questions and cannot accept or start work.","inputs":["src-ui/src/lib/task-shaping.ts"]}
+  ]
+}

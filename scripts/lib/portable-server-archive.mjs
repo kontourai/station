@@ -29,6 +29,7 @@ import {
   NON_RUNTIME_ARTIFACT,
   stageDesktopServerRuntime,
 } from './desktop-server-runtime.mjs';
+import { stageOptionalPluginPackages } from './optional-plugin-packages.mjs';
 import { STATION_SERVER_EXTERNALS } from './server-build-config.mjs';
 import { stageWindowsBirthHelper } from './windows-birth-helper.mjs';
 
@@ -508,6 +509,7 @@ async function stagePortableServerTree({
     recursive: true,
   });
   stageBundledRegistry({ projectRoot, outputRoot: stageRoot });
+  await stageOptionalPluginPackages({ projectRoot, outputRoot: stageRoot });
   if (includeTelemetryCompanion) {
     const output = join(stageRoot, '.companion-package');
     const candidate = await packageTelemetryCompanion(output, {

@@ -1,0 +1,7 @@
+{
+  "revision": "3381bae57476c82e6c20eebf2789ca0cd5098897",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Reviewed the merged ConversationBody visual target and chat port alongside the standalone browser spec. The changes affect provider refusal recovery and Inbox layout fixtures. The existing visual sharing controls, chat scope and handback instructions still apply. Source review only.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/conversation/ConversationBody.tsx","tests/browser-pane-standalone.spec.ts"]}
+  ]
+}

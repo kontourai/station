@@ -1,0 +1,7 @@
+{
+  "revision": "9b6fddd5e2d86cb41e71f581810c2d026d5aeff0",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Added a new Task built from the chat to the list of actions withheld from an automation Task's chat while the preview is on; matches ChatDock and MutableSessionDetail.","inputs":["docs/design/automations.md"]}
+  ]
+}

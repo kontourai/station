@@ -22,6 +22,11 @@
  * credential.
  */
 import { createHash } from 'node:crypto';
+import { isStationAgentIdentity } from '@kontourai/station-contracts/agent-identity';
+import {
+  parseStationSessionToolsRecord,
+  STATION_SESSION_TOOLS_METADATA_KEY,
+} from '@kontourai/station-contracts/provider';
 import type { TenantExecutionContext } from '@kontourai/station-contracts/tenancy';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../security/runtime-request-security.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -56,6 +61,33 @@ export interface StationControlCallerRecord {
   readonly projectIdSource?: 'session-record' | 'slug-lookup';
   readonly projectSlug?: string;
   readonly conversationId?: string;
+  /**
+   * #6067: the session's start recorded Station's default tools
+   * (`stationSessionTools: orchestration`) and its Agent is not the reserved
+   * Station Agent. Since #6104 no other Agent can hold Station Control, so
+   * the only Station Control such a session can be given is the bounded
+   * default set (or a coordinator's, which has its own credential purpose).
+   */
+  readonly stationDefaultSet?: true;
+}
+
+/**
+ * #6067: whether a session's own start record says its Station Control is
+ * the bounded default set. Read from the reserved record the server wrote at
+ * the conversation's start, so it holds on every engine, every credential
+ * channel and every restart, however the set reached the session.
+ */
+export function startRecordsStationDefaultSet(
+  metadata: Record<string, unknown> | undefined,
+): boolean {
+  if (
+    parseStationSessionToolsRecord(
+      metadata?.[STATION_SESSION_TOOLS_METADATA_KEY],
+    )?.tools !== 'orchestration'
+  )
+    return false;
+  const slug = metadata?.agentSlug;
+  return !(typeof slug === 'string' && isStationAgentIdentity(slug));
 }
 
 /** Exact recorded identity/scope for a separately issued external-client lease. */
@@ -180,6 +212,9 @@ export function createStationControlCallerRecordResolver(
         : {}),
       ...(projectSlug ? { projectSlug } : {}),
       ...(conversationId ? { conversationId } : {}),
+      ...(startRecordsStationDefaultSet(metadata)
+        ? { stationDefaultSet: true as const }
+        : {}),
       ...(sources.coordinatorOwner && principal
         ? {
             coordinatorCurrent: () =>
@@ -329,6 +364,13 @@ function resolveVerifiedStationControlCaller(
     ...(typeof record?.conversationId === 'string' && record.conversationId
       ? { conversationId: record.conversationId }
       : {}),
+    // #6067: a coordinator's credential is the designation's, not the
+    // default set, even on a conversation that started with the default.
+    ...(record?.stationDefaultSet === true &&
+    verified.serverId !== 'coordinator-control' &&
+    verified.serverId !== 'coordinator-knowledge'
+      ? { defaultSet: true as const }
+      : {}),
   });
   return {
     caller,
@@ -447,7 +489,11 @@ export function createAgentDispatchActorResolver(
       request,
       resolveRecord,
     );
-    return caller?.assurance === 'bound' && caller.principal?.elevationEligible
+    // #6067: a chat's default tools never start work that acts for the
+    // person. Every child of such a caller is agent-started.
+    return caller?.assurance === 'bound' &&
+      caller.defaultSet !== true &&
+      caller.principal?.elevationEligible
       ? { kind: 'verified', principalId: caller.principal.id }
       : { kind: 'unattributed' };
   };

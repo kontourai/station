@@ -12,6 +12,7 @@ import type { JSX } from 'react';
 import { useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { FlowRunConsole } from '../components/flow/FlowRunConsole';
+import { LayoutIcon } from '../components/icons/LayoutIcon';
 import { MCPToolUIFrame } from '../components/mcp-ui/MCPToolUIFrame';
 import { StationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
@@ -135,7 +136,10 @@ const UnavailableLayoutTab: AgentLayoutComponent = () => (
   </div>
 );
 
-const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
+const UnsupportedLayoutComponent: AgentLayoutComponent = ({
+  activeTab,
+  layout,
+}) => {
   const loadStatus = useSyncExternalStore(
     pluginRegistry.subscribe,
     pluginRegistry.getLoadStatus,
@@ -174,15 +178,16 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
     );
   }
 
-  // A failed inventory read affects every plugin. For a typed pane we can
-  // also offer a retry after a partial load, without guessing which plugin
-  // owns the renderer from its component name.
+  // Legacy string tabs can share a layout with unrelated components. Match
+  // the declared plugin owner, never a prefix of the component name.
   if (
     pluginTab &&
     loadStatus.state === 'degraded' &&
     (loadStatus.failure === 'registry-unavailable' ||
-      (typeof declared !== 'string' &&
-        loadStatus.failure === 'bundle-load-failure'))
+      (loadStatus.failure === 'bundle-load-failure' &&
+        (typeof declared !== 'string' ||
+          (layout?.plugin &&
+            loadStatus.failedPluginNames.includes(layout.plugin)))))
   ) {
     return (
       <div className="workspace-default">
@@ -462,7 +467,7 @@ export function LayoutRenderer({
               showIdentity
                 ? {
                     name: layout.name,
-                    ...(layout.icon ? { icon: layout.icon } : {}),
+                    icon: <LayoutIcon layout={layout} />,
                   }
                 : undefined
             }

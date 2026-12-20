@@ -513,6 +513,8 @@ export function builtinLayoutPresentationDeclaration(
 }
 
 export interface LayoutConfig {
+  /** Response-only marker for a built-in view that has no saved record. */
+  origin?: 'builtin';
   subject?: LayoutSubject;
   /** Derive the workspace from the owning Project; this grants no file access. */
   workspaceBinding?: LayoutWorkspaceBinding;
@@ -605,6 +607,7 @@ export interface LayoutPresentationReadFields {
 }
 
 export interface LayoutMetadata {
+  origin?: LayoutConfig['origin'];
   subject?: LayoutSubject;
   id: string;
   slug: string;
@@ -677,6 +680,14 @@ export const BUILTIN_TASKS_LAYOUT: AvailableProjectLayout = Object.freeze({
   type: 'tasks',
 });
 
+export function projectViewLabel(
+  layout: Pick<LayoutMetadata, 'slug' | 'name'>,
+): string {
+  return layout.slug === BUILTIN_TASKS_LAYOUT.slug
+    ? BUILTIN_TASKS_LAYOUT.name
+    : layout.name;
+}
+
 /**
  * Dependency-free session board starter. Backed by the existing session
  * board service/UI (issue #586 will swap the renderer for the Console board
@@ -702,7 +713,10 @@ export const BUILTIN_SESSION_BOARD_LAYOUT: AvailableProjectLayout =
  *
  * Its `slug` equals its `type`, like every other starter here — the legacy
  * `/review-queue` redirect derives `/projects/<slug>/layouts/review` from that
- * equality, so the two must not drift apart.
+ * equality, so the two must not drift apart. The project-local layout slug
+ * `review` is reserved for these legacy addresses, including for projects
+ * whose plugin catalogue also declares a view named Review. The `coding`
+ * slug is likewise reserved for legacy Coding addresses.
  */
 export const BUILTIN_REVIEW_LAYOUT: AvailableProjectLayout = Object.freeze({
   source: 'builtin',

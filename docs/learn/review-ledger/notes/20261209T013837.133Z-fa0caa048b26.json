@@ -1,0 +1,9 @@
+{
+  "revision": "4e848ae561e04eac38a20c3ccfd36b932a2b4819",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the route frame, pending and error boundary, and deferred project management dispatch. The shell keeps the same outlets, route identities and route handlers.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/AppViewContent.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the existing sidebar fixture and the same-Station viewer switch case. The sidebar still lists project places and its decision badge reflects the current projected rows.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/__tests__/ProjectSidebar.test.tsx"]}
+  ]
+}

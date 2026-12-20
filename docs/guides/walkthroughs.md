@@ -12,6 +12,9 @@ Limits, storage, routes and evidence live in the
 Walkthroughs is a Feature Preview, off by default. The operator turns on
 **Walkthroughs** in **Settings → Advanced → Feature previews**. It applies to
 everyone on this Station. While it is off, imports and reads are refused.
+Imports transcribe narration without the separate **Local speech** preview,
+which controls only dictation. Neither preview downloads media tools without
+your explicit consent.
 
 ## Import and read
 

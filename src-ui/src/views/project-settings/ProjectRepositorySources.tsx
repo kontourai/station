@@ -9,6 +9,7 @@ import {
   useProjectResolutionQuery,
 } from '@kontourai/station-sdk';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { isProjectIdentityNotPrepared } from '@kontourai/station-sdk/project-identity';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { ForgeMark, forgeForHost } from '../../components/icons/ForgeMark';
@@ -16,6 +17,9 @@ import { CheckGlyph, ExternalLinkGlyph } from '../../components/icons/Glyph';
 import { StationPath } from '../../components/StationPath';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
+import { useIsMobile } from '../../hooks/useIsMobile';
+import { stationViewReadQueryOptions } from '../../lib/queryDefaults';
+import { settledHeight, useSettledHeightRef } from '../../lib/settled-height';
 import { errorText } from '../../utils/errorText';
 import { ProjectRepositoryAccess } from './ProjectRepositoryAccess';
 
@@ -34,6 +38,27 @@ const CHECKOUT_PROBLEMS: Record<
   'not-portable':
     'This folder is available only on the Station that registered it.',
 };
+
+/**
+ * The retry every Project-settings reader of one Project's portable identity
+ * passes. They share one query, and whichever reader fetched decides its
+ * retries, so all of them must agree.
+ *
+ * A Project created before portable identity has no record, and the server
+ * answers that verified compatibility state with a not-prepared 404. Asking
+ * again cannot change it: a retry only kept the overview's repositories
+ * placeholder up a second longer, to replace it with a failure it was not.
+ * Anything else retries as Station's view reads do.
+ */
+export function projectIdentityReadRetry(
+  failureCount: number,
+  error: Error,
+): boolean {
+  return (
+    !isProjectIdentityNotPrepared(error) &&
+    stationViewReadQueryOptions.retry(failureCount, error)
+  );
+}
 
 export function ProjectRepositorySources({
   slug,
@@ -54,13 +79,26 @@ export function ProjectRepositorySources({
     requestScope: authority,
     requireRequestScope: true,
     expectedProjectId: projectId,
+    retry: projectIdentityReadRetry,
   });
+  // A Project created before portable identity has no record: a verified
+  // not-prepared 404, the defined compatibility state, never retried
+  // (projectIdentityReadRetry). It is not a failure.
+  const notPrepared =
+    identity.isError && isProjectIdentityNotPrepared(identity.error);
   const resolution = useProjectResolutionQuery(slug, {
     requestScope: authority,
     requireRequestScope: true,
     keepPreviousData: false,
   });
   const manifest = identity.data?.identity;
+  // The list's settled height on this device (lib/settled-height.ts): while
+  // it loads the section holds that, not a two-row placeholder's height.
+  const narrow = useIsMobile();
+  const heightId = `project-repositories:${projectId}:${compact ? 'compact' : 'full'}:${narrow ? 'narrow' : 'wide'}`;
+  const loading = !manifest && !identity.isError;
+  const reservedHeight = loading ? settledHeight(heightId) : undefined;
+  const recordHeight = useSettledHeightRef(loading ? undefined : heightId);
   const primary = manifest ? selectPrimaryResource(manifest.repos) : undefined;
   const startingId =
     manifest?.executionRoot?.repoId ??
@@ -70,11 +108,17 @@ export function ProjectRepositorySources({
     identity.isError || resolution.isError ? undefined : resolution.data;
   return (
     <section
+      ref={recordHeight}
       aria-label="Repository sources"
       className={
         compact
           ? 'project-repositories project-repositories--compact'
           : 'project-repositories'
+      }
+      style={
+        reservedHeight === undefined
+          ? undefined
+          : { height: reservedHeight, overflow: 'hidden' }
       }
     >
       <div className="project-repositories__heading">
@@ -88,11 +132,11 @@ export function ProjectRepositorySources({
               void resolution.refetch();
             }}
           >
-            Refresh sources
+            Refresh repositories
           </Button>
         )}
       </div>
-      {identity.isError && (
+      {identity.isError && !notPrepared && (
         <ErrorState
           variant="compact"
           title="Couldn't load repositories"
@@ -117,7 +161,15 @@ export function ProjectRepositorySources({
         />
       )}
       {!manifest ? (
-        !identity.isError && <SkeletonList count={2} />
+        notPrepared ? (
+          <Empty
+            variant="compact"
+            label="Repositories not recorded yet"
+            description="This Project works from its folder. Repositories are recorded once the Project is prepared."
+          />
+        ) : (
+          !identity.isError && <SkeletonList count={2} />
+        )
       ) : !manifest.repos.length ? (
         <Empty
           variant="compact"

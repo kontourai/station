@@ -111,12 +111,14 @@ export function createStorageReport(homeDir: string) {
     }
   }
 
-  async function sampleDaily() {
+  async function sampleDaily(enabled: () => boolean) {
+    if (!enabled()) return;
     const day = Math.floor(Date.now() / DAY_MS);
     const history = await readHistory();
     if (history[day]) return;
     const report = await scan(home, false);
-    if (!report.inventoryComplete) return;
+    // Turned off while the scan ran: save nothing.
+    if (!report.inventoryComplete || !enabled()) return;
     const reportDay = Math.floor(report.sampledAt / DAY_MS);
     if (history[reportDay]) return;
     const updated = Object.fromEntries(
@@ -166,8 +168,13 @@ export function createStorageReport(homeDir: string) {
   }
 
   return {
-    sample() {
-      activeSample ??= sampleDaily().finally(() => {
+    /**
+     * Saves today's size sample unless one exists. `enabled` is read before
+     * the scan and again before the write, so a sample started while the
+     * preview was on saves nothing once it is turned off.
+     */
+    sample(enabled: () => boolean = () => true) {
+      activeSample ??= sampleDaily(enabled).finally(() => {
         activeSample = undefined;
       });
       return activeSample;
@@ -179,4 +186,31 @@ export function createStorageReport(homeDir: string) {
       return activeReport;
     },
   };
+}
+
+type StorageReportService = ReturnType<typeof createStorageReport>;
+
+/**
+ * The daily sampler: one minute after start, then hourly. Each tick and each
+ * write selects the preview's current choice, so an off preview starts no
+ * scan and saves no sample, including after a restart. Returns the tick the
+ * timers run.
+ */
+export function scheduleStorageSamples(
+  preview: {
+    select<T>(branches: { enabled: () => T; disabled: () => T }): T;
+  },
+  storage: Pick<StorageReportService, 'sample'>,
+  timers: NodeJS.Timeout[],
+): () => void {
+  const enabled = () =>
+    preview.select({ enabled: () => true, disabled: () => false });
+  const tick = () => {
+    if (enabled()) void storage.sample(enabled).catch(() => undefined);
+  };
+  timers.push(
+    setTimeout(tick, 60_000).unref(),
+    setInterval(tick, 60 * 60_000).unref(),
+  );
+  return tick;
 }

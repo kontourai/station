@@ -1,0 +1,7 @@
+{
+  "revision": "e5b74566944cdf978eb844d576667785fe9cd477",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Rechecked the source streams and Start again from now sections against the stream rows in Settings: the states, the confirmation and the restart-from-now behaviour match (#5869).","inputs":["docs/user/automations.md","src-ui/src/views/settings/AutomationsSection.tsx"]}
+  ]
+}

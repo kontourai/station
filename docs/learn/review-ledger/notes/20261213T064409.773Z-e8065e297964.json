@@ -1,0 +1,13 @@
+{
+  "revision": "f603fa911ad47e3882723afd991f9ed22a89cd23",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Job logs refuse another chat's Agent for a job whose runs land in a held chat; the API reference says so. CLI, config and operations claims about jobs are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Job logs refuse another chat's Agent for a job whose runs land in a held chat; the API reference says so. CLI, config and operations claims about jobs are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Job logs refuse another chat's Agent for a job whose runs land in a held chat; the API reference says so. CLI, config and operations claims about jobs are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Job logs refuse another chat's Agent for a job whose runs land in a held chat; the API reference says so. CLI, config and operations claims about jobs are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]}
+  ]
+}

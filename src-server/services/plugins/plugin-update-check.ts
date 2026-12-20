@@ -4,6 +4,7 @@ import type {
   PluginUpdateCheck,
   PluginUpdateRecord,
 } from '@kontourai/station-contracts/plugin';
+import { gt, valid } from 'semver';
 import {
   getPluginRegistryProviders,
   getRegisteredPluginRegistryProviders,
@@ -150,6 +151,9 @@ export async function checkPluginUpdates(options: {
         if (
           latestVersion &&
           latestVersion !== plugin.version &&
+          (!valid(latestVersion) ||
+            !valid(plugin.version) ||
+            gt(latestVersion, plugin.version!)) &&
           !updates.some((update) => update.name === name)
         ) {
           updates.push({

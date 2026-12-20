@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/room-conversation/design-sketch.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "A target sketch written before PR #4810 was implemented: text drawings of the shared room conversation and composer at 1440 and 390 pixels, with rules for avatars, grouping, times, the hover bar, dividers and keyboard sending. Classed as design because it is a drawn target, not captured evidence; its pull request has since merged. Added on 2026-11-12 by commit a8813c1cd1.",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The sketch has no section saying what changed during implementation. Its drawings were not compared with the running app.",
+
+  "sources": [],
+
+  "checks": []
+}

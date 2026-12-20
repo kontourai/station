@@ -1,0 +1,19 @@
+{
+  "path": "docs/decisions/first-release-ui.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "The agreed first-release navigation, product vocabulary and cold Home performance rule.",
+
+  "limits": "The decision sets design constraints. It cannot certify performance or the implementation of each screen.",
+
+  "sources": [
+    "docs/design/first-release.md",
+
+    "docs/plans/first-release-ui.md"
+  ],
+
+  "checks": []
+}

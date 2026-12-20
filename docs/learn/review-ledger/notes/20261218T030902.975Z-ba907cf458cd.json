@@ -1,0 +1,7 @@
+{
+  "revision": "fe7a8a852494c63a5bff1cd6f41c386fb1661776",
+
+  "notes": [
+    {"path":"docs/guides/browser-workspace.md","note":"Inline browser activity: added access loss (refused read removes the page with Retry, brief failure keeps it) and Browser experience interaction (same agent action feedback as panes; either switch applies in an open chat without reload, session keeps running). Checked against InlineBrowserActivity, BrowserActivityProvider scope and the mounted-caller previews test.","inputs":["docs/guides/browser-workspace.md"]}
+  ]
+}

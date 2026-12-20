@@ -34,7 +34,13 @@ const input = {
   shapingSource: { sessionId: 'shaping-session', turnId: 'shaping-turn' },
 };
 async function fixture(
-  options: { checkLedgerBeforeCreate?: boolean; prompt?: string } = {},
+  options: {
+    checkLedgerBeforeCreate?: boolean;
+    prompt?: string;
+    automationChatHold?: NonNullable<
+      Parameters<typeof createTaskRoutes>[1]
+    >['automationChatHold'];
+  } = {},
   outcome: SessionAssistantTurnQueryOutcome = {
     status: 'found',
     sessionId: 'shaping-session',
@@ -124,6 +130,9 @@ async function fixture(
     canReadSession: () => true,
     readAssistantTurn: read,
     seedProposalBrief: (input) => room.seedProposalBrief(input),
+    ...(options.automationChatHold
+      ? { automationChatHold: options.automationChatHold }
+      : {}),
     ...(options.checkLedgerBeforeCreate === false
       ? {}
       : { proposalBriefRefusal: (text) => room.proposalBriefRefusal(text) }),
@@ -548,6 +557,23 @@ test('re-accepting an accepted proposal while the revision ledger is full return
     }),
   ).toMatchObject({ text: brief });
 }, 300_000);
+
+test('a chat no automation rule started shapes a Task after the hold is asked (#5869)', async () => {
+  const forSession = vi.fn(() => undefined);
+  const { service, accept, read } = await fixture({
+    automationChatHold: {
+      forSession,
+      forConversation: () => undefined,
+      heldFrom: () => false,
+      peerStationRequest: () => false,
+    },
+  });
+  const response = await accept();
+  expect(response.status, await response.text()).toBe(201);
+  expect(forSession).toHaveBeenCalledWith('shaping-session');
+  expect(read).toHaveBeenCalled();
+  expect(service.listTasks()).toHaveLength(1);
+});
 
 test('an approved interview keeps the verified issue and its exact chat turn together', async () => {
   const goal =

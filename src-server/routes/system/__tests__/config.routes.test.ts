@@ -18,6 +18,7 @@ import {
 } from '../../../security/runtime-request-security.js';
 import { lanListenersFor } from '../../../services/connections/lan-listener.js';
 import type { LanNetworkObservation } from '../../../services/connections/lan-network.js';
+import { RoutePublications } from '../../../services/connections/route-publications.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   configOps: { add: vi.fn() },
@@ -1727,6 +1728,93 @@ describe('Config Routes', () => {
 // (the on-load purge in `loadAppConfigFile`, the null-clearing merge in
 // `mergeAppConfigUpdate`) — a mock loader can't exercise either.
 describe('Config Routes (real ConfigLoader + filesystem)', () => {
+  test('the operator can clear a saved approval origin with Dynamic HTTPS routes off, so it does not come back with the preview', async () => {
+    const home = makeTempDir('station-config-approval-origin-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const SAVED = 'https://approvals.example.test';
+    const LEGACY = 'https://legacy.example.test';
+    let previewOn = true;
+    let operator = true;
+    const args: Parameters<typeof createConfigRoutes> = [loader, mockLogger];
+    args[8] = () => operator;
+    args[13] = () => previewOn;
+    const app = withOperatorPrincipal(createConfigRoutes(...args));
+    const put = (body: object) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const stored = () =>
+      JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8'))
+        .trustedConsentOrigin;
+    // The runtime's owner reads the saved value the same way, per request.
+    const publications = new RoutePublications({
+      appPorts: [5284],
+      consentPort: 3285,
+      enabled: () => previewOn,
+      configuredOrigin: async () =>
+        (await loader.loadAppConfig()).trustedConsentOrigin,
+      legacyOrigin: LEGACY,
+      cli: async (args) => ({
+        exitCode: 0,
+        stdout: JSON.stringify(
+          args[0] === 'status'
+            ? { Self: { DNSName: 'station.example.ts.net.', Online: true } }
+            : { TCP: {}, Web: {} },
+        ),
+      }),
+    });
+    try {
+      expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
+      expect((await publications.resolve()).consentOrigin).toBe(SAVED);
+
+      previewOn = false;
+      // Saving a different origin still needs the preview.
+      const changed = await put({
+        trustedConsentOrigin: 'https://other.example.test',
+      });
+      expect(changed.status).toBe(404);
+      expect(await json(changed)).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'dynamic-route-publications',
+      });
+      // Clearing it is still the operator's alone.
+      operator = false;
+      expect((await put({ trustedConsentOrigin: null })).status).toBe(403);
+      expect(stored()).toBe(SAVED);
+      operator = true;
+      // Reset Station settings clears it with its other keys, preview off.
+      const reset = await put({
+        trustedConsentOrigin: null,
+        lanDiscoveryEnabled: null,
+      });
+      expect(reset.status).toBe(200);
+      expect(stored()).toBeUndefined();
+      // Turning the preview back on uses the legacy startup origin, not the
+      // origin that was cleared.
+      previewOn = true;
+      expect(await publications.resolve()).toMatchObject({
+        consentOrigin: LEGACY,
+        source: 'configured',
+        status: 'ready',
+      });
+
+      // With the preview on, clearing works the same way.
+      expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
+      expect((await publications.resolve()).consentOrigin).toBe(SAVED);
+      expect((await put({ trustedConsentOrigin: null })).status).toBe(200);
+      expect(stored()).toBeUndefined();
+      expect((await publications.resolve()).consentOrigin).toBe(LEGACY);
+      // Any other value that is not a string is still refused.
+      expect((await put({ trustedConsentOrigin: 7 })).status).toBe(400);
+    } finally {
+      loader.dispose();
+    }
+  });
   test('the settings round trip keeps engine environment values off responses and logs', async () => {
     const home = makeTempDir('station-config-engine-env-');
     const loader = new ConfigLoader({

@@ -1,0 +1,263 @@
+{
+  "revision": "83b13209e151309fce1b60ca9fdb36a19d67c1b4",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked first-install pins, public key and digest verification, release publication, retained code and optional offline tool calls against a real Drops upgrade and restore.","inputs":["docs/guides/plugins.md","src-server/services/plugins/agent-plugin-loader.ts","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-release-feed.ts","src-server/services/plugins/plugin-rollout.ts","src-server/services/plugins/plugin-rollout-checks.ts","scripts/sign-plugin-release.mjs","src-ui/src/views/plugin-management/PluginUpdates.tsx"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the three update types against the guarded operator commands, including the revision and candidate digest.","inputs":["docs/reference/contracts.md","packages/contracts/src/plugin.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/routes/plugins/plugin-rollout-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional operator resource and the ordinary update refusal against the route and real installer. Older hosts still omit it.","inputs":["docs/reference/api.md","src-server/routes/plugins/plugin-lifecycle-routes.ts","src-server/routes/plugins/plugins.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-update-check.ts","src-server/routes/plugins/plugin-rollout-routes.ts","src-server/services/plugins/plugin-rollout.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the label, personal-host binding and off behavior against the feature selector and Apps controls.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","config/feature-previews/plugin-updates.json","src-ui/src/views/plugin-management/PluginUpdates.tsx"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Reviewed staging, data preservation, generation and grant checks, live activation and recovery after an incompatible running version.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/routes/plugins/plugin-lifecycle-routes.ts","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/plugin-rollout.ts","src-server/services/plugins/plugin-rollout-policy.ts","src-server/services/plugins/plugin-rollout-checks.ts","src-server/routes/plugins/__tests__/plugin-rollouts.test.ts"]},
+
+    {"path":"README.md","note":"Publisher enrollment is an optional path after installation. Ordinary plugin development, first install, pane setup and existing guide links still apply.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Publisher enrollment is an optional path after installation. Ordinary plugin development, first install, pane setup and existing guide links still apply.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Publisher enrollment is an optional path after installation. Ordinary plugin development, first install, pane setup and existing guide links still apply.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Publisher enrollment is an optional path after installation. Ordinary plugin development, first install, pane setup and existing guide links still apply.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/glossary.md","note":"Added an optional plugin-specific settings projection without changing existing cross-package model or SDK contracts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Added an optional plugin-specific settings projection without changing existing cross-package model or SDK contracts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Added an optional plugin-specific settings projection without changing existing cross-package model or SDK contracts.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Added one offered preview row with the existing off-by-default lifecycle. The settings route and existing preview descriptions are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Added one offered preview row with the existing off-by-default lifecycle. The settings route and existing preview descriptions are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The new plugin-only POST uses existing person and operator checks. Other API families, session authentication and default installs are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The new plugin-only POST uses existing person and operator checks. Other API families, session authentication and default installs are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/contexts/extension-ecosystem/CONTEXT.md","note":"Only additive release and settings types. No change to plugin manifest parsing, data ownership, visibility or knowledge contributions.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Only additive release and settings types. No change to plugin manifest parsing, data ownership, visibility or knowledge contributions.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Only additive release and settings types. No change to plugin manifest parsing, data ownership, visibility or knowledge contributions.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only additive release and settings types. No change to plugin manifest parsing, data ownership, visibility or knowledge contributions.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Only additive release and settings types. No change to plugin manifest parsing, data ownership, visibility or knowledge contributions.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only additive release and settings types. No change to plugin manifest parsing, data ownership, visibility or knowledge contributions.","inputs":["packages/contracts/src/plugin.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The personal host composes one preview service and passes its policy guard to lifecycle routes. Existing provider and authorization composition is preserved.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The personal host composes one preview service and passes its policy guard to lifecycle routes. Existing provider and authorization composition is preserved.","inputs":["src-server/routes/plugins/plugins.ts"]},
+
+    {"path":"docs/design/plugin-authority-model.md","note":"Catalog scans filter enrolled updates and aliases respect policy. Existing manual updates for ordinary installs still use their original consent and activation checks.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Catalog scans filter enrolled updates and aliases respect policy. Existing manual updates for ordinary installs still use their original consent and activation checks.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Catalog scans filter enrolled updates and aliases respect policy. Existing manual updates for ordinary installs still use their original consent and activation checks.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Catalog scans filter enrolled updates and aliases respect policy. Existing manual updates for ordinary installs still use their original consent and activation checks.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Catalog scans filter enrolled updates and aliases respect policy. Existing manual updates for ordinary installs still use their original consent and activation checks.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Catalog scans filter enrolled updates and aliases respect policy. Existing manual updates for ordinary installs still use their original consent and activation checks.","inputs":["src-server/routes/plugins/plugin-lifecycle-routes.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The only runtime change composes personal plugin update timers and existing scheduler and MCP services under a live selector. No changes to remote, hosted, conversation, storage or bootstrap routing.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"The new operator release command is registered in the same family as plugin update. No credential, pairing, relay or scope definitions changed.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Exposed the existing hashed MCP server identifier for the optional check. The inputs, truncation, name, loader behavior and Agent Plugins format are unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/contexts/extension-ecosystem/CONTEXT.md","note":"Exposed the existing hashed MCP server identifier for the optional check. The inputs, truncation, name, loader behavior and Agent Plugins format are unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Exposed the existing hashed MCP server identifier for the optional check. The inputs, truncation, name, loader behavior and Agent Plugins format are unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Exposed the existing hashed MCP server identifier for the optional check. The inputs, truncation, name, loader behavior and Agent Plugins format are unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Exposed the existing hashed MCP server identifier for the optional check. The inputs, truncation, name, loader behavior and Agent Plugins format are unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"schemas/agent-plugins/1.0.0/UPSTREAM.md","note":"Exposed the existing hashed MCP server identifier for the optional check. The inputs, truncation, name, loader behavior and Agent Plugins format are unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"src-server/services/plugins/__fixtures__/agent-plugins-example/skills/migrate-agent-plugin/SKILL.md","note":"Exposed the existing hashed MCP server identifier for the optional check. The inputs, truncation, name, loader behavior and Agent Plugins format are unchanged.","inputs":["src-server/services/plugins/agent-plugin-loader.ts"]},
+
+    {"path":"docs/architecture.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"The optional host stage keeps the acquisition origin and goes through ordinary consent, publication, data policy and admission. Reusing retained build output does not alter ordinary source installation.","inputs":["src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Registry comparison skips older semver versions while keeping existing result fields and non-semver handling.","inputs":["src-server/services/plugins/plugin-update-check.ts"]}
+  ]
+}

@@ -1,4 +1,4 @@
-import type { STTOptions, STTProvider, STTState } from '@kontourai/station-sdk';
+import type { STTProvider, STTState } from '@kontourai/station-sdk';
 import {
   type LocalTranscriptionResult,
   StationHttpError,
@@ -6,7 +6,7 @@ import {
   transcribeAudio,
 } from '@kontourai/station-sdk/client';
 
-import { watchSpeechEnd } from './voiceActivity';
+import { type CallInputOptions, watchSpeechEnd } from './voiceActivity';
 
 export interface BatchSpeechService {
   id: string;
@@ -86,7 +86,7 @@ export class LocalSpeechSTTProvider implements STTProvider {
     return this.unsupportedReason === undefined;
   }
 
-  startListening(opts?: STTOptions): void {
+  startListening(opts?: CallInputOptions): void {
     if (this.capture) return;
     this._transcript = '';
     this._errorMessage = undefined;
@@ -112,10 +112,13 @@ export class LocalSpeechSTTProvider implements STTProvider {
     };
     this.capture = capture;
     this.setState('listening');
-    void this.record(capture, opts?.continuous === false);
+    void this.record(capture, opts);
   }
 
-  private async record(capture: Capture, singleTurn: boolean): Promise<void> {
+  private async record(
+    capture: Capture,
+    opts?: CallInputOptions,
+  ): Promise<void> {
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       if (this.capture !== capture) {
@@ -154,10 +157,14 @@ export class LocalSpeechSTTProvider implements STTProvider {
         void this.transcribe(capture);
       };
       recorder.start(1000);
-      if (singleTurn) {
-        capture.stopWatching = watchSpeechEnd(stream, () => {
-          if (this.capture === capture) this.stopListening();
-        });
+      if (opts?.continuous === false) {
+        capture.stopWatching = watchSpeechEnd(
+          stream,
+          () => {
+            if (this.capture === capture) this.stopListening();
+          },
+          opts.onActivity,
+        );
       }
       capture.timer = setTimeout(
         () => this.fail(capture, FAILURE_MESSAGES['too-long']),
@@ -168,7 +175,7 @@ export class LocalSpeechSTTProvider implements STTProvider {
       this.fail(
         capture,
         error instanceof DOMException && error.name === 'NotAllowedError'
-          ? 'Microphone permission was denied. Allow microphone access in this browser’s site settings, then try again.'
+          ? 'Microphone permission was denied. Allow microphone access for Station, then try again.'
           : 'The microphone could not start. Check the input device and browser microphone permissions, then try again.',
       );
     }

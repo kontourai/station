@@ -66,6 +66,8 @@ import {
 import type { InstallProvenance } from '../../routes/system/install-provenance.js';
 import { managedUpdateRefusalFor } from '../../routes/system/managed-update-policy.js';
 
+import { DesktopRestart } from './desktop-restart.js';
+
 type ArchiveProvenance = Extract<InstallProvenance, { installKind: 'archive' }>;
 
 /** A cached check answers repeated triggers for this long. */
@@ -128,6 +130,8 @@ export interface ServerUpdateCoordinatorDeps {
    * admission until this server exits or the launcher declines the request.
    */
   reserveIdleRestart: () => Promise<IdleRestartReservation>;
+  /** Only a desktop child can pause admission for a person's review. */
+  reserveRestartReview?: () => Promise<{ turns: number; release?: () => void }>;
   /** The server event bus; the coordinator listens for turns ending. */
   subscribe?: (
     listener: (message: {
@@ -316,6 +320,7 @@ export class ServerUpdateCoordinator {
   private deadlineFailures = 0;
   private unsubscribe: (() => void) | null = null;
   private stopped = false;
+  private desktop?: DesktopRestart;
 
   constructor(private readonly deps: ServerUpdateCoordinatorDeps) {
     this.now = deps.now ?? Date.now;
@@ -566,6 +571,34 @@ export class ServerUpdateCoordinator {
 
   // --- lifecycle ----------------------------------------------------------
 
+  /** Private to a desktop-owned child, after the shutdown handlers exist. */
+  connectDesktop(
+    drain: () => void,
+    pipes?: Parameters<typeof DesktopRestart.connect>[4],
+  ) {
+    if (this.stopped || this.desktop || this.archive()) return;
+    this.desktop = DesktopRestart.connect(
+      this.deps.options?.env ?? process.env,
+      this.deps.options?.managedUpdates,
+      () => {
+        void this.evaluateIdle();
+      },
+      drain,
+      pipes,
+      this.deps.reserveRestartReview,
+    );
+    if (this.desktop) {
+      this.unsubscribe =
+        this.deps.subscribe?.(({ event }) => {
+          if (
+            event === SERVER_EVENTS.ORCHESTRATION_EVENT &&
+            this.desktop?.pending
+          )
+            this.scheduleIdleCheck();
+        }) ?? null;
+    }
+  }
+
   /** Arms the boot check and the turn listener; returns the disposer. */
   start(): () => void {
     const archive = this.archive();
@@ -594,12 +627,16 @@ export class ServerUpdateCoordinator {
     if (this.ready || this.stopped) return;
     this.ready = true;
     const archive = this.archive();
-    if (archive && this.readIntent(archive.installRoot).applyWhenIdle)
+    if (
+      this.desktop?.pending ||
+      (archive && this.readIntent(archive.installRoot).applyWhenIdle)
+    )
       void this.evaluateIdle();
   }
 
   stop(): void {
     this.stopped = true;
+    this.desktop?.close();
     this.bootCheck?.cancel();
     this.downloadDue?.cancel();
     this.progressFollow?.cancel();
@@ -1156,6 +1193,13 @@ export class ServerUpdateCoordinator {
   }
 
   private async evaluateIdleNow(): Promise<void> {
+    if (this.desktop) {
+      await this.desktop.check(
+        () => this.deps.reserveIdleRestart(),
+        () => this.scheduleIdleCheck(),
+      );
+      return;
+    }
     const archive = this.archive();
     if (!archive || this.stopped) return;
     {

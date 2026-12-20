@@ -1,8 +1,9 @@
-import type {
-  StandingAgentInventory,
-  StandingAgentPlacement,
-  StandingAgentRecord,
-  StandingAgentRoutineRun,
+import {
+  ORBIT_PATCHES,
+  type StandingAgentInventory,
+  type StandingAgentPlacement,
+  type StandingAgentRecord,
+  type StandingAgentRoutineRun,
 } from '@kontourai/station-contracts/standing-agents';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
@@ -14,7 +15,10 @@ import { TrashGlyph } from '../../components/icons/Glyph';
 import { PageRow } from '../../components/PageRow';
 import { PageSection } from '../../components/PageSection';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { cronToHuman } from '../../lib/scheduleSentence';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { patchVariant } from './OrbitPatch';
+import { PatchChoice } from './OrbitSetup';
 import { StandingAgentChannels } from './StandingAgentChannels';
 import {
   useStandingAgentDetails,
@@ -26,19 +30,24 @@ export function StandingAgentInspector({
   scope,
   agent,
   peers,
+  supportsPatches,
   onDirty,
   onDelete,
 }: {
   scope: ApiRequestScope;
   agent: StandingAgentRecord;
+  supportsPatches?: boolean;
   peers: StandingAgentInventory['peers'];
   onDirty(dirty: boolean): void;
   onDelete(): void;
 }) {
   const id = useId();
   const [edited, setEdited] =
-    useState<Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory'>>();
+    useState<
+      Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory' | 'patch'>
+    >();
   const fields = edited ?? agent;
+  const [draftRoutine, setDraftRoutine] = useState(false);
   const focusAfterEdit = useRef<string | null>(null);
   useLayoutEffect(() => {
     if (focusAfterEdit.current) {
@@ -60,14 +69,14 @@ export function StandingAgentInspector({
   );
 
   const edit = (next: Partial<typeof fields>) => {
-    const { name, instructions, memory } = fields;
-    setEdited({ name, instructions, memory, ...next });
+    const { name, instructions, memory, patch } = fields;
+    setEdited({ name, instructions, memory, patch, ...next });
     onDirty(true);
   };
 
   return (
     <aside
-      aria-label="Standing Agent inspector"
+      aria-label="Orbit agent setup"
       className="standing-agent-inspector standing-agent-panel content-stack"
     >
       <form
@@ -80,7 +89,7 @@ export function StandingAgentInspector({
             {
               onSuccess: () => {
                 setEdited(undefined);
-                onDirty(false);
+                onDirty(draftRoutine);
               },
             },
           );
@@ -88,6 +97,14 @@ export function StandingAgentInspector({
       >
         <section className="content-stack">
           <h2>Instructions</h2>
+          {supportsPatches ? (
+            <PatchChoice
+              patch={
+                fields.patch ?? ORBIT_PATCHES[patchVariant(agent)] ?? 'orbit'
+              }
+              choose={(patch) => edit({ patch })}
+            />
+          ) : null}
           <Field label="Name" htmlFor={`${id}-name`}>
             <input
               className="editor-input"
@@ -220,13 +237,19 @@ export function StandingAgentInspector({
           Save changes
         </Button>
       </form>
-      <StandingAgentRoutines
-        scope={scope}
-        agent={agent}
-        placement={placement.data}
-      />
-      <StandingAgentChannels scope={scope} agent={agent} />
-      <Button onClick={onDelete}>Remove standing agent</Button>
+      <div className="content-stack content-stack--sections">
+        <StandingAgentRoutines
+          scope={scope}
+          agent={agent}
+          placement={placement.data}
+          onDraft={(value) => {
+            setDraftRoutine(value);
+            onDirty(value || !!edited);
+          }}
+        />
+        <StandingAgentChannels scope={scope} agent={agent} />
+        <Button onClick={onDelete}>Remove from Orbit</Button>
+      </div>
     </aside>
   );
 }
@@ -235,7 +258,9 @@ function StandingAgentRoutines({
   scope,
   agent,
   placement,
+  onDraft,
 }: {
+  onDraft: (value: boolean) => void;
   scope: ApiRequestScope;
   agent: StandingAgentRecord;
   placement?: StandingAgentPlacement;
@@ -287,7 +312,12 @@ function StandingAgentRoutines({
               className="standing-agent-routine content-stack"
             >
               <strong>{routine.name}</strong>
-              {routine.cron ? <p>{routine.cron} UTC</p> : null}
+              {routine.cron ? (
+                <p>
+                  {cronToHuman(routine.cron, { timezone: routine.timezone }) ??
+                    `${routine.cron} ${routine.timezone ?? 'UTC'}`}
+                </p>
+              ) : null}
               {routine.eventTrigger ? (
                 <dl>
                   <dt>Webhook credential</dt>
@@ -314,7 +344,7 @@ function StandingAgentRoutines({
                   },
                 ]}
                 secondary={
-                  <label>
+                  <label className="orbit-toggle">
                     <input
                       type="checkbox"
                       checked={routine.enabled}
@@ -375,6 +405,7 @@ function StandingAgentRoutines({
           {showForm ? (
             <form
               className="content-stack"
+              onChange={() => onDraft(true)}
               onSubmit={(event) => {
                 event.preventDefault();
                 setFeedback(undefined);
@@ -394,6 +425,7 @@ function StandingAgentRoutines({
                   {
                     onSuccess: () => {
                       setShowForm(false);
+                      onDraft(false);
                       setName('');
                       setCron('');
                       setTokenId('');
@@ -483,7 +515,10 @@ function StandingAgentRoutines({
                 overflowLabel="Routine setup actions"
                 secondary={
                   <Button
-                    onClick={() => setShowForm(false)}
+                    onClick={() => {
+                      setShowForm(false);
+                      onDraft(false);
+                    }}
                     disabled={mutation.isPending}
                   >
                     Cancel
@@ -501,7 +536,13 @@ function StandingAgentRoutines({
               />
             </form>
           ) : (
-            <Button onClick={() => setShowForm(true)}>Add routine</Button>
+            <Button
+              onClick={() => {
+                setShowForm(true);
+              }}
+            >
+              Add routine
+            </Button>
           )}
         </>
       ) : unavailableReason ? (

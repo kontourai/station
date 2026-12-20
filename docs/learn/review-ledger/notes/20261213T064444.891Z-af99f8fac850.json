@@ -1,0 +1,9 @@
+{
+  "revision": "f603fa911ad47e3882723afd991f9ed22a89cd23",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Added the job logs and run reads to the held chat section; checked the pages that cite it still match.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Added the job logs and run reads to the held chat section; checked the pages that cite it still match.","inputs":["docs/reference/api.md"]}
+  ]
+}

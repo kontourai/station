@@ -38,7 +38,7 @@ this bundle cannot carry.
 - Design and phases: [Station process supervisor](../../docs/design/process-supervisor.md)
 - Ownership decision: [process supervisor decision](../../docs/decisions/process-supervisor.md)
 - Wire protocol: [`./protocol`](src/protocol.ts), exported as
-  `@kontourai/station-supervisor/protocol` for future control-channel clients
+  `@kontourai/station-supervisor/protocol`; the core server and the CLI import it
 
 ## Build and test
 

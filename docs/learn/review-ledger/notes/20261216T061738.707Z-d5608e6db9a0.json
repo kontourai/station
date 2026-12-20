@@ -1,0 +1,17 @@
+{
+  "revision": "f8dc59f21fc6c9abc3bfe75fc2d269201f5d661a",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the host chat's Voice entry against the composer, Station routing, shell owners, visual replies and UI guidance. It passes the already selected agent to AgentIcon and keeps the same slug for speech. Draft guards, accepted-turn playback, connection authority, history and HTML delivery are unchanged. Local capture reuses the silence detector.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the host chat's Voice entry against the composer, Station routing, shell owners, visual replies and UI guidance. It passes the already selected agent to AgentIcon and keeps the same slug for speech. Draft guards, accepted-turn playback, connection authority, history and HTML delivery are unchanged. Local capture reuses the silence detector.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked the host chat's Voice entry against the composer, Station routing, shell owners, visual replies and UI guidance. It passes the already selected agent to AgentIcon and keeps the same slug for speech. Draft guards, accepted-turn playback, connection authority, history and HTML delivery are unchanged. Local capture reuses the silence detector.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the host chat's Voice entry against the composer, Station routing, shell owners, visual replies and UI guidance. It passes the already selected agent to AgentIcon and keeps the same slug for speech. Draft guards, accepted-turn playback, connection authority, history and HTML delivery are unchanged. Local capture reuses the silence detector.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/user/html-replies.md","note":"Checked the host chat's Voice entry against the composer, Station routing, shell owners, visual replies and UI guidance. It passes the already selected agent to AgentIcon and keeps the same slug for speech. Draft guards, accepted-turn playback, connection authority, history and HTML delivery are unchanged. Local capture reuses the silence detector.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the host chat's Voice entry against the composer, Station routing, shell owners, visual replies and UI guidance. It passes the already selected agent to AgentIcon and keeps the same slug for speech. Draft guards, accepted-turn playback, connection authority, history and HTML delivery are unchanged. Local capture reuses the silence detector.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

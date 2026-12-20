@@ -1,5 +1,5 @@
-import type { WorkflowStateEntry } from '@voltagent/core';
 import { describe, expect, test } from 'vitest';
+import type { WorkflowStateEntry } from '../../../domain/conversation-memory-storage.js';
 import {
   deserializeWorkflowState,
   serializeWorkflowState,

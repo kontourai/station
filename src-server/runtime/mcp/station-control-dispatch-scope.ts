@@ -141,6 +141,11 @@ export interface StationControlDispatchScope {
       };
     },
   ): string | undefined;
+  /**
+   * #6067: the working directory Station recorded for a session, for the
+   * one folder a no-Project chat's default tools may start work in.
+   */
+  ownDirectory?(sessionId: string): string | undefined;
 }
 
 export interface StationControlSessionTargetReader {
@@ -442,6 +447,13 @@ export function createStationControlDispatchScope(
         return sources.projectIdForSlug(project.slug) === own.id
           ? project.slug
           : undefined;
+      } catch {
+        return undefined;
+      }
+    },
+    ownDirectory(sessionId) {
+      try {
+        return sources.sessionCwd(sessionId) || undefined;
       } catch {
         return undefined;
       }

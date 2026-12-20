@@ -35,6 +35,16 @@ frontmatter with a `status` of `current`, `superseded`, `merged`, or
 Cite an ADR the record builds on or replaces as `adr` evidence whose `ref` is
 the ADR's path. ADR status words such as `accepted` are refused.
 
+Use repository-relative, tracked file paths for `doc` and `adr` evidence.
+`npm run docs:reference:gate` checks these files and source paths in the
+decision body. For evidence from a branch that will be squashed, cite its
+pull request so readers can find it from a fresh clone. Link external code
+to its own repository. The local gate does not fetch external references.
+
+Add a [review record](documentation-review-ledger.md#keep-reviews-fresh)
+for each new decision. Classify policy separately from what you have
+verified in the implementation. The generated index has its own record.
+
 Run `npm run gen:decisions-index` to regenerate `docs/decisions/index.md`, and
 `npm run check:decisions` to validate the records and the index. `ci:fast` runs
 that check in the `fast-checks` lane (reconciled by the required `Source
@@ -117,7 +127,11 @@ There is no automatic hash-refresh command. Keep the site's existing claim
 inventory, generated copy and rendered tests consistent with the review.
 
 The generated [privacy working copy](../privacy-policy.md) and its inventory
-remain Station's source declarations. Review the public summary against them
+remain Station's source declarations. After changing
+[the inventory](../../src-server/services/privacy-inventory.ts), run
+`npm run gen:privacy-artifacts` to regenerate the policy, the Play Data
+Safety draft and the iOS privacy manifest; the privacy inventory test fails
+while a committed copy differs from its render. Review the public summary against them
 and their implementation; byte equality does not establish legal/store
 classification, inventory completeness or provider practices. The website's
 own analytics, signup and hosting notice has separate inputs. Keep screenshots

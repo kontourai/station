@@ -1,0 +1,7 @@
+{
+  "revision": "1a71343f254df9a86a9d83a80c5669ea9f3cd0f0",
+
+  "notes": [
+    {"path":"docs/guides/visual-assistance.md","note":"Checked the + → Ask about a screen entry: ComposerActionsMenu still renders that row from onOpenVisualAssistance; this change only drops a duplicated Saved drafts / Clear message pair.","inputs":["docs/guides/visual-assistance.md","src-ui/src/components/chat-dock/ComposerActionsMenu.tsx","src-ui/src/hooks/useSTT.ts"]}
+  ]
+}

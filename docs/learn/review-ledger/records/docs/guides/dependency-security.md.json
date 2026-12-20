@@ -138,7 +138,21 @@
 
     "src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts",
 
-    "src-server/runtime/frameworks/__tests__/__fixtures__/voltagent-stream-finish-flush.mts"
+    "src-server/runtime/frameworks/__tests__/__fixtures__/voltagent-stream-finish-flush.mts",
+
+    "src-server/runtime/frameworks/__tests__/voltagent-otlp-on-first-use.process.test.ts",
+
+    "scripts/native-advisory-gate.mjs",
+
+    "scripts/__tests__/native-advisory-gate.test.ts",
+
+    "scripts/release-advisory-window.mjs",
+
+    "scripts/__tests__/release-advisory-window.test.ts",
+
+    "scripts/__tests__/scheduled-failure-reporting.test.ts",
+
+    "scripts/main-health-schedules.mjs"
   ],
 
   "checks": [

@@ -1,0 +1,9 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Updated the held chat section for round six; checked the pages that cite it still match.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Updated the held chat section for round six; checked the pages that cite it still match.","inputs":["docs/reference/api.md"]}
+  ]
+}

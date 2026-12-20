@@ -119,15 +119,13 @@ export const KNOWN_WORKSPACE_PANE_DECLARATIONS = Object.freeze([
     // for a page when it first opens.
     workspaceBrowserPaneCatalogInstance,
   ),
-  // Epic #2323 S3. Offered in every Project: opening it runs nothing (the
-  // draft executes only after the viewer explicitly chooses to), and a
-  // Project whose folder holds no plugin.json says so in the pane.
   declaration(
     WORKSPACE_PLUGIN_DRAFT_PANE_DESCRIPTOR,
     {
       rollout: 'available',
       distribution: 'enabled',
       context: { project: 'present' },
+      requirements: { pluginManifest: true },
     },
     createWorkspacePluginDraftPaneInstance,
   ),

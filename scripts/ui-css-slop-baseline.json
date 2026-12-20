@@ -49,7 +49,7 @@
       "shadow-literal": 1
     },
     "src-ui/src/components/ShortcutsCheatsheet.css": {
-      "radius-literal": 2
+      "radius-literal": 1
     },
     "src-ui/src/components/SplitPaneLayout.css": {
       "numeric-z-index": 3,
@@ -122,10 +122,6 @@
     "src-ui/src/components/chat/RequestSheet.css": {
       "radius-literal": 1
     },
-    "src-ui/src/components/chat/SubagentTranscriptCard.css": {
-      "radius-literal": 1,
-      "infinite-animation": 1
-    },
     "src-ui/src/components/chat/TaskPicker.css": {
       "radius-literal": 2
     },
@@ -136,9 +132,6 @@
       "radius-literal": 1,
       "font-size-relative": 1
     },
-    "src-ui/src/components/chat/TranscriptChangeMarker.css": {
-      "radius-literal": 1
-    },
     "src-ui/src/components/chat/TranscriptTurnRail.css": {
       "radius-literal": 2,
       "numeric-z-index": 1
@@ -147,11 +140,12 @@
       "radius-literal": 3
     },
     "src-ui/src/components/chat/chat.css": {
-      "radius-literal": 7,
-      "font-size-relative": 3,
+      "radius-literal": 12,
+      "font-size-relative": 12,
       "heavy-weight": 1,
       "gradient": 1,
-      "infinite-animation": 1
+      "infinite-animation": 1,
+      "numeric-z-index": 1
     },
     "src-ui/src/components/chat/share-target-picker.css": {
       "radius-literal": 3
@@ -166,8 +160,7 @@
       "radius-literal": 2
     },
     "src-ui/src/components/coding-layout/CodingLayout.css": {
-      "radius-literal": 7,
-      "infinite-animation": 2
+      "radius-literal": 6
     },
     "src-ui/src/components/coding-layout/CodingWorkbench.css": {
       "shadow-literal": 2,
@@ -209,7 +202,6 @@
     },
     "src-ui/src/components/inbox-row/InboxRow.css": {
       "heavy-weight": 3,
-      "infinite-animation": 1,
       "shadow-literal": 5
     },
     "src-ui/src/components/mcp-ui/MCPToolUIFrame.css": {
@@ -220,7 +212,7 @@
       "radius-literal": 3
     },
     "src-ui/src/components/modals/ImportSkillsModal.css": {
-      "radius-literal": 3
+      "radius-literal": 1
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "radius-literal": 2
@@ -243,7 +235,6 @@
       "heavy-weight": 2
     },
     "src-ui/src/components/page-frame/page-frame.css": {
-      "heavy-weight": 1,
       "radius-literal": 2
     },
     "src-ui/src/components/project-conversations/ProjectConversationList.css": {
@@ -264,14 +255,8 @@
     "src-ui/src/components/refresh/ListRefresh.css": {
       "radius-literal": 1
     },
-    "src-ui/src/components/registry/ProjectLayoutCatalog.css": {
-      "radius-literal": 1
-    },
     "src-ui/src/components/review/review-detail.css": {
       "radius-literal": 4
-    },
-    "src-ui/src/components/room/RoomComposer.css": {
-      "shadow-literal": 1
     },
     "src-ui/src/components/room/RoomConversation.css": {
       "shadow-literal": 3,
@@ -320,11 +305,11 @@
       "radius-literal": 1
     },
     "src-ui/src/index.css": {
-      "radius-literal": 68,
-      "numeric-z-index": 10,
-      "font-size-relative": 36,
-      "heavy-weight": 7,
-      "shadow-literal": 7,
+      "radius-literal": 62,
+      "numeric-z-index": 9,
+      "font-size-relative": 23,
+      "heavy-weight": 6,
+      "shadow-literal": 5,
       "infinite-animation": 6,
       "gradient": 3
     },
@@ -351,11 +336,8 @@
       "heavy-weight": 1,
       "radius-literal": 4
     },
-    "src-ui/src/views/IntegrationsView.css": {
-      "shadow-literal": 1
-    },
     "src-ui/src/views/MonitoringWidgets.css": {
-      "radius-literal": 26,
+      "radius-literal": 24,
       "infinite-animation": 4,
       "shadow-literal": 6,
       "heavy-weight": 2,
@@ -377,7 +359,7 @@
       "heavy-weight": 2
     },
     "src-ui/src/views/ScheduleView.css": {
-      "radius-literal": 5,
+      "radius-literal": 4,
       "shadow-literal": 2
     },
     "src-ui/src/views/SessionsView.css": {
@@ -399,7 +381,7 @@
       "infinite-animation": 1
     },
     "src-ui/src/views/account/account-entry.css": {
-      "radius-literal": 13
+      "radius-literal": 11
     },
     "src-ui/src/views/connections-hub/AddMachineModal.css": {
       "radius-literal": 1,
@@ -421,7 +403,7 @@
     },
     "src-ui/src/views/page-layout.css": {
       "radius-literal": 8,
-      "heavy-weight": 2,
+      "heavy-weight": 1,
       "shadow-literal": 1,
       "numeric-z-index": 1
     },
@@ -508,9 +490,6 @@
       "hex-color": 1
     },
     "src-ui/src/components/chat/FullAccessRefusalCard.tsx": {
-      "font-size-relative": 1
-    },
-    "src-ui/src/components/chat/SystemEventMessage.tsx": {
       "font-size-relative": 1
     },
     "src-ui/src/components/conversation/ConversationBody.tsx": {

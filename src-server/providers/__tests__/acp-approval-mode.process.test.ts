@@ -365,7 +365,7 @@ describe.skipIf(process.platform === 'win32')(
       ).toBe(true);
       await expect(
         start(h, 'v2-confined-never', 'never', 'workspace'),
-      ).rejects.toMatchObject({ code: 'acp_approval_governance_refused' });
+      ).rejects.toMatchObject({ code: 'confinement_mechanism_unavailable' });
     });
 
     test('a new managed 1.x binary gets its verified confined overlay after a 2.x full-access start', async () => {
@@ -600,18 +600,26 @@ describe.skipIf(process.platform === 'win32')(
       expect(JSON.stringify(auto.started)).not.toContain('task ran');
     });
 
-    test('Full access outside a host session applies Auto (no process sandbox)', async () => {
+    test('refuses full access before probing or launching an unsandboxed workspace engine', async () => {
       h = harness('opencode');
-      await start(h, 'full-confined', 'never', 'workspace');
-      const shell = await turn(h, 'full-confined', 'run: echo hi', {
-        answer: 'accept',
-      });
-      expect(shell.asked).toBeDefined();
-      expect(turnStarted(shell.started)?.metadata?.approvalMode).toBe('auto');
-      // Confined full access is Auto's floor: no subagent.
+      const refusal = { code: 'confinement_mechanism_unavailable' };
+      await expect(
+        h.adapter.preflightStart({
+          provider: 'acp',
+          threadId: 'full-confined',
+          cwd: h.cwd,
+          confinement: 'workspace',
+          metadata: { connectionId: 'engine-under-test' },
+          modelOptions: { approvalMode: 'never' },
+        }),
+      ).rejects.toMatchObject(refusal);
+      await expect(
+        start(h, 'full-confined', 'never', 'workspace'),
+      ).rejects.toMatchObject(refusal);
+      expect(records(h)).toEqual([]);
+      await expect(h.adapter.hasSession('full-confined')).resolves.toBe(false);
+      await start(h, 'full-confined', 'auto', 'workspace');
       expect(buildRules(launches(h)[0])).toMatchObject({ 'tas?': 'deny' });
-      const task = await turn(h, 'full-confined', 'task: general');
-      expect(JSON.stringify(task.started)).not.toContain('task ran');
     });
 
     test('a mid-session change applies from the next turn', async () => {
@@ -1251,9 +1259,9 @@ describe.skipIf(process.platform === 'win32')(
         expect(existsSync(join(h.cwd, '.opencode/plugin/p.ts'))).toBe(false);
       });
 
-      test('full access outside a host session (Auto) still asks before a configuration edit', async () => {
+      test('a live workspace turn requesting full access still asks before a configuration edit', async () => {
         h = harness('opencode');
-        await start(h, 'full-confined-config', 'never', 'workspace');
+        await start(h, 'full-confined-config', 'auto', 'workspace');
         const edit = await turn(
           h,
           'full-confined-config',
@@ -1282,6 +1290,29 @@ describe.skipIf(process.platform === 'win32')(
         });
         expect(config.asked).toBeDefined();
         expect(existsSync(join(h.cwd, 'opencode.json'))).toBe(false);
+      });
+
+      test("#6076 Ask: the session's edit grant never answers an edit that offers only OpenCode's 'always'", async () => {
+        h = harness('opencode');
+        await start(h, 'ask-grant-always-only', 'ask');
+        const first = await turn(h, 'ask-grant-always-only', 'edit: a.ts', {
+          answer: 'acceptForSession',
+        });
+        expect(first.asked).toBeDefined();
+        expect(existsSync(join(h.cwd, 'a.ts'))).toBe(true);
+        // The engine offers Always allow and Reject alone: the grant cannot
+        // answer it with a one-call allow, so a person is asked.
+        const later = await turn(
+          h,
+          'ask-grant-always-only',
+          'edit [always-only]: b.ts',
+          { answer: 'decline' },
+        );
+        expect(later.asked).toMatchObject({
+          payload: { approvalOnceUnavailable: true },
+        });
+        expect(engineAlways(h)).toEqual([]);
+        expect(existsSync(join(h.cwd, 'b.ts'))).toBe(false);
       });
 
       test('Ask: allowing everything for the session answers a later shell ask, never a configuration edit', async () => {

@@ -123,6 +123,15 @@ rows in place. `ListRefreshPull` wraps the reading surface.
 Repeated manual requests join the one in progress. Connection recovery and
 provider mutations keep their existing action owners.
 
+A list that is re-read often passes its background activity as an
+[`UpdatingSource`](../../src-ui/src/components/refresh/updatingSource.ts)
+rather than a flag: reading `isFetching` in the list's owner re-renders every
+row each time a background read starts and ends. Home and the chat Inbox feed
+theirs from `WorkListsUpdatingProbe`, a leaf whose disabled observers share the
+lists' cache entries without starting a read. For the same reason, a reader
+that needs only a count or a lookup from the session list selects it with
+`select` ([SDK reference](../reference/sdk.md)).
+
 Engine availability events refresh active reads of the Agents catalog and cached
 connection lists, details and ACP discovery through
 [useServerEvents](../../src-ui/src/hooks/useServerEvents.ts). Connection caches
@@ -157,6 +166,24 @@ thin pass-through hooks. Extract a real interface: a query/command owner, a
 state machine, or an independently useful component. Keep loading and failure
 behavior visible after the split. Lazy UI must use the owning pending/error
 boundary rather than disappearing while a chunk loads.
+
+A section whose settled height depends on its data (an unopened Project room
+is one line, an open one its latest messages) cannot size a placeholder for
+every outcome. [settled-height.ts](../../src-ui/src/lib/settled-height.ts)
+remembers, per device, the height each such section last settled at:
+`useSettledHeightRef(id)` records the settled element's border-box height, and
+the loading state reads `settledHeight(id)` and holds that height with
+overflow hidden. With no remembered height it keeps its ordinary placeholder.
+Put the width class in the id when the layout differs by width. An element in
+a row whose neighbours move when it arrives (the Project header's branch tag)
+records its width instead, with `useSettledHeightRef(id, 'inline')`, and holds
+it as an inline size; its id names it as a width. The memory is
+one `localStorage` entry, `station.settled-heights.v1`: the 48 most recently
+settled ids mapped to whole pixels, written at most once a second and on
+`pagehide`, ignoring changes under 2px. It holds no content and is never sent.
+The Project room, the Project repositories section, the Project Overview's
+lists and New chats start on card, and the Project header's branch slot use
+it.
 
 Navigation and editable drafts have dedicated owners. Project layout changes
 flow through canonical navigation/layout actions. A feature with unsaved state
@@ -233,6 +260,15 @@ visual styling belong in CSS classes. Dynamic geometry and CSS custom-property
 values can legitimately use `style`; `ResponsiveDialogSurface` is an existing
 example. Do not ban its measured viewport/anchor values or replace them with
 hardcoded offsets to satisfy a blanket “no inline styles” slogan.
+
+Chrome shares one invalidation set across every `:has()` that sits outside its
+selector's subject (`.a:has(.b) .c`). Because `:has()` arguments here include
+attribute selectors, any element insertion or removal, or a textarea's text
+rewrite, can restyle every element in the document that matches one of those
+subjects. Give such a subject a class, id or attribute, never only a tag or a
+`:not()`; [has-invalidation-scope.test.ts](../../src-ui/src/__tests__/has-invalidation-scope.test.ts)
+enforces this and lists the one reviewed exception. For the same reason, work that runs on every keystroke or frame
+should avoid inserting and removing elements.
 
 Map a status value to a tone with the helpers in
 [station-tones.ts](../../src-ui/src/components/kontour/station-tones.ts) and
@@ -335,7 +371,8 @@ and never for an ACP-bound or unresolved Agent.
 
 [src-ui/src/i18n/](../../src-ui/src/i18n/) holds Station UI's message catalog
 and locale formatters. It covers the route shell's loading, stalled-route
-recovery, chunk, authority and generic error states. The UI runs in `en-US`; `navigator.language` is not read. Settings rows use their own
+recovery, chunk, authority and generic error states, and the citation **Cite**
+labels (which the page also sends to the native selection menu). The UI runs in `en-US`; `navigator.language` is not read. Settings rows use their own
 `SETTINGS_MESSAGES` table in `views/settings/settings-catalog.ts`.
 
 - Read a message with `const { message } = useLocale()` and call
@@ -349,8 +386,9 @@ recovery, chunk, authority and generic error states. The UI runs in `en-US`; `na
   `catalog.en-XA.ts` is derived from it, and a test keeps the two key sets
   identical.
 - The `no dead catalog keys` test in `i18n/__tests__/LocaleContext.test.tsx`
-  requires the keys called from `RoutePendingSkeleton.tsx` and
-  `RouteViewBoundary.tsx` to equal the catalog. When another file starts using
+  requires the keys called from `RoutePendingSkeleton.tsx`,
+  `RouteViewBoundary.tsx`, `CitationSelectionToolbar.tsx` and
+  `CitationPill.tsx` to equal the catalog. When another file starts using
   `message(...)`, add it to that test's file list.
 - Check layout against longer text with the pseudo-locale: open a development
   build with `?locale=en-XA`. Production builds do not include it.

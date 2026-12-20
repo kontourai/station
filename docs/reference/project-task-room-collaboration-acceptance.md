@@ -16,13 +16,15 @@ published Tasks the link opens. An unpublished Task in the same Project
 stays out of the list. The recipient sees the role before sign-in without
 any of the three Task titles. The operator also copies a member link. Its
 fragment must contain only the Project and publication IDs. Before joining,
-a signed-out browser sees sign-in and no invitation or Brief. A second browser creates an account, accepts the invitation and
+a signed-out browser sees sign-in and no invitation or Brief. An incomplete
+link offers **Shared Projects** without retrying a missing invitation. Verify
+**Show** and **Hide** with an empty password field before entering a password. A second browser creates an account, accepts the invitation and
 requests access. The operator reviews the request in **Devices** and selects
 the guest's Project access. The isolated home has no trusted consent origin.
 The test checks the command offered by the dialog and runs the host CLI with
 the displayed number, explicit local endpoint and noninteractive confirmation.
 This leaves the [owner passkey path](../guides/operator-passkeys.md) untested.
-The guest lands on the brief, checks reply access with Enter and still sees
+The guest lands on the brief, activates **Check access** with Enter and still sees
 a read-only Task. The operator finds the browser by its approved account,
 checks its current grant and chooses **Participate in shared Projects**.
 The test saves each theme through Appearance and reopens Devices at 390 and
@@ -44,12 +46,25 @@ a different account. Reopen the used invitation and choose **Open shared
 Projects** with Enter. Reloading must leave the Viewer in the Project list
 without showing the invitation or its former Task.
 The Viewer can reopen the member link without another
-invitation or approval. Both browsers get participation permission. A Viewer
+invitation or approval. The [presence check](#guest-presence) runs while the
+Viewer's browser is still read-only. Both browsers then get participation
+permission. A Viewer
 must see who can change their role, have no reply field and receive
 `404 Room not found` for a well-formed write to the visible Task.
 The Commenter sends a reply and keeps an unsent draft through the
-operator's response. The Viewer must see both messages. The Commenter
-returns from the Task to its Project and the Project list, then reopens
+operator's response. The Viewer must see both messages.
+The [reading check](../../tests/helpers/guest-task-reading.ts) presses
+**End** in each reader's long Chat, checks the bottom after the checklist
+renders, then presses **Home**. A [Chromium reflow test](../../src-ui/src/views/account/__tests__/GuestTaskHistory.browser.test.tsx)
+holds back a height change to verify the last loaded message stays in view
+until a reader scrolls up or a new reply arrives. The operator posts another message.
+Both readers keep their place, the Commenter keeps a selected draft and
+the Viewer keeps selected message text. **New messages** takes each reader
+to the end independently by keyboard or touch. Returning from the Brief
+and refreshing the Task must restore the Commenter's place and draft
+when access still holds. Repeat at 390 and 1440 pixels in each saved theme.
+
+The Commenter returns from the Task to its Project and the Project list, then reopens
 the same Brief with the keyboard. The unpublished Task must stay absent.
 The Project must offer **My access** without making an administration request
 or showing a panel about controls the Commenter cannot use.
@@ -80,7 +95,9 @@ The fixture uses the operator API to create the Project and Tasks,
 publish the second Task, invite the Viewer, change the Viewer’s
 browser permission, check Device identity and remove membership.
 The guest accounts and browser approvals are real. Automation leaves
-first-time human use, offline clients and suspended browsers unverified.
+first-time human use, offline history and suspended browsers unverified.
+The [presence check](#guest-presence) simulates a dropped connection in
+one tab while a second browser stays online.
 
 The recipient sees the Project name, Task title and brief before the reply box.
 The following captures show the November 17 layout.
@@ -101,8 +118,8 @@ The case supplies a selectable agent through a discovery fixture and blocks
 delegation. It checks the decision in both themes at 390 and 1440 pixels.
 It does not exercise provider delivery or an invited member's compute access.
 
-The workspace opens on **Overview**. **Conversation**, **Work chats**, **Plan**
-and **Details** remain directly accessible. The selected view is retained in
+The workspace opens on **Overview**. **Chat**, **Plan** and **Details** remain directly
+accessible. **Linked chats** on Overview opens authorized Agent conversations. The selected view is retained in
 the URL through authority re-verification; protected pane state is recreated
 for the current authority and Task incarnation.
 
@@ -160,16 +177,54 @@ is `NOT_VERIFIED`, never a substitute PASS.
 
 The [revision evidence composition suite](../../src-server/services/orchestration/__tests__/project-task-room-revision-evidence-bridge.test.ts) and composed Task Review routes own exact plan-reference freezing. Saving alone no longer publishes an immutable revision link; the [freeze policy](../decisions/revision-evidence-freeze-policy.md) separates those outcomes.
 
+## Guest presence
+
+The [guest presence check](../../tests/helpers/guest-task-presence.ts) uses
+the operator API to enable the preview and reloads both guest browsers.
+It checks a publication shared by two accounts, separately from the Task
+workspace's automatic room announcement.
+
+1. A participating Commenter types a draft and opens **Show me here** with
+   Enter. The dialog must show **Hidden** and a three-digit participant label.
+   **Show when I’m typing** must start unchecked. The read-only Viewer must
+   see neither the participant nor a publish action.
+2. The Commenter confirms. The Viewer must see **Here now · 1** within
+   15 seconds and find the same label in the list. No draft text may appear.
+3. **Hide me** must close the Viewer's open list and remove the count.
+   Escape must restore focus to the Commenter's trigger and preserve the draft.
+4. Clear the draft and show the label again. Disconnect the Commenter while
+   the tab is open. The online Viewer must receive a successful roster read
+   that still includes the label, then an empty roster for the same publication.
+   The open list and count must disappear while the Task remains available.
+5. Reconnect. The Commenter must be hidden, with **Show when I’m typing**
+   unchecked. Select the checkbox, choose **Show me here** and press Escape.
+   The Viewer’s **Typing activity** status must still be empty.
+6. Type an unsent reply. Verify that the accepted [typing request](api.md#shared-task-presence)
+   has exactly six fields and no draft text. The Viewer must see the same
+   label followed by **is typing…** and no draft. The writer keeps focus.
+7. Tab out of the reply. The indicator must clear and the draft must remain.
+   Open **Visible here** and verify the choice is still checked. Disabling
+   the preview must clear both guests’ presence controls within 15 seconds
+   and leave the unsent reply editable.
+
+The [three-computer recheck](../plans/multiplayer-validation.md#three-computer-recheck-on-december-14-2026)
+covers expiry after network loss. The [typing and feedback run](../plans/multiplayer-validation.md#selected-feedback-and-typing-on-december-12-2026)
+checks opt-in, the outgoing fields and clearing the indicator. The [route tests](../../src-server/routes/projects/__tests__/shared-task-presence.test.ts)
+use a controlled clock for expiry. The live case uses the real host clock and
+Playwright’s offline mode on the Commenter’s browser only. The [guest tests](../../src-ui/src/views/account/__tests__/GuestTaskPresence.test.tsx)
+cover activity and consent separately from the browser journey.
+
 ## Shared agent extension
 
 Leave `STATION_GUEST_AGENT_PILOT_MODEL` unset for the ordinary guest journey.
 To exercise [two real model requests](../../tests/helpers/guest-agent-handoff.ts),
 set it to an exact installed local Ollama tag for the guest suite. Use an
 isolated Station, approved compute and synthetic content. The operator API sets
-the provider, preview and roles. The operator creates the Agent in Project
-settings and checks the saved audience, connection and model. The helper
-enables **Task review** after checking its disabled state. The admin role
-also grants broader Project administration. Use disposable local accounts.
+the provider, roles and both previews (`shared-task-agents` and `task-review`).
+The operator [creates the Agent](../guides/agent-configuration.md#inspect-shared-task-models)
+in Project settings and checks the saved audience, connection and model.
+The helper enables **Task review** after checking its disabled state.
+Use disposable local accounts. The admin can also manage the Project.
 The Playwright attachment `handoff-metrics` reports elapsed milliseconds
 and the number of decisions. Set `STATION_GUEST_ACCEPTANCE_EVIDENCE_DIR`
 to an empty private directory to retain `handoff-metrics.json` and screenshots
@@ -178,10 +233,35 @@ after the runner cleans up. Keep account and invitation details private.
 | Step | Required observation |
 | --- | --- |
 | Preview off, then on | The disabled host identifies the preview. The Viewer and Commenter still cannot discover models or read answers when it is enabled. |
-| Contributor and Project admin | Each account can open **Ask agent**. One asks about the edited Brief. Both read the same published answer naming Friday at 11. |
-| Operator and requester away | With both pages unloaded, the admin requests the revision. The host refuses acceptance of the old answer. Review at 390 and 1440 pixels in both themes. Enter accepts the exact second answer. A repeated submission returns the same decision. |
-| Requester returns | Open the accepted answer from the shared Task. Check its exact text, publication and approver. A demoted admin loses the visible decision and can no longer read or replay it. |
-| Roles restored | The demoted Viewer loses answer access while the remaining Contributor retains it. Both can still read the Brief after the preview is disabled. |
+| Writer promoted to Contributor, reviewer to Project admin | Decision reads return 404 before **Task review** is enabled. Then `canApprove` is true for the reviewer and false for the writer. Both can open **Ask agent**. The writer asks about the edited Brief. Both read the same published answer naming Friday at 11. Check that each submission carries the Agent definition fingerprint offered to its sender. |
+| [Quote and reply](../../tests/helpers/guest-answer-review.ts) | The writer selects the answer in **Plain text** and uses Enter on **Quote** and **Post**. The reviewer taps **Comments**, sees the same quote and note, then taps **Reply** and **Post**. The writer sees the reply. |
+| Resolve and reopen | The writer resolves with a reason. The reviewer sees the reason and reopens by touch. Both see the reopened thread. Capture both browsers at 390 and 1440 pixels without horizontal overflow. Use light mode for the writer and dark mode for the reviewer. |
+| Preview one note | In both browsers, choose **Select feedback**, select only “Begin with the exact words Support confirmed.” and open **Preview**. Check the original Agent and model spelling at both widths. Expand **Task brief and selected answer**. The preview includes the selected note and omits the reply. The writer goes back and cancels. The reviewer stays in the preview. Only one answer exists. |
+| Send feedback | Unload the writer and operator pages. The reviewer adds instructions and chooses **Send feedback**. Only the selected note supplies the opening words. Verify the submission contains ordinal 1 alone. Require a newly accepted request and a revision starting with “Support confirmed” that omits “Pineapple”. |
+| Follow the result | Each reader sees the Agent and requester on the open source thread. **View answer 2** opens the same revised answer with a new turn in the original conversation. **Back to comments** by touch and keyboard restores focus to the exact thread. Open the revision again and confirm its comments are empty. **Answer 1** restores the original note and reply. |
+| Accept the revision | Accepting Answer 1 returns 404. Reload and check Answer 2 at 390 and 1440 pixels in both themes. Press Enter on **Accept this answer**. Repeating the submission returns the same decision. |
+| Writer returns | From the shared Task, choose **Open accepted answer 2**. Compare the exact text, publication and approver. Follow the link from the original discussion to the same revision. Use **Copy decision link** to reopen it from another Contributor browser. Change the digest and verify no other answer opens. |
+| Copy a discussion | Copy the link on the original answer. Open it as the Project admin. Verify focus on the thread after the answer renders. Demote the reviewer to Viewer. The answer, comments and decision disappear. Decision reads and replay return 404. Try the same link again and verify the discussion stays unavailable. Return through **Tasks** (accessible name **Shared Tasks**) and verify the original Task bookmark. |
+| Stop shared requests | The operator checks **Manage models** and confirms **Turn off**. While confirmation is open the Contributor still sees the offer. After saving, the personal binding remains and the offer disappears. Read both references through the API and both answers in **Past answers**. Inspect the original comments. Check that model actions are absent and human **Reply** still works. |
+| Roles restored | The demoted Viewer loses the answer and comments. The remaining Contributor retains answer access. After both previews are disabled, each browser reloads and receives a successful Brief snapshot for the same Project, Task and publication. It displays the saved text with neither **Ask agent** nor **Past answers**. Check that no account session request received HTTP 429. |
+
+Separate controlled tests check boundaries the browser journey cannot establish.
+
+- [Member routes](../../src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts)
+  reject mismatched actors, quotes and answer versions, and withhold response
+  bodies after a preview cycle or role downgrade. Inspect model input for
+  no comments in ordinary refinement and only the chosen note in an explicit
+  request. Verify one publication after a lost acknowledgement.
+- [Inbox recovery](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
+  checks withdrawal and resolution while waiting, then a new request after
+  reopening. Restoring the inbox must produce one linked reply.
+- [Selection checks](../../src-server/services/projects/__tests__/shared-answer-review-selection.test.ts)
+  cover event order, size, exact text and all-or-nothing rejection.
+
+Record whether the model was already loaded. For a slow first answer, check
+whether the host accepted and dispatched the request before trying again.
+An unconfirmed dispatch can still have an effect. Use a fresh isolated home
+for an independent trial and retain the original failure in the report.
 
 Report the model, host, actual browser locations, assistance, revision and
 outcome. This extension cannot establish unassisted setup or two human users.

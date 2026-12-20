@@ -153,7 +153,7 @@ describe('what the result says', () => {
 });
 
 describe('a send waiting on a grant keeps its approval row', () => {
-  test('so Allow and Deny are still there, and "Sent to" is not claimed yet', () => {
+  test('so Allow and Deny are still there, and "Sent to" is not claimed yet', async () => {
     render(
       <ToolCallDisplay
         toolCall={call({
@@ -165,7 +165,10 @@ describe('a send waiting on a grant keeps its approval row', () => {
         onApprove={() => undefined}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    // The approval controls load on demand (#5869).
+    expect(
+      await screen.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
     expect(document.querySelector('.agent-outgoing')).toBeNull();
   });
 });

@@ -1,0 +1,7 @@
+{
+  "revision": "8fd5701beba94231e62ceae135aced2b168a952d",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Verified the result contract now declares location, related site, package name and blocking flag as optional. The documented JSON, output paths, prompt severity and exit codes are unchanged.","inputs":["docs/guides/code-quality.md","scripts/lib/implementation-review.mjs"]}
+  ]
+}

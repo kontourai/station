@@ -7,6 +7,11 @@ export interface BrowserActivityScope {
   projectSlug: string;
   threadIds: readonly string[];
   conversationKey: string;
+  /**
+   * The bound Station's live Browser experience switch. Agent actions also
+   * need the host's own access answer; absent means off.
+   */
+  experienceEnabled?: boolean;
 }
 
 export const BrowserActivityContext =
@@ -16,6 +21,7 @@ export const useBrowserActivityScope = () => useContext(BrowserActivityContext);
 /** The caller must supply the conversation's captured authority, not the viewer's target. */
 export function BrowserActivityProvider({
   enabled,
+  experienceEnabled = false,
   apiBase,
   requestScope,
   hostAuthority,
@@ -25,6 +31,7 @@ export function BrowserActivityProvider({
   children,
 }: {
   enabled: boolean;
+  experienceEnabled?: boolean;
   apiBase: string;
   requestScope?: ApiRequestScope & { isCurrent(): boolean };
   hostAuthority?: ApiRequestScope & { isCurrent(): boolean };
@@ -60,6 +67,7 @@ export function BrowserActivityProvider({
             session.currentSessionId,
           ].filter((id): id is string => Boolean(id)),
           conversationKey: session.conversationId ?? session.id,
+          experienceEnabled,
         }
       : null;
   return (

@@ -1,0 +1,7 @@
+{
+  "revision": "b55cf099ad721f9e05fab721d99f9a4bbf6574b1",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Correction to the previous note: the regenerated topic is the IsolatedRepairController section of docs/architecture/modules/background-services.md, which gained the grant revocation sentence. That is the only shipped topic text that changed.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/4321/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Headless Chromium captures for PR #4321 of the Project sharing with local accounts setting: off, choosing a sign-in address, confirm on and off, locked by deployment variables, an unsupervised launch, and the preview row. Added on 2026-10-31 by commit 2a1af2ef28 (PR #4321, feat(settings): turn on Project sharing with local accounts from Settings).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note already marks captures 01 to 10 as historical because the in-app confirmation was replaced by a separate consent page, and says reachable HTTPS and consent-page behavior are not established. One of the twelve images was opened.",
+
+  "sources": [],
+
+  "checks": []
+}

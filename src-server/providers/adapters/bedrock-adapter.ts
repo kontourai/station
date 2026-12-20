@@ -34,6 +34,7 @@ import type {
 } from '../llm/model-provider-types.js';
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
+import { refuseUndeclaredAttachments } from '../sessions/chat-attachments.js';
 import {
   refuseTextOnlyViolation,
   refuseUnboundSteppedTurn,
@@ -297,6 +298,8 @@ export class BedrockAdapter implements ProviderAdapterShape {
         `Bedrock adapter cannot send turn for missing session: ${input.threadId}`,
       );
     }
+    // #3837: refused before the model is invoked, never dropped.
+    refuseUndeclaredAttachments(this.metadata, input.attachments);
 
     const requestedModel = input.modelId ?? session.model;
     if (!requestedModel) {

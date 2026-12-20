@@ -1,0 +1,7 @@
+{
+  "revision": "a86700fe86213a6ecced6b79217c3514be3d71f8",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"#5891: provider check now states it connects only to the address its policy lookup approved, so a name that changes after the check cannot reach a refused one. Checked against provider-check-destination.ts createProviderCheckFetch/boundLookup and provider-check-destination.test.ts. #5831/#6095 source changes leave the page's status and Not allowed claims accurate.","inputs":["docs/guides/connections.md"]}
+  ]
+}

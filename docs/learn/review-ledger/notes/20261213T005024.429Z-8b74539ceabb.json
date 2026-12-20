@@ -1,0 +1,7 @@
+{
+  "revision": "1ab613fbbbd3ce54cffff12fa6b60998997099c2",
+
+  "notes": [
+    {"path":"docs/design/answer-share-permalinks.md","note":"Only import order and formatting changed since the last review of this source.","inputs":["src-server/routes/share/__tests__/answer-share-routes.test.ts"]}
+  ]
+}

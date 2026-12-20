@@ -1,0 +1,11 @@
+{
+  "revision": "8f0da71443ff32e63abfd3614026ab2fa912353e",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked that the Plugin updates preview enables the per-app controls in Apps and leaves local server updates under their separate desktop controls. Kept both source lists and the desktop settings summary.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the publisher route and rollout service alongside the existing plugin routes. The preview still requires person, operator and command authority and checks the saved revision on writes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified that the plugin release route cited beside the plugin contract still requires a digest to apply a release. Retained the separate task write-back contract.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

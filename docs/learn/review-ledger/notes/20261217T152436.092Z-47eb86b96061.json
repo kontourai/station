@@ -1,0 +1,17 @@
+{
+  "revision": "a92ea3ebae49b80d901457488d48d8a965e534fa",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Compared the Claude Agent SDK 0.3.346 resolution and snapshot before and after merging the tsx update. Both match. The installed settingSources declaration and Station permission paths retain the previously reviewed behavior.","inputs":["docs/conformance/tool-policy-delivery.md","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.346"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Regenerated the shared lock and verified that only the tsx version, integrity and peer references changed from the reviewed runtime graph. The two dev imports add no install hooks. Frozen install, lifecycle checks and all six advisory views passed.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Compared the Koffi 3.5.0 package and snapshot across the lock merge. Both match and the Windows loader staging rules are unchanged. Managed policy and bundle tests passed on macOS. Windows installation remains unverified here.","inputs":["docs/guides/desktop-build.md","pnpm-lock.yaml#/packages/koffi@3.5.0"]},
+
+    {"path":"docs/privacy-policy.md","note":"Checked both tsx importers and their runtime dependencies. The loader remains development tooling with no new data collection or destination. Privacy inventory tests reproduced the published source files byte for byte.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Verified that the tsx update adds no Android permissions or runtime packages. The inventory tests reproduced the Play disclosure and checked linkage and tracking. No store submission was made.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Compared the Apps 2.1.0 resolution and peer snapshot with the tested stdio demo. Both match, and the tsx tooling update leaves the patched client and status panel resource intact.","inputs":["examples/mcp-ui-demo/README.md","pnpm-lock.yaml#/packages/@modelcontextprotocol~1ext-apps@2.1.0"]}
+  ]
+}

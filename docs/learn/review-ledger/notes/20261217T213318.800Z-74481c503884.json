@@ -1,0 +1,7 @@
+{
+  "revision": "4be1f4a8b04844d6987d73792a2cec123adaf5f5",
+
+  "notes": [
+    {"path":"packages/contracts/README.md","note":"conversation-reference is described in the contracts reference, so it needs no line under subpaths without a reference section","inputs":["packages/contracts/README.md","packages/contracts/package.json#/exports"]}
+  ]
+}

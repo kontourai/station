@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Checked Task experience and work identity terms against the TaskWorkspaceView delta. The glossary defines no write-back panel or Chat apps preview term, so every definition stays accurate.","inputs":["docs/glossary.md","src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

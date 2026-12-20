@@ -1,0 +1,7 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed the reset route row (authority, preview, 400, 404, 409) and the rate_limited and forbidden text against src-server/routes/operations/automations.ts and github-poll.ts.","inputs":["docs/reference/api.md"]}
+  ]
+}

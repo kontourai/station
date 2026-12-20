@@ -57,6 +57,7 @@ import {
   type StationControlRefusal,
   stationControlRefusal,
   stationControlRefusalBody,
+  stationControlRouteReturnsNoDelegatedResult,
   stationControlToolPolicy,
 } from '../tools/station-control-policy.js';
 import type { StationControlCaller } from '../tools/station-control-shared.js';
@@ -531,7 +532,12 @@ export function createStationControlAuthorityGuard(
     }
     if (!refusal && caller && options.delegatedResultRead) {
       const owners = matchStationControlRoute(method, path)?.owners ?? [];
-      if (owners.some((owner) => DELEGATED_RESULT_TOOLS.has(owner)))
+      // #4853: only a leaf that can return a child's output carries its
+      // read; the catalog reads the dispatch tools share return none.
+      if (
+        owners.some((owner) => DELEGATED_RESULT_TOOLS.has(owner)) &&
+        !stationControlRouteReturnsNoDelegatedResult(method, path)
+      )
         try {
           options.delegatedResultRead([
             caller.conversationId,
@@ -544,6 +550,8 @@ export function createStationControlAuthorityGuard(
     if (!refusal) {
       if (
         (method === 'GET' && path === '/api/diagnostics/logs') ||
+        // #6294: the storage route requires a current bound operator too.
+        (method === 'GET' && path === '/api/diagnostics/storage') ||
         (method === 'POST' && path === '/api/orchestration/delegations') ||
         (method === 'POST' &&
           path === '/api/orchestration/commands' &&

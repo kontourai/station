@@ -6,11 +6,14 @@ import type { ToolCallGroup } from './tool-call-groups';
 export function ToolCallBatchTiming({ group }: { group: ToolCallGroup }) {
   let start = Infinity;
   let end = -Infinity;
-  for (const { part } of group.calls) {
+  for (const { part, denied } of group.calls) {
     const started = parseEpochMs(part.startedAt);
     if (started === undefined) return null;
     start = Math.min(start, started);
     const completed = parseEpochMs(part.completedAt);
+    // #6170: a denied call never ran, so with no end of its own it does not
+    // hold the group open (the live shell records a denial without a time).
+    if (completed === undefined && denied) continue;
     end = completed === undefined ? Infinity : Math.max(end, completed);
   }
   const startedAt = new Date(start).toISOString();

@@ -1,0 +1,7 @@
+{
+  "revision": "e8a5213749176fde5ea3547ad0b5206e55f1832c",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the Tauri listener boundary and native indicator. The badge shares the bell Needs you selector and clears stale authority. Overlay and native preview tests passed with a mocked bridge. No hardware verification.","inputs":["docs/design/notification-delivery.md","src-ui/src/platform/native/NativeShellPreviews.tsx"]}
+  ]
+}

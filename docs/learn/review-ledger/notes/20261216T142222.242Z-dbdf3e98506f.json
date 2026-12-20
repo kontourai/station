@@ -1,0 +1,7 @@
+{
+  "revision": "aeb184cbeb0eb10285b5b4df1a26231aa3fb20e1",
+
+  "notes": [
+    {"path":"docs/guides/dependency-security.md","note":"Reviewed the VoltAgent stream finish fixture and process assertions against Core 2.11.0 and AI SDK 6.0.346. Verified both SDK archives against the lockfiles and compared the CommonJS and ESM ai and ai/test entry points. Only the ai version constant changed since 6.0.336. Both test pins now match the frozen install. The eight normal text cases still require callback order, a held processor, consumer EOF and cleanup. The managed install and dependency checks retained the UUID and OpenTelemetry overrides. These test pins leave telemetry and the public privacy claims unchanged.","inputs":["docs/guides/dependency-security.md","src-server/runtime/frameworks/__tests__/__fixtures__/voltagent-stream-finish-flush.mts","src-server/runtime/frameworks/__tests__/voltagent-stream-finish-flush.process.test.ts"]}
+  ]
+}

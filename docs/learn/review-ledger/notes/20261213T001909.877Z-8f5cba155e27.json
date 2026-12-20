@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"The SDK reference's hold read section changed to one field; this page's pointer to it still holds.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The SDK reference's hold read section changed to one field; this page's pointer to it still holds.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

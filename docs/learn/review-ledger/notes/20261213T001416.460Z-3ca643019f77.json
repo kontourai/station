@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Rewrote the held-chat section to the durable start record, delegates, what is and is not held, and the client's reads.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts","src-server/runtime/automation-actions-runtime.ts"]}
+  ]
+}

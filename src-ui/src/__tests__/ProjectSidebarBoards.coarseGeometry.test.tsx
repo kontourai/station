@@ -73,7 +73,7 @@ vi.mock('../contexts/RegionModelContext', () => ({
   useRegionModelOptional: () => null,
 }));
 
-import { ProjectSidebarBoards } from '../components/project-sidebar/ProjectSidebarBoards';
+import { ProjectSidebarApps } from '../components/project-sidebar/ProjectSidebarApps';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
@@ -87,16 +87,18 @@ const css = [
 assertNoImportsSurvive(css);
 
 /** The section with the row's actions menu open, as a user leaves it. */
-function openMenuMarkup(): string {
+async function openMenuMarkup(): Promise<string> {
   const { container, unmount } = render(
-    <ProjectSidebarBoards
+    <ProjectSidebarApps
       collapsed={false}
       isMobile={false}
       navigate={() => {}}
       activePath="/"
     />,
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Daily brief actions' }));
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Daily brief actions' }),
+  );
   expect(screen.getByRole('menu')).toBeTruthy();
   const html = container.innerHTML;
   unmount();
@@ -125,7 +127,7 @@ describe.skipIf(!chromiumAvailable)(
       try {
         const page = await context.newPage();
         await page.setContent(
-          `<style>${css}</style><div class="sidebar ${width <= 768 ? 'sidebar--expanded' : ''}">${openMenuMarkup()}</div>`,
+          `<style>${css}</style><div class="sidebar ${width <= 768 ? 'sidebar--expanded' : ''}">${await openMenuMarkup()}</div>`,
         );
         return await page.evaluate(() => {
           const trigger = document.querySelector(

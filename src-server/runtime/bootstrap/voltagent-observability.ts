@@ -9,9 +9,9 @@
  * for itself on its first span, so the replacement is registered before any
  * agent is created and handed to `new VoltAgent(...)` as well.
  *
- * The replacement keeps VoltAgent's local trace store and WebSocket stream,
- * which Station's observability routes read; it only drops the two remote
- * processors (`voltOpsSync` sampling `never`). It is built directly rather
+ * The replacement keeps VoltAgent's local in-memory trace store, which
+ * nothing reads since #6654 retired VoltAgent's observability routes; it
+ * only drops the two remote processors (`voltOpsSync` sampling `never`). It is built directly rather
  * than through `createVoltAgentObservability`, which would pick the
  * serverless variant VoltAgent re-points at the VoltOps client on every
  * request.

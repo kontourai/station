@@ -8,6 +8,8 @@ One Station page, opened from the header chip, holds devices with access, people
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - Device and Station tasks are spread over six places: the header chip menu, the connection manager dialog, Connections › Computers, Settings › Devices, Settings › Advanced › Device hosts, and the unpaired screen.
 - The header chip menu mixes switching Stations with Forget, "Forget N unreachable", Details, Pair phone and Manage.
 - The manager is a stack of small dialog panels: Stations, Add Station, Request Access, Scan a pairing code, Enter a pairing code, Pair a Device, Paired Devices and Nearby Stations. Paired devices are shown only inside it.

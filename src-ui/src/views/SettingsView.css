@@ -402,10 +402,6 @@
   position: absolute;
   inset: -6px -2px;
 }
-.settings__section .page-section__title {
-  font-size: var(--k-text-md);
-  font-weight: 600;
-}
 .settings__section-body,
 .settings__section > .page-section__body {
   padding: var(--k-space-4);
@@ -1398,9 +1394,6 @@
 .settings__section .button:not(.write-outcome > .button) {
   font-size: var(--k-text-md);
 }
-.settings__section .page-section__description {
-  font-size: var(--k-text-sm);
-}
 
 .settings__section .page-row__aside {
   min-width: 0;
@@ -1470,7 +1463,7 @@
   padding-bottom: var(--k-space-2);
 }
 
-/* Workload memory budgets (Host options, behind its Feature Preview). */
+/* Workload memory budgets in Host options. */
 .workload-budgets__status {
   margin-bottom: var(--k-space-4);
 }

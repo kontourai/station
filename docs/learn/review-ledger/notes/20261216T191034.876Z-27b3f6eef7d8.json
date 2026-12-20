@@ -1,0 +1,7 @@
+{
+  "revision": "d006de37aa0c5d9f9feb7c791cee16d3b32435d3",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Followed the QR scanner, pairing panel and app link parser into the extracted offer encoder and decoder. The existing Connect exports and address, expiry, scope and canonical-field checks are preserved. Track the codec directly for future edits.","inputs":["docs/reference/connect.md","packages/connect/src/core/pairingPayload.ts"]}
+  ]
+}

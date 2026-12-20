@@ -217,12 +217,21 @@ export interface CopilotApprovalScope {
 }
 
 /**
+ * The key a write grant is remembered under: the exact real files the write
+ * touches (`requestRealPaths`), in a stable order.
+ */
+function writeGrantKey(real: readonly string[]): string {
+  return `write:${JSON.stringify([...new Set(real)].sort())}`;
+}
+
+/**
  * The key a person's "allow for this session" answer is remembered under, or
  * `undefined` when that answer is taken as a one-call allow. A shell grant
  * covers the exact command text only; an MCP grant one server's tool; a read
  * grant the files directly in the file's real directory (not below it); a
- * write grant writes inside the
- * working directory. A managed request never records a grant.
+ * write grant a later write of exactly the same real files (#6077: the
+ * matching call the choice advertises, never another write). A managed
+ * request never records a grant.
  */
 export function copilotSessionGrantKey(
   request: PermissionRequest,
@@ -233,8 +242,11 @@ export function copilotSessionGrantKey(
   switch (request.kind) {
     case 'shell':
       return `shell:${request.fullCommandText}`;
-    case 'write':
-      return realCwd === undefined ? undefined : 'write';
+    case 'write': {
+      if (realCwd === undefined) return undefined;
+      const real = requestRealPaths(request, realCwd);
+      return real ? writeGrantKey(real) : undefined;
+    }
     case 'read': {
       if (realCwd === undefined) return undefined;
       const real = requestRealPaths(request, realCwd);
@@ -275,9 +287,10 @@ export function copilotModeAllows(
     const inside = real.every((path) => within(realCwd, path));
     if (request.kind === 'read')
       return inside || real.every((path) => readGranted(scope.grants, path));
-    // A write is allowed only inside the working directory, by `auto` or by
-    // a person's session grant for writes.
-    return inside && (mode === 'auto' || scope.grants.has('write'));
+    // `auto` allows a write inside the working directory; a person's
+    // session grant allows a later write of exactly the files it was given
+    // for (#6077), and no other write.
+    return (inside && mode === 'auto') || scope.grants.has(writeGrantKey(real));
   }
   const grant = copilotSessionGrantKey(request, scope.realCwd, false);
   return grant !== undefined && scope.grants.has(grant);

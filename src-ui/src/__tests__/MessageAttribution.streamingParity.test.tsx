@@ -84,7 +84,6 @@ describe('turn attribution', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         owner={OWNER}
       />,
     );
@@ -115,7 +114,6 @@ describe('turn attribution', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         owner={OWNER}
       />,
     );
@@ -152,7 +150,6 @@ describe('turn attribution', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         owner={OWNER}
       />,
     );
@@ -207,7 +204,6 @@ describe('turn attribution', () => {
         }}
         fontSize={14}
         showReasoning
-        showToolDetails
         owner={OWNER}
       />,
     );

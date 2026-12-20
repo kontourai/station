@@ -50,7 +50,13 @@ const harness = vi.hoisted(() => ({
 // Live work's phone row reads the same session inventory the footer's tray
 // reads and opens Activity through `useShowSurface`.
 vi.mock('@kontourai/station-sdk', () => ({
-  useOrchestrationSessionsQuery: () => harness.sessions,
+  // Applies a reader's `select` as the real hook does.
+  useOrchestrationSessionsQuery: (config?: {
+    select?: (rows: NonNullable<typeof harness.sessions.data>) => unknown;
+  }) =>
+    config?.select && harness.sessions.data
+      ? { ...harness.sessions, data: config.select(harness.sessions.data) }
+      : harness.sessions,
 }));
 vi.mock('../../../contexts/useShowSurface', () => ({
   useShowSurface: () => harness.showLiveWork,

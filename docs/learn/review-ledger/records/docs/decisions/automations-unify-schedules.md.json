@@ -1,0 +1,31 @@
+{
+  "path": "docs/decisions/automations-unify-schedules.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Conversation targets, durable dedicated chat identity and scheduled turn delivery, distinct from Project jobs and GitHub rules.",
+
+  "limits": "Local recovery tests simulate a lost start response. They do not exercise every engine or a running deployment.",
+
+  "sources": [
+    "src-server/services/scheduling/scheduled-conversation-runs.ts",
+
+    "src-server/services/scheduling/scheduler-ledger.ts",
+
+    "src-server/services/scheduling/builtin-scheduler-execution.ts",
+
+    "src-server/services/orchestration/station-turn-handoff.ts",
+
+    "src-server/services/automation/github-poll.ts",
+
+    "src-server/routes/operations/__tests__/scheduler.routes.test.ts",
+
+    "src-server/services/scheduling/__tests__/scheduled-conversation-run-dispatch.test.ts",
+
+    "src-server/services/scheduling/__tests__/automation-targets.test.ts"
+  ],
+
+  "checks": []
+}

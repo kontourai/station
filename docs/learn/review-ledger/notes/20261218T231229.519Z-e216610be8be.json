@@ -1,0 +1,9 @@
+{
+  "revision": "8ff71db333d4990eda78b7ec9c301bd42e6988ca",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"The running-Station browser case now renders desktop windows at 480 and 1200 px without touch, because the choice exists only in the desktop app, and uses the new refusal copy. No claim on this page changes.","inputs":["src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The running-Station browser case now renders desktop windows at 480 and 1200 px without touch, because the choice exists only in the desktop app, and uses the new refusal copy. No claim on this page changes.","inputs":["src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx"]}
+  ]
+}

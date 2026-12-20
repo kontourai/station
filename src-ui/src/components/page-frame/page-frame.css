@@ -17,10 +17,8 @@
   display: flex;
   flex-direction: column;
   font-family: var(--font-sans);
-  /* Same entrance `.page` has always applied, so a route that moved into the
-     frame keeps the motion it had — and the split-pane routes, which were
-     never `.page` descendants, finally get it (SHELL-05). */
-  animation: page-fade-in var(--motion-slow) var(--ease-out);
+  /* No entrance of its own: the route entrance is declared once at the
+     `AppViewContent` seam (app-shell/route-transition.css). */
 }
 
 /* Portal target for a framed mobile detail sheet. It stays in the DOM as a
@@ -84,7 +82,7 @@
 .page__title {
   font-family: var(--font-sans);
   font-size: var(--st-hero);
-  font-weight: 700;
+  font-weight: var(--st-w-strong);
   color: var(--text-primary);
   margin: 0;
 }

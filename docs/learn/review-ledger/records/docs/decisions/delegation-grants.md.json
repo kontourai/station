@@ -1,0 +1,23 @@
+{
+  "path": "docs/decisions/delegation-grants.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Authority, scope, expiry and confinement requirements for delegation grants.",
+
+  "limits": "Route and grant tests do not establish operating system sandbox or network isolation.",
+
+  "sources": [
+    "src-server/security/confinement/delegation-grants.ts",
+
+    "src-server/routes/system/delegation-grants.ts",
+
+    "src-server/security/confinement/__tests__/delegation-grants.test.ts",
+
+    "src-server/routes/system/__tests__/delegation-grants.test.ts"
+  ],
+
+  "checks": []
+}

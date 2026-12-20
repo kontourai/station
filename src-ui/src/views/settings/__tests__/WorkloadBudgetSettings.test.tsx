@@ -7,7 +7,6 @@ import { formatDateTime } from '../../../utils/relativeTime';
 
 const MIB = 1024 * 1024;
 const state = vi.hoisted(() => ({
-  previews: [] as Array<{ id: string; enabled: boolean }>,
   status: undefined as unknown,
   error: undefined as unknown,
   loading: false,
@@ -19,7 +18,6 @@ vi.mock('@kontourai/station-sdk', () => {
   class WorkloadBudgetsUnsupportedError extends Error {}
   return {
     WorkloadBudgetsUnsupportedError,
-    useFeaturePreviewsQuery: () => ({ data: state.previews }),
     useWorkloadBudgetsQuery: () => ({
       data: state.status,
       error: state.error,
@@ -61,7 +59,6 @@ function status(overrides: Record<string, unknown> = {}) {
 
 describe('WorkloadBudgetSettings', () => {
   beforeEach(() => {
-    state.previews = [];
     state.status = status();
     state.error = undefined;
     state.loading = false;
@@ -69,15 +66,13 @@ describe('WorkloadBudgetSettings', () => {
     state.refetch.mockReset();
   });
 
-  test('renders nothing while its Feature Preview is off', () => {
-    state.previews = [{ id: 'workload-budget-settings', enabled: false }];
-    const { container } = render(<WorkloadBudgetSettings />);
+  test('hides the editor outside Developer tools', () => {
+    const { container } = render(<WorkloadBudgetSettings showEditor={false} />);
     expect(container.innerHTML).toBe('');
   });
 
   test('shows enforcement, host memory and effective budgets, and saves new values', async () => {
-    state.previews = [{ id: 'workload-budget-settings', enabled: true }];
-    render(<WorkloadBudgetSettings />);
+    render(<WorkloadBudgetSettings showEditor />);
     expect(screen.getByText(/This host has 16.0\s+GiB of memory/)).toBeTruthy();
     expect(screen.getByText(/^Enforced:/)).toBeTruthy();
     expect(screen.getByText('In effect: 4915 MiB (default).')).toBeTruthy();
@@ -104,13 +99,12 @@ describe('WorkloadBudgetSettings', () => {
   });
 
   test('an environment override locks its field and a non-enforcing host says restart', () => {
-    state.previews = [{ id: 'workload-budget-settings', enabled: true }];
     state.status = status({
       enforcement: { state: 'unmanaged', platform: 'darwin' },
       sources: { memory: 'environment', totalMemory: 'default' },
       applies: 'restart',
     });
-    render(<WorkloadBudgetSettings />);
+    render(<WorkloadBudgetSettings showEditor />);
     expect(
       (screen.getByLabelText('Per-engine memory (MiB)') as HTMLInputElement)
         .disabled,
@@ -172,18 +166,16 @@ describe('WorkloadBudgetSettings', () => {
       expect(screen.queryByText('station-engine-pending.scope')).toBeNull();
     }
 
-    test('lists them with attempts, error kind and time while the budget preview is off', () => {
-      state.previews = [{ id: 'workload-budget-settings', enabled: false }];
+    test('lists them with attempts, error kind and time when the editor is hidden', () => {
       state.status = status({ cleanup });
-      render(<WorkloadBudgetSettings />);
+      render(<WorkloadBudgetSettings showEditor={false} />);
       expectAbandonedListed();
       expect(screen.queryByLabelText('Per-engine memory (MiB)')).toBeNull();
     });
 
-    test('lists them inside the budget editor while its preview is on', () => {
-      state.previews = [{ id: 'workload-budget-settings', enabled: true }];
+    test('lists them inside the budget editor', () => {
       state.status = status({ cleanup });
-      render(<WorkloadBudgetSettings />);
+      render(<WorkloadBudgetSettings showEditor />);
       expectAbandonedListed();
       expect(screen.getByLabelText('Per-engine memory (MiB)')).toBeTruthy();
     });
@@ -196,11 +188,10 @@ describe('WorkloadBudgetSettings', () => {
       ['an older host omits cleanup', undefined],
     ])('renders nothing extra when %s', (_name, value) => {
       state.status = status(value ? { cleanup: value } : {});
-      const off = render(<WorkloadBudgetSettings />);
+      const off = render(<WorkloadBudgetSettings showEditor={false} />);
       expect(off.container.innerHTML).toBe('');
       off.unmount();
-      state.previews = [{ id: 'workload-budget-settings', enabled: true }];
-      render(<WorkloadBudgetSettings />);
+      render(<WorkloadBudgetSettings showEditor />);
       expect(screen.queryByText('Workloads Station couldn’t stop')).toBeNull();
       expect(screen.queryByText(/still retrying/)).toBeNull();
     });
@@ -208,19 +199,21 @@ describe('WorkloadBudgetSettings', () => {
     test('a host without workload status, or a pending read, renders nothing', () => {
       state.status = undefined;
       state.error = new WorkloadBudgetsUnsupportedError();
-      const unsupported = render(<WorkloadBudgetSettings />);
+      const unsupported = render(<WorkloadBudgetSettings showEditor={false} />);
       expect(unsupported.container.innerHTML).toBe('');
       unsupported.unmount();
       state.error = undefined;
       state.loading = true;
-      const { container } = render(<WorkloadBudgetSettings />);
+      const { container } = render(
+        <WorkloadBudgetSettings showEditor={false} />,
+      );
       expect(container.innerHTML).toBe('');
     });
 
     test('a failed read offers a retry', () => {
       state.status = undefined;
       state.error = new Error('HTTP 500');
-      render(<WorkloadBudgetSettings />);
+      render(<WorkloadBudgetSettings showEditor={false} />);
       expect(screen.getByText('Couldn’t check engine workloads')).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(state.refetch).toHaveBeenCalledTimes(1);

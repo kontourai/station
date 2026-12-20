@@ -130,6 +130,14 @@
           ],
           [
             "Seatbelt profile under the real kernel",
+            "a hidden path that is a link stays hidden after the host replaces the link by rename (#4807)"
+          ],
+          [
+            "Seatbelt profile under the real kernel",
+            "a Station root that is a link keeps its installs readable through the link and its data hidden (#4807)"
+          ],
+          [
+            "Seatbelt profile under the real kernel",
             "a hidden file cannot be hard-linked or cloned into the workspace"
           ],
           [
@@ -247,6 +255,10 @@
           [
             "Seatbelt profile under the real kernel",
             "a process with an overlapping workspace is never observed confined"
+          ],
+          [
+            "Seatbelt profile under the real kernel",
+            "direct networking permits DNS but denies the credential service and data protection Keychain"
           ]
         ],
         "mayRuntimeSkip": [

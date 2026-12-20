@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/milestone-feed/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Four cropped captures for issue #5868 of the milestone-feed row in Settings, Advanced, Feature previews, at 1440 by 900 and 390 by 844 in both themes. Retention is stated as permanent. Added on 2026-12-08 by commit 9a46bccc4b (PR #5975, feat(orchestration): a stateless milestone feed for the operator, behind a preview).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says the captures show only the row's wording and state, because the feed has no screen.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "ce6fce865638765bc1a578f2e566de9e6bc99a42",
+
+  "notes": [
+    {"path":"docs/design/first-release-chat.md","note":"Checked the 'Reference chat and @ files' row: the + menu's Mention a file or chat row types @ (ComposerActionsMenu.tsx, ChatInputArea.tsx startMention) and the @ menu lists Files before Chats.","inputs":["docs/design/first-release-chat.md"]}
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "c71444faa9fe6fcae6dd6075bd51d1600c4d70ad",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Traced Linux grant assembly through the Claude adapter, the preflight argument builder and the final spawn. Local tests cover alternative addresses, encoded paths, symlink targets, grants and refusal before SDK startup. The replacement socket test needs a Linux kernel and was skipped on this Mac. Unadvertised abstract sockets remain reachable.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/security/confinement/bubblewrap.ts","src-server/security/confinement/__tests__/bubblewrap.test.ts","src-server/security/confinement/__tests__/bubblewrap.process.test.ts","src-server/providers/__tests__/claude-adapter-seatbelt.test.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked Linux start refusal and the remedy against the session bus parser and mount validation. The restriction applies to every listed address. Removing the variable cannot isolate abstract sockets. The macOS environment and remote connection rules are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the machine relationships guide's setup links, agent policy and route ownership against the new Linux start guidance. This restriction concerns a local engine launch and leaves remote authorization and pairing unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/automations.md","note":"Reviewed the automation execution policy and approval references. The Linux sandbox refuses an unmaskable session bus before launch. No scheduling, receipt or approval semantics changed.","inputs":["docs/design/approval-posture-server-ordered.md"]}
+  ]
+}

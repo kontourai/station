@@ -21,6 +21,7 @@ import {
 import { toolRequestSessionGrantFromPayload } from '@kontourai/station-shared/tool-request-preview';
 import { Hono } from 'hono';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { createDiagnosticsRoutes } from '../../../routes/system/diagnostics.js';
 import { createChildDelegationContext } from '../../../runtime/agents/delegation.js';
 import {
@@ -810,6 +811,220 @@ describe('#2316 inline approval card → Claude adapter', () => {
     }
   });
 
+  /**
+   * The diagnostics log route as a bound Agent caller reaches it, asking
+   * this suite's real service for chat approval.
+   */
+  function serverLogRoute(threadId: string) {
+    writeFileSync(
+      join(tmp, 'server-2026-08-01.ndjson'),
+      `${JSON.stringify({
+        timestamp: '2026-08-01T00:00:01.000Z',
+        level: 'warn',
+        msg: 'test log',
+        config: { apiKey: 'private-log-canary' },
+      })}\n`,
+    );
+    const app = new Hono();
+    app.use('*', async (c, next) => {
+      setRuntimeAuthenticatedRequestPrincipal(c.req.raw, {
+        kind: 'internal',
+        credential: 'test-internal',
+        authority: undefined,
+        source: 'bearer',
+        locality: 'home-possession',
+      });
+      expect(bindRuntimeLocalOperator(c.req.raw)).toBe(true);
+      bindStationControlRequestAuthority(c.req.raw, {
+        kind: 'caller',
+        boundOperator: true,
+        caller: {
+          sessionId: threadId,
+          assurance: 'bound',
+          principal: stationControlCallerPrincipal(
+            'owner-user',
+            'session-owner',
+          ),
+        },
+      });
+      bindStationControlRequestCurrent(c.req.raw, () => true);
+      await next();
+    });
+    app.route(
+      '/',
+      createDiagnosticsRoutes(
+        new DiagnosticsService(tmp),
+        createLogger({ name: 'server-log-approval-test', level: 'error' }),
+        createServerLogReader({ directory: tmp }),
+        { requestLogRead: service.requestServerLogRead.bind(service) },
+      ),
+    );
+    const approvals = () =>
+      eventStore
+        .listEvents(threadId)
+        .map(({ payload }) => payload)
+        .filter((event) => event.method === 'request.opened');
+    const answer = (
+      opened: { requestId: string; eventId: string },
+      decision: 'accept' | 'acceptForSession' | 'decline',
+    ) =>
+      service.dispatchWithReceipt(
+        {
+          type: 'respondToRequest',
+          threadId,
+          requestId: opened.requestId,
+          expectedRequestEventId: opened.eventId,
+          decision,
+        },
+        { serverLogReadDecisionAuthorized: () => true },
+      );
+    return {
+      read: () => app.request('/logs?level=warn'),
+      approvals,
+      answer,
+      async startTurn() {
+        await service.dispatch({
+          type: 'startSession',
+          input: { threadId, provider: 'claude' },
+        });
+        await service.dispatch({
+          type: 'sendTurn',
+          input: { threadId, input: 'Check recent warnings' },
+        });
+        await eventually(() =>
+          eventStore
+            .listEvents(threadId)
+            .find(({ payload }) => payload.method === 'turn.started'),
+        );
+      },
+    };
+  }
+
+  test('a single-query log approval admits exactly one read', async () => {
+    const route = serverLogRoute('claude-inline');
+    await route.startTurn();
+    const first = route.read();
+    const opened = await eventually(() => route.approvals()[0]);
+    await route.answer(opened, 'accept');
+    const firstResponse = await first;
+    expect(firstResponse.status).toBe(200);
+    expect(await firstResponse.json()).toMatchObject({
+      entries: [{ config: { apiKey: '[REDACTED]' } }],
+    });
+
+    // The next read asks again; declining it reads nothing.
+    const second = route.read();
+    const reopened = await eventually(() => route.approvals()[1]);
+    expect(reopened.requestId).not.toBe(opened.requestId);
+    await route.answer(reopened, 'decline');
+    expect((await second).status).toBe(403);
+    expect(route.approvals()).toHaveLength(2);
+  });
+
+  test('an unanswered log approval expires after one minute and its late answer is refused', async () => {
+    vi.useFakeTimers({
+      toFake: ['setTimeout', 'clearTimeout'],
+      shouldAdvanceTime: true,
+    });
+    try {
+      const route = serverLogRoute('claude-inline');
+      await route.startTurn();
+      const pending = route.read();
+      const opened = await eventually(() => route.approvals()[0]);
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(
+        eventStore
+          .listEvents('claude-inline')
+          .some(({ payload }) => payload.method === 'request.resolved'),
+      ).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      const response = await pending;
+      expect(response.status).toBe(403);
+      expect(JSON.stringify(await response.json())).not.toContain(
+        'private-log-canary',
+      );
+      expect(
+        eventStore
+          .listEvents('claude-inline')
+          .map(({ payload }) => payload)
+          .find((event) => event.method === 'request.resolved'),
+      ).toMatchObject({ requestId: opened.requestId, status: 'expired' });
+      await expect(route.answer(opened, 'acceptForSession')).rejects.toThrow();
+      // The refused late answer left no session grant behind.
+      const next = route.read();
+      await eventually(() => route.approvals()[1]);
+      expect(route.approvals()).toHaveLength(2);
+      await vi.advanceTimersByTimeAsync(60_000);
+      expect((await next).status).toBe(403);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  test('a server restart revokes a session log grant', async () => {
+    const route = serverLogRoute('claude-inline');
+    await route.startTurn();
+    const first = route.read();
+    await route.answer(
+      await eventually(() => route.approvals()[0]),
+      'acceptForSession',
+    );
+    expect((await first).status).toBe(200);
+    expect((await route.read()).status).toBe(200);
+    expect(route.approvals()).toHaveLength(1);
+
+    await service.shutdown();
+    const afterShutdown = await route.read();
+    expect(afterShutdown.status).toBe(403);
+    expect(JSON.stringify(await afterShutdown.json())).not.toContain(
+      'private-log-canary',
+    );
+    expect(route.approvals()).toHaveLength(1);
+
+    // The next process over the same store has no grant: it asks again.
+    const restartedAdapter = new ClaudeAdapter();
+    const restarted = new OrchestrationService({
+      adapterRegistry: {
+        register() {},
+        get: (provider) =>
+          provider === 'claude' ? restartedAdapter : undefined,
+        list: () => [restartedAdapter],
+      },
+      eventBus: new EventBus(),
+      eventStore,
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    restarted.initialize();
+    // A new session and turn in the restarted process, as after a reboot.
+    await restarted.dispatch({
+      type: 'startSession',
+      input: { threadId: 'claude-inline', provider: 'claude' },
+    });
+    await restarted.dispatch({
+      type: 'sendTurn',
+      input: { threadId: 'claude-inline', input: 'Check recent warnings' },
+    });
+    await eventually(() =>
+      eventStore
+        .listEvents('claude-inline')
+        .filter(({ payload }) => payload.method === 'turn.started').length > 1
+        ? true
+        : undefined,
+    );
+    const controller = new AbortController();
+    const asked = restarted.requestServerLogRead(
+      'claude-inline',
+      'Severity: warn',
+      controller.signal,
+    );
+    const reopened = await eventually(() => route.approvals()[1]);
+    expect(reopened).toMatchObject({ approvalOrigin: 'server-log' });
+    controller.abort();
+    await expect(asked).resolves.toBe(false);
+    await restarted.shutdown();
+    await restartedAdapter.stopSession('claude-inline').catch(() => undefined);
+  });
+
   test('a reload during the pending approval reads as a wait on the active turn, not read-only', async () => {
     // The public start command records the conversation the open read
     // resolves; the bare adapter dispatch above does not.
@@ -895,5 +1110,176 @@ describe('#2316 inline approval card → Claude adapter', () => {
         false,
       );
     }
+  });
+});
+
+/**
+ * #4057: on a stamped Claude turn the execution coordinator credits an event
+ * to the turn only when it names the send's invocation. A permission wait,
+ * its answer, and the turn's tool and content events carry it, so the
+ * turn-stall watch pauses for the person and counts the turn's progress.
+ */
+describe('#4057 Claude turn events reach the turn-stall watch', () => {
+  const STALL_WINDOW_MS = 100;
+  // Registered first, so its removal runs after the store closes below.
+  const makeTempDir = trackTempDirs();
+  let eventStore: EventStore;
+  let adapter: ClaudeAdapter;
+
+  function liveQuery() {
+    const pending: unknown[] = [];
+    let wake: (() => void) | undefined;
+    let closed = false;
+    return {
+      push(message: unknown) {
+        pending.push(message);
+        wake?.();
+      },
+      async *[Symbol.asyncIterator]() {
+        for (;;) {
+          while (pending.length === 0) {
+            if (closed) return;
+            await new Promise<void>((resolve) => {
+              wake = resolve;
+            });
+          }
+          yield pending.shift();
+        }
+      },
+      interrupt: vi.fn().mockResolvedValue(undefined),
+      supportedModels: vi.fn().mockResolvedValue([]),
+      close: vi.fn(() => {
+        closed = true;
+        wake?.();
+      }),
+      setModel: vi.fn().mockResolvedValue(undefined),
+      setPermissionMode: vi.fn().mockResolvedValue(undefined),
+      applyFlagSettings: vi.fn().mockResolvedValue(undefined),
+    };
+  }
+
+  beforeEach(() => {
+    eventStore = new EventStore(
+      join(makeTempDir('claude-turn-stall-'), 'orchestration.sqlite'),
+    );
+    adapter = new ClaudeAdapter();
+  });
+
+  afterEach(async () => {
+    await adapter.stopSession('claude-stall').catch(() => undefined);
+    mockQuery.mockReset();
+    eventStore.close();
+  });
+
+  test('a permission wait past the window is not a stall; the turn is watched again once answered, and its tool progress counts', async () => {
+    const query = liveQuery();
+    mockQuery.mockReturnValue(query);
+    const service = new OrchestrationService({
+      adapterRegistry: {
+        register() {},
+        get: (provider) => (provider === 'claude' ? adapter : undefined),
+        list: () => [adapter],
+      },
+      eventBus: new EventBus(),
+      eventStore,
+      loadAgentExecutionConfig: async () => ({
+        turnStallWindowMs: STALL_WINDOW_MS,
+      }),
+      logger: { debug: vi.fn(), warn: vi.fn() },
+    });
+    const threadId = 'claude-stall';
+    await service.dispatch(
+      {
+        type: 'startSession',
+        input: {
+          threadId,
+          provider: 'claude',
+          agent: { slug: 'stall-agent' },
+          metadata: { agentSlug: 'stall-agent' },
+        },
+      },
+      { userId: 'owner-user' },
+    );
+    const persisted = () =>
+      eventStore.listEvents(threadId).map(({ payload }) => payload);
+    const silence = async () =>
+      (
+        await service.listSessionReadModel(INTERNAL_SESSION_READ_SCOPE, {
+          purpose: 'session-list',
+        })
+      ).find((session) => session.threadId === threadId)?.turnProgress
+        ?.progressSilence;
+    const pastWindow = () =>
+      new Promise((resolve) => setTimeout(resolve, STALL_WINDOW_MS * 3));
+
+    await service.dispatch({
+      type: 'sendTurn',
+      input: { threadId, input: 'list the files' },
+    });
+    const started = await eventually(() =>
+      persisted().find((event) => event.method === 'turn.started'),
+    );
+    expect(started.invocationId).toEqual(expect.any(String));
+    const own = { turnId: started.turnId, invocationId: started.invocationId };
+
+    const canUseTool = sessionCanUseTool();
+    if (typeof canUseTool !== 'function')
+      throw new Error('the Claude adapter did not hand the SDK canUseTool');
+    const permission = canUseTool(
+      'Bash',
+      { command: 'ls' },
+      {
+        signal: new AbortController().signal,
+        toolUseID: 'toolu-stall-1',
+        suggestions: [],
+      },
+    );
+    const opened = await eventually(() =>
+      persisted().find((event) => event.method === 'request.opened'),
+    );
+    if (opened.method !== 'request.opened') throw new Error('unreachable');
+
+    // A person takes longer than the window to answer: not a stall.
+    await pastWindow();
+    expect(await silence()).toBeUndefined();
+    expect(opened).toMatchObject(own);
+
+    await service.dispatch({
+      type: 'respondToRequest',
+      threadId,
+      requestId: opened.requestId,
+      expectedRequestEventId: opened.eventId,
+      decision: 'accept',
+    });
+    await expect(permission).resolves.toMatchObject({ behavior: 'allow' });
+    expect(
+      await eventually(() =>
+        persisted().find((event) => event.method === 'request.resolved'),
+      ),
+    ).toMatchObject({ requestId: opened.requestId, ...own });
+
+    // Answered, the turn is watched again: a silent window is observed.
+    await pastWindow();
+    expect(await silence()).toBeDefined();
+
+    // The turn's tool progress names its send and counts as progress.
+    query.push({
+      type: 'tool_progress',
+      tool_use_id: 'toolu-stall-1',
+      tool_name: 'Bash',
+      parent_tool_use_id: null,
+      elapsed_time_seconds: 1,
+      uuid: 'progress-1',
+      session_id: 'native-session',
+    });
+    expect(
+      await eventually(() =>
+        persisted().find((event) => event.method === 'tool.progress'),
+      ),
+    ).toMatchObject(own);
+    const deadline = Date.now() + 5000;
+    while ((await silence()) !== undefined && Date.now() < deadline)
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(await silence()).toBeUndefined();
   });
 });

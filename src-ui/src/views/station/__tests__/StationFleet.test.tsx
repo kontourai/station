@@ -2,7 +2,12 @@
 
 import { resolve } from 'node:path';
 import {
+  availableRunnerSlots,
+  type RunnerCapacitySnapshot,
+} from '@kontourai/station-contracts/contribution';
+import {
   _setApiBase,
+  peerCredentialQueries,
   setClientCredentialResolver,
 } from '@kontourai/station-sdk';
 import { chromium } from '@playwright/test';
@@ -22,6 +27,13 @@ import { consumePendingConnectionsModal } from '../../../lib/connectionModalEven
 import { StationNav } from '../StationNav';
 import { StationPage } from '../StationPage';
 
+const checkedAt = Date.now();
+const remoteVps = {
+  environmentId: 'off',
+  apiBase: 'http://127.0.0.1:17661',
+  updatedAt: 12,
+};
+
 const state = vi.hoisted(() => ({
   enabled: false,
   catalogPending: false,
@@ -35,6 +47,8 @@ const state = vi.hoisted(() => ({
   tunnelPhase: 'connected',
   navigate: vi.fn(),
   peerFetch: vi.fn(),
+  canReview: false,
+  capacity: vi.fn(),
   posture: vi.fn(),
   status: vi.fn(),
   mobile: vi.fn(),
@@ -64,7 +78,38 @@ vi.mock('@kontourai/station-sdk', async (original) => {
         : [{ id: 'station-fleet-dashboard', enabled: state.enabled }],
     }),
     useSystemStatusForApiBaseQuery: state.status,
-    usePairedDevicesQuery: () => result([]),
+    usePairedDevicesQuery: () =>
+      result([
+        { id: 'phone', kind: 'device', name: 'Phone', revokedAt: null },
+        {
+          id: 'remote',
+          kind: 'delegation',
+          name: 'Office notebook',
+          revokedAt: null,
+          scope: 'orchestration:operate',
+          effectiveScope: 'orchestration:read',
+        },
+        {
+          id: 'approved',
+          kind: 'delegation',
+          name: 'Workshop',
+          revokedAt: null,
+          scope: 'orchestration:operate',
+        },
+        {
+          id: 'revoked',
+          kind: 'delegation',
+          name: 'Retired sender',
+          revokedAt: 42,
+        },
+        {
+          id: 'suspended',
+          kind: 'delegation',
+          name: 'Suspended sender',
+          revokedAt: null,
+          suspended: {},
+        },
+      ]),
     useStationPeopleQuery: () => result([]),
     useOrchestrationSessionsQuery: () =>
       result([
@@ -182,7 +227,7 @@ function renderRoute(path: string) {
     );
   };
   const view = render(route(path));
-  return { ...view, go: (path: string) => view.rerender(route(path)) };
+  return { ...view, client, go: (path: string) => view.rerender(route(path)) };
 }
 
 beforeEach(() => {
@@ -191,6 +236,7 @@ beforeEach(() => {
   state.enabled = false;
   state.catalogPending = false;
   state.operator = true;
+  state.canReview = false;
   state.unverified = false;
   state.scopes = [];
   state.phone = false;
@@ -244,17 +290,24 @@ beforeEach(() => {
           label: 'Linux Studio',
           apiBase: 'https://studio.example.ts.net',
           scope: 'orchestration:read orchestration:operate inference:invoke',
-          readiness: { status: 'online' },
+          readiness: {
+            status: 'online',
+            checkedAt: Date.now(),
+            software: {
+              version: '1.2.3',
+              portableExecutionOffers: true,
+              delegationAttemptClaims: true,
+            },
+          },
         },
         {
-          environmentId: 'off',
-          updatedAt: 12,
+          ...remoteVps,
           label: 'Remote VPS',
-          apiBase: 'https://vps.example.test',
           scope: 'orchestration:read',
           readiness: {
             status: state.offlinePeer,
-            checkedAt: state.offlinePeer === 'online' ? 5678 : 1234,
+            checkedAt:
+              state.offlinePeer === 'online' ? checkedAt : checkedAt - 60_000,
           },
         },
         {
@@ -267,11 +320,36 @@ beforeEach(() => {
       ],
     });
   });
-  vi.stubGlobal('fetch', async (url: string) => {
+  let current = capacity();
+  state.capacity.mockImplementation(async (init: RequestInit) => {
+    if (init.method === 'PUT') {
+      const { maxConcurrent, draining } = JSON.parse(String(init.body));
+      current = {
+        ...current,
+        maxConcurrent,
+        draining,
+        available: availableRunnerSlots(
+          { maxConcurrent, draining },
+          current.active,
+        ),
+        revision: current.revision + 1,
+      };
+    }
+    return Response.json({ success: true, data: current });
+  });
+  vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === `${state.scope.apiBase}/api/project-contributions/capacity`)
+      return state.capacity(init);
     if (url === `${state.scope.apiBase}/api/attention`) {
       return Response.json({
         success: true,
         data: { items: [], pendingCount: 0 },
+      });
+    }
+    if (url === `${state.scope.apiBase}/api/environments/peers/enrollments`) {
+      return Response.json({
+        success: true,
+        data: { canEnroll: state.canReview },
       });
     }
     if (url === `${state.scope.apiBase}/api/environments/peers`) {
@@ -320,6 +398,92 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+function capacity(): RunnerCapacitySnapshot {
+  return {
+    active: 1,
+    unresolved: 1,
+    observedAt: Date.now(),
+    available: 2,
+    draining: false,
+    maxConcurrent: 3,
+    revision: 4,
+  };
+}
+
+function savedCapacity() {
+  const writes = state.capacity.mock.calls.filter(
+    ([init]) => init.method === 'PUT',
+  );
+  expect(writes).toHaveLength(1);
+  return JSON.parse(writes[0][0].body);
+}
+
+test('Fleet displays busy slots and saves a reversible pause with the reviewed revision', async () => {
+  state.enabled = true;
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByText('Manage capacity'));
+  expect(screen.getByText('1 of 3 active')).toBeTruthy();
+  expect(screen.getByText(/1 awaiting confirmation/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText('New tasks and replies'), {
+    target: { value: 'pause' },
+  });
+  fireEvent.click(screen.getByText('Save capacity'));
+  await screen.findByText(/Paused. Current work can finish/);
+  expect(savedCapacity()).toEqual({
+    maxConcurrent: 3,
+    draining: true,
+    expectedRevision: 4,
+  });
+});
+
+test('only clearing a capacity limit can remove it, even after an incomplete number', async () => {
+  state.enabled = true;
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByText('Manage capacity'));
+  const input = screen.getByLabelText('Simultaneous tasks');
+  const save = screen.getByRole<HTMLButtonElement>('button', {
+    name: 'Save capacity',
+  });
+  for (const value of ['2e', '-', ' ', '3.5', '1e2', '0', '257']) {
+    fireEvent.change(input, { target: { value } });
+    expect(input.getAttribute('aria-invalid')).toBe('true');
+    expect(save.disabled).toBe(true);
+  }
+  fireEvent.change(input, { target: { value: '' } });
+  expect(input.getAttribute('aria-invalid')).toBe('false');
+  expect(save.disabled).toBe(false);
+  fireEvent.click(save);
+  await screen.findByText('No task limit set.');
+  expect(savedCapacity()).toEqual({
+    maxConcurrent: null,
+    draining: false,
+    expectedRevision: 4,
+  });
+});
+
+test('a concurrent capacity edit keeps the draft and requires reloading before another write', async () => {
+  state.enabled = true;
+  state.capacity.mockImplementation(async (init: RequestInit) =>
+    init.method === 'PUT'
+      ? Response.json({ success: false }, { status: 409 })
+      : Response.json({ success: true, data: capacity() }),
+  );
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByText('Manage capacity'));
+  fireEvent.change(screen.getByLabelText('Simultaneous tasks'), {
+    target: { value: '8' },
+  });
+  fireEvent.click(screen.getByText('Save capacity'));
+  await screen.findByText('Load current settings');
+  expect(screen.getByDisplayValue('8')).toBeTruthy();
+  expect(
+    (screen.getByRole('button', { name: 'Save capacity' }) as HTMLButtonElement)
+      .disabled,
+  ).toBe(true);
+  fireEvent.click(screen.getByText('Load current settings'));
+  expect(screen.getByDisplayValue('3')).toBeTruthy();
+});
+
 function peerForbidden() {
   return Response.json(
     { success: false, error: 'Insufficient scope' },
@@ -364,9 +528,7 @@ test('a direct Fleet URL waits for the preview catalog and replaces the route wh
   expect(
     screen.getByRole('link', { name: 'Overview' }).getAttribute('aria-current'),
   ).toBe('page');
-  expect(
-    screen.queryByRole('link', { name: 'Stations (Execution hosts)' }),
-  ).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Fleet' })).toBeNull();
   expect(screen.queryByRole('region', { name: 'Execution hosts' })).toBeNull();
   expect(
     within(screen.getByRole('navigation', { name: 'Station' })).getByRole(
@@ -383,9 +545,7 @@ test('a direct Fleet URL waits for the preview catalog and replaces the route wh
 
   state.phone = true;
   view.go('/station');
-  expect(
-    screen.queryByRole('link', { name: 'Stations (Execution hosts)' }),
-  ).toBeNull();
+  expect(screen.queryByRole('link', { name: 'Fleet' })).toBeNull();
   expect(
     screen.getByRole('link', { name: /Devices with access/ }),
   ).toBeTruthy();
@@ -402,8 +562,10 @@ test.each(['/station/other-stations', '/station/fleet'])(
     renderRoute(path);
     const connect = await screen.findByRole('button', {
       name: 'Connect for tasks',
+      description: 'Studio Mac to Another Station',
     });
-    expect(screen.getByText('Send work from Studio Mac')).toBeTruthy();
+    const setup = within(screen.getByRole('region', { name: 'Add Station' }));
+    expect(setup.getByText('This device')).toBeTruthy();
     expect(
       screen
         .getByRole('link', { name: 'Open another Station' })
@@ -424,10 +586,27 @@ test('Other Stations shows task permission independently of a responding address
   state.offlinePeer = 'online';
   renderRoute('/station/other-stations');
   await screen.findByText('Linux Studio');
-  expect(screen.getAllByText(/Reachable/)).toHaveLength(3);
+  expect(screen.getAllByText(/Online/)).toHaveLength(3);
   expect(screen.getAllByText('Read-only')).toHaveLength(2);
-  expect(screen.getAllByText('Task access granted')).toHaveLength(1);
+  expect(screen.getAllByText('Task access saved')).toHaveLength(1);
+  expect(screen.queryByText('Task access granted')).toBeNull();
   expect(screen.queryByText('Can send work')).toBeNull();
+});
+
+test('Other Stations retires a cached Online badge while a refresh is pending', async () => {
+  const view = renderRoute('/station/other-stations');
+  await screen.findByText('Linux Studio');
+  expect(screen.getAllByText('Online').length).toBeGreaterThan(0);
+  const key = peerCredentialQueries.list(state.scope).queryKey;
+  state.peerFetch.mockImplementation(() => new Promise(() => {}));
+  view.client.setQueryData(key, view.client.getQueryData(key), {
+    updatedAt: Date.now() - 60_000,
+  });
+  void view.client.invalidateQueries({ queryKey: key });
+  await screen.findAllByText('Not checked');
+  expect(screen.queryByText('Online')).toBeNull();
+  expect(screen.getByText('Unreachable')).toBeTruthy();
+  await view.client.cancelQueries({ queryKey: key });
 });
 
 test('Other Stations explains a changed identity and never assumes an older host is online', async () => {
@@ -454,9 +633,9 @@ test('Other Stations explains a changed identity and never assumes an older host
   state.enabled = true;
   const view = renderRoute('/station/other-stations');
   await screen.findByText(/a different Station answers/);
-  expect(screen.getByText('Unconfirmed')).toBeTruthy();
+  expect(screen.getByText('Not checked')).toBeTruthy();
   expect(screen.getByText('No task access')).toBeTruthy();
-  expect(screen.queryByText(/Reachable/)).toBeNull();
+  expect(screen.queryByText(/Online/)).toBeNull();
   view.go('/station/fleet');
   const card = within(await screen.findByRole('article', { name: 'Studio' }));
   expect(card.getByText('Identity changed')).toBeTruthy();
@@ -477,10 +656,8 @@ test('a fresh direct check updates the shared inventory while task access stays 
     return Response.json({
       success: true,
       data: {
-        environmentId: 'off',
-        apiBase: 'https://vps.example.test',
-        updatedAt: 12,
-        readiness: { status: 'online', checkedAt: 5678 },
+        ...remoteVps,
+        readiness: { status: 'online', checkedAt },
       },
     });
   });
@@ -493,9 +670,9 @@ test('a fresh direct check updates the shared inventory while task access stays 
     screen.getByRole('region', { name: 'Station connections' }),
   );
   expect(
-    graph.getByRole('button', { name: /Remote VPS.*Offline.*Read-only/ }),
+    graph.getByRole('button', { name: /Remote VPS.*Unreachable.*Read-only/ }),
   ).toBeTruthy();
-  expect(card.getByText('Offline')).toBeTruthy();
+  expect(card.getByText('Unreachable')).toBeTruthy();
   fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
   expect(state.checkPeer).not.toHaveBeenCalled();
   fireEvent.click(card.getByRole('button', { name: 'Check connection' }));
@@ -505,11 +682,13 @@ test('a fresh direct check updates the shared inventory while task access stays 
     ),
   ).toBe(true);
   release();
-  await card.findByText('Reachable');
+  await card.findByText('Online');
+  await card.findByText('Connection checked');
   expect(
-    graph.getByRole('button', { name: /Remote VPS.*Reachable.*Read-only/ }),
+    graph.getByRole('button', {
+      name: /Remote VPS.*Online.*Local address.*Read-only/,
+    }),
   ).toBeTruthy();
-  expect(card.getByText('Connection checked')).toBeTruthy();
   expect(card.getByText('Read-only')).toBeTruthy();
   expect(state.checkPeer).toHaveBeenCalledExactlyOnceWith(
     `${state.scope.apiBase}/api/environments/peers/readiness?environmentId=off&updatedAt=12`,
@@ -539,7 +718,7 @@ test.each([
     fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
     fireEvent.click(card.getByRole('button', { name: 'Check connection' }));
     await card.findByText(message);
-    expect(card.getByText('Offline')).toBeTruthy();
+    expect(card.getByText('Unreachable')).toBeTruthy();
     expect(
       card
         .getByRole('button', { name: 'Check connection' })
@@ -577,6 +756,19 @@ test('Other Stations retries a failed inventory read and stops offering setup wh
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
 
+test('a local sign-in can request review from Fleet and Other Stations without gaining the terminal controls', async () => {
+  state.enabled = true;
+  state.operator = false;
+  state.scopes = ['access:manage'];
+  state.canReview = true;
+  const view = renderRoute('/station/other-stations');
+  await screen.findByRole('button', { name: 'Connect for tasks' });
+  expect(screen.queryByText('Set up from a terminal')).toBeNull();
+  view.go('/station/fleet');
+  const fleet = await screen.findByRole('region', { name: 'Execution hosts' });
+  await within(fleet).findByRole('button', { name: 'Connect for tasks' });
+});
+
 test('a device with inventory access can read Other Stations without being offered enrollment', async () => {
   state.operator = false;
   state.scopes = ['access:manage'];
@@ -605,7 +797,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   const view = renderRoute('/station');
   const fleetLink = within(
     screen.getByRole('navigation', { name: 'Station' }),
-  ).getByRole('link', { name: 'Stations (Execution hosts)' });
+  ).getByRole('link', { name: 'Fleet' });
   fireEvent.click(fleetLink);
   expect(state.navigate).toHaveBeenCalledWith('/station/fleet');
   view.go(fleetLink.getAttribute('href')!);
@@ -659,8 +851,8 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   const peer = await within(fleet).findByRole('article', {
     name: 'Linux Studio',
   });
-  expect(within(peer).getByText('Reachable')).toBeTruthy();
-  expect(within(peer).getByText('Task access granted')).toBeTruthy();
+  expect(within(peer).getByText('Online')).toBeTruthy();
+  expect(within(peer).getByText('Task access saved')).toBeTruthy();
   expect(within(peer).getByText('Tailscale HTTPS')).toBeTruthy();
   fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
   const graph = within(fleet).getByRole('region', {
@@ -669,7 +861,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(graph).getByText('This device')).toBeTruthy();
   fireEvent.click(
     within(graph).getByRole('button', {
-      name: /Linux Studio.*Reachable.*Tailscale HTTPS.*Task access granted/,
+      name: /Linux Studio.*Online.*Tailscale HTTPS.*Task access saved/,
     }),
   );
   expect(document.activeElement).toBe(peer);
@@ -691,6 +883,8 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(peer).queryByText('https://studio.example.ts.net')).toBeNull();
   fireEvent.click(details);
   expect(within(peer).getByText('https://studio.example.ts.net')).toBeTruthy();
+  expect(within(peer).getByText('1.2.3')).toBeTruthy();
+  expect(within(peer).getByText('Duplicate protection')).toBeTruthy();
   expect(
     within(peer).getByText(/Choose this Station when you delegate/),
   ).toBeTruthy();
@@ -699,7 +893,9 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(peer).queryByText('0')).toBeNull();
 
   const offline = within(fleet).getByRole('article', { name: 'Remote VPS' });
-  expect(within(offline).getByText('Offline')).toBeTruthy();
+  expect(within(offline).getByText('Unreachable')).toBeTruthy();
+  expect(within(offline).getByText('Local address')).toBeTruthy();
+  expect(within(offline).queryByText('This computer')).toBeNull();
   fireEvent.click(
     within(offline).getByRole('button', { name: 'Connection details' }),
   );
@@ -737,6 +933,61 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
     screen.getByRole('region', { name: 'Devices with access' }).textContent,
   ).toContain('Paired phone');
   expect(screen.queryByRole('article', { name: 'Linux Studio' })).toBeNull();
+});
+
+test('the receiver distinguishes incoming grants from return routes, with effective permissions only', async () => {
+  state.enabled = true;
+  const view = renderRoute('/station/fleet');
+  const incoming = within(
+    await screen.findByRole('region', { name: 'Incoming connections' }),
+  );
+  expect(incoming.getByText('Office notebook')).toBeTruthy();
+  expect(incoming.getByText('Read-only')).toBeTruthy();
+  expect(incoming.getByText('Task access granted')).toBeTruthy();
+  expect(incoming.queryByText('Task access saved')).toBeNull();
+  expect(incoming.getAllByRole('listitem')).toHaveLength(2);
+  expect(
+    incoming
+      .getByRole('link', { name: 'Review incoming access' })
+      .getAttribute('href'),
+  ).toBe('/station/devices');
+  expect(screen.queryByRole('article', { name: 'Office notebook' })).toBeNull();
+  state.health = 'disconnected';
+  view.go('/station/fleet');
+  expect(
+    screen.queryByRole('region', { name: 'Incoming connections' }),
+  ).toBeNull();
+});
+
+test('the connection map moves focus to a host without switching Stations or treating SSH as a peer grant', async () => {
+  state.enabled = true;
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
+  const map = within(
+    screen.getByRole('region', { name: 'Station connections' }),
+  );
+  const link = await map.findByRole('button', {
+    name: /Linux Studio.*Online.*Tailscale HTTPS.*Task access saved/,
+  });
+  expect(
+    map.getByRole('button', {
+      name: /Remote VPS.*Unreachable.*Local address.*Read-only/,
+    }),
+  ).toBeTruthy();
+  expect(
+    map.getByRole('button', { name: /SSH runner/ }).textContent,
+  ).not.toMatch(/Read-only/);
+  expect(map.getAllByRole('button')).toHaveLength(4);
+  expect(map.queryByText('Office notebook')).toBeNull();
+  fireEvent.click(map.getByRole('button', { name: /Studio Mac.*Connected/ }));
+  expect(document.activeElement).toBe(
+    screen.getByRole('article', { name: 'Studio Mac' }),
+  );
+  fireEvent.click(link);
+  expect(document.activeElement).toBe(
+    screen.getByRole('article', { name: 'Linux Studio' }),
+  );
+  expect(state.navigate).not.toHaveBeenCalled();
 });
 
 test('This Station stops showing cached activity when the connection drops', async () => {
@@ -852,8 +1103,9 @@ test('switching people on one Station hides the previous inventory before the ne
   expect(screen.queryByText('Linux Studio')).toBeNull();
 });
 
-test('a host device sees the storage and inventory its Station returns without gaining enrollment rights', async () => {
+test('a phone with inventory access can reach device setup without gaining task enrollment rights', async () => {
   state.enabled = true;
+  state.phone = true;
   state.operator = false;
   state.scopes = ['access:manage'];
   state.offlinePeer = 'online';
@@ -875,6 +1127,11 @@ test('a host device sees the storage and inventory its Station returns without g
   expect(
     screen.queryByRole('button', { name: 'Connect for tasks' }),
   ).toBeNull();
+  const setup = within(screen.getByRole('region', { name: 'Add Station' }));
+  await setup.findByText(/Ask the owner to set this up on/);
+  fireEvent.click(setup.getByRole('link', { name: 'Open another Station' }));
+  expect(state.navigate).toHaveBeenCalledWith('/station/saved');
+  expect(consumePendingConnectionsModal()).toBeNull();
 });
 
 test('a non-owner sees the owner-only note without making a peer credentials request', async () => {
@@ -933,7 +1190,7 @@ test.skipIf(!browserAvailable)(
     state.phone = true;
     const view = renderRoute('/station');
     const fleetLink = screen.getByRole('link', {
-      name: 'Stations (Execution hosts)',
+      name: 'Fleet',
     });
     expect(
       screen.getByRole('link', { name: /Devices with access/ }),
@@ -949,6 +1206,7 @@ test.skipIf(!browserAvailable)(
         await within(fleet).findByRole('article', { name: 'Linux Studio' }),
       ).getByRole('button', { name: 'Connection details' }),
     );
+    fireEvent.click(await within(fleet).findByText('Manage capacity'));
     fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
     const fleetMarkup = fleet.outerHTML;
     view.go('/station/other-stations');
@@ -958,6 +1216,7 @@ test.skipIf(!browserAvailable)(
       '../../../index.css',
       '../station.css',
       '../../../components/PageGroup.css',
+      '../../../components/ActionRow.css',
       '../../../components/ConnectionGraph.css',
       '../../../components/DisclosureToggle.css',
       '../../../components/StatusSummary.css',
@@ -982,17 +1241,55 @@ test.skipIf(!browserAvailable)(
             await page.setContent(
               `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1"><style>${css}</style></head><body>${markup}</body></html>`,
             );
-            const setup = page.getByRole('button', {
-              name: 'Connect for tasks',
-            });
-            await setup.focus();
-            expect(
-              await setup.evaluate(
-                (node) =>
-                  node === document.activeElement &&
-                  node.getBoundingClientRect().right <= window.innerWidth,
-              ),
-            ).toBe(true);
+            const setup = page.getByRole('region', { name: 'Add Station' });
+            for (const choice of [
+              setup.getByRole('link', { name: 'Open another Station' }),
+              setup.getByRole('button', { name: 'Connect for tasks' }),
+            ]) {
+              await choice.focus();
+              expect(
+                await choice.evaluate((node) => {
+                  const { left, right, top, height, width } =
+                    node.getBoundingClientRect();
+                  return (
+                    node === document.activeElement &&
+                    left >= 0 &&
+                    right <= window.innerWidth &&
+                    height >= 44 &&
+                    document.elementFromPoint(
+                      left + width / 2,
+                      top + height / 2,
+                    ) === node
+                  );
+                }),
+              ).toBe(true);
+            }
+            if (name === 'station-fleet') {
+              const destination = page.getByRole('button', {
+                name: /Linux Studio.*Online/,
+              });
+              await destination.focus();
+              expect(
+                (await destination.boundingBox())?.height,
+              ).toBeGreaterThanOrEqual(44);
+              const limit = page.getByLabel('Simultaneous tasks');
+              await limit.clear();
+              await limit.pressSequentially('2e');
+              expect(await limit.inputValue()).toBe('2e');
+              await limit.fill('7');
+              expect(await limit.inputValue()).toBe('7');
+              await page
+                .getByLabel('New tasks and replies')
+                .selectOption('pause');
+              if (width === 390)
+                expect(
+                  (
+                    await page
+                      .getByRole('button', { name: 'Manage capacity' })
+                      .boundingBox()
+                  )?.height,
+                ).toBeGreaterThanOrEqual(44);
+            }
             if (width === 390) {
               const disclosure = page
                 .getByRole('button', {
@@ -1004,9 +1301,6 @@ test.skipIf(!browserAvailable)(
                 .first();
               expect(
                 (await disclosure.boundingBox())?.height,
-              ).toBeGreaterThanOrEqual(44);
-              expect(
-                (await setup.boundingBox())?.height,
               ).toBeGreaterThanOrEqual(44);
             }
             expect(

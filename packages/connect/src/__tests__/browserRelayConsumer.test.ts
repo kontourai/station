@@ -10,6 +10,8 @@ import {
   signStationConnectionProof,
 } from '@kontourai/station-shared/connection-proof';
 import { describe, expect, test, vi } from 'vitest';
+import type { ApplicationChannel } from '../core/applicationChannel.js';
+import { writeApplicationFrame } from '../core/applicationChannelFrames.js';
 import {
   createBrowserPionConnection,
   type PionSignalingClient,
@@ -807,6 +809,82 @@ describe('browser relay consumer (public boundary)', () => {
     await expect(
       conn2.openApplicationChannel(snap2, new AbortController().signal),
     ).rejects.toThrow(/channel-boom/);
+  });
+
+  test('bounds relay startup, never dispatches a cancelled waiter and releases on body cancellation', async () => {
+    const applicationOrigin = 'https://app.example';
+    const snapshot = {
+      applicationOrigin,
+      generation: 1,
+      stationId: randomUUID(),
+      connectionId: randomUUID(),
+    };
+    const sent: string[] = [];
+    const openApplicationChannel = vi.fn(
+      async (): Promise<ApplicationChannel> => {
+        let reply: (frame: unknown) => void;
+        return {
+          close: vi.fn(),
+          subscribe(receive) {
+            reply = receive;
+            return () => {};
+          },
+          send(frame) {
+            const message = JSON.parse(frame);
+            if (message.type !== 'request') return;
+            sent.push(message.path);
+            reply(
+              writeApplicationFrame({
+                type: 'response',
+                status: 200,
+                headers: [],
+              }),
+            );
+          },
+        };
+      },
+    );
+    const transport = createSelfHostedApplicationTransport({
+      owner: {
+        connect: async () => snapshot,
+        reconnect: async () => snapshot,
+        close: vi.fn(),
+        isCurrent: async () => true,
+        openApplicationChannel,
+      },
+      applicationOrigin,
+      snapshot,
+      signal: new AbortController().signal,
+    });
+    const read = (index: number, signal?: AbortSignal) =>
+      transport.transport(
+        new Request(applicationOrigin + '/' + index, { signal }),
+      );
+    try {
+      const active = await Promise.all(
+        Array.from({ length: 6 }, (_, i) => read(i)),
+      );
+      const abort = new AbortController();
+      const cancelled = read(6, abort.signal);
+      const next = read(7);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(openApplicationChannel).toHaveBeenCalledTimes(6);
+      abort.abort();
+      await expect(cancelled).rejects.toThrow(/cancelled/);
+      await active[0]!.body!.cancel();
+      expect((await next).status).toBe(200);
+      expect(sent).toEqual([
+        ...Array.from({ length: 6 }, (_, i) => '/' + i),
+        '/7',
+      ]);
+      const waiting = read(8);
+      await new Promise((resolve) => setImmediate(resolve));
+      transport.close();
+      await expect(waiting).rejects.toThrow(/cancelled/);
+      expect(openApplicationChannel).toHaveBeenCalledTimes(7);
+    } finally {
+      transport.close();
+    }
   });
 
   test('transport composer requires snapshot origin and retires on close', async () => {

@@ -71,6 +71,7 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
 }));
 vi.mock('../contexts/KeyboardShortcutsContext', () => ({
   withShortcutHint: (label: string) => label,
+  useOptionalKeyboardShortcuts: () => null,
 }));
 vi.mock('../components/icons/AgentIcon', () => ({
   // Fixed 20px, matching the real call's `size={20}`, so the row's geometry
@@ -498,7 +499,7 @@ describe.skipIf(!chromiumAvailable).each(['dark', 'light'])(
             'components/control-surfaces.css',
             'components/chat/chat.css',
             'components/chat-start/StartComposer.css',
-            'components/session/SessionModelPicker.css',
+            'components/agent-model/AgentModelPicker.css',
           ]
             .map((path) => resolveCssImports(resolve(HERE, '..', path)))
             .join('\n');
@@ -514,7 +515,7 @@ describe.skipIf(!chromiumAvailable).each(['dark', 'light'])(
               document.getAnimations().map((animation) => animation.finished),
             ),
           );
-          const picker = page.locator('.session-model-picker');
+          const picker = page.locator('.agent-model-picker');
           const box = await picker.boundingBox();
           expect(box).not.toBeNull();
           expect(box!.x).toBeGreaterThanOrEqual(0);

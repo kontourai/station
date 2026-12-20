@@ -1,0 +1,27 @@
+{
+  "path": "examples/product-workshop/skills/product-workshop/SKILL.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The instructions for the Product workshop example's single skill, with eight named focus modes. Checked the frontmatter against the skill loader's rules, the focus names and behaviors against the experience definition, and the file's digest against the definition the plugin manifest references.",
+
+  "limits": "This review does not establish how a model behaves when it follows the text, how any provider treats implicit invocation, or any installed, browser, native or released-package journey. No test, build or author validation was executed.",
+
+  "sources": [
+    "examples/product-workshop/plugin.json",
+
+    "examples/product-workshop/io.kontourai.station/experiences/product-workshop.json",
+
+    "examples/product-workshop/README.md",
+
+    "packages/shared/src/skill-experience-author.ts",
+
+    "src-server/services/plugins/agent-plugin-loader.ts",
+
+    "src-server/routes/agents/__tests__/skill-experiences.routes.test.ts"
+  ],
+
+  "checks": []
+}

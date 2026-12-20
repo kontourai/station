@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  fulfillStationShellRead,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 
 /**
  * The semantic status token families — error/danger and success — measured the
@@ -68,6 +71,8 @@ async function mockReady(page: import('@playwright/test').Page) {
   );
   await page.route('**/api/**', async (route) => {
     const path = new URL(route.request().url()).pathname;
+    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+      return;
     const body =
       path === '/api/system/status'
         ? {

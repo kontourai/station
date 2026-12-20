@@ -512,6 +512,40 @@ test('only a directly authenticated request and its unchanged bounded-body trans
   expect(service.captureSharedTaskSession(transferred)).toBeUndefined();
 });
 
+test.each(['successor', 'revocation', 'request change'] as const)(
+  'identical direct rechecks preserve the witness until a %s, even if the original returns',
+  async (change) => {
+    const { service, adapter } = directAuthentication();
+    const original = request();
+    await service.authenticate(original);
+    const standing = service.captureSharedTaskSession(original);
+    if (!standing) throw Error('Expected a verified direct session');
+    await service.authenticate(original);
+    expect(standing.current()).toBe(true);
+    const authenticate = vi.mocked(adapter.authenticate);
+    if (change === 'successor') {
+      authenticate.mockResolvedValueOnce({
+        kind: 'authenticated',
+        session: { ...session(), sessionId: 'successor' },
+      });
+    } else if (change === 'revocation') {
+      authenticate.mockResolvedValueOnce({
+        kind: 'invalid',
+        reason: 'revoked',
+      });
+    } else {
+      original.headers.set('Cookie', 'fixture_account=replaced');
+    }
+    await service.authenticate(original);
+    expect(standing.current()).toBe(false);
+    original.headers.set('Cookie', 'fixture_account=valid');
+    await service.authenticate(original);
+    expect(authenticate).toHaveBeenCalledTimes(4);
+    expect(standing.current()).toBe(false);
+    expect(service.captureSharedTaskSession(original)?.current()).toBe(true);
+  },
+);
+
 test('removing a verified continuation cannot reclassify a matching cookie as direct', async () => {
   const { service } = directAuthentication();
   const direct = await new DeploymentAuthenticationService(

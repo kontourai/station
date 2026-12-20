@@ -1,0 +1,31 @@
+{
+  "revision": "4f77978fc0e7e5a38f0c67d57c409d8c62850e34",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked the 0.3.345 installed Agent SDK declaration for settingSources defaults and the requestId, decisionReason and matchedAskRule fields. The real SDK with a stand-in CLI and the ACP adapter suites passed. Updated the resolved package citation and current version references. Historical live observations retain their original versions.","inputs":["docs/conformance/tool-policy-delivery.md","package.json#/dependencies/@agentclientprotocol~1sdk","package.json#/dependencies/@anthropic-ai~1claude-agent-sdk","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.331","pnpm-lock.yaml#/packages/@anthropic-ai~1claude-agent-sdk@0.3.345"]},
+
+    {"path":"docs/design/pnpm-workspace-installation.md","note":"Verified the managed frozen install and synchronization of importer snapshots after the broker PGlite dev dependency moved to 0.6.3. Workspace membership, install commands and lifecycle rules are unchanged.","inputs":["docs/design/pnpm-workspace-installation.md","pnpm-lock.yaml#/importers/packages~1telemetry-broker/devDependencies/@electric-sql~1pglite"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Oxlint stays pinned to an exact registry version, now 1.97.0. The Veritas plugin, configuration, script entry points and suppression rules are unchanged.","inputs":["docs/guides/code-hygiene.md","package.json#/devDependencies/oxlint"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Compared both lockfile sections with main and the proposed graph. Verified the existing patch bindings, managed install, runtime artifacts and lifecycle tests with Koffi and MCP held at their approved versions. Historical advisory observations remain scoped to their cited revisions.","inputs":["docs/guides/dependency-security.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the Basis pane manifest and documented build and consumption paths. Only the jsdom development range moves to ^31.2.0. Runtime dependencies, pane exports, build scripts and distribution inputs are unchanged.","inputs":["docs/guides/development.md","packages/basis-pane/package.json"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the jsdom 31.2.0 test environment update against the keyboard and context menu guidance. Event handlers and real browser requirements are unchanged. A simulated DOM test still cannot establish native menu behavior.","inputs":["docs/guides/responsive-ui.md","package.json#/devDependencies/jsdom"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the Shiki 4.6.1 and @pierre/diffs 1.7.3 upgrade against the shared theme and shadow root styling. The production UI builds with the same renderer configuration, tokens and stylesheet boundaries.","inputs":["docs/guides/theming.md","package.json#/dependencies/@pierre~1diffs","package.json#/dependencies/shiki"]},
+
+    {"path":"docs/privacy-policy.md","note":"Reviewed updated package and snapshot entries against the data flows described here. Existing providers and authentication libraries change versions. No new integration, endpoint, data collection setting, permission or retention policy is introduced by the manifest changes.","inputs":["docs/privacy-policy.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/reference/config.md","note":"Checked Strands 1.28.0 against runtime selection, tool filtering and approval guidance. Tool loader and agent hook tests pass. Station config keys, defaults and per-runtime limit selection stay unchanged.","inputs":["docs/reference/config.md","package.json#/dependencies/@strands-agents~1sdk"]},
+
+    {"path":"docs/reference/play-data-safety.md","note":"Reviewed the updated lockfile against the mobile disclosure scope. No Android permission, data destination, collection toggle or platform manifest changed. The Tauri API stays on the current Rust minor line. This review makes no store submission claim.","inputs":["docs/reference/play-data-safety.md","pnpm-lock.yaml#/packages","pnpm-lock.yaml#/snapshots"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked jose 6.3.1 and SimpleWebAuthn server 14.2.0 against the enrollment and credential boundaries. Local account passkeys and operator enrollment tests pass. The updates leave Station challenge, token and approval policies in place.","inputs":["docs/security/remote-access-threat-model.md","package.json#/dependencies/@simplewebauthn~1server","package.json#/dependencies/jose"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"The Fieldwork importer still resolves 0.15.0. The peer snapshot now references the updated AWS credential provider via OpenAI. The example manifest, API usage, scripts and prerequisites stay unchanged.","inputs":["examples/fieldwork-review/README.md","pnpm-lock.yaml#/importers/examples~1fieldwork-review/dependencies/@kontourai~1fieldwork"]},
+
+    {"path":"packages/telemetry-broker/README.md","note":"Compared the telemetry broker manifest with the broker and deployment guidance. PGlite changes from 0.6.1 to 0.6.3 for tests only. PostgreSQL runtime support, deployment configuration, stored data and retention settings are unchanged.","inputs":["packages/telemetry-broker/README.md","packages/telemetry-broker/package.json"]}
+  ]
+}

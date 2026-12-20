@@ -407,3 +407,35 @@ test.each(['', '\nSource: https://github.com/acme/widgets/issues/77'])(
     );
   },
 );
+
+test('formats a proposal but submits the original Markdown after acceptance', async () => {
+  const goal = 'Show **progress** and `errors`.';
+  const { container } = render(
+    <TaskProposalCard
+      proposal={{
+        ...proposal,
+        goal,
+        doneWhen: ['Check **retry**'],
+        firstStep: 'Read `logs`',
+      }}
+      sessionId="shaping"
+      turnId="turn-md"
+      projectId="alpha"
+    />,
+  );
+  await waitFor(() =>
+    expect(container.querySelector('strong')?.textContent).toBe('progress'),
+  );
+  expect(container.querySelector('li strong')?.textContent).toBe('retry');
+  expect(screen.getByText('logs').tagName).toBe('CODE');
+  expect(host.create).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'Create Task' }));
+  await waitFor(() =>
+    expect(host.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description: goal,
+        proposalBrief: expect.stringContaining('Check **retry**'),
+      }),
+    ),
+  );
+});

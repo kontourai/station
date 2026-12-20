@@ -3510,6 +3510,43 @@ describe('project guest administration over the production composition', () => {
     expect(transfer.status).toBe(403);
   });
 
+  test('the account-bound device gate refuses workspace search', async () => {
+    const h = await setup();
+    const { guest } = await h.shareWithGuestAdmin('bound-search', 'Search');
+    const response = await h.request(
+      '/api/search',
+      guest({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'release' }),
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: { code: 'account_bound_device_route_forbidden' },
+    });
+  });
+
+  test('an account member cannot cancel or retry repository acquisition', async () => {
+    const h = await setup();
+    await h.shareWithGuestAdmin('member-clone', 'Clone');
+    for (const action of ['cancel', 'retry']) {
+      const response = await h.request(
+        '/api/projects/repository-acquisitions/22222222-2222-4222-8222-222222222222/' +
+          action,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${h.operatorCredential}`,
+            Cookie: 'fixture_account=guest',
+            Origin: ORIGIN,
+          },
+        },
+      );
+      expect(response.status).toBe(404);
+    }
+  });
+
   // Epic #2323 S2 (owner decision: any Project member may author a plugin).
   // Two layers, each proven on its own:
   // - the ACCOUNT-BOUND device surface (#488) keeps its route allowlist, which
@@ -4957,8 +4994,18 @@ describe('project guest administration over the production composition', () => {
     });
     const list = await h.request('/api/knowledge/roots', guest());
     expect(list.status, await list.clone().text()).toBe(200);
+    expect(await list.clone().text()).not.toContain(allowed.storeRoot);
     const body = await readJson<{ data: { id: string }[] }>(list);
     expect(body.data.map((root) => root.id)).toEqual([allowed.id]);
+    expect(body.data[0]).not.toHaveProperty('storeRoot');
+    const operatorList = await h.request(
+      '/api/knowledge/roots',
+      h.operatorHeaders(),
+    );
+    expect(operatorList.status).toBe(200);
+    expect(
+      (await readJson<{ data: unknown[] }>(operatorList)).data,
+    ).toContainEqual(allowed);
     for (const path of [
       `/api/knowledge/roots/${encodeURIComponent(authorPrivate.id)}/records?type=raw`,
       `/api/knowledge/roots/${encodeURIComponent(authorPrivate.id)}/records/${privateId}`,
@@ -5031,6 +5078,42 @@ describe('project guest administration over the production composition', () => {
       }),
     );
     expect(arbitrary.status, await arbitrary.clone().text()).toBe(403);
+    for (const [method, path, body] of [
+      [
+        'POST',
+        '/api/knowledge/roots/validate',
+        { adapterId: allowed.adapterId, storeRoot: allowed.storeRoot },
+      ],
+      [
+        'POST',
+        `/api/knowledge/roots/${encodeURIComponent(unbound.id)}/attach-project`,
+        {
+          projectId: scope.localProjectId,
+          projectSlug: 'knowledge',
+          expectedRoot: unbound,
+        },
+      ],
+      [
+        'DELETE',
+        `/api/knowledge/roots/${encodeURIComponent(allowed.id)}`,
+        { expectedRoot: allowed },
+      ],
+    ] as const) {
+      const refused = await h.request(
+        path,
+        guest({
+          method,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+      );
+      expect(refused.status).toBe(403);
+    }
+    const retained = await h.request(
+      `/api/knowledge/roots/${encodeURIComponent(allowed.id)}/records/${recordId}`,
+      guest(),
+    );
+    expect(retained.status).toBe(200);
 
     const operatorManaged = await h.request(
       '/api/knowledge/roots',

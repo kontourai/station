@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked after GuestTaskPresence.tsx gained the per-visit typing choice. Each visit starts with Show when I’m typing off and hiding one tab leaves the other tab's choice, as the guide states.","inputs":["docs/guides/machine-relationships.md","src-ui/src/views/account/GuestTaskPresence.tsx"]}
+  ]
+}

@@ -4,7 +4,7 @@ An inbound webhook lets another program start a Station turn with a signed
 HTTP request: a CI job, a script or an internal service can ask a named Agent
 to work on a message. Each caller gets its own named token and secret, and each
 token may start only the Agents and Projects it is granted. A token can
-also be enabled for a specific Standing Agent routine.
+also be enabled for a specific Orbit routine.
 
 There is no Settings page, API or CLI for creating webhooks. An operator writes
 one private JSON file in the Station home. Station re-reads that file on every
@@ -59,7 +59,7 @@ user (`chmod 600`):
 | `tokens[].secret` | The HMAC secret, at least 32 characters. It is stored in this file and never returned by any API. |
 | `tokens[].revokedAt` | Present means the token is revoked. |
 | `tokens[].starts[]` | What the token may start. `agentId` must match the request's `agent` exactly. `projectSlug` must match the request's `project`; a grant without `projectSlug` allows only requests that name no Project. An absent or empty list allows nothing. |
-| `tokens[].standingAgentRoutines` | Set to `true` to let the operator select the token when creating a Standing Agent routine. Omit it to disallow routine wakes. |
+| `tokens[].standingAgentRoutines` | Set to `true` to let the operator select the token when creating an Orbit routine. Omit it to disallow routine wakes. |
 
 If the file is invalid, any secret is shorter than 32 characters, or a token
 id breaks the format above or contains a secret, Station refuses every webhook
@@ -111,10 +111,10 @@ tailnet.
 
 ## Wake a Standing Agent routine
 
-Enable the Standing Agents preview. In the inspector of an existing local
-home chat, add a routine and choose **Signed webhook**. Select a credential
+Enable the **Orbit** preview. Select an agent with a local home chat,
+open **Setup**, add a routine and choose **Signed webhook**. Select a credential
 with `standingAgentRoutines: true`, save the routine, and turn on **Enabled**.
-Copy its **Routine ID** from the inspector.
+Copy its **Routine ID** from **Setup**.
 
 Use the same endpoint, headers and signing procedure with this body:
 
@@ -152,10 +152,12 @@ workspace confinement for the session rather than host access. What
 - **Claude Code** runs without prompts only when the confinement is both set
   up and observed. Station can refuse the confinement before launch, for
   example because the workspace is too broad or no confined credential is
-  available; the start then falls back to automatic approval and records why.
+  available. The session stays stopped and the refusal names the reason.
   Even when the confinement is set up, the session switches to running without
   prompts only after Station has observed the engine process inside the
   sandbox.
+- **Station-governed ACP and OpenCode** cannot start at Full access in a
+  workspace because Station has no process sandbox for them.
 - **Other engines** without an approval setting ignore it.
 
 The setting's own help text describes unattended sessions as running with no
@@ -192,7 +194,7 @@ signature.
 
 | Status | Code | Cause |
 | --- | --- | --- |
-| 202 | | The new chat turn started, or the scheduler claimed a Standing Agent routine run |
+| 202 | | The new chat turn started, or the scheduler claimed an Orbit routine run |
 | 403 | `policy_unavailable` | The configuration file is invalid (checked before the token), or the replay ledger cannot be read or written or is full (checked after the signature) |
 | 403 | `disabled` | `enabled` is not `true`; checked before the token, so any token ID gets this |
 | 401 | `unknown_token` | The token header is missing, malformed or names no token |
@@ -201,11 +203,11 @@ signature.
 | 403 | `stale_timestamp` | The timestamp is more than 5 minutes from the server's clock |
 | 403 | `invalid_signature` | Stage 3: the signature header is missing, malformed or does not match |
 | 403 | `replay` | The token, timestamp and nonce were already used |
-| 403 | `forbidden_start` | The token's grants do not allow that Agent and Project, or the Standing Agent routine could not be authorized |
-| 409 | `routine_busy` | The Standing Agent routine already has an active run (`retryable: false`) |
+| 403 | `forbidden_start` | The token's grants do not allow that Agent and Project, or the Orbit routine could not be authorized |
+| 409 | `routine_busy` | The Orbit routine already has an active run (`retryable: false`) |
 | 429 | `rate_limited` | Too many attempts (`retryable: true`) |
 | 503 | `turn_start_failed` | The request was valid but the turn could not start (`retryable: true`, with a new nonce) |
-| 503 | `routine_wake_failed` | Station could not confirm a scheduler claim for the Standing Agent routine (`retryable: false`) |
+| 503 | `routine_wake_failed` | Station could not confirm a scheduler claim for the Orbit routine (`retryable: false`) |
 | 503 | `not_listening` | The webhook intake could not start (`retryable: true`) |
 | 403 | `managed-policy-approval-ceiling` | The Agent's engine could only run above the machine's [managed approval ceiling](managed-policy.md#approval-mode-ceiling); `error` names the reason and the support link (`retryable: false`) |
 

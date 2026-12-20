@@ -1,0 +1,7 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/design/knowledge-foundation.md","note":"Round six held-chat text checked against the code: knowledge, monitoring, assessments and narratives, delete, scheduler and review start rule, coordinator wake, not-held state.","inputs":["docs/design/knowledge-foundation.md"]}
+  ]
+}

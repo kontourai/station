@@ -1,0 +1,9 @@
+{
+  "revision": "8b0c7796adffda5d1ce48a3d9b5cd85ed89045de",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The API reference's held list gained outside Agents; this page's pointer to it still holds.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The API reference's held list gained outside Agents; this page's pointer to it still holds.","inputs":["docs/reference/api.md"]}
+  ]
+}

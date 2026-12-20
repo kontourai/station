@@ -1,0 +1,11 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Monitoring history and live stream leave out a held chat's rows for another chat's Agent; the API reference says so. The monitoring guide and context pages describe fields and owner scope, which are unchanged.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Monitoring history and live stream leave out a held chat's rows for another chat's Agent; the API reference says so. The monitoring guide and context pages describe fields and owner scope, which are unchanged.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Monitoring history and live stream leave out a held chat's rows for another chat's Agent; the API reference says so. The monitoring guide and context pages describe fields and owner scope, which are unchanged.","inputs":["src-server/routes/operations/monitoring.ts"]}
+  ]
+}

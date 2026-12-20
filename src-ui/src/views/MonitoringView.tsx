@@ -38,6 +38,7 @@ import {
   monitoringSessionCounts,
 } from './monitoring/view-utils';
 import { useMonitoringTimeRange } from './monitoring-time-range';
+import { STATION_FLEET_PREVIEW } from './station/station-sections';
 import './page-layout.css';
 import './MonitoringWidgets.css';
 
@@ -49,6 +50,11 @@ const UsageRollupPanel = lazy(() =>
 const StationUsagePanel = lazy(() =>
   import('../components/usage-stats/StationUsagePanel').then((module) => ({
     default: module.StationUsagePanel,
+  })),
+);
+const DelegatedRuns = lazy(() =>
+  import('../components/usage-stats/DelegatedRuns').then((module) => ({
+    default: module.DelegatedRuns,
   })),
 );
 const UsageViews = lazy(() =>
@@ -66,6 +72,14 @@ function MonitoringUsage() {
   if (!views)
     return (
       <>
+        {previews.data?.some(
+          (preview) => preview.id === STATION_FLEET_PREVIEW && preview.enabled,
+        ) && (
+          <section className="usage-views">
+            <h2>Delegated runs</h2>
+            <DelegatedRuns />
+          </section>
+        )}
         <StationUsagePanel />
         <UsageRollupPanel />
       </>

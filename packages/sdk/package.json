@@ -11,6 +11,7 @@
   "exports": {
     "./session-goals": "./src/session-goals.ts",
     "./client/session-goals": "./src/client/session-goals.ts",
+    "./client/session-engine-mode": "./src/client/session-engine-mode.ts",
     "./tool-library": "./src/tool-library.ts",
     "./relay-management": "./src/relay-management.ts",
     "./agent": "./src/agent/index.ts",
@@ -51,7 +52,9 @@
     "./personal-board": "./src/personal-board.ts",
     "./setup-imports": "./src/client/setup-imports.ts",
     "./setup-imports-query": "./src/query-domains/setupImports.ts",
+    "./linked-conversation-history-query": "./src/query-domains/linkedConversationHistory.ts",
     "./external-session-history-query": "./src/query-domains/externalSessionHistory.ts",
+    "./external-session-history-settings-query": "./src/query-domains/externalSessionHistorySettings.ts",
     "./plugin-local-sources-query": "./src/query-domains/pluginLocalSources.ts",
     "./secret-bindings": "./src/client/secret-bindings.ts",
     "./secret-bindings-query": "./src/query-domains/secret-bindings.ts",
@@ -60,11 +63,13 @@
     "./error-state": "./src/components/ErrorState.tsx",
     "./app-config": "./src/app-config.ts",
     "./developer-runtime": "./src/query-domains/developerRuntime.ts",
+    "./project-task-connections": "./src/query-domains/projectTaskConnections.ts",
     "./project-identity": "./src/client/project-identity.ts",
     "./project-access": "./src/project-access.ts",
     "./project-access-client": "./src/client/project-access.ts",
     "./account-authentication": "./src/client/account-authentication.ts",
     "./project-task-rooms": "./src/query-domains/projectTaskRooms.ts",
+    "./shared-answer-review": "./src/client/shared-answer-review.ts",
     "./project-shared-tasks": "./src/client/project-shared-tasks.ts",
     "./live-activity": "./src/live-activity.ts",
     "./action-operations": "./src/action-operations.ts",
@@ -135,12 +140,12 @@
   "dependencies": {
     "@kontourai/console-core": "^0.4.0",
     "@kontourai/flow": "6.0.0",
-    "@kontourai/flow-agents": "11.3.0",
+    "@kontourai/flow-agents": "11.5.0",
     "@kontourai/station-contracts": "^0.15.0",
     "@kontourai/station-shared": "^0.15.0",
     "@kontourai/surface": "^6.3.0",
     "@kontourai/thread": "0.7.0",
-    "@kontourai/ui": "^1.19.0",
+    "@kontourai/ui": "^1.21.0",
     "zod": "^4.6.6"
   },
   "peerDependencies": {
@@ -148,7 +153,7 @@
     "react": "^18.0.0 || ^19.0.0"
   },
   "devDependencies": {
-    "@tanstack/react-query": "^5.108.4",
+    "@tanstack/react-query": "^5.108.7",
     "@types/react": "^19.3.3",
     "typescript": "7.0.2",
     "typescript-api": "npm:typescript@5.9.3",

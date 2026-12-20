@@ -1,4 +1,8 @@
 import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_MESSAGE,
+} from '@kontourai/station-contracts/automation';
+import {
   STATION_ENVELOPE_HEADER,
   STATION_ENVELOPE_HEADER_VALUE,
 } from '@kontourai/station-contracts/http';
@@ -46,6 +50,8 @@ function fixture(
     isCurrent?: () => boolean;
     owner?: boolean;
     preview?: boolean;
+    /** Conversations an automation rule started that are held. */
+    held?: readonly string[];
     patchPreview?: boolean;
   } = {},
 ) {
@@ -91,6 +97,12 @@ function fixture(
     },
     handoff: {
       readSource,
+      automationChatHold: {
+        forConversation: (id) =>
+          options.held?.includes(id)
+            ? { held: true, taskId: 'rule-task' }
+            : undefined,
+      },
       readPatch: options.readPatch,
       patchPreview: {
         select: (branches) =>
@@ -160,6 +172,35 @@ function fixture(
 }
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe('a chat an automation rule started (#5869)', () => {
+  test('is never continued on another Station: refused once its read is confirmed, and nothing reaches the paired Station', async () => {
+    const { call, fetch, readSource } = fixture({
+      held: ['conversation-one'],
+    });
+    const response = await call();
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      success: false,
+      code: AUTOMATION_CHAT_HELD_CODE,
+      error: AUTOMATION_CHAT_HELD_MESSAGE,
+    });
+    expect(readSource).toHaveBeenCalledOnce();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  test('an ordinary chat still continues, and an unreadable held chat reads as not found', async () => {
+    const ordinary = fixture({ held: ['another-chat'] });
+    expect((await ordinary.call()).status).toBe(200);
+    const unreadable = fixture({
+      held: ['conversation-one'],
+      source: undefined,
+    });
+    const response = await unreadable.call();
+    expect(response.status).toBe(404);
+    expect(unreadable.fetch).not.toHaveBeenCalled();
+  });
+});
 
 describe('continuing a conversation on a paired Station (source side)', () => {
   test('sends the readable history, text only, to the receiver import with the stored peer credential', async () => {

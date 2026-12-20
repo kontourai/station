@@ -57,7 +57,7 @@ vi.mock(
         typeof import('../components/notifications/NotificationContainer')
       >();
     return {
-      get NotificationContainer() {
+      get ConnectedNotificationContainer() {
         chunk.attempts += 1;
         if (chunk.fail)
           throw new Error('Failed to fetch dynamically imported module');

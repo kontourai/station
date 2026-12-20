@@ -86,7 +86,10 @@ import {
   coordinatorWakeClientTurnId,
   isCoordinatorWakeClientTurnId,
 } from '@kontourai/station-contracts/coordinator';
-import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
+import {
+  deliversAuthoredToolServers,
+  ENGINE_CAPABILITY_MATRICES,
+} from '@kontourai/station-contracts/engine-capability-matrix';
 import {
   isPrincipalRef,
   type PrincipalRef,
@@ -317,6 +320,13 @@ export function createSqliteCoordinatorStore(db: TransactionalSqliteDatabase) {
       status: CoordinatorPictureStatus;
       summary: string;
       now: number;
+      /**
+       * Whether the writer can still read a stored note's conversation. A
+       * full picture drops the oldest note it cannot read to make room: no
+       * reader can see or remove that note, so it would otherwise hold its
+       * place for good. With room left, a hidden note is kept.
+       */
+      mayKeep?: (conversationId: string) => boolean;
     }): { outcome: 'saved' | 'invalid' | 'capacity' } {
       if (
         !input.userId ||
@@ -344,8 +354,21 @@ export function createSqliteCoordinatorStore(db: TransactionalSqliteDatabase) {
             'SELECT COUNT(*) AS count FROM coordinator_picture WHERE user_id = ?',
           )
           .get(input.userId) as { count: number };
-        if (!existing && count.count >= COORDINATOR_PICTURE_MAX_ITEMS)
-          return { outcome: 'capacity' as const };
+        if (!existing && count.count >= COORDINATOR_PICTURE_MAX_ITEMS) {
+          const unreadable = input.mayKeep
+            ? (
+                db
+                  .prepare(
+                    'SELECT conversation_id FROM coordinator_picture WHERE user_id = ? ORDER BY updated_at, conversation_id',
+                  )
+                  .all(input.userId) as Array<{ conversation_id: string }>
+              ).find((row) => !input.mayKeep!(row.conversation_id))
+            : undefined;
+          if (!unreadable) return { outcome: 'capacity' as const };
+          db.prepare(
+            'DELETE FROM coordinator_picture WHERE user_id = ? AND conversation_id = ?',
+          ).run(input.userId, unreadable.conversation_id);
+        }
         db.prepare(
           'INSERT INTO coordinator_picture (user_id, conversation_id, status, summary, updated_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(user_id, conversation_id) DO UPDATE SET status=excluded.status, summary=excluded.summary, updated_at=excluded.updated_at',
         ).run(
@@ -510,11 +533,16 @@ export function createSqliteCoordinatorStore(db: TransactionalSqliteDatabase) {
       ).map(itemOf);
     },
     /**
-     * The conversation is gone: drop any designation of it and the items
-     * waiting for it. Returns the person it was designated for, if any.
+     * The conversation is gone: drop every person's working-picture note
+     * about it, any designation of it and the items waiting for it. Returns
+     * the person it was designated for, if any.
      */
     forgetConversation(conversationId: string): string | undefined {
       return writeTransaction(db, 'coordinator_forget_conversation', () => {
+        if (pictureTableExists())
+          db.prepare(
+            'DELETE FROM coordinator_picture WHERE conversation_id = ?',
+          ).run(conversationId);
         const owner = this.designationForConversation(conversationId);
         if (!owner) return undefined;
         db.prepare(
@@ -735,9 +763,12 @@ function coordinatorWakeMessage(
   items: readonly CoordinatorAttentionItem[],
 ): string {
   const shown = items.slice(0, COORDINATOR_WAKE_MAX_ITEMS_PER_TURN);
-  const lines = shown.map(
-    (item) =>
-      `- ${KIND_LABEL[item.kind]}: Session ${item.sessionId}\n  > ${item.title}`,
+  // An item whose Session is a held automation chat carries no title: the
+  // line names the Session and its state only.
+  const lines = shown.map((item) =>
+    item.title
+      ? `- ${KIND_LABEL[item.kind]}: Session ${item.sessionId}\n  > ${item.title}`
+      : `- ${KIND_LABEL[item.kind]}: Session ${item.sessionId}`,
   );
   const more = items.length - shown.length;
   return [
@@ -755,13 +786,18 @@ export interface CoordinatorWakePorts {
   readonly store: CoordinatorStore;
   /** The `coordinator-session` preview, read at each branch. */
   enabled(): boolean;
-  readonly pictureEnabled?: () => boolean;
   /** Whether the person may read the Session (the same rule as its readers). */
   mayRead(userId: string, sessionId: string): boolean;
   /** The conversation a Session belongs to (itself when it has none). */
   conversationOf(sessionId: string): string;
   /** The conversation that delegated this one, when one did (#3158). */
   delegatedBy(conversationId: string): string | undefined;
+  /**
+   * Whether the Session is a held automation chat whose content is kept
+   * from the coordinator conversation (#5869). Then the wake keeps the item
+   * but quotes none of its text. A read that throws counts as held.
+   */
+  heldFrom?(sessionId: string, coordinatorConversationId: string): boolean;
   handlesApprovalWake?(
     parentConversationId: string,
     sessionId: string,
@@ -847,7 +883,13 @@ export class CoordinatorWakeDelivery {
         readable = false;
       }
       if (!readable) continue;
-      const outcome = this.ports.store.recordItem(userId, item, this.now());
+      const outcome = this.ports.store.recordItem(
+        userId,
+        this.heldFrom(item.sessionId, designation.conversationId)
+          ? { ...item, title: '' }
+          : item,
+        this.now(),
+      );
       outcomes.push({ userId, outcome });
       if (outcome === 'recorded')
         this.arm(userId, COORDINATOR_WAKE_COALESCE_MS);
@@ -992,6 +1034,15 @@ export class CoordinatorWakeDelivery {
     this.arm(userId, delay);
   }
 
+  private heldFrom(sessionId: string, coordinatorConversationId: string) {
+    if (!this.ports.heldFrom) return false;
+    try {
+      return this.ports.heldFrom(sessionId, coordinatorConversationId);
+    } catch {
+      return true;
+    }
+  }
+
   private readable(userId: string, sessionId: string): boolean {
     try {
       return this.ports.mayRead(userId, sessionId);
@@ -1030,12 +1081,8 @@ export class CoordinatorWakeDelivery {
     const claimed = this.ports.store.claimWake({
       designation,
       now,
-      compose: (items) => {
-        const message = coordinatorWakeMessage(items);
-        return this.ports.pictureEnabled?.()
-          ? `${message}\nAfter reading the work, update its conversation in coordinator_picture_update; include only information from that conversation.`
-          : message;
-      },
+      compose: (items) =>
+        `${coordinatorWakeMessage(items)}\nAfter reading the work, update its conversation in coordinator_picture_update; include only information from that conversation.`,
     });
     if (claimed.outcome === 'empty') return 'empty';
     if (claimed.outcome === 'capped') {
@@ -1176,7 +1223,7 @@ export function wireCoordinatorWakes(deps: {
     'submit' | 'list' | 'cancelQueued'
   >;
   mayRead(userId: string, sessionId: string): boolean;
-  readonly pictureEnabled?: () => boolean;
+  readonly heldFrom?: CoordinatorWakePorts['heldFrom'];
   readonly handlesApprovalWake?: CoordinatorWakePorts['handlesApprovalWake'];
   readonly logger: CoordinatorWakePorts['logger'];
   readonly now?: () => number;
@@ -1188,8 +1235,8 @@ export function wireCoordinatorWakes(deps: {
     ...(deps.handlesApprovalWake
       ? { handlesApprovalWake: deps.handlesApprovalWake }
       : {}),
-    ...(deps.pictureEnabled ? { pictureEnabled: deps.pictureEnabled } : {}),
     mayRead: deps.mayRead,
+    ...(deps.heldFrom ? { heldFrom: deps.heldFrom } : {}),
     conversationOf: (sessionId) =>
       deps.eventStore.conversationForSession(sessionId)?.conversationId ??
       sessionId,
@@ -1296,12 +1343,15 @@ export function readCoordinatorDelivery(
   }
   const blocked =
     ports.lastTurnEnded(threadId) && ports.boundaryActive(threadId);
-  const capability = engine
+  const matrix = engine
     ? ENGINE_CAPABILITY_MATRICES[
         engine as keyof typeof ENGINE_CAPABILITY_MATRICES
-      ]?.toolServers
+      ]
     : undefined;
-  const toolsUnavailable = capability?.state === 'unsupported';
+  // #6067: an engine that takes only a chat's default tools never carries a
+  // coordinator's server, exactly as one with no tool server channel.
+  const toolsUnavailable =
+    matrix !== undefined && !deliversAuthoredToolServers(matrix);
   return {
     wakes: blocked ? 'blocked' : 'ready',
     toolsPending:

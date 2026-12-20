@@ -1,0 +1,7 @@
+{
+  "revision": "b08f9d06364df5dbbae7943883e3d629564b18d8",
+
+  "notes": [
+    {"path":"docs/reference/local-v1-gateway.md","note":"Gateway claims unchanged: this change only orders the conversation routes arguments and wires the automation chat hold (#5869).","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

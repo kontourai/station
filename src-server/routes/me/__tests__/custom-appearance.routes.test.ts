@@ -7,6 +7,7 @@ import { humanPrincipal } from '@kontourai/station-contracts/principal';
 import { Hono } from 'hono';
 import { describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { loadAppConfigFile } from '../../../domain/config-loader-app.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { CustomAppearanceStore } from '../../../services/identity/custom-appearance.js';
 import { createCustomAppearanceRoutes } from '../custom-appearance.js';
@@ -28,8 +29,8 @@ const appearance = {
 function fixture(
   maxBytes?: number,
   studioEnabled: () => boolean = () => false,
+  home = makeTempDir('station-custom-appearance-'),
 ) {
-  const home = makeTempDir('station-custom-appearance-');
   const app = new Hono().route(
     '/api/me',
     createCustomAppearanceRoutes({
@@ -430,12 +431,79 @@ describe('/api/me/appearance', () => {
       expect(refused.json.violations?.[0]?.kind).toBe('invalid-shape');
     }
   });
-  test('studio gates visual writes and the saved library while legacy read and turn-off work', async () => {
+  test('new homes start in River valley, and a saved Plain survives other writes and reads', async () => {
+    expect((await fixture().read()).active).toBeNull();
+    const home = makeTempDir('station-fresh-appearance-');
+    await loadAppConfigFile(home);
+    const f = fixture(undefined, () => false, home);
+    const initial = await f.read();
+    expect(initial.active.visual).toEqual({ landscape: 0.65 });
+    const next = { ...appearance, visual: { landscape: 0.7, scene: 'dunes' } };
+    const saved = await f.call('PUT', '/appearance', {
+      revision: initial.revision,
+      appearance: next,
+    });
+    expect(saved.status).toBe(200);
+    expect((await f.read()).active).toEqual(next);
+    const pack = createCustomAppearanceThemePack(saved.json.data.active);
+    expect(parseCustomAppearanceThemePack(JSON.stringify(pack))).toEqual({
+      ok: true,
+      value: pack,
+    });
+    expect(
+      (
+        await f.call('PUT', '/appearance', {
+          revision: initial.revision,
+          appearance: null,
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await f.call('PUT', '/appearance', {
+          revision: saved.json.data.revision,
+          appearance: null,
+        })
+      ).status,
+    ).toBe(200);
+    const plain = await fixture(undefined, () => false, home).read();
+    expect(plain.active).toBeNull();
+    expect(
+      (
+        await f.call(
+          'POST',
+          '/appearance/proposal',
+          { revision: plain.revision, appearance: next },
+          { as: 'agent-tool' },
+        )
+      ).status,
+    ).toBe(404);
+    expect(
+      (
+        await f.call(
+          'POST',
+          '/appearance/proposal',
+          { revision: plain.revision, appearance },
+          { as: 'agent-tool' },
+        )
+      ).status,
+    ).toBe(200);
+    expect((await f.read()).active).toBeNull();
+    expect((await f.read('bob')).active).toEqual(initial.active);
+  });
+
+  test('studio gates advanced styling changes, agent visuals and the saved library while legacy read and turn-off work', async () => {
     let enabled = true;
     const f = fixture(undefined, () => enabled);
     const visual = {
       ...appearance,
-      visual: { landscape: 0.6, panelOpacity: 0.7, radius: 12, fontSize: 16 },
+      visual: {
+        landscape: 0.6,
+        scene: 'coast',
+        panelOpacity: 0.7,
+        radius: 12,
+        fontSize: 16,
+      },
     };
     const saved = await f.call('PUT', '/appearance', {
       revision: (await f.read()).revision,
@@ -453,7 +521,10 @@ describe('/api/me/appearance', () => {
       [
         'PUT',
         '/appearance',
-        { revision: proposed.json.data.revision, appearance: visual },
+        {
+          revision: proposed.json.data.revision,
+          appearance: { ...visual, visual: { ...visual.visual, radius: 20 } },
+        },
       ],
       [
         'POST',
@@ -474,6 +545,19 @@ describe('/api/me/appearance', () => {
       expect(refused.status).toBe(404);
       expect(refused.json.code).toBe('feature_preview_disabled');
     }
+    const changedScene = {
+      ...visual,
+      visual: { ...visual.visual, scene: 'dunes' },
+    };
+    expect(
+      (
+        await f.call('PUT', '/appearance', {
+          revision: proposed.json.data.revision,
+          appearance: changedScene,
+        })
+      ).status,
+    ).toBe(200);
+    expect((await f.read()).active).toEqual(changedScene);
     expect(
       (
         await f.call('PUT', '/appearance', {
@@ -663,8 +747,30 @@ describe('/api/me/appearance', () => {
     expect((await f.read()).proposal.sourceSessionId).toBe('runtime-b');
   });
 
+  test('saves both simple WebP frame formats without Studio', async () => {
+    const f = fixture();
+    // The same 2 by 3 image encoded as VP8 and lossless VP8L.
+    for (const bytes of [
+      'UklGRjAAAABXRUJQVlA4ICQAAACwAQCdASoCAAMAAgA0JaQAAudoLwYAAP79j8aslJHzN0KAAAA=',
+      'UklGRkgAAABXRUJQVlA4TDsAAAAvAYAAAC+gIG0DpvXvd8eJwrZtEO3/Y5lBUtO2ARP+eLuuav7jszxm1ZLAiAeFbCPAqd1DcC4X0f/YCwA=',
+    ]) {
+      const background = {
+        dataUrl: `data:image/webp;base64,${bytes}`,
+        size: 'contain',
+        position: 'right',
+        dim: 0,
+      };
+      const saved = await f.call('PUT', '/appearance', {
+        revision: (await f.read()).revision,
+        appearance: { ...appearance, visual: { background } },
+      });
+      expect(saved.status).toBe(200);
+      expect((await f.read()).active.visual.background).toEqual(background);
+    }
+  });
+
   test('admits bounded raster backgrounds and refuses external, SVG, malformed and oversized raster headers', async () => {
-    const f = fixture(undefined, () => true);
+    const f = fixture();
     const png =
       'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=';
     const visual = {
@@ -715,6 +821,10 @@ describe('/api/me/appearance', () => {
       expect(refused.status, dataUrl.slice(0, 80)).toBe(400);
     }
     for (const bad of [
+      { scene: 'coast' },
+      { scene: 'dunes', ...visual },
+      { landscape: 0.6, scene: 'https://example.test/scene' },
+      { landscape: 0.6, scene: ['coast'] },
       { landscape: 0 },
       { landscape: 1.01 },
       { landscape: 'https://example.test/valley' },
@@ -723,6 +833,9 @@ describe('/api/me/appearance', () => {
       { radius: 25 },
       { fontSize: 21 },
       { background: { ...visual.background, dim: 2 } },
+      { background: { ...visual.background, dim: '0' } },
+      { background: { ...visual.background, size: 'fit' } },
+      { background: { ...visual.background, position: 'start' } },
       { unexpected: true },
     ]) {
       expect(

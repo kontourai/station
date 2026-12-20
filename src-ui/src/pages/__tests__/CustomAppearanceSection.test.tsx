@@ -187,7 +187,9 @@ describe('Appearance studio', () => {
     query.data = doc();
     render(<CustomAppearanceSection />);
     fireEvent.click(screen.getByRole('button', { name: 'Create' }));
-    expect(screen.queryByText('Visual style')).toBeNull();
+    expect(screen.queryByRole('slider', { name: /Panel opacity/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'River valley' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced CSS' }));
     expect(screen.getByLabelText('CSS')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(mutate).toHaveBeenCalledWith(
@@ -207,6 +209,7 @@ describe('Appearance studio', () => {
     fireEvent.change(screen.getByRole('slider', { name: /Corner rounding/ }), {
       target: { value: '20' },
     });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit palette' }));
     fireEvent.change(screen.getByLabelText('Accent color picker'), {
       target: { value: '#123456' },
     });
@@ -221,6 +224,96 @@ describe('Appearance studio', () => {
     expect(mutate).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Advanced CSS' }));
     expect(screen.getByLabelText('CSS')).toBeTruthy();
+  });
+
+  test('Plain clears just the background and preserves custom palette, CSS and layout without Studio', async () => {
+    const active = {
+      ...appearance('Observatory'),
+      css: 'button { color: inherit; }',
+      palette: { dark: { accent: '#d98a4e' } },
+      visual: { landscape: 0.65, radius: 14, fontSize: 19, panelOpacity: 0.9 },
+    };
+    query.data = doc({ active });
+    render(<CustomAppearanceSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Plain' }));
+    expect(saveAppearance).not.toHaveBeenCalled();
+    act(() => preview.mock.calls[0]![1].onKeep());
+    await waitFor(() =>
+      expect(saveAppearance).toHaveBeenCalledWith(
+        'http://station.test',
+        {
+          revision: 'r1',
+          appearance: {
+            ...active,
+            visual: { radius: 14, fontSize: 19, panelOpacity: 0.9 },
+          },
+        },
+        expect.anything(),
+      ),
+    );
+  });
+
+  test('a background picked over a custom theme is previewed under the background’s own name', () => {
+    query.data = doc({
+      active: {
+        ...appearance('Observatory'),
+        palette: { dark: { accent: '#d98a4e' } },
+      },
+    });
+    render(<CustomAppearanceSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'River valley' }));
+    // The saved document keeps the theme's name; the bar names what was tapped.
+    expect(preview).toHaveBeenCalledWith(
+      expect.objectContaining({
+        name: 'Observatory',
+        visual: { landscape: 0.65 },
+      }),
+      expect.objectContaining({ fromAgent: false, label: 'River valley' }),
+    );
+  });
+
+  test('tapping the background already in use starts no preview', () => {
+    query.data = doc({
+      active: { ...appearance('River valley'), visual: { landscape: 0.65 } },
+    });
+    render(<CustomAppearanceSection />);
+    const inUse = screen.getByRole('button', { name: 'River valley' });
+    expect(inUse.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(inUse);
+    expect(preview).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Beacon coast' }));
+    expect(preview).toHaveBeenCalledTimes(1);
+  });
+
+  test('the picker waits for Keep to save before accepting a second background', async () => {
+    query.data = doc();
+    let finish!: (value: CustomAppearanceDocument) => void;
+    saveAppearance.mockReturnValueOnce(
+      new Promise<CustomAppearanceDocument>((resolve) => {
+        finish = resolve;
+      }),
+    );
+    render(<CustomAppearanceSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Beacon coast' }));
+    act(() => preview.mock.calls[0]![1].onKeep());
+    const dunes = screen.getByRole('button', { name: 'Moonlit dunes' });
+    expect(dunes.matches(':disabled')).toBe(true);
+    await act(async () => finish(doc({ revision: 'r2' })));
+    expect(dunes.matches(':disabled')).toBe(false);
+  });
+
+  test('a plain workspace requires no custom theme and stays clear on the server', () => {
+    query.data = doc({
+      active: { ...appearance('River valley'), visual: { landscape: 0.65 } },
+    });
+    render(<CustomAppearanceSection />);
+    fireEvent.click(screen.getByRole('button', { name: 'Plain' }));
+    act(() => preview.mock.calls[0]![1].onKeep());
+    expect(saveAppearance).toHaveBeenCalledWith(
+      'http://station.test',
+      { revision: 'r1', appearance: null },
+      expect.anything(),
+    );
   });
 
   test('a saved theme applies only after the protected preview is kept', async () => {

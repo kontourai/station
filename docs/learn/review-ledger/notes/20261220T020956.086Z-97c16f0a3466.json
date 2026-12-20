@@ -1,0 +1,7 @@
+{
+  "revision": "c21bc22ed70f70cc0a9b4434c729c94b9a57adba",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rows that prefix Last known now suppress the Working orbit as well as the elapsed clock. ChatDockInboxRows, InboxRowStatus, the hover card and ChatRowCorners pass animate only while the status tone is active; a Last known running chat-list row no longer shows the spinner.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]}
+  ]
+}

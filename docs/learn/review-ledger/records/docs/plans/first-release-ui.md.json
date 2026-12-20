@@ -1,0 +1,37 @@
+{
+  "path": "docs/plans/first-release-ui.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "Delivery phases, issue ownership, dependencies and explicit deferrals for the first-release design.",
+
+  "limits": "Design criteria and dated observations. Coverage of numbered changes does not establish implementation, current UI or delivery status.",
+
+  "sources": [
+    "docs/design/first-release-agents-skills-tools.md",
+
+    "docs/design/first-release-apps.md",
+
+    "docs/design/first-release-automations-inbox.md",
+
+    "docs/design/first-release-chat.md",
+
+    "docs/design/first-release-customize.md",
+
+    "docs/design/first-release-first-run.md",
+
+    "docs/design/first-release-navigation.md",
+
+    "docs/design/first-release-projects.md",
+
+    "docs/design/first-release-settings.md",
+
+    "docs/design/first-release-station.md",
+
+    "scripts/__tests__/first-release-design.test.ts"
+  ],
+
+  "checks": []
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"The held list names the delegated task read and events, wait, thread commands, the Task brief, interrupt and rename, and a start interrupted before the Agent.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts"]}
+  ]
+}

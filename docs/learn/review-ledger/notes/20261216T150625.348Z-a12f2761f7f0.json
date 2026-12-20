@@ -1,0 +1,9 @@
+{
+  "revision": "ed1137bde706f9c59c1be833d315c1ea2559e8ba",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the README downloads, Nightly setup example and release table. The app-only overlay remains a developer preview. The published Nightly installation commands and links do not change.","inputs":["docs/guides/nightly.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the whole-app UX campaign and its native ownership and evidence requirements. The independent update preference belongs to the app-only overlay. It retains the existing verification scope for lifecycle and release readiness.","inputs":["docs/guides/feature-previews.md"]}
+  ]
+}

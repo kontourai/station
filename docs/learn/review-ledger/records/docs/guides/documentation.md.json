@@ -48,7 +48,11 @@
 
     "scripts/__tests__/documentation-impact.test.ts",
 
-    "scripts/__tests__/docs-reference-gate.test.ts"
+    "scripts/__tests__/docs-reference-gate.test.ts",
+
+    "scripts/__tests__/docs-index-reachability.test.ts",
+
+    "scripts/__tests__/guardrail-process-boundary.test.ts"
   ],
 
   "checks": [

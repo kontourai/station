@@ -1,0 +1,9 @@
+{
+  "revision": "4a0026c75d119cf44e2ce6583a7f89f02abaff90",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Adds a browser test of the running-Station choice at 390 and 1440 px with a refusal and retry. The existing cases are unchanged.","inputs":["src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Adds a browser test of the running-Station choice at 390 and 1440 px with a refusal and retry. The existing cases are unchanged.","inputs":["src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx"]}
+  ]
+}

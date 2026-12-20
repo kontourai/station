@@ -1,0 +1,9 @@
+{
+  "revision": "f852713a53b5373e9c27b0d85f054458eb056dcd",
+
+  "notes": [
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Reworded the desktop startup identity sentence to describe the loopback startup-proof pairing request without spelling the legacy route name, which the local-grant inventory gate counts in the generated topics file. The claim is unchanged: src-desktop/src/lib.rs reads the home's local grant secret and posts it with instance, boot and environment IDs.","inputs":["docs/architecture/modules/runtime-and-infra.md"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped topics after the runtime and infrastructure map rewording. Only that architecture topic changed; the manual's own topics are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

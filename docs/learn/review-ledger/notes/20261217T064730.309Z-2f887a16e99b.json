@@ -1,0 +1,7 @@
+{
+  "revision": "a1090bf57269f8e6f1b1d51e23ad78ea84ff2693",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Compared the issue import and update instructions against the revised Starter Work guidance after #6524. The verified GitHub update controls and the Jira and Linear attempt history use their respective tracker previews, independent of the retired Chat apps choice.","inputs":["docs/user/getting-started.md","docs/guides/starter-work.md"]}
+  ]
+}

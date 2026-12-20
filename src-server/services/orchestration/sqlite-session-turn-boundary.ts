@@ -23,12 +23,14 @@ import {
   type SqliteInvocationTerminalFacts,
 } from '@kontourai/monument/sqlite';
 import { z } from 'zod';
+import { ReceiverExecutionRefusal } from '../projects/project-contribution-service.js';
 import { isCancellationAdmissionBlocked } from './cancellation-fence.js';
 import {
   type CapturedTurnIntent,
   decodeTurnIntent,
 } from './prepared-turn-intent.js';
 import { isProjectTaskRoomExecutionSealed } from './project-task-room-source-seal.js';
+import { reserveRunnerSlot } from './runner-capacity.js';
 import {
   SESSION_START_INDETERMINATE_CODE,
   type SessionTurnBoundaryCoordinator,
@@ -421,6 +423,8 @@ export function createSqliteSessionTurnBoundaryCoordinator({
         const binding = linked(capture, claim);
         db.exec('BEGIN IMMEDIATE');
         inTransaction = true;
+        if (capture.portableRunner)
+          reserveRunnerSlot(db, boundaryId, capture.threadId);
         // Retention is bounded by refusing new admission, never by evicting
         // uncertain input. Attachment data URLs remain exact inside the DTO.
         const used = db
@@ -461,14 +465,16 @@ export function createSqliteSessionTurnBoundaryCoordinator({
         db.exec('COMMIT');
         inTransaction = false;
         return { kind: 'applied' };
-      } catch {
+      } catch (error) {
         if (inTransaction && db.isTransaction !== false) {
           try {
             db.exec('ROLLBACK');
-            return { kind: 'stale' };
           } catch {
-            /* Keep an ambiguous commit fenced. */
+            // Keep an ambiguous commit fenced.
+            return { kind: 'unavailable' };
           }
+          if (error instanceof ReceiverExecutionRefusal) throw error;
+          return { kind: 'stale' };
         }
         return { kind: 'unavailable' };
       }

@@ -1,0 +1,7 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The adapter drops a held chat's record per request; the knowledge design doc now says so. Other adapter claims are unchanged.","inputs":["src-server/knowledge-store/adapters/conversation-store.ts"]}
+  ]
+}

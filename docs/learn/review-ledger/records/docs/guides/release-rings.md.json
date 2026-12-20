@@ -112,7 +112,11 @@
 
     ".github/workflows/full-regression.yml",
 
-    "deploy/telemetry-worker/test/station-sender.test.ts"
+    "deploy/telemetry-worker/test/station-sender.test.ts",
+
+    "scripts/release-advisory-window.mjs",
+
+    "scripts/__tests__/release-advisory-window.test.ts"
   ],
 
   "checks": [

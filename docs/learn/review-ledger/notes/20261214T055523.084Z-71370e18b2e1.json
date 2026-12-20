@@ -1,0 +1,9 @@
+{
+  "revision": "fd226c4d407bfd5469b34bb603c4311727a3802a",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"#5869: checked the approval import's shared loading skeleton and named retry state. The tool card already imports the skeleton for another surface. MCP App presentation and approval decision dispatch follow their documented paths.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#5869: checked the approval import's shared loading skeleton and named retry state. The tool card already imports the skeleton for another surface. MCP App presentation and approval decision dispatch follow their documented paths.","inputs":["src-ui/src/components/chat/ToolCallDisplay.tsx"]}
+  ]
+}

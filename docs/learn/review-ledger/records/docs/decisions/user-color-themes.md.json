@@ -1,0 +1,27 @@
+{
+  "path": "docs/decisions/user-color-themes.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Named theme families, default appearance, generated artifacts and contrast rules.",
+
+  "limits": "This review covers catalog and rendering rules. Native first paint, sign-in transitions and monitor profiles need separate verification.",
+
+  "sources": [
+    "src-ui/src/lib/color-theme-catalog.ts",
+
+    "src-ui/src/lib/color-theme-css.ts",
+
+    "src-ui/src/lib/appearance-cache.ts",
+
+    "src-ui/src/lib/__tests__/color-themes.test.ts",
+
+    "src-ui/src/__tests__/color-theme-artifacts.test.ts",
+
+    "src-ui/src/__tests__/color-theme-contrast.test.ts"
+  ],
+
+  "checks": []
+}

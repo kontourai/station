@@ -1,0 +1,45 @@
+{
+  "path": "src-server/providers/__tests__/fixtures/acp-engine-profiles/README.md",
+
+  "kind": "fixture",
+
+  "state": "source-reviewed",
+
+  "summary": "Provenance notes for the thirteen engine profiles that drive the fake ACP agent in the engine qualification test, with a label for where each field came from. The profile set, every per-engine registry and sign-in field, the cited repository observations, and the statements about the fake agent's handlers were checked against the profile files, the fake agent, the qualification test and its harness, and the other suites that use the fake.",
+
+  "limits": "The external provenance (the registry snapshot of 2026-10-21, vendor documentation, the published pi-acp source and the researched initialize runs) was not checked, and no test was run. As the README says, the profiles do not show what a real engine sends.",
+
+  "sources": [
+    "src-server/providers/__tests__/fixtures/fake-acp-agent.mjs",
+
+    "src-server/providers/__tests__/acp-engine-qualification.process.test.ts",
+
+    "src-server/providers/__tests__/acp-engine-qualification-harness.ts",
+
+    "src-server/providers/__tests__/acp-session-answers.process.test.ts",
+
+    "src-server/providers/__tests__/acp-kiro-parity.process.test.ts",
+
+    "src-server/providers/__tests__/acp-approval-mode.process.test.ts",
+
+    "src-server/providers/__tests__/fixtures/fake-opencode-acp.mjs",
+
+    "src-server/services/acp/__tests__/engine-sign-in.process.test.ts",
+
+    "src-server/services/acp/__tests__/acp-probe-session-reuse.test.ts",
+
+    "src-shared/extension-notification-bindings.ts",
+
+    "src-server/providers/__tests__/fixtures/acp-engine-profiles/cursor.json",
+
+    "src-server/providers/__tests__/fixtures/acp-engine-profiles/opencode.json",
+
+    "src-server/providers/__tests__/fixtures/acp-engine-profiles/grok-build.json",
+
+    "src-server/providers/__tests__/fixtures/acp-engine-profiles/kiro.json",
+
+    "src-server/providers/__tests__/fixtures/acp-engine-profiles/pi-acp.json"
+  ],
+
+  "checks": []
+}

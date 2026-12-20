@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/architecture/modules/knowledge.md","note":"Checked after merging main's review sweep with shared Task presence and shared answer review. runtime-routes.ts only adds the presence preview, presence host and shared review module wiring; knowledge MCP admission, store access, walkthrough import composition and the Walkthroughs pairing leaves this page cites are unchanged.","inputs":["docs/architecture/modules/knowledge.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

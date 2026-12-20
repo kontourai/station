@@ -7,14 +7,13 @@ component allowlist or server module.
 
 Run `station plugin build` in this folder with the CLI built from this revision,
 then install and activate it through the Registry. Grant `agents.invoke` when
-reviewing the package. Turn on the **Visual skills** Feature Preview
-(**Settings → Advanced → Feature previews**). In a Project chat, select its experience, review the idea
+reviewing the package. In a Project chat, select its experience, review the idea
 input and explicitly send. Choose the rich presentation if its declared pane is
 available. Ordinary guided/chat presentation remains available when it is not.
 
 The pane renders DOM in the existing isolated plugin document. Its shell
 registration is inert; the example does not depend on React or authenticated SDK
-hooks inside the frame. The host supplies only the public
+hooks inside the frame. From the host it uses only the public
 `createSkillExperiencePaneHost` transport producer and the outer frame origin.
 Neither carries credentials. The transport reads the immutable invocation view
 and bounded canonical pending questions, answers the exact request event, and

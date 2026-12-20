@@ -5655,6 +5655,79 @@ describe('OrchestrationService', () => {
       },
     });
 
+    test('drain fences new portable starts and follow-ups while accepted turns retain their slots', async () => {
+      configuredProjects.push({ slug: 'local', workingDirectory: tmp });
+      claude.startSession.mockImplementation(async (input) => {
+        const now = new Date().toISOString();
+        return {
+          provider: 'claude' as const,
+          threadId: input.threadId,
+          status: 'ready' as const,
+          model: input.modelId,
+          cwd: input.cwd,
+          createdAt: now,
+          updatedAt: now,
+        };
+      });
+      const start = (threadId: string) =>
+        service.startSessionInternal(
+          {
+            type: 'start-session',
+            input: {
+              threadId,
+              provider: 'claude',
+              cwd: tmp,
+              metadata: { projectSlug: 'local' },
+            },
+          },
+          { userId: 'owner-user' },
+          {
+            receiverExecutionAdmission: admittedFor(threadId, tmp),
+            portableExecutionConsent: {
+              portableProjectId: 'prj_shared',
+              resourceId: 'git.example/acme/repo',
+              localProjectId: 'local-project-1',
+            },
+          },
+        );
+      const send = (threadId: string) =>
+        service.dispatchWithReceipt(
+          { type: 'sendTurn', input: { threadId, input: 'work' } },
+          undefined,
+          { receiverExecutionAdmission: admittedFor(threadId, tmp) },
+        );
+      for (const thread of ['runner-one', 'runner-two']) {
+        const started = await start(thread);
+        if (started.status !== 'accepted') throw new Error(started.message);
+      }
+      const setPolicy = (expectedRevision: number, draining: boolean) =>
+        eventStore.runnerCapacity.update(
+          { expectedRevision, maxConcurrent: 1, draining },
+          () => true,
+        );
+      expect(setPolicy(0, true)).toMatchObject({ available: 0 });
+      expect(await start('runner-blocked')).toMatchObject({
+        status: 'failed',
+        code: 'receiver_draining',
+      });
+      expect(claude.startSession).toHaveBeenCalledTimes(2);
+      await expect(send('runner-one')).rejects.toMatchObject({
+        code: 'receiver_draining',
+      });
+      expect(claude.sendTurn).not.toHaveBeenCalled();
+      expect(setPolicy(1, false)).toMatchObject({ available: 1 });
+      await send('runner-one');
+      expect(eventStore.runnerCapacity.read()).toMatchObject({
+        active: 1,
+        available: 0,
+      });
+      await expect(send('runner-two')).rejects.toMatchObject({
+        code: 'receiver_capacity_exhausted',
+      });
+      expect(setPolicy(2, true)).toMatchObject({ active: 1, available: 0 });
+      expect(claude.sendTurn).toHaveBeenCalledTimes(1);
+    });
+
     test('positive control: the adapter starts in the exact admitted cwd', async () => {
       configuredProjects.push({ slug: 'local', workingDirectory: tmp });
       const outcome = await service.startSessionInternal(
@@ -25435,6 +25508,7 @@ describe('OrchestrationService', () => {
         'committed-delta-1',
         'committed-terminal',
       ]);
+      expect(payloads(threadId).some(event=>event.method==='session.state-changed' && event.turnObservationLost)).toBe(false);
       // The terminal's own post-commit failure is still reported as
       // interrupted observation; its durable fold is the completed turn.
       expect(await isolated.readSession(threadId)).toMatchObject({
@@ -26010,7 +26084,7 @@ describe('OrchestrationService', () => {
       await isolated.shutdown();
     });
 
-    test('a non-retryable append failure is not retried: it surfaces the interruption warning and leaves the turn durably running, not completed', async () => {
+    test('a permanent terminal write failure records the provider turn as unconfirmed without retry', async () => {
       const threadId = 'nonretryable-terminal-thread';
       const { events, isolated } = await startObservedTurn(
         threadId,
@@ -26050,10 +26124,8 @@ describe('OrchestrationService', () => {
       expect((warning as { message?: string })?.message).toContain(
         'this warning does not report turn completion or failure',
       );
-      // The honest durable state: Station did not record the terminal, so it
-      // claims neither completion nor a provider failure. The turn stays
-      // running, so its boundary still stands for boot recovery, and nothing
-      // here permits a retry of the turn.
+      // The engine opened this turn itself. Its own boundary identifies the
+      // lost observation without inventing a send or a terminal.
       const stored = payloads(threadId);
       expect(stored.some((event) => event.method === 'turn.completed')).toBe(
         false,
@@ -26065,8 +26137,16 @@ describe('OrchestrationService', () => {
         ),
       ).toBe(false);
       expect(await isolated.readSession(threadId)).toMatchObject({
-        session: { lifecycleState: 'running' },
+        session: {
+          lifecycleState: 'blocked', hasActiveTurn:false,
+          turnObservationLost:{
+            providerTurnId:'turn-nonretryable',boundaryId:expect.stringMatching(/^provider-turn-boundary:/),
+          },
+        },
       });
+      const receipt = stored.find(event=>event.method==='session.state-changed' && event.turnObservationLost);
+      expect(receipt).toMatchObject({threadId,turnId:'turn-nonretryable',transitionSource:'system_recovery'});
+      expect(receipt).not.toHaveProperty('turnObservationLost.invocationId');
       appendSpy.mockRestore();
       await isolated.shutdown();
     });

@@ -7,12 +7,19 @@ import type {
  * Images an agent's reply names by host path (`![alt](/abs/path.png)`).
  *
  * The bytes live on the Station host, so a phone or any remote client cannot
- * read the path itself. When the `chat-host-images` Feature Preview is on,
- * Station reads each such image once, when the turn settles, from an admitted
- * location only, stores the bytes as a chat attachment bound to the thread,
- * and records which path became which attachment. The client then shows the
- * stored copy through `GET /api/attachments/:ref`, the same route and the same
- * read authorization as an image the user attached.
+ * read the path itself. While the Station's Chat images from the host setting
+ * (`AppConfig.chatHostImages`) is on, Station reads each such image once,
+ * when the turn settles, from an admitted location only, stores the bytes as
+ * a chat attachment bound to the thread, and records which path became which
+ * attachment. The client then shows the stored copy through
+ * `GET /api/attachments/:ref`, the same route and the same read authorization
+ * as an image the user attached.
+ *
+ * This is the retired Feature Preview's ID. The setting graduated from it, and a
+ * Station still lists it in its preview catalog as a `graduated` entry whose
+ * `enabled` is the setting's value: clients read that entry, from the chat's
+ * own Station, to decide whether to show stored copies (an older Station
+ * answers the same entry from its preview).
  */
 export const CHAT_HOST_IMAGES_PREVIEW_ID = 'chat-host-images';
 

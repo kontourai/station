@@ -8,6 +8,11 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_MESSAGE,
+  AUTOMATION_CHAT_HELD_READ_MESSAGE,
+} from '@kontourai/station-contracts/automation';
+import {
   STATION_TASK_BASIS_COLLECTION_VERSION,
   type StationTaskBasisCollection,
 } from '@kontourai/station-contracts/task-basis';
@@ -21,6 +26,8 @@ import { describe, expect, type Mock, test, vi } from 'vitest';
 import { readJson } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
+import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
 import { AnswerNarrativeBindingModule } from '../../../services/evidence/answer-narrative-binding-module.js';
 import { createExactAnswerBasisModule } from '../../../services/evidence/exact-answer-basis-module.js';
 import { FlowAgentsRetainedNarrativeOwner } from '../../../services/evidence/flow-agents-retained-narrative-owner.js';
@@ -35,6 +42,7 @@ import {
 import { createTaskBasisRuntimeComposition } from '../../../services/projects/task-basis-runtime-composition.js';
 import { composeTaskDispatcher } from '../../../services/projects/task-dispatch-composition.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import { STATION_CONTROL_OPERATOR_PRINCIPAL_ID } from '../../../tools/station-control-policy.js';
 import { createOrchestrationRoutes } from '../orchestration.js';
 import { createTaskRoutes } from '../tasks.js';
 
@@ -96,6 +104,44 @@ function snapshotFiles(root: string): Record<string, string> {
 }
 
 describe('Task routes', () => {
+  test('a failed question read leaves Tasks visible and distinguishes missing counts from zero', async () => {
+    const service = new TaskGraphService(makeTempDir('station-task-counts-'), {
+      resolveProjectWorkspace: async () => '',
+    });
+    const task = await service.createTask({
+      projectId: 'alpha',
+      title: 'Review',
+    });
+    const counts = vi
+      .fn(() => new Map<string, number>())
+      .mockReturnValueOnce(new Map([[task.id, 1]]))
+      .mockImplementationOnce(() => {
+        throw new Error('private store detail');
+      });
+    const app = createTaskRoutes(service, {
+      taskDispatcher: inertTaskDispatcher,
+      openQuestionCounts: counts,
+    });
+    const list = async () => {
+      const response = await app.request('/');
+      expect(response.status).toBe(200);
+      const result = await readJson(response);
+      return result.data[0];
+    };
+    expect(await list()).toMatchObject({ id: task.id, openQuestionCount: 1 });
+    const partial = await list();
+    expect(partial).toMatchObject({
+      id: task.id,
+      openQuestionCountUnavailable: true,
+    });
+    expect(partial).not.toHaveProperty('openQuestionCount');
+    expect(JSON.stringify(partial)).not.toContain('private store detail');
+    const clear = await list();
+    expect(clear).toMatchObject({ id: task.id });
+    expect(clear).not.toHaveProperty('openQuestionCount');
+    expect(clear).not.toHaveProperty('openQuestionCountUnavailable');
+  });
+
   test('limits recent Tasks within the Project before list enrichment and preserves the full default', async () => {
     const home = makeTempDir('station-task-list-limit-');
     const service = new TaskGraphService(home, {
@@ -1584,6 +1630,118 @@ describe('Task routes', () => {
       });
 
       expect(res.status).toBe(400);
+    });
+
+    // #6067 second review: the route had no person check of its own. A
+    // Task's status is a person's to change, so a request Station can
+    // attribute to an agent is refused here, whatever the central guard did
+    // with it. Each principal is bound as the auth boundary binds it.
+    describe('only a person changes a Task’s status', () => {
+      const PRINCIPALS = {
+        'the operator (the app, and the CLI under the local grant)': {
+          principal: {
+            kind: 'credential',
+            credential: 'operator',
+            authority: 'operator-credential',
+            source: 'bearer',
+          },
+        },
+        'a person’s paired device': {
+          principal: {
+            kind: 'credential',
+            credential: 'phone',
+            authority: 'device-credential',
+            deviceId: 'device-1',
+            deviceKind: 'device',
+            source: 'bearer',
+          },
+        },
+        'Station’s internal principal (every Station Control tool call)': {
+          principal: {
+            kind: 'internal',
+            credential: 'internal',
+            authority: undefined,
+            source: 'bearer',
+          },
+        },
+        'the operator’s credential carrying the agent-tool marker': {
+          principal: {
+            kind: 'credential',
+            credential: 'operator',
+            authority: 'operator-credential',
+            source: 'bearer',
+          },
+          headers: { 'x-station-control-origin': 'agent-tool' },
+        },
+        'another Station’s delegation device': {
+          principal: {
+            kind: 'credential',
+            credential: 'peer',
+            authority: 'device-credential',
+            deviceId: 'device-2',
+            deviceKind: 'delegation',
+            source: 'bearer',
+          },
+        },
+      } as const;
+      const patch = async (who: keyof typeof PRINCIPALS) => {
+        const routes = createTaskRoutes(createRouteService());
+        const app = new Hono();
+        app.use('*', async (c, next) => {
+          setRuntimeAuthenticatedRequestPrincipal(
+            c.req.raw,
+            PRINCIPALS[who].principal as never,
+          );
+          await next();
+        });
+        app.route('/', routes);
+        const taskId = await createTask(routes);
+        const res = await app.request(`/${taskId}/status`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...('headers' in PRINCIPALS[who]
+              ? (PRINCIPALS[who] as { headers: Record<string, string> }).headers
+              : {}),
+          },
+          body: JSON.stringify({ status: 'in_progress' }),
+        });
+        // What a person's read shows afterwards.
+        const read = await readJson(await routes.request(`/${taskId}`));
+        return {
+          status: res.status,
+          code: (await readJson(res)).code,
+          stored: read.data?.status as string | undefined,
+        };
+      };
+
+      test.each([
+        'the operator (the app, and the CLI under the local grant)',
+        'a person’s paired device',
+      ] as const)('%s changes it', async (who) => {
+        expect(await patch(who)).toMatchObject({
+          status: 200,
+          stored: 'in_progress',
+        });
+      });
+
+      test.each([
+        'Station’s internal principal (every Station Control tool call)',
+        'the operator’s credential carrying the agent-tool marker',
+        'another Station’s delegation device',
+      ] as const)(
+        '%s is refused and the Task keeps its status',
+        async (who) => {
+          const refused = await patch(who);
+          expect(refused).toMatchObject({
+            status: 403,
+            code: 'task_status_person_only',
+          });
+          // Read back, and still what it was created as.
+          expect(refused.stored).toBeTruthy();
+          expect(refused.stored).not.toBe('in_progress');
+        },
+      );
     });
 
     // archive#593 finding 2: review/verification can now transition directly to
@@ -3156,4 +3314,304 @@ test('a saved Task status still succeeds and logs when its room publication fail
   expect(warn).toHaveBeenCalledWith('Task status publication failed', {
     error: 'Controlled room failure',
   });
+});
+
+describe('a chat an automation rule started (#5869)', () => {
+  // Sessions: `held` and `workflow-run` belong to Tasks automation rules
+  // started; `person` belongs to a Task a person started; `ordinary`
+  // belongs to no Task.
+  async function fixture() {
+    const service = createRouteService();
+    const ruleTask = await service.createTask({
+      projectId: 'project-alpha',
+      title: 'Triage issue 12',
+      createdBy: 'automation-rule',
+    });
+    const workflowTask = await service.createTask({
+      projectId: 'project-alpha',
+      title: 'Nightly check',
+      createdBy: 'automation-rule',
+    });
+    const personTask = await service.createTask({
+      projectId: 'project-alpha',
+      title: 'A person’s Task',
+    });
+    const other = await service.createTask({
+      projectId: 'project-alpha',
+      title: 'Another Task',
+    });
+    const bindings: Record<string, string> = {
+      held: ruleTask.id,
+      'workflow-run': workflowTask.id,
+      person: personTask.id,
+    };
+    const hold = createAutomationChatHold({
+      conversationForSession: () => undefined,
+      conversationSessions: () => [],
+      // The rule's runtime recorded starting `held` and `workflow-run`.
+      ruleStartFor: (sessionId) =>
+        sessionId === 'held' || sessionId === 'workflow-run'
+          ? { taskId: bindings[sessionId]! }
+          : undefined,
+    });
+    const readUserInput = vi.fn(async ({ sessionId, eventId }) => ({
+      status: 'found' as const,
+      sessionId,
+      eventId,
+      turnId: 'turn-1',
+      projectSlug: 'project-alpha',
+      input: { prompt: 'Look at this', attachments: [] },
+    }));
+    const readAssistantTurn = vi.fn(async ({ sessionId, turnId }) => ({
+      status: 'found' as const,
+      sessionId,
+      turnId,
+      projectSlug: 'project-alpha',
+      message: {
+        id: 'answer-1',
+        role: 'assistant' as const,
+        parts: [{ type: 'text' as const, text: 'An answer' }],
+        metadata: { turnId },
+      },
+    }));
+    let readable = true;
+    const app = createTaskRoutes(service, {
+      taskDispatcher: inertTaskDispatcher,
+      readAuthorityForRequest: () =>
+        sessionReadAuthorityFromRequest('owner', undefined, undefined),
+      canReadSession: () => readable,
+      readUserInput,
+      readAssistantTurn,
+      readToolResult: async ({ sessionId, eventId }) => ({
+        status: 'found' as const,
+        sessionId,
+        eventId,
+        projectSlug: 'project-alpha',
+        result: {
+          resultId: eventId,
+          name: 'shell',
+          terminalStatus: 'success' as const,
+          content: [{ type: 'text' as const, text: 'A tool result' }],
+          truncated: false,
+          omittedParts: 0,
+          omittedTextBytes: 0,
+          omittedMetadataBytes: 0,
+        },
+      }),
+      answerSupportModuleForRequest: () =>
+        ({
+          standing: async () => ({ state: 'unassessed' as const }),
+        }) as never,
+      automationChatHold: hold,
+    });
+    const post = (path: string, body: unknown) =>
+      app.request(path, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    return {
+      service,
+      app,
+      post,
+      readUserInput,
+      readAssistantTurn,
+      ruleTask,
+      other,
+      hideSessions: () => {
+        readable = false;
+      },
+    };
+  }
+  const heldRefusal = {
+    success: false,
+    code: AUTOMATION_CHAT_HELD_CODE,
+    error: AUTOMATION_CHAT_HELD_MESSAGE,
+  };
+
+  test("the Task's turn, input and tool-result reads refuse another chat's Agent a reference from that chat; its own Agent and a person read them", async () => {
+    const { app, post, ruleTask } = await fixture();
+    for (const body of [
+      { kind: 'turn', sessionId: 'held', turnId: 'turn-1' },
+      { kind: 'user-input', sessionId: 'held', eventId: 'event-1' },
+      { kind: 'tool-result', sessionId: 'held', eventId: 'event-2' },
+    ])
+      expect(
+        (await post(`/${ruleTask.id}/references`, body)).status,
+      ).toBeLessThan(300);
+    const read = (path: string, sessionId?: string) => {
+      const request = new Request(`http://station.test${path}`);
+      if (sessionId)
+        bindStationControlRequestAuthority(request, {
+          kind: 'caller',
+          caller: {
+            sessionId,
+            conversationId: sessionId,
+            assurance: 'bound',
+            principal: {
+              id: STATION_CONTROL_OPERATOR_PRINCIPAL_ID,
+              source: 'session-owner',
+              elevationEligible: true,
+            },
+          },
+          boundOperator: true,
+        });
+      return app.request(request);
+    };
+    for (const route of [
+      'turn-references',
+      'user-input-references',
+      'tool-result-references',
+    ]) {
+      const path = `/${ruleTask.id}/${route}`;
+      const refused = await read(path, 'ordinary');
+      expect(refused.status, route).toBe(403);
+      expect(await readJson(refused), route).toMatchObject({
+        code: AUTOMATION_CHAT_HELD_CODE,
+        error: AUTOMATION_CHAT_HELD_READ_MESSAGE,
+      });
+      for (const caller of ['held', undefined]) {
+        const admitted = await read(path, caller);
+        expect(admitted.status, `${route} ${caller}`).toBe(200);
+        expect(await readJson(admitted)).toMatchObject({
+          success: true,
+          data: [expect.objectContaining({ state: 'available' })],
+        });
+      }
+    }
+  });
+
+  test('Add to Task refuses a message from that chat for any other Task, and the rule’s own Task still takes it', async () => {
+    const { post, readUserInput, service, ruleTask, other } = await fixture();
+    const refused = await post(`/${other.id}/references`, {
+      kind: 'user-input',
+      sessionId: 'held',
+      eventId: 'input-1',
+    });
+    expect(refused.status).toBe(403);
+    expect(await readJson(refused)).toEqual(heldRefusal);
+    expect(readUserInput).not.toHaveBeenCalled();
+    expect(service.readTaskUserInputReferenceLinks(other.id)).toEqual([]);
+
+    const own = await post(`/${ruleTask.id}/references`, {
+      kind: 'user-input',
+      sessionId: 'held',
+      eventId: 'input-1',
+    });
+    expect(own.status).toBe(201);
+  });
+
+  test('Add to Task refuses an answer from that chat for another Task', async () => {
+    const { post, readAssistantTurn, service, other } = await fixture();
+    const refused = await post(`/${other.id}/references`, {
+      kind: 'turn',
+      sessionId: 'held',
+      turnId: 'turn-1',
+    });
+    expect(refused.status).toBe(403);
+    expect(await readJson(refused)).toEqual(heldRefusal);
+    expect(readAssistantTurn).not.toHaveBeenCalled();
+    expect(service.readTaskTurnReferenceLinks(other.id)).toEqual([]);
+  });
+
+  test("Add to Task refuses a message from a workflow-run rule's chat too", async () => {
+    const { post, other, readUserInput } = await fixture();
+    const refused = await post(`/${other.id}/references`, {
+      kind: 'user-input',
+      sessionId: 'workflow-run',
+      eventId: 'input-1',
+    });
+    expect(refused.status).toBe(403);
+    expect(await readJson(refused)).toEqual(heldRefusal);
+    expect(readUserInput).not.toHaveBeenCalled();
+  });
+
+  test.each(['person', 'ordinary'])(
+    'Add to Task still takes a message from a %s chat',
+    async (sessionId) => {
+      const { post, other, readUserInput } = await fixture();
+      const response = await post(`/${other.id}/references`, {
+        kind: 'user-input',
+        sessionId,
+        eventId: 'input-1',
+      });
+      expect(response.status).toBe(201);
+      expect(readUserInput).toHaveBeenCalledOnce();
+    },
+  );
+
+  test('New Task from this refuses to shape a Task from that chat, before reading its answer', async () => {
+    const { post, readAssistantTurn, service } = await fixture();
+    const before = service.listTasks().length;
+    const refused = await post('/', {
+      projectId: 'project-alpha',
+      title: 'From the chat',
+      shapingSource: { sessionId: 'held', turnId: 'turn-1' },
+    });
+    expect(refused.status).toBe(403);
+    expect(await readJson(refused)).toEqual(heldRefusal);
+    expect(readAssistantTurn).not.toHaveBeenCalled();
+    expect(service.listTasks()).toHaveLength(before);
+  });
+
+  test('someone who cannot read that chat gets the route’s own answer, not the refusal', async () => {
+    const { post, other, hideSessions } = await fixture();
+    hideSessions();
+    const response = await post(`/${other.id}/references`, {
+      kind: 'user-input',
+      sessionId: 'held',
+      eventId: 'input-1',
+    });
+    expect(await readJson(response)).not.toMatchObject({
+      code: AUTOMATION_CHAT_HELD_CODE,
+    });
+  });
+});
+
+test('a chat reads whether an automation rule started it and whether its content stays in it (#5869)', async () => {
+  const readable = new Set(['held', 'workflow-run', 'ordinary']);
+  const forSession = vi.fn((sessionId: string) =>
+    sessionId === 'held'
+      ? { held: true, taskId: 'task-1' }
+      : sessionId === 'workflow-run'
+        ? { held: true, taskId: 'task-2' }
+        : undefined,
+  );
+  const app = createOrchestrationRoutes(
+    { canUserReadSession: (id: string) => readable.has(id) } as any,
+    {
+      eventBus: { subscribe: () => () => {} },
+      logger: { debug: vi.fn() },
+      getUserId: () => 'owner',
+      isRequestPrincipalCurrent: () => true,
+      // Only the Session read is asked here; a person's request is never
+      // refused for the hold.
+      automationChatHold: {
+        forSession,
+        forConversation: () => undefined,
+        heldFrom: () => false,
+        sendsOutside: () => false,
+        callerHeld: () => false,
+        peerStationRequest: () => false,
+      },
+    },
+  );
+  const read = async (id: string) => {
+    const response = await app.request(`/sessions/${id}/automation-hold`);
+    return { status: response.status, body: await readJson(response) };
+  };
+  expect(await read('held')).toEqual({
+    status: 200,
+    body: { success: true, data: { held: true } },
+  });
+  expect(await read('workflow-run')).toEqual({
+    status: 200,
+    body: { success: true, data: { held: true } },
+  });
+  expect(await read('ordinary')).toEqual({
+    status: 200,
+    body: { success: true, data: { held: false } },
+  });
+  expect((await read('someone-elses')).status).toBe(404);
+  expect(forSession).not.toHaveBeenCalledWith('someone-elses');
 });

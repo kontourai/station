@@ -1,0 +1,7 @@
+{
+  "revision": "c4e4a5d60764d283d4ae1e6dd7a9da5e0c506ee5",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked responsive-ui's touch and field-floor claims: control-surfaces.css only gained a comment pointing at the entry-sheet copy of the phone field floor; its coarse-pointer floor and touch targets are unchanged.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

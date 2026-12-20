@@ -192,6 +192,39 @@ describe('Claude station instructions append', () => {
     });
   });
 
+  // #6067 review finding 7: the default set is served only by the
+  // session-bound in-process server. An adapter that cannot build it skips
+  // the server (never a stdio child), and the instructions go with it.
+  test('withholds the append when the default set is skipped because no in-process server can be built', async () => {
+    const { queryOptions, delivery } = await start({
+      systemPrompt: AUTHORED,
+      stationInstructions: INSTRUCTIONS,
+      receipt: RECEIPT,
+      toolServers: [
+        {
+          ...STATION_CONTROL,
+          stationDefault: true,
+          allowedTools: ['delegate_task', 'get_task'],
+        },
+      ],
+    });
+
+    expect(
+      (queryOptions.mcpServers as Record<string, unknown> | undefined)?.[
+        'station-control'
+      ],
+    ).toBeUndefined();
+    expect(queryOptions.systemPrompt).toEqual({
+      type: 'preset',
+      preset: 'claude_code',
+      append: AUTHORED,
+    });
+    expect(delivery.stationInstructions).toEqual({
+      ...RECEIPT,
+      delivered: false,
+    });
+  });
+
   test('never creates a systemPrompt append from the instructions alone', async () => {
     const { queryOptions, delivery } = await start({
       stationInstructions: INSTRUCTIONS,

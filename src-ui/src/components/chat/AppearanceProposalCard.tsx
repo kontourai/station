@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState, useSyncExternalStore } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAppearanceStudioEnabled } from '../../hooks/useAppearanceStudioEnabled';
+import { SCENE_NAMES } from '../../lib/appearance-scenes';
 import {
   getCustomAppearanceSnapshot,
   subscribeCustomAppearance,
@@ -165,7 +166,7 @@ export function AppearanceProposalCard({
           {shown?.visual?.background
             ? 'Background image'
             : shown?.visual?.landscape
-              ? 'River valley'
+              ? SCENE_NAMES[shown.visual.scene ?? 'valley']
               : shown
                 ? 'Custom palette'
                 : 'Appearance proposal'}

@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { StationUiError } from '../../utils/StationUiError';
 export interface Frame {
   url: string;
@@ -22,7 +23,9 @@ export function capture(
   canvas.height = Math.max(1, Math.round(height * scale));
   const context = canvas.getContext('2d');
   if (!context)
-    throw new StationUiError('This browser cannot capture the picture.');
+    throw new StationUiError(
+      `${currentDeviceNoun().sentenceStart} cannot capture the picture.`,
+    );
   context.drawImage(source, 0, 0, canvas.width, canvas.height);
   for (const quality of [0.82, 0.6, 0.4]) {
     const url = canvas.toDataURL('image/jpeg', quality);
@@ -40,12 +43,16 @@ export function imageFile(frame: Frame, index: number) {
 }
 
 export function readGuide(text: string) {
-  const target = /\nPOINT (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)\s*$/.exec(text);
+  const target = /\sPOINT (\d+(?:\.\d+)?) (\d+(?:\.\d+)?)\s*$/.exec(text);
   if (!target) return { text };
+  const answer = text.slice(0, target.index).trim();
+  // Some models append the coordinates to the sentence. Don't read them aloud
+  // or place a marker unless the directive is on its own line.
+  if (!target[0].startsWith('\n')) return { text: answer };
   const x = Number(target[1]);
   const y = Number(target[2]);
   return {
-    text: text.slice(0, target.index).trim(),
+    text: answer,
     point: x <= 100 && y <= 100 ? { x, y } : undefined,
   };
 }

@@ -366,6 +366,16 @@ API returns 409 while DNT is active.
 
 See the [decision and full-map concurrency limitation](../decisions/telemetry-tiers.md#consent-repair-after-foundation-review).
 
+For a company distribution built from source, configure only the operator
+receiver to send product counts to your company. The Kontour build address
+is empty there. For an official distribution, configuring the operator
+adds a second destination. Each publisher has its own event IDs, choices
+and delivery results. Compare like tiers rather than joining events by ID.
+For more stores, fan out after ingestion at the operator receiver within the
+disclosed policy. The optional Kontour installation study does not fan out.
+OTel metrics and traces have a separate destination and cannot establish
+the product receiver's population or delivery.
+
 When an operator configures `STATION_PRODUCT_TELEMETRY_ENDPOINT`, Station POSTs
 batches directly to that full address. It does not append an ingestion path.
 `STATION_PRODUCT_TELEMETRY_KEY`, when set, is sent only on Full requests as that endpoint's

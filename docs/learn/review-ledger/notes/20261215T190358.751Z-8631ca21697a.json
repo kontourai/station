@@ -1,0 +1,7 @@
+{
+  "revision": "b0af24825d0238c45a560dd37fb8a8b41e8f9027",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Work map entry in NotificationsPage and WorkFollowUpEntry. The Inbox offers the preview even without pending notifications. Notifications inside the map configures alerts. Inbox, bell and Work follow-up suites passed (134 tests).","inputs":["docs/user/getting-started.md"]}
+  ]
+}

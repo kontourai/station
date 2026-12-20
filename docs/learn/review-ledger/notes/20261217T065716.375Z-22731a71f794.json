@@ -1,0 +1,7 @@
+{
+  "revision": "d97d0a3368c678d72837afc30195d0f6848b16d6",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Checked after merging main's remote-access guide tests with the lazy routes contract import. StationRoutesSection.test.tsx only gains a wait for the initial routes read before guide interactions and keeps the remote-access, preview-off and publication cases; no route model, admission or failover claim in the design changes, and native/physical evidence remains NOT_VERIFIED.","inputs":["docs/design/station-routes.md","src-ui/src/views/settings/__tests__/StationRoutesSection.test.tsx"]}
+  ]
+}

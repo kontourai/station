@@ -1,0 +1,23 @@
+{
+  "path": "docs/decisions/revision-evidence-freeze-policy.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Explicit consumer requests freeze exact Task room revisions for review.",
+
+  "limits": "Local evidence covers selected concurrent saves and restart cases. No storage capacity or migration qualification.",
+
+  "sources": [
+    "src-server/services/orchestration/project-task-room-revision-evidence-bridge.ts",
+
+    "src-server/services/projects/task-review-module.ts",
+
+    "src-server/services/orchestration/__tests__/project-task-room-revision-evidence-bridge.test.ts",
+
+    "src-server/services/projects/__tests__/task-review-module.test.ts"
+  ],
+
+  "checks": []
+}

@@ -41,16 +41,16 @@
     "@kontourai/station-contracts": "^0.15.0",
     "@kontourai/station-sdk": "^0.15.0",
     "@kontourai/station-shared": "^0.15.0",
-    "@modelcontextprotocol/server": "^2.4.0",
+    "@modelcontextprotocol/server": "^2.5.0",
     "zod": "^4.6.6",
     "commander": "^15.1.0",
     "esbuild": "^0.28.2",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript-api": "npm:typescript@5.9.3"
   },
   "dependencies": {
     "@napi-rs/keyring": "2.1.2",
-    "koffi": "3.3.8",
+    "koffi": "3.5.0",
     "qrcode": "^1.5.4"
   }
 }

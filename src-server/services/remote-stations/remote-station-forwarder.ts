@@ -17,7 +17,7 @@
  * resolves the remote hop here. So no tool process holds a peer bearer, and
  * no HTTP route hands one out.
  *
- * The interface is deliberately one call. `resolve` answers the reachable
+ * Only `resolve` mints a dispatch target. It answers the reachable
  * address of a saved Environment and the headers this Station presents
  * there, and the bound on each request (`requestOptions.timeoutMs`); every
  * remote request the dispatch code makes starts from a target this seam
@@ -25,6 +25,7 @@
  * provider-neutral workspace preparation) resolves through the same call.
  */
 
+import { createHash } from 'node:crypto';
 import {
   type PeerStationReadiness,
   stationReadinessReason,
@@ -45,6 +46,8 @@ export interface RemoteStationTarget {
   readonly apiBase: string;
   readonly environmentId: string;
   readonly environmentName: string;
+  /** Direct peers only. The dispatch picker must confirm the same inventory entry. */
+  readonly peerUpdatedAt?: number;
   /** `ssh` only: the project path the SSH profile verified. */
   readonly projectPath?: string;
   /** `ssh` only: the remote home the SSH profile verified. */
@@ -64,7 +67,33 @@ export interface RemoteStationTarget {
   };
 }
 
+export function peerGrantBinding(
+  target: Pick<RemoteStationTarget, 'apiBase' | 'environmentId'> & {
+    kind: RemoteStationTarget['kind'] | 'current';
+    requestOptions?: Pick<RemoteStationTarget['requestOptions'], 'headers'>;
+  },
+): string | undefined {
+  if (target.kind !== 'peer') return;
+  const authorization = new Headers(target.requestOptions?.headers).get(
+    'authorization',
+  );
+  if (!authorization?.startsWith('Bearer ')) return;
+  return createHash('sha256')
+    .update(
+      JSON.stringify([target.environmentId, target.apiBase, authorization]),
+    )
+    .digest('hex');
+}
+
 export interface RemoteStationForwarder {
+  /** Only a forwarder with a saved peer store can identify a retained attempt offline. */
+  readPeerBinding?(environmentId: string):
+    | {
+        grantBinding: string;
+        peerUpdatedAt: number;
+      }
+    | undefined;
+
   /**
    * Resolve a saved Environment to a reachable target. An SSH profile wins
    * over a peer credential for the same Environment; a peer credential is
@@ -460,27 +489,44 @@ export function createRemoteStationForwarder(
   // the forwarder (startup), with its own message, instead of surfacing
   // later as a generic dispatch failure.
   const timeoutMs = remoteStationRequestTimeoutMs(deps.env);
-  const peerHeaders = (
-    environmentId: string,
-  ): { headers: Record<string, string> } | undefined => {
-    const peer = deps.peers.get(environmentId);
-    return peer
-      ? { headers: { Authorization: `Bearer ${peer.credential}` } }
-      : undefined;
+  type Peer = NonNullable<ReturnType<typeof deps.peers.get>>;
+  const sshProfile = (environmentId: string) =>
+    deps.ssh
+      .list()
+      .find((view) => view.profile.environmentId === environmentId);
+  const readPeer = (environmentId: string) => {
+    try {
+      return deps.peers.get(environmentId);
+    } catch {
+      throw new Error('The selected peer environment is unavailable');
+    }
   };
+  // A handshake, SSH connection or project lookup can outlive the saved
+  // connection. Never substitute the next credential, including on retries.
+  const assertCurrent = (peer: Peer) => {
+    const current = readPeer(peer.environmentId);
+    if (
+      !current ||
+      current.credential !== peer.credential ||
+      current.apiBase !== peer.apiBase ||
+      current.updatedAt !== peer.updatedAt ||
+      current.scope !== peer.scope
+    )
+      throw new Error('The task connection changed. Select the Station again.');
+  };
+  const peerHeaders = (peer: Peer) =>
+    Object.freeze({
+      get Authorization() {
+        assertCurrent(peer);
+        return `Bearer ${peer.credential}`;
+      },
+    });
 
   const connectSsh = async (
+    saved: SshEnvironmentView,
     environmentId: string,
     requestedProjectPath: string | undefined,
-    peerOnly: boolean,
   ): Promise<RemoteStationTarget> => {
-    const saved = deps.ssh
-      .list()
-      .find(
-        (environment) => environment.profile.environmentId === environmentId,
-      );
-    if (!saved) throw new Error(SSH_ENVIRONMENT_NOT_FOUND_MESSAGE);
-    if (peerOnly) throw new RemoteStationPeerRequiredError();
     if (!saved.profile.verifiedProjectPath) {
       // Deliberately not the not-found message: a present but unverified
       // profile reports its own failure and never falls through to a peer.
@@ -494,6 +540,21 @@ export function createRemoteStationForwarder(
     ) {
       throw new Error(
         'The requested project path does not match the verified SSH environment binding',
+      );
+    }
+    // The outbound peer credential, when one is provisioned for this
+    // Environment, rides the tunnel too, so the remote runtime enforces its
+    // scope. A failed read keeps the tunnel usable (its protected calls then
+    // fail with the remote's 401) and is reported, never silent.
+    let peer: Peer | null = null;
+    try {
+      peer = deps.peers.get(environmentId);
+    } catch (error) {
+      deps.warn?.(
+        `[remote-station-forwarder] peer credential lookup failed for environmentId=${environmentId}; ` +
+          `the SSH-tunneled target carries no credential: ${errorMessage(
+            error,
+          )}`,
       );
     }
     let view: SshEnvironmentView;
@@ -520,86 +581,72 @@ export function createRemoteStationForwarder(
           `The selected SSH environment is not ready (${view.state.phase})`,
       );
     }
-    // The outbound peer credential, when one is provisioned for this
-    // Environment, rides the tunnel too, so the remote runtime enforces its
-    // scope. A failed read keeps the tunnel usable (its protected calls then
-    // fail with the remote's 401) and is reported, never silent.
-    let requestOptions: { headers: Record<string, string> } | undefined;
-    try {
-      requestOptions = peerHeaders(environmentId);
-    } catch (error) {
-      deps.warn?.(
-        `[remote-station-forwarder] peer credential lookup failed for environmentId=${environmentId}; ` +
-          `the SSH-tunneled target carries no credential: ${errorMessage(
-            error,
-          )}`,
-      );
-    }
     const localUrl =
       'localUrl' in view.state ? (view.state.localUrl as string) : undefined;
+    const apiBase = requireLoopbackTunnel(localUrl);
+    if (peer) assertCurrent(peer);
     return mint({
       kind: 'ssh',
-      apiBase: requireLoopbackTunnel(localUrl),
+      apiBase,
       environmentId,
       environmentName: view.profile.name,
       projectPath: view.profile.verifiedProjectPath ?? undefined,
       ...(view.profile.remoteHome
         ? { remoteHome: view.profile.remoteHome }
         : {}),
-      requestOptions: { headers: requestOptions?.headers ?? {}, timeoutMs },
+      requestOptions: { headers: peer ? peerHeaders(peer) : {}, timeoutMs },
     });
   };
 
   return {
+    readPeerBinding(environmentId) {
+      if (sshProfile(environmentId)) return;
+      const peer = readPeer(environmentId);
+      if (!peer) return;
+      const grantBinding = peerGrantBinding({
+        kind: 'peer',
+        environmentId,
+        apiBase: peer.apiBase,
+        requestOptions: { headers: peerHeaders(peer) },
+      });
+      if (grantBinding) return { grantBinding, peerUpdatedAt: peer.updatedAt };
+    },
     async resolve(environmentId, requestedProjectPath, options) {
-      try {
-        return await connectSsh(
-          environmentId,
-          requestedProjectPath,
-          options?.peerOnly === true,
-        );
-      } catch (error) {
-        // A peer is reached only when no SSH profile names the Environment
-        // at all; every other SSH failure is reported as it is.
-        if (
-          !(error instanceof Error) ||
-          error.message !== SSH_ENVIRONMENT_NOT_FOUND_MESSAGE
-        )
-          throw error;
-        let peer: ReturnType<
-          RemoteStationForwarderDependencies['peers']['get']
-        >;
-        try {
-          peer = deps.peers.get(environmentId);
-        } catch {
-          throw new Error('The selected peer environment is unavailable');
-        }
-        if (!peer) {
-          if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
-          throw error;
-        }
-        if (deps.readiness) {
-          const readiness = await deps.readiness.probe(
-            { environmentId, apiBase: peer.apiBase },
-            { revalidateFailures: true },
-          );
-          if (peerReadinessRefusesDispatch(readiness))
-            throw new PeerStationNotReadyError(
-              peer.label || peer.apiBase,
-              readiness,
-            );
-        }
-        return mint({
-          kind: 'peer',
-          apiBase: peer.apiBase,
-          environmentId,
-          environmentName: peer.label || peer.apiBase,
-          requestOptions: {
-            headers: { Authorization: `Bearer ${peer.credential}` },
-            timeoutMs,
-          },
-        });
+      const saved = sshProfile(environmentId);
+      // Only an absent SSH profile may fall back to a direct peer. Do not
+      // interpret a connection error's text as permission to change routes.
+      if (saved) {
+        if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
+        return connectSsh(saved, environmentId, requestedProjectPath);
       }
+      const peer = readPeer(environmentId);
+      if (!peer) {
+        if (options?.peerOnly) throw new RemoteStationPeerRequiredError();
+        throw new Error(SSH_ENVIRONMENT_NOT_FOUND_MESSAGE);
+      }
+      if (deps.readiness) {
+        const readiness = await deps.readiness.probe(
+          { environmentId, apiBase: peer.apiBase },
+          { revalidateFailures: true },
+        );
+        assertCurrent(peer);
+        if (peerReadinessRefusesDispatch(readiness))
+          throw new PeerStationNotReadyError(
+            peer.label || peer.apiBase,
+            readiness,
+          );
+      }
+      return mint({
+        kind: 'peer',
+        apiBase: peer.apiBase,
+        environmentId,
+        environmentName: peer.label || peer.apiBase,
+        peerUpdatedAt: peer.updatedAt,
+        requestOptions: {
+          headers: peerHeaders(peer),
+          timeoutMs,
+        },
+      });
     },
   };
 }

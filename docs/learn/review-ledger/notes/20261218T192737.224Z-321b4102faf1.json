@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"run-e2e-suite.mjs now accepts a STATION_E2E_STARTUP_DEADLINE_MS override for the two-minute ./station start bound and isolates GROK_HOME; testing.md documents that and the ci:fast early state-primitives ratchet. The page names neither; its commands, clean-checkout isolation claim and testing.md anchors still hold.","inputs":["docs/strategy/daily-driver-qualification.md","scripts/run-e2e-suite.mjs","docs/guides/testing.md"]}
+  ]
+}

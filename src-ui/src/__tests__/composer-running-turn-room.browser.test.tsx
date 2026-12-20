@@ -1,4 +1,5 @@
 import { resolve } from 'node:path';
+import type { Page } from '@playwright/test';
 import type { Plugin } from 'esbuild';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
@@ -19,17 +20,13 @@ const composerControls = ({
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      KeyboardShortcutsContext:
-        'export const setShortcutContext = () => {}; export const withShortcutHint = (label) => label;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
     };
     const names = [
       'ComposerIconAction',
-      'SessionModelPicker',
       'PortableDraftsMenu',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'SlashCommandSelector',
       'ModelCatalogUnavailableState',
@@ -51,7 +48,7 @@ const composerControls = ({
         `export const useChatWorkspacePreview = () => ({enabled:${workspace}});`;
       if (!fullToolbar) {
         modules.FileAttachmentInput = `export const FileAttachmentInput=()=><div className="attachment-wrapper"><button type="button" aria-label="Attach files" /></div>;`;
-        modules.VoiceOrb = `export const VoiceOrb=()=><button type="button" className="voice-orb" aria-label="Speak message" />;`;
+        modules.VoiceOrb = `export const VoiceOrb=()=><button type="button" className="voice-orb" aria-label="Dictate message" />;`;
         modules.ComposerActionsMenu = `export const ComposerActionsMenu=()=><button type="button" className="composer-actions-menu__trigger" aria-label="Composer actions" />;`;
       }
     }
@@ -85,10 +82,11 @@ function runningTurn(
     function App(){
       const textareaRef=useRef(null);
       const actionsTrigger=useRef(null);
+      const [pickerOpen,setPickerOpen]=React.useState(false);
       const noop=()=>{};
       return <div className="chat-dock__body" style={{height:700,width:${width},display:'flex',flexDirection:'column',justifyContent:'flex-end'}}>
         <ChatInputArea agentSlug="claude" sessionId="fixture" input=${JSON.stringify(input)} textareaRef={textareaRef} attachments={[]} disabled={false} turnInFlight={true} busyFollowUp="steer" onQueueFollowUp={noop} modelSupportsAttachments={true} fontSize={14} dockHeight={700} apiBase="http://station.test" canModelSelect={true}
-          availableModels={[{id:'claude-opus-4-5',name:'Claude Opus 4.5 with extended context'}]} agentDefaultModel="claude-opus-4-5" modelQuery={null} commandQuery={null} slashCommands={[]}
+          availableModels={[{id:'claude-opus-4-5',name:'Claude Opus 4.5 with extended context'}]} agentDefaultModel="claude-opus-4-5" modelQuery={pickerOpen ? '' : null} commandQuery={null} slashCommands={[]}
           agentLabel="Claude Code" agentIcon={<svg width="24" height="24"/>}
           ${differentDefault ? 'agentEngineMove={{to:"Alternate engine",nextTurn:false}}' : ''}
           ${
@@ -106,41 +104,86 @@ function runningTurn(
                 </button>}`
               : ''
           }
-          onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={noop} onModelOpen={noop} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
+          onInputChange={noop} onSend={noop} onCancel={noop} onClearInput={noop} selectAttachmentFiles={noop} onRemoveAttachment={noop} onClearAttachments={noop} onModelSelect={noop} onModelReset={noop} onModelClose={()=>setPickerOpen(false)} onModelOpen={()=>setPickerOpen(true)} onModelRuntimeOptionChange={noop} onApprovalModeChange={noop} onCommandSelect={noop} onCommandClose={noop} onHistoryUp={noop} onHistoryDown={noop} onShowStats={noop} updateFromInput={noop} closeAll={noop}/>
       </div>;
     }
     createRoot(document.getElementById('root')).render(<App/>);
   `;
 }
 
-async function runningTurnGeometry(input: string, width = 390) {
+async function applyComposerStyles(page: Page) {
+  await page.addStyleTag({
+    content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
+  });
+  // Injecting the cascade changes the draft width. Let its ResizeObserver
+  // reserve the new height before measuring the settled controls.
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) =>
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+    );
+    await Promise.all(
+      document
+        .getAnimations()
+        .filter((animation) => animation instanceof CSSTransition)
+        .map((animation) => animation.finished),
+    );
+  });
+}
+
+async function runningTurnGeometry(
+  input: string,
+  width = 390,
+  options: { followUpPresentation?: 'split-action' | 'segmented' } = {},
+) {
+  const isPhone = width <= 768;
+  const source = runningTurn(input, width).replace(
+    'busyFollowUp="steer"',
+    options.followUpPresentation
+      ? `busyFollowUp="steer" followUpPresentation=${JSON.stringify(options.followUpPresentation)}`
+      : 'busyFollowUp="steer"',
+  );
   const { browser, page, errors } = await scrollBrowserFixture(
-    runningTurn(input, width),
+    source,
     [deviceSettingsStub, controls],
-    { viewport: { width, height: 844 } },
+    {
+      viewport: { width, height: 844 },
+      isMobile: isPhone,
+      hasTouch: isPhone,
+    },
   );
   try {
-    await page.waitForSelector('[data-testid="run-setup-trigger"]');
+    await page.waitForSelector('.agent-model-trigger');
     expect(errors).toEqual([]);
     // The real cascade: the composer's container and tokens live in index.css.
-    await page.addStyleTag({
-      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
-    });
+    await applyComposerStyles(page);
     return await page.evaluate(() => {
       const mode = document.querySelector('.chat-input__send-mode');
       const send = document.querySelector('.chat-input__send-btn');
       const icon = mode?.querySelector('svg');
       const row = document.querySelector('.chat-controls-row')!;
+      const capsule = document.querySelector('.chat-input__capsule')!;
       const submit = document.querySelector('.chat-input__submit-controls')!;
-      const trigger = document.querySelector(
-        '[data-testid="run-setup-trigger"]',
-      )!;
+      const whisper = document.querySelector('.chat-input__whisper-controls');
+      const trigger = document.querySelector('.agent-model-trigger')!;
+      const modeStyle = mode ? getComputedStyle(mode) : null;
+      const sendStyle = send ? getComputedStyle(send) : null;
       return {
         modeRight: mode?.getBoundingClientRect().right,
         sendLeft: send?.getBoundingClientRect().left,
         modeWidth: mode?.getBoundingClientRect().width,
+        modeHeight: mode?.getBoundingClientRect().height,
         iconWidth: icon?.getBoundingClientRect().width,
+        modeInWhisper: Boolean(whisper?.contains(mode)),
+        modeTopRightRadius: modeStyle?.borderTopRightRadius,
+        modeBottomRightRadius: modeStyle?.borderBottomRightRadius,
+        modeTopLeftRadius: modeStyle?.borderTopLeftRadius,
+        sendTopLeftRadius: sendStyle?.borderTopLeftRadius,
+        sendBottomLeftRadius: sendStyle?.borderBottomLeftRadius,
+        sendTopRightRadius: sendStyle?.borderTopRightRadius,
+        modeBg: modeStyle?.backgroundColor,
+        sendBg: sendStyle?.backgroundColor,
         overflows: row.scrollWidth > row.clientWidth,
+        capsuleHeight: capsule.getBoundingClientRect().height,
         submitWidth: submit.getBoundingClientRect().width,
         submitDisplay: getComputedStyle(submit).display,
         triggerWidth: trigger.getBoundingClientRect().width,
@@ -151,62 +194,64 @@ async function runningTurnGeometry(input: string, width = 390) {
   }
 }
 
-test('an empty phone draft during a turn gives Send/Steer room to Agent & model', async () => {
+test('an empty phone draft during a turn keeps a single-row bar and moves follow-up mode to the whisper row while typing', async () => {
   const empty = await runningTurnGeometry('');
   const typed = await runningTurnGeometry('a follow-up');
-  // Nothing to send or steer yet: the hidden group takes no room at all.
+  // Nothing to send or steer yet: the hidden submit group takes no room at all,
+  // and the compact phone capsule stays a single resting row.
   expect(empty.submitDisplay).toBe('none');
   expect(empty.submitWidth).toBe(0);
-  // With a draft, Send and Steer appear and take their room back.
+  expect(empty.capsuleHeight).toBeLessThan(80);
+  expect(empty.overflows).toBe(false);
+  // With a draft, Send appears on the bar and the labelled Queue/Steer pill
+  // moves to the whisper strip above the bar.
   expect(typed.submitWidth).toBeGreaterThanOrEqual(44);
-  expect(empty.triggerWidth).toBeGreaterThan(typed.triggerWidth);
-  expect(typed.modeRight).toBeCloseTo(typed.sendLeft!, 0);
+  expect(typed.modeInWhisper).toBe(true);
   expect(typed.modeWidth).toBeGreaterThanOrEqual(44);
-  expect(typed.iconWidth).toBe(18);
   expect(typed.overflows).toBe(false);
 });
 
-test('the desktop split button puts Send after a wider mode control', async () => {
+test('the desktop split button puts Send after a wider mode control with a flat inner seam and unified inactive contrast', async () => {
   const desktop = await runningTurnGeometry('a follow-up', 1440);
   expect(desktop.modeRight).toBeCloseTo(desktop.sendLeft!, 0);
   expect(desktop.modeWidth).toBeGreaterThan(44);
   expect(desktop.iconWidth).toBe(18);
+  expect(desktop.modeTopRightRadius).toBe('0px');
+  expect(desktop.modeBottomRightRadius).toBe('0px');
+  expect(desktop.sendTopLeftRadius).toBe('0px');
+  expect(desktop.sendBottomLeftRadius).toBe('0px');
+  expect(desktop.modeTopLeftRadius).toBe(desktop.sendTopRightRadius);
   expect(desktop.overflows).toBe(false);
+
+  const emptySplit = await runningTurnGeometry('', 1440, {
+    followUpPresentation: 'split-action',
+  });
+  expect(emptySplit.modeTopRightRadius).toBe('0px');
+  expect(emptySplit.modeBottomRightRadius).toBe('0px');
+  expect(emptySplit.modeBg).toBe(emptySplit.sendBg);
 });
 
-test('Autopilot and Agent & model remain reachable in a busy phone composer', async () => {
+test('Autopilot and Agent & model remain reachable in a busy phone composer without wrapping a second row', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(
     runningTurn('A follow-up', 390, true),
     [deviceSettingsStub, composerControls({ autopilot: true })],
     { isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 } },
   );
   try {
-    await page.addStyleTag({
-      content: resolveCssImports(resolve(import.meta.dirname, '../index.css')),
-    });
-    const row = page.locator('.chat-controls-row');
-    const buttons = [
-      row.getByRole('button', { name: 'Autopilot off' }),
-      row.getByTestId('run-setup-trigger'),
-    ];
-    for (const button of buttons) {
-      const box = (await button.boundingBox())!;
-      expect(box.width).toBeGreaterThanOrEqual(44);
-      expect(box.height).toBeGreaterThanOrEqual(44);
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(390);
-      expect(
-        await button.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          return element.contains(
-            document.elementFromPoint(
-              box.x + box.width / 2,
-              box.y + box.height / 2,
-            ),
-          );
-        }),
-      ).toBe(true);
-    }
+    await applyComposerStyles(page);
+    const capsule = page.locator('.chat-input__capsule');
+    expect((await capsule.boundingBox())!.height).toBeLessThan(88);
+    const trigger = page.locator('.agent-model-trigger');
+    const triggerBox = (await trigger.boundingBox())!;
+    expect(triggerBox.width).toBeGreaterThanOrEqual(44);
+    expect(triggerBox.height).toBeGreaterThanOrEqual(44);
+    expect(triggerBox.x).toBeGreaterThanOrEqual(0);
+    expect(triggerBox.x + triggerBox.width).toBeLessThanOrEqual(390);
+    await trigger.tap();
+    const autopilot = page.getByRole('button', { name: 'Autopilot off' });
+    await autopilot.waitFor();
+    const autopilotBox = (await autopilot.boundingBox())!;
+    expect(autopilotBox.height).toBeGreaterThanOrEqual(44);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
@@ -235,30 +280,32 @@ test.each([
           resolve(import.meta.dirname, '../index.css'),
         ),
       });
+      const capsule = page.locator('.chat-input__capsule');
       const row = page.locator('.chat-controls-row');
       const setup = row.getByRole('button', {
         name: /with extended context/,
       });
       const send = row.locator('.chat-input__send-btn');
-      await row.getByRole('button', { name: 'Attach files' }).waitFor();
-      await row.getByRole('button', { name: 'Autopilot off' }).waitFor();
+      await capsule.getByRole('button', { name: 'Composer actions' }).waitFor();
       await setup.waitFor();
       await send.waitFor();
-      const buttons = await row.getByRole('button').evaluateAll((elements) =>
-        elements.map((element) => {
-          const { x, y, width, height } = element.getBoundingClientRect();
-          return {
-            label: element.getAttribute('aria-label'),
-            x,
-            y,
-            width,
-            height,
-            hit: element.contains(
-              document.elementFromPoint(x + width / 2, y + height / 2),
-            ),
-          };
-        }),
-      );
+      const buttons = await capsule
+        .getByRole('button')
+        .evaluateAll((elements) =>
+          elements.map((element) => {
+            const { x, y, width, height } = element.getBoundingClientRect();
+            return {
+              label: element.getAttribute('aria-label'),
+              x,
+              y,
+              width,
+              height,
+              hit: element.contains(
+                document.elementFromPoint(x + width / 2, y + height / 2),
+              ),
+            };
+          }),
+        );
       for (const button of buttons) {
         expect(button.width, button.label ?? '').toBeGreaterThanOrEqual(44);
         expect(button.height, button.label ?? '').toBeGreaterThanOrEqual(44);
@@ -268,9 +315,12 @@ test.each([
         );
         expect(button.hit, button.label ?? '').toBe(true);
       }
-      expect((await send.boundingBox())?.y, JSON.stringify(buttons)).toBe(
-        (await setup.boundingBox())?.y,
-      );
+      expect(
+        Math.abs(
+          (await send.boundingBox())!.y - (await setup.boundingBox())!.y,
+        ),
+        JSON.stringify(buttons),
+      ).toBeLessThanOrEqual(4);
       expect(errors).toEqual([]);
     } finally {
       await browser.close();

@@ -1,0 +1,7 @@
+{
+  "revision": "ca26dcd52638c316ccbab429d45fa2b12769ffd7",
+
+  "notes": [
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the local operator key rotation steps against the locked read, identity and generation checks, operator flags and conflict response. CLI, custody and candidate tests passed, and a forced publication race preserved the newer key. No fresh live enrollment, public relay or physical device qualification.","inputs":["docs/guides/local-collaboration-lab.md"]}
+  ]
+}

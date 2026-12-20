@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked after merging main's review sweep. guest-browser.ts only adds touch to the reader page and the live spec adds checkGuestPresence plus 45 seconds for the 30-second lease and 10-second sweep; the dated presence and answer comment observations, Copy decision link steps and stated limits still describe what those runs did.","inputs":["docs/plans/multiplayer-validation.md","tests/helpers/guest-browser.ts","tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}

@@ -45,11 +45,7 @@ import {
   SESSION_CAPABILITY_DELIVERY_METADATA_KEY,
   SYSTEM_PROMPT_CAPABILITY_ID,
 } from '@kontourai/station-contracts/provider';
-import {
-  AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
-  CONFINED_FULL_ACCESS_UNAVAILABLE_CODE,
-  CONFINED_NETWORK_DENIED_CODE,
-} from '@kontourai/station-contracts/provider-failure';
+import { CONFINED_NETWORK_DENIED_CODE } from '@kontourai/station-contracts/provider-failure';
 import type {
   ProviderRuntimeEvent as CanonicalRuntimeEvent,
   ProviderRuntimeErrorEvent,
@@ -104,7 +100,6 @@ import {
   assertRequiredConfinementObserved,
   type ConfinementProvider,
   ConfinementRefusedError,
-  fallbackConfinementRecord,
   observedConfinementRecord,
 } from '../../security/confinement/confinement-provider.js';
 import {
@@ -364,7 +359,25 @@ type PendingRequest = {
   /** #3390: the form an `AskUserQuestion` opened, answered with content. */
   inputRequest?: InputRequestForm;
   eventId: string;
+  /**
+   * #4057: the stamped send's turn the request opened in, when it names one.
+   * Its `request.resolved` keeps it, so the execution coordinator credits
+   * the resolution to that turn and the stall watch resumes it.
+   */
+  origin?: { turnId: string; invocationId: string };
 };
+
+/** #4057: the stamped send running `turnId`, when Station's send opened it. */
+function claudeTurnOrigin(
+  record: Pick<ClaudeSessionRecord, 'sdkTurns'>,
+  turnId: string,
+): { turnId: string; invocationId: string } | undefined {
+  const running = record.sdkTurns?.running;
+  const invocationId = running?.startEvent?.invocationId;
+  return running?.turnId === turnId && invocationId !== undefined
+    ? { turnId, invocationId }
+    : undefined;
+}
 
 type ClaudeAgentSdk = typeof import('@anthropic-ai/claude-agent-sdk');
 let claudeAgentSdk: Promise<ClaudeAgentSdk> | undefined;
@@ -913,8 +926,6 @@ type ClaudeSessionRecord = {
   coordinatorControlState?: 'pending' | 'ready' | 'uncertain';
   coordinatorControlExpected?: readonly string[];
   coordinatorControlGeneration?: number;
-  /** Station tools from chat: a failed live add is not retried in this Session. */
-  agentStationControlState?: 'adding' | 'failed';
   coordinatorKnowledgeGeneration?: number;
   stationControlBuiltin: boolean;
   /** #4769: the start's plan restricted the network. */
@@ -1337,13 +1348,6 @@ export interface ClaudeAdapterOptions {
   resolveCoordinatorStationControl?: (
     threadId: string,
   ) => Promise<ResolvedAgentToolServer | undefined>;
-  /**
-   * Station tools from chat: the Station Control server a person's running
-   * Session should gain because its Agent now attaches it, or undefined.
-   */
-  resolveAgentStationControl?: (
-    threadId: string,
-  ) => Promise<ResolvedAgentToolServer | undefined>;
   /** Separate, designation-scoped in-process credential for a live refresh. */
   createInProcessCoordinatorStationControl?: (
     threadId: string,
@@ -1459,8 +1463,8 @@ interface SeatbeltStart {
 /** #4769: the distinct refused hosts a session reports, one warning each. */
 const MAX_REPORTED_NETWORK_DENIALS = 20;
 
-/** #4769: what each fallback to Auto means, in a restricted refusal. */
-const RESTRICTED_FALLBACK_REASONS: Record<ConfinementFallbackReason, string> = {
+/** Content-free reasons shared with the confinement preflight. */
+const CONFINEMENT_REFUSAL_REASONS: Record<ConfinementFallbackReason, string> = {
   'confined-credential-unavailable':
     'no credential a confined Claude session can use was found',
   'config-root-pinned':
@@ -1471,17 +1475,20 @@ const RESTRICTED_FALLBACK_REASONS: Record<ConfinementFallbackReason, string> = {
     "its folder is or contains your home folder or Station's data (or, under bubblewrap, a secret store the sandbox hides)",
 };
 
-/**
- * #4769: a start whose plan restricts the network but which would fall back
- * to Auto with nothing engaged (and so with an open network) is refused,
- * naming the fallback, rather than run open.
- */
-function restrictedNetworkFallbackRefusal(
+function claudeConfinementRefusal(
+  plan: ConfinementPlan,
   reason: ConfinementFallbackReason,
 ): ConfinementRefusedError {
+  const requirement = plan.network
+    ? 'a restricted network'
+    : 'workspace confinement';
+  const remedy =
+    reason === 'confined-credential-unavailable'
+      ? ` ${CONFINED_CLAUDE_CREDENTIAL_SETUP}`
+      : '';
   return new ConfinementRefusedError(
     'confinement_mechanism_unavailable',
-    `This claude session requires a restricted network, which cannot be applied to this start: ${RESTRICTED_FALLBACK_REASONS[reason]} (${reason}). Nothing started.`,
+    `This Claude session requires ${requirement}, which cannot be applied to this start: ${CONFINEMENT_REFUSAL_REASONS[reason]} (${reason}). Nothing started.${remedy}`,
   );
 }
 
@@ -1499,69 +1506,26 @@ function claudeRefusesBypassGrant(): boolean {
   );
 }
 
-/** #2494: the warning a start that fell back to Auto publishes. */
-
 const DEFAULT_CONFINEMENT_HANDSHAKE_TIMEOUT_MS = 60_000;
 
-/**
- * #2494: `input` run without the Seatbelt its plan asked for, for `reason`:
- * full access is applied as Auto (the `never` → `auto` downgrade the
- * approval posture used to make for every Claude workspace session), the
- * plan is dropped, and the record says why.
- */
-function withConfinementFallback<T extends ProviderSessionStartInput>(
-  input: T,
-  plan: ConfinementPlan,
-  reason: ConfinementFallbackReason,
-): T {
-  const next: T = {
-    ...input,
-    ...(readApprovalMode(input.modelOptions) === 'never'
-      ? { modelOptions: { ...input.modelOptions, approvalMode: 'auto' } }
-      : {}),
-    metadata: {
-      ...input.metadata,
-      [STATION_CONFINEMENT_RECORD_METADATA_KEY]: fallbackConfinementRecord(
-        plan,
-        reason,
-      ),
-    },
-  };
-  // The plan is removed, not left as `undefined`: no fallback start carries one.
-  delete next.confinementPlan;
-  return next;
+/** An omitted boundary is workspace. Never grant a missing or foreign plan host access. */
+function claudeConfinementPlan(
+  input: ProviderSessionStartInput,
+): SeatbeltStart['plan'] | undefined {
+  const plan = input.confinementPlan;
+  if (plan && isClaudeSpawnWrapMechanism(plan.mechanism))
+    return { ...plan, mechanism: plan.mechanism };
+  if (
+    plan ||
+    (input.confinement !== 'host' &&
+      readApprovalMode(input.modelOptions) === 'never')
+  )
+    throw new ConfinementRefusedError(
+      'confinement_mechanism_unavailable',
+      'This Claude session requires a workspace sandbox. No supported confinement plan was provided. Nothing started.',
+    );
+  return undefined;
 }
-
-/**
- * #2494: defence in depth. A start the server marked `workspace` runs full
- * access only under a Seatbelt plan, which the adapter applies only once it
- * observes the profile; without one (a start path that skipped resolving
- * its confinement) full access is applied as Auto here, never spawned
- * unconfined. An absent confinement is `workspace`, by contract.
- */
-function withoutUnconfinedFullAccess<T extends ProviderSessionStartInput>(
-  input: T,
-): T {
-  return (input.confinement ?? 'workspace') === 'workspace' &&
-    !isClaudeSpawnWrapMechanism(input.confinementPlan?.mechanism) &&
-    readApprovalMode(input.modelOptions) === 'never'
-    ? {
-        ...input,
-        modelOptions: { ...input.modelOptions, approvalMode: 'auto' },
-      }
-    : input;
-}
-
-const CONFINEMENT_FALLBACK_MESSAGES: Record<ConfinementFallbackReason, string> =
-  {
-    'confined-credential-unavailable': `Full access runs as Auto: no credential a confined Claude session can use was found. ${CONFINED_CLAUDE_CREDENTIAL_SETUP}`,
-    'config-root-pinned':
-      'Full access runs as Auto: this session continues a conversation kept in your own Claude configuration, which a confined session may not write.',
-    'resume-bound-elsewhere':
-      'Full access runs as Auto: this session resumes a conversation recorded under another Claude configuration home.',
-    'workspace-too-broad':
-      "Full access runs as Auto: this session's folder is or contains your home folder or Station's data, so confining it to that folder would confine nothing.",
-  };
 
 const DEFAULT_PRE_TOOL_POLICY_TIMEOUT_MS = 5_000;
 
@@ -2018,7 +1982,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           nativeResumeBindingKey: restriction.nativeBindingKey,
         };
       }
-      input = withoutUnconfinedFullAccess(input);
+      const plan = claudeConfinementPlan(input);
       if (
         input.requireNativeResumeIdentity &&
         !claudeResumeSessionId(input.resumeCursor)
@@ -2082,10 +2046,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         ? usageCredentialAccountKey(this.provider, resolvedHome.profileRef)
         : undefined;
       const sdk = await loadClaudeAgentSdk();
-      // #2494: a plan that engages Seatbelt confines this start, or (for a
-      // reason a check derives) runs it at Auto with nothing engaged. Every
-      // other start takes the same synchronous path as before.
-      if (!isClaudeSpawnWrapMechanism(input.confinementPlan?.mechanism)) {
+      if (!plan) {
         const docs = resolveClaudeStationDocs(input);
         const stationDocs = docs ? await docs : undefined;
         if (docs) input.signal?.throwIfAborted();
@@ -2109,19 +2070,19 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           stationDocs,
         );
       }
-      const seatbelt = await this.prepareSeatbeltStart(input, {
+      const seatbelt = await this.prepareSeatbeltStart(input, plan, {
         appHomeEnv,
         connectionEnv,
         augmentedEnv,
         globalConfigPinned: Boolean(sourceCursor),
         usageAccountKey,
       });
-      const session = await this.startTrackedSession(
+      return await this.startTrackedSession(
         sdk,
-        seatbelt.input,
-        seatbelt.input.persistSession === true,
+        input,
+        input.persistSession === true,
         skillsReport,
-        seatbelt.confined?.appHomeEnv ?? appHomeEnv,
+        seatbelt.appHomeEnv,
         connectionEnv,
         overlayDir,
         augmentedEnv,
@@ -2129,34 +2090,21 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         claudeExecutable,
         usageAccountKey,
         connectionLaunch?.route,
-        seatbelt.confined,
+        seatbelt,
         await this.options.resolvePluginGateways?.(input),
         oauthTokens,
         artifactsEnv,
       );
-      if (seatbelt.fallback)
-        this.publishConfinementFallback(
-          input.threadId,
-          seatbelt.fallback,
-          input.confinementPlan?.mechanism,
-        );
-      return session;
     } catch (error) {
       this.options.revokeStationControlCallerToken?.(input.threadId);
       throw error;
     }
   }
 
-  /**
-   * #2494: what a start whose plan names `seatbelt` runs as. In order, a
-   * start pinned to the global configuration root, a workspace too broad to
-   * confine, a missing confined credential, or a resume recorded under
-   * another configuration home falls back to Auto with nothing engaged and
-   * the reason recorded. Otherwise its Station-owned directories and grants
-   * are prepared, for `startTrackedSession` to spawn through the provider.
-   */
+  /** A planned start must have a usable sandbox before the SDK can launch. */
   private async prepareSeatbeltStart(
     input: ProviderSessionStartInput,
+    plan: SeatbeltStart['plan'],
     context: {
       appHomeEnv: Record<string, string> | undefined;
       connectionEnv: Record<string, string> | undefined;
@@ -2164,13 +2112,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       globalConfigPinned: boolean;
       usageAccountKey: string | undefined;
     },
-  ): Promise<{
-    input: ProviderSessionStartInput;
-    confined?: SeatbeltStart;
-    fallback?: ConfinementFallbackReason;
-  }> {
-    const plan = input.confinementPlan;
-    if (!plan || !isClaudeSpawnWrapMechanism(plan.mechanism)) return { input };
+  ): Promise<SeatbeltStart> {
     const stationHome = canonicalPath(
       this.options.confinedStationHome ?? resolveHomeDir(),
     );
@@ -2186,10 +2128,9 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       stationHome,
       mechanism: plan.mechanism,
     });
-    let fallback = 'fallback' in decision ? decision.fallback : undefined;
+    if ('fallback' in decision)
+      throw claudeConfinementRefusal(plan, decision.fallback);
     if (
-      !fallback &&
-      'configDir' in decision &&
       input.nativeResumeBindingKey &&
       input.nativeResumeBindingKey !==
         nativeResumeBindingKey(
@@ -2198,20 +2139,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
           context.usageAccountKey ?? null,
         )
     )
-      fallback = 'resume-bound-elsewhere';
-    // #4769: under a restricted network a fallback would run the engine at
-    // Auto with nothing engaged, its network open, so it is refused.
-    if ((fallback || !('configDir' in decision)) && plan.network)
-      throw restrictedNetworkFallbackRefusal(fallback ?? 'workspace-too-broad');
-    if (fallback || !('configDir' in decision))
-      return {
-        input: withConfinementFallback(
-          input,
-          plan,
-          fallback ?? 'workspace-too-broad',
-        ),
-        fallback: fallback ?? 'workspace-too-broad',
-      };
+      throw claudeConfinementRefusal(plan, 'resume-bound-elsewhere');
     // #4769: a restricted network is refused before anything is prepared
     // when its policy or the model endpoint cannot be read.
     const allowedHosts = plan.network
@@ -2252,23 +2180,20 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     // The secure-store override is dropped by the spawn wrapper, from
     // whichever layer it comes, not here.
     return {
-      input,
-      confined: {
-        plan: { ...plan, mechanism: plan.mechanism },
-        provider:
-          this.options.seatbeltProvider ??
-          claudeSpawnWrapProvider(plan.mechanism),
-        launch,
-        ...(egress ? { egress } : {}),
-        appHomeEnv: {
-          ...context.appHomeEnv,
-          CLAUDE_CONFIG_DIR: launch.configDir,
-        },
-        configuredKeys: new Set([
-          ...Object.keys(context.connectionEnv ?? {}),
-          ...Object.keys(context.appHomeEnv ?? {}),
-        ]),
+      plan,
+      provider:
+        this.options.seatbeltProvider ??
+        claudeSpawnWrapProvider(plan.mechanism),
+      launch,
+      ...(egress ? { egress } : {}),
+      appHomeEnv: {
+        ...context.appHomeEnv,
+        CLAUDE_CONFIG_DIR: launch.configDir,
       },
+      configuredKeys: new Set([
+        ...Object.keys(context.connectionEnv ?? {}),
+        ...Object.keys(context.appHomeEnv ?? {}),
+      ]),
     };
   }
 
@@ -2523,30 +2448,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       this.options.nativeSessionOwnership?.retired(threadId);
   }
 
-  /** #2494: says, once per start, that full access ran as Auto and why. */
-  private publishConfinementFallback(
-    threadId: string,
-    reason: ConfinementFallbackReason,
-    mechanism?: ConfinementPlan['mechanism'],
-  ): void {
-    // #4770: bubblewrap also refuses a folder holding a hidden secret.
-    const message =
-      reason === 'workspace-too-broad' && mechanism === 'bubblewrap'
-        ? `${CONFINEMENT_FALLBACK_MESSAGES[reason]} Under the bubblewrap sandbox this also covers a folder inside, or containing, a secret store the sandbox hides.`
-        : CONFINEMENT_FALLBACK_MESSAGES[reason];
-    this.publish({
-      eventId: crypto.randomUUID(),
-      provider: this.provider,
-      threadId,
-      createdAt: new Date().toISOString(),
-      method: 'runtime.warning',
-      severity: 'warning',
-      message,
-      code: CONFINED_FULL_ACCESS_UNAVAILABLE_CODE,
-      details: { reason },
-    });
-  }
-
   async adoptSession(
     input: ProviderSessionAdoptInput,
     hooks?: ProviderAdoptionHooks,
@@ -2559,28 +2460,12 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if (this.sessions.has(input.threadId)) {
       throw new Error(`Claude session already exists: ${input.threadId}`);
     }
-    input = withoutUnconfinedFullAccess(input);
+    const plan = claudeConfinementPlan(input);
     if (input.sourceBoundary)
       throw new Error('Claude does not support a completed-turn fork cutoff.');
-    // #2494: adoption deliberately pins the global configuration root
-    // (archive#896 decision 2), which a confined engine may not write, so a
-    // plan for a spawn-wrapped mechanism (Seatbelt, or bubblewrap since
-    // #4770) runs at Auto here instead.
-    const adoptionFallback = isClaudeSpawnWrapMechanism(
-      input.confinementPlan?.mechanism,
-    )
-      ? ('config-root-pinned' as const)
-      : undefined;
-    // #4769: and under a restricted network that Auto start would run open,
-    // so it is refused instead.
-    if (adoptionFallback && input.confinementPlan?.network)
-      throw restrictedNetworkFallbackRefusal(adoptionFallback);
-    if (adoptionFallback && input.confinementPlan)
-      input = withConfinementFallback(
-        input,
-        input.confinementPlan,
-        adoptionFallback,
-      );
+    // Adoption pins the global configuration root. Refuse before reserving
+    // or forking a transcript that a sandbox cannot continue.
+    if (plan) throw claudeConfinementRefusal(plan, 'config-root-pinned');
     if (input.sourceAffinity || this.options.resolveSourceHome) {
       this.requireSourceHome(input.sourceAffinity);
       input = {
@@ -2642,26 +2527,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       const claudeExecutable = launchedClaudeExecutable(
         await this.resolveClaudeExecutable(connectionLaunch),
       );
-      if (!adoptionFallback)
-        return this.startTrackedSession(
-          sdk,
-          { ...input, resumeCursor, persistSession: true },
-          true,
-          skillsReport,
-          undefined,
-          connectionEnv,
-          overlayDir,
-          augmentedEnv,
-          preToolPolicy,
-          claudeExecutable,
-          undefined,
-          connectionLaunch?.route,
-          undefined,
-          await this.options.resolvePluginGateways?.(input),
-          oauthTokens,
-          artifactsEnv,
-        );
-      const session = await this.startTrackedSession(
+      return await this.startTrackedSession(
         sdk,
         { ...input, resumeCursor, persistSession: true },
         true,
@@ -2679,8 +2545,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         oauthTokens,
         artifactsEnv,
       );
-      this.publishConfinementFallback(input.threadId, adoptionFallback);
-      return session;
     } catch (error) {
       // With lifecycle reporting, the durable owner has the child cursor (or
       // the reservation marker) and owns cleanup. Deleting here too would
@@ -3153,9 +3017,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         ...(mapPermissionModeToApprovalMode(permissionMode)
           ? {
               approvalMode: mapPermissionModeToApprovalMode(permissionMode),
-              // #2493/#2494: a `workspace` session's `never` runs here only
-              // inside an observed Seatbelt profile; otherwise it arrives as
-              // `auto` (approval-posture.ts, or a confinement fallback).
+              // Workspace full access requires an observed sandbox.
               confinement: input.confinement ?? 'workspace',
             }
           : {}),
@@ -3384,12 +3246,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     if (this.options.isCoordinatorSession?.(input.threadId)) {
       await this.ensureCoordinatorControl(record);
       this.refuseSendWhileTurnOwed(record);
-    } else if (
-      this.options.resolveAgentStationControl &&
-      !record.mcpServers['station-control']
-    ) {
-      await this.ensureAgentStationControl(record);
-      this.refuseSendWhileTurnOwed(record);
     }
     return this.dispatchTurn(record, input, crypto.randomUUID());
   }
@@ -3531,114 +3387,6 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       throw refuse();
     if (!this.options.isCoordinatorSession?.(threadId)) throw refuse();
     record.coordinatorControlState = 'ready';
-    this.publishStationControlDelivered(record);
-  }
-
-  /**
-   * Station tools from chat: before a turn, a person's Session whose Agent
-   * now attaches Station Control gains it in place, through the same SDK
-   * server swap the coordinator refresh uses and the same per-Session
-   * credential a start creates. Unlike the coordinator, this never refuses the
-   * send: a live add that cannot be confirmed leaves the Session as it was,
-   * says so once, and is not tried again; a new chat starts with the tools.
-   */
-  private async ensureAgentStationControl(
-    record: ClaudeSessionRecord,
-  ): Promise<void> {
-    const threadId = record.session.threadId;
-    const resolve = this.options.resolveAgentStationControl;
-    if (
-      !resolve ||
-      record.agentStationControlState ||
-      record.mcpServers['station-control']
-    )
-      return;
-    if (
-      typeof record.query.setMcpServers !== 'function' ||
-      typeof record.query.mcpServerStatus !== 'function'
-    )
-      return;
-    let control: ResolvedAgentToolServer | undefined;
-    try {
-      control = await coordinatorMcpDeadline(resolve(threadId));
-    } catch {
-      return;
-    }
-    if (
-      !control ||
-      builtinStationApiServerId(control.id, toPassthroughToolDef(control)) !==
-        'station-control' ||
-      record.mcpServers['station-control'] ||
-      record.agentStationControlState
-    )
-      return;
-    // Fence concurrent turns before the first SDK request.
-    record.agentStationControlState = 'adding';
-    const fail = () => {
-      record.agentStationControlState = 'failed';
-      this.publish({
-        eventId: crypto.randomUUID(),
-        provider: this.provider,
-        threadId,
-        createdAt: new Date().toISOString(),
-        method: 'runtime.warning',
-        severity: 'warning',
-        code: AGENT_STATION_TOOLS_UNAVAILABLE_CODE,
-        message:
-          'Station could not add Station tools to this chat. A new chat with this Agent starts with them.',
-      });
-    };
-    try {
-      const existing = await coordinatorMcpDeadline(
-        record.query.mcpServerStatus(),
-      );
-      // A same-named server from another configuration source is not ours.
-      if (existing.some((entry) => entry.name === 'station-control'))
-        return fail();
-      const agentSelected = control.disabledTools?.length
-        ? (control.allowedTools ?? control.toolNames ?? []).filter(
-            (name) => !control.disabledTools!.includes(name),
-          )
-        : control.allowedTools;
-      // #4769: as at the start, a restricted session keeps its narrow set.
-      const selected = record.networkRestricted
-        ? restrictedNetworkStationControlTools(agentSelected)
-        : agentSelected;
-      const instance = this.options.createInProcessStationControl?.(
-        threadId,
-        record.tenantExecutionContext,
-        selected,
-      );
-      if (!instance) return fail();
-      const next = {
-        ...record.mcpServers,
-        'station-control': {
-          type: 'sdk' as const,
-          name: 'station-control',
-          instance: instance as never,
-        },
-      };
-      const result = await coordinatorMcpDeadline(
-        record.query.setMcpServers(next),
-      );
-      if (
-        Object.keys(result.errors).length ||
-        result.removed.length ||
-        !result.added.includes('station-control')
-      )
-        return fail();
-      record.mcpServers = next;
-      record.stationControlBuiltin = true;
-      const status = await coordinatorMcpDeadline(
-        record.query.mcpServerStatus(),
-      );
-      const server = status.find((entry) => entry.name === 'station-control');
-      if (server?.source !== 'sdk' || server.status !== 'connected')
-        return fail();
-    } catch {
-      return fail();
-    }
-    record.agentStationControlState = undefined;
     this.publishStationControlDelivered(record);
   }
 
@@ -4001,6 +3749,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       provider: this.provider,
       threadId,
       createdAt: new Date().toISOString(),
+      ...pending.origin,
       requestId,
       method: 'request.resolved',
       status: 'cancelled',
@@ -4397,6 +4146,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       provider: this.provider,
       threadId,
       createdAt: new Date().toISOString(),
+      ...pending.origin,
       requestId,
       method: 'request.resolved',
       status:
@@ -4905,7 +4655,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       name: 'Confined Claude credential',
       description: credential.available
         ? `Workspace full-access Claude sessions run inside Station's Seatbelt profile, authenticated by ${credential.source === 'environment' ? 'a credential in their environment' : 'the credential in their Station-owned configuration'}.`
-        : `No credential a confined Claude session can use was found, so workspace full-access Claude sessions run at Auto. ${CONFINED_CLAUDE_CREDENTIAL_SETUP}`,
+        : `Full-access workspace sessions require a confined Claude credential. ${CONFINED_CLAUDE_CREDENTIAL_SETUP}`,
       status: credential.available ? 'installed' : 'missing',
       category: 'optional',
       installGuide: {
@@ -5535,7 +5285,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
       // TMPDIR must be final: both augmentedEnv and appHomeEnv can contain a
       // caller/ambient value, but every Claude SDK spawn must use Station's
       // reaped engine-spawn directory (archive#1908), or the session's own
-      // Station-owned one when the chat-host-images preview gives it one
+      // Station-owned one when Chat images from the host gives it one
       // (`session-tmpdir.ts`). Seatbelt confinement replaces it again with
       // its per-launch directory.
       //
@@ -5784,19 +5534,26 @@ export class ClaudeAdapter implements ProviderAdapterShape {
         }
         const requestId = crypto.randomUUID();
         const eventId = crypto.randomUUID();
+        // #3071: names the turn only for a request the turn ITSELF is
+        // waiting on (the main thread's). A turn's abort settles the
+        // requests that name it, for every reader of the log. A subagent's
+        // request names no turn: a background subagent can outlive the
+        // turn, a stop included, so the turn's abort must not close it.
+        const requestTurnId =
+          !options.agentID && record.activeTurnId
+            ? record.activeTurnId
+            : undefined;
+        // #4057: and the send's invocation with it (as `publish` stamps).
+        const origin =
+          requestTurnId === undefined
+            ? undefined
+            : claudeTurnOrigin(record, requestTurnId);
         this.publish({
           eventId,
           provider: this.provider,
           threadId: input.threadId,
           createdAt: new Date().toISOString(),
-          // #3071: names the turn only for a request the turn ITSELF is
-          // waiting on (the main thread's). A turn's abort settles the
-          // requests that name it, for every reader of the log. A subagent's
-          // request names no turn: a background subagent can outlive the
-          // turn, a stop included, so the turn's abort must not close it.
-          ...(!options.agentID && record.activeTurnId
-            ? { turnId: record.activeTurnId }
-            : {}),
+          ...(requestTurnId !== undefined ? { turnId: requestTurnId } : {}),
           requestId,
           method: 'request.opened',
           requestType: 'approval',
@@ -5860,6 +5617,7 @@ export class ClaudeAdapter implements ProviderAdapterShape {
             ...(ruleGrant ? { ruleGrant } : {}),
             eventId,
             ...(inputRequest ? { inputRequest } : {}),
+            ...(origin ? { origin } : {}),
           });
           // #2316: the SDK aborts this callback when the call it gates is
           // abandoned; the request is then settled, never left answerable.
@@ -6527,13 +6285,31 @@ export class ClaudeAdapter implements ProviderAdapterShape {
     });
   }
 
-  private publish(event: CanonicalRuntimeEvent): void {
+  private publish(incoming: CanonicalRuntimeEvent): void {
+    const event = this.stampTurnOrigin(incoming);
     if (event.method === 'session.exited')
       this.options.revokeStationControlCallerToken?.(event.threadId);
     // chat-host-images: which launch this exit ends, taken now (see
     // `stampLaunchExit`).
     stampLaunchExit(event);
     this.events.push(event);
+  }
+
+  /**
+   * #4057: an event that names the turn a stamped send opened carries that
+   * send's invocation, as the other adapters' origin spread does. The
+   * execution coordinator credits an event to a stamped turn only when it
+   * names the invocation, so without it the turn's tool calls, content and
+   * permission waits are invisible to the turn-stall watch. An event naming
+   * another turn (a tool call that outlived its turn) or no turn is left as
+   * it is, so it is never credited to the running send.
+   */
+  private stampTurnOrigin(event: CanonicalRuntimeEvent): CanonicalRuntimeEvent {
+    if (event.invocationId !== undefined || event.turnId === undefined)
+      return event;
+    const record = this.sessions.get(event.threadId);
+    const origin = record && claudeTurnOrigin(record, event.turnId);
+    return origin ? { ...event, invocationId: origin.invocationId } : event;
   }
 
   private requireSession(threadId: string): ClaudeSessionRecord {

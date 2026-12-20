@@ -1,7 +1,14 @@
 {
   "owner": "@briananderson1222",
   "introducedAt": "2026-11-28",
-  "reviewBy": "2027-01-12",
+  "reviewBy": "2027-01-22",
   "promotionCriteria": "Recorded on/off comparison, tested disabled path, and 30 days without a fix; then promote, or remove if it is unused.",
-  "extensions": []
+  "extensions": [
+    {
+      "grantedAt": "2026-12-17",
+      "from": "2027-01-12",
+      "to": "2027-01-22",
+      "reason": "A resume waiting for the Task's custody and store lock now rechecks the preview there, so turning it off refuses the write and any retry. Allow 30 days without another fix after this lands, and record a live on/off comparison with an eligible Task before graduating with an enabled, graduated catalog entry."
+    }
+  ]
 }

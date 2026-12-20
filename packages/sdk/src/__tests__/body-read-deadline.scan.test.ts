@@ -215,10 +215,6 @@ const ALLOWED_FALLBACKS: ReadonlyMap<string, string> = new Map([
     'capability probe: a failed legacy handshake means "unknown" (unchanged)',
   ],
   [
-    'api-agent-runtime.ts#sendMessage',
-    'raw global fetch with no SDK deadline; its catch records telemetry and rethrows',
-  ],
-  [
     'api-agent-runtime.ts#callTool',
     'raw global fetch with no SDK deadline; its catch records telemetry and rethrows',
   ],

@@ -1,0 +1,9 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked after the automation operator table gained the stream reset route and the deliveries text gained rate_limited, retryAt and forbidden. Other routes this page cites are unchanged.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked after the automation operator table gained the stream reset route and the deliveries text gained rate_limited, retryAt and forbidden. Other routes this page cites are unchanged.","inputs":["docs/reference/api.md"]}
+  ]
+}

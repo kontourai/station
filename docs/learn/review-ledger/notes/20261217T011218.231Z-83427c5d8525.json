@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"Checked device pairing and grant relationships against the Connections delta, which only drops the word preview from the integration status paragraph. No relationship or route preparation claim is affected.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]}
+  ]
+}

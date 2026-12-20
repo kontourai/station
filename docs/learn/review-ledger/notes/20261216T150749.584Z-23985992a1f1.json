@@ -1,0 +1,7 @@
+{
+  "revision": "bf13a0b59ea36aaa9c9992ffa0c52bef60df2743",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the Agent help after catalog refresh. The provider hint uses current UI terminology and keeps the underlying connection identifier and private diagnostic hidden. Setup contacts remain permission filtered.","inputs":["docs/user/settings.md","src-ui/src/__tests__/room-agent-profile.browser.test.tsx","src-ui/src/components/room/RoomAgentProfileDetails.tsx"]}
+  ]
+}

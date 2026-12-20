@@ -222,15 +222,19 @@ const TEST_SUPPORT_PATTERN =
   /(?:^|\/)(?:__tests__|__test-utils__|test-utils|helpers)\/|\.(?:test|spec)\.[cm]?[jt]sx?$/;
 const CHILD_PROCESS_SPECIFIER_PATTERN = /['"](?:node:)?child_process['"]/;
 
-/**
- * Whether a source can start a child process: it imports `child_process`
- * AND uses a spawn form. Either alone is prose, a type, or a regex literal
- * naming the forms (`guardrail-execution-coverage.test.ts` carries one).
- */
+// Bounded launches use the local wrapper instead of importing child_process
+// in the test. Check the call as well so a helper import alone adds no edge.
 export function sourceSpawns(source) {
-  return (
+  if (
     CHILD_PROCESS_SPECIFIER_PATTERN.test(source) &&
     SPAWN_FORM_PATTERN.test(source)
+  )
+    return true;
+  return (
+    /\b(?:spawnSyncBounded|execFileSyncBounded)\s*\(/.test(source) &&
+    relativeImportSpecifiers(source).some((path) =>
+      path.endsWith('/lib/bounded-capture.mjs'),
+    )
   );
 }
 

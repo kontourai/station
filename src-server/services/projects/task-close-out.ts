@@ -54,7 +54,7 @@ const lower = (value: string) => value.toLowerCase();
  * must agree with the keep on provider, host, repository, number and native
  * id; `owner/repo-2` is not `owner/repo`, so nothing is matched as a string.
  */
-function sameKeptPullRequest(
+export function sameKeptPullRequest(
   keep: TaskKeptDeclaredPullRequest,
   observed: {
     provider: string;

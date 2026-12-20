@@ -1,0 +1,7 @@
+{
+  "revision": "a10e733bc3dd297345c9807e26ed1a7f0bca0627",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"#5900: Re-read 'Reading a referenced conversation'. Added the reference link form /?surface=chat&session=<id> (conversationReferenceUrl in packages/contracts/src/surface-deep-link.ts, used by src-ui composer-mention-wire.ts) and that the rule (conversation-reference-read.ts personReferenced via parseConversationReferenceIds/conversationReferenceLinkTargets) still reads legacy /activity?session= links. Checked the read_conversation tool description in station-control-agent-tools.ts now names both forms. Admission order, person-actor attribution and refusal codes unchanged; route and production-composition tests cover both forms.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/chat/conversation-reference-read.ts","src-server/tools/station-control-agent-tools.ts"]}
+  ]
+}

@@ -1,0 +1,9 @@
+{
+  "revision": "9b6fddd5e2d86cb41e71f581810c2d026d5aeff0",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Tests add Approval row assertions for the preview on and off. No cited claim changes.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Tests add Approval row assertions for the preview on and off. No cited claim changes.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

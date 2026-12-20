@@ -415,6 +415,92 @@ describe('saving a user ACP engine connection through its engine route', () => {
     });
   });
 
+  // #5833: the registry can refuse the registration after the route's own
+  // reads, here because a plugin bound the id while the connection was
+  // probed.
+  test('a registration refused late takes back the record and the model the request wrote, and the answer is a failure', async () => {
+    const f = await acpFixture({ registered: false });
+    await f.saveThroughAcp(f.id, { config: { defaultModel: 'model-before' } });
+    f.bridge.addConnection.mockImplementationOnce(async () => {
+      await registerEngineConnection(f.configLoader, f.id, {
+        kind: 'plugin-acp',
+        plugin: 'peer-plugin',
+      });
+      return true;
+    });
+
+    const response = await f.saveThroughAcp(f.id, {
+      name: 'Renamed engine',
+      config: { defaultModel: 'model-after' },
+    });
+
+    expect(response.ok).toBe(false);
+    // Neither the record nor the settings of the refused save stand.
+    expect(
+      (await f.configLoader.loadACPConfig()).connections.find(
+        (connection) => connection.id === f.id,
+      ),
+    ).toMatchObject({ name: 'Fixture engine' });
+    expect(f.appJson().agentConnections[f.id]).toEqual({
+      config: { defaultModel: 'model-before' },
+    });
+    // The peer's registration stands, and no Agent was made for this one.
+    expect(await f.registryEntries()).toEqual([
+      expect.objectContaining({
+        source: { kind: 'plugin-acp', plugin: 'peer-plugin' },
+      }),
+    ]);
+  });
+
+  test('a record a peer changed after the late refusal keeps the peer change', async () => {
+    const f = await acpFixture({ registered: false });
+    await f.settle();
+    f.bridge.addConnection.mockImplementationOnce(async () => {
+      await registerEngineConnection(f.configLoader, f.id, {
+        kind: 'plugin-acp',
+        plugin: 'peer-plugin',
+      });
+      const config = await f.configLoader.loadACPConfig();
+      config.connections = config.connections.map((connection) =>
+        connection.id === f.id
+          ? { ...connection, name: 'Peer name' }
+          : connection,
+      );
+      await f.configLoader.saveACPConfig(config);
+      return true;
+    });
+
+    const response = await f.saveThroughAcp(f.id, { name: 'Renamed engine' });
+
+    expect(response.ok).toBe(false);
+    expect(
+      (await f.configLoader.loadACPConfig()).connections.find(
+        (connection) => connection.id === f.id,
+      ),
+    ).toMatchObject({ name: 'Peer name' });
+  });
+
+  test('deleting a connection removes the settings it kept, so one added again under its id inherits no model', async () => {
+    const f = await acpFixture();
+    await f.saveThroughAcp(f.id, { config: { defaultModel: 'model-kept' } });
+    expect(f.appJson().agentConnections[f.id]).toEqual({
+      config: { defaultModel: 'model-kept' },
+    });
+
+    expect((await f.send('DELETE', `/acp/connections/${f.id}`)).status).toBe(
+      200,
+    );
+
+    expect(f.appJson().agentConnections).not.toHaveProperty(f.id);
+    const added = await f.send('POST', '/acp/connections', {
+      id: f.id,
+      name: 'Second engine',
+      command: 'fixture-acp',
+    });
+    expect(added.status).toBe(200);
+    expect((await f.read()).config.defaultModel).toBeUndefined();
+  });
+
   test('a model-only save never connects or registers, even for a saved but unregistered connection', async () => {
     const f = await acpFixture({ registered: false });
     await f.settle();

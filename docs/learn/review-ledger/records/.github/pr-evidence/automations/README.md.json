@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/automations/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Chromium captures for #4511 and #4513 of the automation operator surface in Settings and the Task mandate in Task Details, at 390 and 1440 pixels in both themes. Added on 2026-11-19 by commit de1aed18c9 (PR #4646, feat(automations): scope authority changes and complete operator recovery).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note calls these fixture-rendering artifacts with no real engine, no live GitHub or provider, and no before and after comparison.",
+
+  "sources": [],
+
+  "checks": []
+}

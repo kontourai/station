@@ -22,12 +22,12 @@ const EXCLUDED_WORKTREE_TEST =
 const NAMED_FOCUSED_TEST =
   'vitest run root is a unique sibling per call, so concurrent runs cannot share one';
 
-function runFocusedCli(args: string[]) {
+function runFocusedCli(args: string[], env = process.env) {
   const root = path.resolve(import.meta.dirname, '../..');
   return spawnSyncBounded(
     process.execPath,
     [path.join(root, 'scripts', 'run-focused-tests.mjs'), ...args],
-    { cwd: root, encoding: 'utf8', timeout: 30_000, windowsHide: true },
+    { cwd: root, env, encoding: 'utf8', timeout: 30_000, windowsHide: true },
   );
 }
 
@@ -132,6 +132,23 @@ describe('Vitest worktree exclusion', () => {
       [ELIGIBLE_FOCUSED_TEST, neighboringControl].sort(),
     );
   }, 35_000);
+
+  it.each([{ otherFiles: [] }, { otherFiles: [ELIGIBLE_FOCUSED_TEST] }])(
+    'refuses an explicitly selected all-skipped file alongside $otherFiles',
+    ({ otherFiles }) => {
+      const file =
+        'packages/cli/src/__tests__/service-windows.task-scheduler.test.ts';
+      const result = runFocusedCli([file, ...otherFiles], {
+        ...process.env,
+        STATION_REAL_TASK_SCHEDULER: '0',
+      });
+      expect(result.error).toBeUndefined();
+      expect(plainFocusedVitestOutput(result.stdout)).toMatch(/\d+ skipped/);
+      expect(result.status, result.stderr).toBe(2);
+      expect(result.stderr).toContain(`no passing tests: ${file}`);
+    },
+    35_000,
+  );
 
   it('bounds workers in every canonical unit-test lane', () => {
     expect(packageJson.scripts.test).toBe('npm run test:prepush');
@@ -414,23 +431,70 @@ describe('Vitest worktree exclusion', () => {
     });
   });
 
-  it('does not reinterpret passing test output as zero collection', () => {
-    const repoRoot = path.resolve(import.meta.dirname, '../..');
+  it('requires consistent file and case results even when Vitest exits zero', () => {
+    const root = path.resolve(import.meta.dirname, '../..');
     const invocation = buildFocusedVitestInvocation(
       [ELIGIBLE_FOCUSED_TEST],
-      repoRoot,
+      root,
     );
-    expect(
+    const passed: JsonAssertionResult = {
+      fullName: 'case',
+      title: 'case',
+      status: 'passed',
+      ancestorTitles: [],
+      failureMessages: [],
+      meta: {},
+      tags: [],
+    };
+    const suite = {
+      name: path.join(root, ELIGIBLE_FOCUSED_TEST),
+      message: '',
+      status: 'passed' as const,
+      startTime: 0,
+      endTime: 0,
+      assertionResults: [passed],
+    };
+    const report = {
+      success: true,
+      numFailedTests: 0,
+      numFailedTestSuites: 0,
+      numPassedTests: 1,
+      testResults: [suite],
+    };
+    const verify = (selectionReport: typeof report) =>
       focusedVitestVerdict({
-        inspection: {
-          runRoot: repoRoot,
-          expectedRoot: repoRoot,
-          zeroTests: true,
-        },
+        inspection: { runRoot: root, expectedRoot: root, zeroTests: true },
         invocation,
         exitCode: 0,
-      }),
-    ).toEqual({ exitCode: 0, diagnostic: null });
+        selectionReport,
+      });
+    // A passing case may itself print a zero-collection diagnostic.
+    expect(verify(report)).toEqual({ exitCode: 0, diagnostic: null });
+    expect(verify({ ...report, testResults: [] }).diagnostic).toContain(
+      'missing focused test files',
+    );
+    expect(
+      verify({ ...report, testResults: [suite, suite], numPassedTests: 2 })
+        .diagnostic,
+    ).toContain('duplicate');
+    expect(
+      verify({
+        ...report,
+        testResults: [{ ...suite, name: path.join(root, 'other.test.ts') }],
+      }).diagnostic,
+    ).toContain('unexpected');
+    expect(verify({ ...report, numPassedTests: 2 }).exitCode).toBe(2);
+    expect(
+      verify({
+        ...report,
+        testResults: [
+          {
+            ...suite,
+            assertionResults: [passed, { ...passed, status: 'failed' }],
+          },
+        ],
+      }).exitCode,
+    ).toBe(2);
   });
 
   it('fails actionably when an existing sibling-worktree file collects zero tests', () => {

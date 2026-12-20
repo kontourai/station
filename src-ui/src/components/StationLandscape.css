@@ -34,14 +34,36 @@
 [data-theme="light"] .station-sky__stars {
   display: none;
 }
+/* The scene is a 1440 by 400 drawing standing on the bottom edge. On a wide
+   box it spans the width, as drawn. On a tall, narrow one (a phone) that
+   would leave it a thin strip, so it is drawn larger at the same proportions
+   and cropped at the sides around its subject: up to 28% of the box's height,
+   and no larger than keeps the subject's whole span in view (`--scene-span`
+   and `--scene-focus`, from the scene's definition). The lengths follow the
+   box continuously, so no width is a jump. */
+.station-sky {
+  container-type: size;
+}
+
 .station-landscape {
+  --scene-height: max(
+    100cqw *
+    400 / 1440,
+    min(28cqh, 260px, 100cqw * 400 / var(--scene-span, 1440))
+  );
+  --scene-width: calc(var(--scene-height) * 1440 / 400);
   position: absolute;
-  left: 50%;
   bottom: 0;
-  transform: translateX(-50%);
-  width: 100%;
-  height: auto;
-  aspect-ratio: 1440 / 400;
+  left: clamp(
+    100cqw -
+    var(--scene-width),
+    50cqw -
+    var(--scene-width) *
+    var(--scene-focus, 0.5),
+    0px
+  );
+  width: var(--scene-width);
+  height: var(--scene-height);
 }
 
 /* Only the protected visual sheet can turn this layer on. */
@@ -61,57 +83,53 @@
   opacity: 0.46;
 }
 
-:root:has(.chat-dock.is-collapsed) #root > .workspace-landscape {
-  bottom: var(--dock-bottom-clearance);
-}
-
-/* Keep the lookout and sunset in frame on a narrow display. */
-.workspace-landscape .station-landscape,
-.desktop-setup-welcome .station-landscape {
-  width: clamp(100%, 48vh, 118%);
-}
-
-/* The dock covers the page even when its own panes are translucent. */
-.chat-dock__workspace:has(> .workspace-landscape) {
-  position: relative;
+/* One picture, painted on the window. The page's layer shows it behind the
+   route. A dock is opaque over the page, so its own layer shows the same
+   picture again, at the same strength: the layer fills the whole dock, bar
+   and composer included, and clips to it, and the sky inside it keeps the
+   window's box. The picture is therefore the same pixels on both sides of
+   the dock's edge at every dock size, and nothing in the dock can move it.
+   The visual sheet decides what stands over it: the bar and the composer's
+   frame on a share of the panel, and the transcript's dimming below. */
+.chat-dock:has(.chat-dock__workspace > .workspace-landscape) {
   isolation: isolate;
-  anchor-scope: --station-transcript;
 }
 
-.chat-dock__workspace:has(> .workspace-landscape) [data-surface="transcript"] {
-  anchor-name: --station-transcript;
+/* Replies are read bare over the picture, so the transcript's own strip of
+   it is dimmed: this share of the page colour over the 0.84 sky leaves the
+   strength a reply's text keeps 4.5:1 at, over the brightest part of every
+   scene at full strength. A light theme's picture is pale enough as it is. */
+.chat-dock__workspace:has(> .workspace-landscape) {
+  --station-transcript-dim: 48%;
+}
+
+[data-theme="light"] .chat-dock__workspace:has(> .workspace-landscape) {
+  --station-transcript-dim: 0%;
 }
 
 .chat-dock__workspace > .workspace-landscape {
   position: absolute;
-  /* With a single column, keep the river above the growing composer. */
-  position-anchor: --station-transcript;
-  bottom: anchor(bottom, 0px);
+  clip-path: inset(0);
 }
 
 .chat-dock__workspace > .workspace-landscape .station-sky {
-  opacity: 0.48;
+  position: fixed;
 }
 
-.chat-dock__workspace > .workspace-landscape .station-landscape {
-  max-height: 100%;
+.station-sky[data-scene="coast"] {
+  --horizon: color-mix(in srgb, var(--sky), var(--k-caution) 34%);
+  --middle: color-mix(in srgb, var(--sky), var(--k-action) 36%);
 }
 
-/* With side panes, the picture spans the entire row. In maximized chat the
-   right edge aligns with the window, so the ridges meet the sidebar's. */
-.chat-dock__workspace:has(
-    > :is(.chat-dock-inbox, .session-context-card, .chat-inspector)
-  )
-  > .workspace-landscape {
-  bottom: 0;
+.station-sky[data-scene="dunes"] {
+  --horizon: color-mix(in srgb, var(--sky), var(--k-caution) 44%);
+  --far: color-mix(in srgb, var(--horizon), var(--k-negative) 26%);
+  --middle: color-mix(in srgb, var(--far), var(--near) 24%);
+  --ridge: color-mix(in srgb, var(--far), var(--near) 47%);
+  --forest: color-mix(in srgb, var(--far), var(--near) 72%);
+  --near: color-mix(in srgb, var(--k-text), var(--k-bg) 88%);
 }
 
-.chat-dock.is-maximized
-  .chat-dock__workspace:has(
-    > :is(.chat-dock-inbox, .session-context-card, .chat-inspector)
-  )
-  > .workspace-landscape {
-  inset: auto 0 0 auto;
-  width: 100vw;
-  height: 100vh;
+[data-theme="light"] .station-sky[data-scene="dunes"] {
+  --near: color-mix(in srgb, var(--k-text), var(--k-negative) 24%);
 }

@@ -1,0 +1,13 @@
+{
+  "revision": "903fc0e115eda2f47ec6195519bd42ca62f94aec",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Traced Home with an open chat, an open dock draft and an empty dock. Only the hidden Home form omits its mic slot. The visible composer still offers dictation after paint, with transcript ownership unchanged.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared Home and New chat entry, held draft and return from a chat against HomeStartComposer and the dock toggle coverage. Restoring the Home mic still requires an explicit click to listen.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The historical Project baseline predates the shared composer. Omitting a hidden Home control does not affect its separate Start a chat action.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/home/HomeStartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the dated Project composer comparison against the projectSlug path. A Project start never uses the hidden Home state and this change leaves the captured controls alone.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/home/HomeStartComposer.tsx"]}
+  ]
+}

@@ -87,14 +87,14 @@ the cached adapter. File storage registers newly allocated root IDs
 with create-only conflict checks; concurrent providers cannot overwrite a registered
 root. Exact disconnect compares the observed root inside the registry mutation and
 refuses a changed incarnation. Neither removal form deletes source files. There is
-no atomic replacement operation exposed by this interface. Project Settings Sources
+no atomic replacement operation exposed by this interface. The Project Files tab
 composes repository repair and knowledge registration through scoped SDK requests. New Project
 roots carry the server-resolved Project ID; member reads and automatic tool
 delivery match that ID. Legacy unbound roots require an explicit operator
 attachment, guarded by exact registry comparison, before joining that Project.
 New managed paths use Project IDs so a replacement slug cannot reuse its
-predecessor's default storage. Legacy upload/migration stays in Project knowledge;
-Sources owns registration and attachment.
+predecessor's default storage. The Knowledge section owns legacy upload and migration.
+Folder and repositories owns registration and attachment.
 
 An internally registered author-private root carries its owner in the registry
 and root identity. In personal mode, root and record reads admit that owner or
@@ -308,7 +308,8 @@ admits only an exact target approved by its constructor-captured host policy, re
 before file access and before returning content. Caller-supplied booleans,
 principal-shaped objects, localhost, and registry membership do not confer access. The
 runtime captures a personal-root policy requiring a real middleware-bound local-operator
-Request: an internal principal or a credential with home possession. It also requires
+Request: an internal principal, a credential with home possession, or a device
+credential with current owner-device standing. It also requires
 personal runtime/request context, current credentials and route scope, an exact route
 target, and the matching registered root incarnation. The source-observation GET and SDK
 query feed the Memory record browser's optional host action and source-only dialog. No
@@ -430,6 +431,7 @@ transcription deadline; other terminal failures remain terminal.
 [MCP reads](../../../src-server/tools/station-control-walkthrough-tools.ts) share
 HTTP fetchers. MCP reads images in bounded pages. The Activity operation row
 shows import progress and reopens the Project. Task Browser clips use the
-separate Task-scoped store and Review player described below.
+separate Task-scoped store and Review player described under
+[TaskReviewThreads](work-and-projects.md#taskreviewthreads).
 See the [guide](../../guides/walkthroughs.md#verification-limits) for evidence owners
 and explicit recognition, hosted and publication limits.

@@ -8,6 +8,8 @@ Apps are custom screens on Station's core: found in Discover, opened from the si
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - The sidebar "Apps" section only holds fixed-template Boards: six closed section kinds, at most 24 sections, a form editor, and no custom or plugin components.
 - Station already has the custom-UI capability. A Layout's tabs can render a plugin React component, a built-in component or an MCP tool UI, and a personal Layout's tabs already render outside a project. But no product path puts a plugin layout into your own sidebar: the clone routes exist with no UI.
 - Installable things have four names: Plugins, Registry, Layouts and Starter layouts. The Apps library launcher is behind a preview that is off.
@@ -118,7 +120,7 @@ On a phone: The same screen in one column.
 On a phone: The same view in one column.
 
 1. **Knowledge Docs as a view tab in Notes API, with its own sub-tabs (Library, Ask, Sources) and its real pane action "Summarize selected documents".** _(layout; slice 3.9)_
-2. **The "+" menu: Views in Notes API, "Add one of your apps", then "Find apps with a project view".** Release desk reads "Shows this project only" and Daily brief "Not for projects". It matches the Add view menu in Projects. _(layout; slice 3.9)_
+2. **The "+" menu: Views in Notes API, "Add one of your apps", then "Find apps with a project view".** Daily brief reads "Not for projects". Project settings shows the originating app and scope on each view row. It matches the Add view menu in Projects. _(layout; slice 3.9)_
 3. **Project layouts and plugin layouts in projects exist today, so picking from "your apps" is a regroup.** _(layout; slice 3.9)_
 
 ### `apps-10` Make your own app

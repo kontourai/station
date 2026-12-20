@@ -1,0 +1,21 @@
+{
+  "path": "workers/foreman/worker.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Read-only instructions for the foreman in the repository change review. The maintainer supplies the decision.",
+
+  "limits": "The local exercise prints prompts and never invokes a worker or authenticates a reply.",
+
+  "sources": [
+    "factory.yaml",
+
+    "scripts/open-factory-review.mjs"
+  ],
+
+  "checks": [
+    "Read the worker instructions and compared the gate, stage sequence and allowed actions with the definition and walkthrough."
+  ]
+}

@@ -90,6 +90,7 @@ const AUTOMATION_ARGS: Record<AutomationOperatorOperation, string[]> = {
   episodes: [],
   'retry-episode': ['rule-1', '42'],
   'answer-step': ['a'.repeat(64), 'b'.repeat(32), 'yes'],
+  'reset-stream': ['source-1', 'issue'],
 };
 const AUTOMATION_TARGETS: Partial<Record<AutomationOperatorOperation, string>> =
   {
@@ -102,6 +103,7 @@ const AUTOMATION_TARGETS: Partial<Record<AutomationOperatorOperation, string>> =
     'delete-rule': 'rule-1',
     'retry-episode': encodeURIComponent('rule-1:42'),
     'answer-step': 'a'.repeat(64),
+    'reset-stream': 'source-1',
   };
 
 const automationPage = {
@@ -245,7 +247,9 @@ describe('automation operator surface', () => {
     async (operation) => {
       const entry = AUTOMATION_OPERATOR_SURFACE[operation];
       const target = AUTOMATION_TARGETS[operation];
-      const path = target ? entry.path.replace(':target', target) : entry.path;
+      const path = (
+        target ? entry.path.replace(':target', target) : entry.path
+      ).replace(':stream', 'issue');
       const sent = await dispatch('automation', [
         entry.cli,
         ...AUTOMATION_ARGS[operation],

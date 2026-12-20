@@ -1,0 +1,7 @@
+{
+  "revision": "b173ab35a8673787512232412cdf6d7964eeb245",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked rehearsal create and subsequent status against the scheduler client and tests, including replacement job IDs, manual runs, unknown outcomes and independent evidence. No new permission or delivery guarantee.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/scheduler.ts"]}
+  ]
+}

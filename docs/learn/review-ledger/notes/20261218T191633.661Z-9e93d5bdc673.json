@@ -1,0 +1,17 @@
+{
+  "revision": "1ca8bd42512a5b4d144d21f017b4e5684dca6781",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Only the first-paint approval paragraph changed; this page's claims about the development guide still hold","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Only the first-paint approval paragraph changed; this page's claims about the development guide still hold","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"Only the first-paint approval paragraph changed; this page's claims about the development guide still hold","inputs":["docs/guides/development.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Only the first-paint approval paragraph changed; this page's claims about the development guide still hold","inputs":["docs/guides/development.md"]},
+
+    {"path":"packages/shared/README.md","note":"Only the first-paint approval paragraph changed; this page's claims about the development guide still hold","inputs":["docs/guides/development.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Only the first-paint approval paragraph changed; this page's claims about the development guide still hold","inputs":["docs/guides/development.md"]}
+  ]
+}

@@ -176,9 +176,9 @@ export function createRuntimeDocsIntegration() {
 }
 
 /**
- * archive#3063: writes the two built-in integration definitions
- * (`station-control`, `station-docs`) to the home's `integrations/` root in
- * their instance-independent persisted shape.
+ * archive#3063: writes the built-in integration definitions
+ * (`station-control`, `station-knowledge`, `station-docs`) to the home's
+ * `integrations/` root in their instance-independent persisted shape.
  *
  * Call sites, and the discipline they encode:
  *  - BOOT (`runtime-initialize.ts`, before the first agent construction):
@@ -209,7 +209,7 @@ export async function materializeBuiltinIntegrations(
     if (options.onlyIfMissing && (await configLoader.hasIntegration(id))) {
       continue;
     }
-    await configLoader.saveIntegration(id, def);
+    await configLoader.saveIntegration(id, def, { refreshBuiltin: true });
   }
 }
 

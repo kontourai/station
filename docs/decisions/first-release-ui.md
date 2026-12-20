@@ -27,8 +27,8 @@ every screen and its numbered changes; the
   and six items in three groups, with an attention dot; any item can be pinned
   to the sidebar. Connections stops being a destination: its parts become
   Customize items, and devices, people and other Stations move to one Station
-  page opened from the header's Station chip. First run is Home itself; the
-  setup wizard, tour and "Finish setup" card go.
+  page opened from the header's Station chip. Once connected, a new user
+  starts on Home without a wizard, tour or "Finish setup" card.
 - **What agents run on.** Engine → Provider → Account → Model. The thing a
   person picks and meters is provider plus account. Engines show only what
   Station knows: signed in; installed, sign-in not checked; needs sign-in; not

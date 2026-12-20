@@ -657,11 +657,14 @@ const VERBS: Record<string, VerbSpec> = {
     summary: 'Browse and install from the plugin/catalog registry',
     usage: [
       'station registry [url]',
-      'station registry install <id>',
+      'station registry install <id> [--yes]',
       'station registry <agents|skills|integrations|plugins> <action>',
     ],
     actions: ['install', 'agents', 'skills', 'integrations', 'plugins'],
     detail: [
+      'install previews the plugin, prints what it requires and contributes,',
+      'and installs only after you approve it (--yes approves without a prompt).',
+      '',
       'Catalog actions: list, installed, install <id>, remove|uninstall|delete <id>.',
       '',
       ...TARGET_FLAGS,
@@ -875,7 +878,8 @@ const VERBS: Record<string, VerbSpec> = {
   },
   conversation: {
     group: 'Core Workspace',
-    summary: 'Search, delete, export, fork, settle or reopen conversations',
+    summary:
+      'Search, delete, export, fork, settle (mark done) or reopen conversations',
     targets: true,
     usage: [
       'station conversation delete <agent> <conversationId> --confirm',
@@ -898,10 +902,13 @@ const VERBS: Record<string, VerbSpec> = {
       '  --idempotency-key=<k> retrying with the same key returns the same fork',
       'Exit codes (fork): 0 forked, 1 usage error, 2 Station unreachable,',
       '3 refused (not found, not a completed turn, target not available).',
-      'settle / reopen (your own Open and Settled inbox; needs that Feature',
-      'Preview). Your next message, a question, a failure or a stop reopens',
-      'it on its own. Exit codes: 0 done, 1 usage error, 2 Station',
-      'unreachable, 3 refused (preview off, not found).',
+      "settle / reopen (the inbox's Mark done and Reopen, in your own Open",
+      'and Settled inbox; needs that Feature Preview). Your next message, a',
+      'question, a failure or a stop reopens it on its own. A conversation',
+      'waiting on your answer or approval is not settled: answer it',
+      '(station approvals list, then respond) or stop it first. Exit codes:',
+      '0 done, 1 usage error, 2 Station unreachable, 3 refused (preview off,',
+      'not found, or waiting on you).',
     ],
   },
   claims: {
@@ -1126,10 +1133,11 @@ const VERBS: Record<string, VerbSpec> = {
   tasks: {
     group: 'Core Workspace',
     summary:
-      'List, get, create, attach exact answers, inputs, or tool results, support them, and keep immutable task outputs',
+      'List, get, create, set status (mark done), attach exact answers, inputs, or tool results, support them, and keep immutable task outputs',
     targets: true,
     usage: [
       'station tasks list|get|create [options]',
+      'station tasks set-status <taskId> <status>',
       'station tasks attach-turn <taskId> --session=<sessionId> --turn=<turnId>',
       'station tasks show-turn <taskId>',
       'station tasks attach-input <taskId> --session=<sessionId> --event=<eventId>',
@@ -1153,6 +1161,7 @@ const VERBS: Record<string, VerbSpec> = {
       'list',
       'get',
       'create',
+      'set-status',
       'attach-turn',
       'show-turn',
       'attach-input',
@@ -1174,6 +1183,7 @@ const VERBS: Record<string, VerbSpec> = {
     ],
     detail: [
       'create accepts --json=<json> as well as --data/--file/stdin.',
+      "set-status changes a Task's status, as the Tasks board's status button does: `station tasks set-status <taskId> done` marks it done. Statuses: todo, ready, triage, in_progress, blocked, review, verification, done, canceled. Station refuses a move the Task cannot make: only a Task that is in_progress, review or verification can become done (cancel one that never started), and a Task that is done or canceled never moves again.",
       'attach-turn stores only the exact Session/turn identity; Station reauthorizes the completed assistant answer before attaching it.',
       "show-turn reopens the Task's authorized exact answer projections, including supported execution provenance when present.",
       'attach-input stores only the exact Session/event identity; Station reauthorizes the authored input before attaching it.',
@@ -1379,6 +1389,7 @@ const VERBS: Record<string, VerbSpec> = {
       'station automation source-enable <source-id> [--expected-fingerprint=<sha256>]',
       'station automation source-disable <source-id>',
       'station automation source-delete <source-id>',
+      'station automation stream-reset <source-id> <issue|pull_request>',
       'station automation rules',
       'station automation rule-create --data=<json>|--file=<path>',
       'station automation rule-update <rule-id> --data=<json>|--file=<path>',
@@ -1397,6 +1408,9 @@ const VERBS: Record<string, VerbSpec> = {
       'answer-step records your choice at a waiting run’s question; the Task',
       'shows the run id, the question’s wait id and the choices (Automation',
       'steps preview). An answer naming an earlier question is refused.',
+      'stream-reset starts a stopped new issue or pull request stream again',
+      'from now: items opened while it was stopped never start runs (GitHub',
+      'new issue and pull request triggers preview).',
     ],
   },
   runs: {

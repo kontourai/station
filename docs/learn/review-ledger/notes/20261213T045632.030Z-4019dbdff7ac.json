@@ -1,0 +1,9 @@
+{
+  "revision": "e27292fb34241de59f1db97ce8b49ea7bcc12327",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Only the two held-chat refusal sentences changed wording; their names and meaning are as these pages describe.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the two held-chat refusal sentences changed wording; their names and meaning are as these pages describe.","inputs":["packages/contracts/src/automation.ts"]}
+  ]
+}

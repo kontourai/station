@@ -156,7 +156,10 @@ its layout definition (#2995):
   default) is the tab host. `primary: "chat"` needs `"stack"`.
 - `drillIns` lists, in rail order, the panes the stack pushes: up to 16 pane
   ids, each one of this layout's own tabs' panes
-  (`pane:plugin%3A<plugin>:<layout slug>:<tab id>`).
+  (`pane:plugin%3A<plugin>:<layout slug>:<tab id>`). Don't use the layout
+  slug `portable`: Station reserves `pane:plugin%3A<name>:portable:<view>` for
+  Kit panes, so a tab pane whose id matches an installed Kit pane's id is
+  left out of the catalogue.
 
 ```json
 {
@@ -382,6 +385,13 @@ knowledge, required tool servers), the `capabilities` it declares in plain
 words, where its screen runs and where it can open. Station lists only what the
 manifest declares; it cannot see which SDK hooks your code calls.
 
+When an app already has a sidebar entry, Library offers **Open** with the
+saved name. With one Project, you can open its existing views or choose
+**Add another view**. If a screen needs the Plugin apps preview, choose
+**Feature previews**. If a contributed Agent needs a model, choose
+**Connect a model**. Apps with visual skills and no screen can offer
+**Choose a skill** to open the chooser in New chat.
+
 With the preview on, an app's row in the sidebar has the app's menu: **Open**,
 **Open beside chat**, **Add to a project as a view…** for a plugin that brings
 a layout, **Move up** and **Move down**, **Rename**, **About** (the plugin in
@@ -467,7 +477,7 @@ Common fields:
 | `operationalEventSubscriptions` | array | no | Versioned durable event observations handled by `serverModule`; Station derives identity, grants, and delivery ownership |
 | `chatChannels` | array | no | Inert channel adapter declarations. See [operational source declarations](#operational-source-declarations). |
 | `automationTriggers` | array | no | Inert Automation source declarations. See [operational source declarations](#operational-source-declarations). |
-| `standingAgentTemplates` | array | no | Inert Standing Agent starter metadata. See [operational source declarations](#operational-source-declarations). |
+| `standingAgentTemplates` | array | no | Inert Orbit agent starter metadata. See [operational source declarations](#operational-source-declarations). |
 | `integrations.required` | string[] | no | Integration IDs required by the plugin |
 | `tools.required` | string[] | no | MCP tool IDs that must be installed |
 | `dependencies` | array | no | Other plugins this plugin depends on |
@@ -650,18 +660,37 @@ and need registry access; a local catalog does not promise a network-free build.
 
 Releases using the default catalog also show **Kontour AI** in
 **Apps → Discover**. This separate source is a [local copy](../../examples/registry/kontour.json)
-of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/distributions/kontour-default/manifest.json).
-Browsing the listings works offline. Installing downloads the selected Git
-tag and may need npm access. Review the preview and grant only the permissions
-you want. The source has no bundled trust exemption. Managed registry limits
-still apply. Disable the source under **Manage sources** to hide its listings.
+of the [reviewed plugin catalog](https://github.com/kontourai/station-plugins/blob/437fbdbede7c087ed9385c7f6f7497d0d898573f/distributions/kontour-default/manifest.json).
+Browsing works offline. Desktop and portable server releases include the
+Project Board package for offline installation. Other listings and source
+checkouts use Git tags and may need npm access. Review each installation
+and grant only the permissions you want. The source has no bundled trust
+exemption. Managed registry limits still apply.
+Disable the source under **Manage sources** to hide its listings.
 A configured `registryUrl` replaces both default catalogs.
 
 - [Meeting Notes](https://github.com/kontourai/station-plugins/tree/main/plugins/meeting-notes)
-  offers a transcript, linked notes and reviewed follow-ups. Its meeting
-  assistant, local speech and call alerts each require setup. The external
-  plugin shares the older text example's ID. Review an existing installation
-  before replacing it.
+  offers transcripts, linked notes and reviewed follow-ups. In **Capture**,
+  choose **Create and use personal store** if you have no save location.
+  The personal store belongs to the Station operator. In a Project you can
+  also choose a connected Project store. Readers of the selected store can
+  see the full transcript and any compiled notes. For a narrower handoff,
+  save personally and create a Task from a reviewed action item.
+  **Enable Meeting assistant** and turn on **Local speech** for audio.
+  On a supported local Station desktop build, turn on **Watch for meetings**
+  in **Capture** and approve the session. This preview detects microphone
+  use by a browser or calling app. It can miss muted calls or prompt during
+  voice search. Enable **System notifications** separately for background
+  reminders. **Open recorder** takes you to Capture. Recording requires a
+  separate action and everyone's permission.
+
+  In Chrome or Edge, choose **Set up call detection** in **Capture** to load
+  the optional browser companion. Turn on **Watch for meetings**, connect the
+  companion on the Station tab and keep that tab open in the same browser
+  profile as the call. The companion cannot attach to the desktop window.
+  In **Library**, [Graph view](./knowledge.md#meeting-notes-capture-and-recall)
+  opens the selected store without an external database. The external plugin shares
+  the older text example's ID. Review an existing installation before replacing it.
 - [Product Workshop](https://github.com/kontourai/station-plugins/tree/main/plugins/product-workshop)
   adds a visual skill for exploring a product decision. In **New chat**,
   choose **More start options → Use a visual skill**, then choose a focus.
@@ -675,8 +704,18 @@ A configured `registryUrl` replaces both default catalogs.
 - [Knowledge Library](https://github.com/kontourai/station-plugins/tree/main/plugins/knowledge-library)
   adds a read-only Project layout. Filter records in a registered Knowledge
   root and follow links to their sources and the records that cite them.
+- [Project Board](https://github.com/kontourai/station-plugins/tree/main/plugins/project-board)
+  shows Builder tasks in a read-only Project layout. After installation, add
+  it to a Project. Choose a stage or **Needs attention** to find blocked work.
+  The original Board and its saved placements stay available.
 - [Drops](https://github.com/kontourai/drops) helps prepare for timed product
   releases. Checkout stays manual.
+
+To build your own Project view, copy the
+[Project Snapshot starter](https://github.com/kontourai/station-plugins/tree/main/templates/plugin-starter).
+It reads the current Project and its tasks using published SDK hooks.
+[Project Board](https://github.com/kontourai/station-plugins/tree/main/plugins/project-board/src)
+adds stage grouping, filtering and responsive styles in the plugin.
 
 A plugin listing can include a [publisher walkthrough](https://github.com/kontourai/station-plugins/blob/d54812faad2c6f4894dd3f3db31ab726d40463e9/docs/listings.md).
 Choose **How it works** to see the steps and setup without fetching the
@@ -815,9 +854,9 @@ facts; an entry that has no screen, or whose facts Station could not read,
 appears only with no filter chosen.
 
 After installation, its card reads **Added**; open **Apps › Library** to confirm
-that runtime activation is ready. A ready installation makes a layout
-contribution available; it does not add that layout to every project. Open the target project, choose **Add layout**, then
-select the installed layout and open it from the project's layout cards.
+that runtime activation is ready. Open the target project, choose **Add view**,
+then select **Add** beside the app. Its view opens as a project tab. You can
+reorder or hide tabs in **Project settings → Views**.
 
 A plugin whose screen is a pane rather than a layout reaches you the same two
 ways. If the pane needs no project, choose **Add to my apps** beside it in
@@ -825,6 +864,15 @@ ways. If the pane needs no project, choose **Add to my apps** beside it in
 sidebar; see [Let a pane be an app of its own](#let-a-pane-be-an-app-of-its-own).
 A pane that accepts a project is added to that project: open the project,
 expand **Open workspace** and choose **Add pane**.
+
+If a listing shares a name with an app installed separately, Discover shows
+**In library** and the local name and version when available. **Manage** opens
+that copy. Choose **Review** to check the package’s actual name before switching
+sources. If the installed copy blocks installation, choose **Open in library**
+to keep or recover it, or **Review removal** to see what removal affects.
+Removal asks for confirmation. A fresh installation may use separate data,
+even when Station retains the previous data. After removal, choose **Review**
+again to check the new source and permissions before installing.
 
 Removing a plugin from Discover or Library asks first, with the same question
 in both places; once confirmed it removes the installed contribution and
@@ -859,6 +907,74 @@ current under its content lock before building or publishing. Directory
 containment is checked when the path is
 resolved. Concurrent changes to parent directories and Windows reparse
 behavior require separate platform verification.
+
+### Follow publisher releases
+
+On a personal Station, enable **Settings → Advanced → Feature previews →
+Plugin updates**. In **Apps → Library**, select an installed Agent Plugin and
+expand **Updates**. **Pin installed version** keeps this version out of ordinary
+updates while the preview is on. **Remove policy** restores ordinary updates.
+An explicit reinstall replaces the installation and requires a new decision.
+
+For publisher updates, enter the exact original source, including any tag,
+and verify the publisher's base64 Ed25519 public key independently. The
+catalog can keep its reviewed starting version. For example, a Drops install
+from `https://github.com/kontourai/drops.git#v0.2.0` keeps that address even
+when a later release supplies the code. A catalog change of source or trust
+requirements needs review. A publisher must offer a signed list for this to
+work. Turning on the preview alone enrolls no apps.
+
+- **Follow Station default** starts with notifications. Changing the default
+  affects every enrolled app that follows it. Override that choice per app.
+- **Stable** skips prereleases. **Preview** includes them. Station checks
+  every six hours while running. **Check now** shows the candidate, notes
+  and digest. Automatic installs wait until idle, optionally from 1 to 5 AM
+  on the host. With protection on, enabled jobs for this app's Agents due
+  within 30 minutes or with unknown timing delay installation. A deferred
+  automatic check retries in five minutes.
+- **Development** checks a local folder or the GitHub default branch on
+  request. Review the unsigned digest before each install.
+- **Restore** selects the retained previous code and pins it. This keeps
+  current data. It cannot undo data changes. For activation that stays
+  pending, use [activation recovery](#recover-interrupted-activation).
+- **Run the app’s offline rehearsal** calls `station_update_check` on the
+  same-named MCP server before and after installation. Only enable this
+  for trusted apps supporting the check on both versions. Drops 0.3.0
+  checks simulations and saved watches. Upgrade an older version with
+  rehearsal off first. Station also compares associated jobs. A failed
+  post-install verification triggers a restore attempt and pins a verified
+  recovery. Review the result in **Updates**. No purchase or live store
+  test is part of the Drops check.
+
+#### Publish a signed list
+
+Use a clean export of the tagged install tree, excluding Git metadata and
+build outputs absent from the tag. Keep the Ed25519 private PEM outside
+that tree. From a Station checkout with dependencies installed, run the
+[signing helper](../../scripts/sign-plugin-release.mjs) in your release job.
+
+```sh
+node scripts/sign-plugin-release.mjs /clean/export v0.3.0 '>=0.2.0' \
+  'Verify saved reminders offline' < "$SIGNING_KEY_FILE" > drops.json
+```
+
+An optional final argument points to a previous signed list to carry
+forward. Publish stdout as `<plugin-name>.json` on the `station-releases`
+branch of the original public GitHub HTTPS `.git` repository. Distribute
+the public key printed on stderr through an independent trusted channel.
+Refresh before the 90-day expiry. For a local folder, put the list at
+`<absolute-folder>.releases.json` and replace the folder with the exact
+signed tree. Use the local form for a rehearsal with disposable keys.
+
+Sign only same-major compatible releases that preserve existing data.
+The signature covers the UTF-8 bytes of `station-releases/v1`, a newline
+and the literal JSON payload string. The payload binds the plugin, expiry,
+versions, tags, tree digests, release notes, compatible version ranges and
+the promise to preserve data. The envelope carries that string and the
+base64 signature. New permissions, changed Agent tool settings, dependencies,
+managed catalogs, trusted permissions or separately attested acquisitions
+require the normal review path. A signature authenticates the publisher.
+It cannot guarantee the behavior of new code.
 
 ### Recover interrupted activation
 
@@ -1075,6 +1191,17 @@ export default Main;
   isolated frames use the supported host-message contract rather than the
   host's React context
 - `@tanstack/react-query` hooks share the host's QueryClient
+
+### Optional desktop reminders
+
+A local desktop app can offer an explicit switch for the
+[device activity preview](../reference/sdk.md#desktop-input-activity-preview).
+Use the optional SDK ports supplied at activation. Keep reminder timing,
+wording, snooze and navigation in the plugin. For example, Meeting Notes
+can offer **Open recorder** after sustained input use. The user still chooses
+whether to record and which sources to share. Keep manual controls available
+on web, mobile, older shells, remote connections and after denial. Never require
+an extension to use manual recording.
 
 ## SDK Integration
 
@@ -1345,6 +1472,58 @@ error.
 [kontourai/drops](https://github.com/kontourai/drops) is a complete example: a
 plugin with an Agent, a bundled MCP server called from both the Agent and its
 pane, scheduler jobs and Station browser use, with tests for each part.
+
+### Read a personal account from an app
+
+For a chart or report, offer a read-only MCP resource. The **Connected app
+data** preview lets a trusted pane request one configured JSON document.
+The person signs in with the provider in their browser. Station owns OAuth
+discovery, PKCE, token renewal and account storage. The pane receives the
+report. A resource doesn't need an Agent, a tool grant or a model call.
+
+1. Serve Streamable HTTP with OAuth at a fixed HTTPS endpoint. Declare a
+   fixed resource on the same origin with MIME type `application/json`.
+   Return one UTF-8 text item of at most 8 MiB. Keep aggregations on the
+   service. Give the account only the access that read needs.
+2. Have the operator turn on **Connected app data** in Settings → Advanced →
+   Feature previews. Install the pane on a trusted Station. Every trusted
+   in-process extension shares the signed-in shell's authority. This
+   preview does not establish identity or isolation between those extensions.
+3. Show the destination before **Connect**. The first setup creates and
+   enables a personal source in Customize → Tools. A person can sign in
+   to the existing source. An operator can turn it off there.
+
+```ts
+import { createConnectedAppResource } from '@kontourai/station-sdk/client';
+
+const report = createConnectedAppResource({
+  id: 'release-report',
+  displayName: 'Release report',
+  endpoint: 'https://reports.example.org/mcp',
+  uri: 'https://reports.example.org/releases',
+});
+const state = await report.status();
+if (state.state === 'connected') {
+  const result = await report.read();
+  if (result.state === 'ready') {
+    const reportData: unknown = JSON.parse(result.text);
+    // Validate the report shape before displaying any values.
+  }
+}
+```
+
+Call `connect()` from the Connect button. For `authorize`, open the returned
+HTTPS link in the person's browser, then call `finish(callbackUrl)` with
+the redirected localhost URL. Clear that input immediately. Keep neither
+URL in logs, storage or Chat. Offer **Disconnect** with `disconnect()`.
+See the [SDK states](../reference/sdk.md#connected-app-data) and
+[account setup](connections.md#connect-an-oauth-mcp-server-to-an-agent).
+
+Keep results in memory. Stop refreshing on account loss, switch or unmount.
+Show the last successful read time when the service is unavailable. Check
+the preview off and on, two separate accounts, a changed URI, cancellation
+and disconnect. Older shells and isolated frames may lack this client.
+Provide an offline option there. A pane must not substitute a direct fetch.
 
 ### Server-Side Fetch Proxy
 
@@ -1643,11 +1822,19 @@ Report package readiness, visible controls and any Chat handoff separately.
 | What you see | What to check |
 | --- | --- |
 | The app is missing from Library | Check the Station menu and account. A local folder belongs on the machine hosting the selected Station. |
+| A reinstall lists an Agent conflict | Check the existing Agent’s owner before choosing what to keep. Preview recognizes the app’s own Agent when the ownership marker and installed manifest agree. Skipping an Agent omits it from the replacement. |
 | No sidebar entry | Look under **What it adds** for **Add to my apps**. A Project-only pane opens through **Add pane** in a Project. |
 | **Extensions are off on this device** | Review the origin in **Apps › Discover**. Permission applies to all extensions from that Station on this device. The same page offers **Turn off extensions**. |
 | **Couldn't load extensions** or an older client's **Unsupported layout tab** | Check extension access first, then retry. When several apps break together, check the Station version and asset responses before changing a manifest. |
 | Only one pane is missing | Match the renderer name to a key in the bundle's `components` export, check plugin provenance and confirm the installed version is ready. |
 | The pane opens but Chat does nothing | Check the contributed Agent and model are available. Use the Agent's catalog slug or qualified plugin reference with `useSendToChat`. Confirm a conversation actually opens. |
+
+When all installed apps fail together on the desktop, check the active route
+in the Station menu. The desktop tries its own Station on this computer
+first. An approved HTTPS route can keep the Station reachable during a
+local outage, but it cannot serve local app code. Once the local route
+recovers, reopen the app or choose **Retry**. This also works for legacy
+tabs when the layout names the plugin whose bundle failed.
 
 For a supervised local desktop app, check the authenticated responses from
 `GET /api/plugins/<name>/bundle.js` and `bundle.css` on that Station. Expect
@@ -2144,7 +2331,7 @@ station plugin update my-plugin # update through the installation lifecycle
 station plugin remove my-plugin # uninstall
 station plugin preview <source> # validate before installing
 station registry [url]          # browse or set registry URL
-station registry install <id>
+station registry install <id>   # preview, approve, then install a registry entry
 ```
 
 ## Request-Scoped Server Modules
@@ -2264,7 +2451,7 @@ Feature previews**. The Station operator can then read
 `automationTriggers` and `standingAgentTemplates`, with the owning `pluginId`
 on each entry. Use the pair of `pluginId` and local `id` as its identity.
 Discovery reads manifest data only. The operator still configures rules,
-triggers, execution targets, and Standing Agent enrollment through their
+triggers, execution targets, and Orbit enrollment through their
 kernel-owned surfaces.
 
 Custom transport delivery requires an embedding host that supplies

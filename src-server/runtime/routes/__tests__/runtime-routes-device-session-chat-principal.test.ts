@@ -48,7 +48,13 @@ import { ConsentChannelService } from '../../../services/consent/consent-channel
  */
 
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
@@ -98,10 +104,14 @@ import {
 } from '../../../knowledge-store/neo4j-connection.js';
 import { NEO4J_SYNC_QUERIES } from '../../../knowledge-store/neo4j-graph-sync.js';
 import { getCachedUser } from '../../../routes/system/auth.js';
+import { bindStationControlRequestAuthority } from '../../../security/station-control-request-authority.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createApplicationSessionRuntime } from '../../../services/identity/application-session-runtime.js';
 import type { LoadedDeploymentAuthentication } from '../../../services/identity/deployment-authentication-loader.js';
-import { DeploymentAuthenticationService } from '../../../services/identity/deployment-authentication-service.js';
+import {
+  DeploymentAuthenticationService,
+  deploymentAccountPrincipal,
+} from '../../../services/identity/deployment-authentication-service.js';
 import { loadLocalAccounts } from '../../../services/identity/local-account-runtime.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../../../services/identity/principal-resolver.js';
 import {
@@ -117,12 +127,19 @@ import { OrchestrationService } from '../../../services/orchestration/orchestrat
 import { ProjectManifestStore } from '../../../services/projects/project-manifest-store.js';
 import { createProjectMembershipRuntime } from '../../../services/projects/project-membership-runtime.js';
 import { ProjectService } from '../../../services/projects/project-service.js';
+import { RepositoryAcquisitionService } from '../../../services/projects/repository-acquisition-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
+import * as trackerAccount from '../../../services/projects/tracker-account.js';
 import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import {
   DevicePairingService,
   type PairingApproval,
 } from '../../../services/ssh/device-pairing-service.js';
+import {
+  STATION_CONTROL_CALLER_TOKEN_HEADER,
+  STATION_CONTROL_ORIGIN_AGENT_TOOL,
+  STATION_CONTROL_ORIGIN_HEADER,
+} from '../../../tools/station-control-shared.js';
 import {
   getInternalApiToken,
   INTERNAL_API_TOKEN_HEADER,
@@ -134,6 +151,7 @@ import {
   RuntimeEventLog,
   type RuntimeEventQueryOptions,
 } from '../../conversation/runtime-event-log.js';
+import { mintStationControlMcpToken } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
 
 // Deliberately NOT mocked (unlike the room-principal composition test): this
@@ -430,6 +448,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
        * orchestration service, behind `/api/knowledge`.
        */
       knowledge?: boolean;
+      /** Resolve a Station Control caller's records from the real service. */
+      stationControlCallers?: boolean;
       ownerDeviceStanding?: boolean;
       onKnowledgeEmbed?: (texts: string[]) => void;
       fileMemoryKnowledge?: boolean;
@@ -625,6 +645,10 @@ describe('device-session chat principal resolution over the REAL auth path (stat
     consentChannel.markListening(4322);
     const context = deepStub({
       consentChannel,
+      repositoryAcquisitions: new RepositoryAcquisitionService(
+        roomHomeDir,
+        () => membershipProjects?.listProjects() ?? [],
+      ),
       projectMembership: membership?.service,
       projectSharedTasks: membership?.sharedTasks,
       ...(membershipStorage || orchestrationExtras.knowledge
@@ -772,6 +796,26 @@ describe('device-session chat principal resolution over the REAL auth path (stat
                 : {}),
               canUserReadConversation:
                 orchestration!.canUserReadConversation.bind(orchestration),
+              ...(orchestrationExtras.stationControlCallers
+                ? {
+                    resolveSessionActingPrincipal:
+                      orchestration!.resolveSessionActingPrincipal.bind(
+                        orchestration,
+                      ),
+                    stationControlOwnTaskGrant:
+                      orchestration!.stationControlOwnTaskGrant.bind(
+                        orchestration,
+                      ),
+                    firstStartedMetadataOfThread:
+                      orchestration!.firstStartedMetadataOfThread.bind(
+                        orchestration,
+                      ),
+                    // Knowledge reads ask whether a caller is a delegated
+                    // child; the stub's default would answer undefined.
+                    sessionDispatchFacts:
+                      orchestration!.sessionDispatchFacts.bind(orchestration),
+                  }
+                : {}),
               listSessions: orchestration!.listSessions.bind(orchestration),
               attachmentCandidateOwnerIds:
                 orchestration!.attachmentCandidateOwnerIds.bind(orchestration),
@@ -844,6 +888,52 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       featurePreviews,
     };
   }
+
+  test('tracker reads and account changes use the signed-in operator at the Project routes', async () => {
+    const { app, roomRuntime, featurePreviews, roomHomeDir } = await setup(
+      'operator',
+      true,
+    );
+    searchCleanup.unshift(async () => {
+      await roomRuntime.close();
+    });
+    const key = vi.spyOn(trackerAccount, 'trackerKey').mockResolvedValue({
+      read: async () => null,
+      write: vi.fn(),
+      remove: vi.fn(),
+    });
+    const call = (op: 'account' | 'disconnect') =>
+      app.request(
+        '/api/projects/project-1/work-items/tracker' +
+          (op === 'account' ? '' : '/account'),
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${OPERATOR_SECRET}`,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ provider: 'linear', op }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+    expect((await call('account')).status).toBe(404);
+    expect(key).not.toHaveBeenCalled();
+    await featurePreviews.setEnabled('tracker-issues', true);
+    for (const op of ['account', 'disconnect'] as const) {
+      const response = await call(op);
+      expect(response.status, await response.clone().text()).toBe(200);
+      expect(key).toHaveBeenLastCalledWith(
+        JSON.stringify([
+          roomHomeDir,
+          LOCAL_OPERATOR_PRINCIPAL_ID,
+          task.projectId,
+          task.createdAt,
+          'linear',
+        ]),
+      );
+    }
+    expect(key).toHaveBeenCalledTimes(2);
+  });
 
   test('Task answer pins use the same verified device owner as exact answer reads', async () => {
     const { app, roomRuntime, paired, referenceTask } = await setup(
@@ -986,6 +1076,263 @@ describe('device-session chat principal resolution over the REAL auth path (stat
       });
     },
   );
+
+  test('search scopes Tasks to a real account member and makes hidden ids, slugs and opens indistinguishable', async () => {
+    const issuer = 'urn:station:search-test';
+    const subject = 'member-search-fixture';
+    const email = 'member@example.test';
+    const principal = deploymentAccountPrincipal(issuer, subject, 'Member');
+    const service = new DeploymentAuthenticationService({
+      version: DEPLOYMENT_AUTHENTICATION_VERSION,
+      issuer,
+      displayName: 'Fixture accounts',
+      sessionCookies: ['test_account'],
+      endpoints: [{ path: '/logout', methods: ['POST'], operation: 'logout' }],
+      authenticate: async () => ({
+        kind: 'authenticated',
+        session: {
+          subject,
+          displayName: 'Member',
+          sessionId: 'session-one',
+          authenticatedAt: new Date(Date.now() - 1000).toISOString(),
+          expiresAt: new Date(Date.now() + 60_000).toISOString(),
+          contacts: [
+            {
+              kind: 'email',
+              value: email,
+              verifiedAt: new Date().toISOString(),
+            },
+          ],
+        },
+      }),
+      handle: async () => new Response(null, { status: 204 }),
+    });
+    const h = await setup(
+      'device',
+      false,
+      { service, publicOrigin: 'https://station.example.test' },
+      true,
+    );
+    const membership = h.membership!.service;
+    try {
+      const shared = h.sharedProject!;
+      const hidden = h.privateProject!;
+      const owner = {
+        current: async () => ({
+          principal: humanPrincipal('fixture', 'operator', 'Operator'),
+          verifiedEmails: [],
+        }),
+        operator: async () => {},
+      };
+      const admission = await membership.enable(shared.slug, shared.id, owner);
+      const offer = await membership.invite(
+        admission.scope,
+        {
+          email,
+          role: 'viewer',
+          expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+        },
+        owner,
+      );
+      await membership.accept(offer.token, {
+        ...owner,
+        current: async () => ({ principal, verifiedEmails: [email] }),
+      });
+      const sharedTask = await h.taskGraph!.createTask({
+        projectId: shared.id,
+        title: 'cobalt release shared',
+      });
+      const hiddenTask = await h.taskGraph!.createTask({
+        projectId: hidden.slug,
+        title: 'cobalt release private',
+      });
+      const call = (
+        body: unknown,
+        suffix = '',
+        headers = {
+          Authorization: `Bearer ${h.paired.credential}`,
+          Cookie: 'test_account=present',
+        },
+      ) =>
+        h.app.request(
+          `/api/search${suffix}`,
+          {
+            method: 'POST',
+            body: JSON.stringify(body),
+            headers: { 'Content-Type': 'application/json', ...headers },
+          },
+          REMOTE_TAILNET_ENV,
+        );
+      const request = {
+        version: UNIFIED_SEARCH_V1,
+        query: 'cobalt release',
+        filters: { kinds: ['task'] },
+      };
+      const responses = await Promise.all(
+        [hidden.id, hidden.slug, 'missing'].map((projectId) =>
+          call({ ...request, filters: { ...request.filters, projectId } }),
+        ),
+      );
+      const refusals = await Promise.all(
+        responses.map(async (reply) => ({
+          status: reply.status,
+          headers: [...reply.headers],
+          body: await reply.text(),
+        })),
+      );
+      expect(refusals[0]).toEqual(refusals[1]);
+      expect(refusals[0]).toEqual(refusals[2]);
+      expect(refusals[0]).toMatchObject({
+        status: 400,
+        body: '{"success":false,"error":"Unknown project","code":"project_not_found"}',
+      });
+      const searched = await call(request);
+      const result = await responseData<{ results: Array<{ id: string }> }>(
+        searched,
+      );
+      expect(result.results.map(({ id }) => id)).toEqual([sharedTask.id]);
+
+      const locate = (projectId: string, taskId: string) =>
+        call({ kind: 'task', projectId, taskId }, '/resolve-open');
+      const missing = await locate(shared.id, 'missing-task');
+      const privateTask = await locate(hidden.slug, hiddenTask.id);
+      expect(await privateTask.text()).toBe(await missing.text());
+      expect(
+        await (await locate(shared.id, sharedTask.id)).json(),
+      ).toMatchObject({ data: { state: 'resolved' } });
+
+      const authenticate = service.authenticate.bind(service);
+      const resolveOwnerless = vi
+        .spyOn(service, 'authenticate')
+        .mockImplementation((candidate) => {
+          // The bounded HTTP ingress replaces body-bearing Requests. Bind the
+          // post-ingress Request as the Station Control guard would.
+          bindStationControlRequestAuthority(candidate, {
+            kind: 'caller',
+            caller: {
+              sessionId: 'ownerless-search-session',
+              assurance: 'bound',
+            },
+            boundOperator: false,
+          });
+          return authenticate(candidate);
+        });
+      try {
+        const noOwner = await call(request, '', {
+          Authorization: `Bearer ${h.paired.credential}`,
+          Cookie: '',
+        });
+        expect(await noOwner.json()).toMatchObject({
+          data: { results: [], sources: [{ state: 'available' }] },
+        });
+      } finally {
+        resolveOwnerless.mockRestore();
+      }
+
+      const readAdmissions =
+        membership.readableProjectAdmissions.bind(membership);
+      const revokeDuringSearch = vi
+        .spyOn(membership, 'readableProjectAdmissions')
+        .mockImplementationOnce(async (authority) => {
+          const prior = await readAdmissions(authority);
+          await membership.changeMember(
+            admission.scope,
+            principal.id,
+            1,
+            { status: 'revoked', role: 'viewer' },
+            owner,
+          );
+          return prior;
+        });
+      try {
+        const revoked = await call({
+          ...request,
+          filters: { ...request.filters, projectId: shared.slug },
+        });
+        expect(revoked.status).toBe(400);
+        expect(await revoked.text()).toBe(refusals[0]?.body);
+      } finally {
+        revokeDuringSearch.mockRestore();
+      }
+      const noAdmissions = await call(request);
+      expect(await noAdmissions.json()).toMatchObject({
+        data: { results: [], sources: [{ state: 'available' }] },
+      });
+    } finally {
+      h.membership?.close();
+      await h.roomRuntime.close();
+    }
+  });
+
+  test('the paired operator can cancel and retry on the tailnet while an agent is refused', async () => {
+    const h = await setup('device', false, undefined, true, false, {
+      ownerDeviceStanding: true,
+    });
+    const id = randomUUID();
+    const folder = join(h.roomHomeDir, 'repository-acquisitions', id);
+    const checkoutPath = join(folder, 'checkout-1');
+    mkdirSync(checkoutPath, { recursive: true });
+    writeFileSync(
+      join(folder, 'operation.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        request: {
+          requestId: id,
+          sourceUrl: join(h.roomHomeDir, 'missing-mirror'),
+        },
+        phase: 'failed',
+        attempt: 1,
+        checkoutPath,
+        updatedAt: '2026-01-01T00:00:00.000Z',
+      }),
+    );
+    const control = (action: string, headers: Record<string, string>) =>
+      h.app.request(
+        `/api/projects/repository-acquisitions/${id}/${action}`,
+        { method: 'POST', headers },
+        REMOTE_TAILNET_ENV,
+      );
+    const cancel = vi.spyOn(RepositoryAcquisitionService.prototype, 'cancel');
+    const acquire = vi.spyOn(RepositoryAcquisitionService.prototype, 'acquire');
+    try {
+      expect(h.pairing.deviceHasOwnerStanding(h.paired.device.id)).toBe(true);
+      for (const action of ['cancel', 'retry']) {
+        const refused = await control(action, {
+          Authorization: `Bearer ${OPERATOR_SECRET}`,
+          [STATION_CONTROL_ORIGIN_HEADER]: STATION_CONTROL_ORIGIN_AGENT_TOOL,
+        });
+        expect(refused.status).toBe(403);
+        expect(await refused.json()).toMatchObject({
+          code: 'repository_operator_required',
+        });
+      }
+      expect(cancel).not.toHaveBeenCalled();
+      expect(acquire).not.toHaveBeenCalled();
+      expect(existsSync(checkoutPath)).toBe(true);
+
+      const operator = { Authorization: `Bearer ${h.paired.credential}` };
+      const retried = await control('retry', operator);
+      expect(retried.status, await retried.clone().text()).toBe(200);
+      expect(await retried.json()).toMatchObject({
+        data: { phase: 'failed', attempt: 2 },
+      });
+
+      const retryCheckout = join(folder, 'checkout-2');
+      mkdirSync(retryCheckout, { recursive: true });
+      writeFileSync(join(retryCheckout, 'partial'), 'fixture');
+      const cancelled = await control('cancel', operator);
+      expect(cancelled.status, await cancelled.clone().text()).toBe(200);
+      expect(await cancelled.json()).toMatchObject({
+        data: { phase: 'cancelled', attempt: 2 },
+      });
+      expect(existsSync(retryCheckout)).toBe(false);
+    } finally {
+      cancel.mockRestore();
+      acquire.mockRestore();
+      h.membership?.close();
+      await h.roomRuntime.close();
+    }
+  });
 
   test('bounded chunked search and open preserve the authenticated Request and cancel over-limit input', async () => {
     const { app, roomRuntime, paired } = await setup('device');
@@ -1803,7 +2150,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         (JSON.parse(memberLayoutsText) as { data: { slug: string }[] }).data
           .map((layout) => layout.slug)
           .sort(),
-      ).toEqual(['replacement-board']);
+      ).toEqual(['replacement-board', 'tasks']);
       expect(memberLayoutsText).not.toContain('deleted-project-board');
       expect(memberLayoutsText).not.toContain('stranger-personal-board');
       await h.membershipStorage!.createLayout('private-project', {
@@ -3910,6 +4257,123 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         clearNeo4jGraphViewConnection();
         neo4jFake.driver = undefined;
       }
+    });
+
+    // #5869: a chat an automation rule started is held. Another chat's Agent
+    // (a Station Control caller) finds it in no knowledge search, record
+    // list or record read; the held chat's own Agent still reads it.
+    test("another chat's Agent finds no held automation chat in knowledge search, list or read; its own Agent reads it", async () => {
+      const { app } = await principalSetup({
+        knowledge: true,
+        stationControlCallers: true,
+        seed: (seedStore) => {
+          seedConversations(seedStore, [
+            ['rule-held', LOCAL_OPERATOR_PRINCIPAL_ID],
+            ['op-plain', LOCAL_OPERATOR_PRINCIPAL_ID],
+            ['op-asker', LOCAL_OPERATOR_PRINCIPAL_ID],
+          ]);
+          seedStore.recordAutomationRuleSessionStart({
+            sessionId: 'rule-held',
+            taskId: 'rule-task',
+            ruleId: 'rule-1',
+            intentId: 'intent-1',
+          });
+        },
+      });
+      const as = (sessionId: string) => ({
+        'Content-Type': 'application/json',
+        [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
+        [INTERNAL_PROXY_CALLER_HEADER]: 'local',
+        [STATION_CONTROL_CALLER_TOKEN_HEADER]: mintStationControlMcpToken(
+          sessionId,
+          'sdk-in-process',
+        ).token,
+      });
+      // The Station indexer builds the shared index from all sessions.
+      const rebuilt = await app.request(
+        '/api/knowledge/index/rebuild',
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${OPERATOR_SECRET}`,
+          },
+          body: JSON.stringify({ rootId: 'root:conversations' }),
+        },
+        REMOTE_TAILNET_ENV,
+      );
+      expect(rebuilt.status, await rebuilt.clone().text()).toBe(200);
+      const call = async (sessionId: string, path: string, body?: unknown) => {
+        const response = await app.request(
+          `/api/knowledge${path}`,
+          {
+            method: body === undefined ? 'GET' : 'POST',
+            headers: as(sessionId),
+            ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+          },
+          LOOPBACK_SERVE_PROXY_ENV,
+        );
+        return {
+          status: response.status,
+          body: (await response.json()) as any,
+        };
+      };
+      const search = (sessionId: string) =>
+        call(sessionId, '/index/search', {
+          query: 'knowledge note',
+          rootIds: ['root:conversations'],
+        });
+      const ids = (rows: { recordId?: string; id?: string }[]) =>
+        rows.map((row) => row.recordId ?? row.id).sort();
+
+      // Another chat's Agent: search, list and read leave the held chat out.
+      const found = await search('op-asker');
+      expect(found.status, JSON.stringify(found.body)).toBe(200);
+      expect(ids(found.body.data)).toEqual(['op-asker', 'op-plain']);
+      const listed = await call(
+        'op-asker',
+        '/roots/root:conversations/records?type=raw',
+      );
+      expect(listed.status, JSON.stringify(listed.body)).toBe(200);
+      const listedIds = ids(listed.body.data.records ?? listed.body.data);
+      expect(listedIds).toContain('op-plain');
+      expect(listedIds).not.toContain('rule-held');
+      const read = await call(
+        'op-asker',
+        '/roots/root:conversations/records/rule-held',
+      );
+      expect(read.status).toBe(404);
+      expect(JSON.stringify(read.body)).not.toContain(
+        'knowledge note for rule-held',
+      );
+      const plain = await call(
+        'op-asker',
+        '/roots/root:conversations/records/op-plain',
+      );
+      expect(plain.status).toBe(200);
+
+      // The held chat's own Agent reads its own record and finds it.
+      const own = await call(
+        'rule-held',
+        '/roots/root:conversations/records/rule-held',
+      );
+      expect(own.status, JSON.stringify(own.body)).toBe(200);
+      expect(ids((await search('rule-held')).body.data)).toContain('rule-held');
+
+      // A rebuild another chat's Agent starts builds the shared index from
+      // every chat, the held one included; that Agent's search still leaves
+      // it out, and the held chat's own Agent still finds it.
+      const rebuiltByOther = await call('op-asker', '/index/rebuild', {
+        rootId: 'root:conversations',
+      });
+      expect(rebuiltByOther.status, JSON.stringify(rebuiltByOther.body)).toBe(
+        200,
+      );
+      expect(ids((await search('op-asker')).body.data)).toEqual([
+        'op-asker',
+        'op-plain',
+      ]);
+      expect(ids((await search('rule-held')).body.data)).toContain('rule-held');
     });
 
     // Only the operator rebuilds the conversation index; the Station indexer

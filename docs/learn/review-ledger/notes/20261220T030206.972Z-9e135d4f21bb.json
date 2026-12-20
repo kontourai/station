@@ -1,0 +1,7 @@
+{
+  "revision": "4aeb79160fa3d5b0d36a1523776a3c7afd61fb80",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"Updated the status banner only: adoption of an existing service is built behind the pinned-local-host preview (#6689, #6698), while background connections remain blocked, matching the lifecycle decision's new paragraph. Re-read the banner's other sentences (what is built for the CLI and station open, app-only setup, the evidence note) against the tree at fa4e50a; they hold.","inputs":["docs/design/local-host-trust.md","docs/decisions/desktop-host-lifecycle.md"]}
+  ]
+}

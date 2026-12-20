@@ -1,0 +1,7 @@
+{
+  "revision": "6eba698d5a29e7e1fbd4fdaca7d259fb6017b3f2",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the two guest accounts through preview, cancellation and submission. The writer targets Back by its complete button name so Send feedback stays distinct. The four preview captures use the current viewport and other evidence keeps full-page capture.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/helpers/guest-agent-handoff.ts","tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}

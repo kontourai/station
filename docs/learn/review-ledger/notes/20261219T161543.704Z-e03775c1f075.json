@@ -1,0 +1,7 @@
+{
+  "revision": "22dbcd77f6dff466d656112d48fee8416f12290f",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Checked the S3/S4 lists and the account-preference narrative against device-settings.ts, account-preferences.ts (contracts and server), SettingsView/settings-catalog and settings-deep-links.md: chatShowReasoning/chatShowToolDetails are retired, the server patch schema accepts and drops them for older clients, and the store ignores leftovers; the remaining chat preferences are as described.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","packages/contracts/src/account-preferences.ts","src-server/routes/me/__tests__/account-preferences.test.ts","src-server/services/identity/account-preferences.ts","src-ui/src/components/chat/MessageBubble.tsx","src-ui/src/lib/device-settings-store.ts","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

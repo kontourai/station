@@ -23,6 +23,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { ChatMessage } from '../types';
+import { envelope, gap, observed } from './turn-provenance-fixture';
 
 vi.mock('react-markdown', () => ({
   default: ({ children }: { children?: string }) => <div>{children}</div>,
@@ -56,39 +57,6 @@ function withQueryClient(ui: ReactElement) {
   );
 }
 
-const gap = { state: 'unavailable', reason: 'not-reported-by-engine' } as const;
-const stationGap = {
-  state: 'unavailable',
-  reason: 'not-captured-by-station',
-} as const;
-
-function observed<T>(value: T, eventId = 'e1') {
-  return {
-    state: 'observed' as const,
-    value,
-    observedFrom: [{ eventId, method: 'turn.completed' as const }],
-  };
-}
-
-function envelope(overrides: Record<string, unknown> = {}) {
-  return {
-    envelopeVersion: 1,
-    sessionId: 'thread-1',
-    turnId: 'turn-7',
-    outcome: 'completed',
-    observedAt: '2026-08-01T00:00:00.000Z',
-    engine: observed({ provider: 'claude' }),
-    requestedModel: gap,
-    reportedModel: gap,
-    tools: gap,
-    usage: gap,
-    routingReceipt: stationGap,
-    sources: stationGap,
-    trustReport: stationGap,
-    ...overrides,
-  };
-}
-
 function renderRow(msg: ChatMessage, liveTurnId?: string) {
   return render(
     withQueryClient(
@@ -105,7 +73,6 @@ function renderRow(msg: ChatMessage, liveTurnId?: string) {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         owner={{ id: 'casey', label: 'Casey Example' }}
       />,
@@ -483,7 +450,6 @@ describe('assistant avatar engine mark (#3355)', () => {
           agents={agents as never}
           chatFontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           onCopy={() => {}}
           owner={{ id: 'casey', label: 'Casey Example' }}
         />,

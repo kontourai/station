@@ -1,0 +1,7 @@
+{
+  "revision": "63992262628ed454270890194864b979427519bf",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the browser asset fault with service workers blocked for that test. The fixture asserts the evaluated request abort, preserves the refusal and proves that Reload returns to the conversation.","inputs":["tests/chat-settings-and-task-notices.spec.ts"]}
+  ]
+}

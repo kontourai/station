@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
@@ -86,6 +86,33 @@ describe('Coding Routes', () => {
     );
     expect(Array.isArray(body.data)).toBe(true);
     expect(typeof body.scanTruncated).toBe('boolean');
+  });
+
+  test('GET /files/search finds a file past the old 5,000-entry scan cap', async () => {
+    const root = join(project, 'crowded-search');
+    for (let directory = 0; directory < 52; directory += 1) {
+      const bulk = join(root, `bulk-${String(directory).padStart(2, '0')}`);
+      mkdirSync(bulk, { recursive: true });
+      for (let file = 0; file < 100; file += 1)
+        writeFileSync(join(bulk, `filler-${file}.txt`), '');
+    }
+    mkdirSync(join(root, 'zz-late'));
+    writeFileSync(join(root, 'zz-late', 'route-target.ts'), '');
+    const body = await json(
+      await appFor(root).request(
+        '/files/search?projectSlug=p&query=route-target&maxResults=201',
+      ),
+    );
+    expect(body).toMatchObject({
+      success: true,
+      scanTruncated: false,
+      data: [
+        expect.objectContaining({
+          path: join('zz-late', 'route-target.ts'),
+          type: 'file',
+        }),
+      ],
+    });
   });
 
   test('GET /files/content returns 400 without the file param', async () => {

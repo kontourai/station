@@ -1,0 +1,27 @@
+{
+  "path": "docs/decisions/pull-request-guide-generation.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Review guide generation, revision and excerpt checks, and structured framework adapters.",
+
+  "limits": "Isolated repositories and adapter fixtures do not establish paid provider behavior or model quality.",
+
+  "sources": [
+    "src-server/services/pull-requests/pull-request-review-guide.ts",
+
+    "src-server/services/pull-requests/pull-request-review-guide-normalize.ts",
+
+    "src-server/runtime/frameworks/voltagent-adapter.ts",
+
+    "src-server/runtime/frameworks/strands-adapter.ts",
+
+    "src-server/services/pull-requests/__tests__/pull-request-review-guide.test.ts",
+
+    "src-server/runtime/frameworks/__tests__/structured-output-adapters.test.ts"
+  ],
+
+  "checks": []
+}

@@ -1,0 +1,13 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"ChatMessageList mounts CitationSelectionToolbar instead of QuoteSelectionToolbar and adds useCitationReveal (load cited turn, highlight); checked citing pages' claims about transcript rendering, placement and the UI bridge remain accurate.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"ChatMessageList mounts CitationSelectionToolbar instead of QuoteSelectionToolbar and adds useCitationReveal (load cited turn, highlight); checked citing pages' claims about transcript rendering, placement and the UI bridge remain accurate.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"ChatMessageList mounts CitationSelectionToolbar instead of QuoteSelectionToolbar and adds useCitationReveal (load cited turn, highlight); checked citing pages' claims about transcript rendering, placement and the UI bridge remain accurate.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"ChatMessageList mounts CitationSelectionToolbar instead of QuoteSelectionToolbar and adds useCitationReveal (load cited turn, highlight); checked citing pages' claims about transcript rendering, placement and the UI bridge remain accurate.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

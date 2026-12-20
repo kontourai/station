@@ -104,7 +104,11 @@
 
     "tests/helpers/task-first-home.ts",
 
-    "tests/home-font-swap.spec.ts"
+    "tests/home-font-swap.spec.ts",
+
+    "tests/route-view-transitions.spec.ts",
+
+    "tests/boot-stability.spec.ts"
   ],
 
   "checks": [

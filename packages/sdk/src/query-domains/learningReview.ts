@@ -4,8 +4,10 @@ import type {
   LearningReviewProposalInput,
   LearningReviewRevisionRef,
   LearningReviewSourceSelection,
+  PublishedLessonsView,
 } from '@kontourai/station-contracts/learning-review';
-import { useQueryClient } from '@tanstack/react-query';
+import { parseLearningContextContributions } from '@kontourai/station-contracts/learning-review';
+import { type QueryClient, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect } from 'react';
 import type { ApiRequestScope } from '../client/http';
 import { StationHttpError } from '../client/http';
@@ -113,7 +115,10 @@ export function useProjectLearningIntentMutation(
         { requestScope: authority, projectId },
       ),
     {
-      invalidateKeys: [key(slug, projectId, authority)],
+      invalidateKeys: [
+        key(slug, projectId, authority),
+        publishedScope(slug, projectId, authority),
+      ],
       onError,
       evictSettledVariables: true,
     },
@@ -251,6 +256,62 @@ export function usePrepareLearningSourceQuery(
   return query;
 }
 
+function publishedScope(
+  slug: string,
+  projectId: string,
+  authority: LearningReviewRequestScope,
+) {
+  return [
+    'published-lessons',
+    authority.apiBase,
+    authority.authorityKey,
+    projectId,
+    slug,
+  ];
+}
+
+// Separate Task and Project readers can have different revisions open. A
+// withdrawal seen by either reader must also fence older in-flight reads.
+function reconcilePublishedReaders(
+  client: QueryClient,
+  scope: string[],
+  queryKey: readonly unknown[],
+  view: PublishedLessonsView,
+  denied = false,
+) {
+  const cache = client.getQueryCache();
+  const current = cache.find({ queryKey });
+  const active = new Map(view.lessons.map(({ ref }) => [ref.id, ref]));
+  const readable = (ref: LearningReviewRevisionRef) => {
+    const match = active.get(ref.id);
+    return (
+      match?.revision === ref.revision && match.authority === ref.authority
+    );
+  };
+  for (const reader of cache.findAll({ queryKey: scope })) {
+    if (reader === current) continue;
+    const previous = client.getQueryData<PublishedLessonsView>(reader.queryKey);
+    const requested = parseLearningContextContributions([
+      reader.queryKey[reader.queryKey.length - 1],
+    ])?.[0];
+    const unavailable = requested && !readable(requested);
+    if (
+      !denied &&
+      !unavailable &&
+      !previous?.lessons.some(({ ref }) => !readable(ref))
+    )
+      continue;
+    void reader.cancel({ revert: true });
+    client.setQueryData(reader.queryKey, {
+      projectId: view.projectId,
+      lessons: view.lessons,
+      ...(previous?.selected && readable(previous.selected.ref)
+        ? { selected: previous.selected }
+        : {}),
+    });
+  }
+}
+
 export function usePublishedLessonsQuery(
   slug: string,
   projectId: string,
@@ -258,26 +319,32 @@ export function usePublishedLessonsQuery(
   selected?: LearningReviewRevisionRef,
 ) {
   const client = useQueryClient();
-  const queryKey = [
-    'published-lessons',
-    authority.apiBase,
-    authority.authorityKey,
-    projectId,
-    slug,
-    selected ?? null,
-  ];
+  const scope = publishedScope(slug, projectId, authority);
+  const queryKey = [...scope, selected ?? null];
   return useApiQuery(
     queryKey,
     async (signal) => {
       try {
-        return await fetchPublishedLessons(authority.apiBase, slug, selected, {
-          requestScope: authority,
-          projectId,
-          signal,
-        });
-      } catch (error) {
+        const view = await fetchPublishedLessons(
+          authority.apiBase,
+          slug,
+          selected,
+          {
+            requestScope: authority,
+            projectId,
+            signal,
+          },
+        );
         if (!signal?.aborted)
-          client.setQueryData(queryKey, { projectId, lessons: [] });
+          reconcilePublishedReaders(client, scope, queryKey, view);
+        return view;
+      } catch (error) {
+        if (!signal?.aborted) {
+          const empty = { projectId, lessons: [] };
+          client.setQueryData(queryKey, empty);
+          if (isLearningAccessRefusal(error))
+            reconcilePublishedReaders(client, scope, queryKey, empty, true);
+        }
         throw error;
       }
     },

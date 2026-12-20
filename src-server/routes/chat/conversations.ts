@@ -11,6 +11,7 @@ import {
   type OutputFormat,
 } from '@kontourai/ferry';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { AUTOMATION_CHAT_HELD_MESSAGE } from '@kontourai/station-contracts/automation';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import type { ConversationContextBoundaryPolicy } from '@kontourai/station-contracts/conversation-context-boundary';
 import { CONVERSATION_INTENT_SUMMARY_MAX_ITEMS } from '@kontourai/station-contracts/conversation-intent-summary';
@@ -59,6 +60,7 @@ import {
   publicAgentIdFromRuntimeKey,
   runtimeAgentKey,
 } from '../../services/agents/runtime-agent-identity.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { actionOperationActorForRequest } from '../../services/operations/action-operation-authority.js';
@@ -113,7 +115,20 @@ import {
   conversationOps,
 } from '../../telemetry/metrics.js';
 import type { Logger } from '../../utils/logger.js';
-import { refuseOutOfScopeDispatch } from '../orchestration/dispatch-scope.js';
+import {
+  automationChatHeldChangeRefusal,
+  automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
+  automationChatSendsOutside,
+} from '../automation-chat-held-refusal.js';
+import {
+  confirmDefaultSetStart,
+  type DefaultSetStartRequest,
+  type DelegationTargetDirectory,
+  decideDefaultSetStart,
+  recheckDefaultSetStart,
+  refuseOutOfScopeDispatch,
+} from '../orchestration/dispatch-scope.js';
 import {
   contextActionSchema,
   conversationUpdateSchema,
@@ -746,6 +761,22 @@ export function createConversationRoutes(
   sideChatsPreview?: FeaturePreviewSelector,
   isRequestPrincipalCurrent?: (request: Request) => boolean,
   checkpointPreview?: FeaturePreviewSelector,
+  /**
+   * #5869: a held chat (one an automation rule started) is never forked,
+   * as a fork, a side chat or an edit and resend, and its messages are not
+   * given to another chat's Agent. Absent (a narrow composition), no chat is
+   * held.
+   */
+  automationChatHold?: Pick<
+    AutomationChatHoldReader,
+    'forConversation' | 'heldFrom' | 'peerStationRequest' | 'sendsOutside'
+  >,
+  /**
+   * #6067: Agents and Projects as the default-tools rules read them, and the
+   * question put to a person before a chat's default tools copy a chat
+   * outside its own Project. Absent, such a fork is refused.
+   */
+  delegationTargets?: DelegationTargetDirectory,
 ) {
   const app = new Hono();
   const sessionSummaries =
@@ -1434,6 +1465,15 @@ export function createConversationRoutes(
             'Conversation not found',
           );
         }
+        // #5869: said only after the source has been read as this caller, so
+        // a caller who may not read it cannot tell a held chat from none.
+        if (automationChatHold?.forConversation(sourceConversationId)?.held)
+          return forkRefusal(
+            c,
+            403,
+            CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
+            AUTOMATION_CHAT_HELD_MESSAGE,
+          );
         // A side chat is one level: a side chat of a side chat is refused.
         // Said only now, after the source has been read as this caller, so it
         // tells a caller nothing the ordinary source read does not.
@@ -1524,6 +1564,34 @@ export function createConversationRoutes(
         }
         const targetRefused = refuseOutOfScopeTarget(targetProjectSlug);
         if (targetRefused) return targetRefused;
+        // #6067: a chat's default tools copy a chat into another Project (or
+        // to the reserved Station Agent) only after the person approves. The
+        // question is put below, once the target Agent is known to be
+        // available there.
+        const realSourceTitle =
+          sourceRecord?.title ?? lineageSource?.title ?? sourceSession?.title;
+        const defaultSetForkRequest: DefaultSetStartRequest = {
+          toolName: 'fork_conversation',
+          agent: targetAgent,
+          facts: {
+            ...(targetProjectSlug ? { projectSlug: targetProjectSlug } : {}),
+            remote: false,
+          },
+          // One approval is for copying this chat and no other, and a chat
+          // outside the caller's own Project asks wherever the copy lands.
+          source: {
+            conversationId: sourceConversationId,
+            ...(realSourceTitle ? { title: realSourceTitle } : {}),
+          },
+        };
+        const defaultSetFork = await decideDefaultSetStart(
+          c,
+          stationControlDispatchScope,
+          defaultSetForkRequest,
+          delegationTargets,
+        );
+        if (defaultSetFork && 'refused' in defaultSetFork)
+          return defaultSetFork.refused;
         if (targetProjectSlug || ownedTargetProject) {
           try {
             const target =
@@ -1564,6 +1632,22 @@ export function createConversationRoutes(
             'Target agent not found',
           );
         }
+        const forkUnconfirmed = await confirmDefaultSetStart(
+          c,
+          defaultSetFork,
+          delegationTargets,
+        );
+        if (forkUnconfirmed) return forkUnconfirmed;
+        // Second review, finding 4: decided again after the wait, with the
+        // target Agent's availability in the Project.
+        const forkChanged = await recheckDefaultSetStart(
+          c,
+          stationControlDispatchScope,
+          defaultSetForkRequest,
+          delegationTargets,
+          defaultSetFork,
+        );
+        if (forkChanged) return forkChanged;
         const targetConversationId = idempotencyKey
           ? `conversation:fork:${createHash('sha256')
               .update(
@@ -2323,6 +2407,16 @@ export function createConversationRoutes(
             404,
           );
       }
+      // #5869: a held chat's Agent deletes no conversation outside its own
+      // and its delegates; decided once the conversation was found.
+      if (
+        automationChatSendsOutside(
+          automationChatHold,
+          c.req.raw,
+          conversationId,
+        )
+      )
+        return automationChatHeldChangeRefusal(c);
       const current = () =>
         mayUseOwnedConversationRoute?.(c, authority.userId) === true;
       const ownsStoredConversation = (
@@ -2609,6 +2703,15 @@ export function createConversationRoutes(
       );
       if (!read)
         return c.json({ success: false, error: 'Conversation not found' }, 404);
+      // #5869: decided once the caller has read it, as for a fork.
+      if (
+        automationChatHeldFromRequest(
+          automationChatHold,
+          c.req.raw,
+          conversationId,
+        )
+      )
+        return automationChatHeldReadRefusal(c);
       const { messages, source } = read;
       if (source !== 'store') {
         conversationOps.add(1, {
@@ -3465,6 +3568,17 @@ export function createGlobalConversationRoutes(
    * while it is on; absent, or off, these reads do not look at side chats.
    */
   sideChatsPreview?: FeaturePreviewSelector,
+  /**
+   * The Automation that owns each listed conversation (its dedicated
+   * target), as the caller may read it. One read per page; a failure leaves
+   * `automation` off every item rather than failing the inventory.
+   */
+  owningAutomationsFor?: (
+    c: Context,
+    items: readonly ConversationListItem[],
+  ) => Promise<
+    ReadonlyMap<string, NonNullable<ConversationListItem['automation']>>
+  >,
 ) {
   const app = new Hono();
   const authorityFor =
@@ -3669,15 +3783,32 @@ export function createGlobalConversationRoutes(
       }
       const pullRequests = pullRequestsFor?.(c.req.raw, page.items);
       const workspaces = observeWorkspaces?.(c.req.raw, page.items);
+      let owningAutomations:
+        | ReadonlyMap<string, NonNullable<ConversationListItem['automation']>>
+        | undefined;
+      try {
+        owningAutomations = await owningAutomationsFor?.(c, page.items);
+      } catch (error) {
+        // An unreadable scheduler is not "no automation": the field is left
+        // off, and the conversations are still listed.
+        logger.warn('Conversation automations unavailable', {
+          error: error instanceof Error ? error.name : 'unknown',
+        });
+      }
       const data = page.items.map((item) => {
         const acknowledgedAt = acknowledgements?.get(item.id);
         const readState = readStates?.get(item.id);
         const links = pullRequests?.get(item.id);
         const observedWorkspace = workspaces?.get(item.id);
+        const automation =
+          item.source === 'runtime' && !item.environmentId
+            ? owningAutomations?.get(item.id)
+            : undefined;
         return {
           ...item,
           ...(links?.length ? { pullRequests: links } : {}),
           ...(observedWorkspace ? { observedWorkspace } : {}),
+          ...(automation ? { automation } : {}),
           ...(acknowledgedAt ? { acknowledgedAt } : {}),
           ...(readState ? { readState } : {}),
         };

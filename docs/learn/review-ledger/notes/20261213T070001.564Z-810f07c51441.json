@@ -1,0 +1,11 @@
+{
+  "revision": "0b9fc2007866c745f12bb0fe57ca836d58f1a292",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"The hold is asked once per Session per request or stream, and unattributed content rows are left out for an Agent; the API reference says so. The monitoring guide's field and owner claims are unchanged.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The hold is asked once per Session per request or stream, and unattributed content rows are left out for an Agent; the API reference says so. The monitoring guide's field and owner claims are unchanged.","inputs":["src-server/routes/operations/monitoring.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The hold is asked once per Session per request or stream, and unattributed content rows are left out for an Agent; the API reference says so. The monitoring guide's field and owner claims are unchanged.","inputs":["src-server/routes/operations/monitoring.ts"]}
+  ]
+}

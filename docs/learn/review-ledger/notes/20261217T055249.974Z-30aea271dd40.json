@@ -1,0 +1,7 @@
+{
+  "revision": "3f4508b31a4cda4b8fcc18a4d3cce09ba29415d4",
+
+  "notes": [
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Main narrowed this decision to scheduled turns in conversations; this change only adds new item streams to the GitHub poll, which the decision now leaves to the GitHub rules page (#5869).","inputs":["docs/decisions/automations-unify-schedules.md","src-server/services/automation/github-poll.ts"]}
+  ]
+}

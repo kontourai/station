@@ -8,6 +8,7 @@ const host = vi.hoisted(() => ({
   main: true,
   enabled: true,
   failed: false,
+  current: true,
   pending: 3,
   query: vi.fn(),
   invoke: vi.fn(),
@@ -20,8 +21,9 @@ vi.mock('../../PlatformProfileContext', () => ({
 }));
 vi.mock('../tauriInvoke', () => ({ invokeTauri: host.invoke }));
 vi.mock('../mainWindow', () => ({ isMainDesktopWindow: () => host.main }));
-vi.mock('@kontourai/station-connect', () => ({
-  useConnections: () => ({ apiBase: '/station' }),
+const authority = { isCurrent: () => host.current };
+vi.mock('../../../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => authority,
 }));
 vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({
@@ -38,15 +40,9 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useAttentionQuery: host.query,
 }));
-vi.mock('../../../components/undo/undoable-actions', () => ({
-  usePendingUndoKeys: () => new Set(),
-}));
-vi.mock('../../../components/attention/markAttentionDone', () => ({
-  attentionDoneKey: (key: string) => key,
-}));
-
 beforeEach(() => {
   Object.assign(host, {
+    current: true,
     target: 'ios',
     main: true,
     enabled: true,
@@ -55,7 +51,7 @@ beforeEach(() => {
   });
   host.invoke.mockReset().mockResolvedValue(null);
   host.query.mockReset().mockImplementation(() => ({
-    data: { pendingCount: host.pending, items: [] },
+    data: { pendingCount: 9, needsYouCount: host.pending, items: [] },
   }));
 });
 afterEach(cleanup);
@@ -67,7 +63,7 @@ test('the iOS badge follows the bell and clears on loss of preview state even wi
       count: 3,
     }),
   );
-  expect(host.query).toHaveBeenCalledWith('/station');
+  expect(host.query).toHaveBeenCalledWith(authority, { enabled: true });
   host.pending = 1;
   view.rerender(<NativeShellPreviews />);
   await waitFor(() =>
@@ -77,6 +73,22 @@ test('the iOS badge follows the bell and clears on loss of preview state even wi
   );
   host.failed = true;
   view.rerender(<NativeShellPreviews />);
+  await waitFor(() =>
+    expect(host.invoke).toHaveBeenLastCalledWith('station_attention_badge', {
+      count: 0,
+    }),
+  );
+});
+test('a Station switch clears the prior badge even when the query retains its data', async () => {
+  const view = render(<NativeShellPreviews />);
+  await waitFor(() =>
+    expect(host.invoke).toHaveBeenLastCalledWith('station_attention_badge', {
+      count: 3,
+    }),
+  );
+  host.current = false;
+  view.rerender(<NativeShellPreviews />);
+  expect(host.query).toHaveBeenLastCalledWith(authority, { enabled: false });
   await waitFor(() =>
     expect(host.invoke).toHaveBeenLastCalledWith('station_attention_badge', {
       count: 0,

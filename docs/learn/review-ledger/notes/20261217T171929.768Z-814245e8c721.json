@@ -1,0 +1,7 @@
+{
+  "revision": "075e35b3aa72a8b1e07284b8c8e0b5cddeace96c",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked the separate-install paragraph against DiscoverView, usePluginCatalogInstall, RemovePluginModal and the registry installation transaction. Confirmed the Library link and cancel, remove, review, approve and reload behavior with Drops 0.2.0 in a fresh Station. A name match grants no replacement rights and a fresh install may have separate data.","inputs":["docs/guides/plugins.md"]}
+  ]
+}

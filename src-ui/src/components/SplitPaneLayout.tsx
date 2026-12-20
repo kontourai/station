@@ -73,6 +73,14 @@ function detailRootClassName(
   return `split-pane__right${rightVisible ? ' split-pane__right--visible' : ''}${showMobileDetailSheet ? ' split-pane__right--sheet' : ''}${placement === 'portaled' ? ' split-pane__right--portaled' : ''}`;
 }
 
+/** Focus sits in an open modal dialog that does not contain `target`. */
+function focusHeldByOtherModal(target: HTMLElement): boolean {
+  const modal = target.ownerDocument.activeElement?.closest(
+    '[aria-modal="true"]',
+  );
+  return modal != null && !modal.contains(target);
+}
+
 export interface SplitPaneItem {
   id: string;
   name: string;
@@ -788,7 +796,11 @@ export function SplitPaneLayout({
       // would clear it before the portal's child has mounted.
       if (!mobileBackButtonRef.current) return;
       const focusBack = () => {
-        mobileBackButtonRef.current?.focus();
+        const back = mobileBackButtonRef.current;
+        // A modal dialog that already owns focus keeps it: narrowing the
+        // window under an open dialog shows the sheet, but the person is
+        // still working in the dialog (#6597).
+        if (back && !focusHeldByOtherModal(back)) back.focus();
         pendingMobileFocusRef.current = null;
       };
       if (initialStartupIsActive()) return afterInitialStartup(focusBack);

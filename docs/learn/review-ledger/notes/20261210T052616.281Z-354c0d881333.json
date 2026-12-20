@@ -1,0 +1,23 @@
+{
+  "revision": "9b6fddd5e2d86cb41e71f581810c2d026d5aeff0",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Task view's Approval row uses the rule row's approval words only while the new item preview is on; with it off the row reads as before. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The Task view's Approval row uses the rule row's approval words only while the new item preview is on; with it off the row reads as before. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The Task view's Approval row uses the rule row's approval words only while the new item preview is on; with it off the row reads as before. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The Task view's Approval row uses the rule row's approval words only while the new item preview is on; with it off the row reads as before. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The Task view's Approval row uses the rule row's approval words only while the new item preview is on; with it off the row reads as before. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The Task view's Approval row uses the rule row's approval words only while the new item preview is on; with it off the row reads as before. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The Task view's Approval row uses the rule row's approval words only while the new item preview is on; with it off the row reads as before. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The Task view's Approval row uses the rule row's approval words only while the new item preview is on; with it off the row reads as before. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The Task view's Approval row uses the rule row's approval words only while the new item preview is on; with it off the row reads as before. Cited claims about the Task view still hold.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

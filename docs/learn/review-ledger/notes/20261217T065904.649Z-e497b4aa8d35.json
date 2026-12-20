@@ -1,0 +1,7 @@
+{
+  "revision": "b7fb26d70ef9d601bde4ef6d453d0fa97d6d9d06",
+
+  "notes": [
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"The orchestration change adds setLiveEngineMode, which applies an ACP engine mode to a live session; it adds no engine process or workload and does not affect the memory decision.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

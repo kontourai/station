@@ -7,7 +7,11 @@ import { ChatHttpError, StationHttpError } from '@kontourai/station-sdk/client';
 import { describe, expect, it } from 'vitest';
 import type { StationConnection } from '../../connections/station-connection';
 import { StationUiError } from '../StationUiError';
-import { describeStationFailure } from '../stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+  describeWriteFailure,
+} from '../stationFailure';
 
 const connection = (
   routeKind: StationConnection['routeKind'],
@@ -139,6 +143,31 @@ describe('Station authority failure translation', () => {
     expect(result.body).not.toContain('raw_credential_machine_diagnostic');
     expect(result.delivery).toBe('uncertain');
   });
+  it('a standalone notice names what failed, with the cause only when Station gave one', () => {
+    // Station named no cause: the outcome alone, never the bare retry line
+    // a toast used to show with nothing said to have failed.
+    expect(
+      describeFailedAction(
+        "Couldn't add Station tools.",
+        describeStationFailure(new Error('raw')),
+      ),
+    ).toBe("Couldn't add Station tools.");
+    // A cause Station can say follows the outcome.
+    expect(
+      describeFailedAction(
+        'Message not sent.',
+        describeStationFailure(new StationUiError('Choose a Project first.')),
+      ),
+    ).toBe('Message not sent. Choose a Project first.');
+    expect(
+      describeFailedAction(
+        "Couldn't open this chat.",
+        describeStationFailure(new TypeError('Failed to fetch')),
+      ),
+    ).toBe(
+      "Couldn't open this chat. Could not reach Station. Check the connection, then try again.",
+    );
+  });
   it('does not mistake a credential-management read failure for model authentication', () => {
     expect(
       describeStationFailure(new Error('credential recovery unavailable')).body,
@@ -192,6 +221,49 @@ describe('Station authority failure translation', () => {
       expect(result.body).toMatch(/source Station/);
     },
   );
+  it('names what a refused (403) request was doing: a message, a read or a named change', () => {
+    const refused = new ChatHttpError(403, 'insufficient_scope');
+    const direct = connection('direct');
+    const relay = connection('relay');
+    // A chat send keeps its sentence.
+    expect(describeStationFailure(refused, direct).body).toBe(
+      "Receiver didn't accept this message.",
+    );
+    expect(
+      describeStationFailure(refused, direct, undefined, undefined, {
+        kind: 'read',
+      }).body,
+    ).toBe('Receiver refused this device access.');
+    expect(
+      describeStationFailure(refused, relay, undefined, undefined, {
+        kind: 'read',
+      }).body,
+    ).toBe('The source Station refused this device access.');
+    expect(
+      describeStationFailure(refused, direct, undefined, undefined, {
+        kind: 'write',
+        refusal: 'create the board',
+      }).body,
+    ).toBe('Receiver refused to create the board.');
+    expect(
+      describeStationFailure(refused, undefined, undefined, undefined, {
+        kind: 'write',
+      }).body,
+    ).toBe('Station refused this change.');
+    expect(describeWriteFailure(refused, 'stop the task')).toBe(
+      'Station refused to stop the task.',
+    );
+    // A 401 still asks to reconnect, whatever the request was.
+    expect(
+      describeStationFailure(
+        new ChatHttpError(401, 'insufficient_scope'),
+        direct,
+        undefined,
+        undefined,
+        { kind: 'write', refusal: 'create the board' },
+      ).body,
+    ).toBe('Reconnect to Receiver.');
+  });
   it.each([401, 403, 409] as const)(
     'accepts a bound source-authored target %i observation',
     (status) => {

@@ -1,0 +1,7 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked that the dock still uses the conversation scope to withhold the message-to-new-chat action for held chats. #5869","inputs":["src-ui/src/components/chat-dock/ChatDockContentArea.tsx"]}
+  ]
+}

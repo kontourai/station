@@ -1,0 +1,239 @@
+{
+  "revision": "64b842236d789769d306f6996fde8917e87af641",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Checked the Work item entry against the published observer and adapter. Station-only triage and canceled remain outside the seven shared statuses.","inputs":["docs/glossary.md","docs/reference/contracts.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked both tracker POST routes, authority levels, command sizes, verification failures and history. Existing GitHub import and Task memory requests keep their shapes.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/work-items.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/integrations/integration-status-service.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified the TrackerCommand and TrackerReply additions and persisted native identity. Existing write-back entry and retry parsing are unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-graph.ts","packages/contracts/src/work-item-provider.ts","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/projects/task-close-out.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared Project Tasks, board setup, issue preview and the Plan review against the dialog and route tests. No live account or device evidence is claimed.","inputs":["docs/user/getting-started.md","packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked personal availability, read-only defaults, stored credential retention on disable and removal on disconnect against tracker preview registration and keyring code.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-server/services/automation/automation-config-validation.ts","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the Station-wide unverified indicator and the live Project account check. Device pairing, broker enrollment and grant inheritance are unchanged.","inputs":["docs/guides/connections.md","src-server/security/pairing-route-scopes.ts","src-server/services/integrations/integration-status-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the Task Plan and Details entry points, history attribution and external PR limits against TaskWorkspaceView and the recorded delivery path.","inputs":["docs/reference/station-docs.md","packages/contracts/src/task-graph.ts","src-server/services/projects/task-graph-service.ts","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked the Work item entry against the published observer and adapter. Station-only triage and canceled remain outside the seven shared statuses.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the Work item entry against the published observer and adapter. Station-only triage and canceled remain outside the seven shared statuses.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked both tracker POST routes, authority levels, command sizes, verification failures and history. Existing GitHub import and Task memory requests keep their shapes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked both tracker POST routes, authority levels, command sizes, verification failures and history. Existing GitHub import and Task memory requests keep their shapes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Verified the TrackerCommand and TrackerReply additions and persisted native identity. Existing write-back entry and retry parsing are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Verified the TrackerCommand and TrackerReply additions and persisted native identity. Existing write-back entry and retry parsing are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Verified the TrackerCommand and TrackerReply additions and persisted native identity. Existing write-back entry and retry parsing are unchanged.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked personal availability, read-only defaults, stored credential retention on disable and removal on disconnect against tracker preview registration and keyring code.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked personal availability, read-only defaults, stored credential retention on disable and removal on disconnect against tracker preview registration and keyring code.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Station-wide unverified indicator and the live Project account check. Device pairing, broker enrollment and grant inheritance are unchanged.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Project tracker commands, adapter target checks, keyring ownership, Task creation and durable write history against the services. Dispatch and shared room ownership stay unchanged.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The optional workItemNativeId pins a verified issue. Existing Task creation, statuses, workspace, room and reference contracts retain their required fields.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The optional workItemNativeId pins a verified issue. Existing Task creation, statuses, workspace, room and reference contracts retain their required fields.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The optional workItemNativeId pins a verified issue. Existing Task creation, statuses, workspace, room and reference contracts retain their required fields.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The optional workItemNativeId pins a verified issue. Existing Task creation, statuses, workspace, room and reference contracts retain their required fields.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The optional workItemNativeId pins a verified issue. Existing Task creation, statuses, workspace, room and reference contracts retain their required fields.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The optional workItemNativeId pins a verified issue. Existing Task creation, statuses, workspace, room and reference contracts retain their required fields.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the account and issue commands and scoped Jira and Linear URLs. The GitHub reference helpers, list envelope and claim response stay intact.","inputs":["packages/contracts/src/work-item-provider.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared gated POST commands and permission split against route tests. Existing GET provider listing and assignment claim behavior is unchanged.","inputs":["src-server/routes/orchestration/work-items.ts"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Inspected the additional personal preview, status flag and work-item dependencies. They leave other mounts, hosted execution, browser, broker, deployment, passkey and sign-in capture paths unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/connection-broker.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/inference-fleet.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-capabilities.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/design/native-relay-enrollment.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"packages/connect/README.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"tests/tauri-shell/native-fresh-relay-fixture.md","note":"Verified exact POST scopes for tracker operation and account management. Existing device, enrollment, relay, passkey and other route scopes and presets do not change.","inputs":["src-server/security/pairing-route-scopes.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked unverified versus unavailable tracker claims. The Station probe does not infer permission or mutate a tracker and the existing Discord, webhook and GitHub computations stay unchanged.","inputs":["src-server/services/integrations/integration-status-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked unverified versus unavailable tracker claims. The Station probe does not infer permission or mutate a tracker and the existing Discord, webhook and GitHub computations stay unchanged.","inputs":["src-server/services/integrations/integration-status-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The existing kept PR identity comparator is reused. Its comparison and the close-on-merge policy remain unchanged and the close-out suite passed.","inputs":["src-server/services/projects/task-close-out.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed persistence and validation of the pinned native ID and the locked open-Task check. Task graph dispatch, workspace preparation, sharing and relation rules stay unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed persistence and validation of the pinned native ID and the locked open-Task check. Task graph dispatch, workspace preparation, sharing and relation rules stay unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed persistence and validation of the pinned native ID and the locked open-Task check. Task graph dispatch, workspace preparation, sharing and relation rules stay unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed persistence and validation of the pinned native ID and the locked open-Task check. Task graph dispatch, workspace preparation, sharing and relation rules stay unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed persistence and validation of the pinned native ID and the locked open-Task check. Task graph dispatch, workspace preparation, sharing and relation rules stay unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed persistence and validation of the pinned native ID and the locked open-Task check. Task graph dispatch, workspace preparation, sharing and relation rules stay unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed persistence and validation of the pinned native ID and the locked open-Task check. Task graph dispatch, workspace preparation, sharing and relation rules stay unchanged.","inputs":["src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the scoped issue link in Plan and history in Details against Task tests. The shared document editor, Task tabs and captured unlinked Task layout remain unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked the scoped issue link in Plan and history in Details against Task tests. The shared document editor, Task tabs and captured unlinked Task layout remain unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the scoped issue link in Plan and history in Details against Task tests. The shared document editor, Task tabs and captured unlinked Task layout remain unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the scoped issue link in Plan and history in Details against Task tests. The shared document editor, Task tabs and captured unlinked Task layout remain unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked the scoped issue link in Plan and history in Details against Task tests. The shared document editor, Task tabs and captured unlinked Task layout remain unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the scoped issue link in Plan and history in Details against Task tests. The shared document editor, Task tabs and captured unlinked Task layout remain unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the scoped issue link in Plan and history in Details against Task tests. The shared document editor, Task tabs and captured unlinked Task layout remain unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the scoped issue link in Plan and history in Details against Task tests. The shared document editor, Task tabs and captured unlinked Task layout remain unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the scoped issue link in Plan and history in Details against Task tests. The shared document editor, Task tabs and captured unlinked Task layout remain unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the optional Trackers button and Task list invalidation on import. Existing GitHub import, board and starter form behavior remain unchanged.","inputs":["src-ui/src/views/project-page/ProjectTasksSection.tsx"]}
+  ]
+}

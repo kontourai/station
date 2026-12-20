@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/inbox-dismiss-swipe/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after Chromium component captures of the chat dock inbox and mobile task switcher, at 390 and 1440 pixels in both themes, showing Dismiss on saved conversations and a swiped phone row. Retention is stated as permanent. Added on 2026-10-29 by commit bbf977d4cb (PR #4315, feat(ui): dismiss every inbox conversation and reveal mobile swipe actions).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says physical-device, native-shell, live-provider and multi-device synchronization behavior are not established.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,0 +1,280 @@
+{
+  "documents": {
+    "mudroom.md": "Things to do before the first freeze. Unhook the hose and bleed the line. The shutoff for the garden tap is behind the boot rack in the mudroom. Turn the little blue knob clockwise until it stops.\n",
+    "orchard-rotation.md": "Watering swap, October. Lin covers the community orchard on odd Saturdays, I do the even ones. Use the big brass key from the lockbox to get into the tool shed. The pears closest to the path are for the food pantry.\n",
+    "van-service.md": "Picked up the van from Garnet Motors on 18 August. They rotated the tyres, changed the cabin filter and asked us to come back at 84,000 miles for another oil change. Side door still rattles.\n",
+    "after-school.md": "Ezra can walk home with Priya on Wednesdays. If robotics runs late, wait by the green mural outside the science wing, away from the bus lane. The office has both our numbers.\n",
+    "climbing-kit.md": "Readiness night for the summer climbing trip. Return borrowed harnesses to the equipment desk by Thursday at 6 pm. Chalk bags can go straight into the bin beside the lockers. Jade has the inventory sheet.\n",
+    "brunch-card.md": "Peach skillet cake, from Kendra. Whisk the eggs with 90 g of brown sugar. Scatter fruit over the batter, then bake at 175 °C for 32 minutes. Leave in the skillet while it cools.\n",
+    "darkroom.md": "Studio co-op. We replaced the cracked red safelight with an amber one. Put the negative sleeves in the flat drawer below the enlarger. Book a Saturday block through Mina, no drop-ins.\n",
+    "sunday-repair.md": "Repair cafe commitments for next month. Dario will staff the sewing table. I am bringing extra bobbins and a pedal. The entry fee is waived for students. Send the floor plan to the fire marshal before printing.\n",
+    "harvest-dinner.md": "The Harvest Dinner organisers confirmed the Old Mill can seat 72 people indoors. Send dietary restrictions to Vera by the 14th. Leave the south aisle clear for wheelchair access.\n",
+    "codex-rental.md": "The rehearsal room at Codex Arts has an upright piano and four folding music stands. Our booking starts at 18:45. Enter from Linden Lane and go down one flight.\n",
+    "foundry-arrival.md": "Foundry residency / arrival notes. Take the express from the airport to Westport, then bus 46 to Foundry Square. Show the grant letter instead of a credit card at reception. Breakfast included.\n",
+    "foundry-departure.md": "Last morning at the Foundry. Put the room fob through the slot marked Night Returns before 10 am. Residents can leave framed work with the porter until the afternoon van collects it.\n",
+    "paddling.md": "Willow Bend canoe weekend. There is no signal past the ranger cabin. Download the south fork map at home. We launch from the gravel turnout just beyond the second cattle guard.\n",
+    "south-fork.md": "Water samples, south fork. Label a duplicate from every fifth sampling station. Place the blanks upright in the grey cooler. If the logger flashes green twice, replace the coin cell before continuing.\n",
+    "north-fork.md": "Water samples, north fork. Since the footbridge is closed, access station NF-8 from the quarry trail. Rafi brings spare gloves. Record turbidity before disturbing sediment.\n",
+    "banding.md": "Bird survey. Team leads should upload banding sheets as CSV, with one row per capture. Omit exact owl nest coordinates from the shared copy. Send the originals directly to Aisha.\n",
+    "house-sit.md": "Dog notes for the house sitter. Waffles is terrified of the vacuum cleaner. Give him the rope toy and let him wait on the porch. Keep all shoes off the kitchen floor.\n",
+    "maker-night.md": "For the stencil workshop, bring a cotton shirt washed without softener. Tape the registration marks to the mat with low-tack masking tape. Please keep the heat press clear until Kim arrives.\n",
+    "textiles.md": "Canvas totes from the last screen printing session. Cure the ink under the heat press for 45 seconds on medium. The linen swatches scorched, so set them aside for a separate test.\n",
+    "catalogue.md": "Exhibition catalogue. Keep the image credits on the page facing each plate. The printer wants PDF/X-4 and a 3 mm bleed on all edges. Li will check the spot colours on the proof.\n",
+    "elm-rollout.md": "Elm trial. Access is limited to the payroll group until reconciliation passes twice in a row. For the first week, send daily totals to both Nina and Cole. Roll back if a payslip is missing.\n",
+    "elm-triage.md": "ELM-287 was reopened. Duplicate payslips came from importing the same adjustment batch on both sides of midnight. Omar owns the dedupe patch. Customer support has a one-page explanation.\n",
+    "elm-export.md": "ELM-2871 affects the employee directory export. Hyphenated last names were sorted under the second part of the name. The patch shipped in v4.12.3. Payroll itself is unaffected.\n",
+    "delta-replay.md": "Runbook for the Delta ingestion worker. When replaying archived events, set REPLAY_MODE=validate first and inspect the quarantine folder. Production replays require two operators on the call.\n",
+    "raven-copy.md": "Raven onboarding copy review. We chose “Invite a teammate” for the primary button because “Add user” sounds like an admin task. Keep the short video below the fold for returning customers.\n",
+    "raven-billing.md": "Raven pilot pricing. Existing customers keep the old rate through renewal. A temporary workspace is $15 per seat per month, billed in arrears. Delete test seats before the last business day.\n",
+    "delta-backup.md": "Before upgrading Delta, copy state.db and the attachments directory to the encrypted volume. Keep the last three snapshots. Restore instructions are printed inside the red binder.\n",
+    "slo-handbook.md": "Alert routing. Overnight page only if the checkout error rate stays above 2% for ten minutes. Other checkout alerts go to the operations inbox for review in the morning.\n",
+    "grants.md": "Community microgrants. Equipment requests over £450 need a second estimate. We reimburse postage separately. Attach a scan of the signed award letter to any claim for travel expenses.\n",
+    "alumni.md": "Alumni mailing list. Remove anyone who has bounced three consecutive newsletters. Keep a separate opt-out ledger so a future import cannot silently subscribe them again.\n",
+    "handbook.md": "For client research, transcribe interviews locally and replace participant names with random two-word codes. Destroy the raw recordings after fourteen days. The study lead keeps the coded transcripts.\n",
+    "closed-captions.md": "Accessibility review for the museum tour. Use square brackets for sound effects. Break captions at a natural pause and limit them to two lines. Check the audio descriptions on headphones.\n",
+    "stationnement.md": "Le dimanche, la cour de la médiathèque reste fermée aux voitures. Pour la répétition de la chorale, on peut se garer gratuitement rue des Tisserands, près de la fontaine.\n",
+    "biblioteca.md": "Los libros reservados se recogen en el mostrador del primer piso. Si vienes después de las seis, usa la entrada del patio. Para renovar un préstamo hace falta el número de socio.\n",
+    "werkstatt.md": "Am Freitag braucht die Fahrradwerkstatt Hilfe beim Sortieren. Die neuen Schläuche liegen im Schrank neben der Kasse. Schlüssel bei Maren abholen.\n",
+    "tea-class.md": "来週の茶道教室は和室の工事のため、二階の会議室で行います。白い靴下を持ってきてください。お菓子は先生が用意します。\n",
+    "ceremony.md": "El ensayo de la ceremonia será el jueves a las 17:30 en el jardín del hotel. Los anillos se quedan en la caja fuerte hasta la mañana de la boda.\n",
+    "kitchen.md": "After the community lunch, put used aprons in the orange sack behind the pantry. Clean aprons go in the drawer marked Linen. Never put a damp apron back in the drawer.\n",
+    "kitchen-inventory.md": "Supplies for the next community lunch. Order more oat milk, napkins and dish soap. The freezer still has six trays of spinach rolls from last month. Anya is bringing soup.\n",
+    "out-of-office.md": "While I am out next week, route all vendor contracts to Tegan. For questions about the insurance renewal, contact Basil directly. I will only check voicemail in the evening.\n"
+  },
+  "cases": [
+    [null, "How many peaches do I need for the skillet cake?", null],
+    [null, "What caused the outage in ELM-288?", null],
+    ["mudroom.md", "Which way does the blue shutoff knob turn?", "clockwise"],
+    [null, "What is the late checkout fee at the Foundry?", null],
+    [null, "What is the print run for the exhibition catalogue?", null],
+    ["elm-export.md", "Which version fixed ELM-2871?", "v4.12.3"],
+    [
+      "after-school.md",
+      "Where should Ezra wait if robotics finishes late?",
+      "green mural outside the science wing"
+    ],
+    [null, "What time does Wednesday robotics usually end?", null],
+    [
+      "closed-captions.md",
+      "How many lines can a museum tour caption occupy?",
+      "two lines"
+    ],
+    [null, "Who is on call for checkout tonight?", null],
+    [
+      "kitchen.md",
+      "Where do used aprons go after lunch?",
+      "orange sack behind the pantry"
+    ],
+    [null, "How much did Garnet Motors charge to fix the van door?", null],
+    ["ceremony.md", "¿A qué hora es el ensayo de la ceremonia?", "17:30"],
+    [
+      "mudroom.md",
+      "Where do I turn off the water to the garden hose?",
+      "behind the boot rack"
+    ],
+    ["codex-rental.md", "What time is our rehearsal room booking?", "18:45"],
+    [
+      "handbook.md",
+      "How long can we keep raw client interview recordings?",
+      "fourteen days"
+    ],
+    [null, "À quelle heure commence la répétition de la chorale ?", null],
+    [
+      "north-fork.md",
+      "How do we reach NF-8 while the footbridge is out?",
+      "quarry trail"
+    ],
+    [
+      "foundry-departure.md",
+      "Where do I leave the Foundry room key when I check out?",
+      "slot marked Night Returns"
+    ],
+    [
+      "van-service.md",
+      "When is the van due for its next oil change?",
+      "84,000 miles"
+    ],
+    [
+      "elm-rollout.md",
+      "When can we open Elm beyond payroll?",
+      "reconciliation passes twice in a row"
+    ],
+    [null, "What brand of enlarger does the darkroom have?", null],
+    [
+      "banding.md",
+      "What needs to come out of the bird survey before sharing it?",
+      "exact owl nest coordinates"
+    ],
+    [null, "What turbidity did we record at NF-8?", null],
+    [null, "How big is state.db right now?", null],
+    [null, "How much is the renewal rate for existing Raven customers?", null],
+    [
+      "out-of-office.md",
+      "Who handles vendor contracts in my absence?",
+      "Tegan"
+    ],
+    [
+      "foundry-arrival.md",
+      "What do I show when I check in for the Foundry residency?",
+      "grant letter"
+    ],
+    ["brunch-card.md", "How much brown sugar goes into Kendra’s cake?", "90 g"],
+    [
+      "foundry-arrival.md",
+      "Which bus gets me from Westport to Foundry Square?",
+      "bus 46"
+    ],
+    [
+      "werkstatt.md",
+      "Wo liegen die neuen Schläuche für die Fahrradwerkstatt?",
+      "Schrank neben der Kasse"
+    ],
+    [
+      "house-sit.md",
+      "How do we keep Waffles calm while we vacuum?",
+      "rope toy"
+    ],
+    [
+      "orchard-rotation.md",
+      "Who is on watering duty at the orchard on odd Saturdays?",
+      "Lin"
+    ],
+    ["brunch-card.md", "How long does the peach cake bake?", "32 minutes"],
+    [
+      "south-fork.md",
+      "What should I do if the logger flashes green twice?",
+      "replace the coin cell"
+    ],
+    [
+      "slo-handbook.md",
+      "What checkout error rate warrants waking someone up?",
+      "above 2% for ten minutes"
+    ],
+    [
+      "sunday-repair.md",
+      "Do students pay to get into the repair cafe?",
+      "entry fee is waived for students"
+    ],
+    [
+      "darkroom.md",
+      "Where did we put the sleeves for the negatives?",
+      "flat drawer below the enlarger"
+    ],
+    [
+      "kitchen-inventory.md",
+      "What is left in the freezer for the community lunch?",
+      "six trays of spinach rolls"
+    ],
+    [
+      "elm-triage.md",
+      "Why did ELM-287 generate duplicate payslips?",
+      "same adjustment batch on both sides of midnight"
+    ],
+    [
+      "grants.md",
+      "What document goes with a microgrant travel claim?",
+      "signed award letter"
+    ],
+    [null, "Which piano tuner does Codex Arts use?", null],
+    [
+      "paddling.md",
+      "Where is the put-in for the Willow Bend canoe trip?",
+      "gravel turnout just beyond the second cattle guard"
+    ],
+    [null, "Who fitted the garden tap in the mudroom?", null],
+    [
+      "alumni.md",
+      "Why do we keep an opt-out ledger for alumni?",
+      "future import cannot silently subscribe them again"
+    ],
+    [
+      "biblioteca.md",
+      "¿Dónde se recogen los libros reservados?",
+      "mostrador del primer piso"
+    ],
+    [null, "Where are we staying on vacation next week?", null],
+    [
+      "south-fork.md",
+      "How often do we take a duplicate water sample?",
+      "every fifth sampling station"
+    ],
+    ["sunday-repair.md", "Who will be at the sewing table?", "Dario"],
+    [null, "What does a regular ticket to the repair cafe cost?", null],
+    [null, "What time are we meeting at Willow Bend?", null],
+    [null, "Which date does the Elm trial start?", null],
+    [
+      "maker-night.md",
+      "What should I bring to the stencil workshop?",
+      "cotton shirt washed without softener"
+    ],
+    [null, "How many climbing harnesses did Jade sign out?", null],
+    [
+      "harvest-dinner.md",
+      "How many people can we seat inside at the Harvest Dinner?",
+      "72 people"
+    ],
+    [
+      "catalogue.md",
+      "What format did the catalogue printer request?",
+      "PDF/X-4"
+    ],
+    [null, "Who is dog sitting on Friday?", null],
+    [
+      null,
+      "Which transcription software is approved for client interviews?",
+      null
+    ],
+    [
+      "stationnement.md",
+      "Où se garer pour la chorale le dimanche ?",
+      "rue des Tisserands"
+    ],
+    [null, "Where is the Delta quarantine folder on disk?", null],
+    [
+      "textiles.md",
+      "How long do the canvas totes stay under the heat press?",
+      "45 seconds"
+    ],
+    [null, "Is there a vegetarian main course at the Harvest Dinner?", null],
+    ["grants.md", "When do we need a second quote for equipment?", "over £450"],
+    [null, "How many owls did the bird survey find?", null],
+    [
+      "delta-replay.md",
+      "Which environment variable do I set before a Delta replay?",
+      "REPLAY_MODE=validate"
+    ],
+    [
+      null,
+      "How long is the express train ride from the airport to Westport?",
+      null
+    ],
+    [null, "Which release includes the fix for ELM-287?", null],
+    [
+      "elm-rollout.md",
+      "What would trigger a rollback during the Elm trial?",
+      "a payslip is missing"
+    ],
+    [
+      "delta-backup.md",
+      "How many Delta snapshots should we keep?",
+      "last three snapshots"
+    ],
+    [
+      "raven-copy.md",
+      "What did we settle on for the Raven invite button?",
+      "Invite a teammate"
+    ],
+    [
+      "raven-billing.md",
+      "How much does a temporary Raven workspace cost?",
+      "$15 per seat per month"
+    ],
+    [
+      "climbing-kit.md",
+      "What is the deadline for returning the borrowed climbing harnesses?",
+      "Thursday at 6 pm"
+    ],
+    ["tea-class.md", "来週の茶道教室はどこで開きますか？", "二階の会議室"],
+    [null, "What is the combination for the orchard lockbox?", null]
+  ]
+}

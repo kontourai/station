@@ -20,6 +20,36 @@ export const linkKey = (link: PullRequestLinkIdentity) =>
   ]);
 
 /**
+ * How long a chat's link observations count as current. Every consumer of
+ * one chat (pull requests pane, Details, inspector, session card, link chip,
+ * hover card) shares one cache entry, so mounting another of them inside this
+ * window reads the cache instead of the server; a link the server has no
+ * snapshot for costs a live provider read.
+ */
+export const CONVERSATION_PULL_REQUEST_LINKS_STALE_MS = 30_000;
+
+/**
+ * Nothing pushes a link's refreshed status to the client: the server's
+ * snapshot scheduler and feedback poller only refresh what the next read
+ * returns. While a consumer is on screen it reads again on this cadence
+ * (not while the page is hidden). Observer timers restart on every update of
+ * the shared entry, so any number of consumers poll once per interval.
+ */
+export const CONVERSATION_PULL_REQUEST_LINKS_REFETCH_MS = 60_000;
+
+const conversationPullRequestLinksQueryKey = (
+  apiBase: string | undefined,
+  authorityKey: string | undefined,
+  conversationId: string,
+) =>
+  [
+    'conversation-pull-request-links',
+    apiBase,
+    authorityKey,
+    conversationId,
+  ] as const;
+
+/**
  * A chat's pull request links, and the two writes on them. One hook for the
  * pull requests pane and a session's Details, so both read one cache entry
  * and a link made in one is seen by the other on its next read.
@@ -29,13 +59,13 @@ export function useConversationPullRequestLinks(conversationId: string) {
   const queryClient = useQueryClient();
   const [pending, setPending] = useState<string | null>(null);
   const [mutationError, setMutationError] = useState<string | null>(null);
+  const queryKey = conversationPullRequestLinksQueryKey(
+    scope?.apiBase,
+    scope?.authorityKey,
+    conversationId,
+  );
   const links = useQuery({
-    queryKey: [
-      'conversation-pull-request-links',
-      scope?.apiBase,
-      scope?.authorityKey,
-      conversationId,
-    ],
+    queryKey,
     queryFn: ({ signal }) =>
       getConversationPullRequestLinks(scope!.apiBase, conversationId, {
         signal,
@@ -43,8 +73,11 @@ export function useConversationPullRequestLinks(conversationId: string) {
       }),
     enabled: !!scope?.isCurrent() && !!conversationId,
     retry: false,
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: CONVERSATION_PULL_REQUEST_LINKS_STALE_MS,
+    // Station's client default is `false`: a mount after the stale window
+    // reads again; one inside it reads the cache.
+    refetchOnMount: true,
+    refetchInterval: CONVERSATION_PULL_REQUEST_LINKS_REFETCH_MS,
   });
   const mutate = async (
     /**
@@ -95,7 +128,10 @@ export function useConversationPullRequestLinks(conversationId: string) {
           identity,
           { requestScope: scope },
         );
-      if (scope.isCurrent()) await links.refetch();
+      // Every consumer of this chat (and an unmounted hover card's cached
+      // copy) reads the write now, not when its stale window ends.
+      if (scope.isCurrent())
+        await queryClient.invalidateQueries({ queryKey, exact: true });
       return true;
     } catch (error) {
       if (scope.isCurrent())

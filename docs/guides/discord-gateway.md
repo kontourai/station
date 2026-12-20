@@ -7,8 +7,9 @@ conversation the channel is bound to, and posts the reply back to the channel.
 
 It is off by default. There is no Settings editor, CLI command or environment
 variable for configuring it yet: an operator writes one private JSON file in
-the Station home and restarts Station. With the Chat apps preview on, the
-operator can inspect gateway capability status in [Customize › Tools](connections.md#integration-capability-status).
+the Station home and restarts Station. Gateway capability status is read from
+the [integration status API](connections.md#integration-capability-status);
+Customize does not show it.
 
 The runtime starts the gateway in
 [station-runtime.ts](../../src-server/runtime/bootstrap/station-runtime.ts). The
@@ -106,7 +107,7 @@ A missing file means the gateway is off. An invalid file at startup logs
 `Discord gateway configuration is unavailable` and leaves the gateway off;
 Station itself keeps running.
 
-## Bind a Standing Agent
+## Bind an Orbit agent
 
 Choose a home chat whose history and agent notes are safe to share.
 Everyone who can read the Discord channel can see replies. While bound,
@@ -114,8 +115,8 @@ the home chat and routines cannot use private memory or personal Knowledge
 sources. A Project home can still use its verified Project’s registered
 sources. Binding keeps the existing chat history and provider context.
 
-Configure the channel for the Standing Agent's home conversation using the same
-gateway configuration and identity link. In that agent's inspector, choose
+Configure the channel for the Orbit agent's home conversation using the same
+gateway configuration and identity link. In the agent's **Setup** tab, choose
 **Bind** under **Reach from**. Only the linked owner can send messages to
 the home conversation. A reply also requires `transcript:read`. **Unbind**,
 turning off the preview, or disabling the channel stops delivery. These
@@ -218,9 +219,16 @@ Station answers in the channel when it cannot run a turn:
   cancel a turn already submitted to orchestration. Its service write seam
   requires a current operator-authority callback; the later management lane
   supplies the authenticated UI/route caller.
-- **Disconnects:** Station reconnects after one second and resumes the Discord
-  session when it can. There is no backoff, and an invalid token is retried
-  every second rather than reported.
+- **Disconnects:** Station reconnects and resumes the Discord session when it
+  can. The first retry waits up to one second; each further failed attempt
+  doubles the wait, up to one minute, with random jitter. A successful
+  `READY` or `RESUMED` resets it.
+- **Fatal close codes:** when Discord closes the connection with 4004
+  (authentication failed), 4010, 4011, 4012, 4013 or 4014 (invalid or
+  disallowed intents), Station stops reconnecting. The status reads `failed`
+  with the close code and reason, the log says `Discord gateway closed with
+  fatal code …`, and the metric records `fatal_close`. Fix the token, intents
+  or bot settings, then restart Station.
 - **Rate limits:** a failed reply, including one refused by Discord's rate
   limit, is logged as `Discord message delivery failed`. Sending stops at the
   failed or unconfirmed chunk; completed chunks are not replayed.
@@ -243,8 +251,9 @@ Station answers in the channel when it cannot run a turn:
 ## Monitoring
 
 Station counts gateway events in `station.discord.gateway_events`, with one
-`outcome` attribute such as `connected`, `authorized`, `unmapped_identity`,
-`turn_started`, `relay_delivered` or `delivery_error`. See the
+`outcome` attribute such as `connected`, `reconnecting`, `fatal_close`,
+`authorized`, `unmapped_identity`, `turn_started`, `relay_delivered` or
+`delivery_error`. See the
 [metric reference](../reference/metrics.md). Log lines use fixed text and never
 include message content.
 

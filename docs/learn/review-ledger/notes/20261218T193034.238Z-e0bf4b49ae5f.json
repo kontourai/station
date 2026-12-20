@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"scripts/evals/station-control-tool-use/README.md","note":"station-control-policy.ts gains stationControlRouteReturnsNoDelegatedResult and DELEGATED_RESULT_FREE_ROUTES (#4853) and splits bestIndexedRoute out of matchStationControlRoute without changing its result. The README's only claim, that refusals come from stationControlRefusalBody, is untouched.","inputs":["scripts/evals/station-control-tool-use/README.md","src-server/tools/station-control-policy.ts"]}
+  ]
+}

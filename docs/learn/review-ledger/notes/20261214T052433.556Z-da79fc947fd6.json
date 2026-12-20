@@ -1,0 +1,7 @@
+{
+  "revision": "a1e6ecbe5ad0fcb0ce6d26d301751c640fbc1dfc",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Checked #5869: the phone and desktop approval sheets share the same lazy automation chat marker. The hold note and decision controls still render in the applicable approval sheets.","inputs":["src-ui/src/components/chat/ApprovalSheetProvider.tsx"]}
+  ]
+}

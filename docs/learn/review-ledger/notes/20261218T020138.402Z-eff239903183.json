@@ -1,0 +1,7 @@
+{
+  "revision": "af0d73b7812b2b2be96d9ee671b982139e4361f7",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Gallery product assertions, second pass: checked the hit-target bullet against tests/helpers/hit-target-audit.ts (paint, strict and content containment cut the target and scroll reach at the padding box whatever the overflow; overflow clips without containment keep the border-box cut, listed as a known limit in the helper) and the occluded-by-bar paragraph against the occlusion audit in tests/helpers/gallery-ui-audit.ts (a modal, the expanded dock or an open popup exempts only controls outside it; a popup is open as a shown popover or non-modal dialog, or by an expanded trigger outside it that names it or has the matching aria-haspopup; scrim and outside-a-modal exemptions; dock scroll reach) and the fixtures in scripts/__tests__/gallery-ui-audit.browser.test.ts. Other sections unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts","tests/helpers/hit-target-audit.ts"]}
+  ]
+}

@@ -124,7 +124,6 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
   test('on a 390px phone Retry (row and dock) and the held Refresh are 44px targets', async () => {
     const page = await open(390);
     try {
-      const heights: Record<string, number> = {};
       for (const [name, scope, label] of [
         ['sidebar Retry', 'sidebar', 'Retry'],
         ['dock Retry', 'dock', 'Retry'],
@@ -134,17 +133,9 @@ describe.skipIf(!chromiumAvailable)('state family geometry', () => {
           .locator(`[data-case="${scope}"]`)
           .getByRole('button', { name: label, exact: true })
           .boundingBox();
-        heights[name] = Math.round(box?.height ?? 0);
+        expect.soft(box?.width, name).toBeGreaterThanOrEqual(44);
+        expect.soft(box?.height, name).toBeGreaterThanOrEqual(44);
       }
-      expect(
-        Object.fromEntries(
-          Object.entries(heights).map(([k, v]) => [k, v >= 44]),
-        ),
-      ).toEqual({
-        'sidebar Retry': true,
-        'dock Retry': true,
-        'held Refresh': true,
-      });
     } finally {
       await page.close();
     }

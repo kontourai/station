@@ -1,0 +1,9 @@
+{
+  "revision": "6adf891c6501765f70426703c0911c60a3e0725f",
+
+  "notes": [
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked after three tests were added for a new pull request Task's fields, the outside-author marker, and nothing shown with the new item preview off; existing tests are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked after three tests were added for a new pull request Task's fields, the outside-author marker, and nothing shown with the new item preview off; existing tests are unchanged.","inputs":["src-ui/src/__tests__/TaskWorkspaceView.test.tsx"]}
+  ]
+}

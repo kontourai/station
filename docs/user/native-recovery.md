@@ -114,7 +114,10 @@ then open Station again.
 
 Some home or schema refusals occur before the supervisor starts. They show a
 separate **Exit**-only dialog and start no backend. Repeatedly launching the app
-does not repair the refused home.
+does not repair the refused home. If a newer version of Station last used this
+folder, keep it intact and reopen it with a compatible version. To use an
+older version, restore a compatible backup to a separate folder or start
+with a new empty folder. Do not reset the newer home to force a downgrade.
 
 If Station's built-in Node component cannot start, its dialog asks you to
 reinstall the app. A helper timeout has a separate message: exit and try again,
@@ -205,9 +208,9 @@ reveal is deferred; macOS may show the native startup cover described above.
 Once ready, the same reveal authority focuses the window.
 
 The [desktop tray](https://github.com/kontourai/station/blob/main/docs/guides/desktop-tray.md) controls the local Station
-server even when you are viewing a remote Station. Choose **Refresh server
+server even when you are viewing a remote Station. Choose **More → Refresh server
 status** to check it now. **Restart built-in server…** is available while the
-server is running or after automatic retries run out. It stays disabled during
+server is running or after automatic retries run out. It stays hidden during
 transitions and when a home or policy problem needs fixing first. For an
 installed service, use **Start installed service** or **Stop installed
 service…** when available. Stop and Restart ask for confirmation because they

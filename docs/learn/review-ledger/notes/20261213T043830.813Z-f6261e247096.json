@@ -1,0 +1,7 @@
+{
+  "revision": "8b0c7796adffda5d1ce48a3d9b5cd85ed89045de",
+
+  "notes": [
+    {"path":"docs/user/sharing-answers.md","note":"A held chat's menu shows its reason once above the disabled rows; these pages' claims are unaffected.","inputs":["src-ui/src/components/chat/TurnActionsMenu.tsx"]}
+  ]
+}

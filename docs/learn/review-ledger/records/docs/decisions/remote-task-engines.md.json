@@ -1,0 +1,21 @@
+{
+  "path": "docs/decisions/remote-task-engines.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Vendor-specific remote execution, approval and acknowledgement boundaries.",
+
+  "limits": "No external task submission, vendor status observation or data transfer was attempted.",
+
+  "sources": [
+    "packages/contracts/src/remote-task-engine.ts",
+
+    "src-server/services/remote-task-engines/service.ts",
+
+    "src-server/routes/remote-task-engines/__tests__/remote-task-engine-routes.test.ts"
+  ],
+
+  "checks": []
+}

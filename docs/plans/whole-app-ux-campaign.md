@@ -1,11 +1,5 @@
 # Whole-app UX campaign
 
-> **Activity retirement amendment:** Activity and its Quick review pane are
-> removed. Home and the inbox list work; Session links and child transcripts
-> open in Chat. The Activity-specific delivery notes below describe the earlier
-> design. See [placement](../design/placement.md) for migration and URL compatibility.
-
-
 This execution plan belongs to [#4506](https://github.com/kontourai/station/issues/4506).
 The issue owns changing runner grants, journey results, prerequisites, findings and
 PR state. This document owns scope, source routing, acceptance and handoff rules.
@@ -33,6 +27,9 @@ One repair or a published PR does not complete a feature lane.
 
 ## Ownership map
 
+Use the [functional domain map](../../CONTEXT-MAP.md#functional-domains) to
+find the code and tests behind each journey. One domain can contribute to
+several lanes. Keep one record per journey, including shared handoffs.
 Thread links and current ownership are maintained in the issue roster. Stable lane
 IDs below let results survive thread/context changes without copying live status here.
 
@@ -49,7 +46,7 @@ IDs below let results survive thread/context changes without copying live status
 | UX-09 Knowledge | Personal store, Project Sources/import, Library, Meeting Notes, speech/walkthroughs, previews, offline reading, root custody/learning and host images | Knowledge settings, source/import views and examples; [knowledge](../guides/knowledge.md) |
 | UX-10 Collaboration | Profile/My access/People, invitations/roles/member views, Task sharing/presence/revocation, account/passkey and answer-share boundaries | Profile, account/member and sharing controls; [sharing answers](../user/sharing-answers.md) |
 | UX-11 Browser/Device | Browser setup/profiles/navigation/control/dialogs/capture, Device setup/session/input/hosts, artifact/developer tools and Chat/Task transitions | Browser/Device panes and routes; [Browser](../guides/browser-workspace.md), [Device](../guides/mobile-device-workspace.md) |
-| UX-12 Attention | Inbox/history/input replies/snooze, delivery/sound/push, Activity/Related return, usage/feedback/export/Personal views and monitoring | Notifications, Activity, Insights and telemetry owners; matrix Activity/Monitoring routes |
+| UX-12 Attention | Inbox/history/input replies/snooze, delivery/sound/push, return to the originating Chat or Task, usage/feedback/export/Personal views and monitoring | Inbox, Chat, Insights and telemetry owners |
 | UX-13 Preferences | Settings topics/search/deep links/scopes/save/discard, themes/accent/loading, shortcuts/conflicts, account sync/import, keyboard/focus/contrast | Settings catalog and views, Appearance, shortcut preferences; [settings](../user/settings.md) |
 | UX-14 Native | Cold/warm startup, restart/service ownership/reconnect, updater, tray/window restore, mobile foreground/background/intake and permission recovery | `src-desktop/` and native adapters; [native recovery](../user/native-recovery.md), [native verification](../guides/native-shell-verification.md) |
 
@@ -57,8 +54,10 @@ IDs below let results survive thread/context changes without copying live status
 
 The [destination registry](../../src-ui/src/app-shell/destination-registry.ts) owns
 root destinations and advertisement. Include Home, Agents, Skills (`/skills`),
-Connections, Registry, Plugins, Notifications, Automations, Developer, Appearance,
-Settings and Profile. Activity is a region surface with a canonical deep link.
+Connections, Registry, Plugins, Inbox, Automations, Developer, Appearance,
+Settings and Profile. Check [legacy links](../../src-ui/src/app-shell/__tests__/routing.inbox-redirects.test.ts)
+as well. An old `/activity` link opens Inbox. With a Session ID it opens
+that Session in Chat. See [placement](../design/placement.md) for migration.
 The [domain parser](../../src-ui/src/app-shell/routing.ts) also owns Agent and
 connection children, project creation/editing/layouts/panes, Task and Board URLs.
 Include legacy redirects and browser Back/Forward; palette aliases are entry
@@ -71,7 +70,7 @@ failures and retries separately. A catalog response only establishes discovery.
 The [built-in renderer registry](../../src-ui/src/workspace-panes/builtinWorkspacePaneRegistry.tsx)
 and resolved pane catalog route Chat, Task editor/conversation, Coding/files/diff/
 terminal, Plan/Readiness/Trust, Browser, file preview, plugin draft, PR, layout,
-Home, Activity/review, Agents, Device, terminal sessions, spatial Board, Board and
+Home, Agents, Device, terminal sessions, spatial Board, Board and
 Basis. Installed plugin descriptors/renderers add catalog entries: test availability,
 permission, removed bindings and recovery, not only built-in renderers.
 
@@ -102,13 +101,14 @@ and retained cancellation/audit where applicable. Catalog membership is not acce
 | Browser/Device | Browser experience/artifacts, Device developer loop and Codex-bound Browser/Device tools |
 | Extensions | Plugin recovery inventory, visual skills and chat apps; CLI/API recovery inventory differs from activation recovery UI |
 | Knowledge | Local speech, walkthroughs, reviewed learning lifecycle and host-image consumers; host-image binding was enabled by default in the inventory revision |
-| Automation | GitHub observations/actions, isolated repairs, workload budget settings and Project supervision; general management UI remains designed where no caller exists |
+| Automation | GitHub observations/actions, isolated repairs and Project supervision; general management UI remains designed where no caller exists |
 | Attention/Connections | Attention snooze, reviewed usage tariffs and fleet consumer probes |
 | Workspace/Preferences | Global find across the header, command shortcut and Project Search; Device developer tools plus independent flow, readiness, trust, sheet gesture and Station route switches |
 
-Knowledge coordinates source/asset trust consumers; Extensions owns
-`integration-content-trust` and visual skills, which graduated from preview
-in #6294. Experimental read-only S3
+For workload budgets, verify the [owner's editor](../user/settings.md#workload-memory-budgets)
+with Developer tools on and the cleanup notice with it off. Knowledge coordinates
+source and asset trust. Extensions owns `integration-content-trust` and visual
+skills. Visual skills graduated in #6300. Experimental read-only S3
 sources require their explicit environment opt-in and separate AWS acceptance;
 no provisioning is authorized by this campaign. Library and Meeting Notes are
 installable examples, not unconditional built-in pages. Meeting Notes compile
@@ -128,7 +128,11 @@ Each implemented journey in the issue needs:
 - Create/edit/use/remove where applicable; reload/persistence; cancellation/unsaved
   work; loading/empty/error/retry; denial and cross-surface return.
 - Desktop and narrow-phone actions, keyboard/focus, target size and theme checks
-  appropriate to the changed behavior.
+  appropriate to the changed behavior. Inspect the rendered result in both
+  themes. Check wrapping, spacing, contrast, focus order and whether the next
+  action stays visible with long content and the phone keyboard open. Compare
+  equivalent controls across surfaces. Retain sanitized captures of visual
+  defects and fixes with the viewport and theme.
 - Baseline/injected failure/restored result for defects, finding/PR links and limits.
 
 Keep evidence types explicit: source inspection; controlled mounted caller; browser
@@ -187,7 +191,7 @@ checks and the merge queue own final integration qualification.
 | ID | Expected user outcome | Joint owners and evidence prerequisites |
 | --- | --- | --- |
 | INT-01 | Fresh zero-provider Home → Connections → Agent → first Chat → history/reload | Entry, Connections, Chat; distinguish controlled engine from real account |
-| INT-02 | UI-create Project/Task → accept/dispatch → Activity waiting/input reply → status/return/reload | Projects, Chat, Attention; verify Session association and no lost/duplicate proposal |
+| INT-02 | UI-create Project/Task → accept/dispatch → Inbox request → reply in Chat → status/return/reload | Projects, Chat, Attention; verify Session association and no lost/duplicate proposal |
 | INT-03 | Registry preview/deny/install → layout/pane → reload → disable/remove/recover | Extensions, Boards, Preferences; current permissions and dynamic catalog |
 | INT-04 | File/diff/terminal → Add to chat → PR guide/review → Task return | Workspace, Chat, Projects; integrated terminal revision and disposable repository |
 | INT-05 | Browser/Device capture → Task review/comment/resolve → share/revoke | Browser, Knowledge, Projects, Collaboration; distinguish seeded clip from actual capture |

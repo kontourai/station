@@ -1,0 +1,11 @@
+{
+  "revision": "492204ed4c6b518659e97b19dfa8f273feba44ac",
+
+  "notes": [
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Checked all three event field lists against the automation contract. Each supports repository. The opened events still require github-poll, the preview and an author association. The episode field already limits episodes to workflow runs. The compact matcher description changes no grants, confirmation steps or rule JSON. The agent context test and four proposal, route and store suites passed with the original byte limits.","inputs":["src-server/tools/station-control-automation-proposal-tools.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked all three event field lists against the automation contract. Each supports repository. The opened events still require github-poll, the preview and an author association. The episode field already limits episodes to workflow runs. The compact matcher description changes no grants, confirmation steps or rule JSON. The agent context test and four proposal, route and store suites passed with the original byte limits.","inputs":["src-server/tools/station-control-automation-proposal-tools.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Checked all three event field lists against the automation contract. Each supports repository. The opened events still require github-poll, the preview and an author association. The episode field already limits episodes to workflow runs. The compact matcher description changes no grants, confirmation steps or rule JSON. The agent context test and four proposal, route and store suites passed with the original byte limits.","inputs":["src-server/tools/station-control-automation-proposal-tools.ts"]}
+  ]
+}

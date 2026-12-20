@@ -258,6 +258,7 @@ export function offerInboxUndo(
       message,
       tone: 'info',
       duration: 8000,
+      undo: true,
       actions: [{ label: 'Undo', onClick: onUndo }],
       onDismiss: () => untrackPendingUndo(id),
     });

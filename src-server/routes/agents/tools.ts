@@ -32,6 +32,7 @@ import {
 } from '../../runtime/mcp/mcp-apps-metadata.js';
 import { resolveMCPToolUIRef } from '../../runtime/mcp/mcp-ui-resolver.js';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
+import { requestMayBeAnAgent } from '../../security/coding-authority.js';
 import { normalizePersistedToolServerReason } from '../../security/tool-server-reason.js';
 import { toolServerExecutionReview } from '../../security/tool-server-review.js';
 import {
@@ -63,6 +64,7 @@ import { stationKnowledgeToolCatalog } from '../../tools/station-knowledge-mcp-s
 import { resolveHomeDir } from '../../utils/paths.js';
 import { normalizeToolName } from '../../utils/tool-name-normalizer.js';
 import {
+  appResourceSchema,
   errorMessage,
   getBody,
   integrationEnabledSchema,
@@ -94,6 +96,7 @@ async function readIntakeJson(c: Context): Promise<unknown> {
  * Absent in legacy/test wiring → the proxy keeps its original direct behavior.
  */
 export interface McpUiCallDeps {
+  appDataPreview?: import('../../services/feature-previews/feature-preview-registry.js').FeaturePreviewSelector;
   authorizeOperator?: (c: Context) => Promise<void>;
   /** Injectable for local icon route tests; production defaults to Station home. */
   integrationIconAssets?: Pick<IntegrationIconAssets, 'resolve'>;
@@ -1569,6 +1572,59 @@ export function createToolRoutes(
       });
     } catch (error: unknown) {
       return c.json({ success: false, error: errorMessage(error) }, 400);
+    }
+  });
+
+  app.post('/:id/app-resource', async (c) => {
+    c.header('Cache-Control', 'private, no-store');
+    const enabled = () =>
+      mcpUiCallDeps.appDataPreview?.select({
+        enabled: () => true,
+        disabled: () => false,
+      }) === true;
+    if (!enabled())
+      return c.json(
+        {
+          success: false,
+          code: 'feature_preview_disabled',
+          previewId: 'connected-app-data',
+          settingsPath:
+            '/settings?view=feature-previews&highlight=feature-previews',
+          error:
+            'Enable Connected app data in Settings → Advanced → Feature previews.',
+        },
+        404,
+      );
+    const actor = accountActor(c);
+    if (!actor || requestMayBeAnAgent(c.req.raw))
+      return c.json(
+        { success: false, error: 'A personal Station account is required.' },
+        403,
+      );
+    const result = appResourceSchema.safeParse(
+      await c.req.json().catch(() => null),
+    );
+    if (!result.success)
+      return c.json(
+        { success: false, error: 'Expected a source, resource and action.' },
+        400,
+      );
+    try {
+      const data = await mcpService.readAppResource(
+        param(c, 'id'),
+        actor.principalId,
+        result.data,
+        c.req.raw.signal,
+        enabled,
+      );
+      if (!enabled() || accountActor(c)?.principalId !== actor.principalId)
+        throw new Error();
+      return c.json({ success: true, data });
+    } catch {
+      return c.json(
+        { success: false, error: 'Could not read the connected resource.' },
+        502,
+      );
     }
   });
 

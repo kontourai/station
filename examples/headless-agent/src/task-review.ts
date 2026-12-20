@@ -50,6 +50,13 @@ type Review = Annotation & {
   answer: string;
 };
 type Confirm<T> = (preview: T) => Promise<boolean>;
+type Verdict = 'accept' | 'reject';
+type Decision = {
+  version: string;
+  verdict: Verdict;
+  proposalId: string;
+  occurredAt: string;
+};
 
 function checkReview(review: Review, invite: Invitation, lineCount: number) {
   if (
@@ -390,9 +397,77 @@ export function taskReviewer(input: {
       },
       auth,
     );
-    if (result.kind !== 'committed' && result.kind !== 'duplicate')
+    if (
+      (result.kind !== 'committed' && result.kind !== 'duplicate') ||
+      result.receipt.proposalId !== id
+    )
       throw new Error('Review import refused');
+    // A saved intent alone does not prove that the room received the review.
+    record(id, 'published', version);
     return result;
+  }
+
+  async function decide(
+    id: string,
+    packet: Packet,
+    verdict: Verdict,
+    confirm: Confirm<{
+      taskId: string;
+      audience: string;
+      text: string;
+      review: Review;
+      plan: string;
+      verdict: Verdict;
+    }>,
+  ) {
+    if (verdict !== 'accept' && verdict !== 'reject')
+      throw new Error('Choose accept or reject');
+    const { invite, taskId, createdAt, lines } = active(id);
+    const review = open<Review>(packet, 'reply', invite.reviewer);
+    checkReview(review, invite, lines);
+    const version = digest(packet.body);
+    if (load(id, 'published') !== version)
+      throw new Error('Confirm import of this exact review first');
+    const text = [
+      verdict === 'accept' ? 'Review accepted' : 'Review rejected',
+      `Review ${id} · SHA-256 ${version}`,
+      `Plan ${invite.revision} · SHA-256 ${invite.digest}`,
+    ].join('\n');
+    const plan = await current(id);
+    if (
+      (await confirm({ taskId, audience, text, plan, review, verdict })) !==
+      true
+    )
+      throw new Error('Decision canceled');
+    await current(id);
+    // Keep the first confirmed choice even if the append loses its reply.
+    // A concurrent opposite decision must never get its own room proposal.
+    record(id, 'decision', {
+      version,
+      verdict,
+      proposalId: randomUUID(),
+      occurredAt: new Date().toISOString(),
+    });
+    const saved = load<Decision>(id, 'decision');
+    if (!saved || saved.verdict !== verdict || saved.version !== version)
+      throw new Error('Conflicting review decision');
+    const outcome = await appendProjectTaskRoomHumanMessage(
+      api,
+      {
+        taskId,
+        expectedTaskCreatedAt: createdAt,
+        proposalId: saved.proposalId,
+        occurredAt: saved.occurredAt,
+        text,
+      },
+      auth,
+    );
+    if (
+      (outcome.kind !== 'committed' && outcome.kind !== 'duplicate') ||
+      outcome.receipt.proposalId !== saved.proposalId
+    )
+      throw new Error('Decision not confirmed');
+    return outcome;
   }
 
   return {
@@ -403,5 +478,6 @@ export function taskReviewer(input: {
     start,
     reply,
     publish,
+    decide,
   };
 }

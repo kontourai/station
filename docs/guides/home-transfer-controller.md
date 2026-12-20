@@ -26,19 +26,57 @@ its own home, identity, and ports. A controller cannot bind its own environment
 as a remote home. Two participant identities cannot alias the same remote
 Station identity.
 
-The controller currently requires POSIX and one running controller process.
-Create an existing private directory owned by that service user, outside every
-portable Station home, and set this when starting the controller:
+Run one controller process. Keep its database in a private directory outside
+every portable Station home. Use the account that runs the server. The
+controller checks the directory at startup and creates the database on the
+first authorized request. Hosted tenant mode is unavailable.
+
+**macOS and Linux** (including a Linux Station inside WSL2)
 
 ```bash
-export STATION_HOME_AUTHORITY_DATABASE=/private/controller-state/authority.sqlite
+mkdir -m 700 "$HOME/.station-controller"
+export STATION_HOME_AUTHORITY_DATABASE="$HOME/.station-controller/authority.sqlite"
 ```
 
-Replace the example with your deployment's external path. The directory must
-already exist with mode `0700`; database and SQLite sidecars must be private
-regular single-link files owned by the controller user. In a container, mount
-separate controller state with the service UID as owner, outside the Station
-home volume. Windows controller storage and hosted tenant mode are unavailable.
+In WSL2 use a Linux home on the distribution's own filesystem. Give the Linux
+Station its own identity, home and ports. Never point it at a running Windows
+Station's storage. In a container, use a separate persistent volume owned by
+the service user.
+
+### Windows private storage
+
+**Keep a copy** and **Move room** work directly in the Windows desktop app
+with its personal server. Station creates their private folder automatically.
+Only use the steps below for a Task transfer controller or manual enrollment.
+
+Choose a new folder on a local fixed NTFS drive. In Windows PowerShell 5.1,
+run this once as the Station user. Change the folder name for each purpose.
+
+```powershell
+$folder = Join-Path $env:LOCALAPPDATA 'StationController'
+if (Test-Path -LiteralPath $folder) { throw 'Choose a new folder' }
+$me = [Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl = [Security.AccessControl.DirectorySecurity]::new()
+$acl.SetOwner($me)
+$acl.SetAccessRuleProtection($true, $false)
+$acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+    $me, 'FullControl', 'ContainerInherit, ObjectInherit', 'None', 'Allow'))
+[void][IO.Directory]::CreateDirectory($folder, $acl)
+```
+
+For a controller, set this in the shell that starts Station each time.
+
+```powershell
+$env:STATION_HOME_AUTHORITY_DATABASE = Join-Path $env:LOCALAPPDATA 'StationController\authority.sqlite'
+```
+
+Station checks that only the current account controls the folder and that new
+files inherit that protection. If Windows assigns new files to Administrators
+by default, Station first verifies the private parent and the single access
+rule for your account, then sets that account as the owner and verifies it.
+Avoid junctions, network shares and synced
+folders. On every platform the database and SQLite sidecars must be private
+regular files with one link each, owned by the controller user.
 
 SQLite uses WAL and FULL synchronization. Keep controller backups separate from
 home exports and stop the controller before backing it up. Do not run a second
@@ -555,9 +593,10 @@ copying and cannot undo a completed move.
 
 ### Set up the pair
 
-1. Use two personal POSIX Stations on the same build with distinct homes,
+1. Use two personal Stations on the same build with distinct homes,
    Station identities and local disks. Keep hosted tenancy, accounts and
    Project sharing off. Enable **Station Fleet** in Feature Previews on both.
+   Either side can use Windows, macOS or Linux. WSL is optional.
    This path uses no third controller or external authority database.
 2. Use the same portable Project on both Stations. Check the portable `id`
    in each Project's `manifest.json`. Open the source room. Leave the target room **unopened
@@ -610,7 +649,9 @@ sequenceDiagram
 1. Record each local `id` from its `project.json`.
    Generate a fresh UUID and a random 32-byte key for this pair. Store the
    following JSON under a private, owner-only directory **outside both homes**
-   on each server. Use mode `0700` for the directory and `0600` for the file.
+   on each server. On macOS and Linux use directory mode `0700` and file mode
+   `0600`. On Windows create a [private folder](#windows-private-storage)
+   and create the JSON file inside it so it inherits the folder's permissions.
    Replace each placeholder. Only `slug` can differ between copies. Never
    use the pairing credential as the key or include either secret in a Project.
 
@@ -640,7 +681,7 @@ sequenceDiagram
 
 ### Optional independent witness
 
-Use a third personal POSIX Station on a separate failure domain. Enable
+Use a third personal Station on a separate failure domain. Enable
 Station Fleet there. Give the source and standby separate `home:transfer`
 grants on the witness, then register its HTTPS origin and the corresponding
 credential on each peer. Keep the original direct pairing for content.
@@ -718,8 +759,35 @@ duplicate sign-ins. If the original Station is already offline when you open
 the app, select the standby yourself and
 check its status. There is no automatic switch back.
 
+### Verify a room move between computers
+
+The [live room check](../../scripts/room-copy-live.mts) creates a temporary
+Project and Station home on each computer. Use the same revision and Node 24
+on both. Run `npm run dependencies:ci` in both checkouts. In WSL2, use Linux
+Node and keep the checkout and temporary files on the Linux filesystem.
+
+Use a free port on both computers. The example uses `47311`. Set
+`STATION_ROOM_LIVE_PORT` to that port on both. Generate a fresh 32-byte random
+key and set `STATION_ROOM_LIVE_KEY` to the same 64 hexadecimal characters
+on both through a private channel. Keep the key out of shell history.
+
+| Step | Computer | Command |
+| --- | --- | --- |
+| 1. Receive | Destination | `node --import tsx scripts/room-copy-live.mts target` |
+| 2. Connect | Source | `ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:47311:127.0.0.1:47311 studio` |
+| 3. Move | Source, second terminal | `node --import tsx scripts/room-copy-live.mts source` |
+
+Replace `studio` with your SSH destination. Leave the authenticated tunnel
+open during the test. The check takes the destination offline briefly, saves
+a message on the source, then moves the room. It verifies the history in order
+and confirms that only the destination accepts writes after both homes reopen.
+
+Check that **both processes exit successfully**. Close the tunnel and clear
+the test variables. This exercises the server's room operations with synthetic
+data. It does not test an installed desktop app or replace a backup.
+
 The [setup tests](../../src-server/runtime/routes/__tests__/project-room-setup.test.ts),
 [HTTP tests](../../src-server/runtime/routes/__tests__/project-room-continuity.test.ts)
 and [process test](../../src-server/runtime/routes/__tests__/project-room-continuity.process.test.ts)
-exercise isolated homes on loopback. They do not certify a two-machine
-installation or provide a general backup procedure.
+exercise isolated homes on one computer. The [cross-platform replay](../../scripts/room-copy-platforms.mts)
+checks signed requests across operating systems without a live connection.

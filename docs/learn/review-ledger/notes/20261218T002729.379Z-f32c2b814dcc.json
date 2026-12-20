@@ -1,0 +1,7 @@
+{
+  "revision": "499e7e2d14711bf861418fc0431a0a0914d634d3",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"FileMentionAutocomplete only changed its import path; @ file behaviour described is unchanged","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/FileMentionAutocomplete.tsx"]}
+  ]
+}

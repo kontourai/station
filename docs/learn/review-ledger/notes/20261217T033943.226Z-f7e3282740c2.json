@@ -1,0 +1,137 @@
+{
+  "revision": "433ba3db00adc510dd486d700be3fab2d5cc8e28",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Traced the run route middleware to current request identity and Task read and execution checks. Grants and lists use the stable Project id, TaskGraph resolves a workspace by slug, and the same folder must still be selected when the Task is created. Keeping the helper constants local changes no wire fields.","inputs":["docs/reference/api.md","src-server/routes/projects/__tests__/open-factory-run-routes.test.ts","src-server/routes/projects/open-factory-run-routes.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/open-factory/open-factory-git-snapshot.ts","src-server/services/open-factory/open-factory-review-host.ts","src-server/services/open-factory/open-factory-run-service.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the live rehearsal and Task against the walkthrough. The new labels describe stage instructions and model execution limits. The Task panel resolves the stable Project id and the support matrix uses the same layout at both widths. None of these changes enables additional capabilities.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx","src-ui/src/views/project-settings/OpenFactoryRunParts.tsx","src-ui/src/views/project-settings/OpenFactoryRuns.css","src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx","src-ui/src/views/project-settings/__tests__/ProjectOpenFactoryRunsSection.test.tsx","src-ui/src/views/project-settings/openFactoryRunClient.ts","src-ui/src/views/task-workspace/TaskOpenFactoryRunPanel.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"The personal rehearsal routes now bind the same conversation and room identities as Task routes. The canonical read and execution checks are intact. Enrollment, step-up, sessions, transport, other Project routes and the hosted exclusion are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The rehearsal panel takes the resolved Project id for its scoped query while the Task still refers to its Project by slug. The surrounding conversation, Plan, sharing and non-rehearsal Task views are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The rehearsal panel takes the resolved Project id for its scoped query while the Task still refers to its Project by slug. The surrounding conversation, Plan, sharing and non-rehearsal Task views are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"The rehearsal panel takes the resolved Project id for its scoped query while the Task still refers to its Project by slug. The surrounding conversation, Plan, sharing and non-rehearsal Task views are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The rehearsal panel takes the resolved Project id for its scoped query while the Task still refers to its Project by slug. The surrounding conversation, Plan, sharing and non-rehearsal Task views are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"The rehearsal panel takes the resolved Project id for its scoped query while the Task still refers to its Project by slug. The surrounding conversation, Plan, sharing and non-rehearsal Task views are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The rehearsal panel takes the resolved Project id for its scoped query while the Task still refers to its Project by slug. The surrounding conversation, Plan, sharing and non-rehearsal Task views are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"The rehearsal panel takes the resolved Project id for its scoped query while the Task still refers to its Project by slug. The surrounding conversation, Plan, sharing and non-rehearsal Task views are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"The rehearsal panel takes the resolved Project id for its scoped query while the Task still refers to its Project by slug. The surrounding conversation, Plan, sharing and non-rehearsal Task views are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"The rehearsal panel takes the resolved Project id for its scoped query while the Task still refers to its Project by slug. The surrounding conversation, Plan, sharing and non-rehearsal Task views are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"Reviewed the operator gate by heading with its nested stage and attempt tag. The gallery asserts two stage records with model execution disabled and checks that revise needs a note. The walkthrough sends no gate response. Other screens and transport fixtures are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the operator gate by heading with its nested stage and attempt tag. The gallery asserts two stage records with model execution disabled and checks that revise needs a note. The walkthrough sends no gate response. Other screens and transport fixtures are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the operator gate by heading with its nested stage and attempt tag. The gallery asserts two stage records with model execution disabled and checks that revise needs a note. The walkthrough sends no gate response. Other screens and transport fixtures are unchanged.","inputs":["tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the operator gate by heading with its nested stage and attempt tag. The gallery asserts two stage records with model execution disabled and checks that revise needs a note. The walkthrough sends no gate response. Other screens and transport fixtures are unchanged.","inputs":["tests/screenshots.spec.ts"]}
+  ]
+}

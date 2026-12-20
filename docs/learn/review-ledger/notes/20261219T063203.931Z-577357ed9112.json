@@ -1,0 +1,37 @@
+{
+  "revision": "7391576955d9502e99aa8168375d77875cbbc92b",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/ai-sdk-engine.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/design/strands-migration.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/config.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"runtime-initialize registers the pinned voice upgrade on the pinned local listener after the dedicated voice listener attaches. Startup order, agent configuration, engines and every other listener are unchanged.","inputs":["src-server/runtime/bootstrap/runtime-initialize.ts"]}
+  ]
+}

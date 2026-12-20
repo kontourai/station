@@ -1,0 +1,11 @@
+{
+  "revision": "04a607c68b91a64703d36baf5bdcddf23fd5d372",
+
+  "notes": [
+    {"path":"docs/guides/code-quality.md","note":"Verified the GitHub Actions path provisions Chromium through the bounded installer and both local and hosted scans require the browser for the overlay measurements. Local runs keep the caller's browser path or use the worktree installation. The scan list, focused runner and documentation freshness policy remain unchanged.","inputs":["docs/guides/code-quality.md","scripts/run-repo-scan-suites.mjs","scripts/__tests__/run-repo-scan-suites.test.ts"]},
+
+    {"path":"docs/guides/documentation.md","note":"Reviewed runRepoScans after adding Chromium setup. It still applies advisory freshness in shallow scan jobs and preserves a caller-selected freshness mode. The required scoped documentation verdict remains with the truth gate.","inputs":["docs/guides/documentation.md","scripts/run-repo-scan-suites.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The code-quality clarification documents the real Chromium dependency of the existing scan suite. It leaves child-process classification, focused verification and code-health review unchanged.","inputs":["scripts/AGENTS.md","docs/guides/code-quality.md"]}
+  ]
+}

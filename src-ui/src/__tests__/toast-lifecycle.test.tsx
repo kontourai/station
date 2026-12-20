@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+
 import {
   act,
   cleanup,
@@ -8,6 +9,7 @@ import {
 } from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
+import { reviewAppMessage } from '../components/notifications/ToastActivity';
 import { ToastProvider, toastStore } from '../contexts/ToastContext';
 import { PRESENCE_FALLBACK_MS } from '../hooks/usePresenceList';
 
@@ -354,3 +356,227 @@ test.each(['hover', 'focus', 'details'] as const)(
     expect(screen.queryByText('Read after promotion')).toBeNull();
   },
 );
+
+const preview = (mode: 'all' | 'important' | 'quiet' = 'all') =>
+  render(
+    <ToastProvider stationScope="station-a">
+      <NotificationContainer preview={{ mode, projects: [], perProject: {} }} />
+    </ToastProvider>,
+  );
+
+test('a burst becomes one reviewable group without displacing a failure or replaying stale cards', () => {
+  const retry = vi.fn();
+  toastStore.upsert({
+    message: 'Upload paused',
+    tone: 'error',
+    actions: [{ label: 'Retry', onClick: retry }],
+  });
+  for (let i = 1; i <= 8; i++)
+    toastStore.show(
+      `Done ${i}`,
+      undefined,
+      5000,
+      undefined,
+      undefined,
+      'success',
+    );
+  preview();
+  expect(screen.getAllByTestId('toast-card')).toHaveLength(1);
+  fireEvent.click(screen.getByRole('button', { name: 'Review 8 updates' }));
+  const group = screen.getByRole('dialog');
+  expect(group.textContent).toContain('Done 1');
+  expect(group.textContent).toContain('Done 8');
+  expect(group.textContent).not.toContain('Upload paused');
+  fireEvent.click(screen.getByRole('button', { name: 'Close updates' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss updates' }));
+  expect(screen.queryByText('Done 1')).toBeNull();
+  advance(500);
+  act(() => {
+    toastStore.show('Done 1', undefined, 5000, undefined, undefined, 'success');
+  });
+  expect(toastStore.getHistorySnapshot()[0]).toMatchObject({
+    message: 'Done 1',
+    occurrences: 2,
+    timestamp: Date.now(),
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+  expect(retry).toHaveBeenCalledOnce();
+});
+
+test('a card opens details without running its command, and a destination opens once', () => {
+  const remove = vi.fn();
+  const open = vi.fn();
+  toastStore.upsert({
+    message: 'Draft ready',
+    actions: [{ label: 'Delete', onClick: remove }],
+  });
+  toastStore.upsert({
+    message: 'Thread ready',
+    actions: [{ label: 'Open', opensDestination: true, onClick: open }],
+  });
+  preview();
+  fireEvent.click(screen.getByRole('button', { name: 'Open Thread ready' }));
+  expect(open).toHaveBeenCalledOnce();
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Details for Draft ready' }),
+  );
+  expect(screen.getByRole('dialog').textContent).toContain('Draft ready');
+  expect(remove).not.toHaveBeenCalled();
+});
+
+test('Important only keeps failures and requests, while Project Off also quiets failures', () => {
+  for (const [projectId, urgency] of [
+    ['muted', 'failed'],
+    ['active', 'attention'],
+    ['active', 'done'],
+  ]) {
+    toastStore.show(`${projectId} ${urgency}`, undefined, 5000, undefined, {
+      envelope: {
+        v: 1,
+        source: { kind: 'system', subsystem: 'build', projectId },
+        audience: { kind: 'owner' },
+        urgency,
+        interrupt: 'default',
+      },
+    });
+  }
+  toastStore.showTurnActivity({
+    sessionId: 'other',
+    conversationTitle: 'Review',
+    message: 'Turn stopped',
+    failed: true,
+    onNavigate: vi.fn(),
+  });
+  render(
+    <ToastProvider stationScope="station-a">
+      <NotificationContainer
+        preview={{
+          mode: 'important',
+          projects: [{ id: 'active', name: 'Ship it', slug: 'release' }],
+          perProject: { muted: 'off' },
+        }}
+      />
+    </ToastProvider>,
+  );
+  expect(screen.getByText('Turn stopped')).toBeTruthy();
+  expect(screen.getByText('active attention')).toBeTruthy();
+  expect(screen.getByText('Ship it')).toBeTruthy();
+  expect(screen.queryByText('muted failed')).toBeNull();
+  expect(screen.queryByText('active done')).toBeNull();
+  expect(
+    toastStore
+      .getHistorySnapshot()
+      .filter((item) => item.presentation === 'quiet'),
+  ).toHaveLength(2);
+});
+
+test('Quiet retains actions in memory, leaves approval decisions explicit and drops callbacks on a Station change', () => {
+  const approve = vi.fn();
+  const retry = vi.fn();
+  toastStore.showToolApproval({
+    sessionId: 'a',
+    agentName: 'Alex',
+    toolName: 'Read',
+    actions: [{ label: 'Allow', onClick: approve }],
+  });
+  const id = toastStore.upsert({
+    message: 'Sync failed',
+    tone: 'error',
+    actions: [{ label: 'Retry', onClick: retry }],
+  });
+  preview('quiet');
+  expect(screen.queryByText('Sync failed')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: '1 pending approval' }));
+  expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
+  expect(approve).not.toHaveBeenCalled();
+  fireEvent.keyDown(document, { key: 'Escape' });
+  act(() => reviewAppMessage(id));
+  expect(screen.getByRole('dialog').textContent).toContain('Sync failed');
+  const action = screen.getByRole('button', { name: 'Retry' });
+  act(() => toastStore.bindScope('station-b'));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  fireEvent.click(action);
+  expect(retry).not.toHaveBeenCalled();
+});
+
+test('review holds the selected group steady while later messages join the summary, and the group settles without a replay', () => {
+  for (const text of ['One', 'Two', 'Three']) toastStore.show(text);
+  preview();
+  fireEvent.click(screen.getByRole('button', { name: 'Review 3 updates' }));
+  act(() => {
+    toastStore.show('Four');
+  });
+  advance(12000);
+  expect(screen.getByRole('dialog').textContent).not.toContain('Four');
+  fireEvent.click(screen.getByRole('button', { name: 'Close updates' }));
+  const summary = screen.getByRole('button', { name: 'Review 4 updates' });
+  fireEvent.blur(summary, { relatedTarget: document.body });
+  advance(8000);
+  expect(screen.queryByRole('button', { name: 'Review 4 updates' })).toBeNull();
+  expect(screen.queryByTestId('toast-card')).toBeNull();
+  expect(
+    toastStore
+      .getHistorySnapshot()
+      .filter((item) => item.presentation === 'quiet'),
+  ).toHaveLength(4);
+});
+
+test('a minimized Undo that fails can be dismissed', async () => {
+  toastStore.upsert({
+    message: 'Snoozed',
+    undo: true,
+    actions: [
+      {
+        label: 'Undo',
+        onClick: async () => {
+          throw new Error('offline');
+        },
+      },
+    ],
+  });
+  preview('quiet');
+  fireEvent.click(screen.getByRole('button', { name: 'Minimize undo notice' }));
+  await act(async () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+  });
+  expect(screen.getByRole('alert').textContent).toContain('Try again');
+  fireEvent.click(screen.getByRole('button', { name: 'Dismiss notification' }));
+  advance(PRESENCE_FALLBACK_MS);
+  expect(screen.queryByText('Snoozed')).toBeNull();
+});
+
+test('agent preferences override Project delivery and the Station default', () => {
+  for (const agent of ['builder', 'reviewer', 'writer']) {
+    toastStore.show(agent, undefined, 5000, undefined, {
+      envelope: {
+        v: 1,
+        source: {
+          kind: 'agent',
+          agent,
+          sessionId: agent,
+          assurance: 'bound',
+          projectId: 'a',
+        },
+        audience: { kind: 'owner' },
+        urgency: 'attention',
+        interrupt: 'default',
+      },
+    });
+  }
+  render(
+    <ToastProvider stationScope="station-a">
+      <NotificationContainer
+        preview={{
+          mode: 'all',
+          projects: [],
+          agentNotifications: 'all',
+          perProject: { a: 'off' },
+          perAgent: { builder: 'all', reviewer: 'off' },
+        }}
+      />
+    </ToastProvider>,
+  );
+  expect(screen.getByText('builder')).toBeTruthy();
+  expect(screen.queryByText('reviewer')).toBeNull();
+  expect(screen.queryByText('writer')).toBeNull();
+});

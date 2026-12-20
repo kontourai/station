@@ -152,6 +152,7 @@ const NEW_SEATBELT_LEGS = [
   'a Unix socket listens inside the confined TMPDIR, which stays within the socket budget',
   'the short root beside the session directory is neither writable nor readable',
   'a process with an overlapping workspace is never observed confined',
+  'direct networking permits DNS but denies the credential service and data protection Keychain',
 ];
 
 test('the live Seatbelt profile preserves captured requirements and requires the new kernel legs', () => {
@@ -701,8 +702,10 @@ describe('statuses read from a real run of every skip form', () => {
 
 describe('the pinned profile agrees with the real test file', () => {
   test.each([
-    // 59 must-pass + 5 may-skip + 2 not-required (#4755 added 3 must-pass legs).
-    ['seatbelt.process.test.ts', 'seatbelt-kernel', SEATBELT_FILE, 66],
+    // 62 must-pass + 5 may-skip + 2 not-required (#4755 added 3 must-pass
+    // legs; #4807 added the hidden-link replacement and linked-root legs;
+    // #6652 added one more).
+    ['seatbelt.process.test.ts', 'seatbelt-kernel', SEATBELT_FILE, 69],
     // 52 must-pass + 3 may-skip today (#4770).
     [
       'bubblewrap.process.test.ts',

@@ -1,0 +1,15 @@
+{
+  "revision": "67386e0e19255b7a66fddabf39346f15407b5353",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Traced all rehearsal handlers after separating the read-only Git preview and run display from the mutation service. All nine operations still use the same operator, Task access and grant checks. The type-only Project adapter import and shared refusal helper leave response codes and paths unchanged.","inputs":["docs/reference/api.md","src-server/runtime/routes/open-factory-run-composition.ts","src-server/services/open-factory/open-factory-run-refusal.ts","src-server/services/open-factory/open-factory-run-service.ts","src-server/services/open-factory/open-factory-run-preview.ts","src-server/services/open-factory/open-factory-run-view.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked both example files against the actual Station Blueprint and worker. The public guide links out to the source files because they are outside the published docs. Its independent one-stage example and gate behavior are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked TaskGraph's ownership of idempotent Task creation and status against the new rehearsal service. The preview and view modules own Git planning and the operator projection. Neither dispatches an engine or creates a Session. Existing Task dispatch and Project identity handling are unchanged.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The example links to the two Station files on GitHub without changing any feature controls, permissions or other settings.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The example links to the two Station files on GitHub without changing any feature controls, permissions or other settings.","inputs":["docs/user/settings.md"]}
+  ]
+}

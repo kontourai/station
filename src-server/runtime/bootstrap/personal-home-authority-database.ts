@@ -14,6 +14,12 @@ import {
   sep,
 } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat';
+import {
+  assertContinuityDirectory,
+  assertContinuityFiles,
+  assertContinuityPath,
+} from '../../security/continuity-storage.js';
 
 export const HOME_AUTHORITY_DATABASE_ENV = 'STATION_HOME_AUTHORITY_DATABASE';
 
@@ -25,16 +31,13 @@ export function createPersonalHomeAuthorityDatabase(
   if (configuredPath === undefined) return undefined;
   const invalid = () =>
     new Error(
-      `${HOME_AUTHORITY_DATABASE_ENV} requires a private external database on POSIX`,
+      `${HOME_AUTHORITY_DATABASE_ENV} requires a private external database`,
     );
-  if (
-    process.platform === 'win32' ||
-    !isAbsolute(configuredPath) ||
-    configuredPath !== configuredPath.trim()
-  )
-    throw invalid();
-  const home = realpathSync(homeDir);
-  const parent = realpathSync(dirname(configuredPath));
+  assertContinuityPath(configuredPath);
+  if (configuredPath !== configuredPath.trim()) throw invalid();
+  const configuredParent = dirname(configuredPath);
+  const home = realpathSync.native(homeDir);
+  const parent = realpathSync.native(configuredParent);
   const location = relative(home, parent);
   if (
     !location ||
@@ -44,19 +47,29 @@ export function createPersonalHomeAuthorityDatabase(
   )
     throw invalid();
   const databasePath = resolve(parent, basename(configuredPath));
-  const parentIdentity = lstatSync(parent);
+  const parentIdentity = lstatSync(parent, { bigint: true });
   const checkParent = () => {
-    const info = lstatSync(parent);
+    // Inspect the configured path itself on Windows. Resolving it first would
+    // hide a junction that redirected the controller to another directory.
+    assertContinuityDirectory(
+      process.platform === 'win32' ? configuredParent : parent,
+    );
+    const info = lstatSync(parent, { bigint: true });
     if (
       info.dev !== parentIdentity.dev ||
       info.ino !== parentIdentity.ino ||
-      !info.isDirectory() ||
-      info.isSymbolicLink() ||
-      info.uid !== process.getuid?.() ||
-      (info.mode & 0o077) !== 0 ||
-      realpathSync(dirname(configuredPath)) !== parent
+      realpathSync.native(configuredParent) !== parent
     )
       throw invalid();
+  };
+  const checkFiles = () => {
+    const paths = [databasePath];
+    for (const suffix of ['-wal', '-shm', '-journal']) {
+      const path = databasePath + suffix;
+      if (lstatSync(path, { throwIfNoEntry: false })) paths.push(path);
+    }
+    assertContinuityFiles(paths);
+    return lstatSync(databasePath, { bigint: true });
   };
   checkParent();
   return () => {
@@ -68,45 +81,17 @@ export function createPersonalHomeAuthorityDatabase(
       } finally {
         closeSync(fd);
       }
-      const directory = openSync(parent, 'r');
-      try {
-        fsyncSync(directory);
-      } finally {
-        closeSync(directory);
-      }
+      fsyncDirectorySync(parent);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
     }
-    const checkFile = (path: string) => {
-      const info = lstatSync(path);
-      if (
-        !info.isFile() ||
-        info.isSymbolicLink() ||
-        info.nlink !== 1 ||
-        info.uid !== process.getuid?.() ||
-        (info.mode & 0o077) !== 0
-      )
-        throw invalid();
-      return info;
-    };
-    const checkSidecars = () => {
-      for (const suffix of ['-wal', '-shm', '-journal']) {
-        try {
-          checkFile(databasePath + suffix);
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-        }
-      }
-    };
-    const identity = checkFile(databasePath);
-    checkSidecars();
+    const identity = checkFiles();
     const db = new DatabaseSync(databasePath);
     try {
       checkParent();
-      const opened = checkFile(databasePath);
+      const opened = checkFiles();
       if (opened.dev !== identity.dev || opened.ino !== identity.ino)
         throw invalid();
-      checkSidecars();
       db.exec(
         'PRAGMA busy_timeout=1000; PRAGMA journal_mode=WAL; PRAGMA synchronous=FULL',
       );

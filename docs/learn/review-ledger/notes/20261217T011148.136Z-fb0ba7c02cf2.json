@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked API/SDK/contract routing against the API delta. The integration status and Task write-back reads, SDK readers, contracts and the services/chat-apps adapter registry it cites are unchanged; only UI-gate and retained-data sentences changed.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]}
+  ]
+}

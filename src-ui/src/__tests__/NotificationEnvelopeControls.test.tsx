@@ -3,7 +3,11 @@
  */
 
 import type { Notification } from '@kontourai/station-contracts/notification';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
@@ -14,6 +18,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@kontourai/station-sdk')>();
   return {
+    ...actual,
     NotificationPreferencesRequestError:
       actual.NotificationPreferencesRequestError,
     fetchNotificationPreferences: (...args: unknown[]) =>
@@ -31,14 +36,19 @@ vi.mock('@kontourai/station-sdk/notification-read', () => ({
     markNotificationRead(...(args as [])),
 }));
 const navigate = vi.fn();
-vi.mock('../contexts/NavigationContext', () => ({
+const authority = {
+  apiBase: 'http://station.test',
+  authorityKey: 'operator',
+  isCurrent: () => true,
+};
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
   navigationStore: { navigate: (...args: unknown[]) => navigate(...args) },
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://station.test' }),
 }));
 
-import { NotificationCard } from '../components/notifications/NotificationCard';
 import { NotificationHistoryItem } from '../components/notifications/NotificationHistoryItem';
 
 function agentNotification(): Notification {
@@ -76,6 +86,15 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
 }
 
+function AlertPreferences({ read }: { read: () => Promise<string> }) {
+  const result = useQuery({
+    queryKey: ['notification-preferences', 'default'],
+    queryFn: read,
+    staleTime: Infinity,
+  });
+  return <span>{result.data}</span>;
+}
+
 function preferencesRoute(present: boolean | 503) {
   const refusal = (status: number) =>
     new NotificationPreferencesRequestError('refused', status);
@@ -90,11 +109,9 @@ function renderHistoryItem(notification = agentNotification()) {
   return render(
     <NotificationHistoryItem
       notification={notification}
-      isActionPending={false}
-      isDismissPending={false}
-      onAction={vi.fn()}
-      onDismiss={vi.fn()}
-      onOpen={vi.fn()}
+      authority={authority}
+      menuItems={[]}
+      context={[]}
     />,
     { wrapper },
   );
@@ -111,25 +128,68 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
   test('attributes a notification to its agent when no chat title is available', async () => {
     preferencesRoute(false);
     renderHistoryItem();
-    expect(screen.getByTestId('notification-attribution').textContent).toBe(
-      'from builder',
-    );
+    expect(screen.getByText('from builder')).toBeTruthy();
   });
 
   test('offers Mute only once the preferences route answers, and mutes through it', async () => {
     preferencesRoute(true);
     renderHistoryItem();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Mute this agent' }),
+      await screen.findByRole('button', { name: 'More actions' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: 'Mute this agent' }),
     );
     await screen.findByText('Muted');
     expect(patchPreferences).toHaveBeenCalledWith(
       { perAgent: { builder: 'off' } },
       'http://station.test',
+      authority,
     );
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
     expect(
-      screen.getByRole('button', { name: 'Mute this project' }),
+      screen.getByRole('menuitem', {
+        name: 'Mute agent notifications from this project',
+      }),
     ).toBeTruthy();
+  });
+
+  test('muting a Project refreshes the active alert preferences as well as the availability probe', async () => {
+    preferencesRoute(true);
+    let level = 'all';
+    patchPreferences.mockImplementation(async () => {
+      level = 'off';
+      return { schemaVersion: 1 };
+    });
+    render(
+      <>
+        <AlertPreferences read={async () => level} />
+        <NotificationHistoryItem
+          notification={agentNotification()}
+          authority={authority}
+          menuItems={[]}
+          context={[]}
+        />
+      </>,
+      { wrapper },
+    );
+    await screen.findByText('all');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'More actions' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('menuitem', {
+        name: 'Mute agent notifications from this project',
+      }),
+    );
+    await screen.findByText('off');
+    await screen.findByText('Agent notifications from this project muted');
+    expect(fetchPreferences).toHaveBeenCalledTimes(2);
+    expect(patchPreferences).toHaveBeenCalledWith(
+      { perProject: { 'proj-1': 'off' } },
+      'http://station.test',
+      authority,
+    );
   });
 
   test('without the preferences route there is no Mute to press', async () => {
@@ -151,18 +211,8 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
 
   test('following the title opens the session and marks the notification read', async () => {
     preferencesRoute(false);
-    render(
-      <NotificationCard
-        notification={agentNotification()}
-        onDismiss={vi.fn()}
-      />,
-      {
-        wrapper,
-      },
-    );
-    fireEvent.click(
-      screen.getByRole('link', { name: 'Need approval to run migration' }),
-    );
+    renderHistoryItem();
+    fireEvent.click(screen.getByRole('link', { name: 'Open chat' }));
     await waitFor(() =>
       expect(markNotificationRead).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'n-1' }),
@@ -185,9 +235,7 @@ describe('inbox rows for enveloped notifications (#2587)', () => {
       },
     };
     renderHistoryItem(newer);
-    expect(
-      screen.getByRole('link', { name: 'Need approval to run migration' }),
-    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Open' })).toBeTruthy();
     expect(screen.queryByTestId('notification-attribution')).toBeNull();
     await new Promise((resolve) => setTimeout(resolve, 20));
     expect(screen.queryByRole('button', { name: /Mute/ })).toBeNull();

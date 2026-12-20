@@ -2,12 +2,13 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { getRequestListener } from '@hono/node-server';
 import { Hono } from 'hono';
 import { afterEach, expect, vi } from 'vitest';
 import { trackTempDirs } from '../../../../__test-utils__/temp-dirs.js';
 import { FileStorageAdapter } from '../../../../domain/file-storage-adapter.js';
+import { prepareContinuityDirectory } from '../../../../security/continuity-storage.js';
 import type { EventBus } from '../../../../services/orchestration/event-bus.js';
 import { PeerCredentialStore } from '../../../../services/peers/peer-credential-store.js';
 import { ProjectManifestStore } from '../../../../services/projects/project-manifest-store.js';
@@ -103,10 +104,10 @@ async function station(slug: string) {
     id: security.devicePairing.environmentId(),
     peers: new PeerCredentialStore(home),
     project,
-    path: join(temp('station-private-'), 'mirror.json'),
+    path: join(temp('station-private-'), 'enrollment', 'mirror.json'),
   };
 }
-async function listen(app: Hono) {
+export async function listen(app: Hono) {
   const server = createServer(getRequestListener(app.fetch));
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -265,6 +266,7 @@ export async function pairedRoomHosts(witnessed = false) {
       sourceDeviceId: await register(a),
       targetDeviceId: await register(b),
     };
+    prepareContinuityDirectory(dirname(w.path));
     writeFileSync(w.path, JSON.stringify({ transfer, witness: descriptor }), {
       mode: 0o600,
     });
@@ -297,12 +299,14 @@ export async function pairedRoomHosts(witnessed = false) {
         'operator-credential',
       );
   }
-  for (const host of [a, b])
+  for (const host of [a, b]) {
+    prepareContinuityDirectory(dirname(host.path));
     writeFileSync(
       host.path,
       JSON.stringify({ ...config, witness, slug: host.project.slug }),
       { mode: 0o600 },
     );
+  }
 
   let target = start(b);
   app.route(

@@ -42,8 +42,13 @@ export async function downloadDesktopUpdate(): Promise<void> {
  * resolved state says why nothing is installing (a failed install returns
  * to `ready` with an `install` error).
  */
-export function installDesktopUpdateAndRestart(): Promise<DesktopUpdateState> {
-  return invokeTauri<DesktopUpdateState>('desktop_update_install');
+export function installDesktopUpdateAndRestart(
+  updateAll?: readonly [number, number],
+): Promise<DesktopUpdateState> {
+  return invokeTauri<DesktopUpdateState>(
+    'desktop_update_install',
+    updateAll ? { updateAll } : undefined,
+  );
 }
 
 /** Rejects when the native side could not persist the policy. */

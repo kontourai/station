@@ -5,6 +5,7 @@ import {
   FAST_CHECKS_PLAN_KIND,
   FAST_CHECKS_RECEIPT_KIND,
   FAST_CHECKS_SHARD_COUNT,
+  fastChecksPlanShardCount,
   fastChecksShardCount,
   parseFastChecksShard,
   sliceFastChecksPlan,
@@ -118,8 +119,9 @@ function verify({
 }
 
 describe('fast-checks adaptive shard count', () => {
-  // Small and medium plans keep exactly their pre-#5829 counts; only a plan
-  // above 1,600 files (four shards of 400) takes more than four.
+  // Small and medium plans keep exactly their pre-#5829 counts; by file
+  // count alone only a plan above 1,600 files (four shards of 400) takes more
+  // than four. #6693 adds the process-heavy term below.
   test.each([
     [0, 1],
     [1, 1],
@@ -157,6 +159,94 @@ describe('fast-checks adaptive shard count', () => {
     expect(() => fastChecksShardCount(value as number)).toThrow(
       'non-negative integer',
     );
+  });
+});
+
+describe('fast-checks process-heavy shard density (#6693)', () => {
+  // Literal boundaries: above 300 files a shard takes at most 35
+  // process-heavy files; at 300 files or fewer the count is unchanged.
+  test.each([
+    // [files, process-heavy, shards]
+    [100, 100, 1],
+    [300, 300, 3],
+    [301, 140, 4],
+    [301, 141, 5],
+    [1193, 140, 4],
+    // #6693: ~386 files and 44 process-heavy a shard overran twice.
+    [1545, 177, 6],
+    // 2026-12-09: 1,334 files with 61 process-heavy a shard overran twice.
+    [1334, 242, 7],
+    // The 400-file term still wins when it asks for more.
+    [2758, 100, 7],
+    [2758, 273, 8],
+    [6400, 600, 16],
+    [6400, 6400, 16],
+  ])(
+    '%i files with %i process-heavy take %i shard(s)',
+    (fileCount, processHeavy, expected) => {
+      expect(fastChecksShardCount(fileCount, { processHeavy })).toBe(expected);
+    },
+  );
+
+  test('keeps every shard of a plan above 300 files at 35 process-heavy files or fewer below the cap', () => {
+    for (let fileCount = 301; fileCount <= 3000; fileCount += 37)
+      for (
+        let processHeavy = 0;
+        processHeavy <= fileCount;
+        processHeavy += 13
+      ) {
+        const count = fastChecksShardCount(fileCount, { processHeavy });
+        expect(count).toBeLessThanOrEqual(16);
+        if (count < 16)
+          expect(
+            processHeavy / count,
+            `${fileCount}/${processHeavy}`,
+          ).toBeLessThanOrEqual(35);
+        expect(count).toBeGreaterThanOrEqual(fastChecksShardCount(fileCount));
+      }
+  });
+
+  test.each([
+    [-1, 'process-heavy count'],
+    [1.5, 'process-heavy count'],
+    [11, 'process-heavy count'],
+  ])('rejects a process-heavy count of %s', (processHeavy, message) => {
+    expect(() => fastChecksShardCount(10, { processHeavy })).toThrow(message);
+  });
+
+  test('the plan count reads the process-heavy group, and its slices carry at most 35 of those files each', () => {
+    // The #6693 merge-group plan's shape.
+    const files = (prefix: string, length: number) =>
+      Array.from({ length }, (_, i) => `${prefix}/f-${i}.test.ts`);
+    const subject = plan([
+      { resourceGroup: 'ordinary', files: files('o', 1356) },
+      { resourceGroup: 'process-heavy', files: files('h', 177) },
+      { resourceGroup: 'process-exclusive', files: files('x', 10) },
+      { resourceGroup: 'credential-ledger-exclusive', files: files('c', 1) },
+      { resourceGroup: 'shared-output', files: files('s', 1) },
+    ]);
+    expect(subject.fileCount).toBe(1545);
+    const count = fastChecksPlanShardCount(subject);
+    expect(count).toBe(6);
+    const slices = Array.from({ length: count }, (_, offset) =>
+      sliceFastChecksPlan(subject, { index: offset + 1, count }),
+    );
+    const inGroup = (
+      slice: ReturnType<typeof sliceFastChecksPlan>,
+      name: string,
+    ) =>
+      slice.groups.find((group) => group.resourceGroup === name)?.files
+        .length ?? 0;
+    for (const slice of slices) {
+      expect(inGroup(slice, 'process-heavy')).toBeLessThanOrEqual(30);
+      expect(inGroup(slice, 'process-exclusive')).toBeLessThanOrEqual(2);
+    }
+    // The same files grouped as ordinary keep the four-shard count.
+    expect(
+      fastChecksPlanShardCount(
+        plan([{ resourceGroup: 'ordinary', files: files('o', 1545) }]),
+      ),
+    ).toBe(4);
   });
 });
 

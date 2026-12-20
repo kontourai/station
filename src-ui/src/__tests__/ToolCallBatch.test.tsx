@@ -4,7 +4,7 @@ import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
  * @vitest-environment jsdom
  */
 
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import {
   ChatWorkspacePreviewContext,
@@ -103,7 +103,6 @@ describe.each(['streaming', 'settled', 'folded'] as const)(
           textContent=""
           chatFontSize={14}
           showReasoning={showReasoning}
-          showToolDetails={false}
           isStreamingMessage={false}
           foldWork={phase === 'folded'}
         />
@@ -120,7 +119,9 @@ describe.each(['streaming', 'settled', 'folded'] as const)(
       fireEvent.click(summary);
       expect(summary.getAttribute('aria-expanded')).toBe('true');
       fireEvent.click(
-        screen.getByRole('button', { name: /Reasoning · 4 words/ }),
+        screen.getByRole('button', {
+          name: 'Reasoning: Compare the available sources · 4 words',
+        }),
       );
       expect(screen.getByText('Compare the available sources')).toBeTruthy();
       expect(screen.getByText('Read source.ts')).toBeTruthy();
@@ -349,7 +350,6 @@ test('explicit batch disclosure shows tool rows when inline details are hidden',
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       isStreamingMessage={false}
     />,
   );
@@ -384,7 +384,6 @@ test('two consecutive tool calls collapse to the batch summary, not two rows', a
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       isStreamingMessage={false}
     />,
   );
@@ -418,7 +417,6 @@ test('a UI milestone remains the same mounted node while an adjacent batch toggl
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       isStreamingMessage={false}
     />,
   );
@@ -431,6 +429,12 @@ test('a UI milestone remains the same mounted node while an adjacent batch toggl
   fireEvent.click(toggle);
   expect(screen.getByText('Milestone reached')).toBe(milestone);
 });
+
+async function settleApprovalControls(): Promise<void> {
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+}
 
 test('a collapsed run still surfaces Allow once under the summary', async () => {
   const onToolApproval = vi.fn();
@@ -459,7 +463,6 @@ test('a collapsed run still surfaces Allow once under the summary', async () => 
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       isStreamingMessage={true}
       onToolApproval={onToolApproval}
     />,
@@ -467,11 +470,15 @@ test('a collapsed run still surfaces Allow once under the summary', async () => 
   expect(
     await screen.findByRole('button', { name: /1 file read, 1 file edit/ }),
   ).toBeTruthy();
+  // The approval controls load on demand (#5869): settle every copy before
+  // counting, so a second one could not appear after the count.
+  await settleApprovalControls();
   expect(screen.getAllByRole('button', { name: 'Allow once' })).toHaveLength(1);
   fireEvent.click(
     screen.getByRole('button', { name: /1 file read, 1 file edit/ }),
   );
   expect(await screen.findByText('Edit secrets.env')).toBeTruthy();
+  await settleApprovalControls();
   expect(screen.getAllByRole('button', { name: 'Allow once' })).toHaveLength(1);
   fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
   expect(onToolApproval).toHaveBeenCalled();
@@ -493,7 +500,6 @@ test('a solo tool call stays an inline row with no batch button', () => {
       textContent=""
       chatFontSize={14}
       showReasoning={false}
-      showToolDetails={true}
       isStreamingMessage={false}
     />,
   );

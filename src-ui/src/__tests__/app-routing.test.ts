@@ -17,12 +17,12 @@ const LEGACY_PATH_CASES = [
   // land on the surface's canonical deep link. `extra`/`anything` are dropped
   // rather than pasted onto `/`: only the meaningful session, focus,
   // notification-read and dock/chat state survives the legacy redirect.
-  ['/sessions', '/notifications'],
-  ['/sessions/', '/notifications'],
+  ['/sessions', '/inbox'],
+  ['/sessions/', '/inbox'],
   ['/sessions/?session=x&extra=y', '/?surface=chat&session=x'],
   ['/sessions?session=x&anything=y', '/?surface=chat&session=x'],
-  ['/activity', '/notifications'],
-  ['/activity/', '/notifications'],
+  ['/activity', '/inbox'],
+  ['/activity/', '/inbox'],
   // #2182: the `station-config` section this named was dissolved into six
   // others, and a redirect cannot pick one of them. It lands on Settings'
   // overview, which shows all of them.
@@ -64,13 +64,15 @@ const LEGACY_PATH_CASES = [
   // #2065: Review is a layout kind a Project places, so the bare spellings —
   // and the retired queue's own two — land on the attention inbox, the one
   // surface that still lists review work across Projects.
-  ['/review', '/notifications'],
-  ['/review/', '/notifications'],
-  ['/review-queue', '/notifications'],
-  ['/review-queue/', '/notifications'],
-  // A stored link that names its Project keeps its item selector and resolves
-  // into that Project's Review layout.
-  ['/review-queue?project=alpha', '/projects/alpha/layouts/review'],
+  ['/review', '/inbox'],
+  ['/review/', '/inbox'],
+  ['/review-queue', '/inbox'],
+  ['/review-queue/', '/inbox'],
+  [
+    '/review-queue?project=alpha',
+    '/projects/alpha/layouts/tasks?lane=in-review',
+  ],
+  // A stored link with an item selector still opens the Project's Review layout.
   [
     '/review-queue?receipt=r-1&project=alpha',
     '/projects/alpha/layouts/review?receipt=r-1',
@@ -86,7 +88,7 @@ const LEGACY_PATH_CASES = [
   // No Project, no guess: the pre-#2065 inbox minted these with no project,
   // and opening a different Project's item would be worse than landing one
   // step away.
-  ['/review-queue?change=change-1', '/notifications'],
+  ['/review-queue?change=change-1', '/inbox'],
   ['/manage/agents', '/agents'],
   ['/manage/agents/planner', '/agents/planner'],
   ['/manage/prompts', '/skills'],
@@ -175,6 +177,7 @@ const CANONICAL_VIEWS = [
   { type: 'registry', tab: 'layouts' },
   { type: 'developer', tab: 'telemetry' },
   { type: 'standing-agents' },
+  { type: 'standing-agents', orbitId: 'team/one' },
   { type: 'schedule' },
   { type: 'automation', name: 'daily digest/one' },
   { type: 'settings' },
@@ -188,6 +191,7 @@ const CANONICAL_VIEWS = [
     reference: { kind: 'task', projectId: 'project/one', id: 'task/two' },
   },
   { type: 'project', slug: 'project' },
+  { type: 'project-files', slug: 'project' },
   { type: 'project-session-board', slug: 'project' },
   { type: 'project-flow-console', slug: 'project', runId: 'run/one' },
   {
@@ -918,10 +922,10 @@ describe('app-shell routing', () => {
  */
 describe('retired Activity route (#928)', () => {
   test.each([
-    ['/activity', '/notifications'],
-    ['/activity/', '/notifications'],
-    ['/sessions', '/notifications'],
-    ['/sessions/', '/notifications'],
+    ['/activity', '/inbox'],
+    ['/activity/', '/inbox'],
+    ['/sessions', '/inbox'],
+    ['/sessions/', '/inbox'],
     ['/activity?session=thread-1', '/?surface=chat&session=thread-1'],
     ['/sessions?session=thread-1', '/?surface=chat&session=thread-1'],
     [
@@ -946,21 +950,21 @@ describe('retired Activity route (#928)', () => {
     ],
     [
       '/activity?openedNotification=n%201&dock=open&chat=c%201&focus=bogus&extra=y',
-      '/notifications?openedNotification=n%201&dock=open&chat=c%201',
+      '/inbox?openedNotification=n%201&dock=open&chat=c%201',
     ],
     ['/activity?session=a%20b', '/?surface=chat&session=a%20b'],
     [
       '/?surface=activity&session=t1&messageSession=t1&messageDirection=sent&messageRequest=r1&extra=y',
       '/?surface=chat&session=t1&messageSession=t1&messageDirection=sent&messageRequest=r1',
     ],
-    ['/activity?session=%20%20&messageRequest=r1', '/notifications'],
+    ['/activity?session=%20%20&messageRequest=r1', '/inbox'],
     ['/activity?session=x%26y%3Dz', '/?surface=chat&session=x%26y%3Dz'],
     [
       '/sessions?session=thread%2Falpha&focus=evidence',
       '/?surface=chat&session=thread%2Falpha&focus=evidence',
     ],
     // `focus` without a session names nothing, on both sides of the redirect.
-    ['/activity?focus=evidence', '/notifications'],
+    ['/activity?focus=evidence', '/inbox'],
     // Any other value of `focus` is ignored rather than carried, exactly as
     // the retired route's own parser ignored it.
     [

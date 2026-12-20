@@ -1,0 +1,23 @@
+{
+  "revision": "8916927e0b36492f10428208d8cafeee10cf179a",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Checked that the Station connections entry still leads to the dock and relay contract. Its ownership section now covers paired answer actions.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Checked the Project profile gate in ChatMessageList. It now shares the answer ownership rule. The form sender, draft store and submission transport are unchanged.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the answer footer, mobile sheet, action bar and proposal card. The original chat retains its actions. Paired chats and records show proposal details without creating a Task. Ratings, trace links and sharing depend on host ownership.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/MessageBubble.answerSessionIdentity.test.tsx","src-ui/src/__tests__/MessageBubble.basisChip.test.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the transcript and Project profile branch. The host action check does not change dock placement, transcript links or navigation history.","inputs":["docs/design/placement.md","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the developer trace control and ratings on the answer row. Trace links require the developer setting and a host answer. Preference storage and answer width are unchanged.","inputs":["docs/design/settings-architecture.md","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced ratings and share links to the host SDK, and proposals to host session relations and task creation. The relay test checks the visible brief, absent controls and outgoing requests. The relay route set and checkpoint access stay unchanged.","inputs":["docs/design/station-connection.md","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the settled relay journey. It still runs in the product browser suite using isolated Stations and a controlled provider. The new assertions inspect a proposal and network requests without changing fixture ownership, test selection or lifecycle.","inputs":["docs/guides/testing.md","tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified the merged preview table and the runtime registrations for Fleet, local task connections, linked history and native previews. Task collaboration still offers profiles for attributed answers in current Project chats and exposes invitations in writable Task rooms. Paired chats and records do not open local Agent profiles.","inputs":["docs/user/settings.md","src-ui/src/__tests__/ChatMessageList.test.tsx","src-ui/src/components/chat/ChatMessageList.tsx","src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked TurnChanges and the conversation route. The host answer controls do not change checkpoint reads, settled snapshot selection, restore preview or confirmation.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

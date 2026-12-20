@@ -193,7 +193,7 @@ describe('PendingPairingReconciler', () => {
 
     expect(callbacks.onTerminalFailure).toHaveBeenCalledWith(
       'Access request expired',
-      'This access request expired before Exact target approved it. Request access again.',
+      'The request to Exact target expired before pairing finished. Request access again.',
     );
     expect(mocks.completePendingPairing).toHaveBeenCalledOnce();
   });

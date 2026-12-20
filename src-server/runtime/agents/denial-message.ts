@@ -178,9 +178,10 @@ export function toolNameForDenialMessage(toolName: string): string {
 
 /**
  * Flatten and cap a foreign fragment. Returns `''` when nothing survives, so
- * the caller renders no empty quotation.
+ * the caller renders no empty quotation. Exported for structured fields (for
+ * example an event's `details`) that carry the same foreign text unquoted.
  */
-function boundQuotedDenialText(text: string): string {
+export function boundQuotedDenialText(text: string): string {
   const flattened = text
     .replace(CONTROL_AND_FORMAT_CHARACTERS, ' ')
     .replaceAll(QUOTE_OPEN, '"')
@@ -188,6 +189,35 @@ function boundQuotedDenialText(text: string): string {
     .replace(/\s+/g, ' ')
     .trim();
   return capCodePoints(flattened, DENIAL_QUOTED_TEXT_MAX_LENGTH);
+}
+
+/**
+ * Render a foreign fragment that a Station sentence names but does not
+ * attribute (for example a tool's path argument): flattened, capped, and
+ * wrapped in typographic quotes it cannot itself contain. Returns `undefined`
+ * when nothing survives, so the caller renders no empty quotation.
+ */
+export function quotedForeignFragment(text: string): string | undefined {
+  const bounded = boundQuotedDenialText(text);
+  return bounded ? `${QUOTE_OPEN}${bounded}${QUOTE_CLOSE}` : undefined;
+}
+
+/**
+ * The attributed quotation `denialReason` appends: attribution first, then the
+ * bounded fragment. Returns `undefined` when nothing survives bounding.
+ *
+ * #319: exported for the post-hoc config-protection warning, the second
+ * consumer of the same hook output, which is a warning rather than a denial
+ * and so does not complete a `Tool '<name>' …` sentence.
+ */
+export function attributedQuotation(
+  quoted: QuotedDenialText,
+): string | undefined {
+  const fragment = quotedForeignFragment(quoted.text);
+  if (!fragment) return undefined;
+  // Attribution first, then the quotation: a reader (or a model) that stops
+  // early still learns the words are not Station's.
+  return `Quoted from the ${quoted.source} (not Station's wording): ${fragment}`;
 }
 
 /** A guardian's words are a quoted reason, separate from tool-authored text. */
@@ -215,11 +245,8 @@ export function denialReason(input: DenialReasonInput): string {
   // Station policing a lexicon inside text it is explicitly presenting as not
   // its own, and a guardian has legitimate cause to quote a hook. The
   // structural claims are the ones worth enforcing, and they hold.
-  const bounded = boundQuotedDenialText(input.quoted.text);
-  if (bounded.length === 0) return sentence;
-  // Attribution first, then the quotation: a reader (or a model) that stops
-  // early still learns the words are not Station's.
-  return `${sentence} Quoted from the ${input.quoted.source} (not Station's wording): ${QUOTE_OPEN}${bounded}${QUOTE_CLOSE}`;
+  const quotation = attributedQuotation(input.quoted);
+  return quotation ? `${sentence} ${quotation}` : sentence;
 }
 
 interface StationDenialInput extends DenialReasonInput {

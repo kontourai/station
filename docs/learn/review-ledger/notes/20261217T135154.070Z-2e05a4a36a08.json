@@ -1,0 +1,19 @@
+{
+  "revision": "71c68e23f3953bb4d5a781727e4ae00972132838",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the Project settings browser fixture. Its Workspace screenshot now lets Playwright settle animations before the existing layout checks. The separate invitation and account recovery fixtures retain their assertions and capture paths. All five Project settings browser cases passed. The four retained invitation images keep their original capture provenance.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-1440-dark.png","note":"Reviewed the Project settings browser fixture. Its Workspace screenshot now lets Playwright settle animations before the existing layout checks. The separate invitation and account recovery fixtures retain their assertions and capture paths. All five Project settings browser cases passed. The four retained invitation images keep their original capture provenance.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-after-390-light.png","note":"Reviewed the Project settings browser fixture. Its Workspace screenshot now lets Playwright settle animations before the existing layout checks. The separate invitation and account recovery fixtures retain their assertions and capture paths. All five Project settings browser cases passed. The four retained invitation images keep their original capture provenance.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-1440-dark.png","note":"Reviewed the Project settings browser fixture. Its Workspace screenshot now lets Playwright settle animations before the existing layout checks. The separate invitation and account recovery fixtures retain their assertions and capture paths. All five Project settings browser cases passed. The four retained invitation images keep their original capture provenance.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/learn/media/project-invitation-before-390-light.png","note":"Reviewed the Project settings browser fixture. Its Workspace screenshot now lets Playwright settle animations before the existing layout checks. The separate invitation and account recovery fixtures retain their assertions and capture paths. All five Project settings browser cases passed. The four retained invitation images keep their original capture provenance.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the Project settings browser fixture. Its Workspace screenshot now lets Playwright settle animations before the existing layout checks. The separate invitation and account recovery fixtures retain their assertions and capture paths. All five Project settings browser cases passed. The four retained invitation images keep their original capture provenance.","inputs":["src-ui/src/__tests__/project-settings.browser.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Agent profile capture after opening the dialog. The keyboard and touch cases both passed, including the current Project admin shown under Setup help and focus restoration. The change delegates screenshot animation handling to Playwright.","inputs":["src-ui/src/__tests__/room-agent-profile.browser.test.tsx"]}
+  ]
+}

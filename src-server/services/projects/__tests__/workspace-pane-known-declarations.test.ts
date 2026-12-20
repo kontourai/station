@@ -197,12 +197,11 @@ describe('known Workspace Pane declarations', () => {
         context: { project: 'present' },
         requirements: { deploymentCapabilities: ['browser-pane'] },
       },
-      // Epic #2323 S3: Plugin preview. Opening it runs nothing, so it carries
-      // no requirement beyond a Project.
       {
         rollout: 'available',
         distribution: 'enabled',
         context: { project: 'present' },
+        requirements: { pluginManifest: true },
       },
       {
         rollout: 'available',

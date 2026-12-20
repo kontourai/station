@@ -122,6 +122,8 @@ export interface ToolDef {
    * used for such a turn only when `allowInstanceFallback` is true.
    */
   credentialOwnership?: ToolCredentialOwnership;
+  /** One operator-selected JSON resource for connected apps using a personal account. */
+  appResourceUri?: string;
   /**
    * How Station identifies itself to a remote tool server's OAuth
    * authorization server. Absent means Dynamic Client Registration, as before.

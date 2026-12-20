@@ -1,0 +1,11 @@
+{
+  "revision": "90b6595a61ae470d3f60162000d8ba98d042cc64",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked merged Settings search and browser push guidance against main. Traced Orbit cards after the empty-state change and verified the shared touch sizing and New Project control keep the same actions. Section preferences stay on this device.","inputs":["docs/user/settings.md","src-ui/src/components/project-sidebar/SidebarSections.css","src-ui/src/components/project-sidebar/SidebarSections.tsx","src-ui/src/views/standing-agents/OrbitDashboard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the sidebar names and menu behavior after the merge. The standalone New Project action retains its placement below the movable groups when Orbit has no Projects. The new class names the action and does not change navigation.","inputs":["docs/user/getting-started.md","src-ui/src/components/project-sidebar/SidebarSections.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the combined Orbit dashboard update and inventory capability documentation against the standing agent routes and contract. Kept the Windows, macOS and Linux operator setup text from main. No HTTP behavior changes in the UI cleanup.","inputs":["docs/reference/api.md"]}
+  ]
+}

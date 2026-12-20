@@ -1,3 +1,4 @@
+import type { GitHubNewItemResource } from '@kontourai/station-contracts/automation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import {
@@ -6,6 +7,7 @@ import {
   listAutomationEpisodes,
   listAutomationRules,
   listAutomationSources,
+  resetAutomationPollStream,
   retryAutomationEpisode,
 } from '../client/automations';
 import { useApiQuery } from '../query-core';
@@ -55,6 +57,22 @@ export function useRetryAutomationEpisode() {
   return useMutation({
     mutationFn: async (episode: { ruleId: string; episodeId: string }) =>
       retryAutomationEpisode(await _getApiBase(), episode),
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: AUTOMATIONS_KEY }),
+  });
+}
+
+/**
+ * `stream-reset` (#5869): start a stopped new item stream again from now.
+ * Refreshes every Automation list when it settles.
+ */
+export function useResetAutomationPollStream() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (stream: {
+      sourceId: string;
+      stream: GitHubNewItemResource;
+    }) => resetAutomationPollStream(await _getApiBase(), stream),
     onSettled: () =>
       queryClient.invalidateQueries({ queryKey: AUTOMATIONS_KEY }),
   });

@@ -1,9 +1,5 @@
-import {
-  type PairingDeepLinkChannel,
-  parseBrowserPairingLink,
-  parsePairingDeepLink,
-} from '@kontourai/station-connect/pairing-deep-link';
-import { useEffect } from 'react';
+import type { PairingDeepLinkChannel } from '@kontourai/station-connect/pairing-deep-link';
+import { useEffect, useRef } from 'react';
 import { nativePlatformPromise } from '../platform/native';
 
 interface UsePairingDeepLinkOptions {
@@ -14,7 +10,10 @@ interface UsePairingDeepLinkOptions {
   onError: (message: string) => void;
 }
 
-/** Bridges only the reviewed native pairing association into the Join UI. */
+const loadPairingLinks = () =>
+  import('@kontourai/station-connect/pairing-deep-link');
+
+/** Only a browser invitation or an enabled native association needs the parser. */
 export function usePairingDeepLink({
   enabled,
   clientChannel,
@@ -22,28 +21,47 @@ export function usePairingDeepLink({
   onPairingPayload,
   onError,
 }: UsePairingDeepLinkOptions): void {
+  // Strip the proof before loading code. Keep it across Strict Mode's effect replay.
+  const invitation = useRef<string | undefined>(undefined);
   useEffect(() => {
-    const parsed = parseBrowserPairingLink(window.location.href);
-    if (!parsed) return;
     const url = new URL(window.location.href);
     const hash = new URLSearchParams(url.hash.slice(1));
-    hash.delete('station-pairing');
-    url.hash = hash.toString();
-    window.history.replaceState(
-      null,
-      '',
-      `${url.pathname}${url.search}${url.hash}`,
+    if (hash.has('station-pairing')) {
+      invitation.current = url.href;
+      hash.delete('station-pairing');
+      url.hash = hash.toString();
+      window.history.replaceState(null, '', url);
+    }
+    const href = invitation.current;
+    if (!href) return;
+    let disposed = false;
+    void loadPairingLinks().then(
+      ({ parseBrowserPairingLink }) => {
+        if (disposed) return;
+        invitation.current = undefined;
+        const parsed = parseBrowserPairingLink(href);
+        if (parsed?.status === 'ok') onPairingPayload(parsed.payload);
+        else if (parsed) onError(parsed.message);
+      },
+      () => {
+        if (disposed) return;
+        invitation.current = undefined;
+        onError(
+          'Station could not open this pairing link. Open the link again.',
+        );
+      },
     );
-    if (parsed.status === 'ok') onPairingPayload(parsed.payload);
-    else onError(parsed.message);
+    return () => {
+      disposed = true;
+    };
   }, [onPairingPayload, onError]);
 
   useEffect(() => {
     if (!enabled || !clientChannel) return;
     let disposed = false;
     let disposeSubscription: (() => void) | undefined;
-    void nativePlatformPromise
-      .then((platform) => {
+    void Promise.all([nativePlatformPromise, loadPairingLinks()])
+      .then(([platform, { parsePairingDeepLink }]) => {
         if (
           disposed ||
           platform.capability('pairing-deep-link').state !== 'enabled'

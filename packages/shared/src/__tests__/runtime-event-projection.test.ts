@@ -3076,6 +3076,58 @@ describe('#2316 retired and cancelled cards, and subagent requests', () => {
     });
   });
 
+  // #6170: a call that never ran is ended by what settled it, so its tool
+  // group's duration has an end.
+  it.each([
+    [
+      'denied',
+      {
+        method: 'request.resolved',
+        requestId: 'req-c1',
+        status: 'denied',
+      },
+    ],
+    [
+      'settled as cancelled',
+      {
+        method: 'request.resolved',
+        requestId: 'req-c1',
+        status: 'cancelled',
+      },
+    ],
+    [
+      'retired by its turn end',
+      { method: 'turn.aborted', turnId: 't-1', reason: 'interrupted' },
+    ],
+  ] as const)('ends a card %s at the settling event', (_name, settle) => {
+    const settledAt = '2026-06-27T00:00:14.000Z';
+    expect(
+      card([...opened({}), ev({ ...settle, createdAt: settledAt } as never)]),
+    ).toMatchObject({ completedAt: settledAt });
+  });
+
+  it('keeps the end a tool result already recorded on a denied card', () => {
+    expect(
+      card([
+        ...opened({}),
+        ev({
+          method: 'tool.completed',
+          turnId: 't-1',
+          toolCallId: 'c1',
+          status: 'error',
+          error: 'denied',
+          createdAt: '2026-06-27T00:00:09.000Z',
+        }),
+        ev({
+          method: 'request.resolved',
+          requestId: 'req-c1',
+          status: 'denied',
+          createdAt: '2026-06-27T00:00:14.000Z',
+        }),
+      ]),
+    ).toMatchObject({ completedAt: '2026-06-27T00:00:09.000Z' });
+  });
+
   it('keeps a subagent request open across the main turn completion only', () => {
     const subagent = opened({ agentId: 'agent-bg' });
     expect(
@@ -3756,6 +3808,25 @@ describe("#4512: Station's continuation after a restart", () => {
       })?.metadata?.stationRestartContinuation,
     ).toBeUndefined();
   });
+
+  it('marks every turn Continue started, whoever pressed it, and keeps its prompt', () => {
+    for (const kind of ['internal', 'operator']) {
+      const row = userRow({ clientTurnId: KEY, clientOrigin: origin(kind) });
+      expect(row?.metadata?.turnInterruptedContinuation).toBe(true);
+      // The stored prompt is untouched: only how the row is presented changes.
+      expect(row?.parts).toEqual([
+        { type: 'text', text: 'Station restarted while you were working.' },
+      ]);
+    }
+    expect(
+      userRow({ clientTurnId: 'send-key-1', clientOrigin: origin('operator') })
+        ?.metadata?.turnInterruptedContinuation,
+    ).toBeUndefined();
+    expect(
+      userRow({ clientOrigin: origin('operator') })?.metadata
+        ?.turnInterruptedContinuation,
+    ).toBeUndefined();
+  });
 });
 
 describe("Station's continuation after a memory kill", () => {
@@ -3962,5 +4033,46 @@ describe('a user-role row a Station flow sent names that flow', () => {
       userRow({ clientOrigin: origin('internal'), dispatchOrigin: 'unknown' })
         ?.metadata?.stationOrigin,
     ).toBeUndefined();
+  });
+});
+
+describe('engine display names on tool parts', () => {
+  it("carries a tool's display names onto its part, including a repeated start", () => {
+    const messages = projectRuntimeEventsToMessages([
+      ev({ method: 'turn.started', turnId: 'names', prompt: 'Scrape it' }),
+      ev({
+        method: 'tool.started',
+        turnId: 'names',
+        toolCallId: 'fc',
+        toolName: 'mcp__claude_ai_Firecrawl__firecrawl_scrape',
+        arguments: {},
+      }),
+      // A re-emission that adds the titles updates the same part.
+      ev({
+        method: 'tool.started',
+        turnId: 'names',
+        toolCallId: 'fc',
+        toolName: 'mcp__claude_ai_Firecrawl__firecrawl_scrape',
+        toolTitle: 'Firecrawl scrape',
+        toolServerTitle: 'Firecrawl',
+        arguments: {},
+      }),
+      ev({
+        method: 'tool.started',
+        turnId: 'names',
+        toolCallId: 'plain',
+        toolName: 'Bash',
+        arguments: { command: 'ls' },
+      }),
+    ]);
+    const tools = messages
+      .at(-1)
+      ?.parts.filter((part) => part.type === 'tool-invocation');
+    expect(tools).toHaveLength(2);
+    expect(tools?.[0]).toMatchObject({
+      toolTitle: 'Firecrawl scrape',
+      toolServerTitle: 'Firecrawl',
+    });
+    expect(tools?.[1]).not.toHaveProperty('toolTitle');
   });
 });

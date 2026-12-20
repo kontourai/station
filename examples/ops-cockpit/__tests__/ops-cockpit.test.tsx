@@ -124,7 +124,7 @@ test('the strip collapses and scoped reads clear when another Station refuses ac
   };
   const view = render(mounted(first));
   await screen.findByText('Home chat started');
-  const toggle = screen.getByRole('button', { name: 'Standing Agents' });
+  const toggle = screen.getByRole('button', { name: 'Orbit' });
   fireEvent.click(toggle);
   expect(toggle.getAttribute('aria-expanded')).toBe('false');
   expect(screen.getByText('Triage').closest('[hidden]')).toBeTruthy();
@@ -142,7 +142,7 @@ test('the strip collapses and scoped reads clear when another Station refuses ac
   view.rerender(mounted(second));
   expect(screen.queryByText('Triage')).toBeNull();
   expect(screen.queryByText('Review migration')).toBeNull();
-  await screen.findByText('Standing Agents access is unavailable.');
+  await screen.findByText('Orbit access is unavailable.');
   expect(
     screen.getByText('Work lanes are unavailable on this Station.'),
   ).toBeTruthy();

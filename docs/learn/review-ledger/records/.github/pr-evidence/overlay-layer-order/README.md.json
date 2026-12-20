@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/overlay-layer-order/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Chromium evidence for #1684 and #1696 that a modal scrim now sits above the pending-approval notification: the command launcher, mobile task context and Composer Actions sheet at 390 and 1440 pixels in both themes. Added on 2026-11-18 by commit 9e49cb5ae1 (PR #5211, fix(ui): put active dock modals above notifications).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note records that both broader routed tests stopped before opening the dialogs because their fixtures expected older controls.",
+
+  "sources": [],
+
+  "checks": []
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "88d7bff47b30b581bc1f64cb55a2d43409bceb61",
+
+  "notes": [
+    {"path":"examples/meeting-transcription/README.md","note":"Checked after the SDK root exported sharedAnswerReviewQueryKey. The example's SDK imports and transcription setup are unaffected by a new Task review query key.","inputs":["examples/meeting-transcription/README.md","packages/sdk/src/index.ts"]}
+  ]
+}

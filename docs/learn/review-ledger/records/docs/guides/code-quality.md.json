@@ -114,7 +114,27 @@
 
     "scripts/a11y-ratchet.mjs",
 
-    "scripts/__tests__/a11y-ratchet.test.ts"
+    "scripts/__tests__/a11y-ratchet.test.ts",
+
+    ".githooks/pre-commit",
+
+    "scripts/install-git-hooks.mjs",
+
+    "scripts/agent-hook-doctor.mjs",
+
+    "scripts/implementation-check.mjs",
+
+    "scripts/lib/changed-sources.mjs",
+
+    "scripts/lib/implementation-review.mjs",
+
+    "scripts/type-laundering-gate.mjs",
+
+    "scripts/__tests__/implementation-check.test.ts",
+
+    "scripts/__tests__/agent-hook-doctor.test.ts",
+
+    "scripts/__tests__/run-repo-scan-suites.test.ts"
   ],
 
   "checks": [

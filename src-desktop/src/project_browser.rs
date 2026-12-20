@@ -107,6 +107,102 @@ fn open(app: &tauri::AppHandle, label: &str, site: Url, _id: [u8; 16]) -> tauri:
     Ok(())
 }
 
+// On macOS, removing the named store alone can leave its cookies available
+// to a new WebView with the same identifier. Clear the contents directly.
+#[cfg(target_os = "macos")]
+async fn clear_site_data(app: &tauri::AppHandle, id: [u8; 16]) -> Result<(), String> {
+    use objc2::MainThreadMarker;
+    use objc2_foundation::{NSDate, NSUUID};
+    use objc2_web_kit::WKWebsiteDataStore;
+
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    app.run_on_main_thread(move || {
+        let Some(mtm) = MainThreadMarker::new() else {
+            return;
+        };
+        let done = block2::RcBlock::new(move || {
+            let _ = tx.try_send(());
+        });
+        // SAFETY: the caller checks macOS 14 availability. WebKit runs on
+        // the main thread and copies the completion block for its async call.
+        unsafe {
+            let store = WKWebsiteDataStore::dataStoreForIdentifier(&NSUUID::from_bytes(id), mtm);
+            store.removeDataOfTypes_modifiedSince_completionHandler(
+                &WKWebsiteDataStore::allWebsiteDataTypes(mtm),
+                &NSDate::distantPast(),
+                &done,
+            );
+        }
+    })
+    .map_err(|e| e.to_string())?;
+    rx.recv()
+        .await
+        .ok_or_else(|| "Could not clear site data".into())
+}
+
+// WebView2 may keep a closed profile's directory locked for the lifetime of
+// the browser process. Clear the profile through WebView2 instead of renaming
+// its directory. A hidden blank view gives us access without contacting the site.
+#[cfg(target_os = "windows")]
+async fn clear_site_data(app: &tauri::AppHandle, id: [u8; 16]) -> Result<(), String> {
+    use webview2_com::{
+        take_pwstr, ClearBrowsingDataCompletedHandler,
+        Microsoft::Web::WebView2::Win32::{ICoreWebView2Profile2, ICoreWebView2_13},
+    };
+    use windows::core::{Interface, PWSTR};
+
+    let profile = uuid::Uuid::from_bytes(id).simple().to_string();
+    let view = tauri::WebviewWindowBuilder::new(
+        app,
+        format!("browser-preview-clear-{profile}"),
+        tauri::WebviewUrl::External(Url::parse("about:blank").unwrap()),
+    )
+    .visible(false)
+    .focused(false)
+    .profile_identifier(id)
+    .on_navigation(|url| url.as_str() == "about:blank")
+    .build()
+    .map_err(|e| e.to_string())?;
+    let (tx, mut rx) = tauri::async_runtime::channel(1);
+    let started = view.with_webview(move |webview| {
+        // SAFETY: COM calls stay on the WebView's owning thread. Verify the
+        // runtime's actual profile name before clearing any browsing data.
+        let start = || -> windows::core::Result<()> {
+            unsafe {
+                let browser = webview.controller().CoreWebView2()?;
+                let current = browser.cast::<ICoreWebView2_13>()?.Profile()?;
+                let mut name = PWSTR::null();
+                current.ProfileName(&mut name)?;
+                if take_pwstr(name) != profile {
+                    let _ = tx.try_send(Err("Unexpected WebView2 profile".to_string()));
+                    return Ok(());
+                }
+                let done = tx.clone();
+                current
+                    .cast::<ICoreWebView2Profile2>()?
+                    .ClearBrowsingDataAll(&ClearBrowsingDataCompletedHandler::create(Box::new(
+                        move |result| {
+                            let _ = done.try_send(result.map_err(|e| e.to_string()));
+                            Ok(())
+                        },
+                    )))
+            }
+        };
+        if let Err(error) = start() {
+            let _ = tx.try_send(Err(error.to_string()));
+        }
+    });
+    let result = match started {
+        Ok(()) => rx
+            .recv()
+            .await
+            .unwrap_or_else(|| Err("Could not clear site data".into())),
+        Err(error) => Err(error.to_string()),
+    };
+    view.destroy().map_err(|e| e.to_string())?;
+    result
+}
+
 #[tauri::command]
 pub(crate) async fn station_project_browser(
     webview: tauri::Webview,
@@ -148,6 +244,13 @@ pub(crate) async fn station_project_browser(
         {
             return Err("Requires WebView2 101 or later".into());
         }
+        #[cfg(target_os = "windows")]
+        if app
+            .get_webview_window(&format!("browser-preview-clear-{}", profile.simple()))
+            .is_some()
+        {
+            return Err("Site data is being cleared".into());
+        }
         let label = format!("browser-preview-project-{profile}");
         if let Some(window) = app.get_webview_window(&label) {
             return match request.action {
@@ -161,8 +264,8 @@ pub(crate) async fn station_project_browser(
             Action::Close => Ok(()),
             #[cfg(target_os = "linux")]
             Action::Forget => Err("Linux sites are temporary".into()),
-            #[cfg(not(target_os = "linux"))]
-            Action::Forget => app.remove_profile(id).await.map_err(|e| e.to_string()),
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
+            Action::Forget => clear_site_data(app, id).await,
         }
     }
 }

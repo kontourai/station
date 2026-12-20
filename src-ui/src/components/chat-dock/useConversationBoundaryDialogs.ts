@@ -51,6 +51,7 @@ export function useConversationBoundaryDialogs({
   contextBoundaryAuthority,
   forkScope,
   forkViewId,
+  successorBlockedReason,
 }: {
   apiBase: string;
   activeSession: ChatSession | null;
@@ -58,6 +59,8 @@ export function useConversationBoundaryDialogs({
   contextBoundaryAuthority?: ContextBoundaryAuthority;
   forkScope?: string;
   forkViewId?: string;
+  /** Why this chat's work cannot move to another conversation at all. */
+  successorBlockedReason?: string;
 }) {
   const handoffReturnFocusRef = useRef<
     HTMLButtonElement | HTMLTextAreaElement | null
@@ -67,6 +70,7 @@ export function useConversationBoundaryDialogs({
     agentSlug: string;
     executionPreset?: { executionAgentId?: string; modelId?: string };
     agentPreset?: string;
+    modelPreset?: string;
     /**
      * Each open is a new dialog: the dialog is keyed by this, so one chat's
      * request state can never carry into another's picker.
@@ -251,24 +255,27 @@ export function useConversationBoundaryDialogs({
   // One reason gates every boundary action this hook owns: continuing with
   // another Agent, switching engines, and replacing engine context. The words
   // therefore name no single action; each surface supplies its own subject.
-  const handoffDisabledReason = !activeSession?.conversationId
-    ? 'Send a message first.'
-    : isSessionExecutionActive(activeSession)
-      ? 'Wait for the current turn to finish.'
-      : hasLocalDeferredMessages
-        ? 'Send or discard queued messages first.'
-        : durableHandoffQueue.status === 'pending'
-          ? 'Checking queued messages…'
-          : durableHandoffQueue.status === 'error'
-            ? 'Queued message state is unavailable. Try again.'
-            : durableHandoffQueueCount > 0
-              ? 'Send or discard queued messages first.'
-              : undefined;
+  const handoffDisabledReason = successorBlockedReason
+    ? successorBlockedReason
+    : !activeSession?.conversationId
+      ? 'Send a message first.'
+      : isSessionExecutionActive(activeSession)
+        ? 'Wait for the current turn to finish.'
+        : hasLocalDeferredMessages
+          ? 'Send or discard queued messages first.'
+          : durableHandoffQueue.status === 'pending'
+            ? 'Checking queued messages…'
+            : durableHandoffQueue.status === 'error'
+              ? 'Queued message state is unavailable. Try again.'
+              : durableHandoffQueueCount > 0
+                ? 'Send or discard queued messages first.'
+                : undefined;
 
   const openConversationHandoff = useCallback(
     (
       returnFocusTarget: HTMLButtonElement | HTMLTextAreaElement | null,
       agentPreset?: string,
+      model?: SelectableModel,
     ) => {
       if (!activeSession?.conversationId) return;
       handoffReturnFocusRef.current = returnFocusTarget;
@@ -276,6 +283,10 @@ export function useConversationBoundaryDialogs({
         id: activeSession.conversationId,
         agentSlug: activeSession.agentSlug,
         agentPreset,
+        modelPreset: model?.id,
+        executionPreset: model?.executionAgentId
+          ? { executionAgentId: model.executionAgentId, modelId: model.id }
+          : undefined,
         nonce: ++nextNonce.current,
       });
     },

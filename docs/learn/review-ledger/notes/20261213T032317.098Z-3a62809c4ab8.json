@@ -1,0 +1,7 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"send_to_session, interrupt_session and wait_session follow the automation chat hold.","inputs":["docs/guides/self-configuring-agent.md","src-server/routes/chat/conversation-reference-read.ts","src-server/routes/orchestration/orchestration.ts","src-server/routes/orchestration/session-agent-control.ts","src-server/runtime/bootstrap/station-runtime.ts"]}
+  ]
+}

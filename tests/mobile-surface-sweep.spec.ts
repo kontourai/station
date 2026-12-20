@@ -45,7 +45,7 @@ const DESTINATIONS = {
   '/profile': ['heading', 'My account'],
   '/automations': ['heading', 'Automations'],
   '/settings': ['heading', 'Settings'],
-  '/standing-agents': ['heading', 'Standing Agents'],
+  '/standing-agents': ['heading', 'Orbit'],
   '/station': ['group', 'Server controls'],
   '/station/fleet': ['region', 'Execution hosts'],
 } as const;
@@ -362,7 +362,7 @@ test.describe('Mobile surface sweep', () => {
         checkSkill(page));
       await test.step('search without zooming', () => checkSearch(page));
       await test.step('persist and reset text size', () =>
-        checkPhoneTextSize(page));
+        checkPhoneTextSize(page, { notificationInbox: true }));
     });
   });
 });

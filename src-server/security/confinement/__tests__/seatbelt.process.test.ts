@@ -28,7 +28,9 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  renameSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import {
@@ -812,6 +814,105 @@ describe.skipIf(!probe.ok)(
       }
     });
 
+    test('a hidden path that is a link stays hidden after the host replaces the link by rename (#4807)', async () => {
+      // `~/.codex/auth.json -> ../dots/codex-auth.json`: the profile is built
+      // while the hidden path is a link, then the host rewrites it by rename
+      // with a real file, as credential tools do.
+      const codexDir = join(home, '.codex');
+      const dots = join(home, 'dots');
+      mkdirSync(codexDir, { recursive: true });
+      mkdirSync(dots, { recursive: true });
+      const target = join(dots, 'codex-auth.json');
+      const hiddenPath = join(codexDir, 'auth.json');
+      writeFileSync(target, 'fixture-old-secret\n');
+      rmSync(hiddenPath, { force: true });
+      symlinkSync(join('..', 'dots', 'codex-auth.json'), hiddenPath);
+      const launch = await prepareConfinedClaudeLaunch({
+        workspace: canonicalPath(worktree),
+        configDir: join(stationHome, 'confined-homes', 'claude'),
+        stationHome,
+        home,
+        stationRoot,
+      });
+      try {
+        const profile = seatbeltProfile(launch.grants);
+        const read = () =>
+          spawnSync(SANDBOX_EXEC, ['-p', profile, '/bin/cat', hiddenPath], {
+            encoding: 'utf8',
+            windowsHide: true,
+          });
+        const before = read();
+        expect(before.status).not.toBe(0);
+        expect(before.stdout).toBe('');
+        const staged = join(codexDir, 'auth.json.staged');
+        writeFileSync(staged, 'fixture-new-secret\n');
+        renameSync(staged, hiddenPath);
+        expect(lstatSync(hiddenPath).isSymbolicLink()).toBe(false);
+        const after = read();
+        expect(after.status).not.toBe(0);
+        expect(after.stdout).not.toContain('fixture-new-secret');
+      } finally {
+        launch.cleanup();
+        rmSync(hiddenPath, { force: true });
+      }
+    });
+
+    test('a Station root that is a link keeps its installs readable through the link and its data hidden (#4807)', async () => {
+      // The installer names its install root through the root as named, so a
+      // linked root's installs must run from the named path.
+      const realRoot = join(root, 'real-station-root');
+      const linkedRoot = join(root, 'linked-station-root');
+      mkdirSync(join(realRoot, 'installs', 'stable'), { recursive: true });
+      writeFileSync(
+        join(realRoot, 'installs', 'stable', 'engine.js'),
+        'installed through link\n',
+      );
+      writeFileSync(join(realRoot, 'instances.json'), 'fixture-root-secret\n');
+      rmSync(linkedRoot, { force: true });
+      symlinkSync(realRoot, linkedRoot);
+      const launch = await prepareConfinedClaudeLaunch({
+        workspace: canonicalPath(worktree),
+        configDir: join(stationHome, 'confined-homes', 'claude'),
+        stationHome,
+        home,
+        stationRoot: linkedRoot,
+      });
+      try {
+        const profile = seatbeltProfile(launch.grants);
+        const cat = (path: string) =>
+          spawnSync(SANDBOX_EXEC, ['-p', profile, '/bin/cat', path], {
+            encoding: 'utf8',
+            windowsHide: true,
+          });
+        for (const installed of [
+          join(linkedRoot, 'installs', 'stable', 'engine.js'),
+          join(realRoot, 'installs', 'stable', 'engine.js'),
+        ]) {
+          const read = cat(installed);
+          expect(read.status, installed).toBe(0);
+          expect(read.stdout, installed).toBe('installed through link\n');
+        }
+        for (const secret of [
+          join(linkedRoot, 'instances.json'),
+          join(realRoot, 'instances.json'),
+        ]) {
+          const read = cat(secret);
+          expect(read.status, secret).not.toBe(0);
+          expect(read.stdout, secret).not.toContain('fixture-root-secret');
+        }
+        // The link's own metadata is readable, not the root's listing.
+        const listing = spawnSync(
+          SANDBOX_EXEC,
+          ['-p', profile, '/bin/ls', `${linkedRoot}/`],
+          { encoding: 'utf8', windowsHide: true },
+        );
+        expect(listing.stdout).not.toContain('instances.json');
+      } finally {
+        launch.cleanup();
+        rmSync(linkedRoot, { force: true });
+      }
+    });
+
     test('a hidden file cannot be hard-linked or cloned into the workspace', async () => {
       const secret = join(home, '.ssh', 'id_ed25519');
       const hard = await confined(
@@ -969,7 +1070,8 @@ describe.skipIf(!probe.ok)(
     });
 
     test('an app in the workspace cannot be launched outside the sandbox', async (ctx) => {
-      const marker = join(outside, 'launched');
+      // The probe can write here even if the launch inherits the sandbox.
+      const marker = join(worktree, 'launched');
       const app = join(worktree, 'Probe.app');
       mkdirSync(join(app, 'Contents', 'MacOS'), { recursive: true });
       writeFileSync(
@@ -990,10 +1092,15 @@ describe.skipIf(!probe.ok)(
       try {
         // Positive control: the same probe launched unconfined writes its
         // marker, so the denial below is the profile's, not a broken app.
-        const control = spawnSync('/usr/bin/open', ['-n', app], {
-          encoding: 'utf8',
-          windowsHide: true,
-        });
+        // Wait for the marker, not process exit. This short-lived probe can
+        // finish before `open -W` registers its process watcher.
+        const unconfined = () =>
+          spawnSync('/usr/bin/open', ['-n', app], {
+            timeout: 15_000,
+            encoding: 'utf8',
+            windowsHide: true,
+          });
+        const control = unconfined();
         const launched = control.status === 0 && (await markerWritten());
         if (!launched) {
           process.stderr.write(
@@ -1002,10 +1109,18 @@ describe.skipIf(!probe.ok)(
           ctx.skip('the probe app does not launch unconfined on this host');
         }
         rmSync(marker, { force: true });
-        const result = await confined(worktree, `open -n "${app}"`);
+        // When LaunchServices cannot be looked up, open reports a missing
+        // executable (-10827) even for the same readable and runnable app.
+        const result = await confined(
+          worktree,
+          `test -x "${executable}" && test -r "${executable}" && echo readable && /usr/bin/open -n "${app}"`,
+        );
+        expect(result.stdout.trim()).toBe('readable');
         expect(result.status).not.toBe(0);
-        expect(result.stderr).toMatch(/-54/);
+        expect(result.stderr).toMatch(/(?:^|\D)-(?:54|10827)\b/);
         expect(await markerWritten()).toBe(false);
+        expect(unconfined().status).toBe(0);
+        expect(await markerWritten()).toBe(true);
       } finally {
         rmSync(marker, { force: true });
         rmSync(app, { recursive: true, force: true });
@@ -1017,6 +1132,65 @@ describe.skipIf(!probe.ok)(
       expect(result.status).not.toBe(0);
       expect(result.stderr).toMatch(/Operation not permitted/);
     });
+
+    test('direct networking permits DNS but denies the credential service and data protection Keychain', async () => {
+      // A fresh random service, no returned data and no interactive UI.
+      // Item-not-found outside proves the API reached the store. A launch
+      // error or the same item-not-found result inside is not a denial.
+      const source = join(root, 'keychain-probe.c');
+      const executable = join(root, 'keychain-probe');
+      writeFileSync(
+        source,
+        `
+#include <Security/Security.h>
+#include <servers/bootstrap.h>
+#include <stdio.h>
+int main(void) {
+  CFUUIDRef id = CFUUIDCreate(NULL);
+  CFStringRef tag = CFUUIDCreateString(NULL, id);
+  const void *keys[] = {kSecClass, kSecAttrService, kSecReturnData,
+    kSecUseDataProtectionKeychain, kSecUseAuthenticationUI};
+  const void *values[] = {kSecClassGenericPassword, tag, kCFBooleanFalse,
+    kCFBooleanTrue, kSecUseAuthenticationUIFail};
+  CFDictionaryRef query = CFDictionaryCreate(NULL, keys, values, 5, NULL, NULL);
+  OSStatus result = SecItemCopyMatching(query, NULL);
+  mach_port_t port = MACH_PORT_NULL;
+  kern_return_t service = bootstrap_look_up(bootstrap_port, "com.apple.SecurityServer", &port);
+  kern_return_t dns = bootstrap_look_up(bootstrap_port, "com.apple.dnssd.service", &port);
+  if (dns != KERN_SUCCESS) return 1;
+  if (service == KERN_SUCCESS && result == errSecItemNotFound) puts("reachable");
+  else if (service == BOOTSTRAP_NOT_PRIVILEGED && result == errSecNotAvailable) puts("denied");
+  else { fprintf(stderr, "service=%d status=%d", service, (int)result); return 2; }
+  return 0;
+}
+`,
+      );
+      execFileSync(
+        '/usr/bin/clang',
+        [
+          '-Wno-deprecated-declarations',
+          '-framework',
+          'CoreFoundation',
+          '-framework',
+          'Security',
+          source,
+          '-o',
+          executable,
+        ],
+        { windowsHide: true, timeout: 30_000 },
+      );
+      expect(
+        execFileSync(executable, {
+          encoding: 'utf8',
+          windowsHide: true,
+          timeout: 10_000,
+        }).trim(),
+      ).toBe('reachable');
+      const result = await confined(worktree, `"${executable}"`);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout.trim()).toBe('denied');
+      expect(result.posture).toBe('confined');
+    }, 75_000);
 
     test('the login Keychain is unreachable through the security tool', async (ctx) => {
       // An item this host's login Keychain holds (any), found from outside.

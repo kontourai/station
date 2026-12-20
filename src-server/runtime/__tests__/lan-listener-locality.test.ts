@@ -14,7 +14,6 @@ import {
   PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_PATH,
   PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH,
 } from '@kontourai/station-contracts';
-import type { ServerProviderDeps } from '@voltagent/core';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import {
@@ -32,8 +31,8 @@ import {
 } from '../../utils/internal-api-token.js';
 import type { Logger } from '../../utils/logger.js';
 import { configureRuntimeHttp } from '../bootstrap/runtime-http.js';
+import { stationHttpServer } from '../bootstrap/station-http-server.js';
 import { DIRECT_LISTENER_LINK } from '../bootstrap/supervisor-link.js';
-import { stationHonoServer } from '../frameworks/voltagent-hono-runtime.js';
 import { configureDevicePairingPublicRoutes } from '../routes/runtime-routes.js';
 
 const ORIGIN = 'https://station.example.test';
@@ -81,12 +80,11 @@ async function startStation() {
   lan.setPreview(() => true);
   await lan.configure({ lanListenerEnabled: true });
   await lan.recordNetwork();
-  const provider = stationHonoServer(
+  const provider = stationHttpServer(
     {
       port: 0,
       hostname: '127.0.0.1',
-      enableWebSocket: false,
-      configureFullApp: ({ app }) => {
+      configure: (app) => {
         configureDevicePairingPublicRoutes(
           app as never,
           security.devicePairing,
@@ -113,11 +111,11 @@ async function startStation() {
           },
         });
       },
-    } as Parameters<typeof stationHonoServer>[0],
+    },
     () => DIRECT_LISTENER_LINK,
     undefined,
     lan,
-  )({} as ServerProviderDeps);
+  );
   cleanups.push(() => provider.stop());
   const { port } = await provider.start();
   expect(lan.servers().has(address as string)).toBe(true);

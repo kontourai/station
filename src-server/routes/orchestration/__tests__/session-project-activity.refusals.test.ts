@@ -5,6 +5,10 @@
  * (`runtime-routes-station-control-project-activity.test.ts`) covers scope.
  */
 import { join } from 'node:path';
+import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_READ_MESSAGE,
+} from '@kontourai/station-contracts/automation';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -49,7 +53,11 @@ const facts: TurnDigestFacts = {
   declaredPullRequests: [],
 };
 
-function appWith(readTurnDigestFacts: () => unknown) {
+function appWith(
+  readTurnDigestFacts: () => unknown,
+  held: readonly string[] = [],
+  callerSessionId = 'caller',
+) {
   const summary = {
     threadId: 's',
     provider: 'codex',
@@ -85,6 +93,10 @@ function appWith(readTurnDigestFacts: () => unknown) {
     },
     resolvePrincipal: () =>
       ({ id: LOCAL_OPERATOR_PRINCIPAL_ID, kind: 'human' }) as never,
+    automationChatHold: {
+      heldFrom: (conversationId, caller) =>
+        held.includes(conversationId) && caller.sessionId !== conversationId,
+    },
   });
   const app = new Hono();
   app.use('*', async (c, next) => {
@@ -92,7 +104,7 @@ function appWith(readTurnDigestFacts: () => unknown) {
       kind: 'caller',
       boundOperator: true,
       caller: {
-        sessionId: 'caller',
+        sessionId: callerSessionId,
         assurance: 'bound',
         principal: stationControlCallerPrincipal(
           LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -139,6 +151,29 @@ describe('the digest’s overflows are typed refusals', () => {
     // The same fakes answer when the turn fits: the refusal is the cap's.
     fit.tooLarge = false;
     expect((await app.request('/s/digest')).status).toBe(200);
+  });
+});
+
+describe('a held chat an automation rule started (#5869)', () => {
+  const read = () => ({ turns: [facts], hasMore: false, totalTurns: 1 });
+
+  test("is not digested for another chat's Agent, which its scope would otherwise admit", async () => {
+    const answer = await appWith(read, ['s']).request('/s/digest');
+    expect(answer.status).toBe(403);
+    expect(await answer.json()).toEqual({
+      success: false,
+      code: AUTOMATION_CHAT_HELD_CODE,
+      error: AUTOMATION_CHAT_HELD_READ_MESSAGE,
+    });
+  });
+
+  test('is digested for its own Agent, and an ordinary chat for any', async () => {
+    expect((await appWith(read, ['s'], 's').request('/s/digest')).status).toBe(
+      200,
+    );
+    expect((await appWith(read, ['other']).request('/s/digest')).status).toBe(
+      200,
+    );
   });
 });
 

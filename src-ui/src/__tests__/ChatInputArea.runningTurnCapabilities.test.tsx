@@ -2,8 +2,10 @@
 
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type React from 'react';
+import { useEffect } from 'react';
 import { beforeAll, beforeEach, describe, expect, test, vi } from 'vitest';
 import { ChatInputArea } from '../components/chat/ChatInputArea';
+import { useVoiceCallFold } from '../components/voice/voiceCallEntry';
 import type { FileAttachment } from '../types';
 
 // The paperclip's own component needs the preview provider; what this file
@@ -162,7 +164,7 @@ describe('ChatInputArea: one capability contract while a turn runs', () => {
 
   test('dictation and the paperclip stay usable during a running turn', async () => {
     const props = renderComposer();
-    const mic = screen.getByRole('button', { name: 'Speak message' });
+    const mic = screen.getByRole('button', { name: 'Dictate message' });
     expect((mic as HTMLButtonElement).disabled).toBe(false);
     fireEvent.click(mic);
     expect(props.onVoiceStart).toHaveBeenCalledTimes(1);
@@ -178,7 +180,7 @@ describe('ChatInputArea: one capability contract while a turn runs', () => {
     renderComposer({ disabled: true });
     expect(
       screen
-        .getByRole('button', { name: 'Speak message' })
+        .getByRole('button', { name: 'Dictate message' })
         .getAttribute('aria-disabled'),
     ).toBe('true');
     expect(
@@ -281,24 +283,91 @@ describe('ChatInputArea: Stop beside the hidden Send', () => {
   });
 });
 
+// The call's side of the fold contract, as `ChatVoiceCall` keeps it: offer
+// itself where the composer folds, draw its own button where it does not.
+function Call({ open }: { open: () => void }) {
+  const offer = useVoiceCallFold();
+  useEffect(() => {
+    if (!offer) return;
+    offer({ agentName: 'Aster', open });
+    return () => offer(null);
+  }, [offer, open]);
+  return offer ? null : (
+    <button type="button" onClick={open}>
+      Talk
+    </button>
+  );
+}
+
+describe('ChatInputArea: one voice control on a phone', () => {
+  test('a phone composer folds Talk behind the microphone', () => {
+    phone = true;
+    const open = vi.fn();
+    const props = renderComposer({
+      turnInFlight: false,
+      voiceCall: <Call open={open} />,
+    });
+    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Dictate message' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Voice' }));
+    expect(props.onVoiceStart).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Talk with Aster' }));
+    expect(open).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Voice' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Dictate' }));
+    expect(props.onVoiceStart).toHaveBeenCalledTimes(1);
+  });
+
+  test('a phone composer with no call keeps one-tap dictation', () => {
+    phone = true;
+    const props = renderComposer({ turnInFlight: false });
+    fireEvent.click(screen.getByRole('button', { name: 'Dictate message' }));
+    expect(props.onVoiceStart).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  test('a desktop composer keeps Talk beside the dictation microphone', () => {
+    const open = vi.fn();
+    const props = renderComposer({
+      turnInFlight: false,
+      voiceCall: <Call open={open} />,
+    });
+    expect(screen.queryByRole('button', { name: 'Voice' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Talk' }));
+    expect(open).toHaveBeenCalledTimes(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Dictate message' }));
+    expect(props.onVoiceStart).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('ChatInputArea: Agent chip identity', () => {
-  test('the route is its own part of the chip and stays in the accessible name', () => {
+  test('the route is its own part of the chip and stays in the accessible name', async () => {
     renderComposer({
       agentLabel: 'Codex · via model-proxy (home-server · Claude + Codex)',
       agentRoute: 'model-proxy (home-server · Claude + Codex)',
-      onOpenAgentHandoff: vi.fn(),
       turnInFlight: false,
+      modelQuery: '',
     });
-    fireEvent.click(screen.getByTestId('run-setup-trigger'));
-    const chip = screen.getByRole('button', { name: /^Agent: / });
-    expect(chip.getAttribute('aria-label')).toBe(
-      'Agent: Codex. Connection: model-proxy (home-server · Claude + Codex). Change Agent',
+    const chip = document.querySelector<HTMLElement>(
+      '.chat-input__settings > .agent-model-trigger',
+    )!;
+    // The chip's label drops the " · via …" suffix; its description keeps
+    // the route as its own part.
+    expect(chip.getAttribute('aria-label')).not.toContain('via');
+    expect(chip.getAttribute('aria-description')).toContain(
+      'Connection: model-proxy (home-server · Claude + Codex).',
     );
-    expect(chip.querySelector('.composer-choice__icon svg')).toBeTruthy();
-    const name = chip.querySelector('.chat-input__agent-name');
-    expect(name?.firstChild?.textContent).toBe('Codex');
-    expect(chip.querySelector('.chat-input__agent-route')?.textContent).toBe(
-      ' · Connection: model-proxy (home-server · Claude + Codex)',
-    );
+    // Agent & model names the route on its own line beside the engine.
+    const search = await screen.findByRole('searchbox', {
+      name: 'Search models',
+    });
+    const note = search
+      .closest('[role="dialog"]')!
+      .querySelector('.agent-model-picker__engine-note');
+    expect(
+      [...(note?.children ?? [])].map((part) => part.textContent),
+    ).toContain('Connection: model-proxy (home-server · Claude + Codex)');
   });
 });

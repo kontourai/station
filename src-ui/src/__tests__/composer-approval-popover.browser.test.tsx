@@ -2,7 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import { waitForPickerPaint } from './approval-picker-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 // The production Agent & model and approval picker, opened from their real
 // triggers in a chat column that has panes on both sides, as on a wide
@@ -88,10 +92,11 @@ test('the approval picker replaces Agent & model and stays inside the chat colum
       await approval.click({ force: width === 390 });
       const sheet = page.getByRole('dialog', { name: 'Approval mode' });
       await sheet.getByRole('radiogroup').waitFor();
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished)),
+      await waitForPickerPaint(page);
+      await captureSettledScreenshot(
+        page,
+        `${out}/approval-${width}-${theme}.png`,
       );
-      await page.screenshot({ path: `${out}/approval-${width}-${theme}.png` });
       if (width >= 1440) {
         const geometry = await page.evaluate(() => {
           const box = (el: Element) => el.getBoundingClientRect();
@@ -201,18 +206,15 @@ test('the Codex reviewer disclosure is visible and keyboard-accessible in the ap
           'Codex approval reviewer: Automatic.',
         );
         await disclosure.waitFor({ state: 'visible' });
-        await page.evaluate(() =>
-          Promise.all(
-            document.getAnimations().map((animation) => animation.finished),
-          ),
+        await waitForPickerPaint(page);
+        await captureSettledScreenshot(
+          page,
+          `${output}/codex-reviewer-${width}-${theme}.png`,
         );
         const box = await disclosure.boundingBox();
         expect(box).not.toBeNull();
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-        await page.screenshot({
-          path: `${output}/codex-reviewer-${width}-${theme}.png`,
-        });
         await page.keyboard.press('Escape');
         await sheet.waitFor({ state: 'hidden' });
         await expect

@@ -1,0 +1,15 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"The bootstrap passes the request hold filter to the adapter; ensure and gating claims on the citing pages are unchanged.","inputs":["src-server/knowledge-store/conversation-root-bootstrap.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The bootstrap passes the request hold filter to the adapter; ensure and gating claims on the citing pages are unchanged.","inputs":["src-server/knowledge-store/conversation-root-bootstrap.ts"]},
+
+    {"path":"docs/design/knowledge-foundation.md","note":"The bootstrap passes the request hold filter to the adapter; ensure and gating claims on the citing pages are unchanged.","inputs":["src-server/knowledge-store/conversation-root-bootstrap.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"The bootstrap passes the request hold filter to the adapter; ensure and gating claims on the citing pages are unchanged.","inputs":["src-server/knowledge-store/conversation-root-bootstrap.ts"]},
+
+    {"path":"docs/reference/config.md","note":"The bootstrap passes the request hold filter to the adapter; ensure and gating claims on the citing pages are unchanged.","inputs":["src-server/knowledge-store/conversation-root-bootstrap.ts"]}
+  ]
+}

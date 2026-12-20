@@ -1,0 +1,9 @@
+{
+  "revision": "92280764161ed899ae0def716314b053240ce800",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Verified the revised recovery message still directs users to inspect Automations after an uncertain save. There is no change to job identity, receipt checks or scheduler endpoints.","inputs":["packages/sdk/src/client/scheduler.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified the revised recovery message still directs users to inspect Automations after an uncertain save. There is no change to job identity, receipt checks or scheduler endpoints.","inputs":["packages/sdk/src/client/scheduler.ts"]}
+  ]
+}

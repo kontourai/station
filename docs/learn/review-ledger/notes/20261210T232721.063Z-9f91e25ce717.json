@@ -1,0 +1,7 @@
+{
+  "revision": "933d714d72d00b0eb9f201e3c79ccfbf30927e58",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed the production-shell CSP and Station recovery journey. The fixture models the saved Station identity and shell reads, including the Attention projection, and fails on unmodeled API requests. The existing nonce, connection chip, Station menu, recovery dialog and browser-health assertions still cover the documented journey.","inputs":["tests/csp-shell.spec.ts"]}
+  ]
+}

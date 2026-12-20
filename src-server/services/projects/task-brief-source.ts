@@ -126,6 +126,12 @@ export interface TaskBriefSourceDeps {
   canViewerRead?(viewerUserId: string, sessionId: string): boolean;
   /** The recorded owner of a Session, for `forSession`'s viewer. */
   ownerOf?(sessionId: string): string | undefined;
+  /**
+   * #5869: whether `targetSessionId` is a held chat an automation rule
+   * started, kept from the Agent of `viewerSessionId`. Its line keeps its
+   * state, and loses its last request and outcome.
+   */
+  heldFrom?(targetSessionId: string, viewerSessionId: string): boolean;
   /** Recorded facts per Session; a Session it cannot read is absent. */
   sessionFacts?(
     sessionIds: readonly string[],
@@ -306,13 +312,23 @@ export function createTaskBriefSource(
     return dispatched.map((session) => {
       const read = facts.get(session.sessionId);
       const held = claims.get(session.sessionId);
+      // #5869: another Session's Agent does not read a held chat's last turn.
+      let withheld = false;
+      if (session.sessionId !== sessionId && deps.heldFrom) {
+        try {
+          withheld = deps.heldFrom(session.sessionId, sessionId);
+        } catch {
+          // A hold that cannot be read keeps the turn out of the brief.
+          withheld = true;
+        }
+      }
       return {
         sessionId: session.sessionId,
         createdAt: session.createdAt,
         ...(session.provider ? { provider: session.provider } : {}),
         ...(read?.status ? { status: read.status } : {}),
         ...(read?.turnCount !== undefined ? { turnCount: read.turnCount } : {}),
-        ...(read?.lastTurn ? { lastTurn: read.lastTurn } : {}),
+        ...(read?.lastTurn && !withheld ? { lastTurn: read.lastTurn } : {}),
         ...(session.sessionId === sessionId ? { self: true } : {}),
         ...(held
           ? {
@@ -641,6 +657,8 @@ export function composeTaskBriefSource(input: {
   /** The runtime's follow-up store (#4508); read only once it exists. */
   followUps?: { forRead(): TaskFollowUpStore | undefined };
   logger?: TaskBriefSourceDeps['logger'];
+  /** See {@link TaskBriefSourceDeps.heldFrom}. */
+  heldFrom?: TaskBriefSourceDeps['heldFrom'];
 }): TaskBriefSource {
   const store = input.eventStore;
   return createTaskBriefSource({
@@ -661,6 +679,7 @@ export function composeTaskBriefSource(input: {
     },
     ...(store ? { memory: store.taskMemoryStore() } : {}),
     localProjectIdFor: input.localProjectIdFor,
+    ...(input.heldFrom ? { heldFrom: input.heldFrom } : {}),
     ...(input.sessionReadModel
       ? {
           canViewerRead: (viewerUserId: string, sessionId: string) =>

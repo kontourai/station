@@ -1,0 +1,9 @@
+{
+  "revision": "dd77ef1cd867810abe59309fb8d884f8bb6253e6",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Only the parameter order changed: checkpoint preview, then the automation chat hold (#5869). Fork, side chat and edit-and-resend answers and the held chat refusal are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only the parameter order changed: checkpoint preview, then the automation chat hold (#5869). Fork, side chat and edit-and-resend answers and the held chat refusal are unchanged.","inputs":["src-server/routes/chat/conversations.ts"]}
+  ]
+}

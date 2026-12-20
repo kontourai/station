@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"help.ts only adds [--yes] and preview-then-approve wording to station registry install; the playbook's triage, doctor and target commands are unchanged. SettingsView.tsx keeps device settings usable when the Station settings read fails and shows Retry for Station-owned sections; the diagnostics-bundle-from-Settings claim holds whenever the Station serves settings, as it does while the in-app Assistant runs.","inputs":["packages/shared/src/troubleshoot-playbook.md","packages/cli/src/help.ts","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}

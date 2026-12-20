@@ -107,6 +107,14 @@ describe('an interrupted subagent', () => {
     expect(card.querySelector('.subagent-card__hollow')).not.toBeNull();
   });
 
+  test("a running child's Working mark orbits, never a frozen spinner", () => {
+    renderChildren([{ ...child('a', 'running'), endedAt: undefined }]);
+    const mark = screen
+      .getByTestId('subagent-card')
+      .querySelector('.subagent-card__status [data-kind="working"]');
+    expect(mark?.getAttribute('data-animate')).toBe('true');
+  });
+
   test('a running Codex child offers its transcript before it settles', () => {
     renderChildren([
       {

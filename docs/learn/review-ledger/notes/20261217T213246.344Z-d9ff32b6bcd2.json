@@ -1,0 +1,7 @@
+{
+  "revision": "4be1f4a8b04844d6987d73792a2cec123adaf5f5",
+
+  "notes": [
+    {"path":"packages/contracts/AGENTS.md","note":"New conversation-reference subpath is a pure, environment-free helper module; scope rules unchanged","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md","packages/contracts/package.json#/exports"]}
+  ]
+}

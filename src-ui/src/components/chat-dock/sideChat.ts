@@ -69,9 +69,13 @@ export function sideChatMenuRow(input: {
   relation: 'none' | 'unknown' | 'side-chat';
   conversationId: string | undefined;
   hasFinishedReply: boolean;
+  /** #5869: why this chat's Station refuses a side chat (an automation chat). */
+  heldReason?: string;
 }): { offered: false } | { offered: true; disabledReason?: string } {
   if (!input.previewOn || !input.canFork || input.relation !== 'none')
     return { offered: false };
+  if (input.heldReason)
+    return { offered: true, disabledReason: input.heldReason };
   return !input.conversationId || !input.hasFinishedReply
     ? { offered: true, disabledReason: SIDE_CHAT_NEEDS_REPLY }
     : { offered: true };

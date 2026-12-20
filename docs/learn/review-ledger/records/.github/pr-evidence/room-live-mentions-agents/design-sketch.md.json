@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/room-live-mentions-agents/design-sketch.md",
+
+  "kind": "design",
+
+  "state": "classified",
+
+  "summary": "A design sketch written before PR #4985 was coded: the frame kinds of one live room connection, the mention composer and stored record, and the Agent working row and outcomes. Classed as design because it is a drawn target, not captured evidence; its pull request has since merged. Added on 2026-11-16 by commit 9d128c7324.",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The sketch has no section saying what changed during implementation. Its composer and row drawings were not compared with the running app.",
+
+  "sources": [],
+
+  "checks": []
+}

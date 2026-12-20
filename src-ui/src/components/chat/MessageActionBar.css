@@ -37,17 +37,23 @@
   margin: 0;
   padding: 0;
   border: 0;
-  font-size: var(--st-meta);
+  font-size: max(var(--st-meta), var(--st-chip-label-min));
 }
 
 .message-action-bar__meta > :is(span, time) {
   display: inline-flex;
+  overflow-wrap: anywhere;
+  min-inline-size: 0;
   align-items: center;
   gap: var(--k-space-1);
   padding-inline: var(--k-space-1);
   border-radius: var(--st-radius-control);
   background: var(--st-neutral-soft);
   color: var(--k-text-muted);
+}
+
+.message-action-bar__meta svg {
+  flex: none;
 }
 
 .message-row.message-row--workspace-answer {

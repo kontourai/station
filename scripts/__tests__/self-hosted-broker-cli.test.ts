@@ -132,6 +132,15 @@ describe.runIf(process.platform !== 'win32')('self-hosted broker CLI', () => {
       );
     try {
       run('init');
+      const report = run('inspect');
+      expect(report).toMatch(/^STATION_BROKER_LEASE /);
+      expect(JSON.parse(report.slice('STATION_BROKER_LEASE '.length))).toEqual({
+        state: 'awaiting_registration',
+        routingGeneration: 1,
+        revision: 0,
+        lastSeenAt: null,
+        expiresAt: expect.any(Number),
+      });
       writeFileSync(
         requestPath,
         JSON.stringify({

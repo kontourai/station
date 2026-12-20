@@ -18,10 +18,15 @@ const root = fileURLToPath(new URL('../../../../', import.meta.url));
 const OTLP =
   /\/@opentelemetry\/(otlp-transformer|exporter-logs-otlp-http|exporter-trace-otlp-http)\//;
 
-function otlpPackagesLoadedBy(load: string): string[] {
+function importProbe(load: string) {
   const script = `
     import { createRequire, registerHooks } from 'node:module';
     const loaded = new Set();
+    const requests = [];
+    globalThis.fetch = async (url) => {
+      requests.push(String(url));
+      return new Response(null, { status: 503 });
+    };
     registerHooks({
       load(url, context, next) {
         const match = ${OTLP}.exec(url);
@@ -34,37 +39,62 @@ function otlpPackagesLoadedBy(load: string): string[] {
     if (typeof core.VoltAgentObservability !== 'function') {
       throw new Error('VoltAgent did not load');
     }
-    process.stdout.write(JSON.stringify([...loaded].sort()));
+    // Join the same cache read the upstream import waits on before fetching.
+    const registry = core.ModelProviderRegistry.getInstance();
+    await registry.ensureCacheLoaded();
+    const automatic = requests.splice(0);
+    const providers = registry.listProviders();
+    const modules = [...loaded].sort();
+    // Exercise the real refresh path against the offline recorder.
+    await registry.refreshRegistry(true).then(
+      () => { throw new Error('Expected the fixture 503'); },
+      (error) => { if (!error.message.includes('503')) throw error; },
+    );
+    process.stdout.write(JSON.stringify({ automatic, providers, modules, requests }));
   `;
   const output = execFileSync(
     process.execPath,
     ['--input-type=module', '-e', script],
     {
       cwd: root,
+      env: {
+        ...process.env,
+        NODE_ENV: 'development',
+        // A user's recent cache would suppress the first refresh.
+        HOME: `${root}package.json`,
+        USERPROFILE: `${root}package.json`,
+      },
       encoding: 'utf8',
       timeout: scaleLivenessMs(20_000),
       windowsHide: true,
     },
   );
-  return JSON.parse(output) as string[];
+  return JSON.parse(output) as Record<
+    'automatic' | 'providers' | 'modules' | 'requests',
+    string[]
+  >;
 }
 
-describe('VoltAgent OTLP export modules', () => {
+describe('VoltAgent startup', () => {
   test.each([
     ['ESM', "const core = await import('@voltagent/core');"],
     ['CommonJS', "const core = require('@voltagent/core');"],
-  ])('are not loaded when VoltAgent is imported as %s', (_format, load) => {
-    expect(otlpPackagesLoadedBy(load)).toEqual([]);
+  ])('imports %s without OTLP or a catalog download', (_format, load) => {
+    const result = importProbe(load);
+    expect(result.modules).toEqual([]);
+    expect(result.providers).toContain('openai');
+    expect(result.automatic).toEqual([]);
+    expect(result.requests).toEqual(['https://models.dev/api.json']);
   });
 
-  test('are seen by the hook when one is required directly (control)', () => {
+  test('OTLP modules are seen by the hook when one is required directly (control)', () => {
     // Proves the hook sees these packages at all, so an empty list above
     // is not a hook that never fires.
     expect(
-      otlpPackagesLoadedBy(
+      importProbe(
         "const core = await import('@voltagent/core');" +
           "require('@opentelemetry/exporter-trace-otlp-http');",
-      ),
+      ).modules,
     ).toContain('exporter-trace-otlp-http');
   });
 });

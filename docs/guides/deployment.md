@@ -832,6 +832,8 @@ An absent setting falls back to `STATION_TRUSTED_CONSENT_ORIGIN`; an explicitly
 saved empty setting selects automatic discovery instead of that fallback.
 An origin discovered as an app mapping is refused for the approval role.
 Disabling the preview restores the legacy startup environment/HTTP behavior.
+The operator can still clear a saved origin while the preview is off, for
+example with **Reset Station settings**, so it does not return with the preview.
 Publication status reports discovery/configuration, not proof of reachability.
 
 Create or repair Serve mappings on the Station host: the browser neither

@@ -1,0 +1,7 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Checked that the session detail still reads its bound Session and shows the same disabled New Task action and reason. #5869","inputs":["src-ui/src/components/session-detail/MutableSessionDetail.tsx"]}
+  ]
+}

@@ -7,7 +7,7 @@
  */
 import { mkdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
-import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   confinedClaudeDecision,
@@ -62,7 +62,12 @@ const makeTempDir = trackTempDirs(
   process.platform === 'linux' ? { base: '/var/tmp' } : {},
 );
 
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 beforeEach(() => {
+  vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', undefined);
   shortRoots.splice(
     0,
     shortRoots.length,
@@ -406,6 +411,56 @@ describe('bubblewrap arguments', () => {
   let where: Layout;
   beforeEach(() => {
     where = layout({ git: true });
+  });
+
+  test('shadows every host and engine session bus socket, including escaped names and link targets', () => {
+    const dir = join(where.root, 'buses');
+    mkdirSync(dir);
+    const first = join(dir, 'first');
+    const second = join(dir, 'a,b;c');
+    const target = join(dir, 'target');
+    const alias = join(dir, 'alias');
+    const control = join(dir, 'control');
+    for (const path of [first, second, target, control])
+      writeFileSync(path, 'fixture');
+    symlinkSync(target, alias);
+    vi.stubEnv(
+      'DBUS_SESSION_BUS_ADDRESS',
+      `unix:path=${first},guid=${'a'.repeat(32)};unix:path=${dir}/a%2Cb%3Bc;`,
+    );
+    const args = bubblewrapArgs({
+      ...specFor(where),
+      env: { DBUS_SESSION_BUS_ADDRESS: `unix:path=${alias}` },
+    });
+    expect(at(args, '--tmpfs', dir)).toBeGreaterThan(0);
+    expect(at(args, '--ro-bind-try', control, control)).toBeGreaterThan(0);
+    for (const path of [first, second, alias, target])
+      expect(args).not.toContain(path);
+  });
+
+  test.each([
+    'unix:path=relative',
+    'unix:path=/srv/bad%ZZ',
+    'unix:path=/srv/bus%00',
+    'unix:path=/srv/bus,abstract=other',
+    'tcp:host=localhost,port=1',
+    'unix:path=/srv/bus;unix:abstract=other',
+  ])('refuses an engine session bus it cannot mask (%s)', (address) => {
+    expect(() =>
+      bubblewrapArgs({
+        ...specFor(where),
+        env: { DBUS_SESSION_BUS_ADDRESS: address },
+      }),
+    ).toThrow('cannot isolate this D-Bus session address');
+  });
+
+  test('refuses to bind a session socket back into the sandbox even through a read-only grant', () => {
+    for (const dir of [where.workspace, join(where.stationRoot, 'installs')]) {
+      vi.stubEnv('DBUS_SESSION_BUS_ADDRESS', `unix:path=${dir}/bus`);
+      expect(() => bubblewrapArgs(specFor(where))).toThrow(
+        'cannot hide a D-Bus session socket',
+      );
+    }
   });
 
   test('start with the namespaces and the read-only root, and end with the command after --', () => {

@@ -1,0 +1,7 @@
+{
+  "revision": "86882957527866cebdca6b4e5fd3777cf53653b2",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"#6294 change reviewed: the CLI wait carries waitingOnPerson (additive, exit codes unchanged), the SDK types it, /chat marks a self-aborted stream with an aborted finish, and the non-durable Station-agent relay records a cancelled or truncated stream as turn.aborted instead of turn.completed. This page makes no claim about those behaviors (checked for wait output, finish frames, turn completion and relay semantics); the durable Station Agent path and lastTurnCutOff behavior are unchanged.","inputs":["src-server/providers/__tests__/station-agent-adapter.test.ts"]}
+  ]
+}

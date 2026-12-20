@@ -1,0 +1,7 @@
+{
+  "revision": "8ce7e2c703e7e55038fbc7afeaf4ae4eb29fa3fa",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Re-read the Apps library preview paragraphs after the sidebar now clears the launcher when the preview turns off. Entry placement, inventory, metadata edits and owner authority remain accurate; no prose change needed.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx"]}
+  ]
+}

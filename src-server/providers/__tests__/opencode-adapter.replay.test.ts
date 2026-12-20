@@ -17,8 +17,14 @@ import {
   parseManagedPolicyDocument,
   summarizeManagedPolicy,
 } from '@kontourai/station-contracts/managed-policy';
-import { ACP_APPROVAL_TAKEOVER_FAILED_CODE } from '@kontourai/station-contracts/provider';
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
+import {
+  ACP_APPROVAL_TAKEOVER_FAILED_CODE,
+  ENGINE_APPROVAL_DECISIONS,
+} from '@kontourai/station-contracts/provider';
+import type {
+  CanonicalRuntimeEvent,
+  RequestOpenedEvent,
+} from '@kontourai/station-contracts/runtime-events';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
@@ -29,6 +35,8 @@ import {
   evaluateOpenCodeRules,
   type OpenCodeNativeRule,
 } from '../../services/acp/opencode-approval-native.js';
+import { publishApprovalDecisions } from '../../services/orchestration/approval-choices.js';
+import { presentOpenRequest } from '../../services/orchestration/request-presentation.js';
 import { projectSessionLifecycle } from '../../services/orchestration/session-lifecycle-service.js';
 import { resolveTurnCompletionOutcome } from '../../services/orchestration/turn-completion-notifications.js';
 import {
@@ -455,6 +463,55 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
         JSON.stringify(request.body ?? null).includes('always'),
       ),
     ).toBe(false);
+  });
+
+  test('a shell ask previews its command once and offers the session grants the adapter honours', async () => {
+    const h = await setup({ scenario: 'permission-allow' });
+    await h.start();
+    await h.adapter.sendTurn({ threadId: 'thread-1', input: 'DO_BASH please' });
+    const opened = (await h.waitFor(
+      (event) => event.method === 'request.opened',
+    )) as RequestOpenedEvent;
+    // The command is under the field approval surfaces preview, beside the
+    // native action and resources, and the description does not repeat it.
+    expect(opened.payload).toMatchObject({
+      toolName: 'shell',
+      rawInput: {
+        action: 'shell',
+        resources: ['echo hello-from-bash'],
+        command: 'echo hello-from-bash',
+      },
+      sessionGrantAll: true,
+    });
+    expect(opened.payload?.singleCallApproval).toBeUndefined();
+    expect(opened.description).toBeUndefined();
+    expect(presentOpenRequest(opened)).toEqual({
+      title: 'Tool call awaiting approval: shell',
+      body: 'echo hello-from-bash',
+    });
+    // The declaration orchestration stamps the request with keeps the
+    // session grants (a `session: false` one marks it single-call).
+    expect(h.adapter.metadata.approvalDecisions).toEqual(
+      ENGINE_APPROVAL_DECISIONS.opencode,
+    );
+    expect(h.adapter.metadata.approvalDecisions?.session).toBe('tool');
+    expect(h.adapter.metadata.sessionGrantScopes).toContain('all');
+    const published = publishApprovalDecisions(opened);
+    expect(
+      published.method === 'request.opened'
+        ? published.allowedDecisions?.map((choice) =>
+            choice.decision === 'cancel'
+              ? 'cancel'
+              : [choice.id, choice.sessionGrantScope ?? null],
+          )
+        : undefined,
+    ).toEqual([
+      ['allow-once', null],
+      ['allow-session', null],
+      ['allow-all-session', 'all'],
+      ['deny', null],
+      'cancel',
+    ]);
   });
 
   test('a declined permission is rejected and the tool fails', async () => {
@@ -1765,6 +1822,26 @@ describe('OpenCodeAdapter over the native transport (2.3.0 replay)', () => {
     expect(h.replay.made('POST', '/api/session')).toHaveLength(0);
   });
 
+  test('refuses unsandboxed workspace full access before leasing an OpenCode process', async () => {
+    const h = await setup({ scenario: 'basic' });
+    const input = {
+      threadId: 'thread-1',
+      provider: 'opencode' as const,
+      cwd: '/replay/proj',
+      metadata: { connectionId: 'opencode' },
+      modelOptions: { approvalMode: 'never' },
+    };
+    const refusal = { code: 'confinement_mechanism_unavailable' };
+    await expect(h.adapter.preflightStart(input)).rejects.toMatchObject(
+      refusal,
+    );
+    await expect(
+      h.adapter.startSession({ ...input, confinement: 'workspace' }),
+    ).rejects.toMatchObject(refusal);
+    expect(h.leaser.acquired).toHaveLength(0);
+    expect(h.replay.made('POST', '/api/session')).toHaveLength(0);
+  });
+
   test('a governed start sends Station rules and pins a governed agent', async () => {
     const h = await setup({ scenario: 'basic' });
     await h.adapter.preflightStart({
@@ -2691,6 +2768,20 @@ describe('OpenCodeAdapter native governance and lifecycle (2.3.0 replay)', () =>
     const editAsk = await h.waitFor(
       (event) =>
         event.method === 'request.opened' && event.turnId === edit.turnId,
+    );
+    // An edit names its file under the path field surfaces preview.
+    expect(editAsk).toMatchObject({
+      payload: {
+        toolKind: 'edit',
+        rawInput: {
+          action: 'edit',
+          resources: ['edit-me.txt'],
+          filepath: 'edit-me.txt',
+        },
+      },
+    });
+    expect(presentOpenRequest(editAsk as RequestOpenedEvent).body).toBe(
+      'edit-me.txt',
     );
     await h.adapter.respondToRequest(
       'thread-1',

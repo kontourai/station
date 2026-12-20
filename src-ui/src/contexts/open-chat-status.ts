@@ -22,10 +22,16 @@ const STREAMED_OR_TYPED = new Set<keyof ChatUIState>([
 function sameChatStatus(a: ChatUIState, b: ChatUIState): boolean {
   if (a === b) return true;
   if (Boolean(a.streamingMessage) !== Boolean(b.streamingMessage)) return false;
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const key of keys as Set<keyof ChatUIState>) {
-    if (STREAMED_OR_TYPED.has(key)) continue;
-    if (!Object.is(a[key], b[key])) return false;
+  for (const key of Object.keys(a) as (keyof ChatUIState)[]) {
+    if (!Object.is(a[key], b[key]) && !STREAMED_OR_TYPED.has(key)) return false;
+  }
+  for (const key of Object.keys(b) as (keyof ChatUIState)[]) {
+    if (
+      !Object.hasOwn(a, key) &&
+      b[key] !== undefined &&
+      !STREAMED_OR_TYPED.has(key)
+    )
+      return false;
   }
   return true;
 }
@@ -47,9 +53,11 @@ let statusValue: OpenChats | null = null;
 export function openChatStatusSnapshot(): OpenChats {
   const raw = activeChatsStore.getSnapshot();
   if (raw === statusRaw && statusValue) return statusValue;
+  // Compare adjacent immutable snapshots. Comparing with the published
+  // snapshot would revisit every stream that has advanced since publication.
+  const previous = statusRaw;
   statusRaw = raw;
-  const previous = statusValue;
-  if (previous) {
+  if (previous && statusValue) {
     const keys = Object.keys(raw);
     const priorKeys = Object.keys(previous);
     if (
@@ -59,7 +67,7 @@ export function openChatStatusSnapshot(): OpenChats {
           key === priorKeys[index] && sameChatStatus(previous[key]!, raw[key]!),
       )
     )
-      return previous;
+      return statusValue;
   }
   statusValue = raw;
   return raw;

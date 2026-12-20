@@ -1,7 +1,9 @@
-import { authenticatedFetch } from '@kontourai/station-sdk';
+import {
+  type ApiRequestScope,
+  authenticatedFetch,
+} from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useRef, useState } from 'react';
-import { useApiBase } from '../../contexts/ApiBaseContext';
 import { consentReviewUrl } from '../../utils/consentReviewUrl';
 
 /**
@@ -41,17 +43,28 @@ function stepUpOutcomeMessage(status: string): string {
  * offer ("Confirm it's you"), then waits for the Station to say approved. A
  * denied, expired or changed request applies nothing.
  */
-export function useDeviceAdmin() {
-  const { apiBase } = useApiBase();
+export function useDeviceAdmin(
+  scope: ApiRequestScope & { isCurrent(): boolean },
+) {
+  const { apiBase } = scope;
   const queryClient = useQueryClient();
   const [review, setReview] = useState<StepUpReview | null>(null);
   const cancelled = useRef(false);
 
   const request = useCallback(
     async (path: string, init: RequestInit = {}): Promise<Response> => {
+      const requestScope = { apiBase, authorityKey: scope.authorityKey };
+      const assertCurrent = () => {
+        if (!scope.isCurrent())
+          throw new DeviceAdminError(
+            'Your sign-in changed. Review access again.',
+          );
+      };
+      assertCurrent();
       cancelled.current = false;
       const response = await authenticatedFetch(`${apiBase}${path}`, {
         ...init,
+        requestScope,
         credentials: 'include',
       });
       if (response.status !== 202) return response;
@@ -82,9 +95,11 @@ export function useDeviceAdmin() {
           await new Promise((resolve) => setTimeout(resolve, POLL_MS));
           if (cancelled.current)
             throw new DeviceAdminError('Cancelled. Nothing was applied.');
+          assertCurrent();
           const poll = await authenticatedFetch(
             `${apiBase}/api/pairing/device-access-transactions/${encodeURIComponent(id)}`,
             {
+              requestScope,
               credentials: 'include',
               headers: { 'X-Station-Background-Refresh': '1' },
             },
@@ -109,7 +124,7 @@ export function useDeviceAdmin() {
         setReview(null);
       }
     },
-    [apiBase],
+    [apiBase, scope],
   );
 
   const refresh = useCallback(

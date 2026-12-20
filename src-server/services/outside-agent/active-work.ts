@@ -32,6 +32,7 @@ export interface OutsideActiveWorkDeps extends SessionActivityReaderDeps {
     OutsideWorkAdmissionDeps['eventStore'] &
     Pick<EventStore, 'iterateOwnedActiveWorkCandidates'>;
   dispatchScope: OutsideWorkAdmissionDeps['dispatchScope'];
+  automationChatHold: OutsideWorkAdmissionDeps['automationChatHold'];
 }
 
 /** Read through the existing activity projection using a live grant, without a Session caller. */

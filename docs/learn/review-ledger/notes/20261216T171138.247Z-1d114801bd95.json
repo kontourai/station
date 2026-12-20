@@ -1,0 +1,7 @@
+{
+  "revision": "84d231dd912b7715708b4fb1162008834dd35181",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Checked the preview and Keep instructions against the picker after the save timing fix. Switching scenes works before Keep, the controls wait for the saved revision after Keep, and finishing a photo import cannot replace a newer editor.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/appearance-studio.browser.test.ts","src-ui/src/pages/AppearanceStudio.tsx","src-ui/src/pages/CustomAppearanceSection.tsx","src-ui/src/pages/__tests__/CustomAppearanceSection.test.tsx"]}
+  ]
+}

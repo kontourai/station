@@ -1,4 +1,5 @@
 import { isStationCheckBackTurn } from '@kontourai/station-contracts/agent-schedule';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   ACP_AGENT_PROJECTION_UNAPPLIED_CODE,
   ACP_APPROVAL_TAKEOVER_FAILED_CODE,
@@ -23,7 +24,10 @@ import {
   agentMessageInput,
   stationTurnOrigin,
 } from '@kontourai/station-shared/agent-message-frame';
-import { isStationRestartContinuationTurn } from '@kontourai/station-shared/conversation-message';
+import {
+  isStationRestartContinuationTurn,
+  isTurnInterruptedContinuationTurn,
+} from '@kontourai/station-shared/conversation-message';
 import {
   outboundStationIdentity,
   type StationStateScope,
@@ -256,6 +260,9 @@ export function handleTurnStartedEvent(
           : {}),
         ...(isStationRestartContinuationTurn(event)
           ? { stationRestartContinuation: true }
+          : {}),
+        ...(isTurnInterruptedContinuationTurn(event)
+          ? { turnInterruptedContinuation: true }
           : {}),
         ...(stationTurnOrigin(event)
           ? { stationOrigin: stationTurnOrigin(event) }
@@ -831,6 +838,9 @@ export function handleRuntimeErrorEvent(
       kind: 'error',
       providerTurn: isProviderTriggeredTurn(event),
       reason: errorPartPrefix,
+      ...(event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? { failureCode: event.code }
+        : {}),
     });
   }
 }

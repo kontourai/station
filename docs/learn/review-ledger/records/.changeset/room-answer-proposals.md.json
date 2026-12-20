@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/room-answer-proposals.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for saving a Task proposal from a reviewed Agent answer when Coordinator in #general is enabled.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility.",
+
+  "sources": [],
+
+  "checks": []
+}

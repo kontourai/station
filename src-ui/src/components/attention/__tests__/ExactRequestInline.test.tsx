@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
-
-import type { ApprovalAttentionItem } from '@kontourai/station-sdk';
+import type { ApprovalAttentionItem } from '@kontourai/station-contracts/attention';
 import { setClientCredentialResolver } from '@kontourai/station-sdk';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -13,7 +12,7 @@ import {
   waitFor,
 } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const reference = {
   threadId: 'session-a',
@@ -39,7 +38,6 @@ vi.mock('../../../lib/openApprovalConversation', () => ({
 
 import { mountedDecisionSurfaces } from '../../../lib/custom-appearance/decision-surfaces';
 import { AttentionCard } from '../AttentionCard';
-import { AttentionHistoryItem } from '../AttentionHistoryItem';
 import { ExactRequestInline } from '../ExactRequestInline';
 
 const open = {
@@ -48,7 +46,8 @@ const open = {
   requestType: 'permission',
   provider: 'claude',
   title: 'Run a shell command',
-  body: 'Command: pnpm install --frozen-lockfile',
+  body: 'Command: npm run lint:check',
+  decisionBody: 'Command: npm run lint:check',
   openedAt: '2026-09-04T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
@@ -58,12 +57,6 @@ const ok = (data: unknown, extra: object = {}) =>
   new Response(JSON.stringify({ success: true, data, ...extra }), {
     headers: { 'Content-Type': 'application/json' },
   });
-
-const fetchCalls = () =>
-  (globalThis.fetch as unknown as ReturnType<typeof vi.fn>).mock.calls as [
-    unknown,
-    RequestInit | undefined,
-  ][];
 
 function wrap(node: ReactNode) {
   const client = new QueryClient({
@@ -87,10 +80,17 @@ afterEach(() => {
   setClientCredentialResolver(undefined);
 });
 
-test('Approve once answers the exact request once, through the guarded path', async () => {
+test('Allow once answers the exact request once, through the guarded path', async () => {
   const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
     init?.method === 'POST'
-      ? ok(null, { receipt: { commandId: 'receipt-a' } })
+      ? ok(null, {
+          receipt: {
+            commandId: 'receipt-a',
+            status: 'accepted',
+            threadId: reference.threadId,
+            commandType: 'respondToRequest',
+          },
+        })
       : ok(open),
   );
   vi.stubGlobal('fetch', fetch);
@@ -105,9 +105,9 @@ test('Approve once answers the exact request once, through the guarded path', as
   fireEvent.click(approve);
   fireEvent.click(approve);
 
-  expect(await screen.findByText(/Decision sent\./)).toBeTruthy();
+  expect(await screen.findByText(/Allowed once\./)).toBeTruthy();
   // As every accepted inbox approval does, it opens the conversation.
-  expect(openConversation).toHaveBeenCalledWith('/?chat=a');
+  expect(openConversation).not.toHaveBeenCalled();
   const writes = fetch.mock.calls.filter((call) => call[1]?.method === 'POST');
   expect(writes).toHaveLength(1);
   expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({
@@ -116,21 +116,95 @@ test('Approve once answers the exact request once, through the guarded path', as
   });
 });
 
-test('Details shows the full request inline, on demand', async () => {
+test('a session grant from the "Allow for this session" menu answers the exact request with its scope', async () => {
+  const fetch = vi.fn(async (_url: unknown, init?: RequestInit) =>
+    init?.method === 'POST'
+      ? ok(null, {
+          receipt: {
+            commandId: 'receipt-a',
+            status: 'accepted',
+            threadId: reference.threadId,
+            commandType: 'respondToRequest',
+          },
+        })
+      : ok({
+          ...open,
+          allowedDecisions: approvalDecisions({
+            sessionGrantLabel: 'Allow all Bash commands for this session',
+            allGrantLabel: 'Allow everything for this session',
+          }),
+        }),
+  );
+  vi.stubGlobal('fetch', fetch);
+  wrap(<ExactRequestInline reference={reference} openHref="/?chat=a" />);
+
+  const once = await screen.findByRole('button', { name: 'Allow once' });
+  await waitFor(() => expect((once as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Allow for this session' }),
+  );
+  expect(
+    (await screen.findAllByRole('menuitem')).map((item) => item.textContent),
+  ).toEqual([
+    'Allow all Bash commands for this session',
+    'Allow everything for this session',
+  ]);
+  fireEvent.click(
+    screen.getByRole('menuitem', { name: 'Allow everything for this session' }),
+  );
+
+  expect(await screen.findByText(/Allowed for this session\./)).toBeTruthy();
+  // It answers in place.
+  expect(openConversation).not.toHaveBeenCalled();
+  const writes = fetch.mock.calls.filter((call) => call[1]?.method === 'POST');
+  expect(writes).toHaveLength(1);
+  expect(JSON.parse(String(writes[0]?.[1]?.body))).toMatchObject({
+    expectedRequestEventId: 'event-a',
+    decision: 'acceptForSession',
+    sessionGrantScope: 'all',
+  });
+});
+
+test('a conversation row folds the request to one line until Review unfolds its decision', async () => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      ok({
+        ...open,
+        body: 'node - <<EOF\nconsole.log(1)\nEOF',
+        toolName: 'Shell',
+        preview: 'node - <<EOF (+2 lines)',
+      }),
+    ),
+  );
+  wrap(<ExactRequestInline reference={reference} conversationRow />);
+
+  const review = await screen.findByRole('button', { name: 'Review' });
+  expect(review.getAttribute('aria-expanded')).toBe('false');
+  expect(screen.getByText('Shell · node - <<EOF (+2 lines)')).toBeTruthy();
+  // Folded, the row holds no decision and none of the request's other lines.
+  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
+  expect(screen.queryByText(/console\.log/)).toBeNull();
+
+  fireEvent.click(review);
+  expect(review.getAttribute('aria-expanded')).toBe('true');
+  expect(
+    await screen.findByRole('button', { name: 'Approve once' }),
+  ).toBeTruthy();
+  expect(screen.getByText(/console\.log\(1\)/)).toBeTruthy();
+});
+
+test('the command is visible before Details opens its metadata', async () => {
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => ok(open)),
   );
   wrap(<ExactRequestInline reference={reference} />);
   await screen.findByRole('button', { name: 'Approve once' });
-  expect(
-    screen.queryByText('Command: pnpm install --frozen-lockfile'),
-  ).toBeNull();
+  expect(screen.getByText('Command: npm run lint:check')).toBeTruthy();
 
   fireEvent.click(screen.getByRole('button', { name: 'Details' }));
-  expect(
-    await screen.findByText('Command: pnpm install --frozen-lockfile'),
-  ).toBeTruthy();
+  expect(await screen.findByText('Command: npm run lint:check')).toBeTruthy();
   expect(screen.getByText(/Asked by Claude Code/)).toBeTruthy();
 });
 
@@ -184,10 +258,7 @@ test('a failed decision stays on the row, checks in the background, and falls ba
   expect(await screen.findByText("Couldn't confirm the decision")).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Check again' })).toBeNull();
   // An unconfirmed attempt is never re-sent from here.
-  expect(
-    (screen.getByRole('button', { name: 'Approve once' }) as HTMLButtonElement)
-      .disabled,
-  ).toBe(true);
+  expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
   await act(async () => {
     window.dispatchEvent(new Event('online'));
   });
@@ -197,54 +268,17 @@ test('a failed decision stays on the row, checks in the background, and falls ba
   ).toHaveLength(1);
 });
 
-test("the tray row answers an exact request inline and never through the notification's own action", async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async () => ok(open)),
-  );
-  const onAction = vi.fn();
-  const item: ApprovalAttentionItem = {
-    id: 'approval:notif-1',
-    kind: 'approval',
-    title: 'Run a shell command',
-    createdAt: '2026-09-04T00:00:00Z',
-    updatedAt: '2026-09-04T00:00:00Z',
-    openHref: '/?chat=session-a',
-    source: { notificationId: 'notif-1', notificationSource: 'approval-inbox' },
-    actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
-    allowedDecisions: open.allowedDecisions,
-    requestReference: reference,
-  };
-  wrap(
-    <AttentionHistoryItem
-      onMarkDone={vi.fn()}
-      item={item}
-      isPending={false}
-      isDismissPending={false}
-      onAction={onAction}
-      onClose={vi.fn()}
-      onDismiss={vi.fn()}
-    />,
-  );
-
-  expect(screen.getByTestId('exact-request-inline')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
-  const approve = await screen.findByRole('button', { name: 'Approve once' });
-  await waitFor(() =>
-    expect((approve as HTMLButtonElement).disabled).toBe(false),
-  );
-  fireEvent.click(approve);
-  // Answered through the exact-request route, never the notification action.
-  await waitFor(() =>
-    expect(fetchCalls().some((call) => call[1]?.method === 'POST')).toBe(true),
-  );
-  expect(onAction).not.toHaveBeenCalled();
-});
-
 test('a newer exact request on the same row can be answered again', async () => {
   const fetch = vi.fn(async (url: unknown, init?: RequestInit) => {
     if (init?.method === 'POST')
-      return ok(null, { receipt: { commandId: 'r' } });
+      return ok(null, {
+        receipt: {
+          commandId: 'r',
+          status: 'accepted',
+          threadId: reference.threadId,
+          commandType: 'respondToRequest',
+        },
+      });
     const eventId =
       new URL(String(url)).searchParams.get('eventId') ?? 'event-a';
     return ok({
@@ -262,7 +296,7 @@ test('a newer exact request on the same row can be answered again', async () => 
     fireEvent.click(approve);
   };
   await click();
-  await screen.findByText(/Decision sent\./);
+  await screen.findByText(/Allowed once\./);
 
   view.rerender(
     <QueryClientProvider client={new QueryClient()}>
@@ -383,8 +417,93 @@ test('an AskUserQuestion form keeps an exact Attention inspection route and inpu
   expect(screen.getAllByText('Needs you').length).toBeGreaterThan(0);
   fireEvent.click(screen.getByRole('button', { name: 'Inspect request' }));
   expect(
-    await screen.findByText('Answer the agent’s questions in the chat.'),
+    await screen.findByText('Respond to this request in the chat.'),
   ).toBeTruthy();
   expect(fetch.mock.calls.length).toBeGreaterThan(0);
   expect(screen.queryByRole('textbox')).toBeNull();
+});
+
+describe('an approval answered away from a chat an automation rule started (#5869)', () => {
+  const ruleReference = {
+    threadId: 'task-rule-task-1',
+    requestId: 'request-r',
+    requestEventId: 'event-r',
+  };
+  const stubStation = (held: boolean, answered = ruleReference) => {
+    const holdReads: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: unknown) => {
+        const path = String(url);
+        if (path.endsWith('/automation-hold')) {
+          holdReads.push(path);
+          return ok({ held });
+        }
+        return ok({ ...open, reference: answered });
+      }),
+    );
+    return holdReads;
+  };
+  const historyItem = (
+    requestReference: typeof reference,
+  ): ApprovalAttentionItem => ({
+    id: 'approval:notif-r',
+    kind: 'approval',
+    title: 'Run a shell command',
+    createdAt: '2026-09-04T00:00:00Z',
+    updatedAt: '2026-09-04T00:00:00Z',
+    openHref: `/?chat=${requestReference.threadId}`,
+    source: { notificationId: 'notif-r', notificationSource: 'approval-inbox' },
+    actions: [{ id: 'accept', label: 'Allow once', variant: 'primary' }],
+    allowedDecisions: approvalDecisions({}),
+    requestReference,
+  });
+
+  test('the notification list and the chat’s inbox row show the marker for a held chat', async () => {
+    const holdReads = stubStation(true);
+    wrap(<AttentionCard item={historyItem(ruleReference)} menuItems={[]} />);
+    const marker = await screen.findByTestId('automation-chat-marker');
+    expect(marker.textContent).toContain('Automation chat');
+    expect(holdReads[0]).toContain(
+      '/api/orchestration/sessions/task-rule-task-1/automation-hold',
+    );
+    cleanup();
+    stubStation(true);
+    wrap(<ExactRequestInline reference={ruleReference} conversationRow />);
+    expect(await screen.findByTestId('automation-chat-marker')).toBeTruthy();
+  });
+
+  test('a chat Station says is not held shows none', async () => {
+    const holdReads = stubStation(false);
+    wrap(<ExactRequestInline reference={ruleReference} conversationRow />);
+    // A conversation row is folded to its one line until Review.
+    await screen.findByRole('button', { name: 'Review' });
+    await waitFor(() => expect(holdReads).toHaveLength(1));
+    await act(async () => {});
+    expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
+  });
+
+  // Away from its chat, a row asks only about a Task's Session or a later
+  // Session of that conversation, so a list does not cost a read per row.
+  test('a chat with no Task is never asked about a hold', async () => {
+    const holdReads = stubStation(true, reference);
+    wrap(<ExactRequestInline reference={reference} conversationRow />);
+    await screen.findByRole('button', { name: 'Review' });
+    await act(async () => {});
+    expect(holdReads).toEqual([]);
+    expect(screen.queryByTestId('automation-chat-marker')).toBeNull();
+  });
+
+  test("a later Session of a rule's chat is asked, and shows the mark", async () => {
+    const continuation = {
+      ...ruleReference,
+      threadId: 'task-rule-task-1:session:0b8f2a7e-5c1d-4e7a-9f3b-2d6c8e1a4b5f',
+    };
+    const holdReads = stubStation(true, continuation);
+    wrap(<ExactRequestInline reference={continuation} conversationRow />);
+    expect(await screen.findByTestId('automation-chat-marker')).toBeTruthy();
+    expect(holdReads).toEqual([
+      `https://station.test/api/orchestration/sessions/${encodeURIComponent(continuation.threadId)}/automation-hold`,
+    ]);
+  });
 });

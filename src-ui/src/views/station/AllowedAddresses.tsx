@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   type AllowedAddress,
   StationHttpError,
@@ -43,7 +44,7 @@ function describeAddress(
   }
   if (address.kind === 'startup') return 'Set when Station started';
   return LOOPBACK_HOSTS.has(new URL(address.origin).hostname)
-    ? 'This computer'
+    ? currentDeviceNoun().stationComputerStart
     : 'This Station’s own address';
 }
 

@@ -1,0 +1,7 @@
+{
+  "revision": "56a9a7bb9b4e8cae39611c7888bd71e6f1b2e220",
+
+  "notes": [
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Checked the merged development guide against the macOS decision. The new Open Factory walkthrough reads committed Git changes and waits for a decision without starting an engine. The workload section still describes Linux scope limits and best-effort idle parking on macOS accurately.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","docs/guides/development.md"]}
+  ]
+}

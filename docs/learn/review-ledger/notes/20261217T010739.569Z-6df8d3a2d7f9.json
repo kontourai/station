@@ -1,0 +1,7 @@
+{
+  "revision": "502ba9fa07e26df8c06e5bef30934b5f60e3410a",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Checked terminal route references against the API reference delta. Only the integration-status/Task write-back section's preview and retained-data sentences changed; terminal routes and admission are independent of it.","inputs":["docs/design/terminal.md","docs/reference/api.md"]}
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/start-needs-a-commit/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Captures of the chat composer in a worktree Project backed by a new Git repository, before and after the first commit, at 1440 by 900 and 390 by 844 in both themes: Start disabled with a reason, then enabled. Added on 2026-12-09 by commit e5838bb362 (PR #6041, fix(chat): explain when a worktree needs a first commit).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The reply was scripted and the Agent and Model labels are covered in the images.",
+
+  "sources": [],
+
+  "checks": []
+}

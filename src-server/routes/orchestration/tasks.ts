@@ -21,6 +21,10 @@ import {
   type TaskStatus,
   type TaskWorkspaceBinding,
 } from '@kontourai/station-contracts';
+import {
+  AUTOMATION_CHAT_HELD_CODE,
+  AUTOMATION_CHAT_HELD_MESSAGE,
+} from '@kontourai/station-contracts/automation';
 import type { PullRequestLinkIdentity } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { IPullRequestProvider } from '@kontourai/station-contracts/pull-request-provider';
 import type { TaskPullRequestWatchView } from '@kontourai/station-contracts/pull-request-watch';
@@ -43,6 +47,7 @@ import type { TaskWorkChatPresentation } from '@kontourai/station-contracts/task
 import {
   readTaskProposal,
   taskProposalBrief,
+  taskStatusLabel,
 } from '@kontourai/station-contracts/task-graph';
 import type {
   TaskPullRequestFactsProjection,
@@ -51,6 +56,7 @@ import type {
 import {
   type TaskLatestReportPresentation,
   type TaskMemoryAttention,
+  type TaskRecordAutomationMark,
   taskLatestReportLine,
 } from '@kontourai/station-contracts/task-memory';
 import {
@@ -73,7 +79,9 @@ import {
   TASK_ROOM_DOCUMENT_PLAIN_TEXT_CAPACITY,
   taskRoomDocumentSeedFits,
 } from '../../domain/task-room-document-capacity.js';
+import { agentAttributableRequest } from '../../security/person-authorship.js';
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import {
   AnswerNarrativeBindingModule,
   AnswerNarrativeNotFoundError,
@@ -100,6 +108,9 @@ import {
   TaskReferenceAuthorizationError,
   type TaskReferenceCommitAuthorization,
   TaskReferenceRejectedError,
+  TaskStatusLockedError,
+  TaskStatusNotFoundError,
+  TaskStatusTransitionRefusedError,
   TaskWorkItemTakenError,
 } from '../../services/projects/task-graph-service.js';
 import { readTaskPullRequestFacts } from '../../services/projects/task-pull-request-facts.js';
@@ -112,6 +123,10 @@ import {
 import type { WorkItemObserver } from '../../services/work-item-providers/github-work-item-observer.js';
 import { workItemTaskBrief } from '../../services/work-item-providers/work-item-task-brief.js';
 import { taskTurnReferenceResolutionTotal } from '../../telemetry/metrics.js';
+import {
+  automationChatHeldFromRequest,
+  automationChatHeldReadRefusal,
+} from '../automation-chat-held-refusal.js';
 import { errorMessage, getBody, param, validate } from '../schemas/schemas.js';
 import { refuseUngrantedRuntimeCwd } from '../working-directory-authority.js';
 import {
@@ -443,6 +458,9 @@ const taskBasisAppRevokeSchema = z
   .object({ occurrenceId: z.string().regex(/^[A-Za-z0-9_-]{24,128}$/) })
   .strict();
 
+/** The refusal of an agent's request to change a Task's status. */
+const TASK_STATUS_PERSON_ONLY_CODE = 'task_status_person_only';
+
 export function createTaskRoutes(
   taskGraphService: TaskGraphService,
   options: {
@@ -468,7 +486,17 @@ export function createTaskRoutes(
      */
     openQuestionCounts?: (
       tasks: readonly TaskRecord[],
+      includeAutomation?: (
+        taskId: string,
+        mark: TaskRecordAutomationMark,
+      ) => boolean,
     ) => ReadonlyMap<string, number>;
+    prepareQuestionInbox?: (
+      request: Request,
+    ) => Promise<
+      | ((task: TaskRecord, mark: TaskRecordAutomationMark) => boolean)
+      | undefined
+    >;
     /**
      * #5064: each Task's current Task-memory summary, so the Tasks list
      * carries its first line as `latestReport` for the Project Overview.
@@ -502,6 +530,7 @@ export function createTaskRoutes(
      * reads use this host's own forge logins.
      */
     pullRequestProviders?: () => IPullRequestProvider[];
+    mergeQueueRepository?: (projectSlug: string) => string | undefined;
     /**
      * A kept pull request's agent feedback for the board, as this request
      * may see it (undefined unless it may read the chat that gets it).
@@ -631,6 +660,15 @@ export function createTaskRoutes(
     ) => TaskAnswerSupportModule;
     /** Personal-only association owner; it captures Task pins under its lock. */
     answerNarrativeBindingModule?: AnswerNarrativeBindingModule;
+    /**
+     * #5869: a chat an automation rule started shapes no new Task and is
+     * referenced by no Task but its own; and another chat's Agent reads no
+     * Task answer, input, tool result or basis that came from it.
+     */
+    automationChatHold?: Pick<
+      AutomationChatHoldReader,
+      'forSession' | 'forConversation' | 'heldFrom' | 'peerStationRequest'
+    >;
   } = {} as {
     taskDispatcher: TaskDispatcher;
     proposalBriefAvailable?: () => boolean;
@@ -699,9 +737,49 @@ export function createTaskRoutes(
       request: Request,
     ) => TaskAnswerSupportModule;
     answerNarrativeBindingModule?: AnswerNarrativeBindingModule;
+    automationChatHold?: Pick<
+      AutomationChatHoldReader,
+      'forSession' | 'forConversation' | 'heldFrom' | 'peerStationRequest'
+    >;
   },
 ) {
   const app = new Hono();
+  // #5869: the refusal for a request that would carry a held chat into
+  // another Task. Given only to a caller who may read that chat; anyone
+  // else meets the route's own not-found answer.
+  const automationChatHeldRefusal = (
+    c: Context,
+    sessionId: string,
+    taskId?: string,
+  ) => {
+    const hold = options.automationChatHold?.forSession(sessionId);
+    if (!hold?.held || hold.taskId === taskId) return undefined;
+    const authority = options.readAuthorityForRequest?.(c.req.raw);
+    if (!authority || options.canReadSession?.(sessionId, authority) !== true)
+      return undefined;
+    return c.json(
+      {
+        success: false,
+        code: AUTOMATION_CHAT_HELD_CODE,
+        error: AUTOMATION_CHAT_HELD_MESSAGE,
+      },
+      403,
+    );
+  };
+  // #5869: whether any of these Sessions is a held chat and this request is
+  // another chat's Agent. Asked after the route's own checks pass, so a caller
+  // who could not read the content anyway still gets the ordinary answer.
+  const heldFromRequest = (
+    request: Request,
+    sessionIds: readonly string[] | undefined,
+  ) =>
+    (sessionIds ?? []).some((sessionId) =>
+      automationChatHeldFromRequest(
+        options.automationChatHold,
+        request,
+        sessionId,
+      ),
+    );
   const fallbackTaskToolResultReferences =
     options.readTaskToolResultReferences === undefined
       ? createTaskToolResultReferenceReadAdapter({
@@ -842,6 +920,8 @@ export function createTaskRoutes(
         400,
       );
     const limit = rawLimit === undefined ? undefined : Number(rawLimit);
+    noStore(c);
+    const includeAutomation = await options.prepareQuestionInbox?.(c.req.raw);
     const tasks = service.listTasks(c.req.query('projectId')).slice(0, limit);
     const workChats = await options.workChatConversations?.(c.req.raw, tasks);
     if (options.isRequestPrincipalCurrent?.(c.req.raw) === false)
@@ -855,11 +935,27 @@ export function createTaskRoutes(
           .filter((task) => incarnations.get(task.id) === task.createdAt)
       : tasks;
     let counts: ReadonlyMap<string, number> | undefined;
+    const waits = new Map<string, string[]>();
     try {
-      counts = options.openQuestionCounts?.(currentTasks);
+      const byId =
+        includeAutomation &&
+        new Map(currentTasks.map((task) => [task.id, task]));
+      counts = options.openQuestionCounts?.(
+        currentTasks,
+        includeAutomation && byId
+          ? (taskId, mark) => {
+              const task = byId.get(taskId);
+              if (!task || !includeAutomation(task, mark)) return false;
+              const ids = waits.get(taskId) ?? [];
+              ids.push(mark.waitId);
+              waits.set(taskId, ids);
+              return true;
+            }
+          : undefined,
+      );
     } catch {
-      // The count is an attention hint; the Tasks list never fails on it.
-      counts = undefined;
+      // Never present an incomplete projection as a resolved question.
+      options.logger?.warn('Task question counts unavailable');
     }
     // #4507: the same worktree projection the Task view reads, so a list
     // row's branch is the Task's own and not its creation-time binding.
@@ -879,12 +975,21 @@ export function createTaskRoutes(
         TaskLatestReportPresentation &
         TaskWorkChatPresentation
     > = projectedTasks.map((task) => {
-      const openQuestionCount = counts?.get(task.id) ?? 0;
+      const openQuestionCount = counts?.get(task.id);
       const summary = summaries?.get(task.id);
       const line = summary ? taskLatestReportLine(summary.text) : undefined;
       return {
         ...task,
-        ...(openQuestionCount > 0 ? { openQuestionCount } : {}),
+        ...(openQuestionCount
+          ? {
+              openQuestionCount,
+              ...(includeAutomation
+                ? { openAutomationWaitIds: waits.get(task.id) ?? [] }
+                : {}),
+            }
+          : !counts && options.openQuestionCounts
+            ? { openQuestionCountUnavailable: true as const }
+            : {}),
         ...(line && summary
           ? { latestReport: { text: line, at: summary.createdAt } }
           : {}),
@@ -937,6 +1042,7 @@ export function createTaskRoutes(
       canRead: (sessionId) =>
         Boolean(authority && options.canReadSession?.(sessionId, authority)),
       providers: options.pullRequestProviders ?? (() => []),
+      mergeQueueRepository: options.mergeQueueRepository?.(projectId),
       feedbackFor: (identity, taskSessionId) =>
         options.pullRequestFeedbackFor?.(identity, c.req.raw, taskSessionId),
     });
@@ -1007,6 +1113,12 @@ export function createTaskRoutes(
           422,
         );
       if (input.shapingSource) {
+        // A held chat shapes no new Task, whatever else this Station lacks.
+        const held = automationChatHeldRefusal(
+          c,
+          input.shapingSource.sessionId,
+        );
+        if (held) return held;
         if (
           !input.proposalBrief ||
           !options.seedProposalBrief ||
@@ -1674,6 +1786,14 @@ export function createTaskRoutes(
     try {
       const service = serviceForRequest(c.req.raw);
       if (!service) return hostedNotFound(c);
+      if ('sessionId' in input) {
+        const held = automationChatHeldRefusal(
+          c,
+          input.sessionId,
+          param(c, 'taskId'),
+        );
+        if (held) return held;
+      }
       let referenceCommitAuthorization:
         | TaskReferenceCommitAuthorization
         | undefined;
@@ -2278,6 +2398,15 @@ export function createTaskRoutes(
     if (resolved.some((reference) => reference.state === 'unavailable')) {
       data.push({ state: 'unavailable' as const });
     }
+    if (
+      heldFromRequest(
+        c.req.raw,
+        data.flatMap((reference) =>
+          reference.state === 'available' ? [reference.sessionId] : [],
+        ),
+      )
+    )
+      return automationChatHeldReadRefusal(c);
     return c.json({ success: true, data });
   });
 
@@ -2340,6 +2469,15 @@ export function createTaskRoutes(
     if (resolved.some((reference) => reference.state === 'unavailable')) {
       data.push({ state: 'unavailable' as const });
     }
+    if (
+      heldFromRequest(
+        c.req.raw,
+        data.flatMap((reference) =>
+          reference.state === 'available' ? [reference.sessionId] : [],
+        ),
+      )
+    )
+      return automationChatHeldReadRefusal(c);
     return c.json({ success: true, data });
   });
 
@@ -2392,6 +2530,13 @@ export function createTaskRoutes(
         })),
         ...(outcome.gaps?.length ? [{ state: 'unavailable' as const }] : []),
       ];
+      if (
+        heldFromRequest(
+          request,
+          outcome.references.map((reference) => reference.ref.threadId),
+        )
+      )
+        return automationChatHeldReadRefusal(c);
       return c.json({ success: true, data });
     } catch {
       return c.json(
@@ -2498,6 +2643,8 @@ export function createTaskRoutes(
         !sessionsCurrent
       )
         return c.json({ success: false, error: 'Basis unavailable' }, 503);
+      if (heldFromRequest(request, publishedSessions ?? undefined))
+        return automationChatHeldReadRefusal(c);
       return c.json({ success: true, data: outcome.data });
     } catch {
       return c.json({ success: false, error: 'Basis unavailable' }, 503);
@@ -2611,6 +2758,24 @@ export function createTaskRoutes(
           outcome.occurrenceId,
         );
         return c.json({ success: false, error: 'Basis unavailable' }, 503);
+      }
+      if (
+        outcome.page.status === 'available' &&
+        heldFromRequest(c.req.raw, [
+          ...outcome.page.answers.flatMap((answer) =>
+            answer.projection.answer.state === 'available'
+              ? [answer.projection.answer.value.ref.threadId]
+              : [],
+          ),
+          ...outcome.page.keptToolResults.map((result) => result.ref.threadId),
+        ])
+      ) {
+        options.taskBasisAppRead.revoke(
+          param(c, 'taskId'),
+          callerBinding,
+          outcome.occurrenceId,
+        );
+        return automationChatHeldReadRefusal(c);
       }
       return c.json({
         success: true,
@@ -2772,6 +2937,22 @@ export function createTaskRoutes(
   );
 
   app.patch('/:taskId/status', validate(taskStatusSchema), async (c) => {
+    // A Task's status is a person's to change
+    // (`docs/design/tracker-backed-tasks.md`). No Station Control tool names
+    // this route, so the central guard already refuses Station's internal
+    // principal; this is the route's own check, for the requests that guard
+    // does not decide: one that carries Station's agent-tool marker under a
+    // person's credential, and another Station's delegation device.
+    if (agentAttributableRequest(c.req.raw))
+      return c.json(
+        {
+          success: false,
+          code: TASK_STATUS_PERSON_ONLY_CODE,
+          error:
+            'A person changes a Task’s status. Ask the person to do it in Station.',
+        },
+        403,
+      );
     try {
       const service = serviceForRequest(c.req.raw);
       if (!service) return hostedNotFound(c);
@@ -2789,7 +2970,36 @@ export function createTaskRoutes(
       }
       return c.json({ success: true, data });
     } catch (error) {
-      return c.json({ success: false, error: errorMessage(error) }, 400);
+      if (error instanceof TaskStatusLockedError)
+        return c.json(
+          {
+            success: false,
+            code: 'task_status_locked',
+            persisted: false,
+            error: "Status can't change while this Task starts.",
+          },
+          409,
+        );
+      if (error instanceof TaskStatusTransitionRefusedError)
+        return c.json(
+          {
+            success: false,
+            code: 'task_status_transition_refused',
+            persisted: false,
+            details: { from: error.from, to: error.to },
+            error: `This Task can't move from ${taskStatusLabel(error.from)} to ${taskStatusLabel(error.to)}.`,
+          },
+          409,
+        );
+      if (error instanceof TaskStatusNotFoundError)
+        return c.json({ success: false, error: 'Task not found.' }, 404);
+      options.logger?.warn('Task status update failed', {
+        error: errorMessage(error),
+      });
+      return c.json(
+        { success: false, error: 'Task status is unavailable.' },
+        500,
+      );
     }
   });
 

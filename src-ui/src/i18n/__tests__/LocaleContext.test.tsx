@@ -50,6 +50,8 @@ describe('i18n foundation', () => {
       [
         'app-shell/RoutePendingSkeleton.tsx',
         'app-shell/RouteViewBoundary.tsx',
+        'components/chat/CitationSelectionToolbar.tsx',
+        'components/chat/CitationPill.tsx',
       ].map((path) => readFile(resolve('src-ui/src', path), 'utf8')),
     );
     const calls = routeShell.flatMap((source) =>
@@ -211,8 +213,19 @@ describe('i18n foundation', () => {
           'production',
           '--outDir',
           outputDir,
+          // One line per emitted asset (about 4,900 with the compressed
+          // copies) outgrew execFile's 1 MB stdout buffer on hosted runners;
+          // the test reads the files, not the log. Errors still fail it.
+          '--logLevel',
+          'warn',
         ],
-        { cwd: resolve('.'), env: { ...process.env, NODE_ENV: 'production' } },
+        {
+          cwd: resolve('.'),
+          env: { ...process.env, NODE_ENV: 'production' },
+          // Vite lists every emitted chunk, about 0.85 MiB here; the 1 MiB
+          // default buffer failed the build in CI on a longer output path.
+          maxBuffer: 32 * 1024 * 1024,
+        },
       );
       const javascript = await builtJavaScript(outputDir);
       expect(javascript).not.toBe('');

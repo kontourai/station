@@ -1,0 +1,23 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked after the Task view's Started by automation block, with the new item triggers preview on, shows a new issue or pull request's fields and an untrusted-content marker for outside authors. Other Task view sections are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked after the Task view's Started by automation block, with the new item triggers preview on, shows a new issue or pull request's fields and an untrusted-content marker for outside authors. Other Task view sections are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked after the Task view's Started by automation block, with the new item triggers preview on, shows a new issue or pull request's fields and an untrusted-content marker for outside authors. Other Task view sections are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked after the Task view's Started by automation block, with the new item triggers preview on, shows a new issue or pull request's fields and an untrusted-content marker for outside authors. Other Task view sections are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked after the Task view's Started by automation block, with the new item triggers preview on, shows a new issue or pull request's fields and an untrusted-content marker for outside authors. Other Task view sections are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked after the Task view's Started by automation block, with the new item triggers preview on, shows a new issue or pull request's fields and an untrusted-content marker for outside authors. Other Task view sections are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked after the Task view's Started by automation block, with the new item triggers preview on, shows a new issue or pull request's fields and an untrusted-content marker for outside authors. Other Task view sections are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked after the Task view's Started by automation block, with the new item triggers preview on, shows a new issue or pull request's fields and an untrusted-content marker for outside authors. Other Task view sections are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked after the Task view's Started by automation block, with the new item triggers preview on, shows a new issue or pull request's fields and an untrusted-content marker for outside authors. Other Task view sections are unchanged.","inputs":["src-ui/src/views/TaskWorkspaceView.tsx"]}
+  ]
+}

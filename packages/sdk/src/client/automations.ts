@@ -8,6 +8,7 @@
  */
 
 import type {
+  AutomationChatHold,
   AutomationDeliveryPage,
   AutomationDispatchRuleInput,
   AutomationEpisodeList,
@@ -18,9 +19,11 @@ import type {
   AutomationSourceList,
   AutomationSourceProjection,
   AutomationStepAnswerResult,
+  GitHubNewItemResource,
 } from '@kontourai/station-contracts/automation';
 import { envelopeError } from './api-error-message';
 import { type ClientRequestOptions, getJson, mutateJson } from './http';
+import { unwrapOrchestrationResponse } from './orchestration-envelope';
 import { rethrowDeadline } from './request-deadline';
 
 interface AutomationEnvelope<T> {
@@ -268,6 +271,28 @@ export async function retryAutomationEpisode(
 }
 
 /**
+ * `POST /automations/sources/:id/streams/:stream/reset` (#5869): start a
+ * stopped new item stream (`invalid_cursor`, `repository_changed`) again
+ * from now. Its next look takes a new baseline, so items opened while it
+ * was stopped never start runs. The operator in person only; a stream that
+ * has not stopped is refused (409 `automation_stream_not_stopped`).
+ */
+export async function resetAutomationPollStream(
+  apiBase: string,
+  stream: Readonly<{ sourceId: string; stream: GitHubNewItemResource }>,
+  opts?: ClientRequestOptions,
+): Promise<void> {
+  await unwrapAutomationResponse<unknown>(
+    await mutateJson(
+      `${apiBase}/automations/sources/${segment(stream.sourceId)}/streams/${segment(stream.stream)}/reset`,
+      'POST',
+      opts,
+      {},
+    ),
+  );
+}
+
+/**
  * `POST /automations/runs/:runId/answer` — a person's choice at a stepped
  * run's open question (#5869). The server records it only for the operator
  * in person; it is what lets the run's next step start. `waitId` names the
@@ -287,4 +312,25 @@ export async function answerAutomationStep(
       { waitId: answer.waitId, choiceId: answer.choiceId },
     ),
   );
+}
+
+/**
+ * `GET /api/orchestration/sessions/:threadId/automation-hold` (#5869):
+ * whether the chat is held, because an automation rule started it or a held
+ * chat's Agent delegated to it. A held chat is not forked, opened as a side
+ * chat, resent from an edit, turned into a new chat or Task, added to
+ * another Task, saved to a Project, or shared by link. A host from before
+ * this read answers 404; read that as "not held".
+ */
+export async function readSessionAutomationHold(
+  apiBase: string,
+  threadId: string,
+  request: ClientRequestOptions,
+): Promise<AutomationChatHold> {
+  const response = await getJson(
+    `${apiBase}/api/orchestration/sessions/${encodeURIComponent(threadId)}/automation-hold`,
+    request,
+  );
+  if (response.status === 404) return { held: false };
+  return unwrapOrchestrationResponse<AutomationChatHold>(response);
 }

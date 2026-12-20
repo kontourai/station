@@ -168,7 +168,12 @@ async function run() {
   const parsed = parse(process.argv.slice(2));
   const { operation, home } = parsed;
   const store = new ConnectionSigningKeyStore(home);
-  let trust = store.readDescriptor();
+  const trust =
+    operation === 'rotate'
+      ? await store.rotateByKeyId(parsed.generation, parsed.keyId)
+      : operation === 'initialize'
+        ? await store.initialize()
+        : store.readDescriptor();
   if (operation === 'candidate') {
     const issuer = new ConnectionKeyCandidateIssuer(store);
     const issued = await issuer.issue({
@@ -217,16 +222,6 @@ async function run() {
       })}\n`,
     );
     return;
-  }
-  if (operation === 'initialize') trust = await store.initialize();
-  else if (operation === 'rotate') {
-    if (!trust) throw new Error('key_store_missing');
-    if (
-      trust.generation !== parsed.generation ||
-      (await calculateJwkThumbprint(trust.signingKey)) !== parsed.keyId
-    )
-      throw new Error('key_generation_conflict');
-    trust = await store.rotate(trust);
   }
   if (!trust) {
     console.log(

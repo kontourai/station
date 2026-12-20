@@ -1,0 +1,41 @@
+{
+  "revision": "b46fb6d8af52fee272a298f3b4979fd63dc0459e",
+
+  "notes": [
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the header, command palette and Project routes, the Messages filter and the inspector controls. The shared page actions retain the result selection and reuse the same locator on temporary failure. Command bindings and registration are unchanged.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/search/GlobalFind.tsx","src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the managed temporary home, both Global find states, exact historical event, selected result after resize and weekly runner selection. This describes browser assertions, with no new native or provider claims.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the palette and inspector guidance against the command registry and both search modes. No change to shortcut dispatch or the registry boundary described by the abstraction review.","inputs":["docs/guides/keyboard-shortcuts.md"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"The weekly browser list now includes the exclusive search journey. Tested features, gallery guidance, verification lanes, fixture policy, shared slots and server, UI, scripts and tests routing keep their existing contracts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The weekly browser list now includes the exclusive search journey. Tested features, gallery guidance, verification lanes, fixture policy, shared slots and server, UI, scripts and tests routing keep their existing contracts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"The weekly browser list now includes the exclusive search journey. Tested features, gallery guidance, verification lanes, fixture policy, shared slots and server, UI, scripts and tests routing keep their existing contracts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"The weekly browser list now includes the exclusive search journey. Tested features, gallery guidance, verification lanes, fixture policy, shared slots and server, UI, scripts and tests routing keep their existing contracts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"The weekly browser list now includes the exclusive search journey. Tested features, gallery guidance, verification lanes, fixture policy, shared slots and server, UI, scripts and tests routing keep their existing contracts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"The weekly browser list now includes the exclusive search journey. Tested features, gallery guidance, verification lanes, fixture policy, shared slots and server, UI, scripts and tests routing keep their existing contracts.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Project and Knowledge scope, filtering and linked pull requests through the SDK and navigation owners. Selection uses result keys and scroll restoration waits for a fresh reply. No change to authority, provider limits, preview switches or command shortcuts.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed Project and Knowledge scope, filtering and linked pull requests through the SDK and navigation owners. Selection uses result keys and scroll restoration waits for a fresh reply. No change to authority, provider limits, preview switches or command shortcuts.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed Project and Knowledge scope, filtering and linked pull requests through the SDK and navigation owners. Selection uses result keys and scroll restoration waits for a fresh reply. No change to authority, provider limits, preview switches or command shortcuts.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed Project and Knowledge scope, filtering and linked pull requests through the SDK and navigation owners. Selection uses result keys and scroll restoration waits for a fresh reply. No change to authority, provider limits, preview switches or command shortcuts.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed Project and Knowledge scope, filtering and linked pull requests through the SDK and navigation owners. Selection uses result keys and scroll restoration waits for a fresh reply. No change to authority, provider limits, preview switches or command shortcuts.","inputs":["src-ui/src/components/search/WorkspaceSearchPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Reviewed the shared result labels, incomplete source warnings and focused option in Global find. Existing chat commands, linked pull request matching, fallback search and open actions are unchanged.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the shared result labels, incomplete source warnings and focused option in Global find. Existing chat commands, linked pull request matching, fallback search and open actions are unchanged.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the shared result labels, incomplete source warnings and focused option in Global find. Existing chat commands, linked pull request matching, fallback search and open actions are unchanged.","inputs":["src-ui/src/components/search/GlobalFind.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The read-only inspector still renders text from the exact session and event. Retry refetches the same page with the current captured authority. No transcript source, continuation contract or authorization change.","inputs":["src-ui/src/components/search/ExactMessageInspector.tsx"]}
+  ]
+}

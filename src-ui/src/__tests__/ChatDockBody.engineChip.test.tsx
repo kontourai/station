@@ -13,7 +13,8 @@ import {
   engineConnectionId,
 } from '@kontourai/station-contracts/agent-identity';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { type ComponentProps, useState } from 'react';
 import { describe, expect, test, vi } from 'vitest';
 
 const agentsMock = vi.hoisted(() => ({ current: [] as any[] }));
@@ -166,6 +167,23 @@ function buildChatInput() {
   };
 }
 
+/**
+ * The dock with `useChatInput`'s picker state: opening Agent & model sets a
+ * model query, as the real hook does, so the chip's picker opens.
+ */
+function DockWithInput(
+  props: Omit<ComponentProps<typeof ChatDockBody>, 'chatInput'>,
+) {
+  const [modelQuery, setModelQuery] = useState<string | null>(null);
+  const chatInput = {
+    ...buildChatInput(),
+    modelQuery,
+    handleModelOpen: () => setModelQuery(''),
+    handleModelClose: () => setModelQuery(null),
+  };
+  return <ChatDockBody {...props} chatInput={chatInput as any} />;
+}
+
 function buildSession(overrides: Partial<ChatSession> = {}): ChatSession {
   return {
     id: 'engine-chip-session',
@@ -226,17 +244,14 @@ function renderDock(
   return render(
     <QueryClientProvider client={queryClient}>
       <PreviewProvider>
-        <ChatDockBody
+        <DockWithInput
           activeSession={session}
           chatFontSize={14}
           dockHeight={400}
           showStatsPanel={false}
-          showReasoning={false}
-          showToolDetails={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
-          chatInput={buildChatInput() as any}
           setShowStatsPanel={vi.fn()}
         />
       </PreviewProvider>
@@ -245,32 +260,45 @@ function renderDock(
 }
 
 async function engineChip() {
-  const trigger = await screen.findByTestId('run-setup-trigger');
+  // The Agent & model chip; its picker names the Session's engine above the
+  // models, and the closed chip states a move ("Default differs").
+  const trigger = await waitFor(() => {
+    const chip = document.querySelector<HTMLButtonElement>(
+      '.chat-input__settings > .agent-model-trigger',
+    );
+    if (!chip) throw new Error('Agent & model chip not rendered');
+    return chip;
+  });
+  const shortNotice = trigger.querySelector('.agent-model-trigger__notice');
+  const shortHint = shortNotice?.textContent ?? null;
   if (trigger.getAttribute('aria-expanded') !== 'true')
     fireEvent.click(trigger);
-  const button = await screen.findByRole('button', {
-    name: /^Agent & model:/,
-  });
-  const panel = button.closest('.composer-run-panel');
-  // The caption's own text node is the engine, its span the move hint; the
-  // short hint is the Agent & model trigger's, shown while the panel is closed.
-  const describedBy = trigger.getAttribute('aria-describedby');
+  // A first open shows a loading surface, then the picker's own dialog.
+  const picker = (
+    await screen.findByRole('searchbox', { name: 'Search models' })
+  ).closest('[role="dialog"]')!;
+  expect(picker.getAttribute('aria-label')).toBe('Agent & model');
+  const note = picker.querySelector('.agent-model-picker__engine-note');
+  const description = trigger.getAttribute('aria-description') ?? '';
   return {
-    button,
+    button: trigger,
     trigger,
+    // "Agent & model" when no engine is named at all.
     engine:
-      panel
-        ?.querySelector('.chat-input__chip-caption-engine')
+      note
+        ?.querySelector('.agent-model-picker__engine')
         ?.textContent?.replace(/^(Current engine: |Previous engine: )/, '') ??
       'Agent & model',
+    engineLine:
+      note?.querySelector('.agent-model-picker__engine')?.textContent ?? null,
     hint:
-      panel?.querySelector('.chat-input__engine-moved')?.textContent ?? null,
-    shortHint:
-      trigger.querySelector('.composer-run-control__notice')?.textContent ??
+      note?.querySelector('.agent-model-picker__engine-move')?.textContent ??
       null,
-    triggerDescription: describedBy
-      ? (document.getElementById(describedBy)?.textContent ?? null)
-      : null,
+    shortHint,
+    triggerDescription:
+      description.match(
+        /Session engine: [^.]+\. Agent default: [^.]+\./,
+      )?.[0] ?? null,
     // The narrow composer's own line for a next-turn move.
     notice:
       document.querySelector('.chat-input__next-turn-notice')?.textContent ??
@@ -301,14 +329,17 @@ describe('ChatDockBody composer engine chip', () => {
       id: 'opencode',
       name: 'OpenCode',
     });
-    const { button, trigger, engine, hint, shortHint, triggerDescription } =
-      await engineChip();
+    const {
+      button,
+      trigger,
+      engine,
+      engineLine,
+      hint,
+      shortHint,
+      triggerDescription,
+    } = await engineChip();
     expect(engine).toBe('Codex');
-    expect(
-      button
-        .closest('.composer-run-panel')
-        ?.querySelector('.chat-input__chip-caption-engine')?.textContent,
-    ).toBe('Current engine: Codex');
+    expect(engineLine).toBe('Current engine: Codex');
     // The repoint is stated as a fact about the Agent, never as the engine.
     expect(hint).toBe('Agent default: OpenCode');
     expect(shortHint).toBe('· Default differs');
@@ -599,20 +630,17 @@ describe('ChatDockBody composer engine chip', () => {
       render(
         <QueryClientProvider client={queryClient}>
           <PreviewProvider>
-            <ChatDockBody
+            <DockWithInput
               activeSession={session}
               chatFontSize={14}
               dockHeight={400}
               showStatsPanel={false}
-              showReasoning={false}
-              showToolDetails={false}
               modelSupportsAttachments={false}
               fileAttachmentsSupported={false}
               availableModels={[]}
               // A native chat's `provider` is its MODEL provider; this is
               // what the chip must not mistake for an engine.
               modelProviderLabel="Anthropic API"
-              chatInput={buildChatInput() as any}
               setShowStatsPanel={vi.fn()}
             />
           </PreviewProvider>

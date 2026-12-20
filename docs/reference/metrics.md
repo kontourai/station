@@ -34,7 +34,7 @@ Regenerate with `npm run docs:metrics:generate`; verify exact output with `npm r
 | "station.agents.active" | createObservableGauge | "unbound call in registerObservableGauges" | "Number of loaded Agent objects" | not declared |
 | "station.analytics.operations" | createCounter | "analyticsOps (exported declaration)" | "Analytics query events" | not declared |
 | "station.answer\_share.channel\_status" | createCounter | "answerShareChannelStatuses (exported declaration)" | "Computed channel-binding status for served answer shares (reported\_current / reported\_superseded / not\_in\_channel / predates\_channel\_addressing / history\_not\_served / coordinate\_mismatch)" | not declared |
-| "station.answer\_share.minted" | createCounter | "answerSharesMinted (exported declaration)" | "Answer-share mint attempts by outcome (minted / answer\_not\_found)" | not declared |
+| "station.answer\_share.minted" | createCounter | "answerSharesMinted (exported declaration)" | "Answer-share mint attempts by outcome (minted / answer\_not\_found / not\_admitted)" | not declared |
 | "station.answer\_share.revoked" | createCounter | "answerSharesRevoked (exported declaration)" | "Answer shares revoked by the operator" | not declared |
 | "station.answer\_share.views" | createCounter | "answerShareViews (exported declaration)" | "Answer-share view attempts by outcome (served / share\_not\_found / share\_revoked / share\_expired / answer\_unavailable / content\_digest\_mismatch)" | not declared |
 | "station.approval.duration" | createHistogram | "approvalDuration (exported declaration)" | "Time from approval request to decision" | "ms" |

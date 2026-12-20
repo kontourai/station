@@ -1,0 +1,11 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"contracts.md only gained two automation hold constants in its list; these pages' pointers to it still hold.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"contracts.md only gained two automation hold constants in its list; these pages' pointers to it still hold.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"contracts.md only gained two automation hold constants in its list; these pages' pointers to it still hold.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "revision": "a551e67b4a8767bcacbd0b625132d0afb8f24032",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"Traced StationLaunchChecks through the shared preview selector, the connected query and route admission. Either preview enables learning. With both off the launch path mounts no route query. Deferring the parser preserves cancellation, same-origin first run, saved identity matching and native host refresh. This review does not qualify installed-device failover.","inputs":["docs/design/station-routes.md","src-ui/src/components/connections/useStationRoutes.ts","src-ui/src/components/StationLaunchChecks.tsx","src-ui/src/components/connections/__tests__/StationRouteLearning.test.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the Routes setting, Command Palette, Settings search and launch against the same device or Station preview condition. Loading the parser on demand changes no section identifier, link target or setting visibility.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/components/connections/useStationRoutes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked both preview switches, Devices > Routes, active address and editable route actions against StationRoutesSection, route learning and the saved connection store. Clarified that learning addresses for the same Station grants no task access. Native alternate admission stays host-owned.","inputs":["docs/user/settings.md","src-ui/src/components/connections/useStationRoutes.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the two opt-ins against the preview policy. Device and Station-wide route previews remain off by default. Either enables discovery without granting access, and no new switch or permission was added.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Settings preview guidance. Route discovery affects connection addresses only and leaves context, learning, tool disclosure, usage and background task permissions unchanged.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/reference/local-v1-gateway.md","note":"Compared the merged runtime route mounts for peer review, linked history, device revocation and Fleet placement with the personal-host /v1 registration. The gateway keeps its separate preview and provider service. These task grants do not authorize inference or alter LSP configuration.","inputs":["docs/reference/local-v1-gateway.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

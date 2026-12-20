@@ -22,6 +22,11 @@
  *   Station stayed unreachable for the reconnect window. A Station that stops
  *   answering (a restart) and a full wait budget are waited out, not reported.
  * - 130: Ctrl-C. The Session keeps running in every case.
+ *
+ * A running Session blocked on an unanswered approval or question (#6292)
+ * is still running: the wait keeps going, since answering it lets the turn
+ * finish, but the result carries `waitingOnPerson` and the person is told
+ * on stderr (never under `--json`) what is waiting for them.
  */
 
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
@@ -33,6 +38,7 @@ import {
   type SessionDigestPage,
   SessionReadsUnsupportedError,
   type SessionWaitAnswer,
+  type SessionWaitingOnPerson,
   type SessionWaitUntil,
   STATION_NOT_ANSWERING,
   StationHttpError,
@@ -100,6 +106,8 @@ export interface SessionWaitResult {
   eventCursor?: number;
   superseded?: true;
   currentSessionId?: string;
+  /** The last answer's unanswered requests, while the Session was blocked on a person. */
+  waitingOnPerson?: SessionWaitingOnPerson;
   calls: number;
   elapsedMs: number;
   timeoutMs: number;
@@ -148,6 +156,73 @@ const isUnreachable = (error: unknown) =>
 function firstSentence(message: string): string {
   const end = message.indexOf('. ');
   return end === -1 ? message : message.slice(0, end + 1);
+}
+
+/** Engine-recorded text bound for a terminal: no control or format characters. */
+const printable = (value: string) =>
+  value
+    .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+    .replace(/\s+/gu, ' ')
+    .trim();
+
+/**
+ * The answer's `waitingOnPerson` re-projected to its documented fields, or
+ * `undefined` when it is absent or not in that shape.
+ */
+function projectWaitingOnPerson(
+  value: unknown,
+): SessionWaitingOnPerson | undefined {
+  const raw = value as Partial<SessionWaitingOnPerson> | null | undefined;
+  if (
+    !raw ||
+    typeof raw !== 'object' ||
+    typeof raw.count !== 'number' ||
+    !Array.isArray(raw.requests)
+  )
+    return undefined;
+  return {
+    count: raw.count,
+    requests: raw.requests.flatMap((request) =>
+      request && typeof request.requestId === 'string'
+        ? [
+            {
+              requestId: request.requestId,
+              ...(typeof request.type === 'string'
+                ? { type: printable(request.type) }
+                : {}),
+              ...(typeof request.title === 'string'
+                ? { title: printable(request.title) }
+                : {}),
+            },
+          ]
+        : [],
+    ),
+  };
+}
+
+/** `1 unanswered request`, `2 unanswered requests`. */
+const unansweredRequests = (count: number) =>
+  `${count} unanswered request${count === 1 ? '' : 's'}`;
+
+/**
+ * Identifies a set of blocked requests whatever order they arrive in, so the
+ * person is told once per set. JSON keeps ids containing separators distinct.
+ */
+const waitingSetKey = (waiting: SessionWaitingOnPerson) =>
+  JSON.stringify({
+    count: waiting.count,
+    requestIds: waiting.requests.map((request) => request.requestId).sort(),
+  });
+
+/** One line naming what a blocked Session waits for. */
+function describeWaitingOnPerson(
+  sessionId: string,
+  waiting: SessionWaitingOnPerson,
+): string {
+  const shown = waiting.requests
+    .map((request) => [request.type, request.title].filter(Boolean).join(': '))
+    .filter((label) => label.length > 0);
+  return `Session ${sessionId} is waiting on a person: ${unansweredRequests(waiting.count)}${shown.length > 0 ? ` (${shown.join('; ')})` : ''}. Answer in Station to let the turn continue.`;
 }
 
 /** What one answer says, or `undefined` to keep waiting. */
@@ -202,7 +277,9 @@ export async function waitOnSession(input: {
     ) => Promise<SessionWaitAnswer>;
   };
 }): Promise<SessionWaitResult> {
-  const now = input.deps?.now ?? Date.now;
+  // Read Date.now on each call, so a clock installed after the wait began
+  // (a test's fake Date) is honoured.
+  const now = input.deps?.now ?? (() => Date.now());
   const sleep = input.deps?.sleep ?? abortableSleep;
   const call =
     input.deps?.call ??
@@ -224,6 +301,9 @@ export async function waitOnSession(input: {
   /** When calls started failing to reach the Station, if they are failing. */
   let unreachableSince: number | undefined;
   let toldCapacity = false;
+  /** The last answer's blocked requests, and the set the person was last told. */
+  let waitingOnPerson: SessionWaitingOnPerson | undefined;
+  let toldWaiting = '';
   const finish = (
     outcome: SessionWaitOutcome,
     lastError?: string,
@@ -246,6 +326,7 @@ export async function waitOnSession(input: {
           ...(last.currentSessionId
             ? { currentSessionId: last.currentSessionId }
             : {}),
+          ...(waitingOnPerson ? { waitingOnPerson } : {}),
         }
       : {}),
     calls,
@@ -311,6 +392,17 @@ export async function waitOnSession(input: {
     // An abort that raced this answer wins: it never claims an outcome.
     if (input.signal?.aborted) return finish('cancelled');
     last = answer;
+    waitingOnPerson =
+      answer.state === 'running'
+        ? projectWaitingOnPerson(answer.waitingOnPerson)
+        : undefined;
+    // Tell the person once per distinct set of requests, not on every call.
+    const waitingKey = waitingOnPerson ? waitingSetKey(waitingOnPerson) : '';
+    if (waitingOnPerson && waitingKey !== toldWaiting)
+      input.onNotice?.(
+        describeWaitingOnPerson(input.sessionId, waitingOnPerson),
+      );
+    toldWaiting = waitingKey;
     const outcome = classify(input.until, answer);
     if (outcome) return finish(outcome);
     if (input.until === 'turn-settled') cursor = answer.eventCursor;
@@ -352,6 +444,18 @@ function refuseEnvironmentSelector(parsed: ParsedCoreArgs): void {
     );
 }
 
+/** The `wait-timeout` line: still running, and what it is blocked on. */
+function waitTimeoutLine(result: SessionWaitResult): string {
+  const blocked = result.waitingOnPerson
+    ? `, blocked on ${unansweredRequests(result.waitingOnPerson.count)}`
+    : '';
+  const resume =
+    result.eventCursor !== undefined
+      ? ` (--after-cursor=${result.eventCursor})`
+      : '';
+  return `Wait budget reached; Session ${result.sessionId} is still ${result.state ?? 'running'}${blocked}. Waiting never stops the Session: wait again to keep watching${resume}.`;
+}
+
 function waitLine(result: SessionWaitResult): string {
   const id = result.sessionId;
   switch (result.outcome) {
@@ -366,7 +470,7 @@ function waitLine(result: SessionWaitResult): string {
     case 'restart-interrupted':
       return `Session ${id}: turn ${result.interruptedTurn?.turnId} was interrupted when Station restarted, before it finished. Nothing proves its work completed.`;
     case 'wait-timeout':
-      return `Wait budget reached; Session ${id} is still ${result.state ?? 'running'}. Waiting never stops the Session: wait again to keep watching${result.eventCursor !== undefined ? ` (--after-cursor=${result.eventCursor})` : ''}.`;
+      return waitTimeoutLine(result);
     case 'superseded':
       return `Session ${id} no longer serves its conversation; wait on ${result.currentSessionId} instead.`;
     case 'observation-lost':

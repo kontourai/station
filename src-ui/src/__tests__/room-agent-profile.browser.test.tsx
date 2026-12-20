@@ -1,7 +1,10 @@
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 const fixture = `
 import React from 'react';
@@ -51,6 +54,11 @@ test.each([390, 1440])(
         execution: { approvalMode: 'ask' },
         maxSteps: 30,
         available: false,
+        unavailableFix: {
+          kind: 'connection-broken',
+          target: 'private-connection',
+        },
+        unavailableReason: 'Credentials missing for a private account',
       };
       const owner = {
         kind: 'human',
@@ -167,6 +175,12 @@ test.each([390, 1440])(
           await page.keyboard.press('Enter');
         }
         await dialog.getByText('Unavailable', { exact: true }).waitFor();
+        expect(
+          await dialog.getByText('Check the engine connection.').count(),
+        ).toBe(1);
+        expect(
+          await dialog.getByText(/private-connection|private account/).count(),
+        ).toBe(0);
         await dialog
           .getByText('Maria Chen · Project admin')
           .waitFor({ timeout: 3000 });
@@ -180,12 +194,10 @@ test.each([390, 1440])(
               node.contains(document.activeElement),
           ),
         ).toBe(true);
-        await page.evaluate(() =>
-          Promise.all(
-            document.getAnimations().map((animation) => animation.finished),
-          ),
+        await captureSettledScreenshot(
+          page,
+          `${out}/after-${width}-${theme}.png`,
         );
-        await page.screenshot({ path: `${out}/after-${width}-${theme}.png` });
         await page.keyboard.press('Escape');
         await dialog.waitFor({ state: 'detached' });
         if (width === 1440)
@@ -203,14 +215,17 @@ test.each([390, 1440])(
       await dialog.getByText('Agents are updating').waitFor();
       expect(await dialog.getByText('Claude Code').count()).toBe(0);
       updating = false;
+      agent.unavailableFix.kind = 'model-connection';
       await dialog.getByRole('button', { name: 'Retry' }).click();
       await dialog.getByText('Claude Code').waitFor();
+      await dialog.getByText('Check the provider settings.').waitFor();
+      expect(
+        await dialog.getByText(/private-connection|private account/).count(),
+      ).toBe(0);
       await dialog.getByText('Owners and Admins').waitFor();
       expect(await dialog.getByText(/Maria Chen/).count()).toBe(0);
-      await dialog.getByRole('button', { name: 'Close agent profile' }).click();
-      await dialog.waitFor({ state: 'detached' });
       denied = true;
-      await trigger.click();
+      await dialog.getByRole('button', { name: 'Refresh profile' }).click();
       await dialog.getByText("Couldn't load agent profile").waitFor();
       expect(
         await dialog.getByText(/Claude Code|Private diagnostic/).count(),

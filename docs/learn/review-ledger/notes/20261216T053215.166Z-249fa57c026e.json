@@ -1,0 +1,255 @@
+{
+  "revision": "015ef7731feec9a5a8693d2f46dc28cfcd800f53",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the Orbit routine wording against the scheduler handoff. Signed wakes still target the existing home chat.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/routes/operations/scheduler.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Agent template and Orbit distinction against the setup form and destination registry. The stored preview ID and route remain standing-agents.","inputs":["docs/glossary.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Checked Setup and Reach from against StandingAgentChannels. The same Discord binding and linked identity checks apply. No external delivery was attempted.","inputs":["docs/guides/discord-gateway.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/inbound-webhooks.md","note":"Checked the path from Orbit Setup to signed event routines and the credential selector. The existing signing body, token grants and response codes remain unchanged.","inputs":["docs/guides/inbound-webhooks.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the name of Orbit templates against the plugin permission and preview descriptions. Manifest keys and consent levels are unchanged.","inputs":["docs/guides/plugins.md","src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the four supported patch values and capability flag against the contract and strict route schemas. Records without a patch still load. No change to placement or channel authority.","inputs":["docs/reference/api.md","src-server/routes/operations/scheduler.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","packages/contracts/src/standing-agents.ts","src-server/routes/orchestration/standing-agents.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the displayed Orbit name against the preserved standing-agent turn key and scheduler run ID.","inputs":["docs/reference/config.md","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the Orbit preview label to the registry and Ops Cockpit caller. The scoped SDK read still uses the original route and hook names.","inputs":["docs/reference/sdk.md","src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Verified that Orbit Setup owns routine actions, with run details linked to Automations. The scheduled and signed triggers keep their existing behavior.","inputs":["docs/user/automations.md"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the preview, chat and template paths, patch persistence, current routine scope and queued turn checks. Chromium in a temporary home exercised setup, notes and reload. Keyboard history checks used sample runs. No paid provider or external delivery was exercised.","inputs":["docs/user/settings.md","src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts","src-server/routes/orchestration/standing-agents.ts","src-server/runtime/bootstrap/station-runtime.ts","src-server/runtime/routes/runtime-routes.ts","src-server/services/feature-previews/feature-preview-registry.ts","src-server/services/orchestration/standing-agents-service.ts","src-ui/src/views/standing-agents/StandingAgentInspector.tsx","src-ui/src/views/standing-agents/StandingAgentsView.tsx","src-ui/src/views/standing-agents/__tests__/StandingAgentsView.test.tsx","src-ui/src/views/standing-agents/OrbitPatch.tsx","src-ui/src/views/standing-agents/OrbitSetup.tsx","src-ui/src/views/standing-agents/OrbitRuns.tsx","src-ui/src/views/standing-agents/useStandingAgents.ts","packages/contracts/src/standing-agents.ts"]},
+
+    {"path":"examples/README.md","note":"Checked the example label against the Ops Cockpit manifest and disclosure. Installation and pane grants are unchanged.","inputs":["examples/README.md"]},
+
+    {"path":"examples/ops-cockpit/README.md","note":"Checked the Orbit strip, preview-off message, cached state and operator path against the example source and test. The pane still uses the read-only inventory.","inputs":["examples/ops-cockpit/README.md","examples/ops-cockpit/plugin.json","examples/ops-cockpit/src/index.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/architecture/modules/background-services.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/local-bootstrap-token.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/survey-flow-review.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/walkthroughs.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-sign-in.png","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-after-step-up.png","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-before-sign-in.png","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/learn/media/operator-s4-step-up-review.png","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/pull-request-guides.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"examples/station-sessions-mcp/README.md","note":"Reviewed the changed preview label and credit warning. Orbit uses the same registration ID, route mount and authority checks. Other mounted services are unchanged.","inputs":["src-server/runtime/routes/runtime-routes.ts"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/hosted-execution-isolation.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/operator-device-access.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/principals.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/discord-gateway.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Only the plugin operational contributions description names Orbit. Registration, feature enablement and delivery wiring are unchanged.","inputs":["src-server/runtime/bootstrap/station-runtime.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Ops Cockpit preview now names Orbit. Its ID, default state and access checks are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The Ops Cockpit preview now names Orbit. Its ID, default state and access checks are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The Ops Cockpit preview now names Orbit. Its ID, default state and access checks are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the routine refusal text. It directs users to Orbit and keeps the same HTTP status, code and scheduler ownership checks.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked the routine refusal text. It directs users to Orbit and keeps the same HTTP status, code and scheduler ownership checks.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the routine refusal text. It directs users to Orbit and keeps the same HTTP status, code and scheduler ownership checks.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the routine refusal text. It directs users to Orbit and keeps the same HTTP status, code and scheduler ownership checks.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked Orbit navigation, search alias and visibility. The existing route and preview ID remain in place and the regular Agent catalog is separate.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked Orbit navigation, search alias and visibility. The existing route and preview ID remain in place and the regular Agent catalog is separate.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Checked Orbit navigation, search alias and visibility. The existing route and preview ID remain in place and the regular Agent catalog is separate.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked Orbit navigation, search alias and visibility. The existing route and preview ID remain in place and the regular Agent catalog is separate.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked Orbit navigation, search alias and visibility. The existing route and preview ID remain in place and the regular Agent catalog is separate.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked Orbit navigation, search alias and visibility. The existing route and preview ID remain in place and the regular Agent catalog is separate.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked Orbit navigation, search alias and visibility. The existing route and preview ID remain in place and the regular Agent catalog is separate.","inputs":["src-ui/src/app-shell/destination-registry.ts"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked the Orbit routine wording against the scheduler handoff. Signed wakes still target the existing home chat.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the Orbit routine wording against the scheduler handoff. Signed wakes still target the existing home chat.","inputs":["docs/contexts/operations/CONTEXT.md"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked the Agent template and Orbit distinction against the setup form and destination registry. The stored preview ID and route remain standing-agents.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked the Agent template and Orbit distinction against the setup form and destination registry. The stored preview ID and route remain standing-agents.","inputs":["docs/glossary.md"]},
+
+    {"path":"README.md","note":"Checked the name of Orbit templates against the plugin permission and preview descriptions. Manifest keys and consent levels are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the name of Orbit templates against the plugin permission and preview descriptions. Manifest keys and consent levels are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the name of Orbit templates against the plugin permission and preview descriptions. Manifest keys and consent levels are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the name of Orbit templates against the plugin permission and preview descriptions. Manifest keys and consent levels are unchanged.","inputs":["docs/guides/plugins.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the four supported patch values and capability flag against the contract and strict route schemas. Records without a patch still load. No change to placement or channel authority.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the four supported patch values and capability flag against the contract and strict route schemas. Records without a patch still load. No change to placement or channel authority.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the displayed Orbit name against the preserved standing-agent turn key and scheduler run ID.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the displayed Orbit name against the preserved standing-agent turn key and scheduler run ID.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Traced the Orbit preview label to the registry and Ops Cockpit caller. The scoped SDK read still uses the original route and hook names.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Traced the Orbit preview label to the registry and Ops Cockpit caller. The scoped SDK read still uses the original route and hook names.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the preview, chat and template paths, patch persistence, current routine scope and queued turn checks. Chromium in a temporary home exercised setup, notes and reload. Keyboard history checks used sample runs. No paid provider or external delivery was exercised.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the preview, chat and template paths, patch persistence, current routine scope and queued turn checks. Chromium in a temporary home exercised setup, notes and reload. Keyboard history checks used sample runs. No paid provider or external delivery was exercised.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the Orbit strip, preview-off message, cached state and operator path against the example source and test. The pane still uses the read-only inventory.","inputs":["examples/ops-cockpit/README.md"]}
+  ]
+}

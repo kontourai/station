@@ -84,7 +84,7 @@ const card = () =>
   );
 
 describe('approval card whose bound call arrived spilled after the request', () => {
-  test('offers only Deny while loading, though the request itself was not spilled', () => {
+  test('offers only Deny while loading, though the request itself was not spilled', async () => {
     query.state = {};
     query.inputs = [];
     render(
@@ -104,8 +104,8 @@ describe('approval card whose bound call arrived spilled after the request', () 
         onApprove={vi.fn()}
       />,
     );
+    expect(await screen.findByRole('button', { name: 'Deny' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
   });
 });
 
@@ -116,7 +116,7 @@ describe('approval card with content stored out of line', () => {
     recorded.mockClear();
   });
 
-  test('an older request without published choices offers only Open', () => {
+  test('an older request without published choices offers only Open', async () => {
     render(
       <ToolCallDisplay
         toolCall={{
@@ -133,31 +133,33 @@ describe('approval card with content stored out of line', () => {
         onApprove={vi.fn()}
       />,
     );
-    expect(screen.getByRole('link', { name: 'Open' })).toBeTruthy();
+    expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
     for (const name of ['Allow once', 'Deny', 'Allow for this session']) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
 
-  test('offers only Deny while the full request loads', () => {
+  test('offers only Deny while the full request loads', async () => {
     card();
-    expect(screen.getByRole('status').textContent).toContain(
+    expect((await screen.findByRole('status')).textContent).toContain(
       'Loading the full request',
     );
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Deny' })).toBeTruthy();
   });
 
-  test('offers retry, and still no Allow, when the load fails', () => {
+  test('offers retry, and still no Allow, when the load fails', async () => {
     query.state = { isError: true };
     card();
-    expect(screen.getByText("Couldn't load the full request")).toBeTruthy();
+    expect(
+      await screen.findByText("Couldn't load the full request"),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(query.refetch).toHaveBeenCalled();
   });
 
-  test('shows the whole content and offers Allow once loaded', () => {
+  test('shows the whole content and offers Allow once loaded', async () => {
     const content = 'const x = 1;\n'.repeat(2_000);
     query.state = {
       data: {
@@ -175,7 +177,9 @@ describe('approval card with content stored out of line', () => {
       },
     };
     const view = card();
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
     expect(recorded).toHaveBeenCalledWith(
       'thread-1',
       'open-big',
@@ -249,7 +253,9 @@ describe('approval card with content stored out of line', () => {
         onApprove={vi.fn()}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
     expect(query.inputs).toHaveLength(0);
     act(() => requestContentRefreshForTest('thread-1', 'open-fc'));
     expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();

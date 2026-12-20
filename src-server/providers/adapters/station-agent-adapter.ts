@@ -10,6 +10,10 @@ import type {
   InputRequestResponse,
 } from '@kontourai/station-contracts/input-request';
 import {
+  MODEL_PROVIDER_AMBIGUOUS_CODE,
+  RELAY_PRE_EFFECT_REFUSAL_CODES,
+} from '@kontourai/station-contracts/model-provider-ambiguous';
+import {
   ENGINE_APPROVAL_DECISIONS,
   stripReservedOrchestrationMetadata,
 } from '@kontourai/station-contracts/provider';
@@ -72,6 +76,10 @@ import {
 import { stripOutputDeclarationHandle } from '../../runtime/native-output-declaration.js';
 import { currentNativeOutputRelayCompanion } from '../../runtime/native-output-turn-grant.js';
 import {
+  INTERNAL_STATION_RELAY_TURN_HEADER,
+  stationRelayInvocationComment,
+} from '../../runtime/streaming/station-relay-invocation.js';
+import {
   runAsStationServer,
   stationServerScopeHeaders,
 } from '../../security/station-server-scope.js';
@@ -103,6 +111,7 @@ import {
   type ProviderSession,
   type ProviderSessionStartInput,
   type ProviderTurnStartResult,
+  RelayedTurnRefusedError,
   SendTurnRefusedError,
 } from '../adapter-shape.js';
 import { effectiveModelMetadata } from '../llm/effective-model-metadata.js';
@@ -113,6 +122,7 @@ import {
 } from '../model-provider-failure.js';
 import { providerFailure } from '../provider-failure.js';
 import { AsyncEventQueue } from '../sessions/async-event-queue.js';
+import { refuseUndeclaredAttachments } from '../sessions/chat-attachments.js';
 import { UNRESOLVED_TOOL_OUTPUT } from './unresolved-tool-output.js';
 
 const PROVIDER = 'station-agent' as const;
@@ -489,14 +499,16 @@ function normalizeRejectionReason(value: string): string | undefined {
  * (`{ error: { code, limit_bytes } }`, the mutation-budget middleware's 413
  * and the security middleware's 401/403/429 — archive#1885).
  */
+interface RelayRejectionReadOptions {
+  signal?: AbortSignal;
+  maxBytes?: number;
+  deadlineMs?: number;
+}
+
 export async function readChatRejectionReason(
   response: Response,
-  options: {
-    signal?: AbortSignal;
-    maxBytes?: number;
-    deadlineMs?: number;
-  } = {},
-): Promise<string | undefined> {
+  options: RelayRejectionReadOptions = {},
+): Promise<{ reason: string; preEffectRefusal: boolean } | undefined> {
   const body = response.body;
   if (!body || options.signal?.aborted) return undefined;
   const reader = body.getReader();
@@ -511,13 +523,12 @@ export async function readChatRejectionReason(
     void reader.cancel().catch(() => {});
   };
   options.signal?.addEventListener('abort', cancelRead, { once: true });
-  const deadline = setTimeout(
-    cancelRead,
-    options.deadlineMs ?? REJECTION_BODY_DEADLINE_MS,
-  );
+  const deadlineMs = options.deadlineMs ?? REJECTION_BODY_DEADLINE_MS;
+  const expiresAt = performance.now() + deadlineMs;
+  const deadline = setTimeout(cancelRead, deadlineMs);
   try {
     const maxBytes = options.maxBytes ?? REJECTION_BODY_MAX_BYTES;
-    const decoder = new TextDecoder();
+    const decoder = new TextDecoder('utf-8', { fatal: true });
     let text = '';
     let bytes = 0;
     for (;;) {
@@ -530,14 +541,27 @@ export async function readChatRejectionReason(
       if (bytes > maxBytes) return undefined;
       text += decoder.decode(value, { stream: true });
     }
-    if (cancelled) return undefined;
+    if (cancelled || options.signal?.aborted || performance.now() >= expiresAt)
+      return undefined;
     text += decoder.decode();
     const parsed: unknown = JSON.parse(text);
     if (parsed && typeof parsed === 'object') {
-      const reason = rejectionReasonFromError(
-        (parsed as Record<string, unknown>).error,
-      );
-      return reason ? normalizeRejectionReason(reason) : undefined;
+      const body = parsed as Record<string, unknown>;
+      const reason = rejectionReasonFromError(body.error);
+      const normalized = reason && normalizeRejectionReason(reason);
+      if (!normalized) return undefined;
+      const preEffectRefusal =
+        response.status === 409 &&
+        !response.redirected &&
+        /^application\/json\s*(;|$)/i.test(
+          response.headers.get('content-type') ?? '',
+        ) &&
+        Object.keys(body).length === 4 &&
+        body.success === false &&
+        typeof body.error === 'string' &&
+        body.failurePhase === 'refused' &&
+        RELAY_PRE_EFFECT_REFUSAL_CODES.some((code) => code === body.code);
+      return { reason: normalized, preEffectRefusal };
     }
   } catch {
     // Rejection bodies are best-effort context; unreadable ones are not
@@ -1222,6 +1246,21 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     this.durableStreams.delete(this.durableKey(threadId, turnId));
   }
 
+  #runtimeLocalRelay = false;
+
+  static forLocalRuntime(
+    port: number,
+    options: Omit<StationAgentAdapterOptions, 'apiBase' | 'fetch'>,
+  ): StationAgentAdapter {
+    const adapter = new StationAgentAdapter({
+      ...options,
+      apiBase: `http://127.0.0.1:${port}`,
+      fetch: undefined,
+    });
+    adapter.#runtimeLocalRelay = true;
+    return adapter;
+  }
+
   constructor(private readonly options: StationAgentAdapterOptions) {
     options.eventBus.subscribe((event) => this.handleApprovalEvent(event));
   }
@@ -1331,6 +1370,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     const origin: TurnOrigin =
       invocationId === undefined ? {} : { invocationId };
     const record = this.requireSession(input.threadId);
+    // #3837: a kind this adapter does not declare (`file-input`) is refused
+    // before the relay, never forwarded as a file part.
+    refuseUndeclaredAttachments(this.metadata, input.attachments);
     if (!(await this.options.hasAgent(record.agentId))) {
       throw new Error(`Unknown Station agent: ${record.agentId}`);
     }
@@ -1431,7 +1473,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         ...startedEvent,
         invocationId: origin.invocationId,
       });
-    this.publish(startedEvent);
+    if (!this.#runtimeLocalRelay) this.publish(startedEvent);
 
     let response: Response;
     let rejectionReason: string | undefined;
@@ -1478,6 +1520,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           `${this.options.apiBase}/api/agents/${encodeURIComponent(record.agentId)}/chat`,
           {
             method: 'POST',
+            redirect: 'error',
             headers: {
               'Content-Type': 'application/json',
               [INTERNAL_API_TOKEN_HEADER]: getInternalApiToken(),
@@ -1486,6 +1529,9 @@ export class StationAgentAdapter implements ProviderAdapterShape {
               // `request.opened` (below), so their registry twins are on the
               // card. Same value as `options.conversationId`.
               [INTERNAL_ORCHESTRATION_THREAD_HEADER]: input.threadId,
+              ...(this.#runtimeLocalRelay
+                ? { [INTERNAL_STATION_RELAY_TURN_HEADER]: turnId }
+                : {}),
               ...stationServerScopeHeaders(),
               ...(relayHandoff
                 ? {
@@ -1575,7 +1621,14 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           },
         ),
       );
-      if (!response.ok || !response.body) {
+      if (
+        !response.ok ||
+        !response.body ||
+        (this.#runtimeLocalRelay &&
+          !/^text\/event-stream\s*(;|$)/i.test(
+            response.headers.get('content-type') ?? '',
+          ))
+      ) {
         // archive#1071: /chat rejections carry the actionable reason in their JSON
         // error body — surface it instead of only the generic string. The
         // read is bounded and abort-aware (this branch's hardening of
@@ -1583,39 +1636,87 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         // degenerate body hang the turn-failure path or buffer without
         // limit, and the republished reason is normalized before it becomes
         // durable event history.
-        rejectionReason = await readChatRejectionReason(response, {
+        const rejection = await readChatRejectionReason(response, {
           signal: controller.signal,
         });
+        rejectionReason = rejection?.reason;
+        if (
+          this.#runtimeLocalRelay &&
+          rejection?.preEffectRefusal &&
+          !controller.signal.aborted
+        ) {
+          throw new RelayedTurnRefusedError(
+            turnRejectionMessage(rejection.reason),
+            (settled) => {
+              if (settled)
+                this.failTurn(
+                  record,
+                  turnId,
+                  controller,
+                  origin,
+                  rejection.reason,
+                  true,
+                );
+              else if (record.activeController === controller) {
+                finishNativeKnowledgeTurn(record.session.threadId, turnId);
+                record.activeTurnId = undefined;
+                record.activeController = undefined;
+                record.activeOrigin = undefined;
+                this.updateSession(record, 'ready');
+              }
+            },
+          );
+        }
         throw new Error(turnRejectionMessage(rejectionReason));
       }
     } catch (error) {
       nativeForeground?.refuse();
       if (turnCorrelation) forgetDurableInvocationIdentity(turnCorrelation);
-      this.failTurn(record, turnId, controller, origin, rejectionReason);
+      if (!(error instanceof RelayedTurnRefusedError))
+        this.failTurn(record, turnId, controller, origin, rejectionReason);
       throw error;
     }
 
-    void this.consumeChatStream(
-      record,
-      turnId,
-      controller,
-      origin,
-      response,
-      modelMetadata,
-    )
-      .catch((error) => {
-        if (this.options.durable?.owns(record.session.threadId, turnId)) return;
-        this.failTurn(
-          record,
-          turnId,
-          controller,
-          origin,
-          error instanceof StationAgentStreamStallError
-            ? error.message
-            : undefined,
-        );
-      })
-      .finally(() => nativeForeground?.refuse());
+    const consume = (onInvocation?: () => void) =>
+      this.consumeChatStream(
+        record,
+        turnId,
+        controller,
+        origin,
+        response,
+        modelMetadata,
+        onInvocation,
+      );
+    const reportStreamFailure = (error: unknown) => {
+      if (this.options.durable?.owns(record.session.threadId, turnId)) return;
+      this.failTurn(
+        record,
+        turnId,
+        controller,
+        origin,
+        error instanceof StationAgentStreamStallError
+          ? error.message
+          : undefined,
+      );
+    };
+    if (this.#runtimeLocalRelay) {
+      await new Promise<void>((resolve, reject) => {
+        void consume(() => {
+          this.publish(startedEvent);
+          resolve();
+        })
+          .catch((error: unknown) => {
+            reject(error);
+            reportStreamFailure(error);
+            controller.abort();
+          })
+          .finally(() => nativeForeground?.refuse());
+      });
+    } else {
+      void consume()
+        .catch(reportStreamFailure)
+        .finally(() => nativeForeground?.refuse());
+    }
     if (nativeForeground) {
       try {
         await nativeForeground.waitForInvocation(controller.signal);
@@ -1862,6 +1963,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     origin: TurnOrigin,
     response: Response,
     modelMetadata: ReturnType<typeof effectiveModelMetadata>,
+    onInvocation?: () => void,
   ): Promise<void> {
     const reader = response.body!.getReader();
     const decoder = new TextDecoder();
@@ -1869,7 +1971,19 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     let durableMarker: DurableFrameMarker | undefined;
     let outputText = '';
     let resolvedFinishReason: ReturnType<typeof finishReason> = 'stop';
+    // #6294: how the stream ended. The route marks a stream it aborted
+    // itself (a Station drain or restart cut the model off) with an
+    // `aborted` finish before `[DONE]`; a stream that stops with neither a
+    // finish nor `[DONE]` was cut off in transit. Neither turn completed,
+    // whatever text it had streamed.
+    let sawFinish = false;
+    let sawDone = false;
     let failed = false;
+    const invocationDeadline =
+      performance.now() + STATION_AGENT_STREAM_STALL_TIMEOUT_MS;
+    const invocationMissing = () =>
+      new Error('Station did not confirm the relayed model invocation.');
+    const expectedInvocation = stationRelayInvocationComment(turnId);
     // archive#2649: /chat emits at most one context-injection frame per
     // turn; a later frame (should the route ever re-emit) supersedes.
     let contextInjection: TurnProvenanceContextInjection | undefined;
@@ -1883,16 +1997,32 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     const pendingIdlessToolCalls: PendingIdlessToolCall[] = [];
     try {
       while (true) {
+        const remaining = onInvocation
+          ? invocationDeadline - performance.now()
+          : STATION_AGENT_STREAM_STALL_TIMEOUT_MS;
+        if (remaining <= 0) throw invocationMissing();
         const { done, value } = await readWithStallWatchdog(
           reader,
-          STATION_AGENT_STREAM_STALL_TIMEOUT_MS,
-          (ms) => new StationAgentStreamStallError(ms),
+          remaining,
+          onInvocation
+            ? invocationMissing
+            : (ms) => new StationAgentStreamStallError(ms),
         );
         if (done) break;
         buffer += decoder.decode(value, { stream: true });
         const lines = buffer.split('\n');
         buffer = lines.pop() ?? '';
+        if (onInvocation && buffer.length > 16_384) throw invocationMissing();
         for (const line of lines) {
+          if (onInvocation) {
+            if (line === expectedInvocation && !controller.signal.aborted) {
+              onInvocation();
+              onInvocation = undefined;
+            } else if (line.startsWith('data: ')) {
+              throw invocationMissing();
+            }
+            continue;
+          }
           if (line.startsWith('id: agent-runtime-v1:')) {
             durableMarker = decodeDurableAgentFrame(line);
             if (!durableMarker || durableMarker.turnId !== turnId)
@@ -1901,7 +2031,10 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           }
           if (!line.startsWith('data: ')) continue;
           const encoded = line.slice(6);
-          if (encoded === '[DONE]') continue;
+          if (encoded === '[DONE]') {
+            sawDone = true;
+            continue;
+          }
           let event: Record<string, unknown>;
           try {
             event = JSON.parse(encoded) as Record<string, unknown>;
@@ -1958,6 +2091,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
           // so the shape stays distinguishable to its callers and tests.
           outputText += mapped.outputDelta ?? '';
           resolvedFinishReason = mapped.finishReason ?? resolvedFinishReason;
+          sawFinish ||= mapped.finishReason !== undefined;
           failed ||= mapped.failed === true;
           contextInjection = mapped.contextInjection ?? contextInjection;
         }
@@ -1976,6 +2110,8 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         reader.releaseLock();
       } catch {}
     }
+
+    if (onInvocation) throw invocationMissing();
 
     if (controller.signal.aborted) {
       if (
@@ -2004,7 +2140,25 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       );
       return;
     }
-    if (!failed) {
+    if (
+      !failed &&
+      (resolvedFinishReason === 'cancelled' || (!sawFinish && !sawDone))
+    ) {
+      // #6294: cut off, or ended as cancelled, by the route itself: never a
+      // completion, so a waiter or digest cannot read partial work as done.
+      this.publish({
+        eventId: crypto.randomUUID(),
+        provider: this.provider,
+        threadId: record.session.threadId,
+        turnId,
+        ...origin,
+        createdAt: this.now().toISOString(),
+        method: 'turn.aborted',
+        reason: sawFinish ? 'cancelled' : 'stream_ended_without_finish',
+      });
+      this.updateSession(record, 'ready');
+      this.publishState(record, 'running', 'idle');
+    } else if (!failed) {
       this.publish({
         eventId: crypto.randomUUID(),
         provider: this.provider,
@@ -2050,6 +2204,7 @@ export class StationAgentAdapter implements ProviderAdapterShape {
     controller: AbortController,
     origin: TurnOrigin,
     reason?: string,
+    preEffectRefusal = false,
   ): void {
     if (
       controller?.signal.aborted ||
@@ -2066,11 +2221,15 @@ export class StationAgentAdapter implements ProviderAdapterShape {
       ...origin,
       createdAt: this.now().toISOString(),
       method: 'runtime.error',
-      ...providerFailure('provider_error'),
+      ...(preEffectRefusal
+        ? providerFailure('model_unavailable', 'refused')
+        : providerFailure('provider_error')),
       severity: 'error',
       message: turnRejectionMessage(reason),
-      code: 'station_agent_turn_unavailable',
-      retriable: true,
+      code: preEffectRefusal
+        ? MODEL_PROVIDER_AMBIGUOUS_CODE
+        : 'station_agent_turn_unavailable',
+      retriable: !preEffectRefusal,
     } satisfies ProviderRuntimeErrorEvent);
     this.updateSession(record, 'error');
     this.publishState(record, 'running', 'errored');
@@ -2163,6 +2322,22 @@ export class StationAgentAdapter implements ProviderAdapterShape {
         approval.requestId,
         origin.invocationId,
       );
+      // #6079: a session grant answers the durable request as it answers a
+      // live one, through the same registry wait a person's answer settles,
+      // so the durable owner records the decision and reconciles it.
+      if (
+        approval.toolName &&
+        record.approvedTools.has(approval.toolName) &&
+        record.pendingRequests.has(approval.requestId) &&
+        this.options.approvalRegistry.isPendingForSession?.(
+          approval.requestId,
+          record.session.threadId,
+        )
+      ) {
+        this.resolutionOverrides.set(approval.requestId, 'approved');
+        if (!this.options.approvalRegistry.resolve(approval.requestId, true))
+          this.resolutionOverrides.delete(approval.requestId);
+      }
       return;
     }
     const resolvedStatus = record.resolvedBeforeOpen.get(approval.requestId);

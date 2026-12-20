@@ -84,12 +84,19 @@
 .connection-graph .connection-tree > ul {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  /* Each column branches from its leading edge. Keep those edges at
+     the start and center so the wire always ends at a connected node. */
+  grid-template-columns: repeat(auto-fit, minmax(clamp(50%, 15rem, 100%), 1fr));
   grid-auto-rows: 1fr;
   overflow: clip;
   padding: 0 0 var(--k-space-1);
   margin: var(--k-space-4) 0 0;
   list-style: none;
+}
+.connection-tree > ul::before {
+  content: "";
+  position: absolute;
+  inline-size: 50%;
   border-block-start: var(--wire);
 }
 .connection-tree > .connection-node:has(+ ul)::after {

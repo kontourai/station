@@ -47,18 +47,17 @@ The decision is made; its implementation is not finished.
   service, the container, and the archive launcher's service child start.
   Those records name the supervisor as the instance's owner.
   `STATION_DIRECT_LAUNCH=1` keeps the direct start.
-- Not shipped: Desktop as a client. Desktop still ships the Desktop-owned
-  sidecar lifecycle from ADR 0015. `station service run` keeps its own health
-  loop above the supervisor, and the archive launcher keeps its update
-  transaction.
-- The remaining work follows the delivery phases in the
-  [design](../design/process-supervisor.md). No open issue tracks phases 2 to
-  4 yet.
+- Desktop still owns the local sidecar in app-only mode. The
+  [host download preview](../guides/desktop-build.md#app-only-host-download-preview)
+  changes where the host comes from. The [desktop lifecycle decision](desktop-host-lifecycle.md#delivery)
+  tracks service integration and the choice of lifetime. `station service run`
+  keeps its health loop above the supervisor, and the archive launcher keeps
+  its update transaction.
 
 ## Rationale
 
-Every restart path today interrupts running work, and three supervisors (the
-Desktop sidecar loop, `station service run`, and the archive launcher) behave
+The original restart paths interrupted running work. Three supervisors (the
+Desktop sidecar loop, `station service run`, and the archive launcher) behaved
 differently. One supervisor that holds the listeners lets the core server be
 restarted or upgraded while connections wait in the kernel backlog instead of
 being refused, and gives every launch mode the same rollback and crash
@@ -93,7 +92,13 @@ reasoning, phases, and verification plan.
   loopback, and a capability readable by agent-controlled processes is not
   proof of the backend's identity. The control token lives in the Station
   home, which agents running as the same user can read. How Desktop verifies
-  its backend must be settled before Desktop adopts the service.
+  its backend must be settled before Desktop adopts the service. The
+  [local host trust design](../design/local-host-trust.md) answers it: the
+  desktop app reaches a local Station only through a TLS listener whose
+  certificate chains to an identity key in the owner-only Station home. That
+  is built behind the `pinned-local-host` preview for a service that was
+  already running (#6683, #6689). Desktop running its own Station as a
+  background service (#6021, #6022) is still open.
 - Accepted gaps on Windows, tracked for phase 4: Node cannot verify which
   process serves a named pipe, so a client cannot confirm the pipe belongs
   to the supervisor before sending its token. Node also cannot set an ACL

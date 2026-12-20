@@ -578,8 +578,8 @@ export async function browserExchangeCookieDevice(input) {
     deviceId: body.device.id,
     delivery: body.delivery,
     setCookieVisibleToJavascript: response.headers.get('set-cookie') !== null,
-    deviceCookieVisibleToJavascript: visibleNames.includes(
-      '__Host-station-device',
+    deviceCookieVisibleToJavascript: visibleNames.some((name) =>
+      /^(?:__Host-)?station-device(?:-[a-f0-9]{16})?$/.test(name),
     ),
   };
 }
@@ -747,8 +747,8 @@ export async function browserReadCookieAccountAndParent(input) {
       status: parent.status,
       containsDevice: parent.body.includes(input.deviceId),
     },
-    deviceCookieVisibleToJavascript: visibleNames.includes(
-      '__Host-station-device',
+    deviceCookieVisibleToJavascript: visibleNames.some((name) =>
+      /^(?:__Host-)?station-device(?:-[a-f0-9]{16})?$/.test(name),
     ),
     accountCookieVisibleToJavascript: input.sessionCookies.some((name) =>
       visibleNames.includes(name),

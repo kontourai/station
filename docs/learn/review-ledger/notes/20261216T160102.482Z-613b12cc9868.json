@@ -1,0 +1,71 @@
+{
+  "revision": "d79b0e0d1142d3597ec555c3a1305ba71fc95deb",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Traced the preview, live grouping, safe card destinations, muted activity, explicit decisions and deferred Undo settlement through the renderer, store and tests. The classic overflow behavior still applies outside the preview.","inputs":["docs/design/notification-delivery.md","src-ui/src/__tests__/toast-lifecycle.test.tsx","src-ui/src/components/notifications/NotificationContainer.tsx","src-ui/src/contexts/ToastContext.tsx","src-ui/src/lib/notification-envelope-toast.ts","src-ui/src/components/notifications/toast-plan.ts","src-ui/src/components/notifications/ToastActivity.tsx","src-ui/src/components/notifications/ToastSummary.tsx","src-ui/src/components/notifications/ToastStack.css","src-ui/src/components/notifications/ToastSettings.tsx","src-ui/src/components/notifications/NotificationEnvelopeControls.tsx","src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the feature preview path, delivery choices, separate animation setting, grouped review, recent app messages, explicit actions and the timed Undo window against the current UI.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/inbox-dismissals.tsx","src-ui/src/pages/NotificationsPage.tsx","src-ui/src/components/notifications/ToastSettings.tsx","src-ui/src/components/notifications/toast-plan.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that the Notification inbox preview owns in-app alert presentation. Device settings default to All with extra motion off and do not change server delivery.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/components/notifications/ToastSettings.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the card touch targets, drag cancellation, timed Undo minimization and separate approval queue. The review sheet uses Dialog and the established overlay hierarchy.","inputs":["docs/guides/responsive-ui.md","src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/automations.md","note":"The new section covers local alert display. Automation dispatch, repair and server notification ownership remain unchanged.","inputs":["docs/design/notification-delivery.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The existing preview now includes device alert choices. Feature preview registration, tool permissions and Agent configuration are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The existing preview now includes device alert choices. Feature preview registration, tool permissions and Agent configuration are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the optional alert level and motion fields in the existing featureSettings value. They preserve defaults for older devices, layout placement, composer and starter settings, shortcut ownership, and system notification preferences.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the optional alert level and motion fields in the existing featureSettings value. They preserve defaults for older devices, layout placement, composer and starter settings, shortcut ownership, and system notification preferences.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Reviewed the optional alert level and motion fields in the existing featureSettings value. They preserve defaults for older devices, layout placement, composer and starter settings, shortcut ownership, and system notification preferences.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the optional alert level and motion fields in the existing featureSettings value. They preserve defaults for older devices, layout placement, composer and starter settings, shortcut ownership, and system notification preferences.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the optional alert level and motion fields in the existing featureSettings value. They preserve defaults for older devices, layout placement, composer and starter settings, shortcut ownership, and system notification preferences.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the added enum and boolean validation against each cited device settings use. Envelope versions, migration, account precedence, theme, connection, shortcut and layout settings are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the added enum and boolean validation against each cited device settings use. Envelope versions, migration, account precedence, theme, connection, shortcut and layout settings are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the added enum and boolean validation against each cited device settings use. Envelope versions, migration, account precedence, theme, connection, shortcut and layout settings are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the added enum and boolean validation against each cited device settings use. Envelope versions, migration, account precedence, theme, connection, shortcut and layout settings are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the added enum and boolean validation against each cited device settings use. Envelope versions, migration, account precedence, theme, connection, shortcut and layout settings are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the added enum and boolean validation against each cited device settings use. Envelope versions, migration, account precedence, theme, connection, shortcut and layout settings are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the added enum and boolean validation against each cited device settings use. Envelope versions, migration, account precedence, theme, connection, shortcut and layout settings are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the added enum and boolean validation against each cited device settings use. Envelope versions, migration, account precedence, theme, connection, shortcut and layout settings are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the added enum and boolean validation against each cited device settings use. Envelope versions, migration, account precedence, theme, connection, shortcut and layout settings are unchanged.","inputs":["src-ui/src/lib/device-settings-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the marker identifying a timed Undo action. The existing shortcut ordering, one latest inbox dismissal and Station change rules are unchanged.","inputs":["src-ui/src/components/chat-dock/inbox-dismissals.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Reviewed the marker identifying a timed Undo action. The existing shortcut ordering, one latest inbox dismissal and Station change rules are unchanged.","inputs":["src-ui/src/components/chat-dock/inbox-dismissals.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the marker identifying a timed Undo action. The existing shortcut ordering, one latest inbox dismissal and Station change rules are unchanged.","inputs":["src-ui/src/components/chat-dock/inbox-dismissals.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Checked priority classification and deferred sound playback against the existing stream owner and current Station guard. Query ownership and event subscriptions are unchanged.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked priority classification and deferred sound playback against the existing stream owner and current Station guard. Query ownership and event subscriptions are unchanged.","inputs":["src-ui/src/hooks/useServerEventsListener.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed Recent app messages and its live review action. The request inspector, approval identity and decision controls in the walkthrough and starter workflow are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed Recent app messages and its live review action. The request inspector, approval identity and decision controls in the walkthrough and starter workflow are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed Recent app messages and its live review action. The request inspector, approval identity and decision controls in the walkthrough and starter workflow are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed Recent app messages and its live review action. The request inspector, approval identity and decision controls in the walkthrough and starter workflow are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed Recent app messages and its live review action. The request inspector, approval identity and decision controls in the walkthrough and starter workflow are unchanged.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Refreshing both preferences queries after a mute leaves envelope parsing, source attribution, and the explicit mute targets unchanged.","inputs":["src-ui/src/components/notifications/NotificationEnvelopeControls.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"Refreshing both preferences queries after a mute leaves envelope parsing, source attribution, and the explicit mute targets unchanged.","inputs":["src-ui/src/components/notifications/NotificationEnvelopeControls.tsx"]}
+  ]
+}

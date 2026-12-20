@@ -303,9 +303,13 @@ export function stationDevProxy(
       );
     },
   };
-  return Object.fromEntries(
-    UI_PROXY_BACKEND_PREFIXES.map((prefix) => [prefix, entry]),
-  );
+  // Production forwards POSTs by default. Vite needs an explicit match for /invoke.
+  return {
+    ...Object.fromEntries(
+      UI_PROXY_BACKEND_PREFIXES.map((prefix) => [prefix, entry]),
+    ),
+    '^/invoke(?:[?]|$)': entry,
+  };
 }
 
 /**

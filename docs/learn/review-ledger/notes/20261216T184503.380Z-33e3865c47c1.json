@@ -1,0 +1,7 @@
+{
+  "revision": "b173ab35a8673787512232412cdf6d7964eeb245",
+
+  "notes": [
+    {"path":"docs/user/automations.md","note":"Checked the one-time timer against the minute recovery path, held jobs, shutdown, and dispatch tests. Delivery remains subject to host availability and agent latency.","inputs":["docs/user/automations.md"]}
+  ]
+}

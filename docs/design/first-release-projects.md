@@ -4,9 +4,11 @@ Status: agreed design; delivery in progress under [#5386](https://github.com/kon
 
 Part of the [first-release design](first-release.md). The numbered changes on each screen are the acceptance criteria for the slices that deliver them. Slice numbers refer to [the execution plan](../plans/first-release-ui.md).
 
-A project becomes one page with Overview, Chats, Tasks and Files tabs, creating one no longer starts with picking a layout, and apps can be added as project views.
+A project becomes one page with Overview, Tasks and Files tabs, and its chats are listed under it in the sidebar and in Chats. Creating one no longer starts with picking a layout, and apps can be added as project views.
 
 ## What is wrong today
+
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
 
 - Making a project means learning "layout" first. The dialog asks for a Starter layout and offers "Browse all" before any project exists, and a Browse-all choice is not shown in the form. Create and apply-layout are two separate requests, which is why "Retry layout" and "Continue creation" exist.
 - A bad Git URL breaks the dialog. The form is replaced by "Operation: <uuid> / Check operation / Try again in a moment", and Retry, Cancel and "Choose another source" are hidden in a ⋯ menu. Nothing validates the URL, and the Create button renders empty while pending.
@@ -19,15 +21,15 @@ A project becomes one page with Overview, Chats, Tasks and Files tabs, creating 
 
 ## Agreed structure
 
-- The sidebar lists Projects (icon, name, attention count, and a menu on hover or right-click). Apps sit below Projects, and project rows never expand into them. Only the project you are in expands, and it shows its views.
-- A project is one page with a bar of tabs: Overview, Chats, Tasks, Files, a plus, and Settings.
+- The sidebar lists Projects (icon, name, attention count, and a menu on hover or right-click). Apps sit below Projects, and project rows never expand into them. Only the project you are in expands, and it shows its views, then its channels and chats.
+- A project is one page with a bar of tabs: Overview, Tasks, app views, Files, a plus, and Settings.
 - Overview has a composer scoped to the project (Chat or Task), Waiting on you, In progress, and Recent chats. The aside shows the folder, "New chats start on", and Views.
-- Chats is today's Coding layout, with the inbox, chat, panes, and a pane rail with "+ Add a pane".
+- A project's chats open in the chat workspace, which keeps the pane rail.
 - Tasks is one view that merges today's Tasks section and Tasks layout. Lanes are task status.
 - Files holds the folder and repositories, documents and knowledge, and the Library when it graduates.
 - Settings has General, Workspace, Chat defaults, Tools and Views, plus Pull requests only with a git remote and People only when the project is shared.
 - A task page has one status button, the engine, branch, an attention line, Share with its reason, and tabs for Overview, Chat, Plan and Details.
-- A View is a named arrangement inside a project: Chats, Tasks, and any of your apps added as a view. It replaces Layout, Workspace view and Starter layout. A Pane is one piece inside a view. A Board is only the Board and List presentation of the Tasks view.
+- A View is a named arrangement inside a project: Tasks and any of your apps added as a view. It replaces Layout, Workspace view and Starter layout. A Pane is one piece inside a view. A Board is only the Board and List presentation of the Tasks view.
 - In New Project the Git host is "Clone from GitHub, GitLab or URL", never "provider".
 
 ## Before and after
@@ -79,8 +81,8 @@ On a phone: The same sheet, with the source choices compacted to icon tiles and 
 On a phone: No separate phone layout is specified. It is the same sheet as New project.
 
 1. **The header names the project and the source.** _(copy; slice 3.2)_
-2. **Four steps: Check the repository, Clone (spinner and elapsed time), Create the project, Set up Chats and Tasks.** This turns two hidden requests into visible progress. Today the button renders empty. _(new screen state; slice 3.2)_
-3. **"Cancel clone" uses the existing cancel action. There is no Close button while setup runs.** Today a bad Git URL replaces the form with an operation id and polls forever, with no way out. _(layout; slice 3.2)_
+2. **Three steps for Clone from Git: Check the repository, Clone (spinner and elapsed time), Create the project.** Amended while building [#5431](https://github.com/kontourai/station/issues/5431). Built-in views need no per-project apply (slice 3.3), so the fourth step had no work. _(new screen state; slice 3.2)_
+3. **"Cancel clone" ends the clone and removes the partial copy.** The Close button is hidden while setup runs (see [#4027](https://github.com/kontourai/station/issues/4027)). _(layout; slice 3.2)_
 4. **The hint says "Keep this window open until setup finishes. If it closes early, New project offers to finish the setup next time."** Creation is driven by the browser today, and the saved recovery reopens the dialog. _(copy; slice 3.2)_
 5. **Not specified for the first release: "Close this window, Station keeps going."** It needs the server to run the whole sequence (acquire, create, views) as one tracked operation, with the project appearing in the sidebar when done. _(server work, new screen state; slice 3.2)_
 
@@ -88,19 +90,55 @@ On a phone: No separate phone layout is specified. It is the same sheet as New p
 
 1. **The same step list, with what succeeded ticked and the one unfinished step explained.** Keeps the recovery panel, which works, but replaces "Saved setup… Starter: Tasks / Check setup / Retry layout" with plain steps. _(copy, layout; slice 3.2)_
 2. **Primary "Finish setup", plus "Open project anyway". "Set this aside" stays as a link.** The same actions as today, named for what they do. _(copy; slice 3.2)_
-3. **If built-in views need no per-project apply, this screen is reached only by an interrupted clone.** This depends on the backend check on the New project screen. _(backend check first; slice 3.2)_
+3. **Recovery covers an interrupted clone or a project creation that Station could not confirm.** An interrupted clone leaves no reusable checkout. Reuse for earlier verified checkouts stays in Project settings. _(backend check first; slice 3.2)_
+
+#### Round 1 amendment
+
+On the phone, recovery reads and tabs from **Finish setup** to the secondary
+action and then **Set this aside**. The final link has a 44 px touch target.
+The interrupted form puts **Try again** before **Use a folder instead**. A
+saved clone that is still running shows the same hint and **Cancel clone**
+control as a new clone. While cancellation is pending, the button says
+**Stopping…**. The dialog then returns to the source form with the confirmed
+cancellation notice.
+
+The selected search row uses the shared selection background and an edge.
+Its title and supporting text stay legible against that background. A partially
+available source has one **Partial** chip above the results. Both search palettes show
+named Projects for unscoped results and omit the repeated Project name for
+results scoped to one Project. The step list uses the shared status glyphs.
+An unconfirmed creation shows a neutral diamond labeled **Not confirmed** and
+indents the connection warning with the step detail. The × glyph means
+**Didn't finish** where Station knows the step failed.
+
+Round 1 records these six copy decisions.
+
+- The clone finished before it could be stopped. No project was created.
+- Station couldn't confirm the clone stopped.
+- The original project is no longer available.
+- Select project
+- Checking saved setup
+- No matching work in this project / No matching work on this Station
+
+The follow-up records the matching search titles, scope, widening action and
+signed-out message.
+
+- Search project
+- All projects
+- Search all projects
+- Sign in to search Tasks and messages.
 
 ### `projects-06` Brand new project
 
-On a phone: The project bar drops the duplicate name and becomes a scrolling tab strip with Settings as a tab. The aside cards stack under the main column.
+On a phone: The project bar becomes a scrolling tab strip with Settings as a tab. The Add view control is desktop-only. The aside cards stack under the main column.
 
-1. **A project bar: identity and branch, then view tabs Overview, Chats, Tasks, Files, a plus, and Settings.** One home instead of the project page versus layouts. The toolbar's "Acme Web / Coding ▾" switcher becomes visible tabs. _(layout; slice 3.3)_
+1. **A project bar: identity and branch, then view tabs Overview, Tasks, app views, Files, a plus, and Settings. Chats lives under the project in the sidebar and at `/chats` (owner ruling #5954).** One home instead of the project page versus layouts. The toolbar's "Acme Web / Coding ▾" switcher becomes visible tabs. _(layout; slice 3.3)_
 2. **The composer is scoped to the project and focused ("What should we do in Docs Site?"), with a Chat or Task switch.** Fixes today's composer asking about another project. Task routes to the existing task-shaping flow. UI only. _(new screen state; slice 3.4)_
 3. **"Docs Site is ready": three real next steps. The list goes away after the first chat or task.** Replaces "Add repository" (already added), the unopened Room and the "Open workspace" disclosure. _(layout; slice 3.4)_
 4. **The Folder card shows where, the branch, changes, and how chats use the folder.** _(layout; slice 3.4)_
 5. **The "New chats start on" card shows engine and model, provider and account, and approvals, with Change.** It makes the default visible, which Home lacks. The default drifts today. _(layout; slice 3.4)_
-6. **A "Project created" toast.** It replaces a silent landing. UI only. Not shown on phone, where it would cover the cards. _(new screen state; slice 3.4)_
-7. **In the sidebar, the new project is expanded to its views. #general is gone.** The Room is hidden for v1 unless the project is shared. _(layout; slice 3.3)_
+6. **A "Project created" toast where the landing does not say so.** A Project that opens on its Overview is confirmed by the ready card (item 3), so no toast covers the aside cards' actions there. A Project created from a chat draft or opened on a settings section gets the toast. UI only. Never shown on phone, where it would cover the cards. _(new screen state; slice 3.4)_
+7. **In the sidebar, the new project is expanded to its views.** Channels appear after the Room exists, when the project is shared, or when this Station serves the enabled Room coordinator preview. _(layout; slice 3.3)_
 
 ### `projects-07` Project overview
 
@@ -109,68 +147,81 @@ On a phone: Single column: the composer first, then the lists, then the aside ca
 1. **"Waiting on you": one approval row with Review.** This graduates the project-overview preview's waiting-on-you grouping. _(layout; slice 3.4)_
 2. **"In progress" shows tasks and chats, and each row shows one status.** Fixes the mixed "Delivery unconfirmed" and "Done" rows. _(layout; slice 3.4)_
 3. **Recent chats show a "Why it failed" link.** Consistent with the new Home. _(layout; slice 3.4)_
-4. **"Changes: 2 files changed".** Uses the same new git status count as the folder screen. Needs a backend check. _(server work, backend check first; slice 3.4)_
+4. **"Changes: 2 files changed".** The operator’s Folder card lists the count when the git status read succeeds. _(server work, backend check first; slice 3.4)_
 5. **The Views card links to Add view.** It replaces "Open workspace", then "+ Add layout" or "+ Add pane". _(layout; slice 3.4)_
 6. **The sidebar Tasks row carries the attention count.** Today it is a badge on the project row only. _(layout; slice 3.4)_
 
 ### `projects-08` Sidebar row menu
 
-On a phone: The drawer is open and the menu is a bottom sheet with 48px rows. Long-press opens it.
+On a phone: The drawer is open and the menu is a bottom sheet with 48px rows. Long-press opens it. Move up and Move down reorder the projects on touch.
 
 1. **A hovered row shows a ⋯ button, and right-click opens the same menu.** Every action already exists elsewhere. UI only. _(new screen state; slice 3.5)_
-2. **The menu has New chat in project, New task, Rename, Change icon, Project settings, Copy folder path, Move up and down, Archive, and Delete.** Today there is no menu at all, and the reorder handle did nothing by keyboard. _(new screen state; slice 3.5)_
-3. **The open project expands to Overview, Chats 4 and Tasks 1. Layout chips and #channels are gone.** Rows carry views, not channels. _(layout; slice 3.3)_
-4. **Docs Site is collapsed: name only, with the expand chevron on hover.** When no project is open, every row is collapsed. Only the project you are in expands. _(layout; slice 3.3)_
+2. **The menu has New chat in project, New task, Rename, Change icon, Project settings, Copy folder path, Move up and down, Archive, and Delete.** The row menu is available to the operator. _(new screen state; slice 3.5)_
+3. **The open project expands to Overview and Tasks, followed by its channels and chats.** The Tasks row carries its attention count. Task rooms open from their Tasks. _(layout; slice 3.3)_
+4. **Docs Site is collapsed: name only, with the expand chevron on hover.** When no project is open, every row is collapsed. The current project expands automatically. A chevron click expands another row until navigation. _(layout; slice 3.3)_
 
-### `projects-09` Chats view, adding a pane
+### `projects-09` Chat workspace, adding a pane
 
 On a phone: Chat is full width. Panes become a chip strip (Chat, Files, Changes, Terminal, +), each opening full screen. The chooser is a bottom sheet (Browser, File preview).
 
-1. **"Chats" is a tab of the project.** It is the old Coding layout, renamed for what it holds. _(copy; slice 3.3)_
+1. **The old Coding layout opens the project-filtered Chats workspace.** The chat workspace keeps the rail (owner ruling #5954). _(copy; slice 3.3)_
 2. **The pane rail keeps Files, Changes and Terminal. The plus opens the chooser.** The chooser works well today. _(layout; slice 3.6)_
 3. **The Add a pane chooser is a compact list with state on the right (Showing, In rail, Add).** Replaces a two-column grid of colour blocks where every item said "Available". _(layout; slice 3.6)_
-4. **The phone and emulator pane is hidden for v1. Basis and Plugin preview are dropped from the default list.** The phone pane needs a preview turned on and a connected device host, which most first users lack. "Devices with access" on the Station page means something that signs in to Station, so a link there would mislead. Basis is internal, and Plugin preview applies only in a project that is itself a plugin being developed. _(unclassified; slice 3.6)_
+4. **The phone and emulator pane is offered when the Device developer loop preview is on. Basis, Trust and Readiness appear with Developer tools. Trust and Readiness also need their own preview. Plugin preview appears by default for projects with a plugin manifest.** The phone pane needs a preview turned on and a connected device host, which most first users lack. "Devices with access" on the Station page means something that signs in to Station, so a link there would mislead. Basis is internal, and Plugin preview applies only in a project that is itself a plugin being developed. _(unclassified; slice 3.6)_
 5. **"Diff" is renamed "Changes".** A plain word for the same thing. _(copy; slice 3.6)_
 
 ### `projects-10` Tasks view
 
 On a phone: A segmented lane picker with counts, one lane at a time (swipe). The card flags are unchanged.
 
-1. **The lanes are task status: To do, In progress, In review, Done. Blocked, Canceled and Backlog sit on a shelf.** These are the real statuses. Today's lanes (Needs you, Running, In review, Ready to merge, Idle) mix agent activity with task status, which is how one item ended up in two places. _(layout; slice 3.7)_
+1. **The lanes are task status: To do, In progress, In review, Done. Blocked, Canceled and Backlog sit on a shelf.** Placement comes from stored status through `taskBoardPlacement`. Stored `triage` reads Backlog. Agent activity and pull request state appear on the card, so a pull request update cannot contradict the Task’s status button. _(layout; slice 3.7)_
 2. **"Waiting on you" is a flag on a card, not a lane.** It comes from session attention, so a card is in one lane only. _(layout; slice 3.7)_
 3. **"Last message may not have arrived · Check" is the old "Delivery unconfirmed" as a quiet flag.** It no longer competes with status. _(layout; slice 3.7)_
-4. **The PR chip ("PR #12 · Checks passed") is kept from the overview preview.** _(layout; slice 3.7)_
-5. **The Board and List switch is kept, and a "Needs you" filter chip is added. Refresh Tasks is removed.** The data is live. _(layout; slice 3.7)_
+4. **The PR chip reads "PR #12 · Ready to merge" using the provider-derived rung words. It replaces the reference in the footer and is available without a preview.** _(layout; slice 3.7)_
+5. **The Board and List switch is kept, and a "Needs you" filter chip is added. Refresh Tasks is removed.** The board refreshes on changes to a Task-bound session and when the window regains focus. _(layout; slice 3.7)_
 6. **One Tasks view replaces the Tasks section and the Tasks layout.** Today the same thing exists twice. _(layout; slice 3.7)_
 
 ### `projects-11` Add view menu
 
 On a phone: The view tabs scroll. "+" is hidden on phone, and adding views is a desktop task (no phone layout is specified).
 
-1. **"+" on the view tabs opens "Views in Acme Web": Chats, Tasks, then "Add one of your apps" and "Find apps with a project view".** Release desk shows this project only, Knowledge Docs and Enterprise are offered, and Daily brief is greyed ("Not for projects"). It is the same menu as in Apps. Reordering and hiding views moved to Settings › Views. Today Add Layout offers Session Board, which stays empty without a Builder run, and offers Coding and Tasks as if optional. Review and Session Board are not offered. _(new screen state; slice 3.9)_
+1. **"+" on the view tabs opens "Views in Acme Web": Tasks and added app views, then "Add one of your apps" and "Find apps with a project view".** Knowledge Docs and Enterprise are offered. Daily brief is greyed ("Not for projects"). The menu omits per-view scope copy. It is the same menu as in Apps. Reordering and hiding views moved to Settings › Views. Today Add Layout offers Session Board, which stays empty without a Builder run, and offers Coding and Tasks as if optional. Review and Session Board are not offered. _(new screen state; slice 3.9)_
 
 ### `projects-12` Task page
 
 On a phone: The status button goes full width (44px), with Share and ⋯ beside it. Tabs scroll. The approval card stays first.
 
-1. **One status button ("● In progress ▾") offers only allowed transitions. The line under the title adds the agent state ("Waiting on you") separately.** Task status and agent state never contradict each other. _(layout; slice 3.8)_
-2. **A disabled Share always explains itself, with a fix link.** The text reads "Sharing needs people added to this Station first. Station › People". Today the only text is a generic tooltip, "Task sharing is unavailable here". Specific reasons are new copy and need the server's refusal causes mapped. _(copy, backend check first; slice 3.8)_
+1. **One status button ("● In progress ▾") offers only allowed transitions. The line under the title adds the agent state ("Waiting on you") separately.** Done and Canceled have static status chips. Mark done and Cancel ask first. _(layout; slice 3.8)_
+2. **On the operator Task page, a disabled Share explains why and offers the available fix.** The reason uses the sharing enablement, access refusal and publication reads. The reason opens next to Share. Member Tasks have no Share control. _(copy; slice 3.8)_
+
+   | Sharing read | What Share offers |
+   | --- | --- |
+   | Checking | Wait for the reads |
+   | Enablement unsupported | Update Station |
+   | Enablement unavailable | "Sharing isn't available from here." · **Sharing settings** (`/settings?view=system&highlight=project-sharing`) |
+   | Sharing off, direct enablement | Project settings › People |
+   | Sharing off, operator sign-in | Sign in through a verified HTTP or HTTPS link |
+   | Sharing off, passkey required | Project settings › People |
+   | Task publication missing | This Task can't be shared |
+   | Publication unavailable | Retry |
+   | Publication loaded | Share or revoke sharing |
+
 3. **The pending approval comes first, with Deny, Allow once and the "Allow for this session" menu, as in `chat-14`.** The thing waiting on you is the first thing you should see on the task. _(layout; slice 3.8)_
 4. **Goal and Done when come from the Plan. The editable checklist is kept, and "Edit plan" goes to Plan.** _(layout; slice 3.8)_
 5. **Activity replaces the empty slots "Blockers: None recorded" and "Ready to review: Nothing kept yet".** Today the task page gives its space to slots that are usually empty. _(layout; slice 3.8)_
-6. **Tabs are Overview, Chat, Plan and Details. "Work chats" folds into a "Linked chats" card. "Conversation" is renamed "Chat".** Chat is the glossary word. Today's Work chats tab is an empty select. _(layout, copy; slice 3.8)_
+6. **Tabs are Overview, Chat, Plan and Details. "Work chats" folds into a "Linked chats" card. "Conversation" is renamed "Chat".** Capability path, supervision, automation runs and preview-gated verification live in Details. _(layout, copy; slice 3.8)_
 
 ### `projects-13` Project settings: Chat defaults
 
 On a phone: Navigation pushes: a list of sections, then a detail page with "‹ Settings". Discard and Save are sticky.
 
-1. **The rail has 5 sections always and 2 conditional (Pull requests when a git remote exists, People when the project is shared).** Down from 14 items, or 20 with previews. _(layout; slice 3.10)_
+1. **The rail has 5 sections always and 2 conditional (Pull requests when a git remote exists, People for a shared Project or a caller who can share it).** Enabled previews appear in a Previews group. Down from 14 items, or 20 with previews. _(layout; slice 3.10)_
 2. **Agent sets the project's default agent and says which engine runs it.** Today Model, Models and effort, New chats and Agents are separate sections that all set what a new chat uses. _(layout; slice 3.11)_
 3. **Provider and account are read-only for outside engines, with a link to Customize › Engines › Codex.** The account in use is per engine, for the whole Station. Only Station's own engine has a per-project provider, which the notice at the bottom explains. _(copy; slice 3.11)_
 4. **Model sets the default model. "Use the last model I picked instead" sets the default to follow your last pick.** _(layout; slice 3.11)_
-5. **Approvals sets the default approval mode.** _(layout; slice 3.11)_
+5. **Approvals sets the default approval mode.** “Use the last mode I picked instead” follows the stored last-used choice. _(layout; slice 3.11)_
 6. **"Agents offered" is the allowlist, collapsed to one row.** Today it is a 12-row checklist. _(layout; slice 3.11)_
-7. **UNSAVED with Discard and Save: one save model for every section.** Today Pull requests auto-saves while the others do not. _(layout; slice 3.11)_
+7. **Unsaved changes with Discard and Save: one draft bar uses the shared write outcome.** Actions such as adding or removing views and archiving apply when confirmed. Today Pull requests auto-saves while the others do not. _(layout; slice 3.11)_
 8. **Effort is not shown.** Only preview-gated coordinator and task effort settings exist. _(unclassified; slice 3.11)_
 
 ### `projects-14` Project settings: Workspace
@@ -178,11 +229,11 @@ On a phone: Navigation pushes: a list of sections, then a detail page with "‹ 
 1. **Folder: path, Browse, and a git line (branch, remote).** _(layout; slice 3.10)_
 2. **"Runs on" is the old "Default environment".** The same thing is called a computer elsewhere in Station. This setting chooses which computer runs the work. _(copy; slice 3.10)_
 3. **"How chats use the folder" has three plain options: Station default, the folder directly, or a Git worktree per chat.** The Station default option names what that is today. It replaces "Execution environment: Use the Station default (currently: the current checkout)". _(copy; slice 3.10)_
-4. **Sources, Repositories and Knowledge leave Settings for the Files tab.** Today the same panel appears twice. _(layout; slice 3.12)_
+4. **The Files tab holds Folder and repositories, Library, and Knowledge.** Browse files opens the Files pane in Chats. Today the same panel appears twice. _(layout; slice 3.12)_
 
 ### `projects-15` Project settings: General
 
-1. **Name and icon, and a Description ("Agents see this when they start work here").** _(layout; slice 3.10)_
+1. **Name and icon, Description, and Instructions for agents.** The Description is display text. The one-line Goal and the Instructions reach new chats and Tasks. Station’s engine receives legacy rules until the operator saves Copy them here or Dismiss. Copy adds those rules to the visible draft. _(layout; slice 3.10)_
 2. **Archive and Delete, with the existing Removes and Keeps preview shown inline.** Today's delete preview is honest, so it is kept and shown before the click. _(layout; slice 3.10)_
 
 ### `projects-16` Project settings: Views
@@ -191,7 +242,7 @@ On a phone: Remove leaves the row, reached by tapping the row. The grip and togg
 
 1. **The list is the project's tabs in tab order, and says hidden views stay installed.** Today it is a bare "Coding · coding ×" list with "Add Layout". _(layout; slice 3.9)_
 2. **Overview and Files are built-in pages: "Always shown", with no grip and no toggle.** _(layout; slice 3.9)_
-3. **Built-in views (Chats, Tasks) have a drag grip and a Shown or Hidden toggle.** The per-project hidden flag needs a backend check. _(layout, backend check first; slice 3.9)_
+3. **Tasks has a drag grip and a Shown or Hidden toggle.** `ProjectConfig.views` stores the order and hidden view slugs. On phone, tap the row for Move up, Move down and Remove when available. The switch keeps a 44px touch target. The per-project hidden flag needs a backend check. _(layout, backend check first; slice 3.9)_
 4. **App views say where they come from ("From your app Knowledge Docs · this project only"), with a toggle and Remove.** Remove takes the view out of this project only. The app stays in the sidebar. The per-project hidden flag needs a backend check. _(new screen state, backend check first; slice 3.9)_
 5. **"Add one of your apps" opens the same list as the "+" on the project tabs.** _(layout; slice 3.9)_
 
@@ -221,13 +272,13 @@ On a phone: This screen is phone only.
 | Recovery panel | Keep | Simplified to a step list. It is honest and survives reload. |
 | Folder autocomplete and folder browser | Keep | They work. |
 | GitHub and GitLab repo pickers | Simplify | No ISO timestamps or login. Host chips instead of "provider". |
-| Room and channels | Hide for the first release | Hidden for v1 unless the project is shared. It contradicts itself, duplicates chat for one person, and "Invite people" points at Feature previews. |
+| Room and channels | Keep in the sidebar | `#general` shows once the Room exists, the project is shared, or the coordinator preview is on. |
 | Invite people button | Hide for the first release | Hidden with the Room. |
-| Coding layout | Keep | Kept as the Chats view. It is where work happens. |
+| Coding layout | Replaced by the chat workspace | Old Coding addresses open project-filtered Chats. |
 | Tasks section and Tasks layout | Simplify | Merged into one Tasks view. |
 | Review layout | Remove | Removed from v1. It renders in a 140px column. Task review status lives in the In review lane. |
 | Session Board | Hide for the first release | Only with a Builder run, as now. Drop it from the Add view catalogue. |
-| Flow console | Remove | The route has no inbound link and no tests. |
+| Flow console | Keep its deep-link page | Its address stays for the inbox’s gate items and Inspect, which link there. |
 | Panes: Basis, Plugin preview, Trust and Readiness | Hide for the first release | Hidden from the default chooser. They are internal or context-only. |
 | Phone and emulator pane | Hide for the first release | It needs a connected device host most first users lack. It also collides with Station › Devices with access. |
 | Files and connections, Sources | Keep | Kept as the Files tab and removed from Settings. They were the same panel twice. |
@@ -272,6 +323,6 @@ On a phone: This screen is phone only.
 - The Review layout is removed for v1 because it renders broken.
 - "You can close this window, Station keeps going" was removed from the creating screen because creation is driven by the browser today. Keeping it going after the window closes is listed as new work.
 - The phone and emulator pane is hidden for v1. "Device" now means something that signs in to Station, and the pane needs hardware most first users will not have.
-- Considered: keeping "Find existing checkouts" in New Project's clone path. Chosen: leaving it in Project settings, because it adds a manual decision to the 3-decision clone path and A folder already reaches a checkout on disk. Slice 3.2 decides whether recovery offers reuse for an interrupted clone. Amended while building: the old form offered it and the agreed design did not mention it.
+- Considered: keeping "Find existing checkouts" in New Project's clone path. Chosen: leaving it in Project settings, because it adds a manual decision to the 3-decision clone path and A folder already reaches a checkout on disk. Slice 3.2 decided recovery does not offer reuse because an interrupted clone leaves nothing reusable.
 - The Boards screens were removed. Today's boards are one built-in kind of app, made with chat.
 - Project settings › Views has its own screen in this record.

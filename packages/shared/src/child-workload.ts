@@ -9,6 +9,36 @@ import {
 } from 'node:child_process';
 import { promisify } from 'node:util';
 
+export const BOOT_INTERNAL_SECRET_ENV_KEYS = [
+  'STATION_INTERNAL_API_TOKEN',
+  'STATION_UI_BOOTSTRAP_TOKEN',
+] as const;
+
+const STATION_PRIVATE_ENV = new Set([
+  ...BOOT_INTERNAL_SECRET_ENV_KEYS,
+  'STATION_CONTROL_CALLER_TOKEN',
+  'STATION_INTERNAL_TENANT',
+  'STATION_OTEL_API_KEY',
+  'STATION_TELEMETRY_API_KEY',
+  'STATION_PRODUCT_TELEMETRY_KEY',
+  'STATION_USAGE_TELEMETRY_KEY',
+]);
+
+/**
+ * Apply after merging the parent, configured values and any secret bindings.
+ * Reserve the names across platforms, including Windows case variants.
+ * Engine credentials and explicitly bound tool credentials keep their own names.
+ */
+export function withoutStationCredentials<T extends string | undefined>(
+  env: Readonly<Record<string, T>>,
+): Record<string, T> {
+  const child = { ...env };
+  for (const key of Object.keys(child)) {
+    if (STATION_PRIVATE_ENV.has(key.toUpperCase())) delete child[key];
+  }
+  return child;
+}
+
 export interface ChildWorkloadOutcome {
   readonly result: string;
   readonly memoryPeakBytes?: number;

@@ -23,6 +23,7 @@ import {
 import { pairingDeepLinkScheme } from '@kontourai/station-connect/pairing-deep-link';
 import { authenticatedFetch } from '@kontourai/station-sdk';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { usePairingDeepLink } from '../hooks/usePairingDeepLink';
 import { checkHostCompatibility } from '../lib/compatibilityLoader';
 import { checkServerHealthDetailed } from '../lib/serverHealth';
@@ -30,9 +31,16 @@ import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { ConnectedToStation } from './ConnectedToStation';
 import { ArrowRightGlyph, CopyGlyph, ExternalLinkGlyph } from './icons/Glyph';
+import { LazyBoundary } from './LazyBoundary';
+import { SkeletonBlock } from './state';
 import './GuidedConnect.css';
 import { reconnectLocalService } from '../platform/native/localServiceReconnect';
 import { useCodePairing } from './useCodePairing';
+
+const loadBrowserRelayRoutes = () =>
+  import('../views/connections-hub/BrowserRelayRoutes').then((module) => ({
+    default: module.BrowserRelayRoutes,
+  }));
 
 type GuidedConnectPanel = 'pair-device' | 'request-access';
 
@@ -41,10 +49,7 @@ const GET_STATION_URL = 'https://station.kontourai.io/#start';
 interface GuidedConnectProps {
   /** Called when the person opens Station after a connection has committed a usable session. */
   onSessionEstablished?: () => void;
-  /**
-   * Broker routes are hidden for v1, so this screen never opens one; the gate
-   * still offers the callback, and it is accepted so it can be handed over.
-   */
+  /** Keep the gate mounted until the relay enrollment dialog closes. */
   onRelayOnboardingChange?: (open: boolean) => void;
   /**
    * Why this browser landed here (e.g. a used or replaced sign-in link).
@@ -56,12 +61,14 @@ interface GuidedConnectProps {
 
 export function GuidedConnect({
   onSessionEstablished,
+  onRelayOnboardingChange,
   notice,
 }: GuidedConnectProps) {
   const [openPanel, setOpenPanel] = useState<GuidedConnectPanel | null>(null);
   const [pairingPayload, setPairingPayload] = useState<string>();
   const { paired, pairingError, setPairingError, succeeded, handlePaired } =
     useCodePairing();
+  const [tabAccess, setTabAccess] = useState(false);
   // What the code form knows that the rows beneath it depend on: the address
   // typed there, and this page's own address while the Station refuses it.
   const [typedAddress, setTypedAddress] = useState('');
@@ -90,6 +97,12 @@ export function GuidedConnect({
     onError: setPairingError,
   });
   const profile = usePlatformProfile();
+  const codeOnly =
+    !profile.isTauri &&
+    !!document.head.querySelector(
+      'meta[name="station-pairing"][content="code-only"]',
+    );
+  const showRelay = useDeveloperFeatures().stationRoutes && !profile.isTauri;
   const isLocal = ['localhost', '127.0.0.1', '[::1]'].includes(
     window.location.hostname,
   );
@@ -130,6 +143,7 @@ export function GuidedConnect({
       <div className="guided-connect">
         <ConnectedToStation
           paired={paired}
+          tabAccess={tabAccess}
           onOpen={() => onSessionEstablished?.()}
         />
       </div>
@@ -159,26 +173,48 @@ export function GuidedConnect({
           >
             Use the code from your computer
           </h2>
-          <ol className="guided-connect__steps">
-            <li>
-              On the computer running Station, open the{' '}
-              <strong>Station menu</strong> at the top right and choose{' '}
-              <strong>Connect a device</strong>.
-            </li>
-            <li>
-              Type the pairing code it shows, and the Station’s address, here.
-            </li>
-          </ol>
-          <p className="guided-connect__aside">
-            On a phone with the Station app, you can scan the QR code with the
-            Camera app instead. It opens the Station app, not this page.
-          </p>
+          {codeOnly ? (
+            <ol className="guided-connect__steps">
+              <li>Create a pairing code for this address on your computer.</li>
+              <li>
+                Enter the code here, then confirm the digits on your computer.
+              </li>
+            </ol>
+          ) : (
+            <>
+              <ol className="guided-connect__steps">
+                <li>
+                  On the computer running Station, open the{' '}
+                  <strong>Station menu</strong> at the top right and choose{' '}
+                  <strong>Connect a device</strong>.
+                </li>
+                <li>
+                  Type the pairing code it shows, and the Station’s address,
+                  here.
+                </li>
+              </ol>
+              <p className="guided-connect__aside">
+                On a phone with the Station app, you can scan the QR code with
+                the Camera app instead. It opens the Station app, not this page.
+              </p>
+            </>
+          )}
           <JoinDevicePairingPanel
             layout="card"
             initialMode="manual"
+            initialManualEndpoint={
+              codeOnly ? window.location.origin : undefined
+            }
             hostAppName={profile.isTauri ? profile.productName : undefined}
             originIsStation={!profile.isTauri}
-            onPaired={handlePaired}
+            onPaired={(result) => {
+              setTabAccess(
+                !profile.isTauri &&
+                  !result.browserSession &&
+                  Boolean(result.credential),
+              );
+              return handlePaired(result);
+            }}
             onCancel={() => undefined}
             onAddressChange={setTypedAddress}
             onAddressRefused={setRefusedAddress}
@@ -207,32 +243,34 @@ export function GuidedConnect({
               </span>
             </li>
           ) : null}
-          <li>
-            {askElsewhere && typedOrigin ? (
-              <a className="guided-connect__row" href={typedOrigin}>
-                <span>
-                  <strong>Ask from the Station’s own address</strong>
-                  <small>
-                    Open {stationAddressForDisplay(typedOrigin)} and ask there,
-                    or use a code.
-                  </small>
-                </span>
-                <ExternalLinkGlyph className="guided-connect__row-mark" />
-              </a>
-            ) : (
-              <button
-                type="button"
-                className="guided-connect__row"
-                onClick={() => setOpenPanel('request-access')}
-              >
-                <span>
-                  <strong>No code? Ask for access</strong>
-                  <small>Someone at the computer approves this device.</small>
-                </span>
-                <ArrowRightGlyph className="guided-connect__row-mark" />
-              </button>
-            )}
-          </li>
+          {(!codeOnly || askElsewhere) && (
+            <li>
+              {askElsewhere && typedOrigin ? (
+                <a className="guided-connect__row" href={typedOrigin}>
+                  <span>
+                    <strong>Ask from the Station’s own address</strong>
+                    <small>
+                      Open {stationAddressForDisplay(typedOrigin)} and ask
+                      there, or use a code.
+                    </small>
+                  </span>
+                  <ExternalLinkGlyph className="guided-connect__row-mark" />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  className="guided-connect__row"
+                  onClick={() => setOpenPanel('request-access')}
+                >
+                  <span>
+                    <strong>No code? Ask for access</strong>
+                    <small>Someone at the computer approves this device.</small>
+                  </span>
+                  <ArrowRightGlyph className="guided-connect__row-mark" />
+                </button>
+              )}
+            </li>
+          )}
           <li>
             <a
               className="guided-connect__row"
@@ -248,6 +286,17 @@ export function GuidedConnect({
             </a>
           </li>
         </ul>
+        {showRelay && (
+          <div className="guided-connect__relay">
+            <LazyBoundary
+              load={loadBrowserRelayRoutes}
+              componentProps={{
+                onEnrollmentOpenChange: onRelayOnboardingChange,
+              }}
+              pending={<SkeletonBlock count={1} label="Opening relay setup" />}
+            />
+          </div>
+        )}
         {onStationComputer && (
           <p className="guided-connect__footer">
             On the computer running Station?{' '}

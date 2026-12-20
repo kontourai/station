@@ -67,7 +67,7 @@ interface RuntimeInitializationContext {
   codexToolFamiliesAdmitted?: InitializeRuntimeDeps['codexToolFamiliesAdmitted'];
   stationControlCallerRecords?: InitializeRuntimeDeps['stationControlCallerRecords'];
   attachedSessionSources?: AttachedSessionSource[];
-  externalSessionHistoryPreview?: FeaturePreviewSelector;
+  externalSessionHistorySettings?: InitializeRuntimeDeps['externalSessionHistorySettings'];
   port: number;
   host?: string;
   logger: Logger;
@@ -108,6 +108,7 @@ interface RuntimeInitializationContext {
     mutateAgent: (slug: string, updater: (current: any) => any) => Promise<any>;
   };
   storageAdapter: FileStorageAdapter;
+  repositoryAcquisitions?: InitializeRuntimeDeps['repositoryAcquisitions'];
   skillService: SkillService;
   feedbackService: FeedbackService;
   voiceService: VoiceSessionService;
@@ -122,11 +123,11 @@ interface RuntimeInitializationContext {
   ) => Promise<BuiltinAgentEngineBinding | null>;
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
-  /** The `chat-host-images` Feature Preview selector (station-runtime binds it). */
-  hostImagesPreview?: FeaturePreviewSelector;
+  /** Chat images from the host, the setting station-runtime composes. */
+  hostImagesEnabled?: () => boolean;
   coordinatorSessionPreview?: FeaturePreviewSelector;
-  /** Station tools from chat (`chat-station-tools`). */
-  chatStationToolsPreview?: FeaturePreviewSelector;
+  /** #6067: default orchestration tools (`station-default-tools`). */
+  stationDefaultToolsPreview?: FeaturePreviewSelector;
   stationAgentPromptPolicy?: InitializeRuntimeDeps['stationAgentPromptPolicy'];
   /** #5062/#5065: the Project brief and memory every new Session starts from. */
   projectSessionContext?: ProjectSessionContextSource;
@@ -204,6 +205,9 @@ interface RuntimeInitializationContext {
     usageAggregator?: UsageAggregator;
   }) => void | Promise<void>;
   onVoltAgentCreated: (voltAgent: import('@voltagent/core').VoltAgent) => void;
+  onHttpServerCreated?: (
+    server: import('./station-http-server.js').StationHttpServer,
+  ) => void;
 }
 
 export function createRuntimeInitializationDeps(
@@ -211,7 +215,7 @@ export function createRuntimeInitializationDeps(
 ): InitializeRuntimeDeps {
   return {
     attachedSessionSources: context.attachedSessionSources ?? [],
-    externalSessionHistoryPreview: context.externalSessionHistoryPreview,
+    externalSessionHistorySettings: context.externalSessionHistorySettings,
     port: context.port,
     host: context.host,
     logger: context.logger,
@@ -221,6 +225,7 @@ export function createRuntimeInitializationDeps(
     timers: context.timers,
     configLoader: context.configLoader,
     storageAdapter: context.storageAdapter,
+    repositoryAcquisitions: context.repositoryAcquisitions,
     validateProjectTools: context.validateProjectTools,
     resolveProjectToolServers: context.resolveProjectToolServers,
     pluginGatewaySource: context.pluginGatewaySource,
@@ -235,9 +240,9 @@ export function createRuntimeInitializationDeps(
     resolveBuiltinEngineBinding: context.resolveBuiltinEngineBinding,
     onACPConnectionsReady: context.onACPConnectionsReady,
     orchestrationEventStore: context.orchestrationEventStore,
-    hostImagesPreview: context.hostImagesPreview,
+    hostImagesEnabled: context.hostImagesEnabled,
     coordinatorSessionPreview: context.coordinatorSessionPreview,
-    chatStationToolsPreview: context.chatStationToolsPreview,
+    stationDefaultToolsPreview: context.stationDefaultToolsPreview,
     stationAgentPromptPolicy: context.stationAgentPromptPolicy,
     projectSessionContext: context.projectSessionContext,
     projectCoordinatorEffort: context.projectCoordinatorEffort,
@@ -291,5 +296,6 @@ export function createRuntimeInitializationDeps(
     onOrchestrationServiceCreated: context.onOrchestrationServiceCreated,
     onRouteServicesReady: context.onRouteServicesReady,
     onVoltAgentCreated: context.onVoltAgentCreated,
+    onHttpServerCreated: context.onHttpServerCreated,
   };
 }

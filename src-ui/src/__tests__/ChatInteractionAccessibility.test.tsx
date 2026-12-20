@@ -68,7 +68,7 @@ describe('chat interaction accessibility', () => {
     );
   });
 
-  test('uses one native disclosure button per activity row (station#2652 redesign)', () => {
+  test('uses one native disclosure button per activity row (station#2652 redesign)', async () => {
     const onApprove = vi.fn();
     render(
       <ToolCallDisplay
@@ -118,9 +118,10 @@ describe('chat interaction accessibility', () => {
     );
     expect(toggle.getAttribute('aria-expanded')).toBe('true');
 
-    const approve = screen.getByRole('button', {
+    // The approval controls load on demand (#5869).
+    const approve = (await screen.findByRole('button', {
       name: 'Allow once',
-    }) as HTMLButtonElement;
+    })) as HTMLButtonElement;
     expect(approve.type).toBe('button');
     fireEvent.click(approve);
     expect(onApprove).toHaveBeenCalledWith('once');

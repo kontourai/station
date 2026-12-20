@@ -6,9 +6,10 @@ import type {
   ProjectTaskRoomGrantKind,
 } from '@kontourai/station-contracts/project-task-room';
 import { Hono } from 'hono';
-import { afterEach, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createPersonalHomeAuthorityDatabase } from '../../../runtime/bootstrap/personal-home-authority-database.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
+import { prepareContinuityDirectory } from '../../../security/continuity-storage.js';
 import { getRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
@@ -247,9 +248,8 @@ async function createRemoteHome(
   };
 }
 
-test.skipIf(process.platform === 'win32')(
-  'replicates a sealed room through paired HTTP after both operators approve and verifies it after restart',
-  async () => {
+describe('Task transfer with an external controller', () => {
+  test('replicates a sealed room through paired HTTP after both operators approve and verifies it after restart', async () => {
     vi.stubEnv('STATION_HOSTED_TENANT_REGISTRY_FILE', undefined);
     const projectId = 'transfer-project';
     const taskId = '33333333-3333-4333-8333-333333333333';
@@ -362,7 +362,11 @@ test.skipIf(process.platform === 'win32')(
         { status: response.status, headers: response.headers },
       );
     };
-    const authorityDirectory = temporaryRoot('station-transfer-authority-');
+    const authorityDirectory = join(
+      temporaryRoot('station-transfer-authority-'),
+      'authority',
+    );
+    prepareContinuityDirectory(authorityDirectory);
     const openAuthorityDatabase = createPersonalHomeAuthorityDatabase(
       controllerRoot,
       join(authorityDirectory, 'authority.sqlite'),
@@ -832,5 +836,5 @@ test.skipIf(process.platform === 'win32')(
       if (sourceOpen) await source.closeStorage();
       if (targetOpen) await target.closeStorage();
     }
-  },
-);
+  });
+});

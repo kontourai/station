@@ -4,7 +4,7 @@ import {
 } from '../../connections/station-connection';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import type { ToastOptions } from '../../contexts/ToastContext';
-import { conversationTitle } from '../../lib/continue-in-project';
+import { conversationTitle } from '../../lib/conversation-title';
 import {
   fullAccessRefusalNotice,
   isFullAccessRefusal,
@@ -68,6 +68,7 @@ export function reportDraftStart({
   const ownsDraft = () => Boolean(another?.isCurrent() && draftOpen());
   const openChatAction = (sessionId: string) => ({
     label: 'Open chat',
+    opensDestination: true,
     onClick: () => {
       if (isCurrent() && activeChatsStore.getSnapshot()[sessionId])
         focusChat(sessionId);

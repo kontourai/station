@@ -192,6 +192,7 @@ async function mockKnowledgeRoutes(
           contentType: 'application/json',
           body: JSON.stringify({
             success: false,
+            code: 'no_embedding_provider',
             error: 'No embedding provider connection is configured',
           }),
         });

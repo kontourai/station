@@ -410,13 +410,19 @@ live manifest with the admitted cohort before choosing a recovery action;
 the failed promotion remains `NOT_VERIFIED`. Creating the missing changelog
 alone does not complete or rewrite that cohort's recovery receipt.
 
-An established built-in (embedded sidecar) server never runs the ordinary
+A server packaged with the desktop app never runs the ordinary
 source check at all; its update path is the desktop app itself, including the
 built-in server in that app update and its restart confirmation. The server
 section says so and keeps the advanced source disclosure reachable. An
 installed local service or remote server updates separately. Opening the panel
 never applies an update; there is no shared "Update both" operation, and app
 and server versions need not be equal.
+
+In the [app-only preview](desktop-build.md#app-only-host-download-preview),
+the desktop downloads the server separately. This server has its own row
+and an optional signed update check. It also skips the ordinary source
+check. The app-only build has no desktop update feed, so an app-first
+hold requires installing a compatible app.
 
 For a staged service update, **Download server update** leaves the running
 version in place. **Restart server** opens a confirmation that lists the

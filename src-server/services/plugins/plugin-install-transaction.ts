@@ -3327,6 +3327,12 @@ async function installPluginFromSourceUnderContext(
     activationSession?: PluginActivationSession;
     activationParent?: { installation: string; generation: string };
     retainedRecovery?: RetainedRecoveryAuthorization;
+    /** Private preverified bytes. The original acquisition address still owns the data. */
+    releaseStage?: {
+      directory: string;
+      retained: boolean;
+      recheck(): Promise<void>;
+    };
     /** Trusted request-entry observation, never deserialized request data. */
     grantSnapshot?: PluginGrantRevisionSnapshot;
     dataPolicy?: 'preserve' | 'retain-and-reset';
@@ -3403,10 +3409,15 @@ async function installPluginFromSourceUnderContext(
   let retiredDependencyBackups: RemovedDependencyBackup[] = [];
   const ownershipHandoffs: PluginDependencyOwnershipHandoff[] = [];
 
-  const result = await fetchPluginSource(source, pluginsDir, logger, {
-    dependency: options?.stagedAsDependency === true,
-    excludeGitMetadata: options?.excludeGitMetadata === true,
-  });
+  const result = await fetchPluginSource(
+    options?.releaseStage?.directory ?? source,
+    pluginsDir,
+    logger,
+    {
+      dependency: options?.stagedAsDependency === true,
+      excludeGitMetadata: options?.excludeGitMetadata === true,
+    },
+  );
   if ('error' in result) {
     throw new Error(result.error);
   }
@@ -4095,7 +4106,8 @@ async function installPluginFromSourceUnderContext(
 
         if (isAgentPlugin) {
           await policyAdmission?.assertCurrent();
-          if (!recovery) await buildPlugin(tempDir, pluginName, manifest);
+          if (!recovery && !options?.releaseStage?.retained)
+            await buildPlugin(tempDir, pluginName, manifest);
           assertPluginBundleAssetsContained(tempDir);
           const artifact = captureLocalPluginArtifact(tempDir);
           const service = await installationHostFor(deps).service(artifact);
@@ -4159,6 +4171,7 @@ async function installPluginFromSourceUnderContext(
             throw new Error(
               'Station namespace activation requires an owned runtime installation session',
             );
+          await options?.releaseStage?.recheck();
           managedLifecycle = await service.install({
             installation: pluginName,
             expected:

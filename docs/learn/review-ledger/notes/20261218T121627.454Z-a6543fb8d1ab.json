@@ -1,0 +1,7 @@
+{
+  "revision": "c60ca5d832769e6ec7d097b9661badf9ee49e1f6",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"lib.rs adds the main-window-only station_audio_activity command with a native consent dialog and session grant; it reads local metadata only and adds no host trust, pairing or sidecar path covered here; no change.","inputs":["docs/design/local-host-trust.md","src-desktop/src/lib.rs"]}
+  ]
+}

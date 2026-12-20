@@ -95,3 +95,58 @@ export function NavRow(props: NavRowLinkProps | NavRowButtonProps) {
     </button>
   );
 }
+
+export function PaneChooserRow({
+  name,
+  icon,
+  state,
+  detail,
+  onSelect,
+  menuitem,
+  disabled,
+}: {
+  name: string;
+  icon?: ReactNode;
+  state?: string;
+  detail?: string | null;
+  onSelect?: () => void;
+  menuitem?: boolean;
+  disabled?: boolean;
+}) {
+  // The row is named by the words it shows, in order ("Files Add", or a
+  // closed row's name and reason). The spaces keep the words apart in that
+  // name; the flex layout draws none of them.
+  return (
+    <button
+      type="button"
+      role={menuitem ? 'menuitem' : undefined}
+      className="menu-row region-chooser__row"
+      aria-disabled={disabled || undefined}
+      onClick={(event) => {
+        event.stopPropagation();
+        if (!disabled) onSelect?.();
+      }}
+    >
+      {icon && (
+        <span className="menu-row__glyph" aria-hidden="true">
+          {icon}
+        </span>
+      )}
+      <span className="region-chooser__text">
+        <span className="region-chooser__title">{name}</span>
+        {detail && (
+          <>
+            {' '}
+            <span className="region-chooser__detail">{detail}</span>
+          </>
+        )}
+      </span>
+      {state && (
+        <>
+          {' '}
+          <span className="region-chooser__state">{state}</span>
+        </>
+      )}
+    </button>
+  );
+}

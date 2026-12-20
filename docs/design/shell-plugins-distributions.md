@@ -217,18 +217,14 @@ fixture replacement layout, and a growth-only import ratchet guards
 **Owner answers to the open items (2026-10-20).** Later the same day the
 owner answered three items this record had left open:
 
-- **OPEN-14: pre-approved by lock.** Each `plugins.lock` entry lists the
-  plugin's capabilities. A `kontour`-provenance plugin listed in the lock
-  gets exactly those capabilities with no prompt.
-  - *Engineering reading, for owner confirmation:* anything beyond the
-    listed capabilities prompts.
-  - *Engineering reading, for owner confirmation (the coordinator's
-    implementation of the answer):* capabilities in the high-risk class
-    (for example `approvals.render`, `agents.invoke`) are **excluded** from
-    lock pre-approval. Even when listed, they are decided on the consent
-    listener, as d3 requires for every high-risk grant. See
-    [the bundled-set exception](#trust-and-grants) under
-    Trust and grants.
+- **OPEN-14: pre-approved by lock.** The owner clarified the limits on
+  2026-12-16. Only ordinary capabilities listed in a reviewed lock entry
+  can be pre-approved for a `kontour` plugin. Any additional access needs
+  separate consent. High-risk capabilities such as `approvals.render` and
+  `agents.invoke` always require separate consent through the consent
+  listener, even when listed. Until required owner review is configured,
+  keep explicit installation approval and the existing Board fallback.
+  See [decision 3](#decision-3-pluginslock-and-the-offline-default-set).
 - **OPEN-12: "wait for Ghostty".** In the owner's words, j waits for
   Ghostty: there is no interim. This record maps that to the SDK
   `TerminalView`, which [terminal.md](terminal.md) builds on its Ghostty
@@ -635,8 +631,10 @@ behavior.
   `layoutOwner()` ([layout.ts](../../packages/contracts/src/layout.ts)). A
   Layout has no subject field.
 - Boards exist:
-  - The section stays visible when no Board exists, with its hint and Discover
-    ([ProjectSidebarBoards.tsx](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)).
+  - The [Apps section](../../src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx)
+    shows a hint and Discover when expanded with no Boards. It loads
+    [row menus](../../src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx)
+    when there are apps to show.
     (When this was verified it carried a `+` that created an "Untitled Board"
     and entered rename; the quiet sidebar removed it.)
   - The palette has no "New Board" entry; the Apps library's New Board button
@@ -864,7 +862,7 @@ An **install trust record** is kept per installed plugin:
     lock change stands in for the prompt
     ([decision 3](#decision-3-pluginslock-and-the-offline-default-set)).
     High-risk capabilities are excluded and still go through the consent
-    listener (an engineering reading for owner confirmation). Any capability
+    listener (confirmed 2026-12-16). Any capability
     not in the lock entry re-prompts as above.
 - **Who is affected.** On a shared Station, trust and grant prompts list the
   scope of effect: all members and all paired devices, because in-process
@@ -1268,7 +1266,7 @@ deleted or replaced in j:
 | `src-ui/src/components/chat-dock/useChatDockViewModel.ts:266` (read by `ChatDock.tsx` as `sessionCodingLayout`) | A contracts helper, `findPrimaryChatLayout(layouts)` |
 | `src-ui/src/views/ProjectPage.tsx:271` | The same helper |
 | `src-ui/src/views/home/useHomeViewModel.ts:251` | The same helper |
-| `src-ui/src/components/project-sidebar/ProjectLayoutChips.tsx:271` | The layout's own icon field |
+| Former Coding icon override in the Project sidebar | [Project view rows](../../src-ui/src/components/project-sidebar/ProjectSidebarViewRows.tsx) use the applied layout’s icon field |
 | `src-ui/src/workspace-panes/LayoutWorkspacePane.tsx:318` | "Main only" derived from `presentation: 'stack'` |
 | `src-ui/src/workspace-panes/workspacePaneDirectRoute.ts:18` | A descriptor flag such as `directRoute` |
 | `src-ui/src/workspace-panes/builtinWorkspacePaneCanonical.ts` (lines 89-91, 106, 151, 168, 480; the `:coding` descriptor-id suffix checks and the `builtin:coding` source id) | Deleted with the built-in `coding` renderer |
@@ -1387,14 +1385,12 @@ record on 2026-09-29. It is a proposal awaiting the owner, not a decision.
 - **OPEN-13. File preview and PR review: answered 2026-10-20.** Each ships
   as its own plugin in the bundled default set (slices jF and jP), used by
   chat and Coding alike.
-- **OPEN-14. Grants for bundled plugins: answered 2026-10-20.** The owner's
-  answer: pre-approved by lock. Each lock entry lists the plugin's
-  capabilities, and a `kontour` plugin listed in the lock gets exactly those
-  with no prompt. Engineering readings, for owner confirmation: anything
-  beyond them prompts, and high-risk capabilities are excluded from
-  pre-approval and decided on the consent listener. Because the lock now
-  grants authority, it needs the owner-performed required reviewer rule
-  first ([decision 3](#decision-3-pluginslock-and-the-offline-default-set)).
+- **OPEN-14. Grants for bundled plugins.** Answered 2026-10-20 and
+  clarified 2026-12-16. A protected lock may pre-approve ordinary listed
+  capabilities for a `kontour` plugin. High-risk capabilities and access
+  beyond the lock always require separate consent. Owner-configured
+  required review must precede any pre-approval
+  ([decision 3](#decision-3-pluginslock-and-the-offline-default-set)).
 
 ## Delivery plan
 
@@ -1527,9 +1523,9 @@ the slice settled:
   rule, in `layoutPresentationDeclaration`, for j to delete.
 - **Shell.** `project-layout-kind.ts` chooses the stack host from
   `presentation` and the Chat centre (dock suspension, ⌘D) from `primary`.
-  `LayoutStackHost` in `ProjectLayoutRenderer.tsx` is the generic host;
-  built-in Coding's own composition (`builtinCodingStack.tsx`) is added only
-  for the non-contributed record. `useChatDockViewModel` and
+  `LayoutStackHost` in `ProjectLayoutRenderer.tsx` hosts declared stacks.
+  Retired Coding addresses open the project's Chats or its chat dock.
+  `useChatDockViewModel` and
   `useHomeViewModel` use `findPrimaryChatLayout`.
 - **Not replaced here:** `ProjectPage.tsx`'s lookup routes Coding's own
   Files/Diff/Terminal panes and stays until those panes move (#3009);

@@ -139,17 +139,23 @@ that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Appearance → Display → Answer width** offers Narrow, Wide (default)
+**Appearance → Layout and motion → Answer width** offers Narrow, Wide (default)
 and Full. Narrow retains the stored value `comfortable`. This preference
 changes assistant answers only. Phone answers use the available width.
 The shared device-setting key `chatAnswerWidth` supplies the legacy/default
 value and participates in account preferences.
 
-**Display** also offers Mode, Density (Comfortable by default or Compact
-for smaller text and tighter spacing) and Motion (System by default or
-Reduced). The device-setting keys `density` and `motion` are account
+**Display** offers Mode. Under **Layout and motion**, Density defaults to
+Comfortable. Compact uses smaller text and tighter spacing. Motion defaults
+to System and also offers Reduced and Expressive, to everyone. Expressive adds
+page and component transitions, and with the Notification inbox preview the
+alert celebration, all only while the device allows motion.
+The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
+The API uses `motion: "expressive"`. The appearance file stores this choice as
+`expressiveMotion: true` and omits `motion` so older servers can still read the
+file. An explicit System or Reduced choice from an older server wins.
 
 **Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
 and Code font. Settings → Appearance offers the same Text size control
@@ -392,7 +398,8 @@ authored Agent prompt through their own delivery channel.
 ### S3. Device — this browser/client
 Theme, accent color, chat font size, voice STT/TTS providers, system voice and playback speed, feature toggles
 (voice pill, TTS readback, mobile pairing, push), dock/layout geometry, chat
-display prefs (show reasoning, show tool details, auto-hide), known-environments
+display prefs (auto-hide; show reasoning and show tool details until they were
+retired), known-environments
 registry, saved connections. Today: ~25 ad-hoc localStorage keys. Target: **one
 versioned, schema-validated client-settings store** (single key, explicit
 migrations from every legacy key, hydration-tracked so UI can distinguish
@@ -408,7 +415,7 @@ Already mostly right; the revamp names it as a rule rather than an accident:
   region override, prompt/skills/tools/commands).
 - **Connection / engine / plugin / integration** → their own detail panels.
 - **Chat/session** → ChatSettingsPanel, re-founded (build slice 4, #1273,
-  shipped): display prefs (reasoning/tool details/font) are S3 device
+  shipped): display prefs (font; reasoning/tool details until retired) are S3 device
   settings with an explicit per-session URL-param override; dock mode has a
   device-scope fallback.
 Entity screens keep their homes; the global page never absorbs them. Cross-links
@@ -424,7 +431,9 @@ and no Settings row at all (`chat-show-reasoning`, `chat-show-tool-details`,
 surface for `chat-show-reasoning`, `chat-show-tool-details` and
 `chat-dock-auto-hide`; `diff-style` and `diff-wrap` were never on it, and were
 reachable only from `DiffPanel`'s own style toggle and Wrap button, which write
-the same two device keys. The panel keeps the handful someone changes
+the same two device keys. (`chat-show-reasoning` and `chat-show-tool-details`
+were later retired: reasoning rows are headlined and expand inline, and every
+tool row expands.) The panel keeps the handful someone changes
 mid-conversation and links to the section for the rest; every one of these
 surfaces writes the same device-settings key through the same store, so none of
 them holds a copy of another's state.
@@ -461,9 +470,10 @@ the profile menu, its keyboard shortcut and the command palette. The Appearance 
 default, which follows the device, or Light or Dark), density, motion, the
 color theme, its flavor and its accent, and the signed-in person's own
 [custom appearance](../decisions/custom-appearance.md) (a palette and CSS
-stored per person on the Station, which agents may only propose, plus the
-preview-gated [Appearance studio](../user/appearance.md#appearance-studio)
-visual settings, bundled backgrounds, saved themes and portable theme files); Settings'
+stored per person on the Station, which agents may only propose). The
+[background picker](../user/appearance.md#background) works with standard
+and custom themes. [Appearance studio](../user/appearance.md#appearance-studio)
+adds advanced styling, saved themes and portable files behind a preview. Settings'
 Appearance topic keeps the mode
 toggle, the phone-only haptics row, the terminal screen reader mode row, and
 Theme and Accent color rows that link to the page. The footer replaces its
@@ -541,13 +551,15 @@ a rename on either is a stored-data migration.
 
 The Project brief and model fields (`goal`, `instructions`,
 `coordinatorEffort`, `taskProviderId`, `taskModel`, `taskEffort`; #5062, #5068)
-are likewise Project fields, edited in Project settings → Brief and Models and
-effort behind the `project-coordination` preview, never Station overrides.
+are Project fields. Edit the brief in Project settings → General →
+Instructions for agents. Saved coordinator and Task model and effort fields
+apply while the `project-coordination` preview is on. Clear those values from
+Project settings → Chat defaults.
 
 A Project's new-chat selections (`defaultModelSelection`,
 `defaultApprovalMode`, `defaultApprovalModeSelection`;
 `packages/contracts/src/project-chat-defaults.ts`) are Project fields edited in
-Project settings → New chats, not entries in this list. A `last-used` choice
+Project settings → Chat defaults. A `last-used` choice
 has no Station-scope equivalent, so `GET /config/app?project=<slug>` reports
 `defaultApprovalMode` with its Station provenance even when a Project sets its
 own; the Project's answer is `GET /api/projects/:slug/chat-defaults`.
@@ -640,6 +652,12 @@ setting whose environment genuinely wins needs a resolver that does that
 first; provenance reports resolution, it does not define it.
 
 ### 4.1 Save-model convention (station#settings-revamp slice 4)
+
+Project settings uses `DraftSaveBar` for Save, Discard and the write outcome.
+General, Workspace, Chat defaults, Tools, Views preferences and Pull requests
+share a draft. Adding or removing a view, archiving a Project and other
+confirmed actions apply when confirmed.
+
 
 One rule, everywhere a setting is edited:
 
@@ -810,7 +828,9 @@ connection/model draft must be completed before Save.
    `dockSlotPlacement` in `DEVICE_SETTINGS_REGISTRY`) with explicit per-session
    URL-param override semantics (§3 S4); the save-model convention is
    recorded in §4.1 and every existing single-control surface audited
-   against it.
+   against it. `chatShowReasoning` and `chatShowToolDetails` were later
+   retired; the account-preferences server still accepts both in a patch
+   and drops them, so an older client's other changes save.
 5. **Naming and cross-links. Partially shipped (station#2679).** The three
    Knowledge surfaces are named My knowledge store / Project knowledge /
    Knowledge infrastructure (renamed in first-release slice 2.17 to Your knowledge, Project knowledge and Knowledge); Notifications and every other in-app Settings

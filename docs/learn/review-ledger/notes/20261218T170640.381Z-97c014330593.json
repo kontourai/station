@@ -1,0 +1,7 @@
+{
+  "revision": "590e693ef0fba1f4b292ddf5bb4f56852536d520",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Verified that the graph test still rejects missing or replaced registrations and checks the percent-encoded registration in the URL. The ES2020-compatible matcher also verifies GET. The documented SDK contract is unchanged.","inputs":["packages/sdk/src/__tests__/knowledge.test.ts"]}
+  ]
+}

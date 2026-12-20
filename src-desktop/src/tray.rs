@@ -21,7 +21,7 @@ use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
 use tauri::image::Image;
-use tauri::menu::{MenuBuilder, MenuItem};
+use tauri::menu::{Menu, MenuBuilder, MenuItem, SubmenuBuilder};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
 use tauri::{AppHandle, Emitter, Manager, Runtime, Wry};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons};
@@ -51,17 +51,7 @@ struct TrayState {
     icon_bytes: &'static [u8],
     badge: Arc<Mutex<Option<ServiceHealth>>>,
     control: Arc<Mutex<ControlState>>,
-    api_docs: MenuItem<Wry>,
-    backend: MenuItem<Wry>,
-    connections: MenuItem<Wry>,
-    connected_clients: MenuItem<Wry>,
-    manage: MenuItem<Wry>,
-    access_requests: MenuItem<Wry>,
-    desktop_updates: MenuItem<Wry>,
-    server_updates: MenuItem<Wry>,
-    open_ui: MenuItem<Wry>,
-    service_action: MenuItem<Wry>,
-    status: MenuItem<Wry>,
+    menu: Arc<TrayMenu<Wry>>,
     tray: TrayIcon<Wry>,
     connected_clients_in_flight: Arc<AtomicBool>,
     connected_clients_generation: Arc<AtomicU64>,
@@ -224,20 +214,70 @@ fn linux_tooltip(health: String, pending: Option<usize>) -> String {
     }
 }
 
-pub fn init(app: &AppHandle) -> tauri::Result<()> {
-    let product_name = tray_product_name(app);
-    let identity_text = tray_identity(app, &product_name);
-    let build_text = local_client_build_label(app)
-        .map(|built_at| format!("Desktop app build: {built_at}"))
-        .unwrap_or_else(|| "Desktop app build: unavailable".into());
-    let icon_bytes = tray_icon_bytes(packaged_channel(app));
-    let identity = MenuItem::with_id(
-        app,
-        "tray-identity",
-        identity_text.clone(),
-        false,
-        None::<&str>,
-    )?;
+struct TrayMenu<R: Runtime> {
+    root: Menu<R>,
+    client_only: bool,
+    api_docs: MenuItem<R>,
+    backend: MenuItem<R>,
+    connections: MenuItem<R>,
+    connected_clients: MenuItem<R>,
+    manage: MenuItem<R>,
+    access_requests: MenuItem<R>,
+    desktop_updates: MenuItem<R>,
+    server_updates: MenuItem<R>,
+    open_ui: MenuItem<R>,
+    service_action: MenuItem<R>,
+    status: MenuItem<R>,
+}
+
+impl<R: Runtime> TrayMenu<R> {
+    // Linux indicators retain their original menu. Change only rows whose
+    // availability changed, keeping the same menu and native action IDs.
+    fn show_before(&self, item: &MenuItem<R>, visible: bool, anchor: &str) -> tauri::Result<()> {
+        if self.client_only || self.root.get(item.id().as_ref()).is_some() == visible {
+            return Ok(());
+        }
+        if visible {
+            let index = self
+                .root
+                .items()?
+                .iter()
+                .position(|row| row.id().as_ref() == anchor)
+                .ok_or_else(|| std::io::Error::other("Missing Station tray action"))?;
+            self.root.insert(item, index)
+        } else {
+            self.root.remove(item)
+        }
+    }
+
+    fn show_requests(&self, count: usize) -> tauri::Result<()> {
+        if count > 0 {
+            self.access_requests.set_text(match count {
+                1 => "Review access request…".into(),
+                _ => format!("Review access requests ({count})…"),
+            })?;
+        }
+        self.access_requests.set_enabled(count > 0)?;
+        self.show_before(&self.access_requests, count > 0, "tray-manage")
+    }
+
+    fn show_control(&self, control: Option<&ServerControl>) -> tauri::Result<()> {
+        if let Some(control) = control {
+            self.service_action.set_text(control.label())?;
+        }
+        self.service_action.set_enabled(control.is_some())?;
+        self.show_before(&self.service_action, control.is_some(), "tray-updates")
+    }
+}
+
+fn build_tray_menu<R: Runtime>(
+    app: &AppHandle<R>,
+    product_name: &str,
+    identity_text: &str,
+    build_text: String,
+    client_only: bool,
+) -> tauri::Result<TrayMenu<R>> {
+    let identity = MenuItem::with_id(app, "tray-identity", identity_text, false, None::<&str>)?;
     let backend = MenuItem::with_id(
         app,
         "tray-backend",
@@ -249,17 +289,15 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let status = MenuItem::with_id(
         app,
         "tray-status",
-        "Station: checking…",
+        if client_only {
+            "Remote Station client"
+        } else {
+            "Local server · Checking…"
+        },
         false,
         None::<&str>,
     )?;
-    let open_ui = MenuItem::with_id(
-        app,
-        "tray-open-ui",
-        "Station UI unavailable",
-        false,
-        None::<&str>,
-    )?;
+    let open_ui = MenuItem::with_id(app, "tray-open-ui", "Open Station", false, None::<&str>)?;
     let api_docs = MenuItem::with_id(
         app,
         "tray-open-api-docs",
@@ -280,11 +318,10 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let access_requests = MenuItem::with_id(
         app,
         "tray-access-requests",
-        "Pending access requests: 0",
+        "Review access request…",
         false,
         None::<&str>,
     )?;
-    app.manage(crate::local_access_watch::LocalAccessWatch::default());
     let desktop_updates = update_settings_menu_item(app, TrayUpdateMenuItem::Desktop)?;
     let server_updates = update_settings_menu_item(app, TrayUpdateMenuItem::Server)?;
     let service_action = MenuItem::with_id(
@@ -297,7 +334,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
     let quit = MenuItem::with_id(
         app,
         "tray-quit",
-        quit_label(&product_name),
+        quit_label(product_name),
         true,
         None::<&str>,
     )?;
@@ -308,45 +345,71 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         true,
         None::<&str>,
     )?;
-    let more = tauri::menu::SubmenuBuilder::new(app, "More")
-        .item(&connections)
-        .item(&api_docs)
-        .item(&refresh)
-        .separator()
-        .item(&build)
-        .build()?;
     let menu = MenuBuilder::new(app)
-        .item(&identity)
         .item(&status)
-        .item(&backend)
         .separator()
         .item(&open_ui);
-    #[cfg(feature = "managed-host")]
-    let menu = if crate::desktop_client_only(app) {
-        let setup = MenuItem::with_id(
+    let menu = if client_only {
+        #[cfg(feature = "managed-host")]
+        let menu = menu.item(&MenuItem::with_id(
             app,
             "tray-desktop-setup",
             "Set up on this computer…",
             true,
             None::<&str>,
-        )?;
-        menu.item(&setup)
+        )?);
+        menu.item(&desktop_updates)
     } else {
-        menu
+        let updates = SubmenuBuilder::with_id(app, "tray-updates", "Updates")
+            .item(&server_updates)
+            .item(&desktop_updates)
+            .build()?;
+        let more = SubmenuBuilder::with_id(app, "tray-more", "More")
+            .item(&connected_clients)
+            .item(&connections)
+            .separator()
+            .item(&refresh)
+            .item(&api_docs)
+            .separator()
+            .item(&backend)
+            .item(&identity)
+            .item(&build)
+            .build()?;
+        menu.item(&manage).item(&updates).item(&more)
     };
-    let menu = menu
-        .item(&manage)
-        .item(&access_requests)
-        .item(&connected_clients)
-        .separator()
-        .item(&server_updates)
-        .item(&desktop_updates)
-        .item(&service_action)
-        .separator()
-        .item(&more)
-        .separator()
-        .item(&quit)
-        .build()?;
+    let root = menu.separator().item(&quit).build()?;
+    Ok(TrayMenu {
+        root,
+        client_only,
+        api_docs,
+        backend,
+        connections,
+        connected_clients,
+        manage,
+        access_requests,
+        desktop_updates,
+        server_updates,
+        open_ui,
+        service_action,
+        status,
+    })
+}
+
+pub fn init(app: &AppHandle) -> tauri::Result<()> {
+    let product_name = tray_product_name(app);
+    let identity_text = tray_identity(app, &product_name);
+    let build_text = local_client_build_label(app)
+        .map(|built_at| format!("Desktop app build: {built_at}"))
+        .unwrap_or_else(|| "Desktop app build: unavailable".into());
+    let icon_bytes = tray_icon_bytes(packaged_channel(app));
+    app.manage(crate::local_access_watch::LocalAccessWatch::default());
+    let menu = Arc::new(build_tray_menu(
+        app,
+        &product_name,
+        &identity_text,
+        build_text,
+        crate::desktop_client_only(app),
+    )?);
     let icon = tray_icon(icon_bytes)?;
     let builder = TrayIconBuilder::with_id("station-service-tray");
     #[cfg(target_os = "linux")]
@@ -367,7 +430,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         }
     });
     let tray = builder
-        .menu(&menu)
+        .menu(&menu.root)
         .icon(icon)
         .tooltip("Station service: checking…")
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -408,17 +471,7 @@ pub fn init(app: &AppHandle) -> tauri::Result<()> {
         icon_bytes,
         badge: Arc::default(),
         control: Arc::default(),
-        api_docs,
-        backend,
-        connections,
-        connected_clients,
-        manage,
-        access_requests,
-        desktop_updates,
-        server_updates,
-        open_ui,
-        service_action,
-        status,
+        menu,
         tray,
         connected_clients_in_flight: Arc::new(AtomicBool::new(false)),
         connected_clients_generation: Arc::new(AtomicU64::new(0)),
@@ -608,45 +661,59 @@ struct NativePrimaryHealthTarget<'a>(&'a TrayState);
 impl PrimaryHealthTarget for NativePrimaryHealthTarget<'_> {
     fn apply(&self, model: PrimaryHealthModel) {
         let state = self.0;
-        let _ = state.status.set_text(model.status_text);
-        let _ = state.backend.set_text(model.backend_text);
-        let _ = state.open_ui.set_text(model.ui_text);
-        set_menu_item_enabled(&state.open_ui, "Open Station UI", model.ui_enabled);
-        let _ = state.api_docs.set_text(model.api_docs_text);
-        set_menu_item_enabled(&state.api_docs, "Open API docs", model.api_docs_enabled);
-        set_menu_item_enabled(&state.connections, "Customize", model.navigation_enabled);
-        let _ = state.manage.set_text(model.manage_text);
-        set_menu_item_enabled(&state.manage, "Manage Station", model.navigation_enabled);
+        let menu = &state.menu;
+        if menu.client_only {
+            let app = state.tray.app_handle();
+            let can_open = cfg!(target_os = "macos") || app.get_webview_window("main").is_some();
+            set_menu_item_enabled(&menu.open_ui, "Open Station", can_open);
+            set_menu_item_enabled(
+                &menu.desktop_updates,
+                "Desktop app updates",
+                model.desktop_updates_enabled,
+            );
+            let _ = state.tray.set_tooltip(Some(format!(
+                "{}\nRemote Station client",
+                state.identity_text
+            )));
+            return;
+        }
+        let pending = crate::local_access_watch::pending_count(state.tray.app_handle());
+        if let Err(error) = menu.show_requests(pending) {
+            log::error!("Station tray could not update access requests: {error}");
+        }
+        let _ = menu.status.set_text(model.status_text);
+        let _ = menu.backend.set_text(model.backend_text);
+        let _ = menu.open_ui.set_text(model.ui_text);
+        set_menu_item_enabled(&menu.open_ui, "Open Station UI", model.ui_enabled);
+        let _ = menu.api_docs.set_text(model.api_docs_text);
+        set_menu_item_enabled(&menu.api_docs, "Open API docs", model.api_docs_enabled);
+        set_menu_item_enabled(&menu.connections, "Customize", model.navigation_enabled);
+        let _ = menu.manage.set_text(model.manage_text);
+        set_menu_item_enabled(&menu.manage, "Manage Station", model.navigation_enabled);
         set_menu_item_enabled(
-            &state.connected_clients,
+            &menu.connected_clients,
             "Devices with access",
             model.navigation_enabled,
         );
         set_menu_item_enabled(
-            &state.desktop_updates,
+            &menu.desktop_updates,
             "Desktop app updates",
             model.desktop_updates_enabled,
         );
-        let _ = state.server_updates.set_text(model.server_updates_text);
+        let _ = menu.server_updates.set_text(model.server_updates_text);
         set_menu_item_enabled(
-            &state.server_updates,
+            &menu.server_updates,
             "Connected server updates",
             model.server_updates_enabled,
         );
         let mut control = state.control.lock().unwrap_or_else(|e| e.into_inner());
         if !control.pending {
             control.offered = model.control;
-            let label = control
-                .offered
-                .as_ref()
-                .map(ServerControl::label)
-                .unwrap_or("Server controls unavailable");
-            let _ = state.service_action.set_text(label);
-            set_menu_item_enabled(
-                &state.service_action,
-                "Service action",
-                control.offered.is_some(),
-            );
+            if let Err(error) = menu.show_control(control.offered.as_ref()) {
+                control.offered = None;
+                set_menu_item_enabled(&menu.service_action, "Service action", false);
+                log::error!("Station tray could not update the server action: {error}");
+            }
         }
         drop(control);
         #[cfg(target_os = "linux")]
@@ -655,7 +722,7 @@ impl PrimaryHealthTarget for NativePrimaryHealthTarget<'_> {
             state
                 .actions_enabled
                 .load(Ordering::SeqCst)
-                .then(|| crate::local_access_watch::pending_count(state.tray.app_handle())),
+                .then_some(pending),
         );
         #[cfg(not(target_os = "linux"))]
         let tooltip = model.tooltip;
@@ -687,7 +754,11 @@ fn apply_primary_health(
     let server_route = server_update_route(renderer_admitted, &snapshot);
     let status = snapshot.status();
     target.apply(PrimaryHealthModel {
-        status_text: format!("Server: {status}"),
+        status_text: match snapshot.kind {
+            TrayBackendKind::Sidecar => format!("Built-in server · {status}"),
+            TrayBackendKind::Service => format!("Installed service · {status}"),
+            TrayBackendKind::Unavailable => "Local server · Unavailable".into(),
+        },
         badge: snapshot.badge(),
         control: snapshot.control,
         backend_text: snapshot.label.clone(),
@@ -716,7 +787,7 @@ fn set_menu_item_enabled(item: &MenuItem<Wry>, destination: &str, enabled: bool)
 }
 
 fn apply_connected_clients(state: &TrayState, connected_clients: String) {
-    let _ = state.connected_clients.set_text(connected_clients);
+    let _ = state.menu.connected_clients.set_text(connected_clients);
 }
 
 /// A tray poll fault must not leave a healthy-looking but indefinitely stale
@@ -728,24 +799,29 @@ fn apply_poller_failure_ui(state: &TrayState) {
         .lock()
         .unwrap_or_else(|e| e.into_inner())
         .offered = None;
+    let menu = &state.menu;
+    if menu.client_only {
+        set_menu_item_enabled(&menu.desktop_updates, "Desktop app updates", false);
+        return;
+    }
     update_tray_icon(state, Some(ServiceHealth::Unhealthy));
-    let _ = state.status.set_text("Server: unavailable");
-    let _ = state.backend.set_text("Local server: unavailable");
-    let _ = state.open_ui.set_text("Station UI unavailable");
-    set_menu_item_enabled(&state.open_ui, "Open Station UI", false);
-    let _ = state.api_docs.set_text("API docs unavailable");
-    set_menu_item_enabled(&state.api_docs, "Open API docs", false);
-    set_menu_item_enabled(&state.connections, "Customize", false);
-    set_menu_item_enabled(&state.manage, "Manage Station", false);
-    let _ = state
+    let _ = menu.show_requests(0);
+    let _ = menu.show_control(None);
+    let _ = menu.status.set_text("Local server · Unavailable");
+    let _ = menu.backend.set_text("Local server: unavailable");
+    let _ = menu.open_ui.set_text("Open Station");
+    set_menu_item_enabled(&menu.open_ui, "Open Station UI", false);
+    let _ = menu.api_docs.set_text("API docs unavailable");
+    set_menu_item_enabled(&menu.api_docs, "Open API docs", false);
+    set_menu_item_enabled(&menu.connections, "Customize", false);
+    set_menu_item_enabled(&menu.manage, "Manage Station", false);
+    let _ = menu
         .connected_clients
         .set_text("Devices with access: unavailable");
-    set_menu_item_enabled(&state.connected_clients, "Devices with access", false);
-    set_menu_item_enabled(&state.desktop_updates, "Desktop app updates", false);
-    let _ = state.server_updates.set_text(SERVER_UPDATE_SETTINGS_LABEL);
-    set_menu_item_enabled(&state.server_updates, "Connected server updates", false);
-    let _ = state.service_action.set_text("Service unavailable");
-    set_menu_item_enabled(&state.service_action, "Service action", false);
+    set_menu_item_enabled(&menu.connected_clients, "Devices with access", false);
+    set_menu_item_enabled(&menu.desktop_updates, "Desktop app updates", false);
+    let _ = menu.server_updates.set_text(SERVER_UPDATE_SETTINGS_LABEL);
+    set_menu_item_enabled(&menu.server_updates, "Connected server updates", false);
     let _ = state.tray.set_tooltip(Some(tray_tooltip(
         &state.identity_text,
         "Local server: unavailable",
@@ -977,20 +1053,23 @@ fn tray_backend_snapshot(
         } else {
             "API docs unavailable".into()
         };
-        let ui_label = if ui_available {
-            format!("Open Station UI (port {})", manifest.ui_port)
-        } else {
-            "Station UI unavailable".into()
-        };
         return TrayBackendSnapshot {
             kind: TrayBackendKind::Service,
             health,
-            label: format!(
-                "Local server: installed service {}",
-                safe_instance(&manifest.instance_id)
-            ),
+            label: if ui_available {
+                format!(
+                    "Service {} · UI port {}",
+                    safe_instance(&manifest.instance_id),
+                    manifest.ui_port
+                )
+            } else {
+                format!(
+                    "Service {} · UI unavailable",
+                    safe_instance(&manifest.instance_id)
+                )
+            },
             api_docs_label,
-            ui_label,
+            ui_label: "Open in browser".into(),
             api_origin,
             api_docs_url,
             server_updates_url: station_core_update_url(manifest).ok(),
@@ -1022,7 +1101,7 @@ fn tray_backend_snapshot(
             health,
             label,
             api_docs_label,
-            ui_label: "Show Station UI (desktop app)".into(),
+            ui_label: "Open Station".into(),
             api_origin,
             api_docs_url,
             server_updates_url: None,
@@ -1044,7 +1123,7 @@ fn tray_backend_snapshot(
         health,
         label: "Local server: unavailable".into(),
         api_docs_label: "API docs unavailable".into(),
-        ui_label: "Station UI unavailable".into(),
+        ui_label: "Open Station".into(),
         api_origin: None,
         api_docs_url: None,
         server_updates_url: None,
@@ -1623,6 +1702,10 @@ fn update_tray_icon(state: &TrayState, health: Option<ServiceHealth>) {
 }
 
 fn open_station_ui(app: &AppHandle) {
+    if crate::desktop_client_only(app) {
+        show_station_window(app);
+        return;
+    }
     let context = tray_context(app);
     match context.snapshot.kind {
         TrayBackendKind::Service => {
@@ -1636,18 +1719,20 @@ fn open_station_ui(app: &AppHandle) {
                 log::error!("Station tray could not open the UI: {error}");
             }
         }
-        TrayBackendKind::Sidecar => {
-            match focus_station_window(app, true) {
-                Ok((_label, true)) => {}
-                Ok((_label, false)) => log::info!(
-                    "Station tray deferred showing the UI until main-window startup readiness completes"
-                ),
-                Err(error) => log::error!("Station tray could not show the UI: {error}"),
-            }
-        }
+        TrayBackendKind::Sidecar => show_station_window(app),
         TrayBackendKind::Unavailable => {
             log::warn!("Station tray could not open the UI: backend is unavailable");
         }
+    }
+}
+
+fn show_station_window(app: &AppHandle) {
+    match focus_station_window(app, true) {
+        Ok((_label, true)) => {}
+        Ok((_label, false)) => log::info!(
+            "Station tray deferred showing the UI until main-window startup readiness completes"
+        ),
+        Err(error) => log::error!("Station tray could not show the UI: {error}"),
     }
 }
 
@@ -2029,7 +2114,7 @@ fn request_server_control(app: &AppHandle) {
     else {
         return;
     };
-    set_menu_item_enabled(&state.service_action, "Service action", false);
+    set_menu_item_enabled(&state.menu.service_action, "Service action", false);
     let handle = app.clone();
     let verb = match control {
         ServerControl::Installed(ServiceAction::Start, _) => {
@@ -2184,12 +2269,6 @@ fn update_once(app: &AppHandle) -> ServiceHealth {
                     .unwrap_or_else(|| station_home(app)),
             });
     crate::local_access_watch::refresh(app.clone(), access_target);
-    let access_count = crate::local_access_watch::pending_count(app);
-    let access_item = state.access_requests.clone();
-    let _ = app.run_on_main_thread(move || {
-        let _ = access_item.set_text(format!("Pending access requests: {access_count}"));
-        let _ = access_item.set_enabled(access_count > 0);
-    });
     let health = context.snapshot.health;
     let snapshot = context.snapshot.clone();
     let main_window_available = app.get_webview_window("main").is_some();
@@ -2484,12 +2563,9 @@ mod tests {
             Some(&service),
             Some(ServiceHealth::Running),
         );
-        assert_eq!(
-            service_snapshot.label,
-            "Local server: installed service alpha_1.2"
-        );
+        assert_eq!(service_snapshot.label, "Service alpha_1.2 · UI port 3000");
         assert_eq!(service_snapshot.api_docs_label, "Open API docs (port 3141)");
-        assert_eq!(service_snapshot.ui_label, "Open Station UI (port 3000)");
+        assert_eq!(service_snapshot.ui_label, "Open in browser");
         assert_eq!(
             service_snapshot.server_updates_url.as_deref(),
             Some("http://127.0.0.1:3000/settings?view=system&highlight=core-app-updates&stationTarget=local")
@@ -2512,7 +2588,7 @@ mod tests {
                 Some(ServiceHealth::Stopped),
             )
             .label,
-            "Local server: installed service alpha_1.2",
+            "Service alpha_1.2 · UI port 3000",
         );
         assert_eq!(
             tray_backend_snapshot(
@@ -2574,7 +2650,7 @@ mod tests {
                 Some(ServiceHealth::Running),
             )
             .label,
-            "Local server: installed service custom",
+            "Service custom · UI port 3000",
         );
     }
 
@@ -2706,7 +2782,7 @@ mod tests {
             starting_snapshot.api_docs_label,
             "Open API docs (port 38141)"
         );
-        assert_eq!(starting_snapshot.ui_label, "Show Station UI (desktop app)");
+        assert_eq!(starting_snapshot.ui_label, "Open Station");
         assert_eq!(starting_snapshot.health, ServiceHealth::Stopped);
         assert_eq!(
             running_snapshot.label,
@@ -2954,6 +3030,130 @@ mod tests {
         assert!(!server.is_enabled().expect("server item enabled state"));
     }
 
+    // AppKit requires the process main thread for NSMenu, and GTK needs a
+    // display. Windows can exercise the actual menu in a libtest worker.
+    #[cfg(target_os = "windows")]
+    #[test]
+    fn compact_tray_shows_only_applicable_actions() {
+        let app = tauri::test::mock_app();
+        let build = |client_only| {
+            build_tray_menu(
+                app.handle(),
+                "Station",
+                "Station vtest",
+                "Build".into(),
+                client_only,
+            )
+            .unwrap()
+        };
+        let menu = build(false);
+        let rows = |items: Vec<tauri::menu::MenuItemKind<tauri::test::MockRuntime>>| {
+            items
+                .into_iter()
+                .map(|item| {
+                    if item.as_predefined_menuitem().is_some() {
+                        "-".to_string()
+                    } else {
+                        item.id().as_ref().to_string()
+                    }
+                })
+                .collect::<Vec<_>>()
+        };
+        let primary = || rows(menu.root.items().unwrap());
+        let submenu = |name: &str| {
+            rows(
+                menu.root
+                    .get(name)
+                    .unwrap()
+                    .as_submenu()
+                    .unwrap()
+                    .items()
+                    .unwrap(),
+            )
+        };
+        let quiet = primary();
+        assert_eq!(
+            quiet,
+            [
+                "tray-status",
+                "-",
+                "tray-open-ui",
+                "tray-manage",
+                "tray-updates",
+                "tray-more",
+                "-",
+                "tray-quit"
+            ]
+        );
+        assert_eq!(
+            submenu("tray-updates"),
+            [SERVER_UPDATE_SETTINGS_ID, DESKTOP_UPDATE_SETTINGS_ID]
+        );
+        assert_eq!(
+            submenu("tray-more"),
+            [
+                "tray-connected-clients",
+                "tray-connections",
+                "-",
+                "tray-refresh",
+                "tray-open-api-docs",
+                "-",
+                "tray-backend",
+                "tray-identity",
+                "tray-build"
+            ]
+        );
+        for _ in 0..2 {
+            menu.show_control(Some(&ServerControl::RestartBuiltIn(None)))
+                .unwrap();
+            menu.show_requests(1).unwrap();
+        }
+        assert_eq!(
+            primary(),
+            [
+                "tray-status",
+                "-",
+                "tray-open-ui",
+                "tray-access-requests",
+                "tray-manage",
+                "tray-service-action",
+                "tray-updates",
+                "tray-more",
+                "-",
+                "tray-quit"
+            ]
+        );
+        assert_eq!(
+            menu.access_requests.text().unwrap(),
+            "Review access request…"
+        );
+        assert!(menu.access_requests.is_enabled().unwrap());
+        menu.show_requests(2).unwrap();
+        assert_eq!(
+            menu.access_requests.text().unwrap(),
+            "Review access requests (2)…"
+        );
+        menu.show_requests(0).unwrap();
+        assert!(menu.root.get("tray-access-requests").is_none());
+        assert!(menu.service_action.is_enabled().unwrap());
+        menu.show_control(None).unwrap();
+        assert_eq!(primary(), quiet);
+        let remote = build(true);
+        assert_eq!(
+            rows(remote.root.items().unwrap()),
+            [
+                "tray-status",
+                "-",
+                "tray-open-ui",
+                #[cfg(feature = "managed-host")]
+                "tray-desktop-setup",
+                DESKTOP_UPDATE_SETTINGS_ID,
+                "-",
+                "tray-quit",
+            ]
+        );
+    }
+
     #[test]
     fn apply_primary_health_uses_derived_availability_row_for_row() {
         #[derive(Default)]
@@ -2973,9 +3173,9 @@ mod tests {
         assert_eq!(
             target.0.lock().unwrap().clone().expect("applied model"),
             PrimaryHealthModel {
-                status_text: "Server: Running".into(),
+                status_text: "Built-in server · Running".into(),
                 backend_text: "Local server: built into desktop app".into(),
-                ui_text: "Show Station UI (desktop app)".into(),
+                ui_text: "Open Station".into(),
                 ui_enabled: true,
                 api_docs_text: "Open API docs (port 4310)".into(),
                 api_docs_enabled: true,
@@ -3123,6 +3323,8 @@ mod tests {
         assert!(!model.server_updates_enabled);
         assert_eq!(model.server_updates_text, "Server updates unavailable");
         assert!(!model.navigation_enabled);
+        assert_eq!(model.status_text, "Local server · Unavailable");
+        assert!(model.control.is_none());
 
         // A selected remote connection must never displace the local service.
         let service_manifest = manifest("127.0.0.1");
@@ -3139,6 +3341,8 @@ mod tests {
         assert!(model.server_updates_enabled);
         assert_eq!(model.server_updates_text, "Installed service updates…");
         assert_eq!(model.manage_text, "Manage local Station…");
+        assert_eq!(model.status_text, "Installed service · Running");
+        assert_eq!(model.ui_text, "Open in browser");
 
         // Without the admitted renderer the healthy service falls back to the
         // installed-service browser, and the label says so.

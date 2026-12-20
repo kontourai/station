@@ -15,9 +15,9 @@ import { useAuthorityPersistence } from '../contexts/AuthorityPersistenceContext
 import { useActiveStationName } from '../hooks/useActiveStationName';
 import type {
   resolveStationConnection,
+  StationConnectionRequest,
   StationConnectionSource,
 } from './resolve-station-connection';
-import type { ChatStationBindingV1 } from './station-connection';
 import {
   registerStationConnectionRegistry,
   StationConnectionRegistry,
@@ -26,11 +26,9 @@ import {
 interface StationConnections {
   readonly ready: boolean;
   readonly remoteEnabled: boolean;
-  resolve(options?: {
-    environmentId?: string;
-    binding?: ChatStationBindingV1;
-    legacyPeer?: boolean;
-  }): ReturnType<typeof resolveStationConnection>;
+  resolve(
+    options?: StationConnectionRequest,
+  ): ReturnType<typeof resolveStationConnection>;
 }
 
 const StationConnectionsContext = createContext<StationConnections | null>(

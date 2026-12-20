@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Re-checked transcript rendering claims against MessageContent: only the live-edge run receives live for the thought caption; UI block, artifact and part ordering unchanged.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]}
+  ]
+}

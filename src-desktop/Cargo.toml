@@ -79,13 +79,21 @@ keyring-core = "=1.0.0"
 base64 = "=0.22.1"
 ring = "=0.17.14"
 zeroize = "=1.9.0"
-hpke = { version = "=0.13.0", default-features = false, features = ["alloc", "p256"] }
+hpke = { version = "=0.15.3", default-features = false, features = ["alloc", "nistp", "aes"] }
 serde_jcs = "=0.2.0"
 tauri-plugin-dialog = "=2.9.0"
 tauri-plugin-opener = "=2.5.5"
 tauri-plugin-station-discovery = { path = "plugins/station-discovery" }
 
 [target."cfg(not(any(target_os = \"android\", target_os = \"ios\")))".dependencies]
+# The pinned local listener (#6019): terminal sockets for a Station connected
+# that way are opened here, over TLS that trusts only the Station home's
+# identity key, because the webview cannot trust that key and must never hold
+# the credential. rustls is already in the tree through ureq; tungstenite adds
+# the WebSocket framing over that stream, with no TLS or async runtime of its
+# own.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
 chrono = { version = "=0.4.45", default-features = false, features = ["std"] }
 # Self-update (#575). Desktop-only, matching this plugin's own supported
 # platforms (Windows, Linux, macOS). Registration is conditional at runtime
@@ -134,6 +142,7 @@ objc2 = "=0.6.4"
 block2 = "=0.6.2"
 objc2-app-kit = { version = "=0.3.2", features = ["block2", "NSBox", "NSColor", "NSEvent", "NSView", "NSWindow"] }
 objc2-foundation = "=0.3.2"
+objc2-web-kit = { version = "=0.3.2", default-features = false, features = ["std", "block2", "WKWebsiteDataStore"] }
 # Direct pin: Station inspects Security.framework's typed OSStatus for the
 # narrow stale-item ACL recovery path. Do not infer it from localized Display
 # text supplied by the transitive keyring adapter.
@@ -141,6 +150,8 @@ security-framework = "=3.7.0"
 
 [target."cfg(target_os = \"windows\")".dependencies]
 windows-native-keyring-store = "=1.1.0"
+webview2-com = "=0.39.1"
+windows = { version = "=0.62.2", default-features = false }
 # Browser Preview isolates its external page from the local caption webview.
 tauri = { version = "=2.13.1", features = ["unstable"] }
 windows-sys = { version = "=0.61.2", features = [

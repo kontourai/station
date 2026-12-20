@@ -1,0 +1,9 @@
+{
+  "revision": "f3abfff1e292e92463d5d82c88cabd287c85e0b9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the dock and Inbox callers after #6574 split phone header loading from composer readiness. The tests now wait for the header controls before clicking. Draft preservation, foreground selection, navigation, and Station ownership assertions remain intact. No change to the shared conversation or routing contracts.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed the dock and Inbox callers after #6574 split phone header loading from composer readiness. The tests now wait for the header controls before clicking. Draft preservation, foreground selection, navigation, and Station ownership assertions remain intact. No change to the shared conversation or routing contracts.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

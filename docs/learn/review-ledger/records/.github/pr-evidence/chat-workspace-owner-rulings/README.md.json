@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/chat-workspace-owner-rulings/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after macOS Chromium captures of the Chat workspace More menu, model picker, Switch agent confirmation and Details, plus a running-turn model picker and Worktree Discard, at 1440 by 900 and 390 by 844 in both themes. Added on 2026-12-10 by commit 7cac6726dd (PR #6082, fix(chat): align the Chat workspace preview with the owner rulings).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. Both builds used a scripted chat and model catalog.",
+
+  "sources": [],
+
+  "checks": []
+}

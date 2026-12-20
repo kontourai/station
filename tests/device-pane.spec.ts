@@ -143,7 +143,10 @@ function phoneDevicePane(page: Page): Locator {
   return page.getByRole('region', { name: 'Dock' });
 }
 
+test.use({ serviceWorkers: 'block' });
+
 test.describe('Device pane', () => {
+  test.use({ isMobile: false, hasTouch: false });
   test('answers the real route: an unconfigured Station renders the setup card, not an empty list', async ({
     page,
   }) => {
@@ -341,7 +344,6 @@ async function seedDrawerRoutes(page: Page): Promise<void> {
 }
 
 test.describe('Live view conversation', () => {
-  test.use({ serviceWorkers: 'block' });
   for (const width of [390, 1440])
     for (const theme of ['dark', 'light'] as const) {
       test(`Device at ${width} in ${theme}`, async ({ page }) => {

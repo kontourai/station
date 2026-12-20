@@ -1,0 +1,7 @@
+{
+  "revision": "594e5092ac802d8c4971142f816d8240a3eb27ab",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the idle dock, saved remote destinations and active chat paths. The dock still leaves an empty pane to the shared draft and routes legacy destinations to recovery. It loads the transcript and reply controls on demand for an active session, keeping the same composer, Station binding and focus callbacks.","inputs":["src-ui/src/components/chat-dock/ChatDockContentArea.tsx"]}
+  ]
+}

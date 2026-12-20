@@ -1,0 +1,7 @@
+{
+  "revision": "8dc8bf172c402617cd8d95f89c65308dc8c5c1e5",
+
+  "notes": [
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Rechecked its links into docs/guides/testing.md after the Gallery product assertions edit (paint containment and occluded-by-bar coverage): the cited headings and anchors (gallery-product-assertions, fixture-fidelity-and-test-effectiveness, combined-preview-journey, heavy-check slots, lanes) are unchanged and its claims about them remain accurate.","inputs":["docs/contexts/operations/CONTEXT.md","docs/guides/testing.md"]}
+  ]
+}

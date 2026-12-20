@@ -1,0 +1,13 @@
+{
+  "revision": "b147d054070c35910145889e70ed5b6329c90f54",
+
+  "notes": [
+    {"path":"docs/decisions/opencode-native-transport.md","note":"Traced preflight and session start through assertAcpStartConfinement ahead of native planning and ACP fallback. OpenCode replay verifies that a workspace Full access refusal leases no process and creates no remote session. The ACP process suite distinguishes the separate 2.x governance refusal from host Never ask. No live OpenCode account qualification.","inputs":["docs/decisions/opencode-native-transport.md","src-server/providers/adapters/opencode-adapter.ts","src-server/providers/__tests__/opencode-adapter.replay.test.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Reviewed the orchestration diff against sweepIdleSessions, isParkableIdleSession and readEngineWorkingSet. Inherited approval and connection-specific confinement checks affect startup only. The macOS sample still checks one process identity and RSS, with the same idle, child work, resume and active request checks. No new memory enforcement or measurement claim.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the OpenCode rules for 1.x, 2.x ACP and native fallback against the process and replay tests. Workspace Full access fails before launch. The live turn Auto cap after host revocation is separate. Host Never ask and the 2.x saved approval limits still apply.","inputs":["docs/guides/acp.md"]},
+
+    {"path":"docs/design/acp-chat-architecture.md","note":"Checked the historical ACP chat proposal and its current guide link. The startup refusal and 2.x governance clarification leave the historical per-thread lifecycle and the link to the current adapter guidance intact.","inputs":["docs/guides/acp.md"]}
+  ]
+}

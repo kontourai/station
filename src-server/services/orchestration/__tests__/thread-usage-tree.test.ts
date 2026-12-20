@@ -17,7 +17,7 @@ import {
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import type { ThreadUsageNode } from '@kontourai/station-contracts/thread-usage-tree';
-import { describe, expect, test } from 'vitest';
+import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import {
   loadClaudeTaskCapture,
@@ -32,6 +32,30 @@ import { createChildDelegationContext } from '../../../runtime/agents/delegation
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
 import { OrchestrationService } from '../orchestration-service.js';
+
+/**
+ * #4492: the service reads with the default usage-observation cap. A test
+ * that sets `usageCap.max` has the real service hand the real tree read that
+ * cap instead, so the bound is proven without seeding 5,001 events; the
+ * default is proven at full scale in thread-usage-tree.large.test.ts.
+ */
+const usageCap = vi.hoisted(() => ({ max: undefined as number | undefined }));
+vi.mock('../thread-usage-tree-read.js', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('../thread-usage-tree-read.js')>();
+  return {
+    ...actual,
+    readThreadUsageTree: (
+      ...[deps, ...rest]: Parameters<typeof actual.readThreadUsageTree>
+    ) =>
+      actual.readThreadUsageTree(
+        usageCap.max === undefined
+          ? deps
+          : { ...deps, maxUsageEvents: usageCap.max },
+        ...rest,
+      ),
+  };
+});
 
 const makeTempDir = trackTempDirs();
 const OWNER = 'usage-owner';
@@ -336,6 +360,7 @@ describe('conversation usage tree', () => {
       kind: 'station-delegate',
       id: peerThread,
       location: 'paired-station',
+      stationName: 'Lab',
       relation: { tokens: 'not-reported', cost: 'not-reported' },
     });
     expect(peer.own).toBeUndefined();
@@ -738,23 +763,30 @@ describe('conversation usage tree', () => {
     store.close();
   });
 
-  test('5,000 usage observations across the tree are read; one more is refused', () => {
+  // #4492: the bound at a small cap; the default 5,000 is proven at full
+  // scale in thread-usage-tree.large.test.ts.
+  test('usage observations across the tree at the bound are read; one more is refused', () => {
     const store = fixtureStore();
     start(store, 'e0', 'codex');
     start(store, 'e1', 'codex', delegateMetadata('e1', 'e0'));
-    usage(store, 'e0', 3_000);
-    usage(store, 'e1', 2_000);
-    const atBound = service(store).readThreadUsageTree('e0', as(OWNER));
-    expect(
-      atBound.status === 'found' && atBound.tree.total.tokens.totalTokens,
-    ).toBe(55_000);
-    usage(store, 'e1', 1, 9_000);
-    expect(service(store).readThreadUsageTree('e0', as(OWNER))).toEqual({
-      status: 'too-large',
-      limit: 'usage-events',
-      max: 5_000,
-    });
-    store.close();
+    usage(store, 'e0', 3);
+    usage(store, 'e1', 2);
+    usageCap.max = 5;
+    try {
+      const atBound = service(store).readThreadUsageTree('e0', as(OWNER));
+      expect(
+        atBound.status === 'found' && atBound.tree.total.tokens.totalTokens,
+      ).toBe(55);
+      usage(store, 'e1', 1, 9);
+      expect(service(store).readThreadUsageTree('e0', as(OWNER))).toEqual({
+        status: 'too-large',
+        limit: 'usage-events',
+        max: 5,
+      });
+    } finally {
+      usageCap.max = undefined;
+      store.close();
+    }
   });
 
   test('a reader who cannot read the conversation gets nothing', () => {

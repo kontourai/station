@@ -117,8 +117,31 @@ item and records a partial look, and a later poll delivers it and everything
 numbered after it. An item dated further ahead is refused as `clock_behind`
 and passed, and the stream's record says `clock_behind`: if this Station's
 clock runs persistently behind, every new item would be lost that way, so the
-record names the clock as the cause. Repository replacement or an invalid cursor stalls that stream until its rules
-are turned off and on again. The source's poll record lists each stream's last
+record names the clock as the cause. Repository replacement or an invalid cursor stops that stream until its rules
+are turned off and on again, or the operator starts it again from now
+(`POST /automations/sources/:target/streams/:stream/reset`, `station
+automation stream-reset`, or **Start again from now** in Settings). That
+deletes only a stopped stream's record, so the next look takes a new baseline
+and items opened while it was stopped never start runs; any other stream is
+refused with `automation_stream_not_stopped`. A 403 or 429 from GitHub in a
+new item listing is recorded as `rate_limited` when the answer says the
+allowance is used up (`x-ratelimit-remaining: 0`, `retry-after`, a 429, or a
+403 whose message names a rate limit or GitHub's older abuse detection), with
+`retryAt` from `x-ratelimit-reset` or `retry-after`, and the stream does not
+look again before it. Only whole seconds count: an empty or malformed header
+is no answer. `retryAt` is at most one hour after the look. Any other 403 is
+`forbidden`, usually a credential that cannot read issues or pull requests.
+GitHub documents some secondary limits only by their message, so a changed
+message would read as `forbidden`. A 404 is `not_found`: GitHub answers it
+both for a missing repository and for one the credential cannot see. The
+reason is read from GitHub's latest failed answer in the look, so a refusal
+a later request got past (Telltale reads a 404 for one numbered item as an
+absent item and goes on) does not stand for a look that then failed on
+something else. A look that sends no request
+because the source's credential binding could not be resolved records
+`credential_unresolved`, published as `unauthorized`; GitHub refusing the
+credential stays `unauthorized`. Workflow-run looks record `not_found` and
+`credential_unresolved` the same way. The source's poll record lists each stream's last
 look (workflow runs, issues, pull requests) with a typed reason when it was not
 complete, when it is next due, and, for an incomplete new item stream, how
 many numbers were still to be classified. Its overall outcome is the most
@@ -163,7 +186,124 @@ cannot take the next turn) has its own thread id, and the mark does not follow
 it. No turn runs there: a step never continues in a successor, and a successor
 inherits the Task's binding, so every turn sent to it, a person's included,
 finds no intent for that Session and is refused. A person who wants to go on
-starts new work instead.
+starts new work instead. The rule's approval and budget apply to that one
+conversation. So the chat surfaces withhold what would continue the Task's
+work in another conversation. That is another Agent, a context reset, an
+engine change, and the Task's Dispatch and board Start.
+
+A chat started by an automation rule is held. The rule's runtime records
+the start on the Session when it reserves it, before the Agent starts; no
+route or client writes that record. The hold reads it through the
+conversation's lineage, so a later Session of the same conversation is held
+too, and through verified delegation, so a chat the held chat's Agent
+delegated to is held with it and counts as its own. A person who presses
+Start on a rule's Task starts an ordinary chat: nothing is recorded for it.
+It is deliberately strict while the new item triggers are a preview; there
+is no way yet for the person to release a chat.
+
+A chat begun before this Station recorded rule starts has no record. For
+those only, Station asks the rule's own ledger whether the chat's Task and
+Session were its start. A ledger that cannot be read answers "not held", so
+a person's ordinary Task chat keeps working; only such an older rule chat
+loses its hold while the ledger is down. If Station cannot read its own
+records of the conversation at all, it answers "held": copies and other
+chats' Agents are refused, and a person still works in the chat. The hold
+reads no Task record, so deleting the Task does not lift it. If Station
+stops between writing the record and starting the Agent, the record stays,
+and the Task's next dispatch reuses that Session id, so even a person's
+later Start of that Task opens a held chat; the dock shows the chip and
+its reason, and that is the side this fails toward.
+
+What is held, whatever the preview state and whatever the client:
+
+- Fork, side chat, and edit and resend answer 403
+  `conversation_fork_automation_held` once the caller's read of the source
+  is confirmed.
+- New Task from the chat (Task shaping), Add to Task (a reference to it on
+  any Task but the rule's own), a share link, and Continue on another
+  Station answer 403 `automation_chat_held`, after the caller's read.
+- Another chat's Agent cannot read its transcript, events, digest, turn
+  basis, Task basis, search hits, knowledge records, monitoring rows,
+  delegated task or that task's events, cannot wait on it, cannot write an
+  assessment or narrative of its turns, and cannot send it work or a thread
+  command (a steer, an adoption, an interrupt, a stop, an approval). Each of
+  those routes asks once the caller's own read is admitted, so a caller who
+  could not read the chat gets the route's own answer. Searches, knowledge
+  search (`search_knowledge`) included, leave the held chat's rows out, and
+  `list_knowledge_records` and `get_knowledge_record` answer as if it were
+  absent. Monitoring history and its live stream leave out the held chat's
+  rows, which carry its tool input and output and its reasoning, and the
+  content rows a turn with no conversation yet writes without naming one. A job whose
+  runs land in the held chat keeps its state and schedule in another chat's
+  Agent's job list, without its logs, runs or run output. In another
+  Session's Task brief, the held chat keeps its line and state and loses its
+  last request and outcome; until the hold is composed, the brief a
+  dispatched Session receives withholds every other Session's last turn.
+  An Agent request with no caller identity, and a request a paired Station
+  forwarded, cannot show the chat is their own, so they are refused too,
+  once the read found it. A paired Station's delegation Device is never
+  tied to a person, so its requests act as that Device.
+- A coordinator chat's wake still names a held chat's Session and its
+  state (finished, failed, needs the person), but quotes none of its
+  notification title.
+- An outside Agent (an MCP client on a person's grant) is not the held
+  chat's own Agent: `search_conversations`, `list_active_work` and
+  `list_project_activity` leave the held chat out, as they leave out a chat
+  outside the grant.
+- Its own Agent, and the Agents of its delegates, cannot send work into,
+  start, interrupt, rename or delete a conversation other than their own
+  chat and its delegates, on this Station or another, or write an
+  assessment or narrative of another chat's turn: those answer 403
+  `automation_chat_held`. A new chat it starts here is its delegate and is
+  held with it, and its delegates' results still reach it.
+- It starts no work outside its chat. A rule's own Session acts for no one,
+  but a later Session that a person's turn starts in the same conversation
+  acts for that person, so the hold, not the role, decides: its Agent
+  cannot add, edit, enable or run a scheduled job unless every run lands in
+  its own chat, and cannot request an independent review, whose reviewer
+  Sessions' receipts any reader of the Project lists. A job it proposes
+  exists only once a person approves it.
+
+What is not held:
+
+- Chat titles in lists. A title is taken from the first prompt, and the
+  chat's Agent can set it.
+- State in lists and the session read model: a claim's note in Project
+  activity rows, and a Session's child-work title and progress, last
+  runtime error and blocked reason.
+- The server log: an Agent reads it only after the person approves that
+  read in chat, and the approval says it may contain conversation content.
+- Operator configuration tools (`update_agent`, `update_config`,
+  `install_skill`, `create_integration` and the like): a later Session of a
+  held chat that acts for the operator can use them as any operator chat
+  can. They change Station's configuration, not another chat.
+- The session inventory: attachment names, tool names, output items and
+  child Session ids.
+- What the chat's own Agent writes to its own Task (summary, records,
+  thread replies), to Project memory and the library, and its
+  notifications.
+- The person's own export of the chat, and whole-home transfer.
+- **New chat from this message** and **Save to Project**, which are
+  withheld only in the app. The first sends nothing that names the source
+  conversation. The second creates a Task from what the person typed, then
+  links it back to the chat, and that link is refused.
+
+A person in the app and Station's own server code are never refused.
+
+`GET /api/orchestration/sessions/:threadId/automation-hold` returns
+`{ held }` for a Session the caller can read. The client asks for the
+Session on screen whatever its id, since a continuation or a delegate has
+an ordinary id. A request answered away from its chat (an inbox row, the
+attention card, a notification, the request details) asks only about a
+Task's Session or a later Session of that conversation, so a list does not
+cost a read per row; a delegate's request there shows no note, and Station
+still refuses what the hold refuses. Where the chat's state shows (the dock's header and the
+Task view), a held chat carries the **Automation chat** chip with one
+reason, `AUTOMATION_CHAT_HELD_REASON`. The refused actions stay in their
+menus, disabled, with that reason.
+
+The Settings source row counts only the streams armed now, never the
+source-wide outcome.
 
 Before running an older Station, delete every new issue and pull request rule
 while both GitHub automation Tasks and this preview are still on, and let
@@ -427,7 +567,11 @@ How a run moves:
    Task question, authored as the run's Session and marked as the run's own
    (see "The question on the Task"). That open question raises the Task's
    `openQuestionCount`, which is what Home and the Inbox read for Needs you;
-   Inbox Task rows also link to the Plan.
+   Inbox Task rows also link to the Plan. With **Task Inbox actions**
+   enabled, the list counts only automation waits for the current operator
+   or assigned reviewer. It checks the recorded Task incarnation, current
+   team and authority on a read-only path. A failed read marks the count
+   unavailable. The mutation rechecks the wait before recording any answer.
    While the run waits nothing is armed and no turn is sent, and every turn
    into the Session except a person's own is refused.
 3. A person answers through `POST /automations/runs/:runId/answer` with

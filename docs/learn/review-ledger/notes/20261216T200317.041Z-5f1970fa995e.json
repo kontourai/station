@@ -1,0 +1,13 @@
+{
+  "revision": "1d1c7a25b399a0a9bc1b03834d4ddc6f8e7628a7",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Reviewed responsive selects and action grouping against Apps guidance. The operator-only inventory row is exercised by the real release endpoint, including a non-operator refusal.","inputs":["src-server/routes/plugins/plugin-identity-enumeration.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Reviewed responsive selects and action grouping against Apps guidance. The operator-only inventory row is exercised by the real release endpoint, including a non-operator refusal.","inputs":["src-server/routes/plugins/__tests__/plugin-rollouts.test.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed responsive selects and action grouping against Apps guidance. The operator-only inventory row is exercised by the real release endpoint, including a non-operator refusal.","inputs":["src-ui/src/views/plugin-management/PluginUpdates.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed responsive selects and action grouping against Apps guidance. The operator-only inventory row is exercised by the real release endpoint, including a non-operator refusal.","inputs":["src-ui/src/views/plugin-management/PluginUpdates.tsx"]}
+  ]
+}

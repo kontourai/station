@@ -127,7 +127,7 @@ export function FeaturePreviewsSection() {
   const previews = useFeaturePreviewsQuery();
   const [filters, setFilters] = useState({ query: '', enabledOnly: false });
   const { query, enabledOnly } = filters;
-  const catalog = previews.data ?? [];
+  const catalog = previews.data?.filter((preview) => !preview.graduated) ?? [];
   const showFilters = catalog.some(
     ({ id, enabled }) => id === 'settings-overview' && enabled,
   );

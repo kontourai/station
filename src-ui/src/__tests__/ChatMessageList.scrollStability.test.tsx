@@ -3,6 +3,7 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -31,7 +32,17 @@ vi.mock('../components/chat/SessionSummaryCard', () => ({
   SessionSummaryCard: () => null,
 }));
 
+let releaseApprovalChunk: () => void;
+const approvalChunk = new Promise<void>((resolve) => {
+  releaseApprovalChunk = resolve;
+});
+vi.mock('../components/chat/ToolApprovalControls', async (importOriginal) => {
+  await approvalChunk;
+  return importOriginal();
+});
+
 import { ChatMessageList } from '../components/chat/ChatMessageList';
+import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
 import {
   focusRenderedApprovalCard,
   revealApprovalCard,
@@ -135,7 +146,6 @@ function renderList(props: Props = {}) {
       activeSession={base}
       fontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       renderOverride={(message) => <>{message.content}</>}
       {...props}
     />,
@@ -166,7 +176,6 @@ function renderList(props: Props = {}) {
         activeSession={base}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
         {...props}
         {...next}
@@ -210,6 +219,13 @@ function advanceFrames(ms: number) {
 
 const scrollToBottomButton = () =>
   screen.queryByRole('button', { name: 'Scroll to bottom' });
+
+/**
+ * The list's own mark that the reader has left the end. Scroll to bottom
+ * waits until the end is far below them, so near the end it cannot say so.
+ */
+const readerAway = (scroller: HTMLElement) =>
+  scroller.hasAttribute('data-reader-away');
 
 beforeEach(() => {
   observers.length = 0;
@@ -372,7 +388,6 @@ describe('Scroll to bottom', () => {
           activeSession={session()}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           externalScrollContainerRef={{ current: scroller }}
           renderOverride={(message) => <>{message.content}</>}
         />,
@@ -562,6 +577,49 @@ describe('Scroll to bottom', () => {
     },
   );
 
+  test('waits for the real approval controls before focusing Allow', async () => {
+    vi.useRealTimers();
+    const onApprove = vi.fn();
+    const { container } = render(
+      <ToolCallDisplay
+        toolCall={{
+          type: 'tool-invocation',
+          toolCallId: 'lazy-call',
+          toolName: 'Bash',
+          args: { command: 'echo approved' },
+          state: 'awaiting-approval',
+          needsApproval: true,
+          approvalId: 'lazy-request',
+          approvalThreadId: 'reveal-thread',
+          allowedDecisions: approvalDecisions(),
+        }}
+        onApprove={onApprove}
+      />,
+    );
+    let result: ReturnType<typeof revealApprovalCard>;
+    try {
+      const card = container.querySelector<HTMLElement>(
+        '[data-approval-id="lazy-request"]',
+      );
+      expect(card).not.toBeNull();
+      card!.getBoundingClientRect = () => new DOMRect(0, 0, 300, 100);
+      expect(screen.queryByRole('button', { name: 'Allow once' })).toBeNull();
+      result = revealApprovalCard(
+        { requestId: 'lazy-request', threadId: 'reveal-thread' },
+        container,
+      );
+    } finally {
+      releaseApprovalChunk();
+      await act(async () => {
+        await vi.dynamicImportSettled();
+      });
+    }
+    const allow = await screen.findByRole('button', { name: 'Allow once' });
+    expect(await result).toBe(true);
+    expect(document.activeElement).toBe(allow);
+    expect(onApprove).not.toHaveBeenCalled();
+  });
+
   test('a new message link supersedes a running glide', () => {
     stubMotion(false);
     const { scroller } = renderList();
@@ -594,6 +652,11 @@ describe('Scroll to bottom', () => {
       // its reveal holds the transcript on that message, "scrolled up".
       window.location.hash = '#station-message=abc';
       const { scroller, geometry, base, rerender } = renderList();
+      expect(readerAway(scroller)).toBe(true);
+      // Where a browser's centreing leaves the linked message: far above the
+      // end, as the next observation of the transcript finds it.
+      scroller.scrollTop = 400;
+      deliverResize(scroller);
       expect(scrollToBottomButton()).not.toBeNull();
       if (command === 'End') fireEvent.keyDown(scroller, { key: 'End' });
       else fireEvent.click(scrollToBottomButton()!);
@@ -704,7 +767,7 @@ describe('a pinned transcript clamped by layout', () => {
         },
       });
       expect(scroller.scrollTop).toBe(1_598.8);
-      expect(scrollToBottomButton()).not.toBeNull();
+      expect(readerAway(scroller)).toBe(true);
     },
   );
 
@@ -889,7 +952,7 @@ describe('a finger on the transcript', () => {
       },
     });
     expect(scroller.scrollTop).toBe(1_597);
-    expect(scrollToBottomButton()).not.toBeNull();
+    expect(readerAway(scroller)).toBe(true);
   });
 
   const withDisclosure = {

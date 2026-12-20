@@ -1,0 +1,7 @@
+{
+  "revision": "85fd69d14f98f25833494759b4c0e633137fa106",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"#5891 follow-up: added provider-check-destination.test.ts to UNREPORTED_PATH_READING_SUITES (it reads the CLI's logical.test TLS fixture). testing.md's description of the path-read pin boundary and its reviewable unreported-suite list is unchanged and still accurate. No prose change.","inputs":["scripts/__tests__/path-read-pin-boundary.test.ts"]}
+  ]
+}

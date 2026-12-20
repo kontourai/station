@@ -1,0 +1,7 @@
+{
+  "revision": "f27dad4f02ae4d71ea37d6432ad4755b8044bc5f",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Compared both generated profiles and posture observation with the macOS credential service rule. The direct profile allows the DNS service in addition to local broker-profile lookups. A local process launched by the Claude wrapper could still write a project file, run Git status and resolve localhost. The test probe reached the credential service outside the sandbox and received denial inside. This does not cover signed application custody or other engines.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/security/confinement/seatbelt.ts","src-server/security/confinement/__tests__/seatbelt.test.ts","src-server/security/confinement/__tests__/seatbelt.process.test.ts"]}
+  ]
+}

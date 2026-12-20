@@ -135,13 +135,8 @@ import './BrowserPane.css';
  * operator's consent to download Chromium, a browser that stopped and needs
  * reopening, a session that no longer exists.
  *
- * Quiet chrome, one row: an omnibox (lock, host, path; back and forward on
- * hover or focus, always on a coarse pointer; reload), a one-word driver
- * chip ("Agent" / "You", the float-over-chat's rule), Console with a count
- * of unseen errors, and ⋯ (Screenshot, Viewport, Sessions, Agent access,
- * Local servers, then Close session). Taking control is a click on the page;
- * the chip hands it back. A dialog the page shows while this person is in
- * control waits for their answer over the live view.
+ * On phones, Back and Forward move to the menu to leave room for the host.
+ * Click the page to take control and use the driver chip to hand it back.
  */
 
 export type BrowserPaneTarget =
@@ -1797,7 +1792,34 @@ function BrowserSessionPane({
     api,
     notify: setNotice,
   });
+  const historyActions = [
+    {
+      kind: 'action',
+      id: 'back',
+      label: 'Back',
+      glyph: <ArrowLeftGlyph />,
+      disabled:
+        !canDriveLive ||
+        busy ||
+        (navigation.data?.generation === generation &&
+          navigation.data?.canGoBack === false),
+      onSelect: () => history.mutate('back'),
+    },
+    {
+      kind: 'action',
+      id: 'forward',
+      label: 'Forward',
+      glyph: <ArrowRightGlyph />,
+      disabled:
+        !canDriveLive ||
+        busy ||
+        (navigation.data?.generation === generation &&
+          navigation.data?.canGoForward === false),
+      onSelect: () => history.mutate('forward'),
+    },
+  ] satisfies PaneMenuItem[];
   const menuItems: PaneMenuItem[] = [
+    ...(narrow ? historyActions : []),
     ...nativeSite.items,
     // Zoom, appearance and viewport are the page's, not this pane's: one
     // page is streamed to every viewer and read by agents. Each viewer's own
@@ -2045,32 +2067,18 @@ function BrowserSessionPane({
               </span>
             )}
           </span>
-          <IconButton
-            className="browser-pane__omni-reveal browser-pane__nav-action"
-            aria-label="Back"
-            disabled={
-              !canDriveLive ||
-              busy ||
-              (navigation.data?.generation === generation &&
-                navigation.data?.canGoBack === false)
-            }
-            onClick={() => history.mutate('back')}
-          >
-            <ArrowLeftGlyph />
-          </IconButton>
-          <IconButton
-            className="browser-pane__omni-reveal browser-pane__nav-action"
-            aria-label="Forward"
-            disabled={
-              !canDriveLive ||
-              busy ||
-              (navigation.data?.generation === generation &&
-                navigation.data?.canGoForward === false)
-            }
-            onClick={() => history.mutate('forward')}
-          >
-            <ArrowRightGlyph />
-          </IconButton>
+          {!narrow &&
+            historyActions.map((action) => (
+              <IconButton
+                key={action.id}
+                className="browser-pane__omni-reveal"
+                aria-label={action.label}
+                disabled={action.disabled}
+                onClick={action.onSelect}
+              >
+                {action.glyph}
+              </IconButton>
+            ))}
           <IconButton
             className="browser-pane__nav-action"
             aria-label="Reload"
@@ -2090,7 +2098,7 @@ function BrowserSessionPane({
           releaseBlocked={pendingDialog !== undefined}
           onRelease={() => void control?.releaseControl()}
         />
-        {experienceEnabled && canFloat && !floating && (
+        {!narrow && experienceEnabled && canFloat && !floating && (
           <IconButton
             aria-label="Float over chat"
             title="Float over chat"
@@ -2101,7 +2109,7 @@ function BrowserSessionPane({
         )}
         <PaneOverflowMenu
           label="Capture page"
-          triggerLabel="Capture"
+          triggerLabel={narrow ? undefined : 'Capture'}
           items={captureItems}
         >
           <CameraGlyph />

@@ -1,0 +1,7 @@
+{
+  "revision": "8b506dd28991f25f188759d47ac6e677b75f229b",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Added the server log to the not-held list, matching the approval the log route asks of the person.","inputs":["docs/design/automations.md"]}
+  ]
+}

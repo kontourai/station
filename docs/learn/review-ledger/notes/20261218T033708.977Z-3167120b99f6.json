@@ -1,0 +1,7 @@
+{
+  "revision": "26827c036e02352a8324dbcba46d3996be6e4785",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"SessionContextCard dock test only awaits the lazy header before More; appearance text unaffected","inputs":["docs/user/appearance.md","src-ui/src/__tests__/SessionContextCard.dock.test.tsx"]}
+  ]
+}

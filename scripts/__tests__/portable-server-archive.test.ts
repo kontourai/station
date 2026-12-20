@@ -646,6 +646,7 @@ describe('portable archive workflow paths filter', () => {
       'examples/registry/default.json',
       'examples/minimal-layout/plugin.json',
       'examples/registry/kontour.json',
+      'examples/registry/optional-packages.json',
       ...STATION_DOCS_INPUT_PATHS,
     ];
     expect(required.filter((file) => !covered(file))).toEqual([]);

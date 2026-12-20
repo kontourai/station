@@ -368,6 +368,33 @@ export class ConfigLoader {
     return loadAppConfigFile(this.projectHomeDir);
   }
 
+  private appConfigSyncSnapshot:
+    | { signature: string | null; config: AppConfig }
+    | undefined;
+
+  /**
+   * The effective app config, read synchronously, for a consumer that
+   * decides inside a synchronous branch (an engine start's TMPDIR). It reads
+   * the stored file as {@link loadAppConfig} would, with the managed policy
+   * overlaid, but runs no migration and never creates the file: a home with
+   * no `app.json` reads as `{}`. The parsed file is reused until its
+   * signature changes. Throws when the file cannot be read or parsed.
+   */
+  readAppConfigSync(): AppConfig {
+    const path = join(this.projectHomeDir, 'config', 'app.json');
+    const signature = this.appConfigFileSignature(path);
+    if (this.appConfigSyncSnapshot?.signature !== signature) {
+      const config =
+        signature === null
+          ? ({} as AppConfig)
+          : (JSON.parse(
+              readTextFileBounded(path, APP_CONFIG_MAX_BYTES, 'app config'),
+            ) as AppConfig);
+      this.appConfigSyncSnapshot = { signature, config };
+    }
+    return overlayManagedAppSettings(this.appConfigSyncSnapshot.config);
+  }
+
   /**
    * Save application configuration
    */
@@ -1125,6 +1152,8 @@ export class ConfigLoader {
       externalDefaults?: boolean;
       stationCuratedTrust?: 'trusted' | 'untrusted';
       requireContributed?: boolean;
+      /** Refresh only the shipped definition, preserving the person's trust policy. */
+      refreshBuiltin?: boolean;
     } = {},
   ): Promise<void> {
     // #6087: refused before the byte-identical skip below, so a stored
@@ -1194,31 +1223,35 @@ export class ConfigLoader {
       return;
     }
     this.assertIntegrationDefinitionWritable(id);
-    // #3483: the storage writer owns untrusted-content receipts under its
-    // lock. Applying them here too, against an unlocked read, only lets the
-    // byte comparison below see what that writer would produce.
-    let stored: ToolDef | undefined;
-    try {
-      stored = await loadIntegrationConfig(this.projectHomeDir, id);
-    } catch {
-      /* First write. */
-    }
-    if (options.externalDefaults)
-      def = withStationIntegrationTrustDefaults(
-        def,
+    // The built-in file excludes the separate trust overlay. Comparing
+    // with that overlay would rewrite an unchanged file on every boot.
+    if (!options.refreshBuiltin) {
+      // #3483: the storage writer owns untrusted-content receipts under its
+      // lock. Applying them here too, against an unlocked read, only lets the
+      // byte comparison below see what that writer would produce.
+      let stored: ToolDef | undefined;
+      try {
+        stored = await loadIntegrationConfig(this.projectHomeDir, id);
+      } catch {
+        /* First write. */
+      }
+      if (options.externalDefaults)
+        def = withStationIntegrationTrustDefaults(
+          def,
+          stored,
+          options.stationCuratedTrust,
+        );
+      def = withUntrustedContentChange(
         stored,
-        options.stationCuratedTrust,
+        def,
+        options.changedBy,
+        new Date(),
+        {
+          personChange: options.personChange,
+          explicitFields: options.explicitFields,
+        },
       );
-    def = withUntrustedContentChange(
-      stored,
-      def,
-      options.changedBy,
-      new Date(),
-      {
-        personChange: options.personChange,
-        explicitFields: options.explicitFields,
-      },
-    );
+    }
     // archive#3063: a registered built-in's spawn identity never reaches
     // disk — projected out BEFORE the byte comparison so the compare runs
     // against the bytes that would actually be written. Credential writes

@@ -690,3 +690,31 @@ export interface PluginLocalSourceStatus {
   /** The folder's digest now, when Station could compute it. */
   readonly currentSourceDigest?: string;
 }
+
+/** A source is the original install address, including its tag. */
+export interface PluginUpdatePolicy {
+  mode: 'inherit' | 'notify' | 'automatic' | 'pinned';
+  channel: 'stable' | 'preview' | 'development';
+  source: string;
+  publicKey: string;
+  window: 'idle' | 'overnight';
+  protect: boolean;
+  rehearse: boolean;
+}
+export interface PluginRelease {
+  version: string;
+  digest: string;
+  notes: string;
+  tag: string;
+}
+export interface PluginUpdateView {
+  revision: string;
+  version: string;
+  defaultMode: 'notify' | 'automatic';
+  policy?: PluginUpdatePolicy;
+  candidate?: PluginRelease;
+  previous?: string;
+  message?: string;
+  checked?: string;
+  rehearsed?: string;
+}

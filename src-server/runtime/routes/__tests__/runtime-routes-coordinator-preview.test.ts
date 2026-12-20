@@ -6,10 +6,11 @@
  * (`support.real`), so the coordinator wake `configureRuntimeRoutes` passes
  * them is the one a restart's finished-alert replay reaches.
  */
-import { readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { COORDINATOR_PICTURE_FINISHED_WINDOW_MS } from '@kontourai/station-contracts/coordinator';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -93,6 +94,8 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       previewEnabled?: boolean;
       /** Session facts the real support services read. */
       orchestration?: Record<string, unknown>;
+      /** The dispatch brief's late binding to the held chat (#5869). */
+      briefHold?: { current?: (target: string, viewer: string) => boolean };
     } = {},
   ) {
     const homeDir =
@@ -141,6 +144,9 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
       appConfig: {},
       eventBus: bus,
       featurePreviews: registry,
+      ...(options.briefHold
+        ? { automationChatHoldForBrief: options.briefHold }
+        : {}),
       coordinatorSessionPreview: registry.bind({
         id: 'coordinator-session',
         label: 'Coordinator chat',
@@ -177,6 +183,13 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
         conversationSessions: () => [],
         readSessionByThread: () => undefined,
         sessionControlRequestKeys: () => store.sessionControlRequestKeys(),
+        // The held automation chat (#5869) is read from the real store.
+        readAutomationRuleSessionStart: (sessionId: string) =>
+          store.readAutomationRuleSessionStart(sessionId),
+        verifiedSessionOwner: (sessionId: string) =>
+          store.verifiedSessionOwner(sessionId),
+        automationRuleSessionStartsSince: () =>
+          store.automationRuleSessionStartsSince(),
       }),
       orchestrationService: deepStub({
         resolveSessionActingPrincipal: () => ({
@@ -445,5 +458,243 @@ describe('configureRuntimeRoutes: coordinator-session preview', () => {
     const accepted = await initialize();
     expect(accepted.status).toBe(200);
     await accepted.text();
+  });
+
+  test('the notes follow Coordinator chat alone, ignore a saved notes switch from before graduation, and keep their notes while off and across a restart', async () => {
+    const hidden = new Set<string>();
+    const orchestration = {
+      canUserReadSession: (id: string) => !hidden.has(id),
+      canUserReadConversation: (id: string) => !hidden.has(id),
+    };
+    // An operator who turned the former notes switch off before it
+    // graduated: that saved choice no longer hides anything.
+    const homeDir = makeTempDir('station-coordinator-preview-');
+    mkdirSync(join(homeDir, 'config'), { recursive: true });
+    writeFileSync(
+      join(homeDir, 'config', 'feature-previews.json'),
+      JSON.stringify({ 'coordinator-picture': { enabled: false } }),
+    );
+    const store = new EventStore(join(homeDir, 'orchestration.sqlite'));
+    closers.push(() => {
+      store.close();
+    });
+    store.coordinatorStore().designate({
+      conversationId: COORDINATOR,
+      actor: { userId: LOCAL_OPERATOR_PRINCIPAL_ID },
+      replace: false,
+      now: 1,
+    });
+    const first = await setup({ reuse: { homeDir, store }, orchestration });
+    const notes = first.store.coordinatorStore();
+    for (const conversationId of ['work-a', 'work-b'])
+      expect(
+        notes.setPictureItem({
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          conversationId,
+          status: 'waiting',
+          summary: `Note for ${conversationId}`,
+          now: Date.now(),
+        }).outcome,
+      ).toBe('saved');
+    const authorized = {
+      headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` },
+    };
+    const readPicture = async (base: string) => {
+      const response = await fetch(
+        `${base}/api/orchestration/coordinator/picture`,
+        authorized,
+      );
+      return { status: response.status, body: await response.json() };
+    };
+    const refusedByCoordinatorChat = {
+      status: 404,
+      body: expect.objectContaining({
+        code: 'feature_preview_disabled',
+        previewId: 'coordinator-session',
+      }),
+    };
+    const shown = (...ids: string[]) => ({
+      status: 200,
+      body: {
+        success: true,
+        data: {
+          items: expect.arrayContaining(
+            ids.map((conversationId) =>
+              expect.objectContaining({ conversationId }),
+            ),
+          ),
+        },
+      },
+    });
+    for (const session of [false, true, false, true]) {
+      await first.registry.setEnabled('coordinator-session', session);
+      expect(await readPicture(first.base), String(session)).toEqual(
+        session ? shown('work-a', 'work-b') : refusedByCoordinatorChat,
+      );
+      // Off keeps the notes; nothing is cleared by a refused read.
+      expect(notes.pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)).toHaveLength(2);
+    }
+
+    // Older clients still find the notes entry on, and cannot switch it.
+    const catalog = (await (
+      await fetch(`${first.base}/api/feature-previews`, authorized)
+    ).json()) as {
+      data: Array<{ id: string; enabled: boolean; graduated?: boolean }>;
+    };
+    expect(
+      catalog.data.filter((entry) => entry.id === 'coordinator-picture'),
+    ).toEqual([expect.objectContaining({ enabled: true, graduated: true })]);
+    const toggled = await fetch(
+      `${first.base}/api/feature-previews/coordinator-picture`,
+      {
+        method: 'PUT',
+        headers: {
+          ...authorized.headers,
+          'content-type': 'application/json',
+        },
+        body: JSON.stringify({ enabled: false }),
+      },
+    );
+    expect(toggled.status).toBe(404);
+    expect(await toggled.json()).toMatchObject({ persisted: false });
+    expect(await readPicture(first.base)).toEqual(shown('work-a', 'work-b'));
+
+    // Losing access to a source hides its note without deleting it.
+    hidden.add('work-b');
+    expect(await readPicture(first.base)).toEqual({
+      status: 200,
+      body: {
+        success: true,
+        data: {
+          items: [expect.objectContaining({ conversationId: 'work-a' })],
+        },
+      },
+    });
+    expect(notes.pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)).toHaveLength(2);
+    hidden.delete('work-b');
+
+    // Coordinator chat off survives a restart; on again shows the same notes.
+    await first.registry.setEnabled('coordinator-session', false);
+    await first.closeServer?.();
+    const second = await setup({
+      reuse: { homeDir, store },
+      orchestration,
+    });
+    expect(await readPicture(second.base)).toEqual(refusedByCoordinatorChat);
+    await second.registry.setEnabled('coordinator-session', true);
+    expect(await readPicture(second.base)).toEqual(shown('work-a', 'work-b'));
+  });
+
+  test('a finished note past seven days stays hidden after a restart until a write purges it', async () => {
+    const orchestration = {
+      canUserReadSession: () => true,
+      canUserReadConversation: () => true,
+    };
+    const first = await setup({ orchestration, previewEnabled: true });
+    const notes = first.store.coordinatorStore();
+    const now = Date.now();
+    const save = (conversationId: string, at: number) =>
+      expect(
+        notes.setPictureItem({
+          userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+          conversationId,
+          status: 'finished',
+          summary: `Note for ${conversationId}`,
+          now: at,
+        }).outcome,
+      ).toBe('saved');
+    save('expired', now - COORDINATOR_PICTURE_FINISHED_WINDOW_MS - 60_000);
+    save('recent', now - COORDINATOR_PICTURE_FINISHED_WINDOW_MS + 600_000);
+    const read = async (base: string, path: string) => {
+      const response = await fetch(`${base}/api/orchestration/${path}`, {
+        headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` },
+      });
+      return { status: response.status, body: await response.json() };
+    };
+    const shownIds = async (base: string) =>
+      (
+        (await read(base, 'coordinator/picture')).body as {
+          data: { items: Array<{ conversationId: string }> };
+        }
+      ).data.items.map((item) => item.conversationId);
+    expect(await shownIds(first.base)).toEqual(['recent']);
+
+    await first.closeServer?.();
+    const second = await setup({
+      reuse: { homeDir: first.homeDir, store: first.store },
+      orchestration,
+    });
+    // The expired note is still stored but never shown again.
+    expect(await shownIds(second.base)).toEqual(['recent']);
+    expect(
+      notes
+        .pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)
+        .map((item) => item.conversationId)
+        .sort(),
+    ).toEqual(['expired', 'recent']);
+    notes.setPictureItem({
+      userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+      conversationId: 'fresh',
+      status: 'in-flight',
+      summary: 'Started',
+      now: Date.now(),
+    });
+    expect(
+      notes
+        .pictureItems(LOCAL_OPERATOR_PRINCIPAL_ID)
+        .map((item) => item.conversationId)
+        .sort(),
+    ).toEqual(['fresh', 'recent']);
+  });
+
+  // #5869: a held automation chat's notification still wakes the
+  // coordinator, but the wake quotes none of its Agent's text.
+  test('a wake keeps an item for a held automation chat but quotes none of its title', async () => {
+    const { bus, store } = await setup({ previewEnabled: true });
+    store.recordAutomationRuleSessionStart({
+      sessionId: 'worker-held',
+      taskId: 'rule-task',
+      ruleId: 'rule-1',
+      intentId: 'intent-1',
+    });
+    const notify = (sessionId: string, title: string) =>
+      bus.emit(SERVER_EVENTS.NOTIFICATION_DELIVERED, {
+        id: `n-${sessionId}`,
+        category: 'turn-failed',
+        title,
+        metadata: {
+          sessionId,
+          dedupeTag: `turn-completion:${sessionId}:t1`,
+        },
+      });
+    notify('worker-held', 'Held agent title marker');
+    notify('worker-plain', 'Plain worker failed');
+    expect(
+      store
+        .coordinatorStore()
+        .waitingItems(LOCAL_OPERATOR_PRINCIPAL_ID)
+        .map((item) => [item.sessionId, item.title]),
+    ).toEqual([
+      ['worker-held', ''],
+      ['worker-plain', 'Plain worker failed'],
+    ]);
+  });
+
+  // #5869: the routes fill the dispatch brief's binding with the hold.
+  test('the routes bind the dispatch brief to the held chat', async () => {
+    const briefHold: {
+      current?: (target: string, viewer: string) => boolean;
+    } = {};
+    const { store } = await setup({ briefHold });
+    store.recordAutomationRuleSessionStart({
+      sessionId: 'worker-held',
+      taskId: 'rule-task',
+      ruleId: 'rule-1',
+      intentId: 'intent-1',
+    });
+    expect(briefHold.current).toBeTypeOf('function');
+    expect(briefHold.current!('worker-held', 'worker-plain')).toBe(true);
+    expect(briefHold.current!('worker-plain', 'worker-held')).toBe(false);
+    expect(briefHold.current!('worker-held', 'worker-held')).toBe(false);
   });
 });

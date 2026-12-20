@@ -186,7 +186,7 @@ export function createCustomAppearanceRoutes(deps: {
       if (schema) {
         const read = await readBoundedRequestBody(
           c.req.raw,
-          studioEnabled()
+          personOnly === 'save' || studioEnabled()
             ? CUSTOM_APPEARANCE_THEME_PACK_MAX_BYTES
             : MAX_BODY_BYTES,
         );

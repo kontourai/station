@@ -284,10 +284,16 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
   // case-insensitive file system finds it whatever the folder's case). It
   // exits 1 for a missing ref; a missing object (a damaged repository) is
   // another failure, `unreadable` rather than an absent upstream.
+  // Peel annotated tags and use one commit for the counts, the reported
+  // tip and the FETCH_HEAD match. Reflog times remain estimates by ref.
   let upstreamCommit: string;
   try {
     await git(['show-ref', '--verify', '--quiet', upstreamRef]);
-    upstreamCommit = await git(['rev-parse', '--verify', upstreamRef]);
+    upstreamCommit = await git([
+      'rev-parse',
+      '--verify',
+      `${upstreamRef}^{commit}`,
+    ]);
   } catch (error) {
     if (exitCode(error) === 1)
       return { kind: 'unknown', reason: 'no-upstream' };
@@ -344,7 +350,7 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
   // An upstream from a remote only (a local branch's remote is `.`).
   const fetched =
     remote && remote !== '.'
-      ? await lastFetch(repository, upstreamRef, remote, git)
+      ? await lastFetch(repository, upstreamRef, upstreamCommit, remote)
       : undefined;
 
   return {
@@ -365,7 +371,7 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
 
 /**
  * The newest record of a fetch that brought in the upstream: a FETCH_HEAD
- * (the worktree's or the repository's) that lists the upstream's current
+ * (the worktree's or the repository's) that lists the compared upstream
  * commit, so a fetch of some other remote does not count; the upstream
  * ref's reflog; or the remote's HEAD reflog, which `git clone` writes when
  * it writes neither of the others.
@@ -373,10 +379,9 @@ async function readFacts(repository: ReadRepository): Promise<RepositoryFacts> {
 async function lastFetch(
   repository: ReadRepository,
   upstreamRef: string,
+  tip: string,
   remote: string,
-  git: (args: string[]) => Promise<string>,
 ): Promise<Date | undefined> {
-  const tip = await git(['rev-parse', '--verify', `${upstreamRef}^{commit}`]);
   const times: Array<Date | undefined> = [];
   for (const base of new Set([repository.gitDir, repository.commonDir])) {
     const record = await readRecord(base, ['FETCH_HEAD'], FETCH_HEAD_BYTES);

@@ -1,0 +1,7 @@
+{
+  "revision": "e51822b66fd3ed321e81de50e9343d3f21903bc1",
+
+  "notes": [
+    {"path":"docs/design/ai-sdk-engine-consolidation.md","note":"Checked after merging main's review sweep. pairing-route-scopes.ts only gains the shared answer review read and write leaves and the shared Task presence GET and POST leaves; the claim that every mounted VoltAgent path must be classified there before startup, and the runtime-routes.ts app-type pattern, are unchanged.","inputs":["docs/design/ai-sdk-engine-consolidation.md","src-server/security/pairing-route-scopes.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "1d5b8e82365479fcd1e825355dbd502d28207381",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Its link to the self-configuring guide's reference rule still holds; the guide only renamed the contract subpath","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]}
+  ]
+}

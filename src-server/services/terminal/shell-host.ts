@@ -1,7 +1,10 @@
 import { spawnChildWorkload } from '@kontourai/station-shared/child-workload';
 import type { IPtyAdapter, IPtyProcess } from '../../domain/pty-adapter.js';
 import { isPtyUnavailableError } from '../../domain/pty-adapter.js';
-import { childProcessEnvironment } from '../../utils/child-process-environment.js';
+import {
+  childProcessEnvironment,
+  scrubBootInternalSecrets,
+} from '../../utils/child-process-environment.js';
 import { spawnCommandProcess } from './command-process.js';
 import type { TerminalJournal } from './terminal-journal.js';
 import { resolveTerminalShellCandidates } from './terminal-shells.js';
@@ -125,7 +128,11 @@ export function terminalShellEnvironment(
   mode: 'overlay' | 'replace' = 'overlay',
 ): NodeJS.ProcessEnv {
   if (mode === 'replace')
-    return { ...extra, TERM: 'xterm-256color', COLORTERM: 'truecolor' };
+    return scrubBootInternalSecrets({
+      ...extra,
+      TERM: 'xterm-256color',
+      COLORTERM: 'truecolor',
+    });
   return childProcessEnvironment({
     ...extra,
     TERM: 'xterm-256color',
@@ -141,7 +148,7 @@ export function commandEnvironment(
   extra?: Readonly<Record<string, string>>,
   mode: 'overlay' | 'replace' = 'overlay',
 ): NodeJS.ProcessEnv {
-  if (mode === 'replace') return { ...extra };
+  if (mode === 'replace') return scrubBootInternalSecrets({ ...extra });
   return childProcessEnvironment(extra ? { ...extra } : undefined);
 }
 

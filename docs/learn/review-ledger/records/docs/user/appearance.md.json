@@ -12,6 +12,16 @@
   "sources": [
     "src-ui/src/pages/AppearancePage.tsx",
 
+    "src-ui/src/hooks/useAppearanceStudioEnabled.ts",
+
+    "src-ui/public/startup-theme.js",
+
+    "src-ui/src/lib/display-preferences.ts",
+
+    "src-ui/src/__tests__/density-tokens.browser.test.tsx",
+
+    "src-ui/src/lib/__tests__/appearance-cache.test.ts",
+
     "src-ui/src/pages/CustomAppearanceSection.tsx",
 
     "src-ui/src/pages/AppearanceStudio.tsx",
@@ -56,7 +66,25 @@
 
     "src-server/services/orchestration/__tests__/event-store-appearance-proposal.test.ts",
 
-    "src-ui/src/tokens.css"
+    "src-ui/src/tokens.css",
+
+    "src-ui/src/components/StationScenes.tsx",
+
+    "src-ui/src/lib/appearance-scenes.ts",
+
+    "src-server/domain/workspace-background.ts",
+
+    "src-server/services/identity/custom-appearance.ts",
+
+    "src-ui/src/pages/AppearanceStudio.css",
+
+    "src-ui/src/components/chat/AppearanceProposalCard.tsx",
+
+    "src-server/tools/station-control-appearance-tools.ts",
+
+    "src-ui/src/components/__tests__/StationLandscape.browser.test.tsx",
+
+    "src-ui/src/__tests__/appearance-page-keyboard.test.ts"
   ],
 
   "checks": [

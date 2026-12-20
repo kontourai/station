@@ -1,0 +1,9 @@
+{
+  "revision": "1e8cc118cb45e97e4199fca2307d0f2aab986dec",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The short-dock test checks the draft beside Send and within the available height on phones. The composer design and responsive guide describe this single row and continued access to Send.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The short-dock test checks the draft beside Send and within the available height on phones. The composer design and responsive guide describe this single row and continued access to Send.","inputs":["src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}

@@ -133,7 +133,7 @@ export interface CodingFileMentionCandidates {
 
 const FILE_MENTION_LOOKUP_LIMIT = 200;
 
-/** Bounded, request-fresh metadata lookup for composer file mentions. */
+/** Bounded, host-ranked metadata lookup for composer file mentions. */
 export async function fetchCodingFileMentionCandidates(
   location: CodingLocation,
   query: string,
@@ -312,8 +312,13 @@ export function useCodingFileMentionCandidatesQuery(
       fetchCodingFileMentionCandidates(location!, query, requestScope!, signal),
     {
       enabled: isCodingLocation(location) && !!requestScope,
-      staleTime: 0,
-      gcTime: 0,
+      // The host keeps a short-lived index (#6603); repeating a query within
+      // this window (backspace, retyping) reuses the answer.
+      staleTime: 15_000,
+      gcTime: 60_000,
+      // Consumers render the held answer marked as updating while the next
+      // query's lookup runs (`isPlaceholderData`).
+      keepPreviousData: true,
     },
   );
 }

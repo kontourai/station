@@ -112,9 +112,31 @@
 
     "src-ui/src/components/notifications/inboxContext.tsx",
 
+    "src-ui/src/lib/notification-open-runtime.ts",
+
+    "src-ui/src/hooks/useTurnNotificationReads.ts",
+
     "src-ui/src/platform/native/NativeShellPreviews.tsx",
 
-    "src-desktop/src/native_previews.rs"
+    "src-desktop/src/native_previews.rs",
+
+    "src-ui/src/components/notifications/toast-plan.ts",
+
+    "src-ui/src/components/notifications/ToastActivity.tsx",
+
+    "src-ui/src/components/notifications/ToastSummary.tsx",
+
+    "src-ui/src/components/notifications/ToastStack.css",
+
+    "src-ui/src/components/notifications/ToastSettings.tsx",
+
+    "src-ui/src/components/notifications/NotificationEnvelopeControls.tsx",
+
+    "src-ui/src/hooks/useServerEventsListener.ts",
+
+    "src-ui/src/__tests__/useServerEvents-envelope-toast-fallback.test.ts",
+
+    "src-ui/src/components/notifications/NotificationOpenFailure.tsx"
   ],
 
   "checks": [

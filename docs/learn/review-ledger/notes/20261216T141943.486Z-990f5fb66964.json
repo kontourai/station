@@ -1,0 +1,67 @@
+{
+  "revision": "28410032632b541902e5e67fcad85054423fdf5b",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Traced the locked open, per-occurrence Station fence, opener recovery and guard cancellation. Verified Chat navigation and legacy redirects, sidebar order, terminal grants and cleanup through source and focused tests. Separated proposed behavior from these paths.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChildChatNavigation.tsx","src-ui/src/app-shell/routing.ts","src-ui/src/components/project-sidebar/QuietSidebar.tsx","src-ui/src/workspace-panes/TerminalSessionPane.tsx","src-ui/src/regions/__tests__/pane-relations.test.ts","src-ui/src/contexts/__tests__/PaneRelations-file-preview.test.tsx","src-ui/src/workspace-panes/__tests__/TerminalSessionPane.test.tsx","src-ui/src/__tests__/app-routing.test.ts","src-ui/src/__tests__/child-transcript-navigation.test.tsx","src-ui/src/__tests__/QuietSidebar.test.tsx"]},
+
+    {"path":"docs/plans/pane-workspace.md","note":"Checked the acceptance history against the current Chat route, sidebar tests and SDK. Marked Activity Quick review as retired and kept the original evidence and open criteria in their historical context.","inputs":["docs/plans/pane-workspace.md"]},
+
+    {"path":"examples/related-reports/README.md","note":"Built Related Reports from its directory. Checked local installation discovery, descriptors, direct and frame render paths, target lookup, fallback and guard handling. Ran the related-pane SDK and host tests.","inputs":["examples/related-reports/README.md","packages/cli/src/commands/core-api.ts","packages/cli/src/commands/install.ts","src-ui/src/views/ProjectPage.tsx","tests/related-panes-frame.spec.ts","tests/related-panes.spec.ts"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Built Related Terminal from its directory. Checked local installation discovery, Project binding, caller scope, viewer grants and the distinction between closing the pane and ending the shell. Ran host, terminal and SDK boundary tests.","inputs":["examples/related-terminal/README.md","packages/cli/src/commands/core-api.ts","packages/cli/src/commands/install.ts","src-ui/src/views/ProjectPage.tsx","src-ui/src/workspace-panes/__tests__/TerminalSessionPane.test.tsx"]},
+
+    {"path":"docs/design/first-release-agents-skills-tools.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan.","inputs":["docs/design/first-release-agents-skills-tools.md"]},
+
+    {"path":"docs/design/first-release-apps.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan.","inputs":["docs/design/first-release-apps.md"]},
+
+    {"path":"docs/design/first-release-automations-inbox.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan. Confirmed the page menu amendment belongs to slice 4.13.","inputs":["docs/design/first-release-automations-inbox.md"]},
+
+    {"path":"docs/design/first-release-chat.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan. Matched all six transcript marker changes to slice 4.6.","inputs":["docs/design/first-release-chat.md"]},
+
+    {"path":"docs/design/first-release-customize.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan.","inputs":["docs/design/first-release-customize.md"]},
+
+    {"path":"docs/design/first-release-first-run.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan. Distinguished the connected Home from the initial client connection.","inputs":["docs/design/first-release-first-run.md"]},
+
+    {"path":"docs/design/first-release-navigation.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan. Matched New chat above Home and Automations to the agreed sidebar and its component test.","inputs":["docs/design/first-release-navigation.md"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/first-release-settings.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan.","inputs":["docs/design/first-release-settings.md"]},
+
+    {"path":"docs/design/first-release-station.md","note":"Dated the original observations and compared the screen identifiers and numbered criteria with the area index and execution plan.","inputs":["docs/design/first-release-station.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Recounted the design tables from screen headings and numbered changes. Corrected Navigation, Chat and Automations and clarified when the first Home visit starts.","inputs":["docs/design/first-release.md","docs/design/first-release-agents-skills-tools.md","docs/design/first-release-apps.md","docs/design/first-release-automations-inbox.md","docs/design/first-release-chat.md","docs/design/first-release-customize.md","docs/design/first-release-first-run.md","docs/design/first-release-navigation.md","docs/design/first-release-projects.md","docs/design/first-release-settings.md","docs/design/first-release-station.md","scripts/__tests__/first-release-design.test.ts"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Compared delivery and deferral rows with each numbered criterion. Restored four transcript marker changes and one inbox menu change to their named slices. Preserved assignments split across surfaces.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-agents-skills-tools.md","docs/design/first-release-apps.md","docs/design/first-release-automations-inbox.md","docs/design/first-release-chat.md","docs/design/first-release-customize.md","docs/design/first-release-first-run.md","docs/design/first-release-navigation.md","docs/design/first-release-projects.md","docs/design/first-release-settings.md","docs/design/first-release-station.md","scripts/__tests__/first-release-design.test.ts"]},
+
+    {"path":"docs/decisions/first-release-ui.md","note":"Matched the navigation and first-run decision to the design and plan. Clarified that first use on Home follows connection, consistent with the getting-started guide and desktop setup test.","inputs":["docs/decisions/first-release-ui.md","docs/design/first-release.md","docs/plans/first-release-ui.md"]},
+
+    {"path":"docs/design/connections-overhaul.md","note":"Confirmed that the status points readers to the first-release design, Customize and the replacement delivery issue.","inputs":["docs/design/connections-overhaul.md"]},
+
+    {"path":"docs/design/browser-device-ux-pass.md","note":"Checked the dated scope and current pane owner links. The captured comparison belongs to the recorded layout pass.","inputs":["docs/design/browser-device-ux-pass.md"]},
+
+    {"path":"docs/plans/onboarding-improvement-rounds.md","note":"Checked the scope of the local execution plan and its link to the third-round report. The later first-release design owns the connected Home experience.","inputs":["docs/plans/onboarding-improvement-rounds.md"]},
+
+    {"path":"docs/plans/ui-style-consistency.md","note":"Checked the pinned revision, density and spacing observations and the boundaries of the web and SDK audit.","inputs":["docs/plans/ui-style-consistency.md"]},
+
+    {"path":"docs/reviews/ui-consistency.md","note":"Checked the snapshot date, journey scope and descriptions of Files and chat recovery findings.","inputs":["docs/reviews/ui-consistency.md"]},
+
+    {"path":"docs/ui/reviews/ended-task-resume-20261106/README.md","note":"Checked retention, cancellation and fixture limits. The twenty PNGs cover ten views at each of 390 and 1440 pixels.","inputs":["docs/ui/reviews/ended-task-resume-20261106/README.md"]},
+
+    {"path":"docs/ui/reviews/mobile-pickers-20261003/README.md","note":"Checked the archive instruction, retention date and four 780-pixel-wide PNGs against the Chats and Projects comparison.","inputs":["docs/ui/reviews/mobile-pickers-20261003/README.md"]},
+
+    {"path":"docs/ui/reviews/station-connections-20261105/README.md","note":"Checked revision labels, fixtures, retention and the sixteen PNGs split evenly between 390 and 1440 pixels. The earlier run records a mobile Search failure.","inputs":["docs/ui/reviews/station-connections-20261105/README.md"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"Traced the fork scan to the latest eligible answer or explicit branch point, imported checkpoint context and the bounded quoted transcript seed. The orchestration description still applies. Ran fork and peer handoff tests.","inputs":["docs/architecture/modules/orchestration.md","src-server/services/orchestration/conversation-fork.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked that the settings catalog test change covers inline text size at 125%. Setup, tray and settings entry points are unchanged. Desktop setup and catalog tests passed.","inputs":["docs/guides/desktop-build.md","src-ui/src/__tests__/settings-catalog-completeness.test.tsx"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Compared provider-specific dictation and busy suppression with narration on release and hands-free playback. Automatic listening still depends on Web Speech. Ran ownership and live conversation tests.","inputs":["docs/guides/visual-assistance.md","src-ui/src/hooks/useSTT.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"Reviewed the Chromium harness formatting change and ran the custom appearance and settings catalog tests. Inline text sizing still matches the documented Settings flow.","inputs":["docs/user/appearance.md","src-ui/src/__tests__/custom-appearance.browser.test.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the additional first-release design suite in documentation selection and repository scans. The selector still retains mixed source evidence and the testing guide does not enumerate a fixed set of documentation suites.","inputs":["docs/guides/testing.md","scripts/__tests__/changed-verification.test.ts","scripts/test-impact-manifest.mjs"]},
+
+    {"path":"scripts/__tests__/fixtures/changed-verification/README.md","note":"Compared the demo target and cleanup with the CLI and the 120-second child timeout with the integration test. Adding the design check to the expected documentation selection leaves the demo unchanged.","inputs":["scripts/__tests__/fixtures/changed-verification/README.md","scripts/__tests__/changed-verification.test.ts","scripts/__tests__/fixtures/changed-verification/narrow-diff.json"]}
+  ]
+}

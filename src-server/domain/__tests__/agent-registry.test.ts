@@ -7,13 +7,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  realpathSync,
   renameSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import {
   agentId,
   engineConnectionId,
@@ -28,6 +29,7 @@ import {
   reconcilePluginEngineConnections,
   registerEngineConnection,
   replacePluginEngineConnections,
+  saveNativeEngineConnection,
   unregisterEngineConnection,
   unregisterPluginEngineConnections,
   updateAgentRegistry,
@@ -76,6 +78,116 @@ const createHome = () => {
   return home;
 };
 
+// #5832: a native engine's settings write and its registration see one
+// registry state, so a refused registration never needs its settings put back.
+describe('saving a native engine with its settings', () => {
+  const codex = engineConnectionId('codex');
+  const seeded = async () => {
+    const loader = new ConfigLoader({ projectHomeDir: createHome() });
+    await loadOrCreateAgentRegistry(loader);
+    return loader;
+  };
+
+  it('holds the registry across the settings write, so a peer registering the same id meanwhile waits and is refused', async () => {
+    const loader = await seeded();
+    let peer: Promise<unknown> | undefined;
+    // The peer starts once the save holds the registry, after its read.
+    lockHooks.afterRegistryLock = () => {
+      // Settled into a value at once, so its refusal is never unhandled.
+      peer = registerEngineConnection(loader, 'codex', {
+        kind: 'user-acp',
+      }).then(
+        () => 'registered',
+        (error: unknown) => error,
+      );
+    };
+    const writeSettings = vi.fn(async () => {
+      // Time enough for the peer to read the registry and reach its commit.
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, writeSettings),
+    ).resolves.toEqual({ registered: true });
+
+    expect(writeSettings).toHaveBeenCalledTimes(1);
+    expect(peer).toBeDefined();
+    expect(await peer).toMatchObject({
+      code: 'ENGINE_CONNECTION_BINDING_COLLISION',
+    });
+    const registry = await loadOrCreateAgentRegistry(loader);
+    expect(registry.engineConnections).toEqual([
+      { id: 'codex', source: { kind: 'native' } },
+    ]);
+    expect(registry.defaultAgents).toContainEqual({
+      id: 'codex',
+      kind: 'engine-connection',
+      engineConnectionId: 'codex',
+    });
+  });
+
+  it('refuses before any settings write when a peer registered the id under another source first', async () => {
+    const loader = await seeded();
+    await registerEngineConnection(loader, 'codex', { kind: 'user-acp' });
+    const writeSettings = vi.fn(async () => {});
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, writeSettings),
+    ).rejects.toMatchObject({ code: 'ENGINE_CONNECTION_BINDING_COLLISION' });
+
+    expect(writeSettings).not.toHaveBeenCalled();
+    expect((await loadOrCreateAgentRegistry(loader)).engineConnections).toEqual(
+      [{ id: 'codex', source: { kind: 'user-acp' } }],
+    );
+  });
+
+  it('refuses before any settings write when an Agent owns the id', async () => {
+    const loader = await seeded();
+    await loader.saveAgent('codex', {
+      name: 'Owner of the id',
+      prompt: 'Help the person.',
+    } as never);
+    const writeSettings = vi.fn(async () => {});
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, writeSettings),
+    ).rejects.toMatchObject({ code: 'DEFAULT_AGENT_MUTATION_FORBIDDEN' });
+
+    expect(writeSettings).not.toHaveBeenCalled();
+    expect((await loadOrCreateAgentRegistry(loader)).engineConnections).toEqual(
+      [],
+    );
+  });
+
+  it('registers nothing when the settings write fails', async () => {
+    const loader = await seeded();
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, async () => {
+        throw new Error('disk full');
+      }),
+    ).rejects.toThrow('disk full');
+
+    expect((await loadOrCreateAgentRegistry(loader)).engineConnections).toEqual(
+      [],
+    );
+  });
+
+  it('only writes the settings of an engine already registered natively', async () => {
+    const loader = await seeded();
+    await registerEngineConnection(loader, 'codex');
+    const before = await loadOrCreateAgentRegistry(loader);
+    const writeSettings = vi.fn(async () => {});
+
+    await expect(
+      saveNativeEngineConnection(loader, codex, writeSettings),
+    ).resolves.toEqual({ registered: false });
+
+    expect(writeSettings).toHaveBeenCalledTimes(1);
+    expect(await loadOrCreateAgentRegistry(loader)).toEqual(before);
+  });
+});
+
 function runSchemaGateInChild(home: string): Promise<void> {
   const gateUrl = new URL('../home-schema-gate.ts', import.meta.url).href;
   const child = spawn(
@@ -97,6 +209,59 @@ function runSchemaGateInChild(home: string): Promise<void> {
       else reject(new Error(`schema-gate child exited ${code}`));
     });
   });
+}
+
+/**
+ * A separate process that takes the real sibling home-schema lock with the
+ * production lock and holds it until its stdin closes (#5842).
+ */
+async function holdHomeSchemaLockInChild(home: string) {
+  const lockPath = join(
+    realpathSync(dirname(home)),
+    `.${basename(home)}.station-home-schema.lock`,
+  );
+  const lockUrl = new URL(
+    '../../../packages/shared/src/lifecycle-events.ts',
+    import.meta.url,
+  ).href;
+  const child = spawn(
+    process.execPath,
+    [
+      '--import',
+      'tsx',
+      '--input-type=module',
+      '--eval',
+      `import { acquireFileMutationLock } from ${JSON.stringify(lockUrl)};
+const release = acquireFileMutationLock(process.argv[1]);
+process.stdout.write('held\\n');
+process.stdin.resume();
+process.stdin.on('end', () => { release(); process.exit(0); });`,
+      lockPath,
+    ],
+    {
+      cwd: process.cwd(),
+      stdio: ['pipe', 'pipe', 'inherit'],
+      windowsHide: true,
+    },
+  );
+  const exited = new Promise<number | null>((resolve) =>
+    child.once('exit', (code) => resolve(code)),
+  );
+  await new Promise<void>((resolve, reject) => {
+    child.once('error', reject);
+    void exited.then((code) =>
+      reject(new Error(`lock holder exited ${code} before holding the lock`)),
+    );
+    child.stdout.on('data', (chunk: Buffer) => {
+      if (chunk.toString().includes('held')) resolve();
+    });
+  });
+  return {
+    release: async () => {
+      child.stdin.end();
+      return exited;
+    },
+  };
 }
 
 afterEach(() => {
@@ -621,6 +786,45 @@ describe('agent registry', () => {
     expect(
       readFileSync(join(home, '.station-home-schema.json'), 'utf8'),
     ).toContain(`"version": ${STATION_HOME_SCHEMA_VERSION}`);
+  });
+
+  it('keeps the event loop and the request deadline responsive while another process holds the home schema lock (#5842)', async () => {
+    const home = createHome();
+    await ensureStationHomeSchema(home);
+    const loader = new ConfigLoader({ projectHomeDir: home });
+    const holder = await holdHomeSchemaLockInChild(home);
+    try {
+      const began = performance.now();
+      let timerFiredAfter: number | undefined;
+      const timer = setTimeout(() => {
+        timerFiredAfter = performance.now() - began;
+      }, 75);
+      const controller = new AbortController();
+      const deadline = setTimeout(
+        () => controller.abort(new Error('request deadline')),
+        400,
+      );
+      try {
+        await expect(
+          loadOrCreateAgentRegistry(loader, {}, controller.signal),
+        ).rejects.toThrow('request deadline');
+      } finally {
+        clearTimeout(timer);
+        clearTimeout(deadline);
+      }
+      const elapsed = performance.now() - began;
+      // A synchronous lock wait would hold both until the lock's 10-second
+      // acquisition budget ran out.
+      expect(timerFiredAfter).toBeDefined();
+      expect(timerFiredAfter).toBeLessThan(400);
+      expect(elapsed).toBeLessThan(2_000);
+    } finally {
+      expect(await holder.release()).toBe(0);
+    }
+
+    // With the lock free again, the same request succeeds.
+    const registry = await loadOrCreateAgentRegistry(loader);
+    expect(registry.revision).toBe(0);
   });
 
   it('accepts a canonicalized symlinked parent while rejecting a symlinked home root', async () => {

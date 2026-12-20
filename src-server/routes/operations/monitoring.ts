@@ -51,6 +51,20 @@ import { streamSSE } from '../sse-response.js';
 const MAX_EVENT_QUERY_LIMIT = 5000;
 
 export interface MonitoringDeps {
+  /**
+   * #5869: whether a row's Session is a held automation chat kept from this
+   * request (another chat's Agent). Its tool input and output and its
+   * reasoning are that chat's content, so the row is left out of history
+   * and the live stream. Absent: no row is held.
+   */
+  heldFromRequest?: (request: Request, sessionId: string) => boolean;
+  /**
+   * #5869: whether this request is an Agent's (or a paired Station's) that
+   * the hold applies to. A content row that names no Session (a turn with no
+   * conversation yet) cannot be shown to belong to an ordinary chat, so it
+   * is left out for such a request. Absent: no such row is left out.
+   */
+  holdAppliesToRequest?: (request: Request) => boolean;
   activeAgents: Map<string, MonitoringAgent>;
   agentStats: Map<
     string,
@@ -413,6 +427,48 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
       authority,
       deps,
     );
+    // #5869: a held chat's rows are left out for another chat's Agent, and
+    // so is a content row that names no Session. Each Session is asked once
+    // per request (history) or per stream (live); a read that throws leaves
+    // the row out. A telemetry producer's row is an outside agent's, not a
+    // Station chat's.
+    const request = c.req.raw;
+    const heldSessions = new Map<string, boolean>();
+    let unattributedWithheld: boolean | undefined;
+    const heldRow = (event: unknown) => {
+      if (!deps.heldFromRequest) return false;
+      if (
+        event &&
+        typeof event === 'object' &&
+        K.TELEMETRY_PRODUCER in (event as Record<string, unknown>)
+      )
+        return false;
+      const sessionId = monitoringSessionIdentity(event);
+      if (!sessionId) {
+        if (!isContentBearingMonitoringEvent(event)) return false;
+        if (unattributedWithheld === undefined) {
+          try {
+            unattributedWithheld =
+              deps.holdAppliesToRequest?.(request) === true;
+          } catch {
+            unattributedWithheld = true;
+          }
+        }
+        return unattributedWithheld;
+      }
+      const known = heldSessions.get(sessionId);
+      if (known !== undefined) return known;
+      let held: boolean;
+      try {
+        held = deps.heldFromRequest(request, sessionId);
+      } catch {
+        held = true;
+      }
+      // Bounded for a long-lived stream; a cleared entry is asked again.
+      if (heldSessions.size >= 1024) heldSessions.clear();
+      heldSessions.set(sessionId, held);
+      return held;
+    };
 
     // If time range specified, return historical events as JSON
     if (startTime || endTime) {
@@ -480,6 +536,7 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
       const matches = (event: any) => {
         if (!filterMonitoringEvents([event], authority, deps).length)
           return false;
+        if (heldRow(event)) return false;
         const record = event as Record<string, unknown>;
         // A Station filter (agent, engine, tool, conversation, tools-only)
         // never matches an external producer's row, whatever names it
@@ -627,6 +684,7 @@ export function createMonitoringRoutes(deps: MonitoringDeps) {
         )
           return;
         if (!canReadMonitoringEvent(event, authority, deps)) return;
+        if (heldRow(event)) return;
         stream
           .writeSSE({
             data: JSON.stringify(

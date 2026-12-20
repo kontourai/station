@@ -36,6 +36,11 @@ use std::sync::{Arc, Mutex};
 pub(crate) const METADATA_SERVICE: &str = "io.kontourai.station.credential-metadata";
 const RECORD_PREFIX: &str = "credential-custody:v2";
 const RECORD_VERSION: u8 = 2;
+/// A record that also binds the credential to a local Station's identity
+/// key (#6019). An earlier build refuses it as malformed, which is the
+/// intended outcome: it cannot speak to the pinned listener either.
+const HOST_RECORD_VERSION: u8 = 3;
+const MAX_HOST_HOME_BYTES: usize = 4096;
 
 #[derive(Clone, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(deny_unknown_fields, rename_all = "camelCase")]
@@ -94,6 +99,29 @@ pub(crate) struct NativeDeviceCustodyMetadata {
     pub(crate) client_instance_id: String,
     pub(crate) device_id: String,
     pub(crate) device_kind: String,
+    /// Base64url SHA-256 of the local Station's identity key, for a
+    /// credential issued by host enrollment. The broker sends that
+    /// credential only over a TLS connection that proves this key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) host_pin: Option<String>,
+    /// The Station home whose identity files name the key and its port.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub(crate) host_home: Option<String>,
+}
+
+/// Where a host-enrolled credential may go: only to a listener proving
+/// `pin`, found through the identity files in `home`.
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub(crate) struct HostBinding {
+    pub(crate) pin: String,
+    pub(crate) home: std::path::PathBuf,
+}
+
+fn valid_pin(value: &str) -> bool {
+    value.len() == 43
+        && value
+            .bytes()
+            .all(|byte| byte.is_ascii_alphanumeric() || byte == b'-' || byte == b'_')
 }
 
 fn custody_sha256_hex(value: &str) -> String {
@@ -155,16 +183,55 @@ impl NativeDeviceCustodyMetadata {
             client_instance_id: client_instance_id.to_owned(),
             device_id: device_id.to_owned(),
             device_kind: device_kind.to_owned(),
+            host_pin: None,
+            host_home: None,
         };
         record.validate()?;
         Ok(record)
+    }
+
+    /// Binds this record to a local Station's identity key and home.
+    pub(crate) fn with_host_binding(mut self, binding: &HostBinding) -> Result<Self, String> {
+        self.version = HOST_RECORD_VERSION;
+        self.host_pin = Some(binding.pin.clone());
+        self.host_home = Some(
+            binding
+                .home
+                .to_str()
+                .ok_or("invalid Station custody metadata home")?
+                .to_owned(),
+        );
+        self.validate()?;
+        Ok(self)
+    }
+
+    /// The host binding of a host-enrolled credential, if this record has one.
+    pub(crate) fn host_binding(&self) -> Option<HostBinding> {
+        match (&self.host_pin, &self.host_home) {
+            (Some(pin), Some(home)) => Some(HostBinding {
+                pin: pin.clone(),
+                home: std::path::PathBuf::from(home),
+            }),
+            _ => None,
+        }
     }
 
     fn validate(&self) -> Result<(), String> {
         metadata_account(&self.owner, &self.reference)?;
         let origin =
             url::Url::parse(&self.exact_origin).map_err(|_| "malformed custody metadata origin")?;
-        if self.version != RECORD_VERSION
+        let host_fields_valid = match (self.version, &self.host_pin, &self.host_home) {
+            (RECORD_VERSION, None, None) => true,
+            (HOST_RECORD_VERSION, Some(pin), Some(home)) => {
+                valid_pin(pin)
+                    && !home.is_empty()
+                    && home.len() <= MAX_HOST_HOME_BYTES
+                    && std::path::Path::new(home).is_absolute()
+                    && origin.scheme() == "https"
+            }
+            _ => false,
+        };
+        if !host_fields_valid
             || !valid_digest(&self.bearer_sha256)
             || self.exact_origin.len() > 2048
             || !matches!(origin.scheme(), "http" | "https")
@@ -182,7 +249,7 @@ impl NativeDeviceCustodyMetadata {
     }
 
     fn parse(raw: &str) -> Result<Self, String> {
-        if raw.len() > 4096 {
+        if raw.len() > 4096 + MAX_HOST_HOME_BYTES {
             return Err("malformed Station custody metadata".into());
         }
         let record: Self =
@@ -425,6 +492,37 @@ pub(crate) fn resolve_current_device_identity(
         binding_id: context.binding_id,
         profile_revision: context.profile_revision,
     })
+}
+
+/// The host binding recorded beside this exact bearer. Fails closed: a
+/// missing, malformed or unbound record, or one written for another bearer,
+/// owner or reference, yields no binding, and the caller sends nothing.
+pub(crate) fn host_binding_for(
+    owner: &NativeDeviceCustodyOwner,
+    reference: &NativeCredentialReference,
+    bearer: &str,
+    metadata: &dyn CustodyMetadataStore,
+) -> Result<HostBinding, DeviceCustodyError> {
+    let account =
+        metadata_account(owner, reference).map_err(|_| DeviceCustodyError::MetadataMalformed)?;
+    let raw = metadata
+        .read(&account)
+        .map_err(|_| DeviceCustodyError::MetadataStore)?
+        .ok_or(DeviceCustodyError::MetadataMissing)?;
+    let record = NativeDeviceCustodyMetadata::parse(&raw)
+        .map_err(|_| DeviceCustodyError::MetadataMalformed)?;
+    if &record.owner != owner {
+        return Err(DeviceCustodyError::MetadataMismatch("native owner"));
+    }
+    if &record.reference != reference {
+        return Err(DeviceCustodyError::MetadataMismatch("credential reference"));
+    }
+    if record.bearer_sha256 != custody_sha256_hex(bearer) {
+        return Err(DeviceCustodyError::MetadataMismatch("bearer digest"));
+    }
+    record
+        .host_binding()
+        .ok_or(DeviceCustodyError::MetadataMismatch("host binding"))
 }
 
 fn valid_digest(value: &str) -> bool {
@@ -890,4 +988,122 @@ mod macos_keychain_tests {
 #[test]
 fn keyring_service_is_registered() {
     crate::native_secure_entry::assert_registered_service(METADATA_SERVICE);
+}
+
+#[cfg(test)]
+mod host_binding_tests {
+    use super::*;
+
+    fn reference() -> NativeCredentialReference {
+        NativeCredentialReference {
+            kind: "station-bearer".into(),
+            id: "host-enrolled:fixture".into(),
+        }
+    }
+
+    fn record(origin: &str) -> NativeDeviceCustodyMetadata {
+        NativeDeviceCustodyMetadata::for_pairing(
+            &NativeDeviceCustodyOwner::fixture(),
+            &reference(),
+            "bearer",
+            origin,
+            &uuid::Uuid::new_v4().to_string(),
+            &uuid::Uuid::new_v4().to_string(),
+            &uuid::Uuid::new_v4().to_string(),
+            "device",
+        )
+        .unwrap()
+    }
+
+    fn binding() -> HostBinding {
+        HostBinding {
+            pin: "YDqlUiVIJPfIDtHM0B8_MBLCJvoNbJy_mZUsIFdpSA8".into(),
+            home: std::env::temp_dir().join("station-home"),
+        }
+    }
+
+    fn stored(record: &NativeDeviceCustodyMetadata) -> MemoryCustodyMetadataStore {
+        let store = MemoryCustodyMetadataStore::default();
+        store.lock().insert(
+            metadata_account(&NativeDeviceCustodyOwner::fixture(), &reference()).unwrap(),
+            serde_json::to_string(record).unwrap(),
+        );
+        store
+    }
+
+    #[test]
+    fn a_bound_record_round_trips_as_its_own_version() {
+        let bound = record("https://127.0.0.1:4100")
+            .with_host_binding(&binding())
+            .unwrap();
+        let raw = serde_json::to_string(&bound).unwrap();
+        assert!(raw.contains("\"version\":3"), "{raw}");
+        let parsed = NativeDeviceCustodyMetadata::parse(&raw).unwrap();
+        assert_eq!(parsed.host_binding(), Some(binding()));
+        assert_eq!(
+            host_binding_for(
+                &NativeDeviceCustodyOwner::fixture(),
+                &reference(),
+                "bearer",
+                &stored(&bound),
+            ),
+            Ok(binding())
+        );
+        // An ordinary record stays version 2 with no binding fields.
+        let ordinary = serde_json::to_string(&record("https://station.example")).unwrap();
+        assert!(ordinary.contains("\"version\":2"));
+        assert!(!ordinary.contains("hostPin") && !ordinary.contains("hostHome"));
+    }
+
+    #[test]
+    fn a_binding_needs_both_fields_its_version_and_a_tls_origin() {
+        assert!(record("http://127.0.0.1:4100")
+            .with_host_binding(&binding())
+            .is_err());
+        let mut relative = binding();
+        relative.home = "station-home".into();
+        assert!(record("https://127.0.0.1:4100")
+            .with_host_binding(&relative)
+            .is_err());
+        let mut short = binding();
+        short.pin = "short".into();
+        assert!(record("https://127.0.0.1:4100")
+            .with_host_binding(&short)
+            .is_err());
+        let bound = record("https://127.0.0.1:4100")
+            .with_host_binding(&binding())
+            .unwrap();
+        let mut value = serde_json::to_value(&bound).unwrap();
+        value["version"] = 2.into();
+        assert!(NativeDeviceCustodyMetadata::parse(&value.to_string()).is_err());
+        let mut value = serde_json::to_value(&bound).unwrap();
+        value.as_object_mut().unwrap().remove("hostHome");
+        assert!(NativeDeviceCustodyMetadata::parse(&value.to_string()).is_err());
+    }
+
+    #[test]
+    fn a_binding_is_returned_only_for_its_exact_bearer_owner_and_reference() {
+        let bound = record("https://127.0.0.1:4100")
+            .with_host_binding(&binding())
+            .unwrap();
+        let store = stored(&bound);
+        let owner = NativeDeviceCustodyOwner::fixture();
+        assert_eq!(
+            host_binding_for(&owner, &reference(), "another bearer", &store),
+            Err(DeviceCustodyError::MetadataMismatch("bearer digest"))
+        );
+        let other = NativeCredentialReference {
+            kind: "station-bearer".into(),
+            id: "host-enrolled:other".into(),
+        };
+        assert_eq!(
+            host_binding_for(&owner, &other, "bearer", &store),
+            Err(DeviceCustodyError::MetadataMissing)
+        );
+        let unbound = stored(&record("https://127.0.0.1:4100"));
+        assert_eq!(
+            host_binding_for(&owner, &reference(), "bearer", &unbound),
+            Err(DeviceCustodyError::MetadataMismatch("host binding"))
+        );
+    }
 }

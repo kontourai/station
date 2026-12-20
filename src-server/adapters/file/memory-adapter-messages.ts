@@ -11,8 +11,8 @@ import {
 import { dirname } from 'node:path';
 import { CHAT_ATTACHMENT_MAX_COMMAND_JSON_BYTES } from '@kontourai/station-contracts/chat-attachment';
 import { fsyncDirectorySync } from '@kontourai/station-shared/fs-windows-compat';
-import type { GetMessagesOptions } from '@voltagent/core';
 import type { UIMessage } from 'ai';
+import type { GetMessagesOptions } from '../../domain/conversation-memory-storage.js';
 import { transcriptTailRecoveries } from '../../telemetry/metrics.js';
 import { createLogger } from '../../utils/logger.js';
 import { readNdjsonLines } from '../../utils/ndjson-lines.js';

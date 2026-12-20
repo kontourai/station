@@ -1,0 +1,9 @@
+{
+  "revision": "f66d2547513147529fd1c7fb8fa7a1bef252e174",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked guest account scope, approval, history and SDK reads against the mounted Brief and Chat test. Concurrent readers on one Station and account now share a check queued before dispatch. The response check still detects a replaced account. No session cache, new grant, rate-limit change or SDK change.","inputs":["src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked guest account scope, approval, history and SDK reads against the mounted Brief and Chat test. Concurrent readers on one Station and account now share a check queued before dispatch. The response check still detects a replaced account. No session cache, new grant, rate-limit change or SDK change.","inputs":["src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]}
+  ]
+}

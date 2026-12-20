@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import type { BrowserContext, Locator } from '@playwright/test';
 import {
   ensureChatDockOpen,
   waitForSeededAgent,
@@ -92,6 +93,32 @@ async function setConnectionsEnabled(
   }
 }
 
+async function expectSettledAnswer(transcript: Locator, text: string) {
+  const answer = transcript.getByText(text, { exact: true });
+  await expect(answer).toBeVisible();
+  await expect(transcript.locator('.streaming-message')).toHaveCount(0);
+  await expect(
+    transcript.page().locator('[data-chat-status-pill]'),
+  ).toHaveCount(0);
+  await expect(answer).toBeInViewport({ ratio: 1 });
+  return answer;
+}
+
+async function expectDraftBelowAnswer(
+  answer: Locator,
+  composer: Locator,
+  draft: string,
+) {
+  await expect(composer).toHaveValue(draft);
+  await expect(answer).toBeInViewport({ ratio: 1 });
+  await expect(composer).toBeInViewport({ ratio: 1 });
+  const bottom = await answer.evaluate(
+    (el) => el.getBoundingClientRect().bottom,
+  );
+  const top = await composer.evaluate((el) => el.getBoundingClientRect().top);
+  expect(bottom).toBeLessThanOrEqual(top);
+}
+
 test.describe('Paired-device chat round trip', () => {
   let fixtureServer: Server | null = null;
   let suspended: LlmConnection[] = [];
@@ -125,7 +152,7 @@ test.describe('Paired-device chat round trip', () => {
         test.setTimeout(150_000);
         if (!baseURL) throw new Error('Playwright baseURL is required');
 
-        // 1. Provision a real model connection + agent as the ONLY ready model —
+        // Provision a real model connection + agent as the ONLY ready model —
         // same "own the model landscape" reasoning as agents-new-model-turn.spec.ts.
         suspended = await enabledLlmConnections(authenticatedRequest);
         await setConnectionsEnabled(authenticatedRequest, suspended, false);
@@ -185,23 +212,28 @@ test.describe('Paired-device chat round trip', () => {
         seededAgentSlug = agentSlug;
         await waitForSeededAgent(authenticatedRequest, agentSlug);
 
-        // 2. Pair a real device against the SAME running suite server — the exact
-        // public handshake device-pairing-mobile.spec.ts proves, reused rather
-        // than re-driven through the UI so this journey stays about the chat
-        // round trip.
         const operatorCredential = requireE2EOperatorCredential(
           process.env.STATION_E2E_HOST_CREDENTIAL,
         );
-        const paired = await pairBrowserDevice(
-          { api: resolveE2EApiBase(), ui: baseURL },
-          operatorCredential,
-          'Paired Device Chat E2E',
-        );
+        const pairDevice = async (context: BrowserContext, name: string) => {
+          const { credential, device } = await pairBrowserDevice(
+            { api: resolveE2EApiBase(), ui: baseURL },
+            operatorCredential,
+            name,
+          );
+          await context.addCookies([
+            {
+              name: 'station-device',
+              value: credential,
+              url: baseURL,
+              httpOnly: true,
+              sameSite: 'Strict',
+            },
+          ]);
+          return device;
+        };
 
-        // 3. Build the paired context: the host page's own established-user
-        // storage state, with the stored operator credential removed and the
-        // device-session cookie the pairing exchange returned installed instead
-        // — same recipe as project-task-room-collaboration.spec.ts.
+        // Keep onboarding state, but neither the operator nor its device session.
         const hostStorage = await page.context().storageState();
         const peerStorage = {
           ...hostStorage,
@@ -283,44 +315,15 @@ test.describe('Paired-device chat round trip', () => {
             };
           });
         }
-        await peerContext.addCookies([
-          {
-            name: 'station-device',
-            value: paired.credential,
-            url: baseURL,
-            httpOnly: true,
-            sameSite: 'Strict',
-          },
-        ]);
-        // Independent, separately paired devices share this personal Station's
-        // conversations while preserving their own action principals.
-        const viewerPair = broadcast
-          ? await pairBrowserDevice(
-              { api: resolveE2EApiBase(), ui: baseURL },
-              operatorCredential,
-              'Desktop SSE viewer',
-            )
-          : undefined;
         const viewerContext = broadcast
           ? await browser.newContext({ storageState: peerStorage })
           : undefined;
-        if (viewerContext)
-          await viewerContext.addCookies([
-            {
-              name: 'station-device',
-              value: viewerPair!.credential,
-              url: baseURL,
-              httpOnly: true,
-              sameSite: 'Strict',
-            },
-          ]);
-        const viewer = viewerContext ? await viewerContext.newPage() : page;
         const peer = await peerContext.newPage();
         if (!broadcast) await installSpeechInput(peer, true);
         const browserHealth = await monitorBrowserHealth(peer);
 
         try {
-          // 4. The paired device opens the app.
+          await pairDevice(peerContext, 'Paired Device Chat E2E');
           await peer.goto(baseURL);
           await expect(
             peer.getByText(PRINCIPAL_UNRESOLVED_PATTERN),
@@ -378,7 +381,7 @@ test.describe('Paired-device chat round trip', () => {
               .toBeGreaterThan(0),
             principalRefused,
           ]);
-          if (broadcast) {
+          if (viewerContext) {
             await expect.poll(() => streams.length).toBe(1);
             await expect
               .poll(() => new URL(peer.url()).searchParams.get('chat'))
@@ -389,6 +392,12 @@ test.describe('Paired-device chat round trip', () => {
             expect(typeof receipt.conversationId).toBe('string');
             const sharedUrl = new URL(peer.url());
             sharedUrl.searchParams.set('chat', receipt.conversationId);
+            const viewerDevice = await pairDevice(
+              viewerContext,
+              'Desktop SSE viewer',
+            );
+            const viewer = await viewerContext.newPage();
+            const viewerHealth = await monitorBrowserHealth(viewer);
             await viewer.goto(sharedUrl.toString());
             await ensureChatDockOpen(viewer);
             const hostTranscript = viewer.getByRole('log', {
@@ -525,20 +534,34 @@ test.describe('Paired-device chat round trip', () => {
             await expect(peerTranscript).toContainText(
               'Continue this conversation from the desktop.',
             );
-            streams[2].text('The second turn reaches both paired devices.');
+            const answer = 'The second turn reaches both paired devices.';
+            streams[2].text(answer);
             streams[2].finish();
-            await expect(peerTranscript).toContainText(
-              'The second turn reaches both paired devices.',
+            await expectSettledAnswer(hostTranscript, answer);
+            const phoneAnswer = await expectSettledAnswer(
+              peerTranscript,
+              answer,
             );
-            await expect(hostTranscript).toContainText(
-              'The second turn reaches both paired devices.',
+            const phoneComposer = peer.getByRole('textbox', {
+              name: 'Message',
+              exact: true,
+            });
+            const draftAfterReconnect = 'Verify access after revocation.';
+            await peer.setViewportSize({ width: 390, height: 430 });
+            await phoneComposer.click();
+            await phoneComposer.fill(draftAfterReconnect);
+            await expectDraftBelowAnswer(
+              phoneAnswer,
+              phoneComposer,
+              draftAfterReconnect,
             );
-            await expect(
-              hostTranscript.locator('.streaming-message'),
-            ).toHaveCount(0);
-            await expect(
-              peer.getByRole('textbox', { name: 'Message', exact: true }),
-            ).toBeEnabled();
+            await peer.setViewportSize({ width: 390, height: 844 });
+            await expectDraftBelowAnswer(
+              phoneAnswer,
+              phoneComposer,
+              draftAfterReconnect,
+            );
+            await expect(phoneComposer).toBeEnabled();
             await expect(
               peer.getByText('Session record missing.', { exact: true }),
             ).toHaveCount(0);
@@ -554,20 +577,19 @@ test.describe('Paired-device chat round trip', () => {
             await viewer.screenshot({
               path: testInfo.outputPath('paired-desktop-two-turns.png'),
             });
+            viewerHealth.assertHealthy();
             const revoked = await authenticatedRequest.delete(
-              `/api/pairing/devices/${encodeURIComponent(viewerPair!.device.id)}`,
+              `/api/pairing/devices/${encodeURIComponent(viewerDevice.id)}`,
             );
             expect(revoked.ok()).toBe(true);
-            const denied = await viewerContext!.request.get(
+            const denied = await viewerContext.request.get(
               new URL(
                 `/api/orchestration/sessions/${encodeURIComponent(sharedSessionId)}`,
                 baseURL,
               ).toString(),
             );
             expect(denied.status()).toBe(401);
-            await peer
-              .getByRole('textbox', { name: 'Message', exact: true })
-              .fill('Verify access after revocation.');
+            await expect(phoneComposer).toHaveValue(draftAfterReconnect);
             await peer
               .getByRole('button', { name: 'Send', exact: true })
               .click();
@@ -599,8 +621,6 @@ test.describe('Paired-device chat round trip', () => {
               .getByText(FIXTURE_REPLY, { exact: !broadcast }),
           ).toBeVisible({ timeout: 30_000 });
 
-          // 7. The load-bearing negative: the principal resolved end to end, no
-          // toast/copy anywhere named it unresolved.
           await expect(
             peer.getByText(PRINCIPAL_UNRESOLVED_PATTERN),
           ).toHaveCount(0);
@@ -609,10 +629,17 @@ test.describe('Paired-device chat round trip', () => {
           ).toHaveCount(0);
           if (!broadcast) {
             const dock = peer.locator('#chat-dock, #chat-workspace-pane');
+            // The last text chunk can paint before the turn releases the composer.
+            await expect(
+              peer.getByRole('button', {
+                name: 'This chat — Idle',
+                exact: true,
+              }),
+            ).toBeVisible({ timeout: 30_000 });
             await checkDictationRetry(
               peer,
               dock.getByRole('textbox', { name: 'Message', exact: true }),
-              dock.getByRole('button', { name: 'Speak message' }),
+              dock.getByRole('button', { name: 'Dictate message' }),
             );
           }
           browserHealth.assertHealthy();

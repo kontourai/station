@@ -1,0 +1,9 @@
+{
+  "revision": "1166d842df31aebe025bc9a2e0c1ea37837447b8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed Talk in the composer and the local speech instructions. The panel and strip use the bound agent, with a keyboard-scrollable review transcript, speech activity and separate end control. Input ownership, preview gating, accepted turn playback and send consent are unchanged.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Reviewed Talk in the composer and the local speech instructions. The panel and strip use the bound agent, with a keyboard-scrollable review transcript, speech activity and separate end control. Input ownership, preview gating, accepted turn playback and send consent are unchanged.","inputs":["src-ui/src/components/voice/ChatVoiceCall.tsx"]}
+  ]
+}

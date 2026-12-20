@@ -5,6 +5,8 @@ import {
   readFileSync,
   renameSync,
   symlinkSync,
+  unlinkSync,
+  utimesSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -87,6 +89,30 @@ test('a live note stays read only across restart, edits, an ignored path and a r
   await expect(
     (await open().adapterFor(root.id)).listByType('raw'),
   ).rejects.toThrow(/changed/);
+});
+
+test('repeated batches see same-size edits, removals and new ignore rules without sharing mutable records', async () => {
+  const { path, provider, root } = await createTempVault();
+  const file = join(path, 'current.md');
+  const removed = join(path, 'removed.md');
+  const pinnedTime = new Date('2022-01-01T00:00:00Z');
+  writeFileSync(file, 'old');
+  utimesSync(file, pinnedTime, pinnedTime);
+  writeFileSync(removed, 'removed');
+  writeFileSync(join(path, 'hidden.md'), 'hidden');
+  const adapter = await provider.adapterFor(root.id);
+  const read = () => adapter.readRecordBatch!(100);
+  const first = await read();
+  expect(first.records).toHaveLength(3);
+  first.records[0].body = 'mutated';
+  expect((await read()).records[0].body).toBe('old');
+  writeFileSync(file, 'new');
+  utimesSync(file, pinnedTime, pinnedTime);
+  unlinkSync(removed);
+  writeFileSync(join(path, '.gitignore'), 'hidden.md\n');
+  const current = await read();
+  expect(current.records).toMatchObject([{ title: 'current.md', body: 'new' }]);
+  expect(current.incomplete).toBe(false);
 });
 
 test('a bounded scan omits hidden, ignored, linked, oversized and invalid notes and reports partial coverage', async () => {

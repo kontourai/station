@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import {
+  commentApprovedHead,
   firstPaintApprovalSource,
   firstPaintLabelApproved,
   readFirstPaintApproval,
@@ -290,6 +291,36 @@ describe('cold Home approval', () => {
   });
 });
 
+describe('head-bound approval comments', () => {
+  const head = 'e'.repeat(40);
+  const maintainers = new Set(['maintainer']);
+  it('match only a maintainer naming the exact head, any case', () => {
+    const by = (login: string, body: string) => [{ user: { login }, body }];
+    expect(
+      commentApprovedHead(
+        by('Maintainer', `First-Paint-Approved ${head.toUpperCase()}\n`),
+        maintainers,
+        head,
+      ),
+    ).toBe(true);
+    expect(
+      commentApprovedHead(
+        by('maintainer', 'first-paint-approved'),
+        maintainers,
+        head,
+      ),
+    ).toBe(false);
+    expect(
+      commentApprovedHead(
+        by('other', `first-paint-approved ${head}`),
+        maintainers,
+        head,
+      ),
+    ).toBe(false);
+    expect(commentApprovedHead([{}], maintainers, head)).toBe(false);
+  });
+});
+
 describe('first-paint approval on the queued source', () => {
   const scratch = trackTempDirs();
   const base = 'a'.repeat(40);
@@ -309,6 +340,7 @@ describe('first-paint approval on the queued source', () => {
 
   async function check({
     reviews,
+    comments = [],
     events = labelHistory,
     prHead,
     queuedSource = current,
@@ -316,6 +348,7 @@ describe('first-paint approval on the queued source', () => {
     status = 200,
   }: {
     reviews: (typeof approved)[];
+    comments?: { user: { login: string }; body: string }[];
     events?: unknown[];
     prHead?: string;
     queuedSource?: string;
@@ -353,6 +386,7 @@ describe('first-paint approval on the queued source', () => {
       ],
       [`/repos/${repository}/issues/42/events`, events],
       [`/repos/${repository}/pulls/42/reviews`, reviews],
+      [`/repos/${repository}/issues/42/comments`, comments],
       [
         '/graphql',
         {
@@ -456,6 +490,44 @@ describe('first-paint approval on the queued source', () => {
         ],
       }),
     ).resolves.toBe(false);
+  });
+
+  it("accepts the PR author's head-bound approval comment in place of a review", async () => {
+    // GitHub refuses an author's approving review; a sole maintainer approves
+    // their own head by comment, and the label is still required.
+    const comment = {
+      user: { login: 'Maintainer' },
+      body: `first-paint-approved ${current}`,
+    };
+    await expect(check({ reviews: [], comments: [comment] })).resolves.toBe(
+      true,
+    );
+    await expect(
+      check({
+        reviews: [],
+        comments: [comment],
+        prHead: current,
+        queuedCandidate: previous,
+      }),
+    ).resolves.toBe(true);
+    await expect(
+      check({ reviews: [], comments: [comment], events: [] }),
+    ).resolves.toBe(false);
+  });
+
+  it('rejects an approval comment for an older head, from a non-maintainer, or not in the exact form', async () => {
+    const comment = (login: string, body: string) => ({
+      user: { login },
+      body,
+    });
+    for (const comments of [
+      [comment('maintainer', `first-paint-approved ${previous}`)],
+      [comment('triager', `first-paint-approved ${current}`)],
+      [comment('maintainer', `first-paint-approved ${current} for now`)],
+      [comment('maintainer', `LGTM first-paint-approved ${current}`)],
+      [comment('maintainer', `first-paint-approved ${current.slice(0, 12)}`)],
+    ])
+      await expect(check({ reviews: [], comments })).resolves.toBe(false);
   });
 
   it('accepts a current-head review from another maintainer with the label', async () => {

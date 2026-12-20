@@ -2,7 +2,11 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import { waitForPickerPaint } from './approval-picker-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
 // #4518: the production picker under a managed approval ceiling of Ask, opened
 // from a real trigger, rendered with the app's cascade at phone and desktop
@@ -58,9 +62,7 @@ test('the approval picker under a managed ceiling disables the modes above it at
             { exact: false },
           )
           .waitFor();
-        await page.evaluate(() =>
-          Promise.all(document.getAnimations().map((a) => a.finished)),
-        );
+        await waitForPickerPaint(page);
         const disabled = await sheet.evaluate((root) =>
           Object.fromEntries(
             [...root.querySelectorAll('input[type="radio"]')].map((input) => [
@@ -75,7 +77,7 @@ test('the approval picker under a managed ceiling disables the modes above it at
           auto: true,
           never: true,
         });
-        await page.screenshot({ path: `${out}/${width}-${theme}.png` });
+        await captureSettledScreenshot(page, `${out}/${width}-${theme}.png`);
       }
     }
     expect(errors).toEqual([]);

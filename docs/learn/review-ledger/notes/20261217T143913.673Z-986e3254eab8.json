@@ -1,0 +1,7 @@
+{
+  "revision": "a5a46feb8e213247dea20cfa4c9395ad652e5e9a",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"StartComposerParity asserts the drawn override dot; the start trigger's behavior and the guide's claims are unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx"]}
+  ]
+}

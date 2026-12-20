@@ -1,4 +1,6 @@
 .issue-import {
+  --icon-button-size: 44px;
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: var(--k-space-3);
   min-width: 0;
@@ -12,23 +14,28 @@
   min-width: 0;
 }
 .issue-import form input {
-  flex: 1 1 14rem;
+  flex: 1 1 0;
+  min-height: 44px;
   min-width: 0;
 }
 .issue-import nav {
   justify-content: space-between;
 }
-.issue-import ul {
+.issue-import > ul {
   list-style: none;
   margin: 0;
   padding: 0;
   min-width: 0;
 }
-.issue-import li {
+.issue-import > ul > li {
   border-block-start: 1px solid var(--k-line);
 }
 .issue-import .issue-import__row {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: var(--k-space-1) var(--k-space-2);
+  padding-inline: 0;
   justify-content: flex-start;
   width: 100%;
   height: auto;
@@ -38,11 +45,12 @@
   overflow-wrap: anywhere;
 }
 .issue-import__row strong {
-  flex: 1;
+  grid-column: 1 / -1;
+  grid-row: 2;
   min-width: 0;
 }
 .issue-import__row .tag {
-  max-width: 36%;
+  max-width: min(12rem, 45vw);
   white-space: normal;
   height: auto;
   min-height: var(--k-space-5);
@@ -55,20 +63,21 @@
   border: 1px solid var(--k-line);
   border-radius: var(--k-radius-md);
 }
-.issue-import :is(h3, p) {
+.issue-import :is(h3, p):not(.task-markdown *) {
   margin: 0;
 }
-.issue-import p {
+.issue-import p:not(.task-markdown *) {
   color: var(--k-text-muted);
 }
 .issue-import summary {
+  min-height: 44px;
   cursor: pointer;
   padding-block: var(--k-space-3);
 }
 .issue-import__filters select {
   min-width: 0;
-  flex: 1;
   max-width: 100%;
+  text-overflow: ellipsis;
 }
 .issue-import :is(form, .issue-import__filters, nav) .button {
   min-height: 44px;
@@ -78,7 +87,7 @@
 }
 .issue-import__step {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   gap: var(--k-space-2);
 }
 .issue-import__step textarea {
@@ -87,10 +96,71 @@
   height: auto;
   font: inherit;
   field-sizing: content;
-  min-height: 5lh;
+  min-height: 3lh;
   max-height: 12lh;
   resize: vertical;
 }
 .issue-import__step .button {
   min-height: 44px;
+}
+
+.issue-import__heading {
+  display: grid;
+  gap: var(--k-space-1);
+}
+.issue-import__heading h3 {
+  font-size: var(--k-text-lg);
+  line-height: 1.35;
+}
+.issue-import .issue-import__back {
+  justify-self: start;
+  padding-inline: var(--k-space-1) var(--k-space-2);
+  min-height: 44px;
+}
+.issue-import__labels a {
+  display: inline-flex;
+  min-height: 44px;
+  gap: var(--k-space-1);
+  align-items: center;
+}
+.issue-import__row > span:first-child {
+  color: var(--k-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.issue-import__row strong {
+  text-align: start;
+  line-height: 1.45;
+}
+.issue-import__hint,
+.issue-import__refinement p {
+  font-size: var(--k-text-sm);
+}
+.issue-import summary svg {
+  vertical-align: middle;
+  margin-inline-end: var(--k-space-1);
+  color: var(--k-text-muted);
+}
+.issue-import__filters > :not(.button) {
+  flex: 1 1 7rem;
+  min-width: 0;
+}
+.issue-import__filters :is(select, .button) {
+  min-height: 44px;
+}
+.issue-import__filters > :not(.button):first-child {
+  flex-grow: 1.4;
+}
+.issue-import__filters:empty {
+  display: none;
+}
+.action-row.issue-import__actions {
+  display: flex;
+  gap: var(--k-space-2);
+  justify-content: flex-end;
+  width: 100%;
+}
+.issue-import__actions .button {
+  flex: 1 1 9rem;
+  min-height: 44px;
+  white-space: normal;
 }

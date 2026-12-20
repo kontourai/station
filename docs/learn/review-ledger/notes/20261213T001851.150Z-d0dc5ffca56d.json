@@ -1,0 +1,11 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The phone header names an automation chat in its eyebrow line; nothing on this page changes.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The phone header names an automation chat in its eyebrow line; nothing on this page changes.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The phone header names an automation chat in its eyebrow line; nothing on this page changes.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx"]}
+  ]
+}

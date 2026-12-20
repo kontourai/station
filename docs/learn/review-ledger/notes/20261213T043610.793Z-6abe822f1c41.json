@@ -1,0 +1,7 @@
+{
+  "revision": "8b0c7796adffda5d1ce48a3d9b5cd85ed89045de",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Outside Agents' search, active work and Project activity leave a held chat out.","inputs":["docs/design/automations.md","packages/contracts/src/automation.ts"]}
+  ]
+}

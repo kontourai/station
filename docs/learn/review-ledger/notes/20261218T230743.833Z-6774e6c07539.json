@@ -1,0 +1,15 @@
+{
+  "revision": "b30930ae88cad166f6a0c10f68cd0b9eb3bc6668",
+
+  "notes": [
+    {"path":"docs/design/instance-registry.md","note":"The bridge now looks up a process birth once and derives both pidAlive (fail-open, unchanged semantics: no birth or no observation keeps it alive) and identityVerified (fail-closed) from that one lookup.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/android-build.md","note":"The bridge now looks up a process birth once and derives both pidAlive (fail-open, unchanged semantics: no birth or no observation keeps it alive) and identityVerified (fail-closed) from that one lookup.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The bridge now looks up a process birth once and derives both pidAlive (fail-open, unchanged semantics: no birth or no observation keeps it alive) and identityVerified (fail-closed) from that one lookup.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"The bridge now looks up a process birth once and derives both pidAlive (fail-open, unchanged semantics: no birth or no observation keeps it alive) and identityVerified (fail-closed) from that one lookup.","inputs":["src-server/tools/instance-registry-bridge.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"The bridge now looks up a process birth once and derives both pidAlive (fail-open, unchanged semantics: no birth or no observation keeps it alive) and identityVerified (fail-closed) from that one lookup.","inputs":["src-server/tools/instance-registry-bridge.ts"]}
+  ]
+}

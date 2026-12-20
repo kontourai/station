@@ -1,0 +1,342 @@
+{
+  "documents": {
+    "orbit-events.md": "Orbit event ingestion. Send records to the dead letter queue after five delivery attempts. Replayed events keep the original request token to prevent duplicate charges.",
+    "procurement.md": "Headset order for the support team. Request 11 units with a wired microphone. Send the vendor quote to Accounts Payable with the cost center CC-290.",
+    "orb-217.md": "ORB-217. Added a reconnect banner to the Orbit invoices screen. The Spanish translation wraps in landscape, so we need another screenshot before release.",
+    "harbor-storage.md": "Harbor media policy. Recompress uploads larger than 4 MB. Keep the source image for 14 days in case a seller requests a correction.",
+    "bike-shop.md": "Cargo bike service at Hilltop Cycles: front pads replaced at 1,840 km. Take it back for a cable check after another 200 km.",
+    "hbr-73.md": "HBR-73. The returns report skips sellers with a comma in their name. Corrected the parser in 1.9.4. Release manager still needs to notify support.",
+    "pager-handoff.md": "Saturday pager handoff. Noah covers the early shift and Imani takes over at 14:00 local. Send the bridge details by direct message.",
+    "recital.md": "Winter recital: Timo will play the second movement. We reserved seats D6 and D7 in the lower balcony. Doors at six.",
+    "workshop-checklist.md": "Remote workshop prep. Publish the agenda link in the calendar invitation. Put the breakout prompts on slide 12 and invite Ramon to facilitate the last group.",
+    "travel-policy.md": "Team travel reimbursement. Economy train tickets can be booked directly. Longer trips need a manager review when the fare is above €250.",
+    "family-table.md": "Sunday dinner. For the chickpea stew, stir in lemon zest after removing from the heat. Felix prefers parsley on the side.",
+    "orb-304.md": "ORB-304. For the duplicate receipt bug, compare the payment IDs in trace-may.csv. The second row came from a manual retry. QA signed off on the patch.",
+    "small-business.md": "Freelance billing: keep a PDF of each paid invoice in the year folder. Ask Lina to confirm any conversion fee before charging an overseas customer.",
+    "house-kit.md": "Emergency supplies inventory. Two headlamps, fresh batteries and a hand crank radio live in the hall cupboard. The water shutoff is behind the stacked washer.",
+    "harbor-export.md": "Harbor seller exports now use semicolon-delimited CSV with a UTF-8 header. Schedule bulk jobs after 02:00 UTC to avoid slowing down order processing.",
+    "hbr-104.md": "HBR-104. Harbor thumbnail backfill runs in batches of 125 images. Start in the staging region. Stop if the worker uses more than 3 GB of memory.",
+    "incident-guide.md": "On-call playbook: if the status page cannot be updated, publish a message in the customer forum. Assign a single person to handle follow-up replies.",
+    "hbr-156.md": "HBR-156. Test the new inventory importer with parts-demo.tsv. The fixture has two identical barcodes on purpose. Expected behavior is a warning and no partial import.",
+    "handoff.md": "Translation handoff for Orbit checkout: send fr-CA.json to Luc for review. Resolve the wording of the refund button before asking the localization team for a final pass.",
+    "trip-insurance.md": "Ski holiday policy: store digital copies of lift passes before filing for a lost day. The insurer wants a letter from the resort confirming the closure.",
+    "design-handbook.md": "Shared design library. Use an underline as well as color for links inside paragraphs. The compact sidebar becomes a bottom bar below 640 pixels.",
+    "learning.md": "Went through the Spanish course again. Currently reviewing irregular past tense verbs. Tutor suggested recording a two-minute voice diary each Sunday.",
+    "house-keys.md": "Front door sticks in winter. The spare key for the garden studio is tucked under the blue ceramic crow. Leave the porch light on if Jo is cycling home late.",
+    "reading-circle.md": "Book club moved from the tea shop to the library courtyard for August. Bring two questions about the narrator. Vic will collect next month’s shortlist.",
+    "house-repairs.md": "The garden studio roof repair is booked with Oak Line for July 12. They need ladder access through the alley and will text before arriving.",
+    "ops-52.md": "OPS-52. For the backup drill, restore the billing database into a temporary namespace. Verify the latest invoice date and compare row counts with the production snapshot.",
+    "orb-340.md": "ORB-340. The new receipt footer still needs copy approval from Bea. Do not ship it in 2.7.3. Target the next patch if approval comes through.",
+    "orbit-migrations.md": "Orbit storage migration plan. Build the new customer lookup table during the maintenance window. Revert by restoring the snapshot tagged safe-july.",
+    "bag.md": "Travel checklist for conference speakers. Put the demo remote and all batteries in carry-on. The HDMI converter belongs in the green zip pouch.",
+    "demo-checklist.md": "Before the Harbor buyer demo: clear the saved address, swap to the sandbox card, and set the language to French. Use the mock shop named Lilac Wheels.",
+    "orbit-pricing.md": "Orbit subscription update. Keep the student tier at $6 per month through the fall semester. Renewals use the rate on the original enrollment date.",
+    "orbit-invoices.md": "Orbit Finance review. Tax receipts must show the billing country. Invoices for annual plans are sent only after the payment has settled.",
+    "orb-271.md": "ORB-271. A failed renewal can leave the customer in a blank screen. Repro on Safari 18 only after disabling local storage. Assigned to Haru.",
+    "job-audit.md": "Nightly receipt audit is disabled until the queue drains. Restart with a single worker and check the first ten receipts manually before increasing concurrency.",
+    "analytics.md": "Product analytics naming. Event keys use lower snake case. Every screen impression should include the workspace ID but omit the user’s email address.",
+    "harbor-search.md": "Harbor marketplace search. Rank exact part numbers ahead of title matches. Keep discontinued items visible with a gray badge. Tessa owns relevance feedback.",
+    "school-volunteers.md": "Science night booth: Priya has the dry ice. We are on cleanup after the final demo. Return borrowed goggles to room B12.",
+    "hbr-140.md": "HBR-140. Backfill the new country column from seller profiles. Leave it empty for archived shops. Customer support wants a list of skipped stores.",
+    "orbit-cancel.md": "Orbit retention policy: hold export bundles for 48 hours after account cancellation. Erase source files after the grace period ends.",
+    "kayak.md": "Picked up a used two-person kayak for the lake. For roof transport, set the crossbars 31 inches apart. Kept the receipt in the garage folder.",
+    "tent.md": "The orange hiking tent has a pinhole by the front seam. A strip of clear repair tape held through the whole trip. Air dry before packing.",
+    "harbor-pilot.md": "Harbor pilot invitations. Start with eight independent bike shops in Portland. Ask for feedback by voice message or through the in-app form.",
+    "orbit-search.md": "Orbit search review: normalize accented characters before comparing contact names. Keep the original spelling in the result list. Pilot owner is Elias.",
+    "field-trip.md": "School trip to the tide pools on May 9. Pack water shoes and a lunch without sesame. Chaperones meet outside the gym at 8:10 am.",
+    "harbor-returns.md": "Harbor returns workflow. Sellers have three business days to answer a claim before it goes to mediation. Buyer photos are optional for packaging damage.",
+    "orbit-rollout.md": "Orbit general availability review. Pause signups if checkout failures exceed 2% over ten minutes. Notify the duty engineer in the launch room.",
+    "hbr-72.md": "HBR-72. Make the Harbor returns dialog readable by keyboard. Test focus placement on the cancel link and restore focus to the order number after close.",
+    "garden-club.md": "Community garden plot 17. Water the tomatoes every other morning while Marta is away. The combination for the communal tools is in the members app."
+  },
+  "cases": [
+    [
+      "job-audit.md",
+      "How many receipts need manual inspection after resuming the audit?",
+      "first ten receipts"
+    ],
+    [
+      "orbit-cancel.md",
+      "How long do Orbit exports survive a cancelled account?",
+      "48 hours"
+    ],
+    [null, "What model of headset did we choose for support?", null],
+    [
+      "house-repairs.md",
+      "Access instructions for July roof work?",
+      "ladder access through the alley"
+    ],
+    [
+      "orbit-pricing.md",
+      "Which date sets the Orbit renewal rate?",
+      "original enrollment date"
+    ],
+    [null, "Design library font for paragraph links?", null],
+    ["handoff.md", "Who reviews the French Canadian checkout strings?", "Luc"],
+    ["bag.md", "Where did I pack the HDMI adapter?", "green zip pouch"],
+    [
+      "travel-policy.md",
+      "What train fare triggers manager review?",
+      "above €250"
+    ],
+    [
+      "orb-304.md",
+      "Which file has the payment IDs for duplicate receipt debugging?",
+      "trace-may.csv"
+    ],
+    [
+      "hbr-140.md",
+      "How should archived shops be handled in the country backfill?",
+      "Leave it empty"
+    ],
+    [
+      "garden-club.md",
+      "Which plot are we tending at the community garden?",
+      "plot 17"
+    ],
+    [
+      "harbor-pilot.md",
+      "How many shops are in the first Harbor trial?",
+      "eight independent bike shops"
+    ],
+    [
+      "design-handbook.md",
+      "At what width does the sidebar switch to bottom navigation?",
+      "below 640 pixels"
+    ],
+    ["orb-340.md", "Whose approval does the receipt footer need?", "Bea"],
+    [
+      "harbor-returns.md",
+      "Harbor seller deadline to respond to a claim",
+      "three business days"
+    ],
+    [
+      "garden-club.md",
+      "How often should I water Marta’s tomatoes?",
+      "every other morning"
+    ],
+    ["tent.md", "What worked to patch the tent leak?", "clear repair tape"],
+    ["field-trip.md", "field trip chaperones meetup time", "8:10 am"],
+    [
+      "small-business.md",
+      "Who confirms currency fees for international freelance invoices?",
+      "Lina"
+    ],
+    [
+      "orbit-invoices.md",
+      "When do annual plan invoices go out?",
+      "after the payment has settled"
+    ],
+    [
+      "reading-circle.md",
+      "Where is August book club happening now?",
+      "library courtyard"
+    ],
+    [
+      "harbor-search.md",
+      "How do retired products look in the Harbor catalog?",
+      "gray badge"
+    ],
+    [
+      "harbor-search.md",
+      "Harbor lookup priority for exact part numbers",
+      "ahead of title matches"
+    ],
+    [null, "Android push notification test device serial number", null],
+    [null, "How long does Harbor retain a cancelled seller account?", null],
+    [
+      "family-table.md",
+      "When do I add lemon to the chickpea stew?",
+      "after removing from the heat"
+    ],
+    ["house-repairs.md", "Who is fixing the studio roof?", "Oak Line"],
+    [
+      "kayak.md",
+      "How far apart do the roof bars go when carrying the kayak?",
+      "31 inches apart"
+    ],
+    [
+      "trip-insurance.md",
+      "Ski insurance closure proof needed from resort",
+      "a letter from the resort confirming the closure"
+    ],
+    [null, "HBR-105 thumbnail progress", null],
+    [null, "What is the office Wi-Fi password?", null],
+    [
+      "orbit-pricing.md",
+      "What is the monthly price for students on Orbit?",
+      "$6 per month"
+    ],
+    [null, "dog vaccination certificate expiry", null],
+    [
+      "harbor-export.md",
+      "What separator is in the Harbor seller CSV?",
+      "semicolon-delimited"
+    ],
+    [
+      "hbr-72.md",
+      "Where should focus land when the Harbor returns dialog closes?",
+      "order number"
+    ],
+    [
+      "orb-271.md",
+      "Who is fixing the blank screen after a failed renewal?",
+      "Haru"
+    ],
+    ["recital.md", "our seats for Timo’s recital", "D6 and D7"],
+    ["orbit-search.md", "Who owns the Orbit search pilot?", "Elias"],
+    [null, "Which days was the Orbit checkout pause actually triggered?", null],
+    [
+      "demo-checklist.md",
+      "What storefront should we use for the Harbor demo?",
+      "Lilac Wheels"
+    ],
+    [
+      "workshop-checklist.md",
+      "Which slide holds the breakout questions?",
+      "slide 12"
+    ],
+    [null, "Who is catering the September book club?", null],
+    ["house-kit.md", "water shutoff location", "behind the stacked washer"],
+    ["pager-handoff.md", "Who takes over the Saturday pager at 2 pm?", "Imani"],
+    [
+      "learning.md",
+      "What did my language tutor recommend recording weekly?",
+      "a two-minute voice diary"
+    ],
+    [
+      "incident-guide.md",
+      "Where do we post incident updates when the status page is down?",
+      "customer forum"
+    ],
+    [
+      "house-keys.md",
+      "Where did I hide the garden studio key?",
+      "under the blue ceramic crow"
+    ],
+    [
+      "house-keys.md",
+      "When should the porch light stay on?",
+      "if Jo is cycling home late"
+    ],
+    [
+      "analytics.md",
+      "Which identifier belongs on screen impressions?",
+      "workspace ID"
+    ],
+    [null, "What is the name of my Spanish tutor?", null],
+    [
+      "bike-shop.md",
+      "When do the cargo bike cables get checked again?",
+      "after another 200 km"
+    ],
+    [
+      "orbit-migrations.md",
+      "Which snapshot do we restore to roll back the Orbit migration?",
+      "safe-july"
+    ],
+    [null, "Which rows contain duplicate barcodes in parts-demo.tsv?", null],
+    [null, "What exact time does Timo go on stage at the recital?", null],
+    ["procurement.md", "support headset purchase cost center", "CC-290"],
+    [
+      "hbr-104.md",
+      "When do we kill the thumbnail job for using too much RAM?",
+      "more than 3 GB of memory"
+    ],
+    [
+      "workshop-checklist.md",
+      "Who should facilitate the final workshop group?",
+      "Ramon"
+    ],
+    [null, "Contractor parental leave entitlement", null],
+    [null, "Kayak paddle length in centimeters", null],
+    [null, "Which incident management vendor do we use?", null],
+    [
+      "orb-271.md",
+      "ORB-271 reproduction steps",
+      "Safari 18 only after disabling local storage"
+    ],
+    [null, "What is the Saturday pager bridge URL?", null],
+    [
+      "harbor-export.md",
+      "Harbor bulk export scheduling window",
+      "after 02:00 UTC"
+    ],
+    [null, "Maximum number of contacts per Orbit search request", null],
+    [
+      "orbit-search.md",
+      "How should accented contact names appear in Orbit results?",
+      "Keep the original spelling"
+    ],
+    [null, "Who reported the comma problem in HBR-73?", null],
+    [
+      "orbit-rollout.md",
+      "Orbit threshold for stopping new signups?",
+      "exceed 2% over ten minutes"
+    ],
+    [null, "Where do chaperones park for the science night booth?", null],
+    ["hbr-73.md", "What release fixed HBR-73?", "1.9.4"],
+    [null, "How much did the garden studio roof replacement cost?", null],
+    [null, "What is the Orbit annual billing discount?", null],
+    [null, "How long is each breakout session in the remote workshop?", null],
+    [
+      "harbor-storage.md",
+      "How long is the original Harbor photo kept?",
+      "14 days"
+    ],
+    [null, "Which ski resort did we stay at?", null],
+    [
+      "hbr-73.md",
+      "Why were some sellers missing from the returns report?",
+      "a comma in their name"
+    ],
+    [null, "When is the vendor security review due?", null],
+    [
+      "orbit-events.md",
+      "How many failed deliveries before Orbit events are dead-lettered?",
+      "five delivery attempts"
+    ],
+    [null, "What is the front door spare key code?", null],
+    [
+      "field-trip.md",
+      "What food do we have to avoid packing for the tide pool trip?",
+      "without sesame"
+    ],
+    [
+      null,
+      "Which Harbor seller already agreed to join the Portland pilot?",
+      null
+    ],
+    [null, "Harbor media upload dimensions in pixels", null],
+    [null, "When did Bea approve the receipt footer for ORB-340?", null],
+    [null, "What pressure do the cargo bike tires take?", null],
+    [
+      "hbr-156.md",
+      "Expected outcome of a duplicate barcode in parts-demo.tsv?",
+      "a warning and no partial import"
+    ],
+    [
+      "ops-52.md",
+      "OPS-52 checks after restoring the backup",
+      "latest invoice date and compare row counts"
+    ],
+    [
+      "school-volunteers.md",
+      "Where do the science night goggles go back to?",
+      "room B12"
+    ],
+    [null, "What are the digits of the garden tools lock code?", null],
+    [null, "Repro video for HBR-72", null],
+    ["hbr-104.md", "HBR-104 images per batch", "125 images"],
+    [null, "Who is leading the Orbit migration?", null],
+    [
+      "orb-217.md",
+      "What is blocking the reconnect banner in ORB-217?",
+      "another screenshot"
+    ],
+    [null, "Where is my passport renewal form?", null],
+    [null, "How much does the Orbit family plan cost?", null],
+    [null, "What version fixed ORB-271?", null],
+    [null, "Production snapshot size for OPS-52", null]
+  ]
+}

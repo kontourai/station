@@ -16,6 +16,8 @@ evidence:
   - kind: doc
     ref: src-server/services/orchestration/station-turn-handoff.ts
   - kind: doc
+    ref: src-server/services/scheduling/__tests__/automation-targets.test.ts
+  - kind: doc
     ref: docs/design/automations.md
 ---
 
@@ -23,8 +25,12 @@ evidence:
 
 ## Decision
 
-The product surface called Schedule is **Automations**. An automation is a
-trigger, a target and a delivery:
+The product surface called Schedule is **Automations**. This decision
+covers scheduled turns in conversations. [Project schedules](../user/automations.md#project-schedules)
+and [GitHub rules](../design/automations.md#observe-only-github-preview) have
+their own targets and permissions.
+
+A scheduled chat automation has a trigger, a target and a delivery.
 
 - **Trigger**: the existing scheduler schedule (`cron`, `every` or `at`).
 - **Target** (`SchedulerJob.target`): where each run lands. Either an
@@ -37,8 +43,8 @@ trigger, a target and a delivery:
   agent), its result is in the conversation, and the normal turn-completion
   notifications fire.
 
-A job with no target keeps its old behaviour: a Station-engine turn whose
-output is written to a file. New automations from the UI default to a
+A job with neither a conversation target nor a Project runs a Station-engine
+turn and writes its output to a file. New automations from the UI default to a
 dedicated conversation when the host advertises `scheduledConversationTarget`.
 
 Agent check-backs (`schedule_wake_up`) keep their storage, limits (24 hours,
@@ -140,20 +146,16 @@ inbox. Routing scheduled runs the same way makes one model serve both, puts
 results where the person already looks, and reuses the inbox's permission
 and idempotency rules instead of adding new ones.
 
-The GitHub event sources and rules of #3439 (S2–S6) remain separate work.
-They will be automations with another trigger; this record does not build
-them.
-
 ## What ships
 
 - Shipped: targets, the conversation runner, fatigue, lateness, the guard
   rule, the capability flag, the Automations page and chat section, and the
   replacement templates.
-- Not shipped: GitHub event triggers (#3439 S2–S6), a new conversation per
-  run, start notifications.
+- Each dedicated target reuses its conversation. Station sends no start
+  notification.
+- Separate GitHub previews support completed workflow runs and, for poll
+  sources, [new issues and pull requests](../design/automations.md#new-issues-and-pull-requests).
+  A matching live rule can start a Task when its grants and previews allow it.
 - A dedicated target's conversation is recorded only if the target is still
   the one the run started from, so a target edited during the start never
   inherits the old agent's chat.
-- Known gap: if Station stops after a dedicated target's first run started
-  its conversation but before the id was recorded, the next run starts
-  another conversation.

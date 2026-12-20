@@ -1,0 +1,11 @@
+{
+  "revision": "434b0c20fd35c2e4cc8f185e904a2d641f30d1b9",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Compared 107 declarations and 97 public names before and after splitting Task review reads and comment parsers. Verified that unknown freshness stays in Open, list previews keep the 500-unit limit, and exact quotes still normalize line endings before applying UTF-16 offsets. The task-review import path and recording job shapes are unchanged.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-review-comments.ts","packages/contracts/src/task-review-read.ts","packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced shared answer create and append through the Task review module to the same closed command parsers. The account, Project, exact publication, two preview checks and response guard stay with the existing routes. The split changes no HTTP fields, scope or error behavior.","inputs":["docs/reference/api.md","packages/contracts/src/task-review.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the shared answer review client, Task review query exports and Inbox filter caller against the reorganized contract. The same anchor and command validation runs through task-review. List preview size, recording parsing, thread detail and retry behavior are unchanged.","inputs":["docs/reference/sdk.md","packages/contracts/src/task-review.ts"]}
+  ]
+}

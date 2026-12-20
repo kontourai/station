@@ -1,0 +1,7 @@
+{
+  "revision": "d53ff21893ac2dcbc10279dd8369e1933810faf8",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"d53ff21893 only added inert subscribe: () => () => {} and generation: () => 0 to this file's stubbed feature preview registry, because configureRuntimeRoutes now subscribes at setup to revoke server log grants. No test name, assertion or scenario changed; the file passes in full.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts"]}
+  ]
+}

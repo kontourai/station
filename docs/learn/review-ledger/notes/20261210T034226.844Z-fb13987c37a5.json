@@ -1,0 +1,7 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"Checked after the created-poll table gained retry_at_ms (added in place for an existing ledger) and a delete of only a stopped stream's record for the reset route.","inputs":["src-server/services/automation/automation-ledger.ts"]}
+  ]
+}

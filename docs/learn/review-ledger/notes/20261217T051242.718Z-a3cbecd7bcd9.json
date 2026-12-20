@@ -1,0 +1,17 @@
+{
+  "revision": "f64f0c2560277e25dc3cf8f6439a563f39e1553b",
+
+  "notes": [
+    {"path":"docs/decisions/agent-proposed-automations.md","note":"Verified the Station Control event schema and guarded routes, both open proposal lists and the schedule card. Exercised saved workflow-era descriptions for sources and both new item types, preview withdrawal, step visibility and Decline. No live GitHub delivery or provider was used.","inputs":["docs/decisions/agent-proposed-automations.md","src-server/security/__tests__/automation-proposal-authority.routes.test.ts","src-server/services/automation/automation-proposals.ts","src-server/tools/__tests__/station-control-policy-routes.test.ts","src-server/tools/station-control-automation-proposal-tools.ts","src-ui/src/__tests__/AgentSchedule.test.tsx"]},
+
+    {"path":"docs/user/automations.md","note":"Checked source and rule confirmation order, event labels, the credential-free per-stream poll minimum and the separation of Station text from agent conditions. Ran proposal, poll, store, automation route and mounted schedule tests with local fixtures.","inputs":["docs/user/automations.md","src-server/security/__tests__/automation-proposal-authority.routes.test.ts","src-server/services/automation/automation-proposals.ts","src-server/tools/__tests__/station-control-policy-routes.test.ts","src-server/tools/station-control-automation-proposal-tools.ts","src-ui/src/__tests__/AgentSchedule.test.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Sent both item matchers through the in-process Station Control tool to its HTTP boundary. Compared the rule schema with preview enforcement on proposal and confirmation, poll-only source validation, episode restrictions and association fields. The route suite uses a local server and event store.","inputs":["docs/guides/self-configuring-agent.md","src-server/security/__tests__/automation-proposal-authority.routes.test.ts","src-server/services/automation/automation-proposals.ts","src-server/tools/__tests__/station-control-policy-routes.test.ts","src-server/tools/station-control-automation-proposal-tools.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the guide references for dispatch authority, Session control and work discovery. The edited automation proposal section concerns a separate Station Control tool and changes none of these Session routes or anchors.","inputs":["docs/reference/session-api.md","docs/guides/self-configuring-agent.md"]},
+
+    {"path":"docs/decisions/browser-agent-actions-and-bound-channel.md","note":"Compared the merged phone navigation and Capture guidance with the narrow Browser pane. The history actions still require live control and use the current session. Moving the commands into the phone menu does not retarget Agent tools or change the bound channel.","inputs":["docs/decisions/browser-agent-actions-and-bound-channel.md","docs/guides/browser-workspace.md"]},
+
+    {"path":"docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","note":"Inspected the narrow history and Capture changes against the viewport menu, Match this pane, viewport mutation and local fit code. The BrowserPane suite covers the shared menu and full-screen fitting. No live multi-viewer session was exercised.","inputs":["docs/decisions/browser-viewport-is-shared-fit-is-per-viewer.md","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]}
+  ]
+}

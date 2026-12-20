@@ -1,0 +1,7 @@
+{
+  "revision": "e1e547eef2fe325524a5bf8bea493ce5ed941408",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked after proof-repo-guardrails.mjs and its fail-closed test followed #6547's Web Push sync helper: the guide's description of proof:repo-guardrails as a fail-closed source proof still holds, and it names no Web Push helper.","inputs":["docs/guides/testing.md","scripts/__tests__/proof-repo-guardrails-fail-closed.test.ts","scripts/proof-repo-guardrails.mjs"]}
+  ]
+}

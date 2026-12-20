@@ -55,9 +55,11 @@ own these paths.
 ## Scoped recall preview
 
 Turn on **Scoped recall** in Settings → Advanced → Feature previews.
-Open **Customize → Knowledge**. To add your first file source, choose
-**Connect a source** to open **Your knowledge**. Create the recommended
-store for personal notes or connect a folder you already use.
+Open **Customize → Knowledge**. You can start without a model.
+
+- **Start notes** creates a local store when you have no file sources and can manage them. Choose **Add note** to type or import one.
+- **Connect a source** opens **Your knowledge** for existing files. [Connect a read-only folder](#search-a-live-folder-or-obsidian-vault) to see edits where you already write.
+- **Graph** shows your file sources. Pick one, then choose a title to explore its links. Use **Search** to return to your query.
 
 Start in **Search sources** with a name, a question or a ticket number.
 Station selects all searchable file sources when there are two to 100.
@@ -89,6 +91,26 @@ saving. Station switches to **Text** and looks up the saved record ID
 immediately, even if the index has not caught up. The original stays unchanged and later edits do not sync. This
 is a searchable reference for agents with access. It does not add a rule
 to future conversations.
+
+**Explore the graph.** Dashed lines show which records belong to a source.
+Solid lines show links. **Links to** points to a record the selected note references.
+**Linked from** points back to a note that references it. Look at the selected record
+for its origin and last change. Choose **All records** to return to the list.
+
+Try **Add linked note** on a personal note, then save. The new note points
+back to the original. A compiled record can also point to the records used
+to create it. **Based on** and **Source for** show that connection.
+A read-only Markdown folder can show `[[Launch plan]]` or
+`[Plan](./Launch%20plan.md)` when the destination is unambiguous in that
+folder. Use **Refresh** after editing files. Station never follows a link
+out of the selected source.
+
+The graph checks up to 1,000 records and shows up to 5,000 links.
+A partial graph can omit records and links. A saved note stays in its
+source even if it falls outside the graph.
+It leaves out expired and retired records, private memories, chats and Tasks.
+It shows saved references and supported inline links, so two notes about the
+same topic can appear without a link.
 
 The preview also narrows the Knowledge tools. Project agents can list, read,
 search and capture only in stores attached to their recorded Project ID, subject
@@ -126,18 +148,33 @@ you to choose again. A read-only folder cannot receive lessons. Create a
 writable store in the Project first. Agents can find the published text
 through direct search.
 
-**Standing Agents.** Give the agent its own instructions and memory notes.
+**Orbit.** Give the agent its own instructions and memory notes.
 Each routine keeps a separate checkpoint. When you
-[bind a Discord channel](discord-gateway.md#bind-a-standing-agent), the
+[bind a Discord channel](discord-gateway.md#bind-an-orbit-agent), the
 home chat and its routines stop using personal Knowledge sources and
 private memory. Only the home's recorded Project can supply registered
 sources. A personal home has none while bound. Earlier messages and
 agent notes can still influence replies. Use a dedicated home chat for
 a shared channel.
 
-Without embeddings, the CLI and agent search use text matching on current
-default-file records, Obsidian Kit records and connected notes folders. An exact ID or alias ranks ahead of
-title and body matches. Direct searches exclude retired and expired records.
+Without embeddings, the CLI and agent search read current default-file
+records, Obsidian Kit records and connected notes folders. Exact IDs and
+aliases come first. For partial matches, words that are unusual in the
+selected sources count more. Station also considers nearby words, common
+English word endings and adjacent characters in unspaced East Asian text.
+Include a ticket, version or event name such as `INC-874`, `v3.10.1` or
+`invoice.paid` to narrow the results.
+
+Try **What time does the tram leave?** to look for a departure time.
+Search **tram** to see related notes even if they omit the time. For some
+questions about times, prices, counts, owners and other details, Station checks for
+a possible answer in the excerpt. These checks work mainly in English.
+For some questions, two excerpts from the same source can connect through
+a shared identifier or name. This search match does not create a saved link.
+They can miss paraphrases or match a value that belongs to something else.
+Check the excerpt before relying on it.
+
+Direct searches exclude retired and expired records.
 They examine up to 1,000 records using up to 16 distinct query terms, with
 a 1,024-character query limit and no metadata filters. When you search one
 default or Obsidian Kit store by record ID, Station reserves a place for
@@ -152,6 +189,14 @@ record. Exact text IDs and aliases come first. Direct matches can use
 tags, word proximity and links within a source. Try “latest release”
 to favor newer updates among equally strong matches. The scan shares
 its record budget across sources, so narrow a partial search and try again.
+
+For repeated searches of one source with at least 64 current records,
+Station can keep the last source’s text and word positions in memory.
+It rereads the authorized records and compares their text and headings
+before reusing positions. For large batches, Station builds the index over
+successive searches and immediately scans any records it has yet to index.
+Larger sources and complex queries can fall back
+to scanning the text. This adds no files or separate index to maintain.
 
 A folder-only search stays local. Mixed searches send the query to the
 model. Filters and queries longer than 1,024 characters skip direct reads.
@@ -336,10 +381,10 @@ refused ("Station can't scan that folder") and nothing is listed or stored. It h
 you chose while it reads: each file is opened once and checked against what
 the walk saw, and its real location must still lie inside the chosen folder, so
 a path swapped for a link after the walk is not read; a file that grows past
-the size bound while it is read is cut off and skipped. To narrow it, use the exclude patterns
-in the scan dialog under the Project's Files & connections; the button in
-Project settings › Project knowledge scans with no patterns. The scan API and
-`useKnowledgeScanMutation` accept `includePatterns` and `excludePatterns` too.
+the size bound while it is read is cut off and skipped. To narrow the scan, use
+the include or exclude patterns in the scan dialog under **Files → Knowledge**.
+The scan API and `useKnowledgeScanMutation` accept `includePatterns` and
+`excludePatterns` too.
 
 For a concrete example, [browse Station's repository graph](repository-knowledge-graph.md)
 or see [the captured Knowledge Library](../learn/walkthroughs.md#explore-repository-knowledge).
@@ -446,7 +491,7 @@ appears, choose **Review** or open **Your saved memories** later. Choose
 **Remember** to approve it. An agent reply alone cannot confirm a save.
 
 This works for a fresh message typed by the host operator. It skips Project,
-Task, delegated and Standing Agent work, quoted text, messages with recognized
+Task, delegated and Orbit work, quoted text, messages with recognized
 credentials and duplicate facts. The preview does not scan chat history
 or schedule background extraction.
 
@@ -583,29 +628,82 @@ Known limits:
 
 ### Compare retrieval on synthetic notes
 
-Run `node --import tsx scripts/knowledge-retrieval-bench.ts` from a development
-checkout. It creates a temporary home, reads the [same questions and notes](../../scripts/fixtures/knowledge-retrieval.json)
-through a real folder registration, and checks each returned citation against
-the record. To compare with KiroCrew, use its Python environment with an
-isolated home and pass the resulting JSON to the same scorer.
+Run `node --import tsx scripts/knowledge-retrieval-bench.ts` in a development
+checkout. The [scorer](../../scripts/knowledge-retrieval-bench.ts) registers
+a temporary Markdown folder and checks each citation against the source.
+Choose one set per run.
+
+| Option | Notes | Answerable | Unanswerable |
+| --- | ---: | ---: | ---: |
+| [Default](../../scripts/fixtures/knowledge-retrieval.json) | 30 | 28 | 5 |
+| [`--holdout`](../../scripts/fixtures/knowledge-retrieval-holdout.json) | 20 | 20 | 5 |
+| [`--field`](../../scripts/fixtures/knowledge-retrieval-field.json) | 30 | 25 | 10 |
+| [`--independent`](../../scripts/fixtures/knowledge-retrieval-independent.json) | 48 | 54 | 20 |
+| [`--final`](../../scripts/fixtures/knowledge-retrieval-final.json) | 38 | 54 | 18 |
+| [`--confirmation`](../../scripts/fixtures/knowledge-retrieval-confirmation.json) | 30 | 60 | 25 |
+| [`--challenge`](../../scripts/fixtures/knowledge-retrieval-challenge.json) | 48 | 60 | 36 |
+| [`--replication`](../../scripts/fixtures/knowledge-retrieval-replication.json) | 40 | 47 | 27 |
+| [`--missing`](../../scripts/fixtures/knowledge-retrieval-missing.json) | 66 | 86 | 71 |
+
+All nine sets are synthetic. Separate authors prepared the last seven.
+The first four informed development. The last five were first scored after
+freezing successive versions of the ranking code. Once inspected, use them
+for regression checks. For a fresh blind comparison, set aside new notes
+and questions before changing the ranking.
+
+To compare engines, install the `py3-none-any` wheel from the
+[KiroCrew 0.15.0 release](https://github.com/kirodotdev/KiroCrew/releases/tag/v0.15.0)
+in an isolated Python 3.13 environment. Use the same option for both commands.
 
 ```sh
 work=$(mktemp -d)
-HOME="$work" python3 -IB scripts/knowledge-retrieval-kiro.py > "$work/kiro.json"
-node --import tsx scripts/knowledge-retrieval-bench.ts "$work/kiro.json"
+HOME="$work" python3 -IB scripts/knowledge-retrieval-kiro.py --confirmation > "$work/kiro.json"
+node --import tsx scripts/knowledge-retrieval-bench.ts --confirmation "$work/kiro.json"
 ```
 
-Pass `--holdout` as the first argument to both scripts for a second set
-of notes and questions, including non-English text, similar identifiers
-and unanswerable questions that share words with the notes.
+Compare first place, top five, excerpts containing the expected evidence
+and unanswerable questions that returned any result. Related notes count
+against that last measure even if an agent would decline to answer.
+Station checks live files on every query. The [KiroCrew adapter](../../scripts/knowledge-retrieval-kiro.py)
+searches a preloaded SQLite database without a model or graph enrichment.
+Their timings include different work. Neither test measures generated
+answers, access isolation or review effort.
 
-The [scorer](../../scripts/knowledge-retrieval-bench.ts) reports which
-questions found the right note first or in the top five, which excerpts
-contain the expected evidence, and how often an unanswerable question got
-results. Latency includes Station’s live folder checks. The
-[KiroCrew adapter](../../scripts/knowledge-retrieval-kiro.py) searches an
-already populated temporary database. Neither run measures model answers,
-access isolation, review effort or performance on your library.
+### Compare retrieval on public collections
+
+Extract [Glasgow ADI](https://ir.dcs.gla.ac.uk/resources/test_collections/adi/adi.tar.gz)
+and [BEIR SciFact](https://public.ukp.informatik.tu-darmstadt.de/thakur/BEIR/datasets/scifact.zip)
+into one directory. Set `data` to that directory, with `ADI.ALL`, `ADI.QRY`,
+`ADI.REL` and the `scifact/` directory at its top level. The
+[public scorer](../../scripts/knowledge-retrieval-public.ts) verifies file
+hashes and uses the published relevance judgments. The export gives the
+other engine the same documents and ordered questions without answer keys.
+
+```sh
+work=$(mktemp -d)
+node --import tsx scripts/knowledge-retrieval-public.ts "$data"
+node --import tsx scripts/knowledge-retrieval-public.ts "$data" --preloaded
+node --import tsx scripts/knowledge-retrieval-public.ts "$data" --export > "$work/corpus.json"
+HOME="$work" python3 -IB scripts/knowledge-retrieval-kiro.py --public "$work/corpus.json" > "$work/results.json"
+node --import tsx scripts/knowledge-retrieval-public.ts "$data" "$work/results.json"
+```
+
+The default run searches the live folder. `--preloaded` ranks the same
+records already in memory, skipping permission checks and file reads for
+each query. Use this offline mode to compare lookup costs. `firstQueryMs`
+includes any initial word indexing during that search. The first query also
+counts toward `p50Ms` and `p95Ms`. KiroCrew builds its SQLite index before
+timing begins. Compare on the same machine and repeat runs under similar load.
+
+ADI uses all 82 documents and 35 queries. SciFact uses all 300 test claims
+but only 900 of 5,183 papers to fit the live scan. Both engines see all
+283 judged relevant papers plus the first 617 other papers by SHA-256 of
+document ID. Compare this subset only with runs on the same subset.
+
+`hit5` counts questions with any relevant document in the first five.
+`recall5` averages the fraction of relevant documents found per question.
+`mrr5` rewards finding the first one early and `ndcg5` rewards ranking
+all relevant documents early. These judgments cover whole documents.
 
 ### Measuring whether review is worth it
 
@@ -926,9 +1024,9 @@ not be implied by a registry switch.
 Note the noun: the thing Station manages is a **knowledge store**; "vault" is reserved for the
 Obsidian-specific folder structure you're pointing it at.
 
-### Project settings → Sources
+### Project Files → Folder and repositories
 
-**Settings → Sources** brings repository resolution and knowledge registrations
+**Folder and repositories** brings repository resolution and knowledge registrations
 into one section. Create a managed store without selecting a folder, or choose a
 supported store format, enter its path on the Station host, check it, and
 connect it. Changing the path or format requires another check. The server
@@ -970,7 +1068,7 @@ its identifier.
 
 ### Import documents from your computer
 
-In **Settings → Sources → Import documents**, choose a registered default-format
+In **Files → Folder and repositories → Import documents**, choose a registered default-format
 Project store and select Markdown (`.md`, `.markdown`) or plain-text (`.txt`)
 files. Preview text, byte counts and SHA-256 hashes before importing. A selection
 admits up to eight nonempty UTF-8 files, 256 KiB per file and 1 MiB in total.
@@ -1009,7 +1107,7 @@ they do not establish browser rendering or a live model's cited answer.
 
 S3 sources are **disabled by default pending real AWS acceptance**. An operator
 may set `STATION_EXPERIMENTAL_S3_SOURCES=1` before starting Station to expose
-**Settings → Sources → S3 prefixes** and the three S3 Knowledge tools. Local
+**Files → Folder and repositories → S3 prefixes** and the three S3 Knowledge tools. Local
 SDK/transport fixtures do not establish real AWS verification.
 
 Choose a named AWS profile already configured on the Station host, the expected
@@ -1061,13 +1159,11 @@ and [Sources UI](../../src-ui/src/views/project-settings/ProjectS3Sources.tsx)
 own this feature. These sources can coexist with repository and canonical
 document sources; their readiness and permission checks remain independent.
 
-### Project settings → Older documents and migration
+### Project Files → Knowledge
 
-The Project knowledge section keeps the older document upload, indexing and
-migration controls. Store creation and attachment now have one owner:
-**Settings → Sources**. **Manage sources** navigates there through the ordinary
-unsaved-changes guard. These document actions apply immediately rather than
-waiting for the Project settings **Save** button. Removing one document, or
+The **Knowledge** section holds document upload, indexing and migration.
+Open **Folder and repositories** on the same tab to register or attach a
+store. Document actions apply immediately. Removing one document, or
 every document with **Remove all**, first asks for confirmation. Failed reads
 offer **Retry**; upload failures name the affected files while remaining files
 continue. Indexing and removal failures remain visible in the section.
@@ -1150,11 +1246,25 @@ label.
 
 ## Meeting notes: capture and recall
 
-**Meeting Notes** (`examples/meeting-notes/`) is the first real app built on the store/index model
-above — Knowledge K5 (issue #203). It is an installable plugin, not core: everything it does goes
-through the two layers this guide already describes (Kit records in a knowledge store, a
-retrieval index for search) plus one optional addition, a Neo4j-backed graph view. Read this section
-as a worked example of the store/index model, not a third layer.
+For the [Kontour AI app](./plugins.md#kontour-ai), install **Meeting Notes**
+from **Apps → Discover**. In **Library → Graph view**, choose a knowledge
+store. **Station (built in)** shows the store's records and links. An empty
+store shows how to add the first transcript in **Capture**. Select a record
+by title to open it. The first two records show a connector only if they
+are linked. Larger graphs also support selection directly on the graph.
+
+**Graph source → Neo4j® database (optional)** reads a separate copy.
+If the database is disconnected, choose **Use Station graph** to return to
+current records. With a connection, **Sync to database** copies record IDs,
+titles, types, categories and links for the selected store. Titles can be
+private. Switching stores returns to Station. See the
+[versioned app guide](https://github.com/kontourai/station-plugins/blob/meeting-notes-v1.2.0/README.md#graph-view)
+for recording, the browser companion and sharing choices.
+
+The rest of this section walks through the older **Meeting Notes** developer
+example in `examples/meeting-notes/`. It uses the same plugin ID as the
+catalog app. Use a separate development instance to try it. Its text capture
+and graph controls differ from the catalog app.
 
 ### Install it
 
@@ -1468,9 +1578,21 @@ current access to the Project and the shared source Task.
 In a later Task, open **Plan → Read Project lessons**. Members on the Project
 page can open a shared item under **Shared work** and look under **Project
 lessons**. Native relay connections do not support Project lessons.
-Choose a title to read the listed revision. Match the lesson ID and
-revision to the citation in a Task brief. The reader shows the source Task,
-record type, version, source digest, author and publisher. An Agent author
+In **Find a lesson**, enter title text or paste a complete `Source:` line
+from a Task brief. The filter runs locally against readable titles and
+references. A citation must match the Station, lesson ID and exact revision.
+Choose a result to check access again and read the published wording.
+
+To connect a decision to an alternative or a check, publish the supporting
+lesson first. Open **Citation and revisions** and copy the **Task brief
+citation** onto its own line in the decision's proposed instructions.
+Review the whole text for the destination audience. Anyone who can read the
+decision can see the reference. Under **Cited lessons**, readers can open
+the exact revisions they still have permission to read. Each lesson needs
+its own publication and access check.
+
+The reader shows the source Task, record type, version, source digest,
+author and publisher. An Agent author
 appears as **Agent session**. The original Task memory and transcript stay
 private. The reader does not generate an answer or verify the stated checks.
 

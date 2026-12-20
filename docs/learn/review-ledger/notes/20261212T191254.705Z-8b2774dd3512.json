@@ -1,0 +1,11 @@
+{
+  "revision": "60d0aac971da188d5197f6e5cfef94343dd5af81",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Compared the consent dialog, button name, count, alias and visibility state with the placement, deployment and settings guides. The single trigger now uses Station's shared phone breakpoint for portrait and short coarse-pointer windows. Changes to GuestTaskPresence.css remove duplicate hidden controls and retain the 44-pixel target. Account eligibility, activation and dismissal are unchanged.","inputs":["src-ui/src/views/account/GuestTaskPresence.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Compared the consent dialog, button name, count, alias and visibility state with the placement, deployment and settings guides. The single trigger now uses Station's shared phone breakpoint for portrait and short coarse-pointer windows. Changes to GuestTaskPresence.css remove duplicate hidden controls and retain the 44-pixel target. Account eligibility, activation and dismissal are unchanged.","inputs":["src-ui/src/views/account/GuestTaskPresence.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the consent dialog, button name, count, alias and visibility state with the placement, deployment and settings guides. The single trigger now uses Station's shared phone breakpoint for portrait and short coarse-pointer windows. Changes to GuestTaskPresence.css remove duplicate hidden controls and retain the 44-pixel target. Account eligibility, activation and dismissal are unchanged.","inputs":["src-ui/src/views/account/GuestTaskPresence.tsx"]}
+  ]
+}

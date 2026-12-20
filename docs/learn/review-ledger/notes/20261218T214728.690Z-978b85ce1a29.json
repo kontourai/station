@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked against shared-task-presence.ts and its route test: typing needs a live visible visit, participation and discuss, is a boolean held for five seconds and cannot extend the 30-second visit. GuestTaskPresence asks separately each visit.","inputs":["docs/security/remote-access-threat-model.md","src-ui/src/views/account/GuestTaskPresence.tsx","src-server/routes/projects/shared-task-presence.ts","src-server/routes/projects/__tests__/shared-task-presence.test.ts"]}
+  ]
+}

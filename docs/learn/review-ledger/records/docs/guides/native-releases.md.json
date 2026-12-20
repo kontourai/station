@@ -186,7 +186,11 @@
 
     "ops/release/macos-store-stage.mjs",
 
-    "scripts/verify-linux-packages.sh"
+    "scripts/verify-linux-packages.sh",
+
+    "scripts/lib/optional-plugin-packages.mjs",
+
+    "examples/registry/optional-packages.json"
   ],
 
   "checks": [

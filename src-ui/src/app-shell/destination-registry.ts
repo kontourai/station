@@ -1,3 +1,4 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
 import type { NavigationView } from '../types';
 import {
   STATION_FLEET_LABEL,
@@ -27,6 +28,7 @@ export type CustomizeNavGroupId = (typeof CUSTOMIZE_NAV_GROUP_ORDER)[number];
 
 export type DestinationIconId =
   | 'chats'
+  | 'orbit'
   | 'agents'
   | 'appearance'
   | 'customize'
@@ -560,9 +562,9 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
   },
   {
     id: 'notifications',
-    route: '/notifications',
-    label: () => 'Notifications',
-    keywords: ['notifications', 'inbox', 'alerts', 'attention'],
+    route: INBOX_PATH,
+    label: () => 'Inbox',
+    keywords: ['inbox', 'notifications', 'alerts', 'approvals', 'needs you'],
     icon: 'notifications',
     // #2059 (D3): the header's bell renders this destination and its badge,
     // so it takes no row of its own. `HeaderActions` reads it by id.
@@ -576,16 +578,21 @@ export const APP_DESTINATION_REGISTRY = createDestinationRegistry([
       attentionCount > 0
         ? {
             count: attentionCount,
-            label: `${attentionCount} need attention`,
+            label: `${attentionCount} ${attentionCount === 1 ? 'needs' : 'need'} you`,
           }
         : null,
   },
   {
     id: 'standing-agents',
     route: '/standing-agents',
-    label: () => 'Standing Agents',
-    icon: 'agents',
-    keywords: ['standing agents', 'routines', 'persistent chat'],
+    label: () => 'Orbit',
+    icon: 'orbit',
+    keywords: [
+      'standing agents',
+      'orbit agents',
+      'routines',
+      'persistent chat',
+    ],
     previewFlag: 'standing-agents',
     sidebar: { order: 65 },
     palette: { order: 68 },

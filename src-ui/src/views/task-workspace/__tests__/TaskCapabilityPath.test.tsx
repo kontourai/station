@@ -158,7 +158,7 @@ afterEach(() => {
 test('reads only when opened, presents setup restrictions, and links to the existing Task views without writes', async () => {
   mount();
   expect(calls).toEqual([]);
-  fireEvent.click(screen.getByRole('button', { name: 'Work chats' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Linked chats' }));
   fireEvent.click(
     screen.getByRole('button', { name: 'Artifacts and receipts' }),
   );
@@ -245,6 +245,7 @@ test('a failed refresh hides cached setup until retry succeeds, and wrong Projec
 });
 
 test('access failures have their own retry and retiring the preview removes the expanded inspector', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
   accessFails = true;
   const mounted = mount();
   openTools();
@@ -261,7 +262,6 @@ test('access failures have their own retry and retiring the preview removes the 
   );
   expect(screen.queryByRole('searchbox')).toBeNull();
   const reads = calls.length;
-  vi.useFakeTimers();
   await act(async () => {
     await vi.advanceTimersByTimeAsync(5100);
   });
@@ -331,4 +331,70 @@ test('a changed Station authority retires an outstanding catalog read and resets
   ).toBe('false');
   expect(screen.queryByText('Project documentation')).toBeNull();
   expect(screen.queryByRole('searchbox')).toBeNull();
+});
+
+test('turning the preview off and on again starts collapsed and reads nothing until inspection is reopened', async () => {
+  const mounted = mount();
+  fireEvent.click(screen.getByRole('button', { name: 'Plan' }));
+  expect(onView.mock.calls).toEqual([['Plan']]);
+  openTools();
+  await screen.findByText('Project documentation');
+  const reads = calls.length;
+  const rerender = () =>
+    mounted.rerender(
+      <QueryClientProvider client={client}>
+        <TaskCapabilityPath {...props} />
+      </QueryClientProvider>,
+    );
+  state.enabled = false;
+  rerender();
+  expect(
+    screen.queryByRole('region', { name: 'Capabilities and evidence' }),
+  ).toBeNull();
+  state.enabled = true;
+  rerender();
+  expect(
+    screen
+      .getByRole('button', { name: 'Inspect Project tools' })
+      .getAttribute('aria-expanded'),
+  ).toBe('false');
+  expect(screen.queryByText('Project documentation')).toBeNull();
+  expect(calls).toHaveLength(reads);
+  openTools();
+  await screen.findByText('Project documentation');
+  expect(calls.slice(reads).every((call) => call.method === 'GET')).toBe(true);
+});
+
+test('a catalog that no longer grants Agent management stays unavailable even when the access read allowed it', async () => {
+  view.canManageAgents = false;
+  mount();
+  openTools();
+  await screen.findByText('Project tools unavailable');
+  expect(screen.queryByText('Project documentation')).toBeNull();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  expect(calls).toEqual([
+    { method: 'GET', path: '/api/tool-library/access' },
+    { method: 'GET', path: '/api/tool-library/catalog?project=alpha' },
+  ]);
+});
+
+test('an open catalog refreshes on its interval and collapsing inspection stops it', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  mount();
+  openTools();
+  await screen.findByText('Project documentation');
+  const catalogReads = () =>
+    calls.filter((call) => call.path.includes('catalog')).length;
+  const opened = catalogReads();
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5100);
+  });
+  expect(catalogReads()).toBeGreaterThan(opened);
+  openTools();
+  expect(screen.queryByRole('searchbox')).toBeNull();
+  const reads = calls.length;
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(5100);
+  });
+  expect(calls).toHaveLength(reads);
 });

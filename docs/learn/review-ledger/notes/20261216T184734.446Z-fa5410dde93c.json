@@ -1,0 +1,7 @@
+{
+  "revision": "c0ecd7c35fab019f305b1774bff640854b197479",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Traced the SDK rehearsal to scheduler status, create, list and job log reads. It reuses the documented built-in create key and run receipts without changing the HTTP contract or caller scope.","inputs":["docs/reference/api.md","packages/sdk/src/client/scheduler.ts"]}
+  ]
+}

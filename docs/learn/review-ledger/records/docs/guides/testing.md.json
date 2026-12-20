@@ -346,7 +346,23 @@
 
     "tests/helpers/five-stream-typing.ts",
 
-    "tests/helpers/composer-echo.ts"
+    "tests/helpers/composer-echo.ts",
+
+    "scripts/__tests__/vitest-worktree-exclusion.test.ts",
+
+    "scripts/__tests__/run-connected-agent-tests.test.ts",
+
+    ".github/workflows/main-health.yml",
+
+    ".github/workflows/dependency-advisory.yml",
+
+    "scripts/__tests__/scheduled-failure-reporting.test.ts",
+
+    "tests/helpers/journey-profile.ts",
+
+    "tests/helpers/station-shell-fixtures.ts",
+
+    "tests/helpers/layout-shift-summary.ts"
   ],
 
   "checks": [

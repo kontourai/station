@@ -1,0 +1,25 @@
+{
+  "path": "docs/decisions/terminal-same-origin-only.md",
+
+  "kind": "policy",
+
+  "state": "classified",
+
+  "summary": "Single-use tickets and the same-origin terminal socket supersede the separate listener.",
+
+  "limits": "Contract tests do not exercise proxy ingress or upgrading an older running supervisor.",
+
+  "sources": [
+    "packages/contracts/src/terminal-transport.ts",
+
+    "src-server/services/terminal/terminal-tickets.ts",
+
+    "docs/design/terminal.md",
+
+    "src-server/services/terminal/__tests__/terminal-tickets.test.ts",
+
+    "packages/contracts/src/__tests__/terminal-transport.test.ts"
+  ],
+
+  "checks": []
+}

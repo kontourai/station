@@ -1,0 +1,7 @@
+{
+  "revision": "337e301498ce150fba14bfd4ee333341a9f8f8fa",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Reworded the eviction sentence to name the person's read check. Eviction now uses the person's read check (pictureCaller.personMayRead) rather than the coordinator's narrower scope (person.mayRead && agentMayRead), in coordinator.ts POST station-control/coordinator-picture -> setPictureItem mayKeep. Verified by the route test 'a removed or replaced coordinator loses the picture at once...': with work-a readable by the person but not the coordinator, a full picture returns 400 and keeps work-a on Home; restoring current.mayRead makes it 200 and fails.","inputs":["docs/architecture/modules/orchestration.md"]}
+  ]
+}

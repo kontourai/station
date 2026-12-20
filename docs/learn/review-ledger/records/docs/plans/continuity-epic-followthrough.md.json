@@ -1,0 +1,15 @@
+{
+  "path": "docs/plans/continuity-epic-followthrough.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Working record of the single continuity and existing-client branch: remaining work by issue, then dated increments with local evidence for context-seed pinning, fork integration, completion witnesses and the external MCP client lease setup. The branch merged as pull request #4127 on 2026-10-26.",
+
+  "limits": "Historical record only. Its test counts, mutation receipts, review receipts and readiness runs were not repeated, and the receipts it cites are local temporary files that are not in the repository. It states that live two-account acceptance, installed-provider lifecycle and a fresh public-client onboarding journey were never verified, and this record does not change that.",
+
+  "sources": [],
+
+  "checks": []
+}

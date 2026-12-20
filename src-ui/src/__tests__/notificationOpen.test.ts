@@ -2,10 +2,10 @@ import { describe, expect, test, vi } from 'vitest';
 import {
   NOTIFICATION_OPEN_EVENT,
   type NotificationOpenDeps,
-  notificationOpenTarget,
   subscribeToNotificationOpen,
   takenNotificationOpen,
 } from '../lib/notificationOpen';
+import { notificationOpenTarget } from '../lib/notificationStationOpen';
 
 describe('notificationOpenTarget (#2608)', () => {
   test('accepts in-app paths and splits the query for the shell navigate', () => {

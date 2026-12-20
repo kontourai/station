@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"readSessionAutomationHold returns only held; the SDK reference says so.","inputs":["packages/sdk/src/client/orchestration.ts"]}
+  ]
+}

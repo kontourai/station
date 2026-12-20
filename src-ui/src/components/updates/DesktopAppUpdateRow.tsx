@@ -92,11 +92,13 @@ function AvailableHint({
  */
 export function DesktopAppUpdateRow({
   active,
+  managed = false,
   headingId,
   read,
   children,
 }: {
   active: boolean;
+  managed?: boolean;
   headingId: string;
   /** The host's live native update state, shared with its diagnostics. */
   read: DesktopUpdateRead;
@@ -116,7 +118,7 @@ export function DesktopAppUpdateRow({
   const policyId = useId();
   const restartRef = useRef<HTMLButtonElement>(null);
   const now = useCoarseNow(undefined, { enabled: active });
-  const title = appUpdateTitle(channel);
+  const title = managed ? 'Station app' : appUpdateTitle(channel);
 
   if (!state) {
     return (
@@ -156,8 +158,13 @@ export function DesktopAppUpdateRow({
   const restart = phase.status === 'ready' || phase.status === 'installing';
   const action = label && (
     <Button
+      className={managed ? 'tap-target' : undefined}
       ref={restart ? restartRef : undefined}
-      variant={phase.status === 'available' || restart ? 'primary' : undefined}
+      variant={
+        !managed && (phase.status === 'available' || restart)
+          ? 'primary'
+          : undefined
+      }
       size="sm"
       pending={
         phase.status === 'checking' ||

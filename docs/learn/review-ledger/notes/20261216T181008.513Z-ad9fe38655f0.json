@@ -1,0 +1,9 @@
+{
+  "revision": "c33731d1f5aabcbf817d3dde86c70143ad1ca3f7",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The reply field and its hidden measurement copy share the same positioned, unpadded fieldset. Checked wrapping, newlines and deletion at 320 and 390 px. Both retained the existing draft floor, overflow behavior and measured height. No change to controls or IME handling.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"The draft remains editable while Station measures its contents. The change reorders layout reads only and keeps the same draft, Project picker, keyboard shortcuts and send actions.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

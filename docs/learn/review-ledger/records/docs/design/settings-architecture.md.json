@@ -114,7 +114,9 @@
 
     "src-ui/src/contexts/__tests__/AccountPreferencesContext.test.tsx",
 
-    "src-ui/src/views/customize/CustomizeNav.tsx"
+    "src-ui/src/views/customize/CustomizeNav.tsx",
+
+    "src-server/routes/me/__tests__/account-preferences.test.ts"
   ],
 
   "checks": [

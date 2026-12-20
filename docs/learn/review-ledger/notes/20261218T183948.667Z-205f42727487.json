@@ -1,0 +1,7 @@
+{
+  "revision": "88d7bff47b30b581bc1f64cb55a2d43409bceb61",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"Checked after the SDK root and query barrel gained sharedAnswerReviewQueryKey. Theming tokens, appearance hooks and their SDK entry points are unchanged; the guide names no Task review query export.","inputs":["docs/guides/theming.md","packages/sdk/src/index.ts","packages/sdk/src/queries.ts"]}
+  ]
+}

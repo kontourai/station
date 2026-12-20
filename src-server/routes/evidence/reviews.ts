@@ -27,6 +27,13 @@ interface ReviewEvidenceRouteDeps {
     { taskBinding: ReviewTaskBinding; assertCurrent(): void } | undefined
   >;
   reportError(operation: string, error: unknown): void;
+  /**
+   * #5869: whether this request is a held automation chat's own Agent. A
+   * review starts reviewer Sessions outside its chat, so it is refused.
+   */
+  heldCallerStartsOutside?(context: Context): boolean;
+  /** The refusal for {@link heldCallerStartsOutside}. */
+  heldStartRefusal?(context: Context): Response;
 }
 
 interface ReviewReadAccess {
@@ -163,6 +170,8 @@ export function createReviewEvidenceRoutes(
       return rejected(context);
     }
     if (request.target.projectSlug !== projectSlug) return rejected(context);
+    if (deps.heldCallerStartsOutside?.(context) === true)
+      return deps.heldStartRefusal?.(context) ?? rejected(context);
     try {
       const owner = deps.getOwner(context);
       const userId = owner.ownerUserId;

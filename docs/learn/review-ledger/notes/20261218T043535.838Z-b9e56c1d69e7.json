@@ -1,0 +1,7 @@
+{
+  "revision": "2a2356874e1592abdcb34050a12c3d2d8c92eb07",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Chat images from the host: checked against src-ui/src/components/chat/markdown-images.tsx (HostPathImage, useChatHostImagesEnabled) and FilePartPreview.tsx (useAttachmentObjectUrlState). While the preview is off a reply takes the legacy image rendering and stored copies are not fetched; turning it back on shows them, since the turn's map stays in the transcript. A chat on another Station (a non-host conversation connection) reads that Station's catalog and fetches its copies from it. Checks: host-images-catalog.test.tsx and host-images.test.tsx via test:focused, typecheck:ui. Limits: no live paired-Station run; clients from before this change still read their own host's catalog.","inputs":["docs/user/settings.md"]}
+  ]
+}

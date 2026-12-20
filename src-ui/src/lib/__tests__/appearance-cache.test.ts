@@ -227,6 +227,8 @@ describe('the last-applied appearance cache', () => {
       density: 'comfortable',
       motion: 'system',
     });
+    seed({ ...ACCOUNT_CACHE, motion: 'expressive' });
+    expect(deviceSettingsStore.getSnapshot().motion).toBe('expressive');
     seed({ ...ACCOUNT_CACHE, density: 'compact', motion: 'reduce' });
     // Before the account answers, the cached choices are in force...
     expect(deviceSettingsStore.getSnapshot()).toMatchObject({

@@ -1,4 +1,5 @@
 import { ChildProcess, type spawn } from 'node:child_process';
+import { writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { PassThrough } from 'node:stream';
 import { describe, expect, it, vi } from 'vitest';
@@ -21,12 +22,33 @@ const files = [
   'src-server/routes/orchestration/__tests__/orchestration.routes.test.ts',
 ];
 
+function reportSuccess(args: string[]) {
+  const out = args.find((arg) => arg.startsWith('--outputFile.json='));
+  if (!out) throw new Error('Missing Vitest JSON destination');
+  const suites = args.filter((arg) => arg.endsWith('.test.ts'));
+  writeFileSync(
+    out.slice('--outputFile.json='.length),
+    JSON.stringify({
+      success: true,
+      numFailedTests: 0,
+      numFailedTestSuites: 0,
+      numPassedTests: suites.length,
+      testResults: suites.map((file) => ({
+        name: path.join(root, file),
+        status: 'passed',
+        assertionResults: [{ status: 'passed' }],
+      })),
+    }),
+  );
+}
+
 function executor(exitCode = 0) {
-  return vi.fn((_command: string, _args: string[], _options: object) => {
+  return vi.fn((_command: string, args: string[], _options: object) => {
     const child = Object.assign(new ChildProcess(), {
       stdout: new PassThrough(),
       stderr: new PassThrough(),
     });
+    if (!exitCode) reportSuccess(args);
     queueMicrotask(() => {
       child.stdout.write(` RUN vfixture ${root}\n`);
       child.emit('close', exitCode, null);
@@ -64,6 +86,8 @@ describe('connected-agent macro execution boundary', () => {
         '--testTimeout=10000',
         '--reporter=default',
         `--reporter=${path.join(root, 'scripts', 'vitest-inflight-reporter.mjs')}`,
+        '--reporter=json',
+        expect.stringMatching(/^--outputFile\.json=/),
       ]);
       expect(options).toMatchObject({ cwd: root, windowsHide: true });
     }
@@ -87,19 +111,22 @@ describe('connected-agent macro execution boundary', () => {
     async (firstExit, secondExit) => {
       let closeFirst!: () => void;
       const second = executor(secondExit);
-      const spawnProcess = vi.fn(() => {
-        if (spawnProcess.mock.calls.length > 1)
-          return second(process.execPath, [], {});
-        const child = Object.assign(new ChildProcess(), {
-          stdout: new PassThrough(),
-          stderr: new PassThrough(),
-        });
-        closeFirst = () => {
-          child.stdout.write(` RUN vfixture ${root}\n`);
-          child.emit('close', firstExit, null);
-        };
-        return child;
-      });
+      const spawnProcess = vi.fn(
+        (command: string, args: string[], options: object) => {
+          if (spawnProcess.mock.calls.length > 1)
+            return second(command, args, options);
+          if (!firstExit) reportSuccess(args);
+          const child = Object.assign(new ChildProcess(), {
+            stdout: new PassThrough(),
+            stderr: new PassThrough(),
+          });
+          closeFirst = () => {
+            child.stdout.write(` RUN vfixture ${root}\n`);
+            child.emit('close', firstExit, null);
+          };
+          return child;
+        },
+      );
       const running = runConnectedAgentTests({
         root,
         spawnProcess,

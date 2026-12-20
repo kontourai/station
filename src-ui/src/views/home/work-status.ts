@@ -5,7 +5,11 @@ import {
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { formatDuration } from '../../utils/relativeTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
-import { type HomeWorkItem, TASK_AWAITS_ANSWER_LABEL } from './home-view-model';
+import {
+  type HomeWorkItem,
+  TASK_AWAITS_ANSWER_LABEL,
+  TASK_BLOCKED_LABELS,
+} from './home-view-model';
 import type { WorkAttentionKind, WorkFacts } from './work-facts';
 
 /**
@@ -131,19 +135,39 @@ export function attentionWord(kind: WorkAttentionKind): string {
 
 function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
   if (item.kind === 'task') {
+    // The word and the lifecycle are the Tasks board's (`deriveTaskLane`).
     const word = item.kindLabel;
     switch (item.lifecycleLabel) {
       case 'Needs attention':
-        // #4003: an open Task-memory question asks a person for an answer.
+        // #4003: an open Task-memory question asks a person for an answer,
+        // as does a run that owes one.
         if (word === TASK_AWAITS_ANSWER_LABEL)
           return { rung: 'answer', lane: 'needsYou', tone: 'attention', word };
+        if (word === `Task · ${SESSION_STATUS_WORDS.approval}`)
+          return {
+            rung: 'approval',
+            lane: 'needsYou',
+            tone: 'attention',
+            word,
+          };
+        if (word === `Task · ${SESSION_STATUS_WORDS.interrupted}`)
+          return {
+            rung: 'interrupted',
+            lane: 'needsYou',
+            tone: 'attention',
+            word,
+          };
         // Only a blocked Task wears the lock; review waits on a person.
-        return word === 'Task · Blocked'
+        return TASK_BLOCKED_LABELS.has(word)
           ? { rung: 'blocked', lane: 'needsYou', tone: 'attention', word }
           : { rung: 'waiting', lane: 'needsYou', tone: 'attention', word };
+      case 'Failed':
+        // The board files a Task whose run broke under Needs you.
+        return { rung: 'failed', lane: 'needsYou', tone: 'broken', word };
       case 'Running':
-        // Task progress does not establish a running engine turn. A working chat promotes its family.
-        return { rung: 'idle', lane: 'idle', tone: 'neutral', word };
+        // The board's Running is an observed run in flight, not a stored
+        // "in progress".
+        return { rung: 'running', lane: 'running', tone: 'active', word };
       case 'Completed':
         return { rung: 'done', lane: 'finished', tone: 'neutral', word };
       case 'Stopped':
@@ -200,7 +224,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         lane: 'finished',
         tone: 'broken',
         word: WORK_STATUS_WORDS.failed,
-        detail: item.failureNotice,
+        detail:
+          typeof item.failureNotice === 'string'
+            ? item.failureNotice
+            : item.failureNotice?.body,
       };
     case 'Stopped':
       return {
@@ -208,7 +235,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         lane: 'finished',
         tone: 'neutral',
         word: WORK_STATUS_WORDS.canceled,
-        reason: item.failureNotice,
+        reason:
+          typeof item.failureNotice === 'string'
+            ? item.failureNotice
+            : item.failureNotice?.body,
       };
     case 'Unanswerable':
       return {
@@ -306,7 +336,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           : {
               rung: 'done' as const,
               tone: 'neutral' as const,
-              word: WORK_STATUS_WORDS.idle,
+              word:
+                item.delegationEnvironmentKind === 'peer'
+                  ? SESSION_STATUS_WORDS.done
+                  : WORK_STATUS_WORDS.idle,
             }),
         lane:
           facts?.resumableDelegationResult && item.unread === false

@@ -9,7 +9,7 @@ import {
   ComposerChoiceSummary,
   ComposerRunSetupClose,
 } from './ComposerChoiceSummary';
-import { ArrowDownGlyph } from './icons/Glyph';
+import { ArrowDownGlyph, WarningGlyph } from './icons/Glyph';
 import './ComposerChoice.css';
 
 type ComposerChoiceProps = Omit<
@@ -86,7 +86,7 @@ export function ComposerChoice({
           aria-hidden="true"
           title={safetyLabel}
         >
-          ⚠
+          <WarningGlyph />
         </span>
       )}
       <ArrowDownGlyph className="choice-caret" />

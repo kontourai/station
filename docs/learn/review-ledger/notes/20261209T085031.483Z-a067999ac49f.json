@@ -1,0 +1,7 @@
+{
+  "revision": "cfc3d5049430b756cc7fbeb0bc84e17510b18444",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the responsive layer guidance against the Chromium menu-backdrop fixtures. The fixture supplies the attention scope required by the header, and its hit tests still cover chrome, visible menu controls, and backdrop dismissal at desktop and phone widths.","inputs":["src-ui/src/__tests__/menu-dismiss-backdrop.hit-test.test.tsx"]}
+  ]
+}

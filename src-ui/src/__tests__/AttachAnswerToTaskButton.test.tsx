@@ -94,7 +94,8 @@ describe('AttachAnswerToTaskButton', () => {
       }),
     );
 
-    expect(screen.queryByRole('dialog')).toBeNull();
+    // The dialog closes only after attach settles, not when it is called.
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(screen.getByText('Answer added to Task “Alpha task”.')).toBeTruthy();
   });
 

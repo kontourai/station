@@ -12,6 +12,7 @@ import {
   REQUIRES_AUTHORIZATION_FETCH,
   remoteTransportFetch,
   ToolServerArgumentClassificationError,
+  UnsavedToolServerSecureFieldError,
 } from '@kontourai/station-shared/mcp';
 import type {
   AuthProvider,
@@ -127,7 +128,8 @@ export function captureToolServerOperationFailure(
     error instanceof ToolServerOperationError ||
     error instanceof StationOwnedToolServerError ||
     error instanceof MissingToolServerArgumentValueError ||
-    error instanceof ToolServerArgumentClassificationError
+    error instanceof ToolServerArgumentClassificationError ||
+    error instanceof UnsavedToolServerSecureFieldError
   ) {
     return error;
   }
@@ -280,7 +282,8 @@ export function classifyToolServerProbeFailure(
 ): ToolServerProbeFailure {
   if (
     error instanceof MissingToolServerArgumentValueError ||
-    error instanceof ToolServerArgumentClassificationError
+    error instanceof ToolServerArgumentClassificationError ||
+    error instanceof UnsavedToolServerSecureFieldError
   ) {
     return { code: 'transport_error', message: error.message };
   }

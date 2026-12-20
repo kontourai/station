@@ -36,16 +36,33 @@ describe('registerManifestRegistryProvider', () => {
     });
     const items = await manager.catalog('plugins');
     expect(items.map((item) => item.catalog?.itemId)).toEqual(
-      expect.arrayContaining(['minimal-layout', 'meeting-notes', 'drops']),
+      expect.arrayContaining([
+        'minimal-layout',
+        'meeting-notes',
+        'drops',
+        'project-board',
+      ]),
     );
     expect(
       items.find((item) => item.catalog?.itemId === 'meeting-notes')?.source,
     ).toBe(
-      'https://github.com/kontourai/station-plugins.git#meeting-notes-v1.1.0',
+      'https://github.com/kontourai/station-plugins.git#meeting-notes-v1.2.0',
     );
     expect(items.find((item) => item.catalog?.itemId === 'drops')?.source).toBe(
       'https://github.com/kontourai/drops.git#v0.2.0',
     );
+    expect(
+      items.find((item) => item.catalog?.itemId === 'project-board'),
+    ).toMatchObject({
+      source:
+        'https://github.com/kontourai/station-plugins.git#project-board-v1.0.0',
+      installed: false,
+      showcase: {
+        steps: expect.arrayContaining([
+          expect.objectContaining({ title: 'Find a blocker' }),
+        ]),
+      },
+    });
     manager.setEnabled(source!.id, false);
     const reopened = new RegistrySourceManager(home);
     const ids = (await reopened.catalog('plugins')).map(
@@ -54,6 +71,7 @@ describe('registerManifestRegistryProvider', () => {
     expect(ids).toContain('minimal-layout');
     expect(ids).not.toContain('meeting-notes');
     expect(ids).not.toContain('drops');
+    expect(ids).not.toContain('project-board');
     expect(ids).not.toContain('product-workshop');
     expect(ids).not.toContain('knowledge-library');
     expect(ids).not.toContain('matt-pocock-engineering');

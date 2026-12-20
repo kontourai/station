@@ -227,67 +227,139 @@ fn verified_host_path(root: &Path) -> Result<PathBuf> {
     dunce::canonicalize(dir).map_err(|_| INSTALL)
 }
 
-fn install(root: &Path, tmp: &Path, channel: &str, online: bool) -> Result<PathBuf> {
-    let (origin, pin) = pin()?;
-    let node = extract(tmp, &distribution(root, &origin, &pin, online)?, &pin)?;
-    let script = tmp.join("host-installer.cjs");
-    fs::write(&script, INSTALLER).map_err(|_| STORAGE)?;
-    let confirmation = tmp.join("verified");
-    let status = run(
-        private_command(&node, root)
-            .arg("--disable-sigusr1")
-            .arg(script)
-            .arg(channel)
-            .arg(if online { "install" } else { "offline" })
-            .stdout(File::create_new(&confirmation).map_err(|_| STORAGE)?),
-        600,
-    )?;
-    match status.code() {
-        Some(0) if fs::read(&confirmation).as_deref().ok() == Some(b"verified") => {
-            verified_host_path(root)
-        }
-        Some(10) => Err("Update the Station app before installing this host."),
-        Some(11) => {
-            Err("This host needs a different desktop launcher. Install a compatible Station app.")
-        }
-        Some(12) => Err("Station could not verify the local host. Check the signed release and your connection, or repair the installed host before reopening Station."),
-        _ => Err(INSTALL),
+// Held for the lifetime of an installed app. A second process must not
+// mistake a live trial for a crash and restore a home under a running host.
+#[derive(Debug)]
+pub(super) struct InstalledHost {
+    pub(super) root: PathBuf,
+    channel: String,
+    _lock: File,
+}
+
+const RECOVERY: &str = "Station could not finish a local update safely. Keep the backup and check the Station home before retrying.";
+
+fn entry_exists(root: &Path, name: &str) -> Result<bool> {
+    match root.join(name).symlink_metadata() {
+        Ok(_) => Ok(true),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(false),
+        _ => Err(STORAGE),
     }
 }
 
-pub(super) fn acquire(root: &Path, channel: &str, online: bool) -> Result<PathBuf> {
-    if !root.is_absolute() || !matches!(channel, "stable" | "nightly") {
-        return Err(STORAGE);
+impl InstalledHost {
+    fn open(root: &Path, channel: &str) -> Result<Self> {
+        if !root.is_absolute() || !matches!(channel, "stable" | "nightly") {
+            return Err(STORAGE);
+        }
+        if root.try_exists().map_err(|_| STORAGE)? {
+            validate_station_profile_store_root(root).map_err(|_| STORAGE)?;
+        } else {
+            ensure_station_profile_store_root(root).map_err(|_| STORAGE)?;
+        }
+        let path = root.join("install.lock");
+        match path.symlink_metadata() {
+            Ok(meta) if meta.is_file() => {}
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+            _ => return Err(STORAGE),
+        }
+        let lock = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path)
+            .map_err(|_| STORAGE)?;
+        lock.try_lock()
+            .map_err(|_| "Another Station app is using this host. Close it and reopen Station.")?;
+        Ok(Self {
+            root: root.to_owned(),
+            channel: channel.to_owned(),
+            _lock: lock,
+        })
     }
-    if root.try_exists().map_err(|_| STORAGE)? {
-        validate_station_profile_store_root(root).map_err(|_| STORAGE)?;
-    } else {
-        ensure_station_profile_store_root(root).map_err(|_| STORAGE)?;
+
+    pub(super) fn invoke(&self, online: bool, args: &[&std::ffi::OsStr]) -> Result<Vec<u8>> {
+        let tmp = self
+            .root
+            .join(format!(".bootstrap-{}", uuid::Uuid::new_v4()));
+        fs::create_dir(&tmp).map_err(|_| STORAGE)?;
+        let out = self.run_installer(&tmp, online, args);
+        let _ = fs::remove_dir_all(tmp);
+        out
     }
-    let path = root.join("install.lock");
-    match path.symlink_metadata() {
-        Ok(meta) if meta.is_file() => {}
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
-        _ => return Err(STORAGE),
+
+    fn run_installer(
+        &self,
+        tmp: &Path,
+        online: bool,
+        args: &[&std::ffi::OsStr],
+    ) -> Result<Vec<u8>> {
+        let (origin, pin) = pin()?;
+        let node = extract(tmp, &distribution(&self.root, &origin, &pin, online)?, &pin)?;
+        let script = tmp.join("host-installer.cjs");
+        fs::write(&script, INSTALLER).map_err(|_| STORAGE)?;
+        let result = tmp.join("result");
+        let status = run(
+            private_command(&node, &self.root)
+                .arg("--disable-sigusr1")
+                .arg(script)
+                .arg(&self.channel)
+                .args(args)
+                .stdout(File::create_new(&result).map_err(|_| STORAGE)?),
+            if matches!(
+                args.first().and_then(|s| s.to_str()),
+                Some("recover" | "begin")
+            ) {
+                2400
+            } else {
+                600
+            },
+        )?;
+        match status.code() {
+            Some(0) => {
+                let mut bytes = Vec::new();
+                File::open(result)
+                    .map_err(|_| STORAGE)?
+                    .take(8193)
+                    .read_to_end(&mut bytes)
+                    .map_err(|_| STORAGE)?;
+                if bytes.is_empty() || bytes.len() > 8192 {
+                    return Err(INSTALL);
+                }
+                Ok(bytes)
+            }
+            Some(10) => Err("Update the Station app before installing this host."),
+            Some(11) => Err("This host needs a different desktop launcher. Install a compatible Station app."),
+            Some(12) => Err("Station could not verify the local host. Check the signed release and your connection, or repair the installed host before reopening Station."),
+            _ => Err(INSTALL),
+        }
     }
-    let lock = OpenOptions::new()
-        .read(true)
-        .write(true)
-        .create(true)
-        .truncate(false)
-        .open(path)
-        .map_err(|_| STORAGE)?;
-    lock.try_lock().map_err(|_| {
-        "Another Station app is setting up this host. Wait for it to finish and reopen Station."
-    })?;
-    if !online && !root.join("active").exists() {
-        return Err(POLICY);
+
+    fn verify(&self, online: bool) -> Result<PathBuf> {
+        if !online && !entry_exists(&self.root, "active")? {
+            return Err(POLICY);
+        }
+        let operation = if online { "install" } else { "offline" };
+        if self.invoke(online, &[operation.as_ref()])? != b"verified" {
+            return Err(INSTALL);
+        }
+        verified_host_path(&self.root)
     }
-    let tmp = root.join(format!(".bootstrap-{}", uuid::Uuid::new_v4()));
-    fs::create_dir(&tmp).map_err(|_| STORAGE)?;
-    let out = install(root, &tmp, channel, online);
-    let _ = fs::remove_dir_all(tmp);
-    out
+
+    pub(super) fn resume(&self, home: &Path) -> Result<PathBuf> {
+        if entry_exists(&self.root, "trial.json")? {
+            self.invoke(false, &["recover".as_ref(), home.as_os_str()])
+                .map_err(|_| RECOVERY)?;
+            if entry_exists(&self.root, "trial.json")? {
+                return Err(RECOVERY);
+            }
+        }
+        self.verify(false)
+    }
+}
+
+fn acquire(root: &Path, channel: &str, online: bool) -> Result<PathBuf> {
+    InstalledHost::open(root, channel)?.verify(online)
 }
 
 #[cfg(test)]
@@ -451,6 +523,21 @@ mod tests {
     }
 
     #[test]
+    fn second_desktop_cannot_recover_an_in_progress_trial() {
+        let temp = tempfile::tempdir().unwrap();
+        let root = temp.path().join("private");
+        let first = InstalledHost::open(&root, "nightly").unwrap();
+        fs::write(root.join("trial.json"), b"{}").unwrap();
+        assert!(InstalledHost::open(&root, "nightly")
+            .unwrap_err()
+            .contains("Another Station app"));
+        drop(first);
+        let restarted = InstalledHost::open(&root, "nightly").unwrap();
+        assert_eq!(restarted.resume(temp.path()).unwrap_err(), RECOVERY);
+        assert!(root.join("trial.json").exists());
+        assert!(!root.join("active").exists());
+    }
+    #[test]
     fn managed_policy_refuses_first_install_before_download() {
         let root = tempfile::tempdir().unwrap();
         let dir = root.path().join("private");
@@ -476,6 +563,7 @@ pub(super) fn start(
     app: tauri::AppHandle,
     channel: &'static str,
     online: bool,
+    home: PathBuf,
     finish: impl FnOnce(&tauri::AppHandle, PathBuf) -> std::result::Result<(), Box<dyn std::error::Error>>
         + Send
         + 'static,
@@ -486,7 +574,9 @@ pub(super) fn start(
         return;
     };
     let root = dunce::simplified(&data).join("managed-host").join(channel);
-    let installed = match root.join("active").try_exists() {
+    let installed = match entry_exists(&root, "active")
+        .and_then(|active| Ok(active || entry_exists(&root, "trial.json")?))
+    {
         Ok(found) => found,
         Err(_) => return refuse(&app, STORAGE),
     };
@@ -510,14 +600,19 @@ pub(super) fn start(
     app.manage(StartupGate(gate));
     tauri::async_runtime::spawn_blocking(move || {
         // An existing installation is never permission to download code.
-        let result = acquire(&root, channel, false);
+        let result = InstalledHost::open(&root, channel).and_then(|host| {
+            let path = host.resume(&home)?;
+            Ok((host, path))
+        });
         let main = app.clone();
         if app
             .run_on_main_thread(move || {
                 let _pending = pending;
                 match result {
                     Err(reason) => refuse(&main, reason),
-                    Ok(path) => {
+                    Ok((host, path)) => {
+                        main.manage(super::managed_update::Updates::new(&host.root, online));
+                        main.manage(host);
                         if let Err(error) = finish(&main, path) {
                             log::error!("Local Station startup failed: {error}");
                             refuse(&main, "Check the desktop logs and reopen Station.");

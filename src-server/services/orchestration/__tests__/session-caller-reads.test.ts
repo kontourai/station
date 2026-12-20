@@ -319,7 +319,8 @@ test('hot statement survives cold dynamic query churn while the oldest cold quer
   const { store } = fixture();
   const prepare = vi.spyOn(store['db'], 'prepare');
   store.readGlobalSequence('event-1');
-  for (let count = 1; count <= 34; count++) {
+  // The store keeps 128 statements: 130 distinct method counts churn past it.
+  for (let count = 1; count <= 130; count++) {
     store.listEventPayloads(
       'thread',
       Array.from({ length: count }, (_, n) => `method-${n}`),

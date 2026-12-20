@@ -9,6 +9,7 @@ import NotificationDeliverySettings from '../views/settings/NotificationDelivery
 import { NotificationSoundSettings } from '../views/settings/NotificationSoundSettings';
 
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useNotificationPreferencesQuery: () => ({
     data: {
       ...defaultNotificationPreferences(),

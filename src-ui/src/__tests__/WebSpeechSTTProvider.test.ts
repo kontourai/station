@@ -16,6 +16,8 @@ interface MockRec {
   interimResults: boolean;
   lang: string;
   onstart: RecognitionHandler;
+  onspeechstart?: () => void;
+  onspeechend?: () => void;
   onresult: RecognitionHandler;
   onerror: RecognitionHandler;
   onend: RecognitionHandler;
@@ -25,7 +27,7 @@ interface MockRec {
   // Test helpers
   _fireStart(): void;
   _fireResult(transcript: string): void;
-  _fireError(): void;
+  _fireError(error?: string): void;
   _fireEnd(): void;
 }
 
@@ -49,8 +51,8 @@ function makeMockRec(): MockRec {
         results: [{ 0: { transcript }, length: 1 }],
       });
     },
-    _fireError() {
-      rec.onerror?.();
+    _fireError(error?: string) {
+      rec.onerror?.(error ? { error } : undefined);
     },
     _fireEnd() {
       rec.onend?.();
@@ -146,6 +148,37 @@ describe('WebSpeechSTTProvider', () => {
       await startProvider(p);
       expect(lastRec).toBeNull();
     });
+
+    it('names the insecure connection when plain HTTP removed microphone capture', async () => {
+      // A browser on another computer's http:// address has neither a secure
+      // context nor `navigator.mediaDevices`.
+      vi.stubGlobal('window', {
+        SpeechRecognition: SpeechRecognitionMock,
+        isSecureContext: false,
+      });
+      Object.defineProperty(globalThis.navigator, 'mediaDevices', {
+        configurable: true,
+        value: undefined,
+      });
+      const p = await getProvider();
+
+      expect(p.isSupported).toBe(false);
+      expect(p.unsupportedReason).toBe(
+        'Microphone input needs a secure connection. Open Station over HTTPS.',
+      );
+      await startProvider(p);
+      expect(lastRec).toBeNull();
+    });
+
+    it('says the browser has no recognition before asking for a microphone', async () => {
+      vi.stubGlobal('window', {});
+      const p = await getProvider();
+
+      expect(p.isSupported).toBe(false);
+      expect(p.unsupportedReason).toBe(
+        'Speech recognition is unavailable in this browser. Choose another input service in Voice settings.',
+      );
+    });
   });
 
   describe('startListening → listening', () => {
@@ -159,6 +192,22 @@ describe('WebSpeechSTTProvider', () => {
 
       expect(p.state).toBe('listening');
       expect(listener).toHaveBeenCalled();
+    });
+
+    it('reports speech boundaries only for the live recognition attempt', async () => {
+      const p = await getProvider();
+      const onActivity = vi.fn();
+      p.startListening({ onActivity });
+      await Promise.resolve();
+      const first = lastRec!;
+      first.onspeechstart?.();
+      first.onspeechend?.();
+      expect(onActivity.mock.calls).toEqual([[true], [false]]);
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalledOnce();
+      p.cancelListening();
+      await startProvider(p);
+      first.onspeechstart?.();
+      expect(onActivity).toHaveBeenCalledTimes(2);
     });
 
     it('accumulates transcript from onresult events', async () => {
@@ -212,15 +261,43 @@ describe('WebSpeechSTTProvider', () => {
       expect(p.state).toBe('error');
     });
 
-    it('auto-recovers to idle after ERROR_RESET_MS', async () => {
+    it('keeps the error and its sentence until the next attempt', async () => {
       const p = await getProvider();
       await startProvider(p);
       lastRec!._fireStart();
       lastRec!._fireError();
 
       expect(p.state).toBe('error');
-      vi.advanceTimersByTime(1500);
-      expect(p.state).toBe('idle');
+      // The sentence used to vanish after 1.5 seconds, before it could be read.
+      vi.advanceTimersByTime(60_000);
+      expect(p.state).toBe('error');
+      expect(p.errorMessage).toBe(
+        'Speech recognition failed. Try the microphone again.',
+      );
+
+      await startProvider(p);
+      expect(p.state).toBe('listening');
+      expect(p.errorMessage).toBeUndefined();
+    });
+
+    it.each([
+      ['not-allowed', 'Microphone permission was denied.'],
+      [
+        'service-not-allowed',
+        'This browser does not allow speech recognition.',
+      ],
+      ['network', 'speech service could not be reached.'],
+      ['no-speech', 'No speech detected.'],
+      ['audio-capture', 'No microphone was found.'],
+      ['language-not-supported', 'does not support this language.'],
+    ])('says what a %s recognizer failure needs', async (code, sentence) => {
+      const p = await getProvider();
+      await startProvider(p);
+      lastRec!._fireStart();
+      lastRec!._fireError(code);
+
+      expect(p.state).toBe('error');
+      expect(p.errorMessage).toContain(sentence);
     });
 
     it('does not override error state when recognition fires onend', async () => {
@@ -234,18 +311,16 @@ describe('WebSpeechSTTProvider', () => {
       expect(p.state).toBe('error'); // error state preserved
     });
 
-    it('clears error timer when startListening is called again', async () => {
+    it('a new attempt after a failure listens and stays listening', async () => {
       const p = await getProvider();
       await startProvider(p);
       lastRec!._fireStart();
       lastRec!._fireError();
 
-      // Start listening again — timer must be cleared
       await startProvider(p);
       lastRec!._fireStart();
 
       vi.advanceTimersByTime(1500);
-      // Should still be listening (new session), not idled by old timer
       expect(p.state).toBe('listening');
     });
   });
@@ -294,7 +369,7 @@ describe('WebSpeechSTTProvider', () => {
       expect(p.transcript).toBe('final words');
     });
 
-    it('clears error timer when stopped', async () => {
+    it('keeps a failed capture visible when stopped', async () => {
       const p = await getProvider();
       await startProvider(p);
       lastRec!._fireStart();
@@ -302,7 +377,6 @@ describe('WebSpeechSTTProvider', () => {
 
       p.stopListening();
       vi.advanceTimersByTime(1500);
-      // Stopping after a failed capture keeps the error visible.
       expect(p.state).toBe('error');
     });
   });

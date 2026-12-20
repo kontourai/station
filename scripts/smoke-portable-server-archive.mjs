@@ -516,9 +516,18 @@ async function bootAndProbe({
     const official = catalog.data.filter(
       (entry) => entry.catalogSourceName === 'Kontour AI',
     );
+    const pins = JSON.parse(
+      readFileSync(
+        new URL('../examples/registry/optional-packages.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const remote = official.filter(
+      (entry) => !pins.some((pin) => pin.id === entry.catalog?.itemId),
+    );
     if (
-      official.length !== 5 ||
-      !official.every(
+      remote.length !== 5 ||
+      !remote.every(
         (entry) =>
           entry.showcase &&
           entry.source.startsWith('https://github.com/kontourai/') &&
@@ -526,7 +535,33 @@ async function bootAndProbe({
       )
     )
       fail('Fresh archive is missing versioned Kontour AI listings or covers');
-    log('Fresh archive exposes local examples and versioned Kontour AI apps');
+    for (const pin of pins) {
+      const item = official.find((entry) => entry.catalog?.itemId === pin.id);
+      if (
+        !item?.showcase ||
+        item.installed !== false ||
+        item.version !== pin.version ||
+        realpathSync(item.source) !==
+          realpathSync(join(root, 'examples/registry/packages', pin.id))
+      )
+        fail(
+          `Expected ${pin.id} to be available locally and await installation`,
+        );
+      const manifest = JSON.parse(
+        readFileSync(join(item.source, 'plugin.json'), 'utf8'),
+      );
+      if (
+        manifest.name !== pin.id ||
+        manifest.version !== pin.version ||
+        !existsSync(join(item.source, pin.entrypoint)) ||
+        !existsSync(
+          join(item.source, pin.entrypoint.replace(/\.js$/, '.css')),
+        ) ||
+        !existsSync(join(item.source, 'layout.json'))
+      )
+        fail(`Incomplete or mismatched local package for ${pin.id}`);
+    }
+    log('Fresh archive exposes local examples and optional Kontour AI apps');
     const identity = await getJson(
       `http://127.0.0.1:${serverPort}/api/system/instance`,
       authorization,

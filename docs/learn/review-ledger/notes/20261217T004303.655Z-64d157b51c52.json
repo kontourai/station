@@ -1,0 +1,7 @@
+{
+  "revision": "ef7627934152b5cbe7ebfd4df80483cddbe115b3",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the shorter disabled-preview message against the Settings entry. It still points to Settings and changes neither activation nor file handling.","inputs":["src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx"]}
+  ]
+}

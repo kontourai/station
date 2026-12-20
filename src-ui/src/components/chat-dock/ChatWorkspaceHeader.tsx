@@ -1,6 +1,8 @@
+import type { ConversationOwningAutomation } from '@kontourai/station-contracts/orchestration';
 import {
   type ReactNode,
   type RefObject,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -13,32 +15,28 @@ import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import {
-  AgentGlyph,
   ArrowDownGlyph,
   ArrowLeftGlyph,
-  BoardGlyph,
-  BrainGlyph,
-  BranchGlyph,
-  CheckGlyph,
-  CloseGlyph,
   CodeGlyph,
   DiffGlyph,
-  DocumentGlyph,
-  EditGlyph,
   ExpandGlyph,
-  InboxGlyph,
-  InfoGlyph,
   NewChatGlyph,
-  RefreshGlyph,
   RestoreGlyph,
-  SettingsGlyph,
   SidebarGlyph,
-  TargetGlyph,
-  TimeGlyph,
 } from '../icons/Glyph';
+import { StationRunLabel } from '../StationRunLabel';
+import { AutomationOwnerTag } from './AutomationOwnerTag';
+import { AutomationChatChip } from './ChatDockActiveIdentity';
+import { ChatsBackMark } from './ChatsBackMark';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
-import { inboxToggleLabel } from './inbox-toggle-label';
+import { chatMenuGlyph, chatMenuRows } from './chatMenuRows';
+import {
+  type DockChromeShowing,
+  dockChromeActions,
+  dockSizeLabel,
+} from './dockChromeActions';
+import { chatsBehind, inboxToggleLabel } from './inbox-toggle-label';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
 
@@ -46,8 +44,13 @@ interface ChatWorkspaceHeaderProps {
   chrome: DockShellChrome;
   title: string;
   meta?: string;
+  stationName?: string;
   showMeta?: boolean;
   parentChat?: SideChatParentLink;
+  /** #5869: an automation chat; shows the "Automation chat" chip. */
+  automationHeld?: boolean;
+  /** The Automation that owns this chat; tagged beside its title. */
+  automation?: ConversationOwningAutomation;
   isMobile: boolean;
   fullscreen: boolean;
   paletteAnchor: RefObject<HTMLDivElement | null>;
@@ -55,7 +58,13 @@ interface ChatWorkspaceHeaderProps {
     column: boolean;
     open: boolean;
     needsYou: number;
+    /** Chats that are working, the one on screen included. */
     working: number;
+    /**
+     * The chat on screen is one of `working`. A phone's Back mark speaks for
+     * the chats behind it, so it leaves that one out.
+     */
+    workingHere?: boolean;
     unread: number;
     trigger: RefObject<HTMLButtonElement | null>;
     onToggle: () => void;
@@ -67,33 +76,16 @@ interface ChatWorkspaceHeaderProps {
     onOpen: (trigger: HTMLElement) => void;
   };
   changes?: { count: number; open: boolean; onOpen: () => void };
+  /** A computer's bar only: a phone reaches it from the menu's View group. */
+  codingLayout?: { label: string; onSelect: () => void };
+  /** What the pane holds, for `dockChromeActions`. A chat when absent. */
+  showing?: Exclude<DockChromeShowing, 'inbox'>;
+  /** The Chats list beside this pane (the Chats page) has New chat. */
+  inboxBeside?: boolean;
+  onNewChat?: () => void;
   actions: readonly ChatWorkspaceAction[];
   notice?: ReactNode;
 }
-
-const glyphs: Record<string, typeof InfoGlyph> = {
-  'new-chat': NewChatGlyph,
-  'open-chats': InboxGlyph,
-  'open-in-chats': InboxGlyph,
-  'open-in-dock': SidebarGlyph,
-  'panel-files': DiffGlyph,
-  'browse-turns': TimeGlyph,
-  'event-replay': TimeGlyph,
-  'turn-into-task': BoardGlyph,
-  'panel-context': TargetGlyph,
-  'chat-settings': SettingsGlyph,
-  rename: EditGlyph,
-  fork: BranchGlyph,
-  'open-side-chat': BranchGlyph,
-  'tool-details': CodeGlyph,
-  reasoning: BrainGlyph,
-  'private-memory': BrainGlyph,
-  'close-chat': CloseGlyph,
-  summary: DocumentGlyph,
-  'switch-agent': AgentGlyph,
-  'fresh-context': RefreshGlyph,
-  'mark-done': CheckGlyph,
-};
 
 function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   const { chrome, isMobile, fullscreen, changes, details, actions } = props;
@@ -129,12 +121,12 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
   const docked = !fullscreen && !isMobile;
   const canMaximize = (docked || isMobile) && chrome.canMaximize;
   const compactChanges = !isMobile && width <= 560;
-  const MaximizeGlyph = chrome.isDockMaximized ? RestoreGlyph : ExpandGlyph;
-  const maximizeLabel = chrome.isDockMaximized ? 'Restore size' : 'Maximize';
   const changeLabel = changes
     ? `${changes.count} ${changes.count === 1 ? 'file' : 'files'}`
     : undefined;
-  const changesFolded = width <= (isMobile ? 360 : 330);
+  // A phone's bar holds Back, the title and three controls at most, so the
+  // changes count is always a row of its menu.
+  const changesFolded = isMobile || width <= 330;
   const folded: OverflowAction[] = [];
   if (changes && changesFolded)
     folded.push({
@@ -145,77 +137,48 @@ function useChatHeaderModel(props: ChatWorkspaceHeaderProps) {
       checked: changes.open,
       onSelect: changes.onOpen,
     });
-  const thisChat: OverflowAction[] = details
-    ? [
-        {
-          key: 'details',
-          label: 'Details',
-          glyph: <InfoGlyph />,
-          haspopup: details.inline ? undefined : 'dialog',
-          expanded: details.open,
-          shortcut: detailsShortcut || undefined,
-          onSelect: details.onOpen,
-        },
-      ]
-    : [];
-  const show: OverflowAction[] = [];
-  const layout: OverflowAction[] = [];
-  const settings: OverflowAction[] = [];
-  const developer: OverflowAction[] = [];
-  const sections = { show, dock: layout, settings, developer };
-  for (const action of actions) {
-    if (
-      [
-        'session-context',
-        'panel-files',
-        'conversation-stats',
-        'open-chats',
-        'browse-conversations',
-        'session-inventory',
-        'background-tasks',
-        'full-screen',
-      ].includes(action.key) ||
-      action.group === 'copy' ||
-      action.group === 'about'
-    )
-      continue;
-    const Glyph = glyphs[action.key] ?? InfoGlyph;
-    const row = { ...action, glyph: <Glyph /> };
-    const section =
-      action.group && Object.hasOwn(sections, action.group)
-        ? sections[action.group as keyof typeof sections]
-        : thisChat;
-    section.push(action.group === 'show' ? { ...row, toggle: true } : row);
-  }
-  layout.push(
+  // One table (`chatMenuRows`) groups and orders the rows for both surfaces:
+  // the menu lists each group under its name, the phone's sheet folds it.
+  const listed: (OverflowAction & { group?: string })[] = [
+    ...(details
+      ? [
+          {
+            key: 'details',
+            label: 'Details',
+            haspopup: details.inline ? undefined : ('dialog' as const),
+            expanded: details.open,
+            shortcut: detailsShortcut || undefined,
+            onSelect: details.onOpen,
+          },
+        ]
+      : []),
+    ...folded,
+    ...actions.map((action) =>
+      action.group === 'show' ? { ...action, toggle: true } : action,
+    ),
     ...(
       slots?.regionMenu?.actions.filter((action) =>
         action.key.startsWith('add-'),
       ) ?? []
-    ).map((action) => ({ ...action, glyph: <NewChatGlyph /> })),
+    ).map((action) => ({
+      ...action,
+      group: 'dock',
+      glyph: <NewChatGlyph />,
+    })),
+  ];
+  const rows = chatMenuRows(
+    listed.map((row) => {
+      const Glyph = chatMenuGlyph(row.key);
+      return Glyph && !row.glyph ? { ...row, glyph: <Glyph /> } : row;
+    }),
+    isMobile,
   );
-  const rows = [...folded];
-  for (const [heading, group] of [
-    ['This chat', thisChat],
-    ['Show', show],
-    ['Layout', layout],
-    [undefined, settings],
-    ['Developer', developer],
-  ] as const) {
-    if (group.length === 0) continue;
-    rows.push(
-      { ...group[0], heading, separatorBefore: rows.length > 0 },
-      ...group.slice(1),
-    );
-  }
   return {
     header,
     slots,
     docked,
     showMaximize: canMaximize,
     compactChanges,
-    MaximizeGlyph,
-    maximizeLabel,
     changeLabel,
     changesFolded,
     rows,
@@ -240,14 +203,72 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
     (compactInboxOpen
       ? 'Back to chat'
       : isMobile
-        ? 'Back to Chats'
+        ? 'Back to chats'
         : inboxToggleLabel(
             inbox.open,
             inbox.needsYou,
             inbox.working,
             inbox.unread,
           ));
+  // A phone's Back to Chats says what the chats behind it are doing as its
+  // description and one mark; the wider bar's toggle names them.
+  const chatsStatusId = useId();
+  const behind =
+    isMobile && inbox
+      ? chatsBehind(inbox.working, Boolean(inbox.workingHere), inbox.unread)
+      : undefined;
   const title = compactInboxOpen ? 'Chats' : props.title;
+  // Which of New chat, the size control and the menu, and in what order.
+  const bar = dockChromeActions({
+    dock: props.fullscreen || chrome.isDockOpen ? 'open' : 'collapsed',
+    showing: compactInboxOpen ? 'inbox' : (props.showing ?? 'chat'),
+    maximized: chrome.isDockMaximized,
+    canMaximize: model.showMaximize,
+    phone: isMobile,
+    menuHasRows: model.rows.length > 0,
+    inboxBeside: props.inboxBeside || Boolean(inbox?.column && inbox.open),
+  });
+  // Drawn in `bar.order`, which is also their order in the document.
+  const controls = {
+    menu: (
+      <ActionOverflowMenu
+        key="menu"
+        label="More"
+        actions={model.rows}
+        presentation={isMobile ? 'sheet' : 'menu'}
+        sheetTitle={title}
+        showIndicators
+        triggerRef={details?.trigger}
+        triggerClassName="chat-workspace-header__more"
+      />
+    ),
+    newChat: props.onNewChat && (
+      <button
+        key="newChat"
+        type="button"
+        className="chat-workspace-header__new"
+        aria-label="New chat"
+        title="New chat"
+        data-no-dock-drag=""
+        onClick={props.onNewChat}
+      >
+        <NewChatGlyph />
+      </button>
+    ),
+    size: bar.size && (
+      <button
+        key="size"
+        type="button"
+        className="chat-workspace-header__maximize"
+        aria-label={dockSizeLabel(bar.size)}
+        title={dockSizeLabel(bar.size)}
+        onClick={chrome.toggleDockMaximize}
+      >
+        {bar.size === 'restore' ? <RestoreGlyph /> : <ExpandGlyph />}
+      </button>
+    ),
+  };
+  const meta = (isMobile || props.showMeta) && props.meta;
   const header = (
     <div
       ref={model.header}
@@ -274,20 +295,34 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         <button
           ref={inbox.trigger}
           type="button"
-          className="chat-workspace-header__chats chat-dock__inbox-toggle"
+          className={`chat-workspace-header__chats chat-dock__inbox-toggle${isMobile ? ' chats-back' : ''}`}
           aria-label={inboxLabel}
-          title={inboxLabel}
+          aria-describedby={behind?.label ? chatsStatusId : undefined}
+          title={behind?.label ? `${inboxLabel}, ${behind.label}` : inboxLabel}
           aria-expanded={inbox.open}
-          data-unread={!inbox.open && inbox.unread > 0 ? '' : undefined}
+          data-unread={
+            !isMobile && !inbox.open && inbox.unread > 0 ? '' : undefined
+          }
           data-reveal-chat=""
           data-working-chat-origin=""
           onClick={inbox.onToggle}
         >
-          {isMobile || compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
-          {!inbox.open && inbox.working > 0 && (
-            <span className="chat-dock__inbox-working" aria-hidden="true">
-              {inbox.working}
-            </span>
+          {behind ? (
+            <ChatsBackMark
+              working={behind.working}
+              unread={inbox.unread}
+              status={behind.label}
+              statusId={chatsStatusId}
+            />
+          ) : (
+            <>
+              {compactInboxOpen ? <ArrowLeftGlyph /> : <SidebarGlyph />}
+              {!inbox.open && inbox.working > 0 && (
+                <span className="chat-dock__inbox-working" aria-hidden="true">
+                  {inbox.working}
+                </span>
+              )}
+            </>
           )}
         </button>
       )}
@@ -305,13 +340,38 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
-            {!compactInboxOpen &&
-              (isMobile || props.showMeta) &&
-              props.meta && <small>{props.meta}</small>}
+            {!compactInboxOpen && (props.stationName || meta) && (
+              <small>
+                {props.stationName && (
+                  <StationRunLabel label={props.stationName} />
+                )}
+                {props.stationName && meta && ' · '}
+                {meta}
+              </small>
+            )}
           </div>
         )}
+        {props.automation && !childTrail && !compactInboxOpen && (
+          <AutomationOwnerTag automation={props.automation} link />
+        )}
+        {props.automationHeld && <AutomationChatChip />}
       </div>
       <div className="chat-workspace-header__actions">
+        {props.codingLayout &&
+          !isMobile &&
+          !compactInboxOpen &&
+          !childTrail && (
+            <button
+              type="button"
+              className="chat-workspace-header__coding"
+              aria-label={props.codingLayout.label}
+              title={props.codingLayout.label}
+              data-no-dock-drag=""
+              onClick={props.codingLayout.onSelect}
+            >
+              <CodeGlyph />
+            </button>
+          )}
         {changes && !model.changesFolded && (
           <button
             type="button"
@@ -327,28 +387,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
             </span>
           </button>
         )}
-        {!compactInboxOpen && (
-          <ActionOverflowMenu
-            label="More"
-            actions={model.rows}
-            presentation={isMobile ? 'sheet' : 'menu'}
-            sheetTitle={title}
-            showIndicators
-            triggerRef={details?.trigger}
-            triggerClassName="chat-workspace-header__more"
-          />
-        )}
-        {model.showMaximize && (
-          <button
-            type="button"
-            className="chat-workspace-header__maximize"
-            aria-label={model.maximizeLabel}
-            title={model.maximizeLabel}
-            onClick={chrome.toggleDockMaximize}
-          >
-            <model.MaximizeGlyph />
-          </button>
-        )}
+        {bar.order.map((control) => controls[control])}
         {model.docked && (
           <button
             type="button"

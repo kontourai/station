@@ -220,6 +220,31 @@ test.describe
         await expect(
           panel.getByText(personalRoot.id, { exact: true }),
         ).toBeVisible();
+        const graph = page.getByRole('region', { name: 'Source graph' });
+        await panel.getByRole('button', { name: 'Graph', exact: true }).click();
+        const checklist = graph.getByRole('button', {
+          name: /Deployment checklist/,
+        });
+        await checklist.click();
+        await graph.getByRole('button', { name: 'Add linked note' }).click();
+        await graph.getByLabel('Title', { exact: true }).fill('Rollback owner');
+        await graph
+          .getByLabel('Note', { exact: true })
+          .fill('Ask Lee before reverting.');
+        await graph.getByRole('button', { name: 'Save note' }).click();
+        await expect(
+          graph.getByRole('button', { name: /Deployment checklist Links to/ }),
+        ).toBeVisible();
+        await graph
+          .getByRole('button', { name: 'Search', exact: true })
+          .click();
+        await expect(lookup).toHaveValue('atlas-1187');
+        await page.reload();
+        await panel.getByRole('button', { name: 'Graph', exact: true }).click();
+        await checklist.click();
+        await expect(
+          graph.getByRole('button', { name: /Rollback owner Linked from/ }),
+        ).toBeVisible();
       } finally {
         expect(
           (
@@ -265,10 +290,14 @@ test.describe
         ).toBe(true);
       await setPreview(true);
       try {
+        await page.goto('/customize/knowledge');
+        await page.getByRole('button', { name: 'Start notes' }).click();
+        await expect(
+          page
+            .getByRole('region', { name: 'Search sources' })
+            .getByRole('button', { name: 'Add note' }),
+        ).toBeVisible();
         await page.goto('/settings?view=knowledge');
-        await section
-          .getByRole('button', { name: 'Create recommended store' })
-          .click();
         const add = section.getByRole('button', { name: 'Add note' });
         await expect(add).toBeVisible();
         await section.getByRole('button', { name: 'Connect folder' }).click();
@@ -404,6 +433,24 @@ test.describe
         await expect(
           panel.getByText(/Nothing in this source matches/),
         ).toBeVisible();
+        writeFileSync(
+          join(vaultDir, 'plan.md'),
+          'See [[welcome]] for the release.',
+        );
+        await panel.getByRole('button', { name: 'Graph', exact: true }).click();
+        const graph = page.getByRole('region', { name: 'Source graph' });
+        await graph
+          .getByLabel('Graph source')
+          .selectOption({ label: `Personal · ${basename(vaultDir)}` });
+        await graph.getByRole('button', { name: /plan\.md/ }).click();
+        await expect(
+          graph.getByRole('button', {
+            name: /welcome\.md Links to · wikilink/,
+          }),
+        ).toBeVisible();
+        await expect(
+          graph.getByRole('button', { name: 'Add linked note' }),
+        ).toHaveCount(0);
         await page.goto('/settings?view=knowledge');
         await folder.getByRole('button', { name: 'Disconnect' }).click();
         const dialog = page.getByRole('dialog', { name: 'Disconnect folder?' });

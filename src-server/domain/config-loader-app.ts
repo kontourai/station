@@ -28,6 +28,7 @@ import { assertSafeContextText } from '../services/orchestration/context-safety.
 import { APP_CONFIG_SEED } from './app-config-seed.js';
 import { overlayManagedAppSettings } from './managed-settings.js';
 import { validator } from './validator.js';
+import { seedValleyDefault } from './workspace-background.js';
 
 // The literal values live in `app-config-seed.ts`, a leaf module the
 // provenance builder also reads so it can tell a value this loader SEEDED
@@ -362,6 +363,7 @@ async function loadAppConfigFileInternal(
           { expectedSourceSignature: null },
           authority,
         );
+        await seedValleyDefault(projectHomeDir);
         return defaultConfig;
       } catch (error) {
         if (error instanceof AppConfigConflictError) continue;

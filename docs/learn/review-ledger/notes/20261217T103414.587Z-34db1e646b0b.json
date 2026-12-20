@@ -1,0 +1,7 @@
+{
+  "revision": "12fde6c82252a6092cdb5b68998082dd31d28865",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Re-checked getting-started's Chats refresh claims after the review fixes: the failed-refresh alert keeps its title and Retry; with the preview, Hide until it changes sits under the title and the warning is keyed on the failed reads alone, kept while a read is pending or retrying. The documented header status, age note and offline note are unchanged.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]}
+  ]
+}

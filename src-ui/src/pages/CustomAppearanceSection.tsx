@@ -31,6 +31,7 @@ import { PageSection } from '../components/PageSection';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
+import { SCENE_NAMES } from '../lib/appearance-scenes';
 import {
   getCustomAppearanceSnapshot,
   leaveCustomAppearanceSafeMode,
@@ -45,6 +46,7 @@ import {
 import {
   AppearanceLibrary,
   AppearanceVisualControls,
+  BackgroundControls,
   SaveAppearanceToLibrary,
 } from './AppearanceStudio';
 
@@ -159,11 +161,13 @@ function ColorField({
             onChange={(event) => onChange(event.target.value)}
           />
         )}
-        <span
-          className="appearance-custom__swatch"
-          aria-hidden="true"
-          style={{ background: valid && value ? value : 'transparent' }}
-        />
+        {!visual && (
+          <span
+            className="appearance-custom__swatch"
+            aria-hidden="true"
+            style={{ background: valid && value ? value : 'transparent' }}
+          />
+        )}
         <input
           id={id}
           className="control control--input"
@@ -187,46 +191,59 @@ function useManualAppearancePreview(
 ) {
   const scope = useHostRequestAuthorityScope();
   const client = useQueryClient();
-  return (appearance: CustomAppearance) =>
+  const [saving, setSaving] = useState(false);
+  const preview = (
+    appearance: CustomAppearance,
+    clear = false,
+    label?: string,
+  ) =>
     previewCustomAppearance(appearance, {
       fromAgent: false,
+      label,
       onKeep: () => {
         if (!scope?.isCurrent()) return;
         // Shown at once so nothing flashes. The save is a plain client call,
         // not this component's mutation, so its outcome lands even if the
         // person has left the page; a refused save re-reads the server's copy.
-        setActiveCustomAppearance(appearance);
+        const nextAppearance = clear ? null : appearance;
+        setSaving(true);
+        setActiveCustomAppearance(nextAppearance);
         saveCustomAppearance(
           scope.apiBase,
-          { revision: document.revision, appearance },
+          { revision: document.revision, appearance: nextAppearance },
           { requestScope: scope },
-        ).then(
-          (next) => {
-            client.setQueryData(customAppearanceKey(scope), next);
-            if (scope.isCurrent()) {
-              setActiveCustomAppearance(next.active);
-              onSaved();
-            }
-          },
-          (error) => {
-            if (!scope.isCurrent()) return;
-            onFailed(errorText(error));
-            getCustomAppearance(scope.apiBase, { requestScope: scope }).then(
-              (current) => {
-                client.setQueryData(customAppearanceKey(scope), current);
-                if (scope.isCurrent())
-                  setActiveCustomAppearance(current.active);
-              },
-              () => {
-                if (scope.isCurrent())
-                  setActiveCustomAppearance(document.active);
-              },
-            );
-          },
-        );
+        )
+          .then(
+            (next) => {
+              client.setQueryData(customAppearanceKey(scope), next);
+              if (scope.isCurrent()) {
+                setActiveCustomAppearance(next.active);
+                onSaved();
+              }
+            },
+            (error) => {
+              if (!scope.isCurrent()) return;
+              onFailed(errorText(error));
+              return getCustomAppearance(scope.apiBase, {
+                requestScope: scope,
+              }).then(
+                (current) => {
+                  client.setQueryData(customAppearanceKey(scope), current);
+                  if (scope.isCurrent())
+                    setActiveCustomAppearance(current.active);
+                },
+                () => {
+                  if (scope.isCurrent())
+                    setActiveCustomAppearance(document.active);
+                },
+              );
+            },
+          )
+          .finally(() => setSaving(false));
       },
       onDiscard: () => undefined,
     });
+  return { preview, saving };
 }
 
 function Editor({
@@ -252,6 +269,8 @@ function Editor({
   const mutation = useCustomAppearanceMutation(scope ?? undefined);
   const [draft, setDraft] = useState(() => draftFrom(initialAppearance));
   const [advanced, setAdvanced] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const paletteId = useId();
   const [baseline, setBaseline] = useState(() =>
     JSON.stringify(draftFrom(initialAppearance)),
   );
@@ -288,7 +307,11 @@ function Editor({
         onError,
       },
     );
-  const preview = useManualAppearancePreview(document, onSaved, onFailed);
+  const { preview, saving } = useManualAppearancePreview(
+    document,
+    onSaved,
+    onFailed,
+  );
   return (
     <div className="appearance-custom__editor content-stack">
       {imported && (
@@ -308,14 +331,29 @@ function Editor({
           }
         />
       </Field>
+      <BackgroundControls
+        visual={draft.visual}
+        onPreparing={setPreparingImage}
+        onChange={(visual) => setDraft((d) => ({ ...d, visual }))}
+      />
       {studioEnabled && (
         <AppearanceVisualControls
           visual={draft.visual}
-          onPreparing={setPreparingImage}
           onChange={(visual) => setDraft((d) => ({ ...d, visual }))}
         />
       )}
-      <fieldset className="appearance-custom__palette">
+      <DisclosureToggle
+        expanded={paletteOpen}
+        onToggle={() => setPaletteOpen((v) => !v)}
+        controls={paletteId}
+      >
+        Edit palette
+      </DisclosureToggle>
+      <fieldset
+        id={paletteId}
+        hidden={!paletteOpen}
+        className="appearance-custom__palette"
+      >
         <legend>Palette</legend>
         <div
           className="appearance-custom__modes"
@@ -352,16 +390,14 @@ function Editor({
           ))}
         </div>
       </fieldset>
-      {studioEnabled && (
-        <DisclosureToggle
-          expanded={advanced}
-          onToggle={() => setAdvanced((v) => !v)}
-          controls={advancedId}
-        >
-          Advanced CSS
-        </DisclosureToggle>
-      )}
-      {(!studioEnabled || advanced) && (
+      <DisclosureToggle
+        expanded={advanced}
+        onToggle={() => setAdvanced((v) => !v)}
+        controls={advancedId}
+      >
+        Advanced CSS
+      </DisclosureToggle>
+      {(advanced || textProblems.length > 0) && (
         <div id={advancedId}>
           <Field
             label="CSS"
@@ -412,7 +448,7 @@ function Editor({
         secondary={
           <Button
             onClick={() => preview(appearance)}
-            disabled={invalid || safe}
+            disabled={invalid || safe || saving}
           >
             Preview
           </Button>
@@ -422,7 +458,7 @@ function Editor({
             <Button
               variant="primary"
               onClick={() => save()}
-              disabled={invalid}
+              disabled={invalid || saving}
               pending={mutation.isPending}
             >
               Save
@@ -439,6 +475,19 @@ function Editor({
       />
       <DiscardModal />
     </div>
+  );
+}
+
+// Background-only choices have no palette or layout to preserve when cleared.
+function hasCustomStyle(appearance: CustomAppearance | null) {
+  const visual = appearance?.visual;
+  return (
+    !!appearance &&
+    (Object.keys(appearance.palette).length > 0 ||
+      !!appearance.css ||
+      visual?.panelOpacity !== undefined ||
+      visual?.radius !== undefined ||
+      visual?.fontSize !== undefined)
   );
 }
 
@@ -469,6 +518,8 @@ function ScopedCustomAppearanceSection({
   const mutation = useCustomAppearanceMutation(scope ?? undefined);
   const snapshot = useCustomAppearanceSnapshot();
   const [editing, setEditing] = useState(false);
+  const [backgroundPreview, setBackgroundPreview] =
+    useState<CustomAppearance | null>(null);
   const [initialAppearance, setInitialAppearance] =
     useState<CustomAppearance | null>(null);
   const [imported, setImported] = useState(false);
@@ -476,7 +527,7 @@ function ScopedCustomAppearanceSection({
   const [editorKey, setEditorKey] = useState(0);
   const [keepError, setKeepError] = useState<string | null>(null);
   const document = query.data;
-  const manualPreview = useManualAppearancePreview(
+  const { preview: manualPreview, saving } = useManualAppearancePreview(
     document ?? {
       revision: '',
       active: null,
@@ -487,6 +538,7 @@ function ScopedCustomAppearanceSection({
     setKeepError,
   );
 
+  const busy = saving || mutation.isPending;
   const status = (query.error as { status?: number } | null)?.status;
   if (status === 404 || status === 403) return null;
 
@@ -512,179 +564,244 @@ function ScopedCustomAppearanceSection({
     ).catch(target.onError);
   };
 
+  const edit = (
+    appearance: CustomAppearance | null,
+    fromImport = false,
+    id?: string,
+  ) => {
+    setSavedThemeId(id);
+    setInitialAppearance(appearance);
+    setImported(fromImport);
+    setEditorKey((v) => v + 1);
+    setEditing(true);
+  };
+
   return (
-    <PageSection
-      className="appearance__section appearance-custom"
-      title="Custom"
-      description={
-        studioEnabled
-          ? 'Create a visual theme, save it, and take it to another Station.'
-          : 'Your own palette and CSS. Agents can propose one; only you keep it.'
-      }
-    >
-      {snapshot.safe && (
-        <PageCallout
-          calloutId="custom-appearance-safe-mode"
-          ariaLabel="Custom appearance is off in this tab"
-          tone="warning"
-          title="Custom appearance is off in this tab"
-          action={
-            <Button onClick={leaveCustomAppearanceSafeMode}>
-              Turn back on
-            </Button>
-          }
-        />
-      )}
-      {snapshot.suspendedForDecision && (
-        <p className="appearance-custom__note">
-          Custom CSS is paused while an approval is on screen.
-        </p>
-      )}
-      {query.isPending && !document ? (
-        <SkeletonBlock label="Loading custom appearance" />
-      ) : query.isError && !document ? (
-        <ErrorState
-          variant="compact"
-          title="Custom appearance did not load"
-          action={<Button onClick={() => void query.refetch()}>Retry</Button>}
-        />
-      ) : document ? (
-        <>
-          {query.isError && (
-            <ErrorState
-              variant="compact"
-              title="Custom appearance did not refresh"
-              action={
-                <Button onClick={() => void query.refetch()}>Retry</Button>
-              }
-            />
-          )}
-          <PageRow
-            title="In use"
-            description={
-              document.active
-                ? `“${document.active.name}” is applied on top of your theme.`
-                : 'None. Station uses your theme as it is.'
+    <>
+      {document && !editing && !snapshot.safe && (
+        <PageSection
+          region
+          title="Background"
+          className="appearance__section"
+          description="Scenes follow your theme in light and dark mode."
+        >
+          <BackgroundControls
+            quick
+            key={document.revision}
+            disabled={
+              (!!snapshot.previewing &&
+                snapshot.previewing !== backgroundPreview) ||
+              busy
             }
-            control={
-              document.active ? (
-                <Button
-                  disabled={mutation.isPending}
-                  onClick={() =>
-                    mutation.mutate(
-                      {
-                        kind: 'save',
-                        revision: document.revision,
-                        appearance: null,
-                      },
-                      {
-                        onSuccess: (data) => {
-                          if (scope?.isCurrent())
-                            setActiveCustomAppearance(data.active);
-                        },
-                      },
-                    )
-                  }
-                >
-                  Turn off custom appearance
-                </Button>
-              ) : undefined
+            visual={(snapshot.previewing ?? document.active)?.visual}
+            onChange={(visual) => {
+              const active = document.active;
+              const custom = hasCustomStyle(active);
+              const name = visual.landscape
+                ? SCENE_NAMES[visual.scene ?? 'valley']
+                : visual.background
+                  ? 'My image'
+                  : 'Plain';
+              setKeepError(null);
+              const next = {
+                ...(active ?? appearanceFrom(draftFrom(null))),
+                name: custom && active ? active.name : name,
+                visual,
+              };
+              setBackgroundPreview(next);
+              // The bar names the background the person picked, not the
+              // custom theme it is saved under.
+              manualPreview(
+                next,
+                !custom && !visual.landscape && !visual.background,
+                name,
+              );
+            }}
+          />
+        </PageSection>
+      )}
+      <PageSection
+        className="appearance__section appearance-custom"
+        title="Custom"
+        description={
+          studioEnabled
+            ? 'Save themes, edit colors and styling, or import a theme pack.'
+            : 'Your own palette and CSS. Agents can propose one; only you keep it.'
+        }
+      >
+        {snapshot.safe && (
+          <PageCallout
+            calloutId="custom-appearance-safe-mode"
+            ariaLabel="Custom appearance is off in this tab"
+            tone="warning"
+            title="Custom appearance is off in this tab"
+            action={
+              <Button onClick={leaveCustomAppearanceSafeMode}>
+                Turn back on
+              </Button>
             }
           />
-          {document.proposal && (
-            <PageRow
-              title="Proposed"
-              description={`“${document.proposal.appearance.name}” from an agent. Preview it before keeping it.`}
-              control={
-                <ActionRow
-                  overflowLabel="More proposal actions"
-                  primary={
-                    <Button
-                      variant="primary"
-                      onClick={() => proposalAction(document, 'preview')}
-                      disabled={!!snapshot.previewing || snapshot.safe}
-                    >
-                      Preview
+        )}
+        {snapshot.suspendedForDecision && (
+          <p className="appearance-custom__note">
+            Custom CSS is paused while an approval is on screen.
+          </p>
+        )}
+        {query.isPending && !document ? (
+          <SkeletonBlock label="Loading custom appearance" />
+        ) : query.isError && !document ? (
+          <ErrorState
+            variant="compact"
+            title="Custom appearance did not load"
+            action={<Button onClick={() => void query.refetch()}>Retry</Button>}
+          />
+        ) : document ? (
+          <>
+            {query.isError && (
+              <ErrorState
+                variant="compact"
+                title="Custom appearance did not refresh"
+                action={
+                  <Button onClick={() => void query.refetch()}>Retry</Button>
+                }
+              />
+            )}
+            {!editing && (
+              <PageRow
+                title={
+                  document.active && !hasCustomStyle(document.active)
+                    ? document.active.name
+                    : 'In use'
+                }
+                description={
+                  document.active
+                    ? hasCustomStyle(document.active)
+                      ? `“${document.active.name}” is applied on top of your theme.`
+                      : `Adjust the background or add your own colors.`
+                    : 'Station uses your theme as it is.'
+                }
+                control={
+                  document.active ? (
+                    <ActionRow
+                      overflowLabel="More current theme actions"
+                      primary={
+                        <Button
+                          disabled={busy}
+                          onClick={() => edit(document.active)}
+                        >
+                          Edit current theme
+                        </Button>
+                      }
+                      secondary={
+                        (hasCustomStyle(document.active) ||
+                          (!document.active.visual?.background &&
+                            !document.active.visual?.landscape)) && (
+                          <Button
+                            disabled={busy}
+                            onClick={() =>
+                              mutation.mutate(
+                                {
+                                  kind: 'save',
+                                  revision: document.revision,
+                                  appearance: null,
+                                },
+                                {
+                                  onSuccess: (data) => {
+                                    if (scope?.isCurrent())
+                                      setActiveCustomAppearance(data.active);
+                                  },
+                                },
+                              )
+                            }
+                          >
+                            Turn off custom appearance
+                          </Button>
+                        )
+                      }
+                    />
+                  ) : !studioEnabled ? (
+                    <Button disabled={busy} onClick={() => edit(null)}>
+                      Create
                     </Button>
-                  }
-                  secondary={
-                    <Button
-                      disabled={mutation.isPending}
-                      onClick={() => proposalAction(document, 'dismiss')}
-                    >
-                      Dismiss
-                    </Button>
-                  }
-                />
-              }
-            >
-              {document.renderReport && (
-                <ReportSummary report={document.renderReport} />
-              )}
-            </PageRow>
-          )}
-          {(keepError || (mutation.isError && !editing)) && (
-            <ErrorState
-              variant="compact"
-              title="Not saved"
-              description={keepError ?? errorText(mutation.error)}
-              action={
-                <Button
-                  onClick={() => {
-                    setKeepError(null);
-                    mutation.reset();
-                    void query.refetch();
-                  }}
-                >
-                  Retry
-                </Button>
-              }
-            />
-          )}
-          {studioEnabled && !editing && (
-            <AppearanceLibrary
-              document={document}
-              disabled={!!snapshot.previewing || snapshot.safe}
-              onApply={manualPreview}
-              onEdit={(appearance, fromImport = false, id) => {
-                setSavedThemeId(id);
-                setInitialAppearance(appearance);
-                setImported(fromImport);
-                setEditorKey((v) => v + 1);
-                setEditing(true);
-              }}
-            />
-          )}
-          {editing ? (
-            <Editor
-              key={editorKey}
-              document={document}
-              studioEnabled={studioEnabled}
-              initialAppearance={initialAppearance}
-              imported={imported}
-              savedThemeId={savedThemeId}
-              onCancel={() => setEditing(false)}
-              onSaved={() => setEditing(false)}
-              onFailed={setKeepError}
-            />
-          ) : !studioEnabled ? (
-            <ActionRow
-              overflowLabel="More custom appearance actions"
-              secondary={
-                <Button
-                  onClick={() => {
-                    setInitialAppearance(document.active);
-                    setImported(false);
-                    setEditing(true);
-                  }}
-                >
-                  {document.active ? 'Edit' : 'Create'}
-                </Button>
-              }
-            />
-          ) : null}
-        </>
-      ) : null}
-    </PageSection>
+                  ) : undefined
+                }
+              />
+            )}
+            {document.proposal && (
+              <PageRow
+                title="Proposed"
+                description={`“${document.proposal.appearance.name}” from an agent. Preview it before keeping it.`}
+                control={
+                  <ActionRow
+                    overflowLabel="More proposal actions"
+                    primary={
+                      <Button
+                        variant="primary"
+                        onClick={() => proposalAction(document, 'preview')}
+                        disabled={
+                          busy || !!snapshot.previewing || snapshot.safe
+                        }
+                      >
+                        Preview
+                      </Button>
+                    }
+                    secondary={
+                      <Button
+                        disabled={busy}
+                        onClick={() => proposalAction(document, 'dismiss')}
+                      >
+                        Dismiss
+                      </Button>
+                    }
+                  />
+                }
+              >
+                {document.renderReport && (
+                  <ReportSummary report={document.renderReport} />
+                )}
+              </PageRow>
+            )}
+            {(keepError || (mutation.isError && !editing)) && (
+              <ErrorState
+                variant="compact"
+                title="Not saved"
+                description={keepError ?? errorText(mutation.error)}
+                action={
+                  <Button
+                    onClick={() => {
+                      setKeepError(null);
+                      mutation.reset();
+                      void query.refetch();
+                    }}
+                  >
+                    Retry
+                  </Button>
+                }
+              />
+            )}
+            {studioEnabled && !editing && (
+              <AppearanceLibrary
+                disabled={busy || !!snapshot.previewing || snapshot.safe}
+                onApply={manualPreview}
+                onEdit={edit}
+              />
+            )}
+            {editing ? (
+              <Editor
+                key={editorKey}
+                document={document}
+                studioEnabled={studioEnabled}
+                initialAppearance={initialAppearance}
+                imported={imported}
+                savedThemeId={savedThemeId}
+                onCancel={() => setEditing(false)}
+                onSaved={() => setEditing(false)}
+                onFailed={setKeepError}
+              />
+            ) : null}
+          </>
+        ) : null}
+      </PageSection>
+    </>
   );
 }

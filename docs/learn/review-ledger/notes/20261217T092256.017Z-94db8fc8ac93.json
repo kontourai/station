@@ -1,0 +1,7 @@
+{
+  "revision": "1a5347738d04d9360b50cc7628ac633b9299410d",
+
+  "notes": [
+    {"path":"docs/reference/shared.md","note":"screenshots.spec.ts change only adds a geometry assertion to the run-setup-model-stacked Gallery screen (Agent rail is a narrow column beside Models); no motion, test-lane, shared-contract or telemetry claim this page makes is affected.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]}
+  ]
+}
