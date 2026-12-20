@@ -1,0 +1,33 @@
+{
+  "revision": "1919cfb9b44493c06e7d86376f295e1abc076cd7",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/event-store-ledger-migration.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/design/revision-bound-evidence.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Rechecked the three receipt reads against the merged EventStore statement cache and the existing retention and projection owners. Fixed SQL, host sequence ordering, exact turn and invocation guards, reader scope and the writer transaction stay the same.","inputs":["src-server/services/orchestration/event-store.ts"]}
+  ]
+}

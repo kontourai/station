@@ -15,7 +15,11 @@ let maxImageNameLength = 160
 
 private struct IntakeRefused: Error { let message: String }
 
-private struct CiteAvailabilityArgs: Decodable { let available: Bool }
+/// A missing or unusable `label` shows the fallback title (`SelectionCite.label`).
+private struct CiteAvailabilityArgs: Decodable {
+  let available: Bool
+  let label: String?
+}
 
 /// The admitted representations, in preference order, with the MIME type and
 /// extension each is delivered as. HEIC, TIFF and other types are not
@@ -54,10 +58,10 @@ class MediaIntakePlugin: Plugin {
   /// The ACL admits only the bundled app origin. Malformed arguments hide
   /// Cite and still fail the call.
   @objc public func setCiteAvailable(_ invoke: Invoke) {
-    let available = try? invoke.parseArgs(CiteAvailabilityArgs.self).available
+    let args = try? invoke.parseArgs(CiteAvailabilityArgs.self)
     DispatchQueue.main.async {
-      SelectionCite.setAvailable(available == true)
-      if available == nil { invoke.reject("Cite availability must be a boolean.") } else { invoke.resolve() }
+      SelectionCite.setAvailable(args?.available == true, label: args?.label)
+      if args == nil { invoke.reject("Cite availability must be a boolean.") } else { invoke.resolve() }
     }
   }
 

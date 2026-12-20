@@ -2,6 +2,7 @@ import {
   describeDeviceActivity,
   describeDeviceScope,
 } from '@kontourai/station-connect';
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { ActionRow } from '../../components/ActionRow';
@@ -147,7 +148,7 @@ export function StationOverview({
               description={
                 scope === 'station'
                   ? `Kept on ${name} · same for everyone`
-                  : 'Saved in this browser only'
+                  : `Saved ${currentDeviceNoun().location} only`
               }
             >
               <PageGroupList>
@@ -227,7 +228,7 @@ export function StationOverview({
           <div className="station-overview__column">
             <PageGroup
               label="On this device"
-              description="Saved in this browser only"
+              description={`Saved ${currentDeviceNoun().location} only`}
             >
               <PageGroupList>
                 <PageRow

@@ -2,6 +2,8 @@ import { lazy, Suspense } from 'react';
 import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { scaledPx } from '../../lib/font-preferences';
 import type { FullAccessRefusalNotice } from '../../utils/approvalMode';
+import { Button } from '../Button';
+import { CloseGlyph } from '../icons/Glyph';
 import { Skeleton } from '../state';
 import { FullAccessRefusalCard } from './FullAccessRefusalCard';
 import { LazyMarkdown } from './LazyMarkdown';
@@ -133,43 +135,26 @@ export function EphemeralMessage({
   return (
     <div
       key={messageId}
-      className={`message system ephemeral-message ${isRemoving ? 'removing' : ''}`}
-      style={{
-        padding: compact ? '6px 40px 6px 12px' : '12px 40px 12px 12px',
-        background: 'var(--bg-secondary)',
-        border: '1px solid var(--border-primary)',
-        borderRadius: '6px',
-        marginTop: '8px',
-        marginBottom: '0',
-        position: 'relative',
-        fontSize: scaledPx(fontSize),
-        textAlign: 'left',
-        alignSelf: 'flex-start',
-        width: '100%',
-        // Its leave (`.ephemeral-message.removing`, index.css) runs on the
-        // motion tokens, so reduced motion and the ratchet both see it.
-      }}
+      className={[
+        'message system ephemeral-message',
+        compact && 'ephemeral-message--compact',
+        isRemoving && 'removing',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      // The chat's own text size, which the person chooses.
+      style={{ fontSize: scaledPx(fontSize) }}
     >
-      <button
-        type="button"
+      <Button
+        variant="ghost"
+        size="sm"
+        className="ephemeral-message__dismiss"
         onClick={onDismiss}
-        style={{
-          position: 'absolute',
-          top: compact ? '2px' : '8px',
-          right: '8px',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-          fontSize: 'var(--st-heading)',
-          color: 'var(--text-muted)',
-          padding: '4px',
-          lineHeight: 1,
-        }}
         aria-label="Dismiss"
         title="Dismiss"
       >
-        ×
-      </button>
+        <CloseGlyph />
+      </Button>
       {msg.fullAccessRefusal ? (
         <FullAccessRefusalCard notice={msg.fullAccessRefusal} />
       ) : msg.backgroundTaskNotice ? (
@@ -191,24 +176,13 @@ export function EphemeralMessage({
         <ConfirmedAction label={msg.action.label} onConfirm={onAction} />
       ) : null}
       {msg.action && onAction && !msg.action.confirm && (
-        <button
-          type="button"
+        <Button
+          size="sm"
           className="ephemeral-message__action"
           onClick={onAction}
-          style={{
-            marginTop: '12px',
-            padding: '8px 16px',
-            borderRadius: '6px',
-            border: 'none',
-            background: 'var(--color-primary)',
-            color: 'white',
-            cursor: 'pointer',
-            fontSize: 'var(--st-body)',
-            fontWeight: 500,
-          }}
         >
           {msg.action.label}
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -228,24 +202,13 @@ function ConfirmedAction({
   const disclosure = useUnconfirmedDiscardDisclosure();
   return (
     <>
-      <button
-        type="button"
+      <Button
+        size="sm"
         className="ephemeral-message__action"
         {...disclosure.triggerProps}
-        style={{
-          marginTop: '12px',
-          padding: '8px 16px',
-          borderRadius: '6px',
-          border: 'none',
-          background: 'var(--color-primary)',
-          color: 'white',
-          cursor: 'pointer',
-          fontSize: 'var(--st-body)',
-          fontWeight: 500,
-        }}
       >
         {label}
-      </button>
+      </Button>
       {disclosure.open ? (
         <div className="ephemeral-message__confirm">
           <UnconfirmedDiscardConfirm

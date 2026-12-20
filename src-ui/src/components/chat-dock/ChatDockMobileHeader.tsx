@@ -8,8 +8,6 @@ import { useContext, useId, useRef, useState } from 'react';
 import { Button } from '../Button';
 import {
   ArrowDownGlyph,
-  ArrowLeftGlyph,
-  CodeGlyph,
   ExpandGlyph,
   MenuGlyph,
   NewChatGlyph,
@@ -25,6 +23,9 @@ import '../NewChatAction.css';
 import './ChatDockHeader.css';
 import type { ContextPercentageSource } from '../conversation-stats/ContextPercentage';
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
+import { ChatsBackMark } from './ChatsBackMark';
+import { dockChromeActions, dockSizeLabel } from './dockChromeActions';
+import { chatsBehind } from './inbox-toggle-label';
 import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { MobileSheetPending } from './MobileSheetPending';
 import type { SideChatParentLink } from './SideChatBackLink';
@@ -49,6 +50,13 @@ export interface ChatDockMobileOverflowActions {
   onOpenInbox?: () => void;
   onBrowseConversations?: () => void;
   onOpenChatSettings: () => void;
+  /**
+   * Opens this chat in the Project's Coding layout. The phone bar no longer
+   * carries a button for it (its three trailing slots are the menu, New chat
+   * and the size control), so this row is its phone entry. Absent: the chat
+   * is already in a layout, or has no Coding layout to open.
+   */
+  openInCoding?: { label: string; onSelect: () => void };
   onOpenConversationHistory?: () => void;
   /**
    * Desktop More-menu parity: the dock header's clipboard rows (Copy thread
@@ -150,13 +158,20 @@ interface ChatDockMobileHeaderProps {
    * offers New chat, not a pressed "Back to chat" or chat actions.
    */
   hasConversation?: boolean;
+  /** The blank New chat composer is what the dock shows. */
+  draftOpen?: boolean;
   isCollapsedDragPreview?: boolean;
   showDrawerToggle: boolean;
   showConnection: boolean;
   sessionTitle: string;
   reportedStart?: ReactNode;
-  routeLabel?: string;
+  /**
+   * The line under the title (`chatIdentityLine`): the Agent and the model it
+   * runs, the same words the open chat's bar shows. Absent: the Agent's name.
+   */
+  identityLine?: string;
   stationName?: string;
+  taskStation?: string;
   /** #5463: the app this chat was sent from (`apps-06` change 4). */
   sentFromApp?: string;
   /** #5869: an automation chat, named in the eyebrow with its reason. */
@@ -166,7 +181,13 @@ interface ChatDockMobileHeaderProps {
   sessionProjectMismatchLabel?: string | null;
   agentIdentity: { name: string; slug: string; icon?: string } | null;
   projectScope?: { name: string; onClear: () => void };
+  /** Chats that are working, the one on screen included. */
   activeCount: number;
+  /**
+   * The chat on screen is one of `activeCount`. The Back mark speaks for the
+   * chats behind it, so it leaves that one out.
+   */
+  activeChatWorking?: boolean;
   unreadCount: number;
   inboxTriggerRef: RefObject<HTMLButtonElement | null>;
   onToggleInbox: () => void;
@@ -175,25 +196,30 @@ interface ChatDockMobileHeaderProps {
   onDragClickCapture: (event: ReactMouseEvent<HTMLElement>) => void;
   dockToggle: ChatDockMobileDockToggle | null;
   extentToggle?: ChatDockMobileExtentToggle | null;
-  codingLayout?: { label: string; onSelect: () => void };
   onNewChat: () => void;
   overflow: ChatDockMobileOverflowActions;
   notice?: ReactNode;
 }
 
-/** Project and conversation context stay directly operable; secondary actions use the sheet. */
+/**
+ * Project and conversation context stay directly operable; secondary actions
+ * use the sheet. Which of New chat, the size control and the sheet's trigger
+ * the bar draws is `dockChromeActions`' answer, in that order.
+ */
 export function ChatDockMobileHeader({
   notice,
   inboxActive = false,
   inboxToolsHostRef,
   hasConversation = true,
+  draftOpen = false,
   isCollapsedDragPreview = false,
   showDrawerToggle,
   showConnection,
   sessionTitle,
   reportedStart,
-  routeLabel,
+  identityLine,
   stationName,
+  taskStation,
   sentFromApp,
   automationHeldReason,
   automationLabel,
@@ -201,6 +227,7 @@ export function ChatDockMobileHeader({
   agentIdentity,
   projectScope,
   activeCount,
+  activeChatWorking = false,
   unreadCount,
   inboxTriggerRef,
   onToggleInbox,
@@ -209,7 +236,6 @@ export function ChatDockMobileHeader({
   onDragClickCapture,
   dockToggle,
   extentToggle = null,
-  codingLayout,
   onNewChat,
   overflow,
 }: ChatDockMobileHeaderProps) {
@@ -228,31 +254,87 @@ export function ChatDockMobileHeader({
   const hostLeading = useContext(MobileDockHeaderLeadingContext);
   const [isOverflowOpen, setIsOverflowOpen] = useState(false);
   const chatActionsTriggerRef = useRef<HTMLButtonElement>(null);
-  const activityDescriptionId = useId();
+  const chatsStatusId = useId();
   const collapsed = dockToggle?.state === 'collapsed';
   const showExpandControl = collapsed && !isCollapsedDragPreview;
   const collapsedInbox =
     collapsed && (inboxActive || !(hasConversation || childTrail));
   const resumeChat = collapsed && !collapsedInbox;
+  const resumeTask = resumeChat && !childTrail && taskStation;
   const Identity = resumeChat && !childTrail ? 'button' : 'div';
-  // The dot on ⋯ used to be decoration only: an unexplained orange mark on
-  // the chat-actions button. It means chats (this one included) are working
-  // or have unread replies — the sheet's Chats row is where they are — so it
-  // says so, as the button's description rather than its name.
-  const activitySummary = [
-    activeCount > 0
-      ? `${activeCount} ${activeCount === 1 ? 'chat' : 'chats'} working`
-      : null,
-    unreadCount > 0 ? `${unreadCount} unread` : null,
-  ]
-    .filter(Boolean)
-    .join(', ');
+  const actions = dockChromeActions({
+    dock: collapsed ? 'collapsed' : 'open',
+    showing: inboxActive
+      ? 'inbox'
+      : draftOpen
+        ? 'start'
+        : hasConversation || childTrail
+          ? 'chat'
+          : 'none',
+    maximized: Boolean(extentToggle?.maximized),
+    canMaximize: Boolean(extentToggle),
+    phone: true,
+    // Both sheets this bar opens list a row with or without a chat: Chat
+    // settings (`ChatDockMobileOverflowSheet`), Chats for a subagent.
+    menuHasRows: true,
+  });
+  // Drawn in `actions.order`, which is also their order in the document.
+  const controls = {
+    menu: (
+      <button
+        key="menu"
+        ref={chatActionsTriggerRef}
+        type="button"
+        className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-overflow-trigger"
+        aria-haspopup="dialog"
+        aria-expanded={isOverflowOpen}
+        aria-label={chatActionsSurface.label}
+        data-no-dock-drag=""
+        onClick={() => setIsOverflowOpen((open) => !open)}
+      >
+        <span aria-hidden="true">⋯</span>
+      </button>
+    ),
+    newChat: (
+      <button
+        key="newChat"
+        type="button"
+        className="app-toolbar__icon-btn new-chat-action new-chat-action--icon chat-dock__mobile-header-icon chat-dock__mobile-new"
+        aria-label="New chat"
+        title="New chat"
+        data-no-dock-drag=""
+        onClick={onNewChat}
+      >
+        <NewChatGlyph />
+      </button>
+    ),
+    size: actions.size && extentToggle && (
+      <button
+        key="size"
+        type="button"
+        className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-extent"
+        aria-label={dockSizeLabel(actions.size)}
+        title={dockSizeLabel(actions.size)}
+        data-no-dock-drag=""
+        onClick={() => {
+          motion.capture();
+          extentToggle.onToggle();
+        }}
+      >
+        {actions.size === 'restore' ? <RestoreGlyph /> : <ExpandGlyph />}
+      </button>
+    ),
+  };
+  // What the chats behind this one are doing, said on the way back to them:
+  // the Back to Chats button's description, and the mark it wears.
+  const behind = chatsBehind(activeCount, activeChatWorking, unreadCount);
   const header = (
     <div
       className={`chat-dock__header chat-dock__mobile-header${childTrail ? ' chat-dock__mobile-header--child' : ''}`}
+      // A collapsed bar that names the Chats list centres the name, whether
+      // or not a chat is open behind the list.
       data-center-chats={
-        (collapsedInbox && !hasConversation && !isCollapsedDragPreview) ||
-        undefined
+        (collapsedInbox && !isCollapsedDragPreview) || undefined
       }
       onPointerDown={(event) => {
         if (collapsedInbox) motion.capture();
@@ -283,13 +365,21 @@ export function ChatDockMobileHeader({
           <Button
             ref={inboxTriggerRef}
             variant="ghost"
-            className="app-toolbar__icon-btn chat-dock__mobile-header-icon"
+            className="app-toolbar__icon-btn chat-dock__mobile-header-icon chats-back"
             aria-label="Chats"
-            title="Back to Chats"
+            aria-describedby={behind.label ? chatsStatusId : undefined}
+            title={
+              behind.label ? `Back to chats, ${behind.label}` : 'Back to chats'
+            }
             data-no-dock-drag=""
             onClick={onToggleInbox}
           >
-            <ArrowLeftGlyph />
+            <ChatsBackMark
+              working={behind.working}
+              unread={unreadCount}
+              status={behind.label}
+              statusId={chatsStatusId}
+            />
           </Button>
         ) : dockToggle &&
           !(showExpandControl && extentToggle) &&
@@ -315,7 +405,9 @@ export function ChatDockMobileHeader({
           ? {
               type: 'button' as const,
               onClick: dockToggle?.onExpand,
-              'aria-label': `Open chat: ${sessionTitle}`,
+              'aria-label': resumeTask
+                ? `Open read-only task on ${resumeTask}: ${sessionTitle}`
+                : `Open chat: ${sessionTitle}`,
             }
           : {})}
         onClickCapture={
@@ -351,7 +443,13 @@ export function ChatDockMobileHeader({
               Subagent of {sessionTitle}
             </span>
           )}
-          {!collapsedInbox &&
+          {resumeTask && (
+            <span className="chat-dock__mobile-eyebrow">
+              <StationRunLabel readOnlyTask label={resumeTask} />
+            </span>
+          )}
+          {!resumeTask &&
+            !collapsedInbox &&
             !(childTrail && currentChild) &&
             !inboxActive &&
             (agentIdentity || stationName) && (
@@ -366,11 +464,7 @@ export function ChatDockMobileHeader({
                     {agentIdentity && ' · '}
                   </span>
                 )}
-                {agentIdentity?.name}
-                {!stationName &&
-                  routeLabel &&
-                  !agentIdentity?.name.includes(routeLabel) &&
-                  ` · ${routeLabel}`}
+                {agentIdentity && (identityLine || agentIdentity.name)}
                 {sessionProjectMismatchLabel &&
                   ` · ${sessionProjectMismatchLabel}`}
                 {sentFromApp && ` · Sent from ${sentFromApp}`}
@@ -391,87 +485,7 @@ export function ChatDockMobileHeader({
             ref={inboxToolsHostRef}
           />
         )}
-        {!inboxActive && !collapsedInbox && !childTrail && codingLayout && (
-          <button
-            type="button"
-            className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-coding"
-            aria-label={codingLayout.label}
-            title={codingLayout.label}
-            data-no-dock-drag=""
-            onClick={codingLayout.onSelect}
-          >
-            <CodeGlyph />
-          </button>
-        )}
-        {extentToggle && (
-          <button
-            type="button"
-            className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-extent"
-            aria-label={
-              extentToggle.maximized ? 'Restore chat size' : 'Full screen chat'
-            }
-            title={
-              extentToggle.maximized ? 'Restore chat size' : 'Full screen chat'
-            }
-            data-no-dock-drag=""
-            onClick={() => {
-              motion.capture();
-              extentToggle.onToggle();
-            }}
-          >
-            {extentToggle.maximized ? <RestoreGlyph /> : <ExpandGlyph />}
-          </button>
-        )}
-        {collapsedInbox && (
-          <button
-            type="button"
-            className="app-toolbar__icon-btn new-chat-action new-chat-action--icon chat-dock__mobile-header-icon chat-dock__mobile-new"
-            aria-label="New chat"
-            title="New chat"
-            data-no-dock-drag=""
-            onClick={onNewChat}
-          >
-            <NewChatGlyph />
-          </button>
-        )}
-        {!inboxActive &&
-          !collapsedInbox &&
-          (hasConversation || childTrail || showConnection ? (
-            <button
-              ref={chatActionsTriggerRef}
-              type="button"
-              className="app-toolbar__icon-btn chat-dock__mobile-header-icon chat-dock__mobile-overflow-trigger"
-              aria-haspopup="dialog"
-              aria-expanded={isOverflowOpen}
-              aria-label={chatActionsSurface.label}
-              aria-describedby={
-                activitySummary ? activityDescriptionId : undefined
-              }
-              title={
-                activitySummary
-                  ? `Chat actions — ${activitySummary}`
-                  : undefined
-              }
-              data-no-dock-drag=""
-              onClick={() => {
-                if (collapsed) dockToggle.onExpand();
-                setIsOverflowOpen((open) => !open);
-              }}
-            >
-              <span aria-hidden="true">⋯</span>
-              {activitySummary && (
-                <>
-                  <span
-                    className="chat-dock__mobile-activity-dot"
-                    aria-hidden="true"
-                  />
-                  <span id={activityDescriptionId} className="sr-only">
-                    {activitySummary}
-                  </span>
-                </>
-              )}
-            </button>
-          ) : null)}
+        {actions.order.map((control) => controls[control])}
       </div>
       {isOverflowOpen && currentChild && !inboxActive ? (
         <LazyBoundary
@@ -492,7 +506,6 @@ export function ChatDockMobileHeader({
             entry: currentChild,
             trigger: chatActionsTriggerRef.current,
             fullscreen: !!extentToggle?.maximized,
-            onNewChat,
             onInbox: onToggleInbox,
             onClose: () => setIsOverflowOpen(false),
           }}
@@ -513,7 +526,6 @@ export function ChatDockMobileHeader({
               overflow,
               projectScope,
               showConnection,
-              onNewChat,
               returnFocusTarget: chatActionsTriggerRef.current,
               onClose: () => setIsOverflowOpen(false),
             }}

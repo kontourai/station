@@ -116,6 +116,14 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
 }
 
+/* Top-aligned so a label that wraps keeps its glyph on the first line; the
+   glyph takes that line's height so it is centred on the words, not above
+   them. */
+.tool-call-batch__summary > .tool-call__glyph {
+  align-items: center;
+  block-size: 1lh;
+}
+
 .tool-call-batch__summary .tool-call-batch__summary-content {
   flex-wrap: wrap;
 }

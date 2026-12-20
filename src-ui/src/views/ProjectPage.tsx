@@ -7,7 +7,10 @@ import {
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
+import { findWorkspacePaneHostLayout } from '../app-shell/project-layout-kind';
 import { Button } from '../components/Button';
+import { LazyBoundary } from '../components/LazyBoundary';
+import { PageSection } from '../components/PageSection';
 import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import { useNavigation } from '../contexts/NavigationContext';
@@ -19,6 +22,7 @@ import { useForegroundProject } from '../hooks/projectForeground';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
+import { settledHeight, useSettledHeightRef } from '../lib/settled-height';
 import { errorText } from '../utils/errorText';
 import { describeStationFailure } from '../utils/stationFailure';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
@@ -32,7 +36,6 @@ import { MemberProjectPage } from './project-page/MemberProjectPage';
 import { ProjectFrame } from './project-page/ProjectFrame';
 import { ProjectHeldBanner } from './project-page/ProjectHeldBanner';
 import { ProjectKnowledgeSection } from './project-page/ProjectKnowledgeSection';
-import { ProjectLibrarySection } from './project-page/ProjectLibrarySection';
 import {
   ProjectLoadState,
   useSelectedNativeRelay,
@@ -44,6 +47,14 @@ import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection'
 import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
+
+const loadLibrary = () =>
+  import('./project-page/ProjectLibrarySection').then(
+    ({ ProjectLibrarySection }) => ({ default: ProjectLibrarySection }),
+  );
+
+const loadKnowledgeSources = () =>
+  import('./project-settings/ProjectKnowledgeSources');
 
 export function ProjectPage({
   slug,
@@ -138,16 +149,32 @@ function ProjectOperatorPage({
       : undefined;
   const git = useGitStatus(slug, project.workingDirectory);
   const gitStatus = git.isError ? undefined : git.data;
+  const branch = gitStatus?.isRepo ? gitStatus.branch : undefined;
+  // The header's branch tag arrives with the git read and pushed the views
+  // right. While that read is out its slot holds the width the tag last
+  // settled at on this device (lib/settled-height.ts). The memory lives here,
+  // not in ProjectFrame, so the shared frame's chunk does not import it.
+  const branchWidthId = `project-branch-width:${slug}`;
+  const branchReserve =
+    !branch && git.isLoading ? settledHeight(branchWidthId) : undefined;
+  const recordBranchWidth = useSettledHeightRef(
+    branch ? branchWidthId : undefined,
+    'inline',
+  );
   const {
     data: docs = [],
     isPending: docsPending,
     isError: docsError,
     error: docsFailure,
     refetch: refetchDocs,
-  } = useKnowledgeDocsQuery(slug);
-  const knowledgeStatusQuery = useKnowledgeStatusQuery(slug);
+  } = useKnowledgeDocsQuery(slug, undefined, { enabled: page === 'files' });
+  const knowledgeStatusQuery = useKnowledgeStatusQuery(slug, {
+    enabled: page === 'files',
+  });
   const knowledgeStatus = knowledgeStatusQuery.data;
-  const namespacesQuery = useKnowledgeNamespacesQuery(slug);
+  const namespacesQuery = useKnowledgeNamespacesQuery(slug, {
+    enabled: page === 'files',
+  });
   const namespaces = namespacesQuery.data ?? [];
   const paneCatalog = useResolvedWorkspacePaneCatalog(slug);
 
@@ -169,9 +196,7 @@ function ProjectOperatorPage({
     // accepted layout type(s), plus parser and retained-LayoutTab adaptation
     // checks so contributed routing metadata cannot bypass integrity checks.
     const hostingLayout = requiresLayout
-      ? layouts.find(
-          (layout: { slug: string; type?: string }) => layout.type === 'coding',
-        )
+      ? findWorkspacePaneHostLayout(layouts)
       : undefined;
     const directRoute = workspacePaneDirectRoute(
       slug,
@@ -227,7 +252,9 @@ function ProjectOperatorPage({
             ? '@files'
             : '@overview'
       }
-      branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
+      branch={branch}
+      branchReserve={branchReserve}
+      branchRef={recordBranchWidth}
     >
       <div
         className={`project-page project-page--space${roomScreen ? ' project-page--room-screen' : ''}`}
@@ -242,6 +269,7 @@ function ProjectOperatorPage({
               <ProjectOverviewSection
                 project={project}
                 gitStatus={gitStatus}
+                gitStatusPending={git.isLoading}
                 layouts={layouts}
               />
             )}
@@ -267,57 +295,109 @@ function ProjectOperatorPage({
             )}
 
             {page === 'files' && (
-              <section aria-label="Files">
-                <ProjectLibrarySection slug={slug} />
+              <section
+                aria-label="Files"
+                className="content-stack project-page__gutter"
+              >
                 <ProjectSourcesSection
                   slug={slug}
                   projectId={project.id}
-                  showRepositories
+                  folder={project.workingDirectory}
+                  branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
                   actions={
-                    <Button onClick={() => setShowAddPane(true)}>
-                      Add a pane
-                    </Button>
+                    <>
+                      <Button onClick={() => setShowAddPane(true)}>
+                        Add a pane
+                      </Button>
+                      <Button
+                        disabled={!project.workingDirectory}
+                        onClick={() =>
+                          navigate('/chats', {
+                            project: slug,
+                            inspector: 'files',
+                          })
+                        }
+                      >
+                        Browse files
+                      </Button>
+                    </>
                   }
                 />
-                {namespacesQuery.isError && (
-                  <ErrorState
-                    title="Couldn't load document categories"
-                    description={errorText(namespacesQuery.error)}
-                    action={
-                      <Button onClick={() => void namespacesQuery.refetch()}>
-                        Retry categories
-                      </Button>
-                    }
-                  />
-                )}
-                {knowledgeStatusQuery.isError && (
-                  <ErrorState
-                    title="Couldn't load indexing status"
-                    description={errorText(knowledgeStatusQuery.error)}
-                    action={
-                      <Button
-                        onClick={() => void knowledgeStatusQuery.refetch()}
-                      >
-                        Retry indexing status
-                      </Button>
-                    }
-                  />
-                )}
-                {docsPending ? (
-                  <SkeletonBlock count={2} label="Loading project documents" />
-                ) : (
-                  <ProjectKnowledgeSection
-                    slug={slug}
-                    projectId={project.id}
-                    projectWorkingDirectory={project.workingDirectory}
-                    docs={docs}
-                    docsError={docsError}
-                    docsFailure={docsFailure}
-                    onRetryDocs={() => void refetchDocs()}
-                    namespaces={namespaces}
-                    knowledgeStatus={knowledgeStatus}
-                  />
-                )}
+                <LazyBoundary
+                  load={loadLibrary}
+                  componentProps={{ slug }}
+                  surface={{ id: 'project-library', label: 'Library' }}
+                  pending={
+                    <SkeletonBlock count={2} label="Loading project files" />
+                  }
+                />
+                <LazyBoundary
+                  key={JSON.stringify([
+                    requestScope.apiBase,
+                    requestScope.authorityKey,
+                    project.id,
+                  ])}
+                  load={loadKnowledgeSources}
+                  componentProps={{
+                    slug,
+                    projectId: project.id,
+                    authority: requestScope,
+                  }}
+                  surface={{
+                    id: 'project-knowledge-libraries',
+                    label: 'Knowledge libraries',
+                  }}
+                  pending={
+                    <SkeletonBlock
+                      count={1}
+                      label="Loading knowledge libraries"
+                    />
+                  }
+                />
+                <PageSection title="Knowledge">
+                  {namespacesQuery.isError && (
+                    <ErrorState
+                      title="Couldn't load document categories"
+                      description={errorText(namespacesQuery.error)}
+                      action={
+                        <Button onClick={() => void namespacesQuery.refetch()}>
+                          Retry categories
+                        </Button>
+                      }
+                    />
+                  )}
+                  {knowledgeStatusQuery.isError && (
+                    <ErrorState
+                      title="Couldn't load indexing status"
+                      description={errorText(knowledgeStatusQuery.error)}
+                      action={
+                        <Button
+                          onClick={() => void knowledgeStatusQuery.refetch()}
+                        >
+                          Retry indexing status
+                        </Button>
+                      }
+                    />
+                  )}
+                  {docsPending ? (
+                    <SkeletonBlock
+                      count={2}
+                      label="Loading project documents"
+                    />
+                  ) : (
+                    <ProjectKnowledgeSection
+                      slug={slug}
+                      projectId={project.id}
+                      projectWorkingDirectory={project.workingDirectory}
+                      docs={docs}
+                      docsError={docsError}
+                      docsFailure={docsFailure}
+                      onRetryDocs={() => void refetchDocs()}
+                      namespaces={namespaces}
+                      knowledgeStatus={knowledgeStatus}
+                    />
+                  )}
+                </PageSection>
               </section>
             )}
           </section>

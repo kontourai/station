@@ -6,7 +6,10 @@ import type {
   TurnDispatchOrigin,
 } from '@kontourai/station-contracts/runtime-events';
 import type { TaskStatus } from '@kontourai/station-contracts/task-graph';
-import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
+import {
+  INTERNAL_SESSION_READ_SCOPE,
+  sessionReadAuthorityFromRequest,
+} from '@kontourai/station-contracts/tenancy';
 import { turnInterruptedContinueClientTurnId } from '@kontourai/station-shared/conversation-message';
 import { TURN_INTERRUPTED_CONTINUE_PROMPT } from '@kontourai/station-shared/runtime-event-projection';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -110,7 +113,14 @@ interface Boot {
   restart(): Promise<void>;
 }
 
-const tasks = new Map<string, { status: TaskStatus; createdAt: string }>();
+const tasks = new Map<
+  string,
+  {
+    status: TaskStatus;
+    createdAt: string;
+    resumes?: { previousSessionId: string }[];
+  }
+>();
 const live: Boot[] = [];
 afterEach(async () => {
   for (const boot of live.splice(0)) {
@@ -125,7 +135,11 @@ afterEach(async () => {
   engineSessions.clear();
 });
 
-function bootAt(path: string, enabled = true): Boot {
+function bootAt(
+  path: string,
+  enabled = true,
+  checkCapacity?: () => void,
+): Boot {
   const store = new EventStore(path);
   const bus = new EventBus();
   const adapter = new HangingAdapter();
@@ -137,6 +151,7 @@ function bootAt(path: string, enabled = true): Boot {
   });
   const inbox = new ThreadInboxDelivery({
     store: store.threadInboxStore(),
+    placementRefusal: (input) => continuation.placementRefusal(input),
     foldEvents: (threadId) =>
       store
         .listEventsByMethods(threadId, ACTIVE_TURN_FOLD_METHODS)
@@ -170,6 +185,7 @@ function bootAt(path: string, enabled = true): Boot {
       readProjectTaskRoomExecutionBinding: (sessionId) =>
         store.readProjectTaskRoomExecutionBinding(sessionId),
       continueAsRecordedActor: async (input, threadId) => {
+        checkCapacity?.();
         const dispatched = await service.dispatchWithReceipt(
           {
             type: 'sendTurn',
@@ -334,6 +350,98 @@ const continuationsTo = (boot: Boot, threadId: string) =>
   );
 
 describe('continue unattended work after a restart (#4512)', () => {
+  test.each([
+    'available',
+    'canceled',
+    'disabled',
+    'newer turn',
+    'lead detached on resume',
+  ] as const)(
+    'rechecks a delegated turn after a capacity wait and another boot (%s)',
+    async (change) => {
+      const path = join(makeTempDir('station-restart-continue-'), 'o.sqlite');
+      const first = bootAt(path);
+      first.service.initialize();
+      await first.service.whenInterruptedTurnsRecovered();
+      const session = 'delegated-session';
+      await startWork(first, session, 'delegation', {
+        taskId: 'task-a',
+        status: 'in_progress',
+        createdAt: '2026-11-01T00:00:00.000Z',
+      });
+      await first.restart();
+
+      const full = vi.fn(() => {
+        throw Object.assign(new Error('Engine start capacity is full.'), {
+          code: 'resource_engine_start_capacity',
+        });
+      });
+      const waiting = bootAt(path, true, full);
+      waiting.service.initialize();
+      const recovered = await waiting.service.whenInterruptedTurnsRecovered();
+      expect(recovered).toHaveLength(1);
+      const key = turnInterruptedContinueClientTurnId(recovered[0]!.boundaryId);
+      expect(waiting.continuation.continueRecovered(recovered)).toEqual([
+        {
+          kind: 'queued',
+          conversationId: session,
+          threadId: session,
+          clientTurnId: key,
+        },
+      ]);
+      await waiting.inbox.idle();
+      expect(full).toHaveBeenCalled();
+      expect(waiting.inbox.entry(session, key)?.state).toBe('queued');
+      expect(waiting.adapter.sends).toHaveLength(0);
+      if (change === 'canceled') tasks.get('task-a')!.status = 'canceled';
+      if (change === 'lead detached on resume') {
+        const task = tasks.get('task-a')!;
+        task.status = 'ready';
+        task.resumes = [{ previousSessionId: session }];
+      }
+      if (change === 'newer turn') {
+        await waiting.service.dispatchWithReceipt(
+          {
+            type: 'sendTurn',
+            input: {
+              threadId: session,
+              input: 'I took over',
+              clientTurnId: randomUUID(),
+            },
+          },
+          { userId: OWNER, clientOrigin: person },
+        );
+        await vi.waitFor(() =>
+          expect(
+            waiting.store.latestOwnTurnStarted(session)?.payload,
+          ).toMatchObject({
+            dispatchOrigin: 'interactive',
+          }),
+        );
+        await finishTurn(waiting, session);
+      }
+      await waiting.restart();
+
+      const { boot, outcomes } = await nextBoot(path, change !== 'disabled');
+      expect(outcomes).toEqual([]);
+      await boot.inbox.reconcile();
+      const allowed = change === 'available';
+      expect(boot.adapter.sends).toHaveLength(allowed ? 1 : 0);
+      if (allowed) {
+        expect(continuationsTo(boot, session)).toHaveLength(1);
+        expect(boot.inbox.entry(session, key)).toMatchObject({
+          state: 'sent',
+          sessionId: session,
+        });
+      } else {
+        expect(boot.inbox.entry(session, key)).toMatchObject({
+          state: 'refused',
+          reasonCode: 'restart_continuation_stale',
+        });
+      }
+    },
+  );
+
   test('a dispatched Task Session and a delegated one get exactly one continuation; interactive, unknown and Automation Sessions none; a second restart adds none', async () => {
     const path = join(makeTempDir('station-restart-continue-'), 'o.sqlite');
     const first = bootAt(path);
@@ -633,5 +741,277 @@ describe('continue unattended work after a restart (#4512)', () => {
       { kind: 'skipped', threadId: 'task-session', reason: 'moved-on' },
     ]);
     expect(continuationsTo(off, 'task-session')).toHaveLength(1);
+  });
+});
+
+describe('unconfirmed terminal after a delegated send (#4230)', () => {
+  const threadId = 'delegated-lost-observation';
+  const authority = sessionReadAuthorityFromRequest(
+    OWNER,
+    undefined,
+    undefined,
+  );
+  const stranger = sessionReadAuthorityFromRequest(
+    'other',
+    undefined,
+    undefined,
+  );
+  async function startDelegation() {
+    const path = join(makeTempDir('station-observation-'), 'o.sqlite');
+    const first = bootAt(path);
+    first.service.initialize();
+    await first.service.whenInterruptedTurnsRecovered();
+    await startWork(first, threadId, 'delegation');
+    const { turnId, invocationId } =
+      first.store.latestOwnTurnStarted(threadId)!.payload;
+    expect(invocationId).toEqual(expect.any(String));
+    expect(
+      (await first.service.readSession(threadId, authority))?.session,
+    ).toMatchObject({
+      hasActiveTurn: true,
+      conversationActivity: { openTurn: { turnId } },
+    });
+    const identity = {
+      provider: first.adapter.provider,
+      threadId,
+      turnId: turnId!,
+      invocationId,
+    };
+    first.adapter.events.push({
+      ...identity,
+      createdAt: new Date().toISOString(),
+      eventId: randomUUID(),
+      method: 'content.text-delta',
+      itemId: 'partial',
+      delta: 'partial answer',
+    } as CanonicalRuntimeEvent);
+    return { first, path, identity };
+  }
+
+  async function rejectTerminal(
+    boot: Boot,
+    identity: Awaited<ReturnType<typeof startDelegation>>['identity'],
+    options: {
+      rejectMarker?: boolean;
+      terminal?: 'turn.aborted' | 'runtime.error';
+    } = {},
+  ) {
+    const eventId = randomUUID();
+    const append = boot.store.appendEvent.bind(boot.store);
+    const spy = vi
+      .spyOn(boot.store, 'appendEvent')
+      .mockImplementation((event, ...rest) => {
+        if (
+          event.eventId === eventId ||
+          (options.rejectMarker &&
+            event.method === 'session.state-changed' &&
+            event.turnObservationLost)
+        )
+          throw Object.assign(new Error('injected constraint failure'), {
+            errcode: 2067,
+            code: 'ERR_SQLITE_ERROR',
+          });
+        return append(event, ...rest);
+      });
+    try {
+      boot.adapter.events.push({
+        ...identity,
+        eventId,
+        createdAt: new Date().toISOString(),
+        ...(options.terminal === 'runtime.error'
+          ? {
+              method: 'runtime.error',
+              severity: 'error',
+              message: 'fixture engine error',
+              retriable: false,
+            }
+          : options.terminal === 'turn.aborted'
+            ? { method: 'turn.aborted', reason: 'fixture stop' }
+            : { method: 'turn.completed', finishReason: 'stop' }),
+      } as CanonicalRuntimeEvent);
+      await vi.waitFor(() =>
+        expect(
+          boot.store
+            .listEvents(threadId)
+            .some(
+              ({ payload }) =>
+                payload.method === 'runtime.warning' &&
+                payload.code === 'adapter-event-stream-interrupted',
+            ),
+        ).toBe(true),
+      );
+      expect(
+        spy.mock.calls.filter(([event]) => event.eventId === eventId),
+      ).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  test('the owner sees one exact loss and partial output live and after restart, without a continuation', async () => {
+    const { first, path, identity } = await startDelegation();
+    await rejectTerminal(first, identity);
+    const read = async ({ service, store }: Boot) => {
+      const detail = await service.readSession(threadId, authority);
+      const options = { afterSequence: 0, limit: 100, authority };
+      const page = await service.readSessionEventPage(threadId, options);
+      const events = page!.events.map(({ event }) => event);
+      const markers = events.filter(
+        (event) =>
+          event.method === 'session.state-changed' && event.turnObservationLost,
+      );
+      expect(markers).toHaveLength(1);
+      expect(
+        events.some(
+          (event) =>
+            event.method === 'session.state-changed' &&
+            event.interruptedTurnBoundary,
+        ),
+      ).toBe(false);
+      const lost = {
+        providerTurnId: identity.turnId,
+        invocationId: identity.invocationId,
+        boundaryId: expect.stringMatching(/^turn-boundary:/),
+      };
+      expect(markers[0]).toMatchObject({
+        ...identity,
+        turnObservationLost: lost,
+        sessionState: 'blocked',
+        transitionSource: 'system_recovery',
+      });
+      expect(events).toContainEqual(
+        expect.objectContaining({
+          method: 'content.text-delta',
+          delta: 'partial answer',
+        }),
+      );
+      expect(
+        events.some((event) =>
+          ['turn.completed', 'turn.aborted', 'runtime.error'].includes(
+            event.method,
+          ),
+        ),
+      ).toBe(false);
+      for (const summary of [detail!.session, page!.session]) {
+        expect(summary).toMatchObject({
+          lifecycleState: 'blocked',
+          blockedReason: expect.stringContaining('Check the result'),
+          hasActiveTurn: false,
+          turnObservationLost: lost,
+        });
+        expect(summary.conversationActivity).toBeDefined();
+        expect(summary.conversationActivity?.openTurn).toBeUndefined();
+        expect(summary.activeTurnId).toBeUndefined();
+        expect(summary.activeInvocationId).toBeUndefined();
+      }
+      const run = await service.readAgentRun(threadId, authority);
+      expect(run).toMatchObject({
+        status: 'outcome_unknown',
+        retryEligible: false,
+      });
+      expect(run?.completedAt).toBeUndefined();
+      expect(await service.readSession(threadId, stranger)).toBeNull();
+      expect(
+        await service.readSessionEventPage(threadId, {
+          ...options,
+          authority: stranger,
+        }),
+      ).toBeNull();
+      expect(
+        store.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
+      ).toEqual({ kind: 'available', active: true });
+      return markers[0]!.eventId;
+    };
+    const receipt = await read(first);
+    expect(first.adapter.sends).toHaveLength(1);
+    await first.restart();
+    const { boot, outcomes } = await nextBoot(path);
+    expect(outcomes).toEqual([]);
+    expect(await read(boot)).toBe(receipt);
+    expect(boot.adapter.sends).toHaveLength(0);
+  });
+
+  test.each(['turn.aborted', 'runtime.error'] as const)(
+    'a lost %s neither settles the turn nor allows retry',
+    async (terminal) => {
+      const { first, identity } = await startDelegation();
+      await rejectTerminal(first, identity, { terminal });
+      const detail = await first.service.readSession(threadId, authority);
+      expect(detail?.session).toMatchObject({
+        lifecycleState: 'blocked',
+        hasActiveTurn: false,
+        turnObservationLost: {
+          providerTurnId: identity.turnId,
+          invocationId: identity.invocationId,
+        },
+      });
+      expect(detail?.events.some((event) => event.method === terminal)).toBe(
+        false,
+      );
+      expect(
+        await first.service.readAgentRun(threadId, authority),
+      ).toMatchObject({ status: 'outcome_unknown', retryEligible: false });
+    },
+  );
+
+  test('a later committed terminal supersedes the receipt without erasing history', async () => {
+    const { first, identity } = await startDelegation();
+    await rejectTerminal(first, identity);
+    expect(
+      (await first.service.readSession(threadId, authority))?.session
+        .turnObservationLost,
+    ).toBeDefined();
+    await finishTurn(first, threadId);
+    const detail = await first.service.readSession(threadId, authority);
+    expect(detail?.session).toMatchObject({
+      lifecycleState: 'idle',
+      hasActiveTurn: false,
+    });
+    expect(detail?.session.turnObservationLost).toBeUndefined();
+    expect(
+      (await first.service.readAgentRun(threadId, authority))?.status,
+    ).toBe('completed');
+    expect(
+      first.store
+        .listEvents(threadId)
+        .filter(
+          ({ payload }) =>
+            payload.method === 'session.state-changed' &&
+            payload.turnObservationLost,
+        ),
+    ).toHaveLength(1);
+    expect(first.adapter.sends).toHaveLength(1);
+  });
+
+  test('a matching provider turn id alone cannot attribute another invocation to this send', async () => {
+    const { first, identity } = await startDelegation();
+    await rejectTerminal(first, { ...identity, invocationId: randomUUID() });
+    expect(
+      (await first.service.readSession(threadId, authority))?.session,
+    ).toMatchObject({ lifecycleState: 'running', hasActiveTurn: true });
+    expect(
+      first.store
+        .listEvents(threadId)
+        .some(
+          ({ payload }) =>
+            payload.method === 'session.state-changed' &&
+            payload.turnObservationLost,
+        ),
+    ).toBe(false);
+  });
+
+  test('a failed receipt write cannot change the visible state or grant a retry', async () => {
+    const { first, identity } = await startDelegation();
+    await rejectTerminal(first, identity, { rejectMarker: true });
+    const detail = await first.service.readSession(threadId, authority);
+    expect(detail?.session).toMatchObject({
+      lifecycleState: 'running',
+      hasActiveTurn: true,
+    });
+    expect(detail?.session.turnObservationLost).toBeUndefined();
+    expect(
+      first.store.sessionTurnBoundaryAuthority().hasPossibleEffect(threadId),
+    ).toEqual({ kind: 'available', active: true });
+    expect(first.adapter.sends).toHaveLength(1);
   });
 });

@@ -7,15 +7,25 @@ import android.webkit.WebView
 import java.util.WeakHashMap
 
 /**
- * The fixed **Cite** item in Chromium's floating text-selection toolbar.
+ * The **Cite** item in Chromium's floating text-selection toolbar.
  *
- * The page decides what is citable and reports it through the plugin's
- * `set_cite_available` command (`src-ui/src/platform/native/cite-menu.ts`);
- * this object only offers the item while that report is true, the view is on
- * the app origin and the selection is read-only. A tap dispatches [EVENT] on
- * the page's `window` and finishes the action mode only after the page's
- * listeners have run: Chromium clears the DOM selection when its action mode
- * is destroyed, and the page reads `window.getSelection()` in its listener.
+ * The page decides what is citable, and what the item says, and reports both
+ * through the plugin's `set_cite_available` command
+ * (`src-ui/src/platform/native/cite-menu.ts`); this object only offers the
+ * item while that report is true, the view is on the app origin and the
+ * selection is read-only. The page's label is used when it is a single
+ * non-empty line of at most [LABEL_MAX] code points, otherwise [TITLE].
+ * A tap dispatches [EVENT] on the page's `window` and finishes the action
+ * mode only after the page's listeners have run: Chromium clears the DOM
+ * selection when its action mode is destroyed, and the page reads
+ * `window.getSelection()` in its listener.
+ *
+ * Cite leads the toolbar. The framework's floating toolbar always sorts the
+ * item with id `android.R.id.textAssist` (the text classifier's smart action,
+ * such as Translate) first, whatever its order, so while Cite is shown that
+ * item is stood in for by a copy under another id, placed right after Cite. A
+ * tap on the stand-in is handed to Chromium as the original item. When Cite
+ * goes away the smart action is put back as it was.
  *
  * Kept apart from [KeyboardImageIntake]'s image paste (a different feature
  * with its own state) and composed with it in [KeyboardImageIntake.actionMode],
@@ -26,23 +36,39 @@ import java.util.WeakHashMap
 object SelectionCite {
   internal const val EVENT = "station:native-cite"
   internal const val TITLE = "Cite"
+  /** Mirrors `NATIVE_CITE_LABEL_MAX` in `cite-menu.ts`. */
+  internal const val LABEL_MAX = 40
 
   private val available = WeakHashMap<WebView, Boolean>()
+  private val labels = WeakHashMap<WebView, String>()
   private val openModes = WeakHashMap<WebView, MutableSet<ActionMode>>()
 
   internal fun isAvailable(view: WebView): Boolean =
     available[view] == true && KeyboardImageIntake.appOrigin(view.url)
 
-  /** The page's report; an open toolbar is rebuilt when it changes. */
-  fun setAvailable(view: WebView, value: Boolean) {
-    val changed = (available[view] == true) != value
+  /** The page's label when it is one non-empty line of at most [LABEL_MAX] code points; [TITLE] otherwise. */
+  internal fun label(raw: String?): String {
+    val text = raw?.trim() ?: return TITLE
+    if (text.isEmpty() || text.codePointCount(0, text.length) > LABEL_MAX) return TITLE
+    if (text.any { Character.isISOControl(it) || it == '\u2028' || it == '\u2029' }) return TITLE
+    return text
+  }
+
+  internal fun title(view: WebView): String = labels[view] ?: TITLE
+
+  /** The page's report; an open toolbar is rebuilt when availability or the label changes. */
+  fun setAvailable(view: WebView, value: Boolean, label: String? = null) {
+    val title = label(label)
+    val changed = (available[view] == true) != value || title(view) != title
     if (value) available[view] = true else available.remove(view)
+    if (title == TITLE) labels.remove(view) else labels[view] = title
     if (changed) openModes[view]?.toList()?.forEach { it.invalidate() }
   }
 
   /** A detached or replaced view forgets its report; a new page must report again. */
   fun reset(view: WebView) {
     available.remove(view)
+    labels.remove(view)
     openModes.remove(view)
   }
 
@@ -73,24 +99,83 @@ object SelectionCite {
     return copy
   }
 
+  private fun indexOf(menu: Menu, item: MenuItem): Int =
+    (0 until menu.size()).firstOrNull { menu.getItem(it) === item } ?: -1
+
+  /** A copy of [from] under [id]; Chromium reads only the id, group and intent of a clicked item. */
+  private fun copyItem(menu: Menu, from: MenuItem, id: Int): MenuItem =
+    menu.add(from.groupId, id, from.order, from.title).apply {
+      titleCondensed = from.titleCondensed
+      icon = from.icon
+      intent = from.intent
+      isEnabled = from.isEnabled
+      isVisible = from.isVisible
+      if (android.os.Build.VERSION.SDK_INT >= 26) {
+        contentDescription = from.contentDescription
+        tooltipText = from.tooltipText
+      }
+      setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS or MenuItem.SHOW_AS_ACTION_WITH_TEXT)
+    }
+
   @JvmStatic
   fun actionMode(view: WebView, original: ActionMode.Callback): ActionMode.Callback =
     object : ActionMode.Callback2() {
       private val citeId = android.view.View.generateViewId()
+      private val standInId = android.view.View.generateViewId()
       private var citeItem: MenuItem? = null
+      /** Chromium's smart action, removed from the menu while [standIn] shows it after Cite. */
+      private var smartAction: MenuItem? = null
+      private var standIn: MenuItem? = null
       private var open: ActionMode? = null
 
-      /** True when the menu changed. Trusts the saved item only while it is still in this menu. */
+      /** True when the menu changed. Trusts a saved item only while it is still in this menu. */
       private fun sync(menu: Menu): Boolean {
         val present = citeItem?.let { menu.findItem(citeId) === it } == true
         val wanted = isAvailable(view) && readOnlySelection(view, menu, citeItem)
-        if (wanted == present) return false
-        if (present) menu.removeItem(citeId)
-        citeItem = if (wanted) {
-          // Order 0 sorts ahead of Chromium's own items, so Cite leads the toolbar.
-          menu.add(Menu.NONE, citeId, 0, TITLE).apply { setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS) }
-        } else null
-        return true
+        var changed = false
+        if (present && !wanted) {
+          menu.removeItem(citeId)
+          citeItem = null
+          changed = true
+        } else if (wanted && !present) {
+          citeItem = menu.add(Menu.NONE, citeId, 0, title(view)).apply { setShowAsAction(MenuItem.SHOW_AS_ACTION_ALWAYS) }
+          changed = true
+        } else if (wanted) {
+          val cite = citeItem!!
+          if (cite.title.toString() != title(view)) { cite.title = title(view); changed = true }
+        }
+        return arrangeSmartAction(menu, wanted) || changed
+      }
+
+      /** Keeps Chromium's smart action after Cite while Cite is shown, and as it was otherwise. */
+      private fun arrangeSmartAction(menu: Menu, citeLeads: Boolean): Boolean {
+        val shown = standIn?.takeIf { menu.findItem(standInId) === it }
+        if (shown == null) standIn = null // Chromium rebuilt its menu items
+        val raw = menu.findItem(android.R.id.textAssist)
+        if (!citeLeads) {
+          if (shown == null) { smartAction = null; return false }
+          menu.removeItem(standInId)
+          standIn = null
+          // Put the original back unless Chromium already added its own again.
+          if (raw == null) smartAction?.let { copyItem(menu, it, android.R.id.textAssist) }
+          smartAction = null
+          return true
+        }
+        val cite = citeItem ?: return false
+        if (raw != null) {
+          if (shown != null) menu.removeItem(standInId)
+          menu.removeItem(android.R.id.textAssist)
+          smartAction = raw
+          standIn = copyItem(menu, raw, standInId)
+          return true
+        }
+        // Equal orders keep insertion order, so a stand-in added before Cite moves behind it.
+        if (shown != null && indexOf(menu, shown) < indexOf(menu, cite)) {
+          menu.removeItem(standInId)
+          standIn = copyItem(menu, smartAction ?: shown, standInId)
+          return true
+        }
+        return false
       }
 
       override fun onCreateActionMode(mode: ActionMode, menu: Menu): Boolean {
@@ -111,6 +196,8 @@ object SelectionCite {
       override fun onDestroyActionMode(mode: ActionMode) {
         openModes[view]?.remove(mode)
         open = null
+        smartAction = null
+        standIn = null
         original.onDestroyActionMode(mode)
       }
 
@@ -120,6 +207,10 @@ object SelectionCite {
       }
 
       override fun onActionItemClicked(mode: ActionMode, item: MenuItem): Boolean {
+        if (item.itemId == standInId) {
+          // Chromium acts on its own item: the stand-in carries the same group and intent.
+          return original.onActionItemClicked(mode, smartAction ?: return true)
+        }
         if (item.itemId != citeId) return original.onActionItemClicked(mode, item)
         // A stale tap after the page withdrew availability, or after navigation, does nothing.
         if (!isAvailable(view)) { mode.invalidate(); return true }

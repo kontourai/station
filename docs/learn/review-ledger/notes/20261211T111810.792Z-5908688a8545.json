@@ -1,0 +1,15 @@
+{
+  "revision": "b6d2e5d223318e9cb0c22cea92786c9f09d1c3ea",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The inventory registers the Project Knowledge libraries action row. The shell, pane assignments and distribution decisions cited in this design are unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/core/PluginRegistry.ts","docs/guides/theming.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"The Knowledge libraries connect row uses ResponsiveSurfaceActions and the shared 44-pixel phone rule. The 390 and 1440 pixel Chromium gallery asserts a positive gap between its buttons.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"The connect action row uses the existing space token and shared buttons. Light and dark captures retain the themed control colors and the guide's token contracts.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt","scripts/mobile-css-ratchet.mjs","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/tokens.css","src-ui/src/lib/color-theme-catalog.ts","src-ui/src/components/editor-controls.css"]},
+
+    {"path":"docs/patterns/backend.md","note":"Registering the new responsive action row changes the inventory only. No backend pattern or adapter claim depends on that row.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt","scripts/mobile-css-ratchet.mjs","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/tokens.css"]},
+
+    {"path":"docs/patterns/frontend.md","note":"The connect row uses ResponsiveSurfaceActions with scoped layout styling and no new breakpoint. The frontend patterns still describe the shared action ownership.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","scripts/mobile-css-ratchet.mjs","src-ui/src/components/ResponsiveDialogSurface.tsx","src-ui/src/tokens.css","src-ui/src/styles/control-recipes.css","src-ui/src/components/ActionRow.tsx","src-ui/src/components/ActionRow.css"]}
+  ]
+}

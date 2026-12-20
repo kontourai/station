@@ -1,0 +1,7 @@
+{
+  "revision": "a99ba5f87c09c87beadc2e8803912cd33ebae002",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Added rule 8 (device nouns through currentDeviceNoun, stationComputer forms for the Station's machine) and the ratchet's gate row, checked against packages/connect/src/core/currentDevice.ts, hostLabel in host-action-copy.ts, scripts/__tests__/current-device-noun-copy.test.ts and its allowlist classes.","inputs":["docs/guides/ui-copy.md"]}
+  ]
+}

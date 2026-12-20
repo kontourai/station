@@ -6,14 +6,14 @@
  *
  * The relevant-root filter lives in `./roots.ts`, shared with `AskPane.tsx`.
  */
-import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
+import type { KnowledgeStoreRootView } from '@kontourai/station-contracts/knowledge-store';
 import { useKnowledgeRootsQuery, useNavigation } from '@kontourai/station-sdk';
 import { isRelevantRoot } from './roots';
 import { Empty, ErrorState, Skeleton } from './state';
 
 export interface RootPickerProps {
   value: string | null;
-  onChange: (rootId: string, root: KnowledgeStoreRoot) => void;
+  onChange: (rootId: string, root: KnowledgeStoreRootView) => void;
 }
 
 export function RootPicker({ value, onChange }: RootPickerProps) {

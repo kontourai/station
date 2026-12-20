@@ -52,6 +52,7 @@ import type {
 } from '@kontourai/station-contracts/conversation-context-boundary';
 import {
   type AcpApprovalControl,
+  deliversAuthoredToolServers,
   ENGINE_CAPABILITY_MATRICES,
   sessionDeliveryChannels,
 } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -144,6 +145,7 @@ import {
   PROVIDER_SESSION_START_FAILED_CODE,
   PROVIDER_SESSION_STARTING_CODE,
   PROVIDER_TURN_IN_PROGRESS_CODE,
+  parseStationSessionToolsRecord,
   readApprovalMode,
   readProviderDurabilityProfile,
   SESSION_AGENT_DISPLAY_NAME_MAX_LENGTH,
@@ -157,6 +159,9 @@ import {
   STATION_CONFINEMENT_GRANTOR_METADATA_KEY,
   STATION_CONFINEMENT_METADATA_KEY,
   STATION_INSTRUCTIONS_TURN_METADATA_KEY,
+  STATION_SESSION_TOOLS_METADATA_KEY,
+  STATION_TOOLS_START_PARAMETER_METADATA_KEY,
+  type StationSessionToolsRecord,
   stripReservedOrchestrationMetadata,
   TASK_BRIEF_COMPOSED_METADATA_KEY,
   TASK_BRIEF_METADATA_KEY,
@@ -509,6 +514,16 @@ import {
   type CredentialRecoveryModule,
   createCredentialRecoveryModule,
 } from './credential-recovery-module.js';
+import {
+  DEFAULT_TOOLS_TARGET_APPROVAL_ORIGIN,
+  DEFAULT_TOOLS_TARGET_HOLD_MS,
+  DEFAULT_TOOLS_TARGET_PERSON_REQUIRED_MESSAGE,
+  DEFAULT_TOOLS_TARGET_STALE_MESSAGE,
+  DefaultToolsTargetApprovals,
+  type DefaultToolsTargetAsk,
+  type DefaultToolsTargetOutcome,
+  defaultToolsTargetKeyOf,
+} from './default-tools-target-approval.js';
 import type {
   ConfirmedDelegationDelivery,
   DelegationResultRow,
@@ -1552,8 +1567,18 @@ interface OrchestrationServiceOptions {
   preToolPolicyReplaced?: (threadId: string) => Promise<boolean>;
   /** #3628: the `coordinator-session` preview; absent reads as off. */
   coordinatorEnabled?: () => boolean;
-  /** The `chat-station-tools` preview; absent reads as off. */
-  chatStationToolsEnabled?: () => boolean;
+  /**
+   * #6067: the Station-wide switch for the default orchestration tools (the
+   * `station-default-tools` preview), read at each start. Absent reads as
+   * off: no start is given a Station tools record.
+   */
+  stationDefaultToolsEnabled?: () => boolean;
+  /**
+   * #6067: how long a tool call waits for the person's answer to a default
+   * tools target question before it is told to wait. Absent: the default
+   * (`DEFAULT_TOOLS_TARGET_HOLD_MS`).
+   */
+  defaultToolsTargetHoldMs?: number;
   resolveSessionAgent?: (
     input: ProviderSessionStartInput,
     captured?: { agentId: string; spec: AgentSpec },
@@ -4271,6 +4296,9 @@ export class OrchestrationService {
           !store ||
           ENGINE_CAPABILITY_MATRICES[provider]?.toolServers.state !==
             'session' ||
+          // #6067: an engine that takes only a chat's default tools never
+          // carries a coordinator's, so no successor would gain them.
+          !deliversAuthoredToolServers(ENGINE_CAPABILITY_MATRICES[provider]) ||
           options.coordinatorEnabled?.() !== true ||
           !store.isCoordinatorConversation(conversationId)
         )
@@ -5455,7 +5483,10 @@ export class OrchestrationService {
       captured?.spec,
     );
     const resolved = this.options.resolveSessionAgent
-      ? await this.options.resolveSessionAgent(withCredentialProfile, captured)
+      ? await this.options.resolveSessionAgent(
+          this.withRecordedStationSessionTools(withCredentialProfile),
+          captured,
+        )
       : withCredentialProfile;
     const derivedServer = resolved.agent?.toolServers?.find(
       (server) => server.coordinatorDerived,
@@ -6998,52 +7029,6 @@ export class OrchestrationService {
   }
 
   /**
-   * The Station Control server a person's running Session should gain because
-   * its Agent now attaches it (Station tools from chat). The Agent is
-   * re-resolved the way a start resolves it, so the selection, the canonical
-   * server and the Session's own credential scope are the start's. Only a
-   * Session a person owns qualifies: an agent-started Session, a delegated
-   * child or an unowned one never gains tools mid-run. Undefined when the
-   * preview is off, the Agent does not attach Station Control, or anything is
-   * unreadable.
-   */
-  async resolveAgentStationControl(threadId: string) {
-    this.initialize();
-    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
-    const store = this.options.eventStore;
-    const resolver = this.options.resolveSessionAgent;
-    const session = store?.readSessionByThread(threadId);
-    const principal = this.resolveSessionActingPrincipal(threadId);
-    if (
-      !store ||
-      !resolver ||
-      !session ||
-      !principal ||
-      principal.source !== 'session-owner'
-    )
-      return undefined;
-    const metadata = this.readLatestSessionStartMetadata(threadId);
-    if (!metadata) return undefined;
-    const tenantExecutionContext =
-      this.sessionAuthz.tenantContextFor(threadId) ??
-      session.tenantExecutionContext;
-    const resolved = await resolver({
-      threadId,
-      provider: session.provider,
-      metadata,
-      ...(session.cwd ? { cwd: session.cwd } : {}),
-      ...(tenantExecutionContext ? { tenantExecutionContext } : {}),
-    });
-    if (this.options.chatStationToolsEnabled?.() !== true) return undefined;
-    const current = this.resolveSessionActingPrincipal(threadId);
-    if (current?.source !== 'session-owner' || current.id !== principal.id)
-      return undefined;
-    return resolved.agent?.toolServers?.find(
-      (server) => server.id === 'station-control',
-    );
-  }
-
-  /**
    * #2377 slice C2a: whether Station recorded a start for this session, so a
    * station-control call that names it is a follow-up, not a new session.
    */
@@ -7069,6 +7054,141 @@ export class OrchestrationService {
    */
   firstStartedEngineOfThread(threadId: string): string | undefined {
     return this.firstStartedRecordOfThread(threadId)?.provider;
+  }
+
+  /**
+   * #6067: the Station tools record a start is given, or `undefined` for
+   * none. It is a parameter of the conversation, fixed when it starts:
+   *
+   * - A thread that already started keeps what its first start recorded (a
+   *   restart through dispatch), including nothing.
+   * - A later session of the same conversation (a continuation, a handoff to
+   *   another Agent or engine, a context boundary) carries its predecessor's
+   *   record, and only for the person who owns that predecessor.
+   * - Otherwise only a person's own interactive chat start gets one
+   *   (`isInteractivePersonStart`: the `/chat` route's own derivation, an
+   *   operator or device credential, no agent attribution, no delegation, not
+   *   a resume). A fork is a new conversation, so it is decided this way by
+   *   whoever starts it, never inherited from its source.
+   *
+   * Never for a hosted tenant or an ephemeral session, and never while the
+   * Station-wide switch is off, so that with the switch off a start is
+   * exactly what it was before this record existed. Nothing here reads a
+   * caller-supplied value except the restrict-only start parameter, which
+   * can only turn the tools off.
+   */
+  private stationSessionToolsForStart(
+    publicInput: {
+      threadId: string;
+      metadata?: Record<string, unknown>;
+      resumeCursor?: unknown;
+    },
+    context: Parameters<typeof isInteractivePersonStart>[1] & {
+      tenantExecutionContext?: TenantExecutionContext;
+    },
+    internal:
+      | (Parameters<typeof isInteractivePersonStart>[2] & {
+          ephemeralSessionVisibility?: unknown;
+          conversationIdentity?: { conversationId?: string };
+        })
+      | undefined,
+  ): StationSessionToolsRecord | undefined {
+    if (this.options.stationDefaultToolsEnabled?.() !== true) return undefined;
+    if (
+      context.tenantExecutionContext ||
+      this.options.requireTenantExecutionContext?.()
+    )
+      return undefined;
+    if (internal?.ephemeralSessionVisibility) return undefined;
+    // #6067 review finding 5: a start an agent caused carries no record,
+    // whether it restarts a thread or starts a successor. The resolver
+    // withholds the tools from such a start anyway (its owner-attribution
+    // refusal); this keeps the record itself off it, so "an agent-started
+    // session never has them" holds for the record as well as the delivery.
+    // A bound caller that holds the whole Station Control server and acts
+    // for the owner is not agent-caused in this sense (`verified-bound`);
+    // a chat's default tools never are (`createAgentDispatchActorResolver`).
+    if (
+      effectiveOwnerAttribution(
+        context as Parameters<typeof effectiveOwnerAttribution>[0],
+      ) !== undefined
+    )
+      return undefined;
+    const lineage = this.options.eventStore?.conversationForSession(
+      publicInput.threadId,
+    );
+    const identity = internal?.conversationIdentity?.conversationId;
+    const own = this.firstStartedRecordOfThread(publicInput.threadId);
+    if (own) {
+      // The same owner, and never under another conversation's identity.
+      // Exact principal equality, as the predecessor branch below: a restart
+      // by another principal of the same account gets no record.
+      const owner = this.sessionAuthz.sessionOwnerUserId(publicInput.threadId);
+      if (owner && context.userId && owner !== context.userId) return undefined;
+      if (
+        identity !== undefined &&
+        lineage !== undefined &&
+        identity !== lineage.conversationId
+      )
+        return undefined;
+      return parseStationSessionToolsRecord(
+        own.metadata[STATION_SESSION_TOOLS_METADATA_KEY],
+      );
+    }
+    const predecessor = lineage?.predecessorSessionId;
+    if (predecessor) {
+      const owner = this.sessionAuthz.sessionOwnerUserId(predecessor);
+      if (!owner || owner !== context.userId) return undefined;
+      // As the sibling inherited records (the Task room binding, the Task
+      // brief): only a start made under this conversation's own identity.
+      if (identity === undefined || identity !== lineage?.conversationId)
+        return undefined;
+      return parseStationSessionToolsRecord(
+        this.firstStartedMetadataOfThread(predecessor)?.[
+          STATION_SESSION_TOOLS_METADATA_KEY
+        ],
+      );
+    }
+    if (!isInteractivePersonStart(publicInput, context, internal))
+      return undefined;
+    return {
+      version: 1,
+      tools:
+        publicInput.metadata?.[STATION_TOOLS_START_PARAMETER_METADATA_KEY] ===
+        'none'
+          ? 'none'
+          : 'orchestration',
+    };
+  }
+
+  /**
+   * #6067: put a started thread's own Station tools record back on a start
+   * input rebuilt from stored metadata (recovery, a credential restart),
+   * where the reserved keys were removed. The stored first start is the only
+   * source: a thread that has one gets exactly its record, or none. A thread
+   * with no stored start keeps what `prepareStart` just wrote.
+   */
+  private withRecordedStationSessionTools<
+    T extends { threadId: string; metadata?: Record<string, unknown> },
+  >(input: T): T {
+    const own = this.firstStartedRecordOfThread(input.threadId);
+    if (!own) return input;
+    const record = parseStationSessionToolsRecord(
+      own.metadata[STATION_SESSION_TOOLS_METADATA_KEY],
+    );
+    if (record)
+      return {
+        ...input,
+        metadata: {
+          ...input.metadata,
+          [STATION_SESSION_TOOLS_METADATA_KEY]: record,
+        },
+      };
+    if (input.metadata?.[STATION_SESSION_TOOLS_METADATA_KEY] === undefined)
+      return input;
+    const { [STATION_SESSION_TOOLS_METADATA_KEY]: _dropped, ...metadata } =
+      input.metadata;
+    return { ...input, metadata };
   }
 
   private firstStartedRecordOfThread(
@@ -10261,6 +10381,39 @@ export class OrchestrationService {
               },
             };
           }
+          // #6067: whether this session has the default orchestration tools,
+          // decided here from server facts and written after the
+          // reserved-key strip removed any caller-supplied record.
+          const stationSessionTools = this.stationSessionToolsForStart(
+            postureInput,
+            context,
+            internal,
+          );
+          if (stationSessionTools) {
+            startInput = {
+              ...startInput,
+              metadata: {
+                ...startInput.metadata,
+                [STATION_SESSION_TOOLS_METADATA_KEY]: stationSessionTools,
+              },
+            };
+          }
+          // Review finding 6: the `stationTools` start parameter is read
+          // above and kept only as that record, so a start with the switch
+          // off stores exactly what it stored before the parameter existed.
+          if (
+            startInput.metadata &&
+            Object.hasOwn(
+              startInput.metadata,
+              STATION_TOOLS_START_PARAMETER_METADATA_KEY,
+            )
+          ) {
+            const {
+              [STATION_TOOLS_START_PARAMETER_METADATA_KEY]: _startParameter,
+              ...withoutStartParameter
+            } = startInput.metadata;
+            startInput = { ...startInput, metadata: withoutStartParameter };
+          }
           if (internal?.parallelWriterDecision) {
             startInput = {
               ...startInput,
@@ -10735,6 +10888,9 @@ export class OrchestrationService {
                             // effect. Turn preparation atomically takes the slot.
                             if (receiverSnapshot)
                               this.options.eventStore?.runnerCapacity.assertAvailable();
+                            // #6067: the route's other decisions for this
+                            // start, decided again beside the folder check.
+                            await context.dispatchCwdAdmission?.confirmStart?.();
                             this.assertDispatchCwdAtSpawn(
                               input,
                               context.dispatchCwdAdmission,
@@ -11323,6 +11479,13 @@ export class OrchestrationService {
        * untrusted-content permission asks about at a Station seam.
        */
       personAnswer?: true;
+      /**
+       * #6067: the answer was typed into one of Station's own apps
+       * (`personTypedRequest`: a person's credential, no agent marker, a
+       * web, desktop or mobile surface). Station's own question about a
+       * chat's default tools is settled by nothing less.
+       */
+      personTypedAnswer?: true;
       serverLogReadDecisionAuthorized?: () => boolean;
       /**
        * Set by the orchestration command route on an `interruptTurn` that
@@ -14097,6 +14260,56 @@ export class OrchestrationService {
             this.persistReceipt(receipt);
             return { receipt, result: undefined };
           }
+          // #6067: Station's own question about work a chat's default tools
+          // want to start. Only a person's answer through the request route
+          // settles it; it never reaches an adapter.
+          const targetQuestion = this.defaultToolsTargetQuestion(
+            command.threadId,
+            command.requestId,
+          );
+          if (targetQuestion) {
+            // Second review, finding 1: only an answer a person typed into
+            // one of Station's own apps settles it (`personTypedRequest`).
+            // The CLI, another Station's device, a Station Control call and
+            // anything an agent may have sent are refused, whoever they act
+            // for: an agent with a shell can drive each of those.
+            if (
+              context?.personAnswer !== true ||
+              context.personTypedAnswer !== true ||
+              (command.decision !== 'accept' &&
+                command.decision !== 'decline' &&
+                command.decision !== 'cancel')
+            )
+              throw new RequestEventGuardError(
+                'request_event_changed',
+                DEFAULT_TOOLS_TARGET_PERSON_REQUIRED_MESSAGE,
+              );
+            // Finding 2: a question no call waits on, or whose turn has
+            // ended, is stale. Answering it starts nothing; it is closed.
+            if (
+              !this.defaultToolsTargetLive(
+                command.threadId,
+                targetQuestion.event,
+              )
+            ) {
+              this.closeDefaultToolsTarget(
+                command.threadId,
+                targetQuestion.event,
+              );
+              throw new RequestEventGuardError(
+                'request_event_changed',
+                DEFAULT_TOOLS_TARGET_STALE_MESSAGE,
+              );
+            }
+            this.answerDefaultToolsTarget(
+              command.threadId,
+              command.requestId,
+              targetQuestion,
+              command.decision,
+            );
+            this.persistReceipt(receipt);
+            return { receipt, result: undefined };
+          }
           const adapter = await resolveOrchestrationAdapterForThread({
             threadId: command.threadId,
             threadProviders: this.threadProviders,
@@ -16359,6 +16572,19 @@ export class OrchestrationService {
             });
             continue;
           }
+          if (
+            event.method === 'session.state-changed' &&
+            event.turnObservationLost
+          ) {
+            this.options.logger.warn(
+              'Ignored adapter-provided turn observation loss',
+              {
+                provider: adapter.provider,
+                threadId: event.threadId,
+              },
+            );
+            continue;
+          }
           if (event.method === 'session.stop-settled') {
             // This is an orchestration-owned derivation. Accepting it from an
             // adapter would let an engine label a forced stop cooperative.
@@ -18224,6 +18450,199 @@ export class OrchestrationService {
     });
   }
 
+  private readonly defaultToolsTargets = new DefaultToolsTargetApprovals();
+
+  /** The stored question `requestId` names, when it is Station's own. */
+  private defaultToolsTargetQuestion(
+    threadId: string,
+    requestId: string,
+  ): { key: string; event: CanonicalRuntimeEvent } | undefined {
+    let current: ReturnType<EventStore['readCurrentRequestEvent']> | undefined;
+    try {
+      current = this.options.eventStore?.readCurrentRequestEvent(
+        threadId,
+        requestId,
+      );
+    } catch {
+      return undefined;
+    }
+    if (current?.state !== 'found') return undefined;
+    const event = current.event.payload as CanonicalRuntimeEvent;
+    const key = defaultToolsTargetKeyOf(event);
+    return key ? { key, event } : undefined;
+  }
+
+  /**
+   * Whether an answer to this question can still start anything: a call is
+   * waiting on it in this process, and the turn it was asked in is still the
+   * chat's running turn.
+   */
+  private defaultToolsTargetLive(
+    threadId: string,
+    opened: CanonicalRuntimeEvent & { requestId?: string },
+  ): boolean {
+    if (!opened.requestId) return false;
+    if (!this.defaultToolsTargets.hasWaiters(opened.requestId)) return false;
+    return (
+      opened.turnId === undefined ||
+      this.activeTurnIdOfThread(threadId) === opened.turnId
+    );
+  }
+
+  /**
+   * Close a question no call is waiting on any more (its call gave up, its
+   * turn ended, or Station restarted), so that answering it later starts
+   * nothing. Its waiters, if any, are told to ask again.
+   */
+  private closeDefaultToolsTarget(
+    threadId: string,
+    opened: CanonicalRuntimeEvent & { requestId?: string },
+  ): void {
+    if (!opened.requestId) return;
+    this.defaultToolsTargets.forget(opened.requestId);
+    try {
+      this.projectAndPublishEvent({
+        eventId: crypto.randomUUID(),
+        provider: opened.provider,
+        threadId,
+        ...(opened.turnId ? { turnId: opened.turnId } : {}),
+        requestId: opened.requestId,
+        createdAt: new Date().toISOString(),
+        method: 'request.resolved',
+        status: 'expired',
+      });
+    } catch (error) {
+      this.options.logger.warn(
+        'Could not close the default tools target question',
+        { threadId, requestId: opened.requestId, error },
+      );
+    }
+  }
+
+  private answerDefaultToolsTarget(
+    threadId: string,
+    requestId: string,
+    question: { key: string; event: CanonicalRuntimeEvent },
+    decision: 'accept' | 'decline' | 'cancel',
+  ): void {
+    const opened = question.event;
+    const persisted = this.projectAndPublishEvent({
+      eventId: crypto.randomUUID(),
+      provider: opened.provider,
+      threadId,
+      ...(opened.turnId ? { turnId: opened.turnId } : {}),
+      requestId,
+      createdAt: new Date().toISOString(),
+      method: 'request.resolved',
+      status:
+        decision === 'accept'
+          ? 'approved'
+          : decision === 'cancel'
+            ? 'cancelled'
+            : 'denied',
+    });
+    if (!persisted)
+      throw new RequestEventGuardError(
+        'request_verification_unavailable',
+        'Station could not record this decision.',
+      );
+    this.defaultToolsTargets.answer(requestId, decision === 'accept');
+  }
+
+  /**
+   * #6067: ask the person, on the calling chat, whether its default tools may
+   * start the work `ask` names, and wait a bounded time for the answer.
+   *
+   * One approval is for one call. It is taken by the call waiting here and
+   * is not kept, so nothing answers a later call but the person. A question
+   * lives only while a call waits on it: when this call stops waiting it
+   * closes the question, and a question an earlier call or process left on
+   * the chat is closed before a new one is put. An answer that arrives for a
+   * question nobody waits on, or whose turn has ended, starts nothing
+   * (`respondToRequest`).
+   *
+   * No approval mode, standing grant or Autopilot grant is read: only
+   * `respondToRequest` from a person records an approval.
+   */
+  async requestDefaultToolsTargetApproval(
+    threadId: string,
+    ask: DefaultToolsTargetAsk,
+    signal?: AbortSignal,
+    holdMs: number = this.options.defaultToolsTargetHoldMs ??
+      DEFAULT_TOOLS_TARGET_HOLD_MS,
+  ): Promise<DefaultToolsTargetOutcome> {
+    const provider = this.threadProviderForPosture(threadId);
+    const store = this.options.eventStore;
+    if (!provider || !store || this.eventConsumptionStopped)
+      return 'unavailable';
+    // A second call for the very same thing while the first still waits
+    // joins its question; only one of them takes the approval.
+    let requestId = this.defaultToolsTargets.openRequestId(threadId, ask.key);
+    if (!requestId) {
+      // Whatever an earlier call or an earlier process left open on this
+      // chat has no call waiting on it. Close it: it must not be answered
+      // in place of the question this call puts.
+      try {
+        for (const stored of store.listUnresolvedRequestEvents(threadId)) {
+          const event = stored.payload as CanonicalRuntimeEvent;
+          if (
+            event.method === 'request.opened' &&
+            defaultToolsTargetKeyOf(event) !== undefined &&
+            !this.defaultToolsTargets.hasWaiters(event.requestId)
+          )
+            this.closeDefaultToolsTarget(threadId, event);
+        }
+      } catch {
+        return 'unavailable';
+      }
+      requestId = crypto.randomUUID();
+      const turnId = this.activeTurnIdOfThread(threadId);
+      let published = false;
+      try {
+        published = this.projectAndPublishEvent({
+          eventId: crypto.randomUUID(),
+          provider,
+          threadId,
+          ...(turnId ? { turnId } : {}),
+          requestId,
+          createdAt: new Date().toISOString(),
+          method: 'request.opened',
+          requestType: 'approval',
+          title: ask.title,
+          ...(ask.description ? { description: ask.description } : {}),
+          approvalOrigin: DEFAULT_TOOLS_TARGET_APPROVAL_ORIGIN,
+          payload: {
+            toolName: ask.toolName,
+            singleCallApproval: true,
+            defaultToolsTarget: { key: ask.key },
+          },
+        });
+      } catch (error) {
+        this.options.logger.warn(
+          'Could not publish the default tools target question',
+          { threadId, requestId, error },
+        );
+      }
+      if (!published) return 'unavailable';
+    }
+    this.defaultToolsTargets.track(requestId, threadId, ask.key);
+    const outcome = await this.defaultToolsTargets.wait(
+      requestId,
+      holdMs,
+      signal,
+    );
+    if (
+      outcome === 'waiting' &&
+      !this.defaultToolsTargets.hasWaiters(requestId)
+    ) {
+      // This call gave up (nobody answered in time, or it was cancelled) and
+      // no other call waits on the question: close it.
+      const open = this.defaultToolsTargetQuestion(threadId, requestId);
+      if (open) this.closeDefaultToolsTarget(threadId, open.event);
+    }
+    return outcome;
+  }
+
   private activeTurnIdOfThread(threadId: string): string | undefined {
     // The fold that keeps a turn live through Codex's deferred-retriable error
     // (`willRetry`): the engine is still working that turn and will complete
@@ -19971,6 +20390,54 @@ export class OrchestrationService {
     return true;
   }
 
+  private recordTurnObservationLoss(
+    store: EventStore,
+    terminal: CanonicalRuntimeEvent,
+  ): void {
+    try {
+      const target = store.observationLossTarget(terminal);
+      if (!target) return;
+      const { threadId, provider, turnId, invocationId } = terminal;
+      // A separate append avoids the failed terminal retirement path. Preserve
+      // the original error for the stream owner even if storage is still down.
+      this.publishCanonicalEvent(
+        {
+          method: 'session.state-changed',
+          eventId: `turn-observation-lost:${target.boundaryId}`,
+          provider,
+          threadId,
+          sessionId: threadId,
+          turnId,
+          invocationId,
+          createdAt: new Date().toISOString(),
+          from: 'running',
+          to: 'review_pending',
+          sessionState: 'blocked',
+          transitionSource: 'system_recovery',
+          transitionReason: 'unknown',
+          reason:
+            'Station could not record how this turn ended. Check the result before sending more work.',
+          turnObservationLost: target,
+        },
+        () => {
+          if (
+            store.observationLossTarget(terminal)?.boundaryId !==
+            target.boundaryId
+          )
+            throw new Error(
+              'The accepted turn changed before observation loss could be recorded.',
+            );
+        },
+      );
+    } catch (error) {
+      this.options.logger.warn('Turn observation loss could not be recorded', {
+        threadId: terminal.threadId,
+        turnId: terminal.turnId,
+        error: errorMessage(error),
+      });
+    }
+  }
+
   /**
    * #3561: the append half of {@link publishCanonicalEvent}, in store-before-
    * show order. Before the append runs only what is a pure precondition or
@@ -20037,6 +20504,16 @@ export class OrchestrationService {
       const handles = declaredOutputs.map((admission) => admission.handle);
       this.nativeOutputDeclarations.rollback(handles);
       this.stationControlPullRequests?.rollback(handles);
+      if (
+        this.immediateObservedWrite &&
+        eventStore &&
+        !(error instanceof EventStoreIngressError) &&
+        !isSqliteContentionError(error) &&
+        canonicalTerminalOutcome(projectedEvent) &&
+        this.sessionExecutionCoordinator.ownsTurnEvent(projectedEvent)
+      ) {
+        this.recordTurnObservationLoss(eventStore, projectedEvent);
+      }
       throw error;
     }
     return {
@@ -20701,7 +21178,14 @@ export class OrchestrationService {
       trackStartedSession: (session, adapter) =>
         this.trackSession(session, adapter),
       logger: this.options.logger,
-      resolveSessionAgent: this.options.resolveSessionAgent,
+      // #6067: recovery starts from stored metadata with the reserved keys
+      // removed, so the thread's own Station tools record is put back.
+      resolveSessionAgent: this.options.resolveSessionAgent
+        ? (input) =>
+            this.options.resolveSessionAgent!(
+              this.withRecordedStationSessionTools(input),
+            )
+        : undefined,
       applyApprovalPosture: (adapter, input) =>
         this.withApprovalPostureForStart(adapter.provider, input),
       // Round 4 (Codex): recovery bypassed the credential pin entirely, so a

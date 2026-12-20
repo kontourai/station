@@ -1,0 +1,9 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed 38b8108026: mockTaskFirstHome now answers GET /api/connections/agent/codex/accounts with one authenticated default Codex account, the engine-accounts shape the SDK parses, because #6139's Project Overview reads it for its start chip and New chats start on card. No other route, fixture policy or helper contract changed; testing.md and the coverage matrix describe the helper's role, which is unchanged.","inputs":["tests/helpers/task-first-home.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed 38b8108026: mockTaskFirstHome now answers GET /api/connections/agent/codex/accounts with one authenticated default Codex account, the engine-accounts shape the SDK parses, because #6139's Project Overview reads it for its start chip and New chats start on card. No other route, fixture policy or helper contract changed; testing.md and the coverage matrix describe the helper's role, which is unchanged.","inputs":["tests/helpers/task-first-home.ts"]}
+  ]
+}

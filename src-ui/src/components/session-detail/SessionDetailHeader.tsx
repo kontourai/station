@@ -6,8 +6,8 @@ import { sessionKindLabel } from '../../utils/sessionDisplay';
 import { sessionWorkStatus } from '../../views/sessions/sessions-lane-model';
 import { Button } from '../Button';
 import { sessionStateTone } from '../kontour/station-tones';
-import { pairedStationName, StationRunLabel } from '../StationRunLabel';
 import { StatusChip } from '../StatusChip';
+import { PeerTaskHeader } from './PeerTaskHeader';
 import {
   type SessionDetailMenuAction,
   SessionDetailMoreMenu,
@@ -59,6 +59,25 @@ export function SessionDetailHeader({
   // The badge's word is the status ladder's (the same one the Activity row
   // and the inbox row for this session print); its tone follows the fold.
   const statusWord = sessionWorkStatus(session, agents, Date.now()).word;
+  const activity = !isStopped && (
+    <span className="sessions-detail__live-indicator" role="status">
+      {connectionLabel ?? (connected ? 'Live' : 'Connecting…')}
+      {currentActivity && <> · {currentActivity}</>}
+    </span>
+  );
+  if (session.delegation?.environmentKind === 'peer') {
+    return (
+      <PeerTaskHeader
+        session={session}
+        view="conversation"
+        title={title}
+        badge={{ label: statusWord, tone: sessionStateTone(state) }}
+        actions={<SessionDetailMoreMenu actions={menuActions} />}
+      >
+        {activity}
+      </PeerTaskHeader>
+    );
+  }
   const clauses = meta.filter((clause): clause is string =>
     Boolean(clause?.trim()),
   );
@@ -74,17 +93,7 @@ export function SessionDetailHeader({
           >
             {statusWord}
           </StatusChip>
-          {session.delegation?.environmentKind === 'peer' && (
-            <StationRunLabel
-              label={pairedStationName(session.delegation.environmentName)}
-            />
-          )}
-          {!isStopped && (
-            <span className="sessions-detail__live-indicator" role="status">
-              {connectionLabel ?? (connected ? 'Live' : 'Connecting…')}
-              {currentActivity && <> · {currentActivity}</>}
-            </span>
-          )}
+          {activity}
         </div>
         {clauses.length > 0 && (
           <details className="sessions-detail__metadata">

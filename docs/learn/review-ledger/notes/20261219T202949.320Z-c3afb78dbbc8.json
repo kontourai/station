@@ -1,0 +1,7 @@
+{
+  "revision": "88523a4915beb1f3dbc673e5966c0d960e4cd1e2",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Updated the phone header inventory to Chat actions, New chat, Restore chat size; the 412px Home smoke now waits for a persisted Recent work row.","inputs":["docs/testing/browser-smoke.md","tests/cross-runtime-chat-switching.spec.ts"]}
+  ]
+}
