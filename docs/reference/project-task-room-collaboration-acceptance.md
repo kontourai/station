@@ -133,6 +133,12 @@ draft or edit-mode continuity across authority re-verification. After restart,
 the fixture waits for the viewer's published presence before issuing heartbeat;
 recovered live snapshots must contain no old cursors or follow panes.
 
+After the owner recovers the saved Brief and room history, the revoked
+browser opens the original Task link again. It must show the connection
+screen without the Task title, Brief, message, editor or composer. The
+original Device credential must return 401 for the same room read that
+returned 200 before revocation.
+
 The retained fixture exercises its conversation and document through normal
 user actions. Retained watch/follow
 protocol setup uses explicitly named real HTTP fixture commands because those

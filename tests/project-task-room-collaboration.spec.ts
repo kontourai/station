@@ -710,6 +710,17 @@ test.describe
       const peer = await peerContext.newPage();
       try {
         const taskUrl = `${live.ui}/tasks/${encodeURIComponent(taskId)}`;
+        // The browser can forget its cookie after a 401. Check the original
+        // Device credential separately so a signed-out page alone cannot pass.
+        const peerRoomStatus = async () => {
+          const response = await fetch(
+            `${live.api}/api/tasks/${encodeURIComponent(taskId)}/room`,
+            { headers: { Authorization: `Bearer ${paired.credential}` } },
+          );
+          await response.body?.cancel();
+          return response.status;
+        };
+        expect(await peerRoomStatus()).toBe(200);
         await Promise.all([owner.goto(taskUrl), peer.goto(taskUrl)]);
         for (const [name, context] of [
           ['owner', owner],
@@ -1127,6 +1138,23 @@ test.describe
         await expect(
           owner.getByRole('list', { name: 'Task room history' }),
         ).toContainText('Peer is working in the same Task room.');
+
+        await peer.goto(taskUrl);
+        await expect(
+          peer
+            .getByRole('region', { name: 'Station access required' })
+            .getByRole('heading', { name: 'Connect to your Station' }),
+        ).toBeVisible();
+        expect(await peerRoomStatus()).toBe(401);
+        await expect(peerEditor).toHaveCount(0);
+        await expect(peerComposer).toHaveCount(0);
+        await expect(peer.locator('body')).not.toContainText(
+          'Shared room acceptance',
+        );
+        await expect(peer.locator('body')).not.toContainText(agentText);
+        await expect(peer.locator('body')).not.toContainText(
+          'Peer is working in the same Task room.',
+        );
       } finally {
         await peerContext.close();
       }
