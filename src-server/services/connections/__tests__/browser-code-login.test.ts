@@ -174,6 +174,49 @@ const CLAUDE_BROWSER_CAPABILITY = async () => ({
   ],
 });
 
+test('Claude accepts its compact authorization prompt only on the provider endpoint', async () => {
+  const dir = makeTempDir('browser-login-compact-');
+  const token = 'r-' + 'a'.repeat(43);
+  const link = `https://claude.ai/oauth/authorize?${token}`;
+  const invalid = [
+    link.replace('claude.ai', 'claude.ai.example.org'),
+    link.replace('claude.ai', 'claude.ai:8443'),
+    link.replace('claude.ai', 'user@claude.ai'),
+    link.replace('/oauth/authorize', '/other'),
+    link.replace('claude.ai', 'claude.com'),
+    link.slice(0, -1),
+    link + '&extra=1',
+    link + '#fragment',
+  ];
+  // An earlier, invalid URL must not win over the real prompt.
+  const manager = new BrowserCodeLoginManager({
+    env: async () => process.env,
+    spawn: (_command, _args, options) =>
+      spawn(
+        process.execPath,
+        [
+          '-e',
+          `console.log(${JSON.stringify([...invalid, 'Paste code here if prompted >', link].join('\n'))});process.stdin.resume();`,
+        ],
+        options,
+      ),
+    verify: async () => ({ state: 'unauthenticated' }),
+    capabilities: CLAUDE_BROWSER_CAPABILITY,
+    terminate: async (child) => {
+      child.kill();
+    },
+  });
+  managers.push(manager);
+  await manager.start(dir, () => true);
+  await vi.waitFor(() =>
+    expect(manager.get(dir)).toMatchObject({
+      phase: 'awaiting-code',
+      verificationUri: link,
+    }),
+  );
+  expect(manager.cancel(dir)?.phase).toBe('cancelled');
+});
+
 /** A login that prints its prompt and then waits, with a descendant of its own. */
 const WAITING_LOGIN_WITH_DESCENDANT = (pidFile: string) =>
   `const{spawn}=require('node:child_process');const{writeFileSync}=require('node:fs');const c=spawn(process.execPath,['-e','setInterval(()=>{},1000)'],{stdio:'ignore'});writeFileSync(${JSON.stringify(pidFile)},String(c.pid));console.log('https://claude.com/cai/oauth/authorize?state=S&code_challenge=C');console.log('Paste code here if prompted >');setInterval(()=>{},1000);`;
