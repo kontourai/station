@@ -19,9 +19,15 @@ import {
   type PublicStationHandshake,
 } from '@kontourai/station-contracts/environment-security';
 import { BUILTIN_TASKS_LAYOUT } from '@kontourai/station-contracts/layout';
+import type { TaskPullRequestWatchView } from '@kontourai/station-contracts/pull-request-watch';
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import type { ExternalEngineReadinessProjection } from '@kontourai/station-contracts/system-status';
 import type { TaskBenchmarkReplayEnginesView } from '@kontourai/station-contracts/task-benchmark-replay';
+import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
+import type {
+  TaskPullRequestFact,
+  TaskPullRequestFactsProjection,
+} from '@kontourai/station-contracts/task-lane';
 import {
   createWorkspaceCodingDiffPaneInstance,
   createWorkspaceCodingFileBrowserPaneInstance,
@@ -3087,11 +3093,76 @@ function stationSwitcherScreens(): Screen[] {
 
 /**
  * #5066: a Task's pull request watch on its Overview, and the Project's
- * Pull requests setting. The Task and Project are real; only the Task's watch
- * read is routed, to a fixed view a real forge would take a day to produce
- * (one pull request ready, one out of fix attempts, two refused actions).
+ * Pull requests setting. The Task and Project are real. The kept pull request
+ * facts and watch read represent the same three pull requests and two refusals.
  */
 function pullRequestWatchScreens(): Screen[] {
+  const observedAt = '2026-11-17T09:12:00.000Z';
+  const identity = (ref: string) => ({
+    provider: 'github',
+    host: 'github.com',
+    repository: { owner: 'acme', name: 'widgets' },
+    ref,
+  });
+  const pullRequests = [
+    {
+      identity: identity('42'),
+      url: 'https://github.com/acme/widgets/pull/42',
+      watch: {
+        state: 'ready',
+        headSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
+        at: '2026-11-17T09:12:00.000Z',
+      },
+      fixAttempts: 1,
+      maxFixAttempts: 3,
+    },
+    {
+      identity: identity('57'),
+      url: 'https://github.com/acme/widgets/pull/57',
+      watch: {
+        state: 'budget-spent',
+        failing: ['ci / unit-tests', 'ci / lint'],
+        headSha: 'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
+      },
+      fixAttempts: 3,
+      maxFixAttempts: 3,
+    },
+    {
+      identity: identity('63'),
+      url: 'https://github.com/acme/widgets/pull/63',
+      watch: {
+        state: 'review-needed',
+        headSha: 'c3d4e5f60718293a4b5c6d7e8f90123456789012',
+        detail: 'Required findings were dismissed. Choose Review again.',
+      },
+      fixAttempts: 1,
+      maxFixAttempts: 3,
+    },
+  ] satisfies TaskPullRequestWatchView['pullRequests'];
+  const pullRequestFacts = pullRequests.map(({ identity, url, watch }) => {
+    const failing = watch.state === 'budget-spent';
+    return {
+      ...identity,
+      url,
+      observedAt,
+      status: {
+        state: 'current',
+        pullRequestState: 'OPEN',
+        mergeability: 'mergeable',
+        checks: failing ? 'failing' : 'passing',
+        readiness: failing ? 'checks-not-passing' : 'clean',
+        headSha: watch.headSha,
+      },
+      ...(watch.state === 'review-needed' && {
+        feedback: {
+          state: 'review-needed',
+          reviewEachHead: true,
+          headSha: watch.headSha,
+        },
+      }),
+    } satisfies TaskPullRequestFact;
+  });
+
   return (['dark', 'light'] as const).flatMap((theme) =>
     [DESKTOP, MOBILE].flatMap((viewport): Screen[] => {
       const form = viewport.width === DESKTOP.width ? 'desktop' : 'mobile';
@@ -3131,20 +3202,13 @@ function pullRequestWatchScreens(): Screen[] {
       const taskSlug = `gallery-pr-watch-${theme}-${viewport.width}`;
       let taskFixture: ReturnType<typeof preview> | undefined;
       let taskProject = false;
-      let pageForTask: Page | undefined;
+      let restoreTaskFacts: (() => Promise<void>) | undefined;
+      let restoreTaskWatch: (() => Promise<void>) | undefined;
       let restoreHandshake: (() => Promise<void>) | undefined;
-      const watchRoute = async (route: Route) => {
-        if (route.request().method() !== 'GET') return route.continue();
-        const taskId = decodeURIComponent(
-          new URL(route.request().url()).pathname.split('/')[3] ?? '',
-        );
-        const identity = (ref: string) => ({
-          provider: 'github',
-          host: 'github.com',
-          repository: { owner: 'acme', name: 'widgets' },
-          ref,
-        });
-        await route.fulfill({
+      const watchRoute = (route: Route, taskId: string) => {
+        if (route.request().method() !== 'GET')
+          return rejectUnexpectedFixtureRequest(route);
+        return route.fulfill({
           json: {
             success: true,
             data: {
@@ -3155,42 +3219,7 @@ function pullRequestWatchScreens(): Screen[] {
               projectEnabled: true,
               maxFixAttempts: 3,
               available: true,
-              pullRequests: [
-                {
-                  identity: identity('42'),
-                  url: 'https://github.com/acme/widgets/pull/42',
-                  watch: {
-                    state: 'ready',
-                    headSha: 'a1b2c3d4e5f60718293a4b5c6d7e8f9012345678',
-                    at: '2026-11-17T09:12:00.000Z',
-                  },
-                  fixAttempts: 1,
-                  maxFixAttempts: 3,
-                },
-                {
-                  identity: identity('57'),
-                  url: 'https://github.com/acme/widgets/pull/57',
-                  watch: {
-                    state: 'budget-spent',
-                    failing: ['ci / unit-tests', 'ci / lint'],
-                    headSha: 'b2c3d4e5f60718293a4b5c6d7e8f901234567890',
-                  },
-                  fixAttempts: 3,
-                  maxFixAttempts: 3,
-                },
-                {
-                  identity: identity('63'),
-                  url: 'https://github.com/acme/widgets/pull/63',
-                  watch: {
-                    state: 'review-needed',
-                    headSha: 'c3d4e5f60718293a4b5c6d7e8f90123456789012',
-                    detail:
-                      'Required findings were dismissed. Choose Review again.',
-                  },
-                  fixAttempts: 1,
-                  maxFixAttempts: 3,
-                },
-              ],
+              pullRequests,
               refusals: [
                 {
                   id: 'refusal-2',
@@ -3209,7 +3238,7 @@ function pullRequestWatchScreens(): Screen[] {
                   detail: 'gh pr merge 42 --auto --squash',
                 },
               ],
-            },
+            } satisfies TaskPullRequestWatchView,
           },
         });
       };
@@ -3220,7 +3249,6 @@ function pullRequestWatchScreens(): Screen[] {
         viewport,
         captureTheme: theme,
         async beforeGoto(page) {
-          pageForTask = page;
           taskFixture = preview(page);
           await taskFixture.enable();
           const project = await taskFixture.request.post(
@@ -3240,8 +3268,11 @@ function pullRequestWatchScreens(): Screen[] {
             },
           );
           expect(task.ok()).toBe(true);
-          const created = await task.json();
-          taskScreen.path = `/tasks/${encodeURIComponent(created.data.id)}?taskView=overview`;
+          const {
+            data: created,
+          }: { data: Pick<TaskRecord, 'id' | 'createdAt'> } = await task.json();
+          const taskPath = `/tasks/${encodeURIComponent(created.id)}`;
+          taskScreen.path = `${taskPath}?taskView=overview`;
           // The gallery's global handshake names no capability; the panel
           // shows only on a host that serves pull request feedback.
           restoreHandshake = await withRoute(
@@ -3252,7 +3283,40 @@ function pullRequestWatchScreens(): Screen[] {
                 pullRequestFeedback: true,
               }),
           );
-          await page.route('**/api/tasks/*/pull-request-watch', watchRoute);
+          restoreTaskFacts = await withRoute(
+            page,
+            '**/api/tasks/pull-request-facts?*',
+            (route) => {
+              const { searchParams } = new URL(route.request().url());
+              if (
+                searchParams.get('projectId') !== taskSlug ||
+                searchParams.get('taskId') !== created.id
+              ) {
+                return route.fallback();
+              }
+              if (route.request().method() !== 'GET')
+                return rejectUnexpectedFixtureRequest(route);
+              return route.fulfill({
+                json: {
+                  success: true,
+                  data: {
+                    observedAt,
+                    tasks: {
+                      [created.id]: {
+                        taskCreatedAt: created.createdAt,
+                        pullRequests: pullRequestFacts,
+                      },
+                    },
+                  } satisfies TaskPullRequestFactsProjection,
+                },
+              });
+            },
+          );
+          restoreTaskWatch = await withRoute(
+            page,
+            `**/api${taskPath}/pull-request-watch`,
+            (route) => watchRoute(route, created.id),
+          );
         },
         async afterGoto(page) {
           const panel = page.getByRole('region', {
@@ -3275,10 +3339,8 @@ function pullRequestWatchScreens(): Screen[] {
         },
         async cleanup() {
           try {
-            await pageForTask?.unroute(
-              '**/api/tasks/*/pull-request-watch',
-              watchRoute,
-            );
+            await restoreTaskWatch?.();
+            await restoreTaskFacts?.();
             await restoreHandshake?.();
             if (taskProject) {
               const deleted = await taskFixture!.request.delete(
