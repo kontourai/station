@@ -1,0 +1,17 @@
+{
+  "revision": "ab1e8e879e1f6dc575d35d72c7e125df18001f64",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed Task Details sizing and keyboard tab reveal against the linked workspace owner. The existing Tasks composition, readers, and request ownership still apply. Reviewed the Details action under the existing phone-width layout. It now takes the shared touch size at narrow widths with either a fine or coarse pointer.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Reviewed Task workspace styles cited by the design. The changes allow keyboard reveal in the Task tab strip and give the Subtasks section its content height. Station routing, principal binding and conversation controls are outside those selectors. Reviewed the Details action under the existing phone-width layout. It now takes the shared touch size at narrow widths with either a fine or coarse pointer.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced Board and List through the new stored-status partition and Details through the actual capability and Subtasks controls. The documented view selection, linked chats and Project tool catalog paths still apply. Reviewed the Details action under the existing phone-width layout. It now takes the shared touch size at narrow widths with either a fine or coarse pointer.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the current Overview, Chat, Plan and Details descriptions against the Task tab strip and Details layout. The earlier saved Brief screenshot remains dated evidence. Reviewed the Details action under the existing phone-width layout. It now takes the shared touch size at narrow widths with either a fine or coarse pointer.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the collaboration fixture scope against the changed Task Details and tab CSS. The changes affect Subtasks height and tab scrolling. The documented operator and guest sharing, access and authentication steps remain scoped to their existing fixtures. Reviewed the Details action under the existing phone-width layout. It now takes the shared touch size at narrow widths with either a fine or coarse pointer.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Reviewed the cited CSS change against the existing historical Brief image and its caption. The image records an earlier saved Plan. The new Details Subtasks sizing and tab reveal do not add evidence about that capture. Reviewed the Details action under the existing phone-width layout. It now takes the shared touch size at narrow widths with either a fine or coarse pointer.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}
