@@ -7768,9 +7768,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
 .new-chat-modal__dropdown-item-dir {
   display: flex;
+  /* Quiet from a text colour that holds 4.5:1, not by fading the text. */
+  color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: var(--k-text-sm);
-  opacity: 0.5;
   overflow: hidden;
   white-space: nowrap;
   min-width: 0;
