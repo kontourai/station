@@ -23,7 +23,7 @@ const TRUST_DOCS_URL = 'https://kontourai.io/surface';
 function SetupCta({
   label,
   helper,
-  onAction,
+  confirmation,
   pending,
   error,
   docsUrl,
@@ -32,7 +32,12 @@ function SetupCta({
 }: {
   label: string;
   helper?: string;
-  onAction?: () => void;
+  confirmation?: {
+    title: string;
+    message: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  };
   pending?: boolean;
   error?: string | null;
   docsUrl: string;
@@ -45,6 +50,7 @@ function SetupCta({
    */
   commandNote?: string;
 }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>(
     'idle',
   );
@@ -97,11 +103,11 @@ function SetupCta({
         </>
       ) : (
         <>
-          {onAction && (
+          {confirmation && (
             <button
               type="button"
               className="coding-inspector__cta-action"
-              onClick={onAction}
+              onClick={() => setConfirmOpen(true)}
               disabled={pending}
             >
               {pending ? 'Working…' : label}
@@ -116,6 +122,17 @@ function SetupCta({
             {helper ?? 'Learn more'}
           </a>
         </>
+      )}
+      {confirmation && (
+        <ConfirmModal
+          {...confirmation}
+          isOpen={confirmOpen}
+          onConfirm={() => {
+            setConfirmOpen(false);
+            confirmation.onConfirm();
+          }}
+          onCancel={() => setConfirmOpen(false)}
+        />
       )}
       {error && (
         <p className="coding-inspector__cta-error" role="alert">
@@ -143,7 +160,6 @@ export function WorkflowPlanInspectorContent({
   };
   configured: boolean;
 }) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const initFlow = useInitFlowMutation(projectSlug);
   const initError = initFlow.error
     ? describeStationFailure(initFlow.error).body
@@ -154,34 +170,27 @@ export function WorkflowPlanInspectorContent({
   // exists, so we never hide a real plan behind the empty state.
   if (!configured && !artifact) {
     return (
-      <>
-        <Empty
-          variant="compact"
-          label="No delivery flow"
-          description="Add a Flow delivery definition to track gated steps, evidence, and route-backs as this project ships."
-          action={
-            <SetupCta
-              label="Add a delivery flow"
-              helper="What is Flow?"
-              docsUrl={FLOW_DOCS_URL}
-              pending={initFlow.isPending}
-              error={initError}
-              onAction={() => setConfirmOpen(true)}
-            />
-          }
-        />
-        <ConfirmModal
-          isOpen={confirmOpen}
-          title="Add a delivery flow?"
-          message="Writes a starter .flow/ folder to your project."
-          confirmLabel="Add flow"
-          onConfirm={() => {
-            setConfirmOpen(false);
-            initFlow.mutate();
-          }}
-          onCancel={() => setConfirmOpen(false)}
-        />
-      </>
+      <Empty
+        variant="compact"
+        label="No delivery flow"
+        description="Add a Flow delivery definition to track gated steps, evidence, and route-backs as this project ships."
+        action={
+          <SetupCta
+            key={projectSlug}
+            label="Add a delivery flow"
+            helper="What is Flow?"
+            docsUrl={FLOW_DOCS_URL}
+            pending={initFlow.isPending}
+            error={initError}
+            confirmation={{
+              title: 'Add a delivery flow?',
+              message: 'Writes a starter .flow/ folder to your project.',
+              confirmLabel: 'Add flow',
+              onConfirm: () => initFlow.mutate(),
+            }}
+          />
+        }
+      />
     );
   }
 
@@ -199,7 +208,6 @@ export function ReadinessInspectorContent({
 }: {
   projectSlug: string;
 }) {
-  const [confirmOpen, setConfirmOpen] = useState(false);
   const initReadiness = useInitReadinessMutation(projectSlug);
   const initError = initReadiness.error
     ? describeStationFailure(initReadiness.error).body
@@ -208,41 +216,36 @@ export function ReadinessInspectorContent({
   const noCli = result?.outcome === 'no-cli';
 
   return (
-    <>
-      <ReadinessPanel
-        projectSlug={projectSlug}
-        renderSetup={() =>
-          noCli ? (
-            <SetupCta
-              label="Set up readiness"
-              docsUrl={VERITAS_DOCS_URL}
-              command={result?.command ?? 'npx veritas init --non-interactive'}
-              commandNote="The Veritas CLI isn't installed here. Run this in the project; it downloads the CLI and writes a .veritas/ folder."
-            />
-          ) : (
-            <SetupCta
-              label="Set up readiness"
-              helper="What is Veritas?"
-              docsUrl={VERITAS_DOCS_URL}
-              pending={initReadiness.isPending}
-              error={initError}
-              onAction={() => setConfirmOpen(true)}
-            />
-          )
-        }
-      />
-      <ConfirmModal
-        isOpen={confirmOpen}
-        title="Set up merge readiness?"
-        message="Runs `veritas init`, which writes a .veritas/ folder to your project."
-        confirmLabel="Set up"
-        onConfirm={() => {
-          setConfirmOpen(false);
-          initReadiness.mutate();
-        }}
-        onCancel={() => setConfirmOpen(false)}
-      />
-    </>
+    <ReadinessPanel
+      projectSlug={projectSlug}
+      renderSetup={() =>
+        noCli ? (
+          <SetupCta
+            key={projectSlug}
+            label="Set up readiness"
+            docsUrl={VERITAS_DOCS_URL}
+            command={result?.command ?? 'npx veritas init --non-interactive'}
+            commandNote="The Veritas CLI isn't installed here. Run this in the project; it downloads the CLI and writes a .veritas/ folder."
+          />
+        ) : (
+          <SetupCta
+            key={projectSlug}
+            label="Set up readiness"
+            helper="What is Veritas?"
+            docsUrl={VERITAS_DOCS_URL}
+            pending={initReadiness.isPending}
+            error={initError}
+            confirmation={{
+              title: 'Set up merge readiness?',
+              message:
+                'Runs `veritas init`, which writes a .veritas/ folder to your project.',
+              confirmLabel: 'Set up',
+              onConfirm: () => initReadiness.mutate(),
+            }}
+          />
+        )
+      }
+    />
   );
 }
 

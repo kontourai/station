@@ -7,6 +7,7 @@
    components/kontour/station-tones.ts. */
 
 .trust-panel {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
@@ -55,7 +56,7 @@
 .trust-panel__generated {
   margin: 0;
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 /* Held-previous-selection state (archive#3092): the chips/claims below
@@ -111,7 +112,7 @@
 .trust-panel__empty-desc {
   margin: 0;
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 .trust-panel__selector {
@@ -158,6 +159,7 @@
 }
 
 .trust-panel__claim-row {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
@@ -168,12 +170,9 @@
 }
 
 .trust-panel__claim-type {
-  flex: 1;
+  flex: 1 1 12ch;
   font-size: var(--k-text-sm);
   color: var(--k-text);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .trust-panel__claim-toggle {
@@ -191,10 +190,7 @@
   margin: 0;
   font-size: var(--k-text-sm);
   font-family: var(--k-font-mono);
-  color: var(--k-text-faint);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  color: var(--k-text-muted);
 }
 
 .trust-panel__claim-detail {
@@ -208,7 +204,7 @@
 .trust-panel__detail-empty {
   margin: 0;
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 .trust-panel__evidence-list,
@@ -236,7 +232,7 @@
 .trust-panel__evidence-meta {
   font-size: var(--k-text-sm);
   font-family: var(--k-font-mono);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 .trust-panel__gaps {
@@ -253,6 +249,7 @@
 }
 
 .trust-panel__gap {
+  flex-wrap: wrap;
   display: flex;
   gap: var(--k-space-2);
   font-size: var(--k-text-sm);
@@ -261,9 +258,16 @@
 .trust-panel__gap-type {
   color: var(--k-caution);
   font-family: var(--k-font-mono);
-  white-space: nowrap;
 }
 
 .trust-panel__gap-message {
   color: var(--k-text-muted);
+}
+
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .trust-panel__toggle,
+  .trust-panel__selector,
+  .trust-panel__claim-toggle {
+    min-height: 44px;
+  }
 }

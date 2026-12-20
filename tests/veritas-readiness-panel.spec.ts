@@ -3,6 +3,7 @@ import { seedDeveloperPreview } from './helpers/developer-previews';
 import { test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 import { openProjectPane } from './helpers/project-pane';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const READINESS_SNAPSHOT = {
   configured: true,
@@ -124,11 +125,18 @@ test.describe('Veritas readiness panel in Project Files', () => {
     ).toBeVisible();
     await expect(panel.getByText('Governance attestation')).toBeVisible();
 
-    // The "why" detail opens with claim, evidence, and transparency gaps.
-    await panel
-      .getByRole('button', { name: 'Why is this allowed to merge?' })
-      .first()
-      .click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const details = panel.getByRole('button', { name: 'Details for npm test' });
+    for (const control of [
+      details,
+      panel.getByRole('button', { name: 'Refresh' }),
+    ]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+    }
+    await details.press('Enter');
+    await expect(details).toBeFocused();
     await expect(panel.getByText('software-evidence-check')).toBeVisible();
     await expect(panel.getByText('npm test exited 0')).toBeVisible();
     await expect(panel.getByText('Transparency gaps')).toBeVisible();
@@ -137,25 +145,45 @@ test.describe('Veritas readiness panel in Project Files', () => {
     ).toBeVisible();
   });
 
-  test('refresh button forces a fresh readiness run', async ({ page }) => {
-    const refreshRequests: string[] = [];
+  test('a denied refresh withdraws the old verdict and one explicit retry recovers', async ({
+    page,
+  }) => {
+    let refreshes = 0;
     await page.route('**/api/projects/dev/readiness*', (route) => {
-      const url = route.request().url();
-      if (url.includes('refresh=true')) refreshRequests.push(url);
+      const refresh =
+        new URL(route.request().url()).searchParams.get('refresh') === 'true';
+      if (!refresh)
+        return route.fulfill({
+          json: {
+            success: true,
+            data: { configured: true, overall: 'ready', requirements: [] },
+          },
+        });
+      if (++refreshes === 1)
+        return route.fulfill({
+          status: 403,
+          json: { success: false, error: 'Access denied' },
+        });
       return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: READINESS_SNAPSHOT }),
+        json: { success: true, data: READINESS_SNAPSHOT },
       });
     });
 
     await openProjectPane(page, 'dev', 'Readiness');
 
     const panel = page.getByRole('region', { name: 'Merge readiness' });
-    await panel.getByRole('button', { name: 'Refresh' }).click();
-    await expect
-      .poll(() => refreshRequests.length, { timeout: 5000 })
-      .toBeGreaterThan(0);
+    const refresh = panel.getByRole('button', { name: 'Refresh', exact: true });
+    await expect(panel.getByText('Ready to merge')).toBeVisible();
+    await refresh.click();
+    await expect(panel.getByRole('alert')).toContainText(
+      'Readiness unavailable',
+    );
+    await expect(panel.getByText('Ready to merge')).toHaveCount(0);
+    expect(refreshes).toBe(1);
+    await refresh.click();
+    await expect(panel.getByText('Not ready')).toBeVisible();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+    expect(refreshes).toBe(2);
   });
 
   test('long requirement token wraps across the rail, not one char per line', async ({

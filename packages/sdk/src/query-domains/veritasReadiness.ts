@@ -124,9 +124,18 @@ export function useReadinessQuery(
 export function useRefreshReadinessMutation(projectSlug: string) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async () => fetchReadiness(projectSlug, true),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['veritas-readiness', projectSlug], data);
+    mutationKey: ['refresh-readiness', projectSlug],
+    mutationFn: async () => {
+      const queryKey = ['veritas-readiness', projectSlug];
+      // A forced read supersedes an ordinary read. Keep failures on the
+      // query too, so remounting a panel cannot restore a withdrawn verdict.
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      return queryClient.fetchQuery({
+        queryKey,
+        queryFn: () => fetchReadiness(projectSlug, true),
+        staleTime: 0,
+        retry: false,
+      });
     },
   });
 }
@@ -140,6 +149,7 @@ export interface ReadinessInitResultVM {
 export function useInitReadinessMutation(projectSlug: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ['init-readiness', projectSlug],
     mutationFn: async (): Promise<ReadinessInitResultVM> => {
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(

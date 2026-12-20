@@ -65,6 +65,23 @@ beforeEach(() => {
 });
 
 describe('WorkflowPlanInspectorContent — the Coding Plan pane', () => {
+  test('leaving the selected Project cancels Flow setup without writing', () => {
+    const plan = (projectSlug: string) => (
+      <WorkflowPlanInspectorContent
+        projectSlug={projectSlug}
+        artifact={null}
+        configured={false}
+      />
+    );
+    const view = render(plan('first'));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Add a delivery flow' }),
+    );
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    view.rerender(plan('other'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(initFlowMutate).not.toHaveBeenCalled();
+  });
   test('not-configured shows the "Add a delivery flow" CTA and confirms before init', () => {
     render(
       <WorkflowPlanInspectorContent
@@ -99,6 +116,21 @@ describe('WorkflowPlanInspectorContent — the Coding Plan pane', () => {
 });
 
 describe('ReadinessInspectorContent — the Coding Readiness pane', () => {
+  test('switching Projects cancels a pending setup confirmation', () => {
+    state.readiness = {
+      data: { configured: false, reason: 'no-veritas-dir' },
+      isLoading: false,
+      error: null,
+    };
+    const view = render(<ReadinessInspectorContent projectSlug="first" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Set up readiness' }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    view.rerender(<ReadinessInspectorContent projectSlug="other" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    view.rerender(<ReadinessInspectorContent projectSlug="first" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(initReadinessMutate).not.toHaveBeenCalled();
+  });
   test('not-configured shows the "Set up readiness" CTA and confirms before init', () => {
     state.readiness = {
       data: { configured: false, reason: 'no-veritas-dir' },

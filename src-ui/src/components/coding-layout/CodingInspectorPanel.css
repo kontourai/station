@@ -87,3 +87,13 @@
   color: var(--error-text);
   font-size: var(--k-text-sm);
 }
+
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .coding-inspector__cta-action,
+  .coding-inspector__cta-link {
+    display: inline-flex;
+    align-items: center;
+    align-self: flex-start;
+    min-height: 44px;
+  }
+}

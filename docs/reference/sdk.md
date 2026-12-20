@@ -5850,6 +5850,26 @@ current record, and arms the remaining time when needed.
 
 ## Query Factories
 
+### Project readiness and trust reports
+
+`useReadinessQuery(projectSlug)` and `useTrustBundlesQuery(projectSlug)` can
+hold the previous Project's data while the next read loads. Check
+`isPlaceholderData` before using a displayed value to start setup or select
+a report. Label held data with its previous scope. A failed refresh must
+withdraw the earlier verdict, even if the query still has cached data.
+
+`useRefreshReadinessMutation(projectSlug)`, `useInitReadinessMutation(projectSlug)`
+and `useInitFlowMutation(projectSlug)` bind each operation to the Project
+that started it. Changing the selected Project does not cancel a write
+already sent to Station.
+
+`TrustBundleSourceVM` distinguishes `workspace`, `station-home` and
+`veritas-evidence`. The [report service](../../src-server/services/evidence/trust-bundle-service.ts)
+resolves the first matching ID in inventory order, checking the workspace,
+plugins in alphabetical order and then Veritas. Resolve duplicate IDs before
+sorting by date. Pass the resulting ID and Project to
+`useTrustReportQuery(projectSlug, bundleId)`. A null ID disables the read.
+
 ### Protected Basis and exact tool results
 
 The `answer-basis`, `task-basis`, `task-tool-results`, and

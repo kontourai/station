@@ -282,6 +282,7 @@ export function useFlowDefinitionsQuery(
 export function useInitFlowMutation(projectSlug: string) {
   const queryClient = useQueryClient();
   return useMutation({
+    mutationKey: ['init-flow', projectSlug],
     mutationFn: async (): Promise<FlowInitResultVM> => {
       const apiBase = await _getApiBase();
       const response = await authenticatedFetch(

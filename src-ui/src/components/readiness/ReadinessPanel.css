@@ -7,6 +7,7 @@
    components/kontour/station-tones.ts. */
 
 .readiness-panel {
+  overflow-wrap: anywhere;
   display: flex;
   flex-direction: column;
   gap: var(--k-space-3);
@@ -53,7 +54,7 @@
 .readiness-panel__generated {
   margin: 0;
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
 }
 
 /* Held-previous-project state (archive#3092): the content below still
@@ -158,10 +159,6 @@
 }
 
 .readiness-panel__requirement-label {
-  /* Keep a readable width floor so the label never collapses to ~1ch and wraps
-     a token vertically. The row is `flex-wrap: wrap`, so this floor pushes the
-     long "Why is this allowed to merge?" button onto its own line in the narrow
-     320px inspector rail instead of stealing the label's width. */
   flex: 1 1 12ch;
   min-width: 12ch;
   font-size: var(--k-text-sm);
@@ -207,6 +204,7 @@
 }
 
 .readiness-panel__claim-header {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
@@ -225,7 +223,7 @@
 .readiness-panel__claim-subject {
   margin: 0;
   font-size: var(--k-text-sm);
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
   font-family: var(--k-font-mono);
   overflow-wrap: anywhere;
 }
@@ -250,7 +248,7 @@
 
 .readiness-panel__evidence-meta {
   display: block;
-  color: var(--k-text-faint);
+  color: var(--k-text-muted);
   font-family: var(--k-font-mono);
   overflow-wrap: anywhere;
 }
@@ -279,4 +277,12 @@
   font-family: var(--k-font-mono);
   color: var(--k-caution);
   margin-right: var(--k-space-2);
+}
+
+@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
+  .readiness-panel__refresh,
+  .readiness-panel__why {
+    min-height: 44px;
+    min-width: 44px;
+  }
 }

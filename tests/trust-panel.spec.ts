@@ -3,6 +3,7 @@ import { seedDeveloperPreview } from './helpers/developer-previews';
 import { test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
 import { openProjectPane } from './helpers/project-pane';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const BUNDLES = [
   {
@@ -127,7 +128,21 @@ test.describe('Surface trust panel in Project Files', () => {
 
     // Claims list with evidence drill-down.
     await expect(panel.getByText('survey.review-outcome')).toHaveCount(2);
-    await panel.getByRole('button', { name: 'Evidence' }).first().click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    const evidence = panel.getByRole('button', {
+      name: 'Evidence for candidate-12',
+    });
+    for (const control of [
+      selector,
+      evidence,
+      panel.getByRole('button', { name: 'Hide' }),
+    ]) {
+      expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+    }
+    await evidence.press('Enter');
+    await expect(evidence).toBeFocused();
     await expect(
       panel.getByText('Reviewer accepted the proposed value'),
     ).toBeVisible();
