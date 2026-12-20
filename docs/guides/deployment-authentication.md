@@ -965,8 +965,15 @@ reopen **Change access** to confirm the saved choice.
 A Commenter waiting on the open Task sees **Can reply** when the room
 confirms the change. Choose **Check access** to check immediately.
 The role comes from **My access**. Only the current Task room can enable replies.
-**Still read-only** means replies remain unavailable. If Station couldn't
-check, choose **Retry access**.
+**Still read-only** means replies remain unavailable. After a role change,
+choose **Refresh shared Tasks** to check reply permission again.
+
+If a refresh fails, keep the Task open. Choose **Retry** for the Task list
+or **Retry access** for reply permission. Your draft stays in this tab while
+Station checks access. If the same Task is still shared and you can reply,
+the draft returns. If you already tried to send it, **Retry reply** checks
+the same reply without posting a second copy. Reloading the page or losing
+access to the Task clears the draft.
 
 Bookmarking the open Task preserves its destination. Reopening checks the
 current Project and exact publication again. A saved Brief edit appears
