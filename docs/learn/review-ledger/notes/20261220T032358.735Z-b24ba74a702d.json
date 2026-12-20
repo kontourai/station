@@ -1,0 +1,17 @@
+{
+  "revision": "a1db47630a9478ceab8cd2072a784e558c9b605b",
+
+  "notes": [
+    {"path":"docs/decisions/ended-task-resume.md","note":"Checked the in-person resume test against the operator decision. The mounted journey still proves the move to ready, separate dispatch and idempotent replay. The ordinary status attempt after resume now asserts a typed conflict and byte-identical persistence.","inputs":["docs/decisions/ended-task-resume.md","src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked the mounted resume, status and dispatch calls against the shipped personal-Station design. Resume returns ready and retains the replay record. The general status route rejects ready to done with the documented conflict codes and leaves the stored Task intact.","inputs":["docs/design/ended-task-resume.md","src-server/runtime/routes/__tests__/runtime-routes-task-resume.test.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked write-authority resolution and the regenerated Settings registry. Project sharing edits the dedicated Station-home sharing record through its operator endpoint. The explicit Station scope keeps the published authority independent of the row's System placement.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the Project sharing catalog scope and checked-in registry. The operator row explicitly publishes Station scope. The launch triage decisions and the existing preview gate continue to describe the current control.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the catalog and operator sharing route. The Project sharing target's published scope is tied to its Station-home record. The catalog test and generator verification passed, and the write still uses the operator route.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Project sharing control, its operator route and the registry's Station scope. The scope names the dedicated sharing settings record in the Station home. The published row, preview and restart flow match the user guide.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}
