@@ -235,14 +235,26 @@ test.describe('Existing shared model policy', () => {
           for (const model of sharedTurns.allowedModelIds)
             await expect(page.getByText(model, { exact: true })).toBeVisible();
           await expect(
-            page.getByText(/Shared requests are unavailable/),
+            page.getByText(
+              'Shared Task agents preview · Engine and model locked.',
+              { exact: true },
+            ),
           ).toBeVisible();
           await expect(
             page.getByLabel('Engine', { exact: true }),
           ).toBeDisabled();
           await expect(
-            page.getByLabel('Model', { exact: true }),
+            page.getByLabel('Account', { exact: true }),
           ).toBeDisabled();
+          // A CLI without an advertised catalog chooses its own model.
+          // Either way the saved policy must leave no editable selector.
+          const model = page.getByLabel('Model', { exact: true });
+          await expect(
+            model
+              .and(page.locator(':disabled'))
+              .or(page.getByText('Codex chooses its model.', { exact: true })),
+          ).toBeVisible();
+          await expect(model.and(page.locator(':enabled'))).toHaveCount(0);
           expect(
             await page.evaluate(() => document.documentElement.scrollWidth),
           ).toBeLessThanOrEqual(width);

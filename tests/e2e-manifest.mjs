@@ -1218,7 +1218,8 @@ export const e2eManifest = [
     surface: 'Agents',
     tierTarget: 'full',
     primary: true,
-    rationale: 'Promoted default agent workflow lane.',
+    rationale:
+      'The default Station Agent opens on the fixture provider and model. Check local commands, saved history, a refused follow-up with Retry and reopened failure cards. The provider failure is a simulated chat response.',
     exceptions: [],
   },
   {
