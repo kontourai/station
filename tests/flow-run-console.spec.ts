@@ -1,4 +1,4 @@
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { seedDeveloperPreview } from './helpers/developer-previews';
 import { test } from './helpers/fixture-audit';
 import { seedOrchestrationRoutes } from './helpers/orchestration';
@@ -185,6 +185,19 @@ const COMPLETED_CONSOLE = {
   },
 };
 
+async function openFlowConsole(page: Page) {
+  const [runs] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/projects/dev/flow/runs',
+    ),
+    page.goto('/projects/dev/layouts/flow-console'),
+  ]);
+  expect(runs.ok()).toBe(true);
+  expect(await runs.json()).toMatchObject({ success: true });
+}
+
 test.describe('Flow run console layout', () => {
   test.beforeEach(async ({ page }) => {
     await seedDeveloperPreview(page, 'experimentalFlowEnabled');
@@ -226,7 +239,7 @@ test.describe('Flow run console layout', () => {
   test('renders all project runs with gate outcomes and open expectations', async ({
     page,
   }) => {
-    await page.goto('/projects/dev/layouts/flow-console');
+    await openFlowConsole(page);
 
     // Run list shows every run with id, definition, status, step, updated.
     const sidebar = page.getByRole('complementary', { name: 'Flow runs' });
@@ -252,7 +265,7 @@ test.describe('Flow run console layout', () => {
   test('selecting a run shows its evidence, verdicts, and report path', async ({
     page,
   }) => {
-    await page.goto('/projects/dev/layouts/flow-console');
+    await openFlowConsole(page);
 
     await page
       .getByRole('button', { name: /dogfood-004-survey-workbench-plugin/ })
@@ -277,7 +290,7 @@ test.describe('Flow run console layout', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/projects/dev/layouts/flow-console');
+    await openFlowConsole(page);
     const gate = page.getByRole('region', { name: 'Gate implement-gate' });
     await expect(gate).toBeVisible();
     const inspect = gate.getByRole('button', { name: 'Inspect evaluation' });
@@ -333,7 +346,7 @@ test.describe('Flow run console layout', () => {
       });
     });
 
-    await page.goto('/projects/dev/layouts/flow-console');
+    await openFlowConsole(page);
     const inspect = page.getByRole('button', { name: 'Inspect evaluation' });
     // The Project shell can read Tasks before the console mounts.
     await expect(inspect).toBeVisible();
@@ -392,7 +405,7 @@ test.describe('Flow run console layout', () => {
       }),
     );
 
-    await page.goto('/projects/dev/layouts/flow-console');
+    await openFlowConsole(page);
 
     await expect(page.getByText(/No Flow runs yet/)).toBeVisible();
   });
