@@ -110,7 +110,7 @@ function LocalSpeechTools({ scope }: { scope: ApiRequestScope }) {
   const ready = tools.every((tool) => tool.resolution.status === 'ready');
   return (
     <>
-      <PageGroupList>
+      <PageGroupList as="ul">
         {tools.map((tool) => (
           <PageRow
             as="li"
