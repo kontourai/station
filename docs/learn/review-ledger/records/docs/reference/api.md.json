@@ -876,7 +876,9 @@
 
     "src-server/services/projects/__tests__/project-lifecycle-service.test.ts",
 
-    "src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts"
+    "src-server/routes/projects/__tests__/project-lifecycle.routes.test.ts",
+
+    "src-server/routes/orchestration/__tests__/tasks.routes.test.ts"
   ],
 
   "checks": [
