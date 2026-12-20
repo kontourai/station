@@ -109,11 +109,11 @@ export function TelemetryTierSettings({
     /* Settings validates the address. */
   }
   const choices: TelemetryTierChoices | undefined = config.telemetryTier;
+  const waitingForStatus = !publishers && !statusError;
   const savedChoice = (id: 'kontour' | 'operator') =>
     choices?.[id] ??
     publishers?.[id]?.userChoice ??
-    (publishers?.[id]?.reason === 'DNT' ? 'lite' : publishers?.[id]?.tier) ??
-    'lite';
+    (publishers?.[id]?.reason === 'DNT' ? 'lite' : publishers?.[id]?.tier);
   const kontourLiteOnly = kontourReceivesOnlyLite(publishers?.kontour);
   const savedKontourChoice = savedChoice('kontour');
   const kontourChoice =
@@ -121,8 +121,14 @@ export function TelemetryTierSettings({
       ? 'lite'
       : savedKontourChoice;
   const additionalChoice = savedChoice('operator');
+  const bothKnown =
+    !waitingForStatus &&
+    kontourChoice !== undefined &&
+    additionalChoice !== undefined;
   const primaryChoice =
-    kontourChoice === additionalChoice ? additionalChoice : undefined;
+    bothKnown && kontourChoice === additionalChoice
+      ? additionalChoice
+      : undefined;
   const rank = { off: 0, lite: 1, full: 2 };
   const dnt = Object.values(publishers ?? {}).some(
     (state) => state?.reason === 'DNT',
@@ -149,7 +155,7 @@ export function TelemetryTierSettings({
       tabIndex={-1}
       className="telemetry-sharing"
     >
-      <section aria-label="Usage sharing choices">
+      <section aria-label="Usage sharing choices" aria-busy={waitingForStatus}>
         {publishers?.kontour?.installationManagement === 'active' && (
           <p>
             Linked installation reports are on for Kontour. Manage them in
@@ -158,6 +164,7 @@ export function TelemetryTierSettings({
         )}
         <UsageSharingChoices
           value={primaryChoice}
+          disabled={waitingForStatus}
           confirmPreselectedLite={!choices?.kontour || !choices?.operator}
           onChange={(tier) => {
             setPending(undefined);
@@ -202,7 +209,7 @@ export function TelemetryTierSettings({
               confirmation={detailedConfirmation(choiceAuthority)}
             />
           )}
-        {primaryChoice === undefined && (
+        {bothKnown && primaryChoice === undefined && (
           <p>
             Custom choices are set in Advanced. Choosing an option here applies
             to both destinations.

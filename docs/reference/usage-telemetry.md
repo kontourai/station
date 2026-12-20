@@ -42,8 +42,10 @@ field definitions remain available in a nested, initially collapsed
 **Technical details** disclosure. Its position does not change the revision
 that Save acknowledges.
 
-Settings changes are drafts, not saves on selection. Choosing an option reveals
-the standard **Save / Discard** bar. Detailed shows the same inline explanation
+In **Settings → Privacy & sharing**, the usage sharing options stay unselected
+until Station has a status to show. Opening the page leaves consent unchanged.
+Choosing an option creates a draft and reveals the **Save / Discard** bar.
+Detailed shows the same inline explanation
 as first run and says to select **Save** to confirm. Only that Save action sends
 the required acknowledgements and writes the choice; the Settings intro does
 not send users back to the page they are already on.
