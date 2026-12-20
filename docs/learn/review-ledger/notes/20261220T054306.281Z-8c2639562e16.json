@@ -1,0 +1,53 @@
+{
+  "revision": "320f92230a91a25b9318e5078026b53fb9d84f29",
+
+  "notes": [
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Checked the ADR against the read-time qualification and public route controls. The new status uses the same observation as the Session. The original archive#1798 discussion records the earlier behavior.","inputs":["docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","packages/contracts/src/orchestration.ts","src-server/services/orchestration/__tests__/session-answerability-decoration.test.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Traced both authorized list and detail readers through OrchestrationService, RunService and the generic projection. Tests cover a missing provider, late registration, unchanged events, refusal of another reader and preservation of a reported failure.","inputs":["docs/reference/session-api.md","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the shared RunStatus addition, the required AgentRunSummary observation and the generic metadata. Exhaustive UI handling is covered in JobDetail. Its production reader filters by schedule.","inputs":["docs/reference/contracts.md","packages/contracts/src/orchestration.ts","src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"The AgentRunSummary documentation explains a read-time qualification. Reviewed the cited placement, model, delegation, composer and ADR uses. No change to Session authorization, dispatch, provider setup or answerability inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The AgentRunSummary documentation explains a read-time qualification. Reviewed the cited placement, model, delegation, composer and ADR uses. No change to Session authorization, dispatch, provider setup or answerability inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The AgentRunSummary documentation explains a read-time qualification. Reviewed the cited placement, model, delegation, composer and ADR uses. No change to Session authorization, dispatch, provider setup or answerability inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The AgentRunSummary documentation explains a read-time qualification. Reviewed the cited placement, model, delegation, composer and ADR uses. No change to Session authorization, dispatch, provider setup or answerability inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The AgentRunSummary documentation explains a read-time qualification. Reviewed the cited placement, model, delegation, composer and ADR uses. No change to Session authorization, dispatch, provider setup or answerability inputs.","inputs":["packages/contracts/src/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked orchestration run observations against the API reference's scheduled outputs and schedule permission claims. The scheduler never emits request_unavailable.","inputs":["packages/contracts/src/runs.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed cited Session, SDK, lifecycle, composer, agent connection, and route claims. The change qualifies only a waiting run with an open blocking request on a negative observation. Session folds, SSE, provider admission, models and event content remain unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Reviewed cited Session, SDK, lifecycle, composer, agent connection, and route claims. The change qualifies only a waiting run with an open blocking request on a negative observation. Session folds, SSE, provider admission, models and event content remain unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed cited Session, SDK, lifecycle, composer, agent connection, and route claims. The change qualifies only a waiting run with an open blocking request on a negative observation. Session folds, SSE, provider admission, models and event content remain unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed cited Session, SDK, lifecycle, composer, agent connection, and route claims. The change qualifies only a waiting run with an open blocking request on a negative observation. Session folds, SSE, provider admission, models and event content remain unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed cited Session, SDK, lifecycle, composer, agent connection, and route claims. The change qualifies only a waiting run with an open blocking request on a negative observation. Session folds, SSE, provider admission, models and event content remain unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed cited Session, SDK, lifecycle, composer, agent connection, and route claims. The change qualifies only a waiting run with an open blocking request on a negative observation. Session folds, SSE, provider admission, models and event content remain unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed cited Session, SDK, lifecycle, composer, agent connection, and route claims. The change qualifies only a waiting run with an open blocking request on a negative observation. Session folds, SSE, provider admission, models and event content remain unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed cited Session, SDK, lifecycle, composer, agent connection, and route claims. The change qualifies only a waiting run with an open blocking request on a negative observation. Session folds, SSE, provider admission, models and event content remain unchanged.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The generic orchestration projection now retains answerability in metadata. Checked the SDK's board identity and schedule output descriptions. Schedule projection and SDK routes are unchanged.","inputs":["src-server/services/orchestration/run-projection.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the exhaustive presentation of shared run statuses and the API output reader. Schedule reads filter by source, leaving their output and retry controls unchanged.","inputs":["src-ui/src/components/scheduler/JobDetail.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Rechecked the glossary, integration, and contract import guidance. Adding a nonterminal run status preserves the domain subpath, Session vocabulary and integration lifecycle.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Rechecked the glossary, integration, and contract import guidance. Adding a nonterminal run status preserves the domain subpath, Session vocabulary and integration lifecycle.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Rechecked the glossary, integration, and contract import guidance. Adding a nonterminal run status preserves the domain subpath, Session vocabulary and integration lifecycle.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Checked historical chat routing and event spill documentation against the runs section. No change to managed dispatch, retained content or streaming endpoints.","inputs":["docs/reference/session-api.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked historical chat routing and event spill documentation against the runs section. No change to managed dispatch, retained content or streaming endpoints.","inputs":["docs/reference/session-api.md"]}
+  ]
+}
