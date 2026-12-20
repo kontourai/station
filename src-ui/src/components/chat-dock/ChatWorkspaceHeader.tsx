@@ -2,17 +2,20 @@ import type { ConversationOwningAutomation } from '@kontourai/station-contracts/
 import {
   type ReactNode,
   type RefObject,
+  useContext,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import type { FlowRunBinding } from '../../contexts/active-chats-state';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
 import type { DockShellChrome } from '../../hooks/useDockShellChrome';
 import { useFoldSplit } from '../../hooks/useFoldSplit';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
+import { FlowGatedChip } from '../flow/FlowGatedChip';
 import {
   AgentGlyph,
   ArrowDownGlyph,
@@ -44,6 +47,7 @@ import { AutomationChatChip } from './ChatDockActiveIdentity';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import type { ChatWorkspaceAction } from './chatHeaderActions';
 import { inboxToggleLabel } from './inbox-toggle-label';
+import { MobileDockHeaderLeadingContext } from './MobileDockHeaderLeading';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
 import './ChatWorkspaceHeader.css';
 
@@ -53,6 +57,7 @@ interface ChatWorkspaceHeaderProps {
   meta?: string;
   stationName?: string;
   showMeta?: boolean;
+  flowRun?: FlowRunBinding | null;
   parentChat?: SideChatParentLink;
   /** #5869: an automation chat; shows the "Automation chat" chip. */
   automationHeld?: boolean;
@@ -243,6 +248,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
   // they describe the chat underneath, not the one being read. A phone swaps
   // to the dock's mobile header for the child, so this is the wider bar's.
   const trail = useChildChatTrail();
+  const hostLeading = useContext(MobileDockHeaderLeadingContext);
   const childTrail = isMobile ? null : trail;
   const compactInboxOpen = Boolean(inbox && !inbox.column && inbox.open);
   const changes = childTrail || compactInboxOpen ? undefined : props.changes;
@@ -284,6 +290,7 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
       onClickCapture={chrome.onHeaderDragClickCapture}
       data-dock-drag-surface=""
     >
+      {isMobile && !compactInboxOpen && hostLeading}
       {inbox && (
         <button
           ref={inbox.trigger}
@@ -319,6 +326,9 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         ) : (
           <div className="chat-workspace-header__title">
             <span title={title}>{title}</span>
+            {!compactInboxOpen && props.flowRun && (
+              <FlowGatedChip binding={props.flowRun} />
+            )}
             {!compactInboxOpen && (props.stationName || meta) && (
               <small>
                 {props.stationName && (
@@ -336,18 +346,21 @@ export function ChatWorkspaceHeader(props: ChatWorkspaceHeaderProps) {
         {props.automationHeld && <AutomationChatChip />}
       </div>
       <div className="chat-workspace-header__actions">
-        {props.codingLayout && !compactInboxOpen && !childTrail && (
-          <button
-            type="button"
-            className="chat-workspace-header__coding"
-            aria-label={props.codingLayout.label}
-            title={props.codingLayout.label}
-            data-no-dock-drag=""
-            onClick={props.codingLayout.onSelect}
-          >
-            <CodeGlyph />
-          </button>
-        )}
+        {props.codingLayout &&
+          !hostLeading &&
+          !compactInboxOpen &&
+          !childTrail && (
+            <button
+              type="button"
+              className="chat-workspace-header__coding"
+              aria-label={props.codingLayout.label}
+              title={props.codingLayout.label}
+              data-no-dock-drag=""
+              onClick={props.codingLayout.onSelect}
+            >
+              <CodeGlyph />
+            </button>
+          )}
         {changes && !model.changesFolded && (
           <button
             type="button"

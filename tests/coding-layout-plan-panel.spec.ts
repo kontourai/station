@@ -18,6 +18,7 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import {
   installVisualViewportFixture,
@@ -369,6 +370,30 @@ test.describe('Review stack — mobile single-panel workspace', () => {
         }),
       }),
     );
+  });
+
+  test('the chat workspace header keeps the phone tool picker for the selected plan', async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
+    await page.goto('/projects/dev/layouts/code?chat=conv-1');
+    const header = page.locator('.chat-workspace-header');
+    const picker = header.getByRole('button', {
+      name: 'Switch tool, current: Chat',
+    });
+    await expect(picker).toBeVisible();
+    expect((await picker.boundingBox())?.height).toBeGreaterThanOrEqual(
+      MIN_TOUCH_TARGET_PX,
+    );
+    await selectCodingPane(page, 'Plan');
+    await expect(
+      page.getByRole('heading', { name: 'Shipping plan' }),
+    ).toBeVisible();
+    await openCodingView(page, 'Chat');
+    await expect(picker).toBeVisible();
+    await expect(
+      header.getByText('Dev Agent Chat', { exact: true }),
+    ).toBeVisible();
   });
 
   test('switches file, plan, and terminal panes without losing the selected file', async ({

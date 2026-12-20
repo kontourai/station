@@ -6872,6 +6872,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                     }
                     stationName={chatStationName}
                     showMeta={activeComparison !== undefined}
+                    flowRun={
+                      readerCovered || coveringStaleChat || importedSessionId
+                        ? null
+                        : activeSession?.flowRun
+                    }
                     automationHeld={
                       automationChatHeld &&
                       !showNewChatModal &&

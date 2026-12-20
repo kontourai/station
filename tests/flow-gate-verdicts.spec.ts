@@ -1,5 +1,5 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
-import { expect } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
 import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { test } from './helpers/fixture-audit';
 import {
@@ -10,6 +10,7 @@ import {
   seedOrchestrationRoutes,
   waitForMockOrchestrationSse,
 } from './helpers/orchestration';
+import { enableChatWorkspacePreview } from './helpers/station-shell-fixtures';
 
 test.describe('Flow gate verdicts in session UI', () => {
   test.beforeEach(async ({ page }) => {
@@ -39,9 +40,7 @@ test.describe('Flow gate verdicts in session UI', () => {
     });
   });
 
-  test('renders run-attached marker, route-back guidance, and pass card with report link', async ({
-    page,
-  }) => {
+  async function openAttachedRun(page: Page) {
     await page.goto('/?dock=open&maximize=true&chat=conv-1');
     await openChatRegion(page);
     await waitForMockOrchestrationSse(page);
@@ -87,7 +86,29 @@ test.describe('Flow gate verdicts in session UI', () => {
       page.getByText('delivery-v2 · session-thread-1'),
     ).toBeVisible();
     await expect(page.getByText('Flow-gated', { exact: true })).toBeVisible();
+  }
 
+  test('the chat workspace header shows the attached run while reading the conversation', async ({
+    page,
+  }) => {
+    await enableChatWorkspacePreview(page);
+    await openAttachedRun(page);
+    const header = page.locator('.chat-workspace-header');
+    await expect(header.getByText('Flow-gated', { exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await expect(
+      header.getByText('Flow-gated', { exact: true }),
+    ).toBeInViewport({ ratio: 1 });
+    await header.getByRole('button', { name: 'Back to Chats' }).click();
+    await expect(header.getByText('Flow-gated', { exact: true })).toHaveCount(
+      0,
+    );
+  });
+
+  test('renders run-attached marker, route-back guidance, and pass card with report link', async ({
+    page,
+  }) => {
+    await openAttachedRun(page);
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
         eventId: 'flow-verdict-route-back-1',
