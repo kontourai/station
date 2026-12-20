@@ -1202,6 +1202,9 @@ On a phone, open the sidebar and select
 
 In **Usage & insights**, choose a UTC period, then open **Customize and save views**
 to reorder or hide widgets, compare the previous period, or save a named view.
+Choose a different name for each view. If another tab has saved that name or
+replaced a view you tried to delete, Station shows the current list and keeps
+your draft. Check the list before saving or deleting again.
 **Export JSON** downloads the selected daily metric for recorded dates only.
 The operator breakdown has its own all-time scope. Its row filter leaves the
 Station totals unchanged.
