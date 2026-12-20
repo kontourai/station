@@ -21,6 +21,7 @@
 
 .project-tasks-section__new {
   margin-inline-start: auto;
+  min-inline-size: var(--touch-target-min, 0px);
 }
 
 .project-tasks-section__body {
