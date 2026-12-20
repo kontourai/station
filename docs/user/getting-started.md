@@ -661,7 +661,10 @@ and choose **Start**. You do not need to choose anything first; the controls
 show what **Start** will use:
 
 - **Run settings** shows the Agent’s icon, the model it will use, and any
-  effort you chose, such as **Opus · High**. Choose an Agent first, then select
+  effort you chose, such as **Opus · High**. A model reached through a
+  provider shows its own name (**GLM-5.4** for `zai-coding-plan/GLM-5.4`). On
+  a narrow screen the control shows the icon alone and the line under the
+  box says **Uses** and the model. Choose an Agent first, then select
   the displayed model to open **Agent & model**. The picker shows that Agent’s
   models in **Favorites**, **Recent**,
   and **All**. Search covers the whole engine. Favorites from other engines
@@ -971,10 +974,15 @@ answer to fork from, neither is offered; **New chat from this message** remains.
 ### Use the Chat workspace preview
 
 Turn on **Chat workspace** in **Settings → Advanced → Feature previews**.
-In the chat header, **More** offers **Jump to a turn…** and **New chat from here**
-once the chat has an answer. Project chats can offer **Turn into Task**.
+In the chat header, **More** lists what you do to a chat most under **This
+chat**, such as **Details**, **Rename** and **Jump to a turn…**, and groups the
+rest under **Agent**, **Continue elsewhere** and **View**. On a phone each
+group opens from its own row. **Continue elsewhere** offers **New chat from
+here** once the chat has an answer, and Project chats can offer **Turn into
+Task** there.
 With **Open and Settled inbox** enabled, **Mark done** moves the chat to
-Settled and **Reopen** brings it back.
+Settled and **Reopen** brings it back. **Mark done** is not offered while the
+chat is working or waiting on you.
 
 In **Work**, choose **Whole chat** or **Latest answer**. Select a produced
 file or pull request to inspect it or keep it in a Task. Choose **Before
@@ -1020,8 +1028,9 @@ current engine.
 With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
 can ask about the work in a chat without adding to that chat. With **Chat
 workspace** enabled, choose **Open a side chat** in the chat header's **More**
-menu under **This chat**. The composer's **+** menu offers the action when
-**Chat workspace** is off. Station opens an empty side chat with
+menu under **Continue elsewhere**; the row appears once the chat has a finished
+reply. The composer's **+** menu offers the action when **Chat workspace** is
+off. Station opens an empty side chat with
 the same Agent, in the same Project (a side chat never goes to another
 Project), and you ask your question there. There is no slash
 command for it yet: typing `/side` is handled exactly as it is with the preview
@@ -1242,7 +1251,7 @@ screen, about three quarters, or full screen, and a quick flick down closes it.
 The menu drawer lists places and Projects.
 The chat bar’s **Chats** button returns to the work list. Search opens from the magnifier. Your search, list position and
 unsent message stay in place when switching back to a conversation. Collapsing a conversation keeps its title in the bar. Tap the title to resume it.
-Use the floating **New chat** button in Chats, the compose icon on the collapsed dock, or **New chat** in Chat actions. The three-dot menu holds chat actions, including **This chat**:
+Use the floating **New chat** button in Chats, or the compose icon in the chat bar, which is there on a collapsed dock and beside an open chat. The three-dot menu holds chat actions, including **This chat**:
 the chat's workspace, branch and changed files, status, background tasks and
 linked pull requests, each opening its own view. On a computer, a wide dock
 shows the same panel beside the transcript, and a narrower one puts it behind
@@ -1266,7 +1275,7 @@ open a project in the desktop sidebar to see its chats and channels. Choose
 **Search chats** to open the chat palette. Use **Filter chats** beside the
 sidebar search to set the scope or status. In the dock, the Chats toggle opens
 a column beside the conversation or a full-height list in narrow spaces. Drag
-the column divider to resize it. On phones, **Back to Chats** opens the grouped
+the column divider to resize it. On phones, **Back to chats** opens the grouped
 list with the saved status filter.
 
 In **Chats**, look for the monitor icon and Station name to see where remote

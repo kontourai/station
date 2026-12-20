@@ -130,18 +130,25 @@ export function useInboxNeedsYouCount(
   );
 }
 
+/** What a Running row is counted under: once for each conversation. */
+export function inboxWorkingKey(item: HomeWorkItem): string {
+  return item.kind === 'remote-session'
+    ? item.id
+    : (item.conversationId ?? item.id);
+}
+
 /**
- * How many rows the inbox shows as Running: its own scope filter, then its
- * own groups (held lifecycles included), so the toggle's "N working" badge
- * is a count of exactly the rows that say Running. Not the dock's open chat
- * tabs, which miss chats running elsewhere and, after a reload, every chat
- * whose local state has not caught up yet.
+ * The rows the inbox shows as Running, by `inboxWorkingKey`: its own scope
+ * filter, then its own groups (held lifecycles included), so the toggle's "N
+ * working" badge is a count of exactly the rows that say Running. Not the
+ * dock's open chat tabs, which miss chats running elsewhere and, after a
+ * reload, every chat whose local state has not caught up yet.
  */
-export function useInboxWorkingCount(
+export function useInboxWorking(
   items: HomeWorkItem[],
   now: number,
   workFacts?: WorkFactsById,
-): number {
+): ReadonlySet<string> {
   const scope = useInboxScope(items, now, workFacts);
   const groups = useInboxGroups(scope.items, now, workFacts);
   const working = new Set<string>();
@@ -152,13 +159,9 @@ export function useInboxWorkingCount(
           item.kind !== 'task' &&
           workStatus(item, now, workFacts?.get(item.id)).lane === 'running'
         )
-          working.add(
-            item.kind === 'remote-session'
-              ? item.id
-              : (item.conversationId ?? item.id),
-          );
+          working.add(inboxWorkingKey(item));
       }
     }
   }
-  return working.size;
+  return working;
 }

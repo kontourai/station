@@ -24,6 +24,10 @@
  *   restoring captured files (`enableFileChangeTracking`).
  * - subagents, usage, MCP status, reroutes: `copilot-sdk-events.ts`.
  * - MCP reconnect: `session.mcp.restartServer`.
+ * - Station tools (#6067): a chat's default orchestration tools go out as one
+ *   HTTP MCP server in `SessionConfig.mcpServers`, on a credential held to
+ *   that list (`station-default-tools-mcp.ts`), and are kept only when the
+ *   runtime then lists the server as configured.
  * - runtime death: the connection watch settles the turn and ends the session.
  *
  * Every entry point that starts work selects the preview again, so turning
@@ -49,11 +53,13 @@ import type { EngineCommandOutcome } from '@kontourai/station-contracts/engine-c
 import {
   ACP_SESSION_REWOUND_CODE,
   type ApprovalMode,
+  type CapabilityUndelivered,
   ENGINE_APPROVAL_DECISIONS,
   type ModelLaunchCapabilities,
   NATIVE_RESUME_BINDING_METADATA_KEY,
   PROVIDER_COPILOT_SDK,
   readApprovalMode,
+  SESSION_CAPABILITY_DELIVERY_METADATA_KEY,
   SESSION_REWIND_AFFECTED_PATHS_MAX,
   type SessionLiveContinuity,
   type SessionRewindOutcome,
@@ -65,6 +71,7 @@ import {
   SESSION_START_IN_FLIGHT_CODE,
 } from '@kontourai/station-contracts/provider-failure';
 import type {
+  EngineMcpServerStatus,
   ProviderRuntimeErrorBody,
   ProviderRuntimeEvent,
 } from '@kontourai/station-contracts/runtime-events';
@@ -88,6 +95,7 @@ import {
   engineSessionTmpDir,
   stampLaunchExit,
 } from '../../services/infra/session-tmpdir.js';
+import { agentCapabilityUndelivered } from '../../telemetry/metrics.js';
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
@@ -119,6 +127,10 @@ import {
   type AsyncEventStreamOptions,
 } from '../sessions/async-event-queue.js';
 import {
+  assertExecutionOverrideDelivery,
+  mergeCapabilityDeliveryMetadata,
+} from './capability-delivery-metadata.js';
+import {
   type CopilotAppliedApprovalMode,
   copilotAppliedApprovalMode,
   copilotManagedApprovalRequired,
@@ -140,13 +152,28 @@ import {
   createCopilotSdkClient,
 } from './copilot-sdk-port.js';
 import { nativeResumeBindingKey } from './native-resume-binding.js';
+import {
+  mintStationDefaultToolsServer,
+  STATION_DEFAULT_TOOLS_SERVER_NAME,
+  type StationDefaultToolsMcpOptions,
+  type StationDefaultToolsServer,
+  stationDefaultToolsAbsent,
+  stationDefaultToolsRequest,
+} from './station-default-tools-mcp.js';
 
 const COPILOT_SDK_DISPLAY_NAME = 'GitHub Copilot (SDK)';
 const PREVIEW_DISABLED_MESSAGE =
   'Turn on GitHub Copilot through the Copilot SDK in Settings → Advanced → Feature previews.';
+/** What `engine-mcp.status` says when a chat's Station tools are not attached. */
+const STATION_TOOLS_NOT_CONFIGURED =
+  'This GitHub Copilot CLI did not take the MCP server Station passed, so this chat has no Station tools. Update the GitHub Copilot CLI, then start a new chat.';
+const STATION_TOOLS_UNPREPARED =
+  'Station could not prepare its tools for this chat. Start a new chat to try again.';
 
 /** How long an interrupt waits for the runtime's own `session.idle`. */
 const COPILOT_SDK_INTERRUPT_SETTLE_MS = 10_000;
+/** How long a new session's runtime gets to list its configured MCP servers. */
+const COPILOT_SDK_STATION_TOOLS_CONFIRM_MS = 10_000;
 /** How long a model catalogue read is reused. */
 const MODEL_CATALOG_TTL_MS = 5 * 60_000;
 /** Translated events that only mean something inside a running turn. */
@@ -184,6 +211,16 @@ interface CopilotSdkAdapterOptions {
   interruptSettleMs?: number;
   /** Only for the readiness tests: replaces running `copilot --version`. */
   findBinary?: (command: string) => string | null;
+  /**
+   * #6067: mints the session credential for a chat's default Station tools,
+   * held to the list given (`station-default-tools-mcp.ts`). Absent: no
+   * Copilot SDK session gets Station tools.
+   */
+  mintStationControlMcpAuth?: StationDefaultToolsMcpOptions['mintStationControlMcpAuth'];
+  /** Revokes it: on stop, a failed start, and when the runtime did not take the server. */
+  revokeStationControlMcpAuth?: StationDefaultToolsMcpOptions['revokeStationControlMcpAuth'];
+  /** How long the runtime gets to list its configured MCP servers. */
+  stationToolsConfirmMs?: number;
 }
 
 /** The resume cursor this adapter writes and reads. */
@@ -264,6 +301,14 @@ interface CopilotSessionRecord {
   rewinding: boolean;
   stopWatch: () => void;
   ended: boolean;
+  /** A Station Control credential is live for this session; revoked when it ends. */
+  stationToolsCredential: boolean;
+  /**
+   * Why this chat's Station tools were not attached, as `engine-mcp.status`
+   * shows it. Restated on every complete report from the runtime, which
+   * does not know the server.
+   */
+  stationToolsNote?: EngineMcpServerStatus;
   /**
    * Terminal signals (a policy block or a root error) for a message id the
    * running turn has not learned yet: `send()` resolves after the runtime
@@ -343,6 +388,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
   private readonly now: () => Date;
   private readonly newId: () => string;
   private readonly interruptSettleMs: number;
+  private readonly stationToolsConfirmMs: number;
   private modelCatalog?: { at: number; models: ModelInfo[] };
 
   constructor(private readonly options: CopilotSdkAdapterOptions) {
@@ -352,6 +398,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     this.newId = options.newId ?? (() => crypto.randomUUID());
     this.interruptSettleMs =
       options.interruptSettleMs ?? COPILOT_SDK_INTERRUPT_SETTLE_MS;
+    this.stationToolsConfirmMs =
+      options.stationToolsConfirmMs ?? COPILOT_SDK_STATION_TOOLS_CONFIRM_MS;
   }
 
   /** Selects the preview now; never cached (also read by native adoption). */
@@ -552,6 +600,17 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
   ): Promise<ProviderSession> {
     await this.preflightStart(input);
     const threadId = input.threadId;
+    // #6067: the only tool server this engine is given is the chat's default
+    // Station tools. An execution override refuses a start it cannot deliver
+    // in full, before a runtime is launched.
+    const stationTools = stationDefaultToolsRequest(
+      input,
+      COPILOT_SDK_DISPLAY_NAME,
+    );
+    assertExecutionOverrideDelivery(
+      input.metadata,
+      stationTools?.undelivered ?? [],
+    );
     const cliPath = await this.resolveCliPath();
     if (!cliPath)
       throw new Error(
@@ -566,6 +625,20 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     );
     const requestedMode = readApprovalMode(input.modelOptions);
     const mode = copilotAppliedApprovalMode(requestedMode, input.confinement);
+    // Minted once the runtime is up, and revoked below unless the runtime
+    // confirms it took the server.
+    const stationToolsUndelivered: CapabilityUndelivered[] = [];
+    let stationServer: StationDefaultToolsServer | undefined;
+    if (stationTools?.tools) {
+      const minted = mintStationDefaultToolsServer(
+        threadId,
+        stationTools.tools,
+        this.options,
+      );
+      if ('undelivered' in minted)
+        stationToolsUndelivered.push(minted.undelivered);
+      else stationServer = minted.server;
+    }
     // Filled once the session exists; events before that are held.
     let record: CopilotSessionRecord | undefined;
     const early: SessionEvent[] = [];
@@ -577,6 +650,19 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       permissionMode: 'manual',
       enableFileChangeTracking: true,
       ...(input.modelId ? { model: input.modelId } : {}),
+      // The credential serves only the default tools, so no engine-side
+      // filter is relied on (`MCPServerConfig.tools` is left at its default).
+      ...(stationServer
+        ? {
+            mcpServers: {
+              [STATION_DEFAULT_TOOLS_SERVER_NAME]: {
+                type: 'http' as const,
+                url: stationServer.url,
+                headers: { Authorization: stationServer.authorization },
+              },
+            },
+          }
+        : {}),
       onEvent: (event: SessionEvent) => {
         if (!record) {
           early.push(event);
@@ -622,9 +708,66 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
           }
         }
     } catch (error) {
+      if (stationServer) this.options.revokeStationControlMcpAuth?.(threadId);
       await client.stop();
       throw error;
     }
+    // #6067: the runtime's own word that the server is in this session's
+    // configuration. Without it (an older Copilot CLI that does not serve
+    // the listing, or one that dropped the server) the credential is revoked
+    // and the chat gets no Station tools and no instructions for them.
+    let stationToolsDelivered = false;
+    if (stationServer) {
+      stationToolsDelivered = await Promise.race([
+        copilot.listConfiguredMcpServers().then(
+          (servers) =>
+            servers.some(
+              (server) =>
+                server.name === STATION_DEFAULT_TOOLS_SERVER_NAME &&
+                server.enabled,
+            ),
+          () => false,
+        ),
+        // An unanswered listing is not a yes.
+        new Promise<boolean>((resolve) => {
+          const timer = setTimeout(
+            () => resolve(false),
+            this.stationToolsConfirmMs,
+          );
+          timer.unref?.();
+        }),
+      ]);
+      if (!stationToolsDelivered) {
+        this.options.revokeStationControlMcpAuth?.(threadId);
+        stationToolsUndelivered.push(
+          stationDefaultToolsAbsent(
+            'the Copilot runtime did not list the Station tools server as configured for this session (`session.mcp.listConfigured`)',
+          ),
+        );
+      }
+    }
+    const toolServersUndelivered = [
+      ...(stationTools?.undelivered ?? []),
+      ...stationToolsUndelivered,
+    ];
+    for (const entry of toolServersUndelivered) {
+      agentCapabilityUndelivered.add(1, {
+        provider: this.provider,
+        capability: entry.capability,
+        reason: entry.reason,
+      });
+    }
+    const stationToolsNote: EngineMcpServerStatus | undefined =
+      stationTools?.tools && !stationToolsDelivered
+        ? {
+            name: STATION_DEFAULT_TOOLS_SERVER_NAME,
+            state: 'failed',
+            scope: 'session',
+            error: stationServer
+              ? STATION_TOOLS_NOT_CONFIGURED
+              : STATION_TOOLS_UNPREPARED,
+          }
+        : undefined;
     const createdAt = this.now().toISOString();
     const resumeCursor: CopilotResumeCursor = {
       copilotSessionId: copilot.sessionId,
@@ -654,6 +797,8 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       rewinding: false,
       stopWatch: () => undefined,
       ended: false,
+      stationToolsCredential: stationToolsDelivered,
+      ...(stationToolsNote ? { stationToolsNote } : {}),
       earlyTerminals: new Map(),
     };
     record = created;
@@ -681,10 +826,30 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       cwd,
       ...(input.modelId ? { model: input.modelId } : {}),
       metadata: {
+        // The channel-stage receipt, only for a start that named a server.
+        ...(stationTools
+          ? {
+              [SESSION_CAPABILITY_DELIVERY_METADATA_KEY]:
+                mergeCapabilityDeliveryMetadata(input.metadata, 'toolServers', {
+                  source: 'agent',
+                  requested: stationTools.requested,
+                  delivered: stationToolsDelivered
+                    ? [STATION_DEFAULT_TOOLS_SERVER_NAME]
+                    : [],
+                  undelivered: toolServersUndelivered,
+                })[SESSION_CAPABILITY_DELIVERY_METADATA_KEY],
+            }
+          : {}),
         [NATIVE_RESUME_BINDING_METADATA_KEY]: this.bindingKey(),
         approvalMode: mode,
       },
     });
+    if (stationToolsNote)
+      this.publish(threadId, undefined, {
+        method: 'engine-mcp.status',
+        servers: [stationToolsNote],
+        complete: false,
+      });
     for (const event of early) this.onSessionEvent(created, event);
     return created.session;
   }
@@ -856,6 +1021,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     record.ended = true;
     record.stopWatch();
     const threadId = record.session.threadId;
+    this.revokeStationTools(record);
     if (this.sessions.get(threadId) === record) this.sessions.delete(threadId);
     this.declineOpenRequests(record);
     const active = record.activeTurn;
@@ -911,6 +1077,19 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       // Output with no Station turn running (a runtime still draining after
       // an abort) belongs to no turn, so it is not shown.
       if (!active && TURN_OUTPUT_METHODS.has(body.method)) continue;
+      // A complete MCP report replaces what was known: a chat whose Station
+      // tools were not attached keeps the note that says why.
+      const note = record.stationToolsNote;
+      if (note && body.method === 'engine-mcp.status' && body.complete) {
+        this.publish(threadId, turnId, {
+          ...body,
+          servers: [
+            note,
+            ...body.servers.filter((server) => server.name !== note.name),
+          ],
+        });
+        continue;
+      }
       this.publish(threadId, turnId, body);
     }
     if (event.type === 'session.error') {
@@ -1321,6 +1500,7 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
     this.sessions.delete(threadId);
     record.ended = true;
     record.stopWatch();
+    this.revokeStationTools(record);
     this.declineOpenRequests(record);
     const active = record.activeTurn;
     if (active) {
@@ -1343,6 +1523,13 @@ export class CopilotSdkAdapter implements ProviderAdapterShape {
       sessionId: record.copilot.sessionId,
       reason: 'stopped',
     });
+  }
+
+  /** #6067: an ended session's Station tools stop working at once. */
+  private revokeStationTools(record: CopilotSessionRecord): void {
+    if (!record.stationToolsCredential) return;
+    record.stationToolsCredential = false;
+    this.options.revokeStationControlMcpAuth?.(record.session.threadId);
   }
 
   async listSessions(): Promise<ProviderSession[]> {

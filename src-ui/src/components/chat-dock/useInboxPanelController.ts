@@ -16,7 +16,10 @@ import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { migrateSnoozeKeys } from '../../utils/activity-snooze-store';
 import { migrateInboxDismissals } from '../../utils/inbox-dismissal-store';
 import { migrateInboxPins } from '../../utils/inbox-pin-store';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeFailedAction,
+  describeStationFailure,
+} from '../../utils/stationFailure';
 import { workItemPromotions } from '../../utils/work-item-promotion';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
@@ -337,7 +340,12 @@ export function useInboxPanelController(options: InboxPanelControllerOptions) {
         callbacks.onOpenFailed?.(workItemOpenFailureMessage(item, outcome));
     } catch (error) {
       if (current())
-        callbacks.onOpenFailed?.(describeStationFailure(error).body);
+        callbacks.onOpenFailed?.(
+          describeFailedAction(
+            "Couldn't open this chat.",
+            describeStationFailure(error),
+          ),
+        );
     }
   };
   const beforeRemoval = (action: HTMLButtonElement) => {

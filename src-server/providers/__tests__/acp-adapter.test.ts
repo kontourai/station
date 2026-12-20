@@ -7647,6 +7647,121 @@ describe('station#1684: station-control over ACP HTTP MCP', () => {
     await adapter.stopAll();
   });
 
+  // #6067: the default orchestration set. An ACP engine cannot filter one
+  // server's tools, so the credential is the only bound.
+  const DEFAULT_TOOLS = ['read_conversation', 'delegate_task'];
+  const agentWithDefaultTools = {
+    slug: 'my-agent',
+    toolServers: [
+      {
+        ...agentWithStationControl.toolServers[0]!,
+        stationDefault: true as const,
+        allowedTools: DEFAULT_TOOLS,
+        toolNames: [...DEFAULT_TOOLS, 'create_agent'],
+      },
+    ],
+  };
+
+  test('the default orchestration set asks the mint for a credential held to its list, and delivers it only when the mint says it is', async () => {
+    const mintStationControlMcpAuth = vi.fn(
+      (_thread, _tenant, _generation, allowedTools?: readonly string[]) => ({
+        url: STATION_CONTROL_URL,
+        token: TOKEN,
+        ...(allowedTools ? { allowedTools: [...allowedTools] } : {}),
+      }),
+    );
+    const { adapter, processes } = createAdapter({
+      mcpHttpCapability: true,
+      mintStationControlMcpAuth,
+    });
+
+    await adapter.startSession({
+      provider: 'acp',
+      threadId: 'thread-default-set',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+      agent: agentWithDefaultTools,
+    });
+
+    expect(mintStationControlMcpAuth).toHaveBeenCalledTimes(1);
+    expect(mintStationControlMcpAuth).toHaveBeenCalledWith(
+      'thread-default-set',
+      undefined,
+      undefined,
+      DEFAULT_TOOLS,
+    );
+    expect(
+      stationControlEntry(processes[0]?.newSessionMcpServers),
+    ).toMatchObject({ type: 'http', name: 'station-control' });
+
+    await adapter.stopAll();
+  });
+
+  test('a mint that does not say it held the credential to the default set delivers nothing and is revoked', async () => {
+    // The whole server would be served: an unwired or older mint closure.
+    const mintStationControlMcpAuth = vi.fn(() => ({
+      url: STATION_CONTROL_URL,
+      token: TOKEN,
+    }));
+    const revokeStationControlMcpAuth = vi.fn();
+    const { adapter, processes } = createAdapter({
+      mcpHttpCapability: true,
+      mintStationControlMcpAuth,
+      revokeStationControlMcpAuth,
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+
+    const session = await adapter.startSession({
+      provider: 'acp',
+      threadId: 'thread-default-unbounded',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+      agent: agentWithDefaultTools,
+    });
+
+    expect(session.status).toBe('ready');
+    expect(mintStationControlMcpAuth).toHaveBeenCalledTimes(1);
+    expect(
+      stationControlEntry(processes[0]?.newSessionMcpServers),
+    ).toBeUndefined();
+    expect(JSON.stringify(processes[0]?.newSessionMcpServers)).not.toContain(
+      TOKEN,
+    );
+    expect(revokeStationControlMcpAuth).toHaveBeenCalledWith(
+      'thread-default-unbounded',
+    );
+    const configured = await configuredEvent(iterator);
+    expect(JSON.stringify(configured.metadata)).toContain('delivery-failed');
+
+    await adapter.stopAll();
+  });
+
+  test('a mint that held the credential to a different list delivers nothing', async () => {
+    const mintStationControlMcpAuth = vi.fn(() => ({
+      url: STATION_CONTROL_URL,
+      token: TOKEN,
+      allowedTools: [...DEFAULT_TOOLS, 'create_agent'],
+    }));
+    const { adapter, processes } = createAdapter({
+      mcpHttpCapability: true,
+      mintStationControlMcpAuth,
+    });
+
+    await adapter.startSession({
+      provider: 'acp',
+      threadId: 'thread-default-wider',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+      agent: agentWithDefaultTools,
+    });
+
+    expect(
+      stationControlEntry(processes[0]?.newSessionMcpServers),
+    ).toBeUndefined();
+
+    await adapter.stopAll();
+  });
+
   test('GATE ON: the tenant execution context is threaded into the mint, exactly as codex-adapter does', async () => {
     const mintStationControlMcpAuth = vi.fn(() => ({
       url: STATION_CONTROL_URL,

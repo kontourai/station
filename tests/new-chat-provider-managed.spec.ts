@@ -759,9 +759,10 @@ for (const preview of [false, true]) {
     await expect.poll(readDockProject).toBe('my-project');
     await expect(startComposer(page)).toHaveCount(0);
     if (preview) {
-      await more.click();
-      await page
-        .getByRole('menuitem', { name: 'New chat', exact: true })
+      // New chat is on the bar, not a row of its menu.
+      await dock
+        .getByRole('button', { name: 'New chat', exact: true })
+        .first()
         .click();
     } else {
       // Opening the empty dock first would create a resting draft.

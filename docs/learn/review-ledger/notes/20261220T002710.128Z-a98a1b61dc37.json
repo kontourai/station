@@ -1,0 +1,7 @@
+{
+  "revision": "bf8b173615fdeb95e9c04126baf3b9ec0d77bd6e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Merged #6718 with this branch: the opening-status room decision and the visually hidden chat-record read stay as main describes them, while Scroll to bottom still sits in the transcript corner and the desktop turn rail still ends above the status band. ConversationBody keeps this branch's history-failure notice and main's sr-only record read when rows or the loading stage are already on screen.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatDockBody.sessionFailureBanner.test.tsx"]}
+  ]
+}

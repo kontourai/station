@@ -1,0 +1,9 @@
+{
+  "revision": "1ed405873668235caf3070d8aeb0ea594e9ae215",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Test-only change: the menu tests now spell the coordinator's name through COORDINATOR_PRODUCT_NAME from productNames.ts instead of a literal, and the provider failure inventory test classifies conversation_needs_you, task_status_person_only and AGENT_STATION_TOOLS_PERSON_REQUIRED as request or authorization refusals. No product behaviour or wording changes, so this page's claims stand.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Test-only change: the menu tests now spell the coordinator's name through COORDINATOR_PRODUCT_NAME from productNames.ts instead of a literal, and the provider failure inventory test classifies conversation_needs_you, task_status_person_only and AGENT_STATION_TOOLS_PERSON_REQUIRED as request or authorization refusals. No product behaviour or wording changes, so this page's claims stand.","inputs":["scripts/__tests__/provider-failure-inventory.test.ts"]}
+  ]
+}

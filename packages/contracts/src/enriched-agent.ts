@@ -4,6 +4,7 @@ import type {
   AgentGuardrails,
   AgentSource,
   AgentSpec,
+  AgentStationToolsConfig,
   AgentTools,
   AgentUIConfig,
   DelegationDeniedCommandCatalog,
@@ -51,6 +52,13 @@ export interface EnrichedAgentProjection {
   commands?: Record<string, SlashCommand>;
   ui?: AgentUIConfig;
   toolsConfig?: Partial<AgentTools>;
+  /**
+   * #6067: the Agent's effective Station tools server, Station's default
+   * included, so a reader sees what the stored `toolsConfig` leaves unsaid.
+   * Detail reads only. Absent for the Station Agent, which has all of
+   * Station Control, and on a host that predates the field.
+   */
+  stationTools?: AgentStationToolsConfig;
   execution?: AgentExecutionConfig;
   delegation?: AgentDelegationPolicy;
   /**

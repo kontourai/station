@@ -11,6 +11,7 @@ import {
   splitDraftsByAge,
 } from '../../views/home/draft-lane';
 import {
+  foldRepeatedTasks,
   formatWakeTime,
   type HomeLaneItem,
   LIVE_LANE_LABELS,
@@ -20,12 +21,14 @@ import {
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import type { HomeWorkLanes } from '../../views/home/useHomeWorkLanes';
 import type { WorkFactsById } from '../../views/home/work-facts';
+import { workStatus } from '../../views/home/work-status';
 import { Button } from '../Button';
 import { DisclosureToggle } from '../DisclosureToggle';
 import { ReturnGlyph } from '../icons/Glyph';
 import { ReadStatusNote } from '../inbox-row/ReadStatusNote';
 import { RowArrivalScope } from '../inbox-row/RowArrival';
 import { WorkGroupLabel } from '../inbox-row/WorkGroupLabel';
+import { LazyBoundary } from '../LazyBoundary';
 import { HideableHeldReadNote } from '../notifications/HideableHeldReadNote';
 import { useWarningVisibility } from '../notifications/hidden-warnings';
 import {
@@ -37,6 +40,11 @@ import {
 import { type UpdatingSource, useUpdating } from '../refresh/updatingSource';
 import { Empty, ErrorState, SkeletonList } from '../state';
 import { type HomeRowContext, renderHomeWorkRow } from './HomeWorkRow';
+
+const loadHomeRepeatedTasks = () =>
+  import('./HomeRepeatedTasks').then((module) => ({
+    default: module.HomeRepeatedTasks,
+  }));
 
 const SETTLED_PAGE_SIZE = 5;
 
@@ -636,6 +644,28 @@ function HomeLiveLane({
   // Empty live lanes render nothing, like Just finished: three "(0)"
   // headings would be noise.
   if (items.length === 0) return null;
+  const row = (
+    task: HomeLaneItem,
+    headline?: Parameters<typeof renderHomeWorkRow>[0]['headline'],
+  ) =>
+    renderHomeWorkRow({
+      task,
+      isWoken: controller.lanes.isWoken(task.id),
+      agents,
+      onOpen,
+      onSnooze: (task, wakeAt) => controller.lanes.snooze(task.id, wakeAt),
+      headline,
+      context,
+    });
+  // A Task whose work chat needs the person keeps its own row: a fold is
+  // shut until opened, and an open request is never behind one.
+  const folds = foldRepeatedTasks(items, (task) =>
+    Boolean(
+      controller.lanes.childrenById
+        .get(task.id)
+        ?.some((member) => workStatus(member, context.now).lane === 'needsYou'),
+    ),
+  );
   return (
     <section aria-labelledby={lane.headingId}>
       {/* `tabIndex={-1}`: the lane's count reveals this lane, and a reveal
@@ -644,6 +674,9 @@ function HomeLiveLane({
       <h3 id={lane.headingId} className="home-view__group-label" tabIndex={-1}>
         <WorkGroupLabel
           label={lane.label}
+          // The work listed here (Tasks and chats, with their folded
+          // members) that waits on the person. Not the bell's number: that
+          // is the Notifications list's pending items (`pendingCount`).
           count={
             lane.id === 'needsYou'
               ? workAttentionCount(
@@ -656,16 +689,50 @@ function HomeLiveLane({
         />
       </h3>
       <ul className="home-view__task-list">
-        {items.map((task) =>
-          renderHomeWorkRow({
-            task,
-            isWoken: controller.lanes.isWoken(task.id),
-            agents,
-            onOpen,
-            onSnooze: (task, wakeAt) =>
-              controller.lanes.snooze(task.id, wakeAt),
-            context,
-          }),
+        {folds.map((fold) =>
+          fold.items.length === 1 ? (
+            row(fold.items[0])
+          ) : (
+            <LazyBoundary
+              key={fold.key}
+              load={loadHomeRepeatedTasks}
+              pending={
+                <li
+                  className={`home-view__repeated home-view__repeated--${context.chrome}`}
+                >
+                  <span className="home-view__repeated-title">
+                    {fold.items[0].title}
+                  </span>
+                </li>
+              }
+              componentProps={{
+                tasks: fold.items,
+                workFacts: context.workFacts,
+                now: context.now,
+                chrome: context.chrome,
+                expanded: controller.expandedFamilies.has(fold.key),
+                onToggle: () => {
+                  // Closing unmounts the rows, and with them an open sheet.
+                  if (
+                    fold.items.some(
+                      (task) =>
+                        task.id === controller.detailsFor ||
+                        controller.lanes.childrenById
+                          .get(task.id)
+                          ?.some((child) => child.id === controller.detailsFor),
+                    )
+                  )
+                    controller.setDetailsFor(null);
+                  controller.setExpandedFamilies((previous) => {
+                    const next = new Set(previous);
+                    if (!next.delete(fold.key)) next.add(fold.key);
+                    return next;
+                  });
+                },
+                renderRow: row,
+              }}
+            />
+          ),
         )}
       </ul>
     </section>

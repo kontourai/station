@@ -1532,11 +1532,11 @@ async function verifyConversationRecovery(page: Page): Promise<void> {
       await expect(recovery).toBeHidden();
       await expect(pending).toBeHidden();
       expect(openReads).toBe(1);
+      // "load" with nothing held, "refresh" over rows already on screen.
       const historyNotice = page.getByRole('alert').filter({
-        hasText: 'Session history is unavailable.',
+        hasText: /Couldn't (load|refresh) messages/,
       });
       await expect(historyNotice).toBeVisible({ timeout: 15_000 });
-      await expect(historyNotice).toContainText('Try again in a moment.');
       await expect(
         historyNotice.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();
@@ -7022,7 +7022,11 @@ function childChatScreens(): Screen[] {
               name: 'Chat actions',
               exact: true,
             });
-            for (const control of [back, extent, actions]) {
+            const newChat = header.getByRole('button', {
+              name: 'New chat',
+              exact: true,
+            });
+            for (const control of [back, actions, newChat, extent]) {
               await control.click({ trial: true });
               const box = (await control.boundingBox())!;
               expect(box.width).toBeGreaterThanOrEqual(44);
@@ -7034,26 +7038,23 @@ function childChatScreens(): Screen[] {
             const backBox = (await back.boundingBox())!;
             const extentBox = (await extent.boundingBox())!;
             const actionsBox = (await actions.boundingBox())!;
+            const newChatBox = (await newChat.boundingBox())!;
             expect(backBox.x + backBox.width).toBeLessThanOrEqual(
               titleBox.x + 0.5,
             );
             expect(titleBox.x + titleBox.width).toBeLessThanOrEqual(
-              extentBox.x + 0.5,
-            );
-            expect(extentBox.x + extentBox.width).toBeLessThanOrEqual(
               actionsBox.x + 0.5,
+            );
+            expect(actionsBox.x + actionsBox.width).toBeLessThanOrEqual(
+              newChatBox.x + 0.5,
+            );
+            expect(newChatBox.x + newChatBox.width).toBeLessThanOrEqual(
+              extentBox.x + 0.5,
             );
 
             await actions.click();
             const sheet = page.getByRole('dialog', { name: 'Chat actions' });
-            const newChat = sheet.getByRole('menuitem', {
-              name: 'New chat',
-              exact: true,
-            });
-            await newChat.click({ trial: true });
-            const newChatBox = (await newChat.boundingBox())!;
-            expect(newChatBox.width).toBeGreaterThanOrEqual(44);
-            expect(newChatBox.height).toBeGreaterThanOrEqual(44);
+            await expect(sheet).toBeVisible();
             await sheet
               .getByRole('button', { name: 'Close actions menu' })
               .click();
@@ -10906,7 +10907,7 @@ const SCREENS: Screen[] = [
           ).toBeInViewport();
           await expect(
             draft.getByRole('button', {
-              name: /^(Speak message|Microphone unavailable)$/,
+              name: /^(Dictate message|Microphone unavailable)$/,
             }),
           ).toBeInViewport();
         },

@@ -83,6 +83,8 @@ export function useChatDockVerticalDrag({
   const suppressClickTimerRef = useRef<number | null>(null);
   /** True only while this hook itself replays a stationary tap's click. */
   const replayClickRef = useRef(false);
+  /** Removes the window listeners of an armed click guard. */
+  const releaseGestureClickGuardRef = useRef<(() => void) | null>(null);
 
   const clearClickSuppression = useCallback(() => {
     suppressClickRef.current = false;
@@ -90,7 +92,48 @@ export function useChatDockVerticalDrag({
       window.clearTimeout(suppressClickTimerRef.current);
       suppressClickTimerRef.current = null;
     }
+    releaseGestureClickGuardRef.current?.();
+    releaseGestureClickGuardRef.current = null;
   }, []);
+
+  /**
+   * Swallow this gesture's own click wherever it lands. `onClickCapture`
+   * only sees a click inside the surface, and the control a tap activated
+   * can take the surface away: Back to chats swaps the open chat's bar for
+   * the Chats list's, and the browser then dispatches the tap's click at the
+   * control now under the finger (Search chats, which opened the Open chat
+   * dialog over the list). So the guard stands at the window, and belongs to
+   * the gesture rather than to the surface or this hook's owner: it goes with
+   * that click, with the next press anywhere, or with the timer.
+   */
+  const armClickSuppression = useCallback(() => {
+    suppressClickRef.current = true;
+    if (releaseGestureClickGuardRef.current) return;
+    const swallowGestureClick = (event: MouseEvent) => {
+      // The same two exemptions as `onClickCapture`: this hook's own replay,
+      // and a keyboard activation (`detail` 0).
+      if (replayClickRef.current || event.detail === 0) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      clearClickSuppression();
+    };
+    window.addEventListener('click', swallowGestureClick, true);
+    window.addEventListener('pointerdown', clearClickSuppression, true);
+    releaseGestureClickGuardRef.current = () => {
+      window.removeEventListener('click', swallowGestureClick, true);
+      window.removeEventListener('pointerdown', clearClickSuppression, true);
+    };
+  }, [clearClickSuppression]);
+
+  const expireClickSuppression = useCallback(() => {
+    if (suppressClickTimerRef.current !== null) {
+      window.clearTimeout(suppressClickTimerRef.current);
+    }
+    suppressClickTimerRef.current = window.setTimeout(
+      clearClickSuppression,
+      500,
+    );
+  }, [clearClickSuppression]);
 
   const onClickCapture = useCallback(
     (event: React.MouseEvent<HTMLElement>) => {
@@ -258,7 +301,7 @@ export function useChatDockVerticalDrag({
           // dock between mousedown and mouseup. Both swallowed the click of a
           // passthrough control the press started on.
           announceDrag();
-          if (startedOnTapTarget) suppressClickRef.current = true;
+          if (startedOnTapTarget) armClickSuppression();
           if (moveEvent.cancelable) moveEvent.preventDefault();
         }
         pendingY = moveEvent.clientY;
@@ -282,15 +325,7 @@ export function useChatDockVerticalDrag({
         if (dragAnnounced) onDragStateChange(false);
         onLiveHeight(null);
 
-        if (suppressClickRef.current) {
-          if (suppressClickTimerRef.current !== null) {
-            window.clearTimeout(suppressClickTimerRef.current);
-          }
-          suppressClickTimerRef.current = window.setTimeout(
-            clearClickSuppression,
-            500,
-          );
-        }
+        if (suppressClickRef.current) expireClickSuppression();
 
         if (!release) return;
         const deltaY = release.clientY - startY;
@@ -304,21 +339,17 @@ export function useChatDockVerticalDrag({
             // retargeted this gesture's native click at the surface, so the
             // control's activation is replayed here — deterministically,
             // exactly once. The suppression guard swallows the browser's own
-            // follow-up click wherever it lands.
-            suppressClickRef.current = true;
-            if (suppressClickTimerRef.current !== null) {
-              window.clearTimeout(suppressClickTimerRef.current);
-            }
-            suppressClickTimerRef.current = window.setTimeout(
-              clearClickSuppression,
-              500,
-            );
+            // follow-up click wherever it lands (`armClickSuppression`).
+            armClickSuppression();
             replayClickRef.current = true;
             try {
               replayControl.focus?.();
               replayControl.click();
             } finally {
               replayClickRef.current = false;
+              // Counted from the end of the control's own work: the render
+              // its handler starts must not use up the guard's time.
+              expireClickSuppression();
             }
           }
           return;
@@ -368,10 +399,12 @@ export function useChatDockVerticalDrag({
       });
     },
     [
+      armClickSuppression,
       clearClickSuppression,
       collapsedHeight,
       desktopMinHeight,
       dragInteractiveTargets,
+      expireClickSuppression,
       ignoreInteractiveTargets,
       mode,
       onCommitHeight,
@@ -382,13 +415,10 @@ export function useChatDockVerticalDrag({
     ],
   );
 
-  useEffect(
-    () => () => {
-      cleanupRef.current?.();
-      clearClickSuppression();
-    },
-    [clearClickSuppression],
-  );
+  // An armed click guard is left standing when its owner goes: the tap that
+  // armed it may be what removed the owner, and its click is still to come.
+  // The guard retires itself (`armClickSuppression`).
+  useEffect(() => () => cleanupRef.current?.(), []);
 
   return { onPointerDown, onClickCapture };
 }

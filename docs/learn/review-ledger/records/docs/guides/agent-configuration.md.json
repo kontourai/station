@@ -284,7 +284,9 @@
 
     "src-server/routes/agents/shared-task-models.ts",
 
-    "src-server/routes/agents/__tests__/agent-audience-contract.routes.test.ts"
+    "src-server/routes/agents/__tests__/agent-audience-contract.routes.test.ts",
+
+    "src-server/services/agents/station-tools-server.ts"
   ],
 
   "checks": [

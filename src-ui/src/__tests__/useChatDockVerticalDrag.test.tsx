@@ -3,6 +3,7 @@
  */
 
 import { fireEvent, render, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { DockSnap } from '../components/chat-dock/dockSnap';
 import { useChatDockVerticalDrag } from '../hooks/useChatDockVerticalDrag';
@@ -53,6 +54,65 @@ function withPointerCapture(el: Element) {
     releasePointerCapture: vi.fn(),
   });
   return el;
+}
+
+/** The open chat's bar on a phone: every control answers through the hook. */
+function ChatBar({ onChats }: { onChats: () => void }) {
+  const { onPointerDown, onClickCapture } = useChatDockVerticalDrag({
+    mode: 'mobile-snap',
+    toolbarHeight: 0,
+    collapsedHeight: 52,
+    ignoreInteractiveTargets: true,
+    dragInteractiveTargets: true,
+    onSnap: vi.fn(),
+    onCommitHeight: vi.fn(),
+    onLiveHeight: vi.fn(),
+    onDragStateChange: vi.fn(),
+  });
+  return (
+    <div
+      data-testid="chat-bar"
+      onPointerDown={onPointerDown}
+      onClickCapture={onClickCapture}
+    >
+      <button type="button" onClick={onChats}>
+        Back to chats
+      </button>
+    </div>
+  );
+}
+
+/**
+ * A phone's Back to chats: the tap swaps the open chat's bar for the Chats
+ * list, and the browser dispatches the tap's own click afterwards, at the
+ * control now under the finger. In Chromium that was Search chats, so the
+ * Open chat dialog opened over the list the tap had just shown.
+ *
+ * jsdom dispatches nothing by itself, so a test fires that click at the
+ * control that took the bar's place, as Chromium does
+ * (`phone-bar-tap-once.browser.test.tsx` has the real touch sequence). The
+ * bar, and the component holding the hook, are gone by then.
+ */
+function DockWhoseBarATapReplaces({
+  onBack,
+  onSearch,
+}: {
+  onBack: () => void;
+  onSearch: () => void;
+}) {
+  const [list, setList] = useState(false);
+  return list ? (
+    <button type="button" onClick={onSearch}>
+      Search chats
+    </button>
+  ) : (
+    <ChatBar
+      onChats={() => {
+        onBack();
+        setList(true);
+      }}
+    />
+  );
 }
 
 describe('useChatDockVerticalDrag mobile bar', () => {
@@ -620,6 +680,67 @@ describe('whole-header drag surface', () => {
 
     expect(onSnap).not.toHaveBeenCalled();
     expect(onClick).toHaveBeenCalledOnce();
+  });
+
+  function renderBarThatATapReplaces() {
+    const onBack = vi.fn();
+    const onSearch = vi.fn();
+    render(<DockWhoseBarATapReplaces onBack={onBack} onSearch={onSearch} />);
+    withPointerCapture(screen.getByTestId('chat-bar'));
+    return { onBack, onSearch };
+  }
+
+  test('a tap that replaces the bar does not also activate the control that takes its place', () => {
+    const { onBack, onSearch } = renderBarThatATapReplaces();
+
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Back to chats' }),
+      { pointerId: 1, clientY: 80 },
+    );
+    fireEvent.pointerUp(window, { pointerId: 1, clientY: 80 });
+
+    expect(onBack).toHaveBeenCalledOnce();
+    expect(screen.queryByTestId('chat-bar')).toBeNull();
+    const search = screen.getByRole('button', { name: 'Search chats' });
+
+    pointerClick(search);
+    expect(onSearch).not.toHaveBeenCalled();
+
+    // Only that tap's click: the next one is the person's own.
+    pointerClick(search);
+    expect(onSearch).toHaveBeenCalledOnce();
+  });
+
+  test('a press after the tap is a new gesture, wherever it lands', () => {
+    const { onSearch } = renderBarThatATapReplaces();
+
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Back to chats' }),
+      { pointerId: 1, clientY: 80 },
+    );
+    fireEvent.pointerUp(window, { pointerId: 1, clientY: 80 });
+    // A browser that sends no click for the first tap leaves the guard armed;
+    // a second tap, outside the bar it was armed from, must still land.
+    const search = screen.getByRole('button', { name: 'Search chats' });
+    fireEvent.pointerDown(search, { pointerId: 2, clientY: 80 });
+    pointerClick(search);
+
+    expect(onSearch).toHaveBeenCalledOnce();
+  });
+
+  test('a keyboard activation right after the tap is never taken for its click', () => {
+    const { onSearch } = renderBarThatATapReplaces();
+
+    fireEvent.pointerDown(
+      screen.getByRole('button', { name: 'Back to chats' }),
+      { pointerId: 1, clientY: 80 },
+    );
+    fireEvent.pointerUp(window, { pointerId: 1, clientY: 80 });
+    fireEvent.click(screen.getByRole('button', { name: 'Search chats' }), {
+      detail: 0,
+    });
+
+    expect(onSearch).toHaveBeenCalledOnce();
   });
 });
 

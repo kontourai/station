@@ -1246,9 +1246,7 @@ describe('ChatMessageList', () => {
     expect(scroller.scrollTop).toBe(1_500);
   });
 
-  test('a scrolled-up reader can return through the composer control and resume following', () => {
-    const target = document.createElement('div');
-    document.body.append(target);
+  test('a scrolled-up reader can return through Scroll to bottom and resume following', () => {
     const base = {
       ...resizeSession(),
       id: 'projected-stream-reader',
@@ -1263,7 +1261,6 @@ describe('ChatMessageList', () => {
     const view = render(
       <ChatMessageList
         activeSession={base}
-        scrollControlsTarget={target}
         suppressStreamingRow
         fontSize={14}
         showReasoning={false}
@@ -1281,7 +1278,10 @@ describe('ChatMessageList', () => {
     fireEvent.wheel(scroller);
     fireEvent.scroll(scroller);
     const button = screen.getByRole('button', { name: 'Scroll to bottom' });
-    expect(target.contains(button)).toBe(true);
+    // Beside the transcript in its own zero-height host, not a row of it or
+    // of the composer.
+    expect(button.parentElement?.className).toBe('chat-scroll-to-bottom-host');
+    expect(scroller.contains(button)).toBe(false);
     fireEvent.click(button);
     expect(scroller.scrollTop).toBe(1_000);
     // Follow resumes: the next projected delta re-pins without another click.
@@ -1309,7 +1309,6 @@ describe('ChatMessageList', () => {
       />,
     );
     expect(scroller.scrollTop).toBe(1_500);
-    target.remove();
   });
 
   function projectedStreamSession(id: string) {

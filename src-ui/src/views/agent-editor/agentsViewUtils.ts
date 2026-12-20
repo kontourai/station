@@ -168,6 +168,10 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
       stationInstructions: agent.toolsConfig?.stationInstructions,
+      // #6067: absent is Station's default (attached); `false` is removed.
+      ...(typeof agent.toolsConfig?.stationDefaults === 'boolean'
+        ? { stationDefaults: agent.toolsConfig.stationDefaults }
+        : {}),
       available: agent.toolsConfig?.available || [],
       autoApprove: agent.toolsConfig?.autoApprove || [],
       askBeforeUse: [...(agent.toolsConfig?.askBeforeUse || [])],
@@ -233,6 +237,10 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
       stationInstructions: agent.toolsConfig?.stationInstructions,
+      // A copy keeps a removal: the person took Station tools off this setup.
+      ...(typeof agent.toolsConfig?.stationDefaults === 'boolean'
+        ? { stationDefaults: agent.toolsConfig.stationDefaults }
+        : {}),
       available: [...(agent.toolsConfig?.available || [])],
       autoApprove: [],
       askBeforeUse: [
@@ -308,7 +316,7 @@ export function validateAgentForm(
  * Returns undefined when there is nothing to say, so an omitted key keeps its
  * "no change" meaning at the server.
  */
-function buildToolsPayload(
+export function buildToolsPayload(
   form: AgentFormData,
 ): (Partial<AgentTools> & Record<string, unknown>) | undefined {
   const original = form.toolsOriginal;
@@ -341,6 +349,10 @@ function buildToolsPayload(
   else delete next.mcpLoading;
   if (form.tools.stationInstructions !== undefined)
     next.stationInstructions = form.tools.stationInstructions;
+  // #6067: only a choice the person made is written; absent stays absent,
+  // so Station's default keeps applying.
+  if (form.tools.stationDefaults !== undefined)
+    next.stationDefaults = form.tools.stationDefaults;
   if (form.toolsAvailableEdited) next.available = [...form.tools.available];
   else put('available', form.tools.available);
   put('autoApprove', form.tools.autoApprove);

@@ -192,9 +192,14 @@ function useManualAppearancePreview(
   const scope = useHostRequestAuthorityScope();
   const client = useQueryClient();
   const [saving, setSaving] = useState(false);
-  const preview = (appearance: CustomAppearance, clear = false) =>
+  const preview = (
+    appearance: CustomAppearance,
+    clear = false,
+    label?: string,
+  ) =>
     previewCustomAppearance(appearance, {
       fromAgent: false,
+      label,
       onKeep: () => {
         if (!scope?.isCurrent()) return;
         // Shown at once so nothing flashes. The save is a plain client call,
@@ -604,9 +609,12 @@ function ScopedCustomAppearanceSection({
                 visual,
               };
               setBackgroundPreview(next);
+              // The bar names the background the person picked, not the
+              // custom theme it is saved under.
               manualPreview(
                 next,
                 !custom && !visual.landscape && !visual.background,
+                name,
               );
             }}
           />

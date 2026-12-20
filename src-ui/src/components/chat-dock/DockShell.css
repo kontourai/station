@@ -19,6 +19,18 @@
   display: contents;
 }
 
+/*
+ * A phone hides the page under a full-screen dock (`App.tsx` sets
+ * `visibility: hidden` on the route outlet and its footer slot, inline). A
+ * drag down from full screen uncovers that area before the release commits a
+ * size, so the page paints for the length of the drag. It stays inert and out
+ * of the accessibility tree until the dock is restored.
+ */
+.app__main:has(> .chat-dock.is-maximized.is-dragging)
+  > :is(.main-content, .detail-footer-slot) {
+  visibility: visible !important;
+}
+
 .app__main > .chat-dock[data-region][data-region-rail] {
   border-color: var(--k-line);
   border-inline-width: 1px;

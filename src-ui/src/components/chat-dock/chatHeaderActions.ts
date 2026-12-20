@@ -1,5 +1,6 @@
 import type { DockMoreAction } from './ChatDockHeaderMoreMenu';
 import { type SideChatMenuAction, sideChatMenuCopy } from './SideChatMenuRow';
+import { SIDE_CHAT_NEEDS_REPLY } from './sideChat';
 
 export function canPutInOrbit(chat: {
   flags: ReadonlySet<string>;
@@ -88,8 +89,6 @@ export interface ChatActionsInput {
     turnIntoTask: boolean;
     saveToProject: boolean;
   };
-  /** Station tools from chat: attach Station tools to this chat's Agent. */
-  stationTools?: { pending: boolean; onSelect: () => void };
   inventory?: {
     work?: boolean;
     /** The lazily loaded host has registered; until then the row is disabled. */
@@ -232,7 +231,13 @@ export function buildChatActions(
       onSelect: changedFiles.onToggle,
     });
   }
-  if (input.sideChat) {
+  // A chat with no finished reply has nothing for a side chat to re-read, so
+  // the row waits for one, as New chat from here does. A reason that is not
+  // about waiting (an automation chat) keeps the row, disabled.
+  if (
+    input.sideChat &&
+    input.sideChat.disabledReason !== SIDE_CHAT_NEEDS_REPLY
+  ) {
     const { onSelect, disabledReason } = input.sideChat;
     rows.push({
       key: 'open-side-chat',
@@ -306,17 +311,6 @@ export function buildChatActions(
       disabled: true,
       disabledReason: input.withheld.reason,
       onSelect: () => {},
-    });
-  }
-  if (input.stationTools) {
-    rows.push({
-      key: 'add-station-tools',
-      group: 'chat',
-      label: input.stationTools.pending
-        ? 'Adding Station tools…'
-        : 'Add Station tools',
-      disabled: input.stationTools.pending,
-      onSelect: input.stationTools.onSelect,
     });
   }
   for (const action of input.chatCommands ?? []) {

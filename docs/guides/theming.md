@@ -447,6 +447,49 @@ its reason, in `FONT_SIZE_ALLOWED` and `INLINE_FONT_SIZE_ALLOWED` in
 [ui-css-slop.mjs](../../scripts/ui-css-slop.mjs). The pane packages are held to
 the same type rules.
 
+### One role, one type
+
+A legal token is not enough: two stylesheets can each read a legal token and
+give one kind of element two sizes. Each kind of element therefore takes its
+size, weight, line height and face from one owner, and a page that uses the
+owner does not restate them.
+
+| Element | Owner | Type at 100% (desktop, phone) |
+| --- | --- | --- |
+| Page title | `.page__title` in [page-frame.css](../../src-ui/src/components/page-frame/page-frame.css) | `--st-hero` 28px, `--st-title` 20px; strong |
+| Section title | `.page-section__title` in [page-layout.css](../../src-ui/src/views/page-layout.css); Home's "Continue" and "Recent work" take `--st-title` instead, since their rows read 14px | `--st-heading` 15px; strong |
+| Row label, row description | `.page-row__label`, `.page-row__description` in page-layout.css | `--k-text-md` 14px medium; `--k-text-sm` 13px |
+| Dialog and sheet title | `.station-dialog__title`, `.responsive-dialog-header strong` in [index.css](../../src-ui/src/index.css) | `--st-heading` 15px, 22px as a phone sheet; strong |
+| Menu row | `.menu-row` in index.css | 13px, 18px in a phone sheet |
+| Button | the kit's `.button`; [IconButton.css](../../src-ui/src/components/IconButton.css) for its icon variant | `--k-text-sm` 13px medium, the kit's face |
+| Chip, tag, count | [StatusChip.css](../../src-ui/src/components/StatusChip.css), [Tag.css](../../src-ui/src/components/Tag.css), [Count.css](../../src-ui/src/components/Count.css) | `--st-meta` 12px; a count `--st-label` 11px |
+
+`body` sets a face and no size, so an element with no size of its own, or of
+an owner's, draws at the browser's 16px and a bare heading at the browser's
+heading size, which no Text size reaches. A heading names its role.
+
+`npm run ui-css-slop:ratchet` counts `owner-type-override`: a rule outside an
+owner's stylesheet that sets `font-size`, `font-weight`, `line-height`,
+`font-family` or `font` on the owner's element, such as
+`.settings__section .page-section__title { font-size: … }`. `TYPE_OWNERS` in
+[ui-css-slop.mjs](../../scripts/ui-css-slop.mjs) lists the owners. The count
+starts at today's and only falls, so a new override fails; change the owner or
+give it a variant. The ratchet reads stylesheets only: it does not see a size
+that reaches an element by inheritance, an `em` chain, or an element with no
+rule at all.
+
+[type-roles.browser.test.tsx](../../src-ui/src/__tests__/type-roles.browser.test.tsx)
+measures those. It mounts Home, a new chat, the transcript with a tool row and
+Station markers, the reply composer, the chat list, the chat bar and its menu,
+a dialog, a toast and a Settings page in Chromium at 390px and 1440px, reads
+every visible run of text, and names each run's role. It fails on a size a
+role does not draw at today (`ROLE_SIZES` gives each role's sizes and why it
+has more than one), on text under 11px (9px for initials and glyphs), on a
+weight outside regular, medium and strong, on the code face outside code, and
+on text in a face the stylesheets do not load. The screens are production
+owners in a fixture shell, so it covers those owners, not every page. Each run
+writes its tables to `.kontourai/type-audit/`.
+
 The text on a tone's soft fill (a callout's title and body) is `--st-on-soft`,
 the page's text pulled toward `CanvasText`. In a low-contrast theme the soft fill
 darkens the page under its own text, so the plain text role fails there (Tokyo

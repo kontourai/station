@@ -1755,13 +1755,18 @@ point, or a target Agent not available in the Project). An agent forks through
 Station Control's `fork_conversation`, which the route holds to the agent's
 scope; a person's fork is not.
 
-`settle` and `reopen` move a conversation between **Open** and **Settled** in
-your own inbox (`PUT /api/conversations/:id/work-state`, SDK
-`setConversationWorkState`) and need the **Open and Settled inbox** Feature
-Preview. Your next message, a question, a failure or a stop reopens it on its
-own. `--json` prints `{ok, kind: "conversation.work-state", data}`. Exit codes:
-0 done, 1 usage error, 2 Station unreachable, 3 refused (preview off, or a
-conversation you cannot read). An agent uses Station Control's
+`settle` and `reopen` are the inbox's **Mark done** and **Reopen**: they move
+a conversation between **Open** and **Settled** in your own inbox
+(`PUT /api/conversations/:id/work-state`, SDK `setConversationWorkState`) and
+need the **Open and Settled inbox** Feature Preview. Your next message, a
+question, a failure or a stop reopens it on its own. Any conversation you can
+read can be settled, including one that no longer opens. A conversation that
+is waiting on your answer or approval is refused (`conversation_needs_you`)
+and stays open: answer it with `station approvals respond`, or stop it, then
+settle. Nothing answers a request for you. `--json` prints
+`{ok, kind: "conversation.work-state", data}`. Exit codes: 0 done, 1 usage
+error, 2 Station unreachable, 3 refused (preview off, a conversation you
+cannot read, or one waiting on you). An agent uses Station Control's
 `settle_conversation`, only when you ask.
 
 ### `claims`
@@ -2187,6 +2192,7 @@ rejected.
 station tasks list [--api-base=<url>]
 station tasks get <task-id> [--api-base=<url>]
 station tasks create --json='<task-json>' [--api-base=<url>]
+station tasks set-status <task-id> <status> [--api-base=<url>]
 station tasks attach-turn <task-id> --session=<session-id> --turn=<turn-id> [--api-base=<url>]
 station tasks show-turn <task-id> [--api-base=<url>]
 station tasks attach-input <task-id> --session=<session-id> --event=<event-id> [--api-base=<url>]
@@ -2213,6 +2219,7 @@ Examples:
 station tasks list
 station tasks get 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b
 station tasks create --json='{"projectId":"station","title":"Document durable Task recovery","workspaceBinding":{"sourceSurface":"cli"}}'
+station tasks set-status 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b done
 station tasks attach-turn 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --session=session-1 --turn=turn-1
 station tasks show-turn 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b
 station tasks attach-result 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --session=session-1 --event=tool-result-event-1
@@ -2221,6 +2228,16 @@ station tasks basis 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --format=json
 station tasks keep-output 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b --path=dist/report.json --title="Release report" --operation=keep-report-1
 station tasks download-output 61cc19c7-3b56-46e2-b0d4-9ff6ce7c2b4b <output-id> --out=/tmp/report.json
 ```
+
+`set-status` changes a Task's status, as the Tasks board's status button does
+(`PATCH /api/tasks/:taskId/status`). The statuses are `todo`, `ready`,
+`triage`, `in_progress`, `blocked`, `review`, `verification`, `done` and
+`canceled`; any other word is refused before a request is sent. Station
+refuses a move the Task cannot make and prints why: only a Task that is
+`in_progress`, `review` or `verification` can become `done`, so cancel one
+that never started, and a Task that is `done` or `canceled` never moves
+again. It prints the stored Task. This is a person's command: agents cannot
+change a Task's status, so Station Control has no counterpart.
 
 `attach-turn` persists only the exact Session/turn identity. Station
 reauthorizes the Session and confirms a completed assistant answer before it
@@ -4056,7 +4073,8 @@ started without the supervisor is refused with the `station start --force`
 remedy.
 
 A restart interrupts every agent turn that is running: engines do not survive
-the swap, and each of those chats shows **Turn interrupted** afterwards.
+the swap, and each of those chats shows **Interrupted when Station restarted**
+afterwards.
 Before the handoff, `restart` prints how many turns are running and will be
 interrupted, with up to ten of the titles this device may read and a count of
 the rest. It reads them from the instance

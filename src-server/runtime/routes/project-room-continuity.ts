@@ -173,7 +173,7 @@ export function createProjectRoomContinuity(deps: {
     ? createRoomSource({ ...common, send: transport.send })
     : undefined;
   const standby = source ? undefined : createRoomStandby(common);
-  let running = false;
+  let ticking = Promise.resolve();
   let lastAttemptFailed = false;
   function current() {
     if (!enabled()) unavailable();
@@ -264,9 +264,8 @@ export function createProjectRoomContinuity(deps: {
       return c.body(null, 409);
     }
   };
-  async function tick() {
-    if (running || !enabled()) return;
-    running = true;
+  async function runTick() {
+    if (!enabled()) return;
     try {
       await admitted(async (scope) => {
         if (sender) await sender.tick(scope, current);
@@ -276,9 +275,18 @@ export function createProjectRoomContinuity(deps: {
     } catch {
       lastAttemptFailed = true;
       unavailable();
-    } finally {
-      running = false;
     }
+  }
+  async function tick() {
+    if (!enabled()) return;
+    // A later caller must wait for the in-flight check. Returning early made
+    // an awaited retry observe the standby still ready after a lost promotion.
+    const run = ticking.then(runTick, runTick);
+    ticking = run.then(
+      () => {},
+      () => {},
+    );
+    return run;
   }
   const timer = setInterval(() => {
     void tick().catch(() => {});

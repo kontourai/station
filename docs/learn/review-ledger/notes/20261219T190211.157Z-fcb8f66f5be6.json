@@ -1,0 +1,7 @@
+{
+  "revision": "828bdfb35b354b5dcfa5cd47358aecfc372d6bf0",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked Home's start composer claims against HomeSurface and chatHeaderActions. Home still uses the same start composer; recent work now loads after that composer paints, and the getting-started start journey is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/chatHeaderActions.ts","src-ui/src/views/home/HomeSurface.tsx"]}
+  ]
+}

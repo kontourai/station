@@ -2,16 +2,24 @@
  * @vitest-environment jsdom
  *
  * A check-back Station sent into the chat is sent as the person but written
- * by nobody: the transcript shows it as Station's, never as the person's
- * own message. The row comes through the real projection and the
- * transcript's own field mapping, from the event shape the server writes.
+ * by nobody: the transcript shows it as Station's marker, never as the
+ * person's own message, with the note folded behind one line. The row comes
+ * through the real projection and the transcript's own field mapping, from
+ * the event shape the server writes.
  */
 
+import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react';
-import { describe, expect, test, vi } from 'vitest';
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  within,
+} from '@testing-library/react';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 import type { ChatMessage } from '../types';
 
 vi.mock('react-markdown', () => ({
@@ -32,6 +40,12 @@ vi.mock('../components/chat/ConnectedAnswerBasisAffordance', () => ({
 }));
 
 const { MessageBubble } = await import('../components/chat/MessageBubble');
+
+const userMessageHook = APPEARANCE_HOOKS.find(
+  (hook) => hook.id === 'user-message',
+)!.selector;
+
+afterEach(cleanup);
 
 const PROMPT =
   '[Station] The check-back you scheduled is due. This message is from Station, not the person. Your note:\n\ncheck the deploy';
@@ -82,22 +96,63 @@ function renderRow(msg: ChatMessage) {
 }
 
 describe('a check-back in the transcript', () => {
-  test('reads as Station’s, without the person’s avatar', () => {
+  test('is Station’s marker with the note folded, never a message the person typed', () => {
     const view = renderRow(userRow('internal'));
-    expect(screen.getByText('Scheduled check-back')).toBeTruthy();
+    const marker = screen
+      .getByText('Scheduled check-back')
+      .closest('.transcript-change--note');
+    expect(marker).not.toBeNull();
+    // No speaker row: no bubble, no avatar, nothing a theme styles as the
+    // person's message.
+    expect(view.container.querySelector('.message')).toBeNull();
+    expect(view.container.querySelector('.message-row')).toBeNull();
+    expect(view.container.querySelector(userMessageHook)).toBeNull();
     expect(screen.queryByText('Person')).toBeNull();
+    // What the agent was sent is unchanged, folded behind who sent it.
+    expect(screen.queryByText(/check the deploy/)).toBeNull();
+    const toggle = screen.getByRole('button', {
+      name: 'Station sent the agent the note it scheduled',
+    });
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
     expect(
-      view.container.querySelector('.message--station-check-back'),
-    ).not.toBeNull();
+      within(marker as HTMLElement).getByText(/check the deploy/).textContent,
+    ).toBe(PROMPT);
   });
 
   test('a person’s own message with the same text is still theirs', () => {
     const view = renderRow(userRow('operator'));
     expect(screen.queryByText('Scheduled check-back')).toBeNull();
     expect(screen.getByText('Person')).toBeTruthy();
+    expect(view.container.querySelector('.transcript-change')).toBeNull();
+    const bubble = view.container.querySelector('.message.user');
+    expect([...view.container.querySelectorAll(userMessageHook)]).toEqual([
+      bubble,
+    ]);
+  });
+
+  test('Station’s continuation after a memory kill is a marker too', () => {
+    const view = renderRow({
+      role: 'user',
+      content: 'Continue the task from where it stopped.',
+      turnId: 'turn-1',
+      stationMemoryContinuation: true,
+    });
     expect(
-      view.container.querySelector('.message--station-check-back'),
-    ).toBeNull();
+      screen
+        .getByText('Continued after running out of memory')
+        .closest('.transcript-change--continued'),
+    ).not.toBeNull();
+    expect(view.container.querySelector('.message')).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Station asked the agent to pick up where it stopped',
+      }),
+    );
+    expect(
+      screen.getByText('Continue the task from where it stopped.'),
+    ).toBeTruthy();
   });
 
   test('the live path marks the row it restores from the same event', async () => {

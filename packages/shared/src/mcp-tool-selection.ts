@@ -1,3 +1,9 @@
+import {
+  type AgentStationToolsConfig,
+  STATION_DEFAULT_ORCHESTRATION_TOOLS,
+  STATION_ORCHESTRATION_SERVER_ID,
+} from '@kontourai/station-contracts/agent';
+
 /**
  * Normalize tool names to be compatible with Nova streaming
  *
@@ -169,6 +175,47 @@ export function selectedMcpTools(
       selected.add(entry);
   }
   return [...selected];
+}
+
+/**
+ * #6067: an Agent's effective Station tools server, from its stored tools
+ * alone. `tools.stationDefaults` says whether it has the server (absent is
+ * Station's default: attached), and `tools.available` narrows its tools as it
+ * narrows any server's, so a list that names none of them leaves none.
+ * Entries are read under the server's own id; the `station-control_<tool>`
+ * spelling is read as well, because the engine knows the tools by that
+ * server name. Nothing here can name a tool outside the bounded set.
+ */
+export function stationOrchestrationAttachment(
+  tools:
+    | {
+        stationDefaults?: boolean;
+        available?: readonly string[];
+        mcpServers?: readonly string[];
+      }
+    | undefined,
+): AgentStationToolsConfig & { everyTool: boolean } {
+  const serverId = STATION_ORCHESTRATION_SERVER_ID;
+  if (tools?.stationDefaults === false)
+    return { serverId, attachment: 'removed', tools: [], everyTool: false };
+  const attachment = tools?.stationDefaults === true ? 'attached' : 'default';
+  const set: readonly string[] = STATION_DEFAULT_ORCHESTRATION_TOOLS;
+  const available = tools?.available;
+  if (available === undefined)
+    return { serverId, attachment, tools: [...set], everyTool: true };
+  const ids = [serverId, 'station-control'];
+  const servers = [...(tools?.mcpServers ?? []), ...ids];
+  const selections = ids.map((id) =>
+    selectedMcpTools(id, set, available, servers),
+  );
+  const everyTool = selections.includes(undefined);
+  const named = new Set(selections.flatMap((selected) => selected ?? []));
+  return {
+    serverId,
+    attachment,
+    tools: set.filter((name) => everyTool || named.has(name)),
+    everyTool,
+  };
 }
 
 export function canonicalDisabledMcpTools(

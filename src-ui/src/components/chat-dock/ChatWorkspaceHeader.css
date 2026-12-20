@@ -27,9 +27,31 @@
 
 .chat-workspace-header[data-mobile] {
   flex: none;
-  min-block-size: 56px;
-  padding-inline: var(--k-space-1);
+  /* The dock bar's own height on a phone, spent the way that bar spends it
+     (index.css): whatever it leaves above a 44px row, the row, and 1px where
+     that bar draws its edge. 8 + 44 + 1 upright, 0 + 44 + 1 on a phone held
+     sideways. The row then sits under the dock's grab band, not behind it. */
+  min-block-size: var(--chat-dock-header-height);
+  padding-block: calc(
+      var(--chat-dock-header-height) -
+      var(--st-touch) -
+      var(--k-border-thin)
+    )
+    var(--k-border-thin);
+  padding-inline: var(--k-space-2);
   touch-action: none;
+}
+
+/* On a phone this bar and the dock's own (`ChatDockMobileHeader`, which is
+   also the minimised bar) are one bar in two states. They share gutters,
+   glyph size, type and control positions, so nothing shifts when a chat is
+   minimised or opened again. */
+.chat-workspace-header[data-mobile] button {
+  font-size: var(--st-prose);
+}
+
+.chat-workspace-header[data-mobile] .chat-workspace-header__actions {
+  gap: 0;
 }
 
 .chat-workspace-header button {
@@ -96,6 +118,8 @@
 .chat-workspace-header[data-mobile] .chat-workspace-header__title {
   display: grid;
   gap: 0;
+  font-size: var(--st-heading);
+  line-height: 1.2;
 }
 
 .chat-workspace-header__title > span,

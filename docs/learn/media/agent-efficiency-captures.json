@@ -17,6 +17,8 @@
     "horizontalOverflow": false,
     "pageErrors": []
   },
+  "sourceFilesRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+  "sourceFilesScope": "The source hashes below are the bytes the working-configuration, compaction, supervision and usage captures were rendered from. The learning captures were retaken later; their sources are under learningCaptures.",
   "sourceFiles": [
     {
       "path": "packages/sdk/src/query-domains/learningReview.ts",
@@ -63,22 +65,94 @@
       "sha256": "92cd395a28f214e680cfecc32a6e31cb56b7dac191dd38d6f6b094011ce67976"
     }
   ],
+  "learningCaptures": {
+    "capturedRevision": "73175be9428a3b4c81d95a83c748fb301516f959",
+    "harness": "Temporary Playwright and esbuild harness, not in the repository: mounts LearningReviewPanel and LearningRecordReviewButton with index.css, answers the SDK client through the real Project learning-review routes and LearningReviewService over src-server/__test-utils__/learning-review-fixture.ts, opens each dialog, then makes the route authorize refuse and refetches. Four frames per image, composed two by two.",
+    "viewports": [
+      "390x844 touch",
+      "1440x1100"
+    ],
+    "sourceFiles": [
+      {
+        "path": "packages/sdk/src/client/learning-review.ts",
+        "sha256": "3da266d9ce7cce1c684903dd86de1409fc73f5df0102cf59cee5ad04593efc5f"
+      },
+      {
+        "path": "packages/sdk/src/query-domains/learningReview.ts",
+        "sha256": "b7afd61751b3ba5ea35023550f89cecb58266fd8419ca6c4ec16015a29affa12"
+      },
+      {
+        "path": "src-server/__test-utils__/learning-review-fixture.ts",
+        "sha256": "953df8bfa82b2b4b7df68863e3820a54a8850705b73d7ca6fb64d8a78f7cf474"
+      },
+      {
+        "path": "src-server/routes/projects/learning-review-routes.ts",
+        "sha256": "ece2b0648e3a227d57e21d565394947b38cb4cab03c3bb35b2be80f1aaa91c21"
+      },
+      {
+        "path": "src-server/services/learning-review/learning-review-service.ts",
+        "sha256": "f4faf3fae08c52f438bde752726df035eda0be0bb3784cf0f64ff68970fc9550"
+      },
+      {
+        "path": "src-ui/src/components/Dialog.tsx",
+        "sha256": "694afc390a2f26e9cc336ad8b59f086d41d01e272585c41b6534b6c11ffb0529"
+      },
+      {
+        "path": "src-ui/src/index.css",
+        "sha256": "ad030782a5f6af83acff5441b6caa773a3662a5a2480c1e31dc3daeb2dce5d1e"
+      },
+      {
+        "path": "src-ui/src/views/learning-review/LearningProposalReview.tsx",
+        "sha256": "19b4c4e789507df38c284e00421fb13affeec2d9fcdae4f1f7c7b1204a6412ab"
+      },
+      {
+        "path": "src-ui/src/views/learning-review/LearningRecordActions.tsx",
+        "sha256": "d256401849eb678fdc3e85f039d945d15d290b9ba9a68b8d82e44c148a59119e"
+      },
+      {
+        "path": "src-ui/src/views/learning-review/LearningReviewPanel.css",
+        "sha256": "af0b76976b846db46e3102c3acd77200c53a38483460eb9458c16147e984d61d"
+      },
+      {
+        "path": "src-ui/src/views/learning-review/LearningReviewPanel.tsx",
+        "sha256": "65b4df4762fec476449080468d60b14d62a341fd57249b1e66f6ea24c3a87692"
+      },
+      {
+        "path": "src-ui/src/views/learning-review/LearningSourceAction.tsx",
+        "sha256": "1edf298cb5a986218a8dbd8b14bcfaf1627fb15d5e811b457bf3c7ed28009f99"
+      },
+      {
+        "path": "src-ui/src/views/learning-review/LearningSourceDialog.css",
+        "sha256": "8385a803c19ecbd5ce266d6284c3fed26c95cd73934ea6584d32ed66f1765d6a"
+      },
+      {
+        "path": "src-ui/src/views/learning-review/LearningSourceDialog.tsx",
+        "sha256": "7c565b3d89032c040993c8f1cc455c5cb3cfb070f7158fa47b6508236c1393a4"
+      }
+    ],
+    "artifacts": [
+      "agent-efficiency-learning-390-light.png",
+      "agent-efficiency-learning-390-dark.png",
+      "agent-efficiency-learning-1440-light.png",
+      "agent-efficiency-learning-1440-dark.png"
+    ]
+  },
   "artifacts": [
     {
       "path": "agent-efficiency-learning-390-light.png",
-      "sha256": "3669d9ea4f4569f917fad426bc5dbbd6aac4a131e9d182b16175f2e568202410"
+      "sha256": "82ac4874bafd90d533167daf0f85ba063e5d3de84c2da1ddb1c70e0858721dd1"
     },
     {
       "path": "agent-efficiency-learning-390-dark.png",
-      "sha256": "4a9e2c5bebdcfa6befb44f25db5fca80ae366296535d2c39b1ae7082cafff6c3"
+      "sha256": "e6804ebaeb4b48896e0c634e028c0455a5f10cb755f0901caa425f8b590481d1"
     },
     {
       "path": "agent-efficiency-learning-1440-light.png",
-      "sha256": "67ee0c9b9c8f5c0fc071e8675c380718e455c5ad5bd63cbe29838f5e1b434d5f"
+      "sha256": "970d51e35aaf07b7a37f9f6cca11818fa1f1504cc7ddfe945e7b259ddb06d0e5"
     },
     {
       "path": "agent-efficiency-learning-1440-dark.png",
-      "sha256": "c953aa47dff4dce4f52cec25e34e68c123c67bd917b507e4f3a224e4ebe576cf"
+      "sha256": "58e8d1d5ef787c2ce5f7e9d3e90635db966200d0ee182fbdde21c1bd64691635"
     },
     {
       "path": "agent-efficiency-working-configuration.png",

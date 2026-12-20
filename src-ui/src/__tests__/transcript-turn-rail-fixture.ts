@@ -163,7 +163,6 @@ export async function turnRailBrowserFixture({
     const client=new QueryClient({defaultOptions:{queries:{retry:false,enabled:false}}});
     function App(){
       const [session,setSession]=useState(()=>({...base,messages:makeMessages(${turns})}));
-      const [activity,setActivity]=useState(null);
       useEffect(()=>{
         window.__session=session;
         window.__setAnswerText=content=>setSession(current=>({...current,messages:current.messages.map((message,index)=>index===current.messages.length-1?{...message,content}:message)}));
@@ -177,8 +176,8 @@ export async function turnRailBrowserFixture({
       return <QueryClientProvider client={client}>
         <div className="chat-dock__body" style={{height:${dockHeight},display:'flex',flexDirection:'column'}}>
           <ChatDockHeaderMoreMenu actions={[{key:"browse-turns",label:"Browse turns",onSelect:()=>requestTurnBrowser(session.id)}]}/>
-          <ChatMessageList activeSession={session} fontSize={14} showReasoning={false} scrollControlsTarget={activity}/>
-          <div className="chat-input" style={{flex:'none'}}><div className="chat-input__meta" style={{display:'flex',minHeight:44,padding:8}}><div className="chat-input__settings"><button type="button" className="choice-trigger" style={{minHeight:44}}>Agent: Dev Agent</button></div><div className="chat-input__activity" ref={setActivity}/></div></div>
+          <ChatMessageList activeSession={session} fontSize={14} showReasoning={false}/>
+          <div className="chat-input" style={{flex:'none'}}><div className="chat-input__meta" style={{display:'flex',minHeight:44,padding:8}}><div className="chat-input__settings"><button type="button" className="choice-trigger" style={{minHeight:44}}>Agent: Dev Agent</button></div><div className="chat-input__activity"/></div></div>
         </div>
       </QueryClientProvider>;
     }

@@ -1,0 +1,7 @@
+{
+  "revision": "88523a4915beb1f3dbc673e5966c0d960e4cd1e2",
+
+  "notes": [
+    {"path":"docs/reference/shared.md","note":"Gallery child-chat order assertions do not change shared reference claims.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]}
+  ]
+}

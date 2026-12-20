@@ -705,7 +705,8 @@ describe.skipIf(!chromiumAvailable)('inbox row geometry (#3043)', () => {
               overflow: document.body.scrollWidth > innerWidth,
             };
           });
-          expect(order.extent).toBeLessThan(order.actions);
+          // The size control keeps the trailing corner (`dockChromeActions`).
+          expect(order.actions).toBeLessThan(order.extent);
           expect(order.sameLine).toBe(true);
           expect(order.overflow).toBe(false);
           const stationBorder = await pg

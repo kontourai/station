@@ -10,7 +10,7 @@ import {
 import { EXECUTION_MODE } from '@kontourai/station-contracts/tool';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { afterEach, describe, expect, onTestFinished, test, vi } from 'vitest';
@@ -78,15 +78,24 @@ vi.mock('../../../hooks/useACPConnections', () => ({
 vi.mock('../../../hooks/useShareReceiver', () => ({
   useShareReceiver: () => {},
 }));
-vi.mock('../../../hooks/useSTT', () => ({
-  useSTT: () => ({
+vi.mock('../../../hooks/useSTT', async (importOriginal) => {
+  const real = await importOriginal<typeof import('../../../hooks/useSTT')>();
+  const none = {
     supported: false,
     state: 'idle',
     transcript: '',
     startListening: vi.fn(),
     stopListening: vi.fn(),
-  }),
-}));
+  };
+  return {
+    // The real hook, over the test's speech services, once a test turns
+    // them on; no microphone otherwise.
+    useSTT: (token?: symbol) => {
+      const live = real.useSTT(token);
+      return voice.on ? live : none;
+    },
+  };
+});
 const speak = vi.hoisted(() => vi.fn());
 vi.mock('../../../hooks/useTTS', () => ({
   useTTS: () => ({
@@ -111,9 +120,55 @@ vi.mock('../../chat-dock/useConversationWorkState', () => ({
   useConversationWorkState: () => workState.current,
 }));
 const flags = vi.hoisted(() => new Set<string>());
+// Speech services this device can use, once a test turns them on.
+const voice = vi.hoisted(() => {
+  const listeners = new Set<() => void>();
+  const subscribe = (listener: () => void) => {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  };
+  const emit = () => {
+    for (const listener of listeners) listener();
+  };
+  const input = {
+    id: 'input',
+    name: 'Input',
+    isSupported: true,
+    state: 'idle',
+    transcript: '',
+    subscribe,
+    startListening: () => {
+      input.transcript = '';
+      input.state = 'listening';
+      emit();
+    },
+    stopListening: () => {
+      input.state = 'idle';
+      emit();
+    },
+    cancelListening: () => {
+      input.state = 'idle';
+      input.transcript = '';
+      emit();
+    },
+  };
+  const output = {
+    id: 'output',
+    name: 'Output',
+    isSupported: true,
+    speaking: false,
+    subscribe,
+    speak: () => {},
+    cancel: () => {},
+  };
+  return { on: false, input, output, spoken: vi.fn(async () => true) };
+});
 vi.mock('../../../contexts/VoiceProviderContext', () => ({
   useOptionalVoiceProviderContext: () => null,
-  useVoiceProviderContext: () => ({ activeSTT: null, activeTTS: null }),
+  useVoiceProviderContext: () =>
+    voice.on
+      ? { activeSTT: voice.input, activeTTS: voice.output }
+      : { activeSTT: null, activeTTS: null },
 }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => flags,
@@ -299,6 +354,7 @@ function Harness({
       setRunning(true);
     },
     sendComposedMessage: async () => false,
+    sendSpokenMessage: voice.spoken,
     handleCancel: async () => {
       await transport.stop({ threadId: 'child', turnId: 'turn' });
       setRunning(false);
@@ -1183,11 +1239,15 @@ describe('a conversation this person settled', () => {
   test('the host composer offers a call only with consent and available providers', async () => {
     const first = renderSettled('host', false);
     await screen.findByRole('textbox');
-    expect(screen.queryByRole('button', { name: 'Talk' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Talk with Codex' }),
+    ).toBeNull();
     first.unmount();
     flags.add('station-voice');
     renderSettled('host', false);
-    await userEvent.click(await screen.findByRole('button', { name: 'Talk' }));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Talk with Codex' }),
+    );
     expect(
       screen
         .getByRole('button', { name: 'Start call' })
@@ -1197,6 +1257,61 @@ describe('a conversation this person settled', () => {
     expect(
       vi.mocked(fetch).mock.calls.some(([, init]) => init?.method === 'POST'),
     ).toBe(false);
+  });
+
+  /** Start a call over `draft`, speak, and send what was heard. */
+  async function speakOver(draft: string) {
+    flags.add('station-voice');
+    voice.on = true;
+    voice.spoken.mockClear();
+    onTestFinished(() => {
+      voice.on = false;
+      voice.input.cancelListening();
+    });
+    renderSettled('host', false);
+    const field = await screen.findByRole<HTMLTextAreaElement>('textbox');
+    if (draft) await userEvent.type(field, draft);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Talk with Codex' }),
+    );
+    const start = screen.getByRole('button', { name: 'Start call' });
+    // A draft does not hold the call back.
+    expect(start.hasAttribute('disabled')).toBe(false);
+    await userEvent.click(start);
+    act(() => {
+      voice.input.transcript = 'Summarize the work';
+      voice.input.stopListening();
+    });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Send message' }),
+    );
+    return field;
+  }
+  const posted = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.some(
+        ([url, init]) =>
+          init?.method === 'POST' && String(url).endsWith('/chat'),
+      );
+
+  test('a call sends spoken words beside a draft and leaves it alone', async () => {
+    const field = await speakOver('Half a thought');
+    await waitFor(() =>
+      expect(voice.spoken).toHaveBeenCalledExactlyOnceWith(
+        'Summarize the work',
+        expect.objectContaining({ startSignal: expect.any(AbortSignal) }),
+      ),
+    );
+    // The composer's own send is not used, and the draft is still there.
+    expect(posted()).toBe(false);
+    expect(field.value).toBe('Half a thought');
+  });
+
+  test('a call over an empty composer keeps the ordinary send', async () => {
+    await speakOver('');
+    await waitFor(() => expect(posted()).toBe(true));
+    expect(voice.spoken).not.toHaveBeenCalled();
   });
 
   test('ends the transcript with when it was settled and a Reopen', async () => {

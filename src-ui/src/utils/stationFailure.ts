@@ -319,6 +319,20 @@ export function describeReadFailureDetail(
   return failure.unexplained ? undefined : failure.body;
 }
 
+/**
+ * One line for a notice that stands alone, such as a toast: what did not
+ * happen, then what Station said about why. A failure's `body` alone is only
+ * the cause or the recovery, so one Station could not explain read "Try again
+ * in a moment." with nothing said to have failed. That generic line is left
+ * out here: after the outcome it tells the reader nothing they would not try.
+ */
+export function describeFailedAction(
+  outcome: string,
+  failure: Pick<StationFailure, 'body' | 'unexplained'>,
+): string {
+  return failure.unexplained ? outcome : `${outcome} ${failure.body}`;
+}
+
 const READ: StationFailureAction = { kind: 'read' };
 
 /** Shared safe read copy; raw errors belong behind Details. */

@@ -1,6 +1,6 @@
 import type { CustomAppearanceVisual } from '@kontourai/station-contracts/custom-appearance';
-import { useId } from 'react';
-import { BeaconCoast, MoonlitDunes } from './StationScenes';
+import { type CSSProperties, useId } from 'react';
+import { BeaconCoast, MoonlitDunes, SCENE_SUBJECT } from './StationScenes';
 import './StationLandscape.css';
 
 /** The river in Station's mark continues through the valley. */
@@ -10,6 +10,7 @@ export function StationLandscape({
   scene?: CustomAppearanceVisual['scene'];
 }) {
   const id = useId();
+  const [from, to] = SCENE_SUBJECT[scene ?? 'valley'];
 
   return (
     <span
@@ -43,7 +44,14 @@ export function StationLandscape({
         focusable="false"
         className="station-landscape"
         viewBox="0 0 1440 400"
+        // The stylesheet keeps the box at the drawing's own proportions.
         preserveAspectRatio="none"
+        style={
+          {
+            '--scene-span': to - from,
+            '--scene-focus': (from + to) / 2 / 1440,
+          } as CSSProperties
+        }
       >
         {scene === 'coast' ? (
           <BeaconCoast />
@@ -75,7 +83,7 @@ function RiverValley({ id }: { id: string }) {
         </g>
       </defs>
       <g fill="var(--sun)">
-        <circle cx="1220" cy="120" r="56" />
+        <circle cx="1220" cy="120" r="56" data-subject="sun" />
         <circle cx="1220" cy="120" r="72" opacity=".12" />
         <circle cx="1220" cy="120" r="90" opacity=".07" />
       </g>
@@ -109,6 +117,7 @@ function RiverValley({ id }: { id: string }) {
       />
       <path
         fill="var(--water)"
+        data-subject="river"
         d="M749 264c-203 12 123 19 7 26-103 6-265 7-159 31 89 20 233 30 10 79h302c151-99-342-76-228-92 72-10 282-17 92-29-96-6-48-10 0-15Z"
       />
       <path

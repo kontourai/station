@@ -48,6 +48,23 @@ if [[ "$has_updates" -eq 0 ]]; then
   exit 0
 fi
 
+# #6676: git opened the connection to the remote before it started this hook,
+# and it stays open and idle until the hook exits. GitHub closes an SSH
+# session left idle for about six minutes, so a push that queued that long for
+# the heavy-check slot below passes every check and is then dropped. The hook
+# cannot keep that connection alive, so it makes the retry cheap: its last
+# step records the pass, and this step lets the same push through when that
+# record is for these exact refs, this HEAD with a clean working tree, and
+# the same base. No record, a record for anything else, or any failure here
+# runs every check. scripts/lib/prepush-pass-record.mjs owns the rule.
+if pass_key="$(printf '%s\n' "${push_ref_lines[@]}" | node scripts/lib/prepush-pass-record.mjs --begin "${1:-}" "${2:-}")"; then
+  if [[ "$pass_key" == "reused" ]]; then
+    exit 0
+  fi
+else
+  pass_key=""
+fi
+
 # #3302: fixed liveness bounds (vitest timeouts, fallow watchdog, product-law
 # and transfer-capture bounds) fail honest runs on a CPU-saturated host. Resolve
 # one bounded scale factor from measured host pressure here, once, and export it
@@ -227,3 +244,10 @@ fi
 # hook guards the local write; this guards the push itself.
 echo "[station pre-push] commit subjects (push range only)"
 printf '%s\n' "${push_ref_lines[@]}" | node scripts/commit-message-gate.mjs --prepush-stdin
+
+# #6676: the hook got this far, so it is about to allow the push (set -e ends
+# it at the first check that refuses). Record that for the step near the top,
+# and say in one line what pushing again will do, because git may still fail
+# to land this push. Never refuses: a pass that cannot be recorded is still a
+# pass.
+printf '%s\n' "${push_ref_lines[@]}" | node scripts/lib/prepush-pass-record.mjs --record "$pass_key" "$SECONDS" "${1:-}" "${2:-}" || true

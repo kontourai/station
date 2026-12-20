@@ -1801,6 +1801,7 @@ export function NewChatModal({
           status: 'ready',
           agent: draftAgent,
           modelLabel: draftModelLabel,
+          offeredModels: draftModel?.offered,
           effortLabel: draftModel?.effortLabel,
           executionAgent:
             agents.find(

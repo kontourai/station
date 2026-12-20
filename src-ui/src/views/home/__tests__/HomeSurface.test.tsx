@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import type { HomeWorkItem } from '../home-view-model';
 
@@ -18,6 +19,11 @@ const showSurfacePage = vi.hoisted(() => vi.fn());
 vi.mock('../../../contexts/useShowSurface', () => ({
   useShowSurface: () => showSurface,
   useShowSurfacePage: () => showSurfacePage,
+}));
+// Recent work loads after the composer paints. These tests read the list
+// itself, so they start once that first view has already passed.
+vi.mock('../../../app-shell/AfterFirstView', () => ({
+  AfterFirstView: ({ children }: { children: ReactNode }) => children,
 }));
 // The rows' git locations and project colours are read from the session
 // and Project queries (the dock's own hooks), and this file mounts no query
@@ -145,7 +151,18 @@ function model(overrides: Record<string, unknown> = {}) {
   } as unknown as Parameters<typeof HomeSurface>[0]['model'];
 }
 
-function renderHome(
+async function settleRecentWork() {
+  await vi.dynamicImportSettled();
+  await waitFor(() => {
+    expect(
+      document.querySelector(
+        'section[aria-busy="true"][aria-label="Recent work"]',
+      ),
+    ).toBeNull();
+  });
+}
+
+async function renderHome(
   overrides: Record<string, unknown> = {},
   onNavigate = vi.fn(),
   continuation: Parameters<typeof HomeSurface>[0]['continuation'] = null,
@@ -158,13 +175,14 @@ function renderHome(
       onNavigate={onNavigate}
     />,
   );
+  await settleRecentWork();
   return { model: m, onNavigate };
 }
 
 describe('HomeSurface live-lane focus', () => {
   beforeEach(() => localStorage.clear());
 
-  test('a focused row whose lane empties (Running -> Idle) keeps focus', () => {
+  test('a focused row whose lane empties (Running -> Idle) keeps focus', async () => {
     const running = item(
       'a',
       'Wire the delegate verbs',
@@ -180,6 +198,7 @@ describe('HomeSurface live-lane focus', () => {
         onNavigate={vi.fn()}
       />,
     );
+    await settleRecentWork();
     const open = (title: string) =>
       screen
         .getByText(title)
@@ -196,6 +215,7 @@ describe('HomeSurface live-lane focus', () => {
         onNavigate={vi.fn()}
       />,
     );
+    await settleRecentWork();
     expect(screen.queryByRole('heading', { name: /^Running/ })).toBeNull();
     expect(document.activeElement).toBe(open('Wire the delegate verbs'));
   });
@@ -234,6 +254,7 @@ test('Home forgets Details when its row leaves and moves focus after snoozing', 
       </QueryClientProvider>
     );
     const view = render(home([current, following]));
+    await settleRecentWork();
     const row = () =>
       screen.getByRole('button', { name: /^Review current work/ });
     const sheet = () =>
@@ -244,8 +265,10 @@ test('Home forgets Details when its row leaves and moves focus after snoozing', 
     });
 
     view.rerender(home([following]));
+    await settleRecentWork();
     expect(sheet()).toBeNull();
     view.rerender(home([current, following]));
+    await settleRecentWork();
     expect(sheet()).toBeNull();
     expect(row()).toBeTruthy();
 
@@ -281,8 +304,8 @@ describe('HomeSurface composition', () => {
     showSurfacePage.mockClear();
   });
 
-  test('an empty Station keeps its accessible page heading and starter cards', () => {
-    renderHome({ workItems: [] });
+  test('an empty Station keeps its accessible page heading and starter cards', async () => {
+    await renderHome({ workItems: [] });
     expect(
       screen.getByRole('heading', { level: 1, name: OVERVIEW_PRODUCT_NAME }),
     ).toBeTruthy();
@@ -290,8 +313,8 @@ describe('HomeSurface composition', () => {
     expect(screen.queryByText('Skip to recent work')).toBeNull();
   });
 
-  test('a page with work leads with the form and the lanes; the cards wait below (V1, Q3, U2)', () => {
-    renderHome({
+  test('a page with work leads with the form and the lanes; the cards wait below (V1, Q3, U2)', async () => {
+    await renderHome({
       workItems: [item('a', 'Some work', 'Station', 3, 'Running')],
     });
     expect(screen.queryByRole('heading', { name: "What's next?" })).toBeNull();
@@ -314,15 +337,15 @@ describe('HomeSurface composition', () => {
   // #1582 E5: the card named the project by its SLUG while the sidebar named
   // the same project by its name on the same screen. A `NavigationView` only
   // carries a slug, so the name comes from the catalog record keyed by it.
-  test('the last-project card names the project the way the sidebar does', () => {
-    renderHome({}, vi.fn(), { type: 'project', slug: 'station' });
+  test('the last-project card names the project the way the sidebar does', async () => {
+    await renderHome({}, vi.fn(), { type: 'project', slug: 'station' });
     const card = screen.getByRole('button', { name: /Last project/ });
     expect(card.textContent).toContain('Station');
     expect(card.textContent).not.toContain('station');
   });
 
-  test('a layout continuation is named by its project, not its project slug', () => {
-    renderHome({}, vi.fn(), {
+  test('a layout continuation is named by its project, not its project slug', async () => {
+    await renderHome({}, vi.fn(), {
       type: 'layout',
       projectSlug: 'station',
       layoutSlug: 'coding',
@@ -332,10 +355,10 @@ describe('HomeSurface composition', () => {
     expect(card.textContent).not.toContain('station');
   });
 
-  test('a project the catalog no longer holds keeps its slug as the only handle', () => {
+  test('a project the catalog no longer holds keeps its slug as the only handle', async () => {
     // The section renders a skeleton until the catalog settles, so an
     // unmatched slug here means the project is gone — not that it is loading.
-    renderHome({}, vi.fn(), { type: 'project', slug: 'retired-project' });
+    await renderHome({}, vi.fn(), { type: 'project', slug: 'retired-project' });
     const card = screen.getByRole('button', { name: /Last project/ });
     expect(card.textContent).toContain('retired-project');
   });
@@ -344,8 +367,8 @@ describe('HomeSurface composition', () => {
   // two landmarks with one name. The form is the one.
   test.each([[[]], [[item('a', 'Some work', 'Station', 3, 'Running')]]])(
     'Home has one "Start work" landmark, the form (work: %#)',
-    (workItems) => {
-      renderHome({ workItems });
+    async (workItems) => {
+      await renderHome({ workItems });
       expect(screen.getAllByRole('form', { name: 'Start work' })).toHaveLength(
         1,
       );
@@ -355,15 +378,15 @@ describe('HomeSurface composition', () => {
     },
   );
 
-  test('the start composer is compact on established Home even without recent work', () => {
-    renderHome({ firstSession: false, workItems: [] });
+  test('the start composer is compact on established Home even without recent work', async () => {
+    await renderHome({ firstSession: false, workItems: [] });
     expect(
       screen.getByRole('form', { name: 'Start work' }).dataset.compact,
     ).toBe('true');
   });
 
-  test('the first-run welcome keeps the roomy start composer', () => {
-    renderHome({ firstSession: true, projects: [], workItems: [] });
+  test('the first-run welcome keeps the roomy start composer', async () => {
+    await renderHome({ firstSession: true, projects: [], workItems: [] });
     expect(
       screen.getByRole('form', { name: 'Start work' }).dataset.compact,
     ).toBe('false');
@@ -395,7 +418,7 @@ describe('HomeSurface composition', () => {
   // The Continue and Last project cards read like the inbox rows (owner,
   // 2026-10): Continue IS the shared work row; Last project carries the
   // project's accent, as the sidebar draws it.
-  test('Continue is the shared work row, and opens the work', () => {
+  test('Continue is the shared work row, and opens the work', async () => {
     const running = item(
       'a',
       'Wire the delegate verbs',
@@ -403,7 +426,7 @@ describe('HomeSurface composition', () => {
       2,
       'Running',
     );
-    const { model: m } = renderHome({
+    const { model: m } = await renderHome({
       workItems: [running],
       primaryWorkItem: running,
     });
@@ -417,7 +440,7 @@ describe('HomeSurface composition', () => {
 
   // Review MED-3b: the item in Continue is not repeated in the list beside
   // it; every other item still is.
-  test('the list leaves out the item the Continue card shows, and keeps the rest', () => {
+  test('the list leaves out the item the Continue card shows, and keeps the rest', async () => {
     const newest = item(
       'a',
       'Wire the delegate verbs',
@@ -432,7 +455,7 @@ describe('HomeSurface composition', () => {
       30,
       'Running',
     );
-    renderHome({ workItems: [newest, older], primaryWorkItem: newest });
+    await renderHome({ workItems: [newest, older], primaryWorkItem: newest });
     const recent = screen.getByRole('region', { name: 'Recent work' });
     expect(within(recent).queryByText('Wire the delegate verbs')).toBeNull();
     expect(within(recent).getByText('Audit the ref translation')).toBeTruthy();
@@ -445,9 +468,9 @@ describe('HomeSurface composition', () => {
   // Second review: with one item, Continue holds it and Recent work would
   // be a heading over nothing. It is left out; View Activity sits beside
   // the Continue heading, which is an h2 like the section it replaces.
-  test('one item: no empty Recent work, and View Activity beside Continue', () => {
+  test('one item: no empty Recent work, and View Activity beside Continue', async () => {
     const only = item('a', 'Wire the delegate verbs', 'Station', 2, 'Running');
-    renderHome({ workItems: [only], primaryWorkItem: only });
+    await renderHome({ workItems: [only], primaryWorkItem: only });
     expect(screen.queryByRole('region', { name: 'Recent work' })).toBeNull();
     const region = screen.getByRole('region', { name: 'Continue' });
     expect(
@@ -462,7 +485,7 @@ describe('HomeSurface composition', () => {
     ).toBe(`#${region.id}`);
   });
 
-  test('several items: Recent work holds the rest and keeps View Activity', () => {
+  test('several items: Recent work holds the rest and keeps View Activity', async () => {
     const newest = item(
       'a',
       'Wire the delegate verbs',
@@ -477,7 +500,7 @@ describe('HomeSurface composition', () => {
       30,
       'Running',
     );
-    renderHome({ workItems: [newest, older], primaryWorkItem: newest });
+    await renderHome({ workItems: [newest, older], primaryWorkItem: newest });
     const recent = screen.getByRole('region', { name: 'Recent work' });
     expect(
       within(recent).queryByRole('button', { name: 'View Activity' }),
@@ -490,9 +513,9 @@ describe('HomeSurface composition', () => {
     ).toBeNull();
   });
 
-  test('Last project carries the project accent the sidebar uses', () => {
+  test('Last project carries the project accent the sidebar uses', async () => {
     accentProbe.accents = new Map([['station', 'rgb(1, 2, 3)']]);
-    renderHome({}, vi.fn(), { type: 'project', slug: 'station' });
+    await renderHome({}, vi.fn(), { type: 'project', slug: 'station' });
     const card = screen.getByRole('button', { name: /Last project/ });
     const accent = card.querySelector<HTMLElement>('.home-view__action-accent');
     // The sidebar's colour for this project, from the one shared map.
@@ -502,15 +525,15 @@ describe('HomeSurface composition', () => {
 
   test.each([true, false])(
     'Home can open agent discovery when chat readiness is %s',
-    (startReady) => {
-      const { onNavigate } = renderHome({ startReady });
+    async (startReady) => {
+      const { onNavigate } = await renderHome({ startReady });
       fireEvent.click(screen.getByRole('button', { name: /Explore agents/ }));
       expect(onNavigate).toHaveBeenCalledExactlyOnceWith({ type: 'agents' });
     },
   );
 
-  test('renders the activity chart, past one row, alongside one work list', () => {
-    renderHome({
+  test('renders the activity chart, past one row, alongside one work list', async () => {
+    await renderHome({
       workItems: [
         item('a', 'Wire the delegate verbs', 'Station', 2, 'Running'),
         item('b', 'Audit the ref translation', 'Forage', 300),
@@ -531,8 +554,8 @@ describe('HomeSurface composition', () => {
     ).toHaveLength(1);
   });
 
-  test('keeps unattributed activity visible without calling its groups projects', () => {
-    renderHome({
+  test('keeps unattributed activity visible without calling its groups projects', async () => {
+    await renderHome({
       workItems: [
         item('a', 'Attributed work', 'Station', 5, 'Running'),
         item(
@@ -563,7 +586,7 @@ describe('HomeSurface composition', () => {
    * pins the shared one through the observable consequence: a snoozed item is
    * absent from the list AND counted as snoozed by the caption.
    */
-  test('a snoozed item is hidden from the list and counted by the shelf', () => {
+  test('a snoozed item is hidden from the list and counted by the shelf', async () => {
     localStorage.setItem(
       'station.activity.snoozed',
       JSON.stringify({ snoozy: NOW + 60 * 60_000 }),
@@ -575,7 +598,7 @@ describe('HomeSurface composition', () => {
       4,
       'Running',
     );
-    renderHome({
+    await renderHome({
       primaryWorkItem,
       workItems: [
         primaryWorkItem,
@@ -602,12 +625,12 @@ describe('HomeSurface composition', () => {
    * only the instance it was called on, so a second instance would leave the
    * chart still hiding a row the list has just brought back.
    */
-  test('waking a row updates the chart, not just the list', () => {
+  test('waking a row updates the chart, not just the list', async () => {
     localStorage.setItem(
       'station.activity.snoozed',
       JSON.stringify({ snoozy: NOW + 60 * 60_000 }),
     );
-    renderHome({
+    await renderHome({
       workItems: [
         item('snoozy', 'Snoozed work', 'Station', 4, 'Running'),
         item('other', 'Visible work', 'Station', 6, 'Running'),
@@ -628,8 +651,8 @@ describe('HomeSurface composition', () => {
     ).toBeTruthy();
   });
 
-  test('a failed load sends the reader to Activity rather than counting nothing', () => {
-    const { model: m } = renderHome({ workItems: [], workError: true });
+  test('a failed load sends the reader to Activity rather than counting nothing', async () => {
+    const { model: m } = await renderHome({ workItems: [], workError: true });
     expect(screen.getByText("Couldn't load recent work")).toBeTruthy();
     expect(screen.queryByText('Recent work unavailable')).toBeNull();
     expect(m.retryWork).not.toHaveBeenCalled();
@@ -650,8 +673,8 @@ describe('HomeSurface composition', () => {
     ).toEqual([]);
   });
 
-  test('rows held over a failed refresh say From {time} with Refresh, in the shared words', () => {
-    const { model: m } = renderHome({
+  test('rows held over a failed refresh say From {time} with Refresh, in the shared words', async () => {
+    const { model: m } = await renderHome({
       workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
       workHeld: { since: min(5), failed: true },
     });
@@ -667,7 +690,7 @@ describe('HomeSurface composition', () => {
     const { onlineManager } = await import('@tanstack/react-query');
     onlineManager.setOnline(false);
     try {
-      renderHome({
+      await renderHome({
         workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
         workHeld: { since: min(5), failed: false },
       });
@@ -681,8 +704,11 @@ describe('HomeSurface composition', () => {
     }
   });
 
-  test('the degraded read is the family row too: one ghost Retry, no description, no bare button', () => {
-    const { model: m } = renderHome({ workItems: [], workDegraded: true });
+  test('the degraded read is the family row too: one ghost Retry, no description, no bare button', async () => {
+    const { model: m } = await renderHome({
+      workItems: [],
+      workDegraded: true,
+    });
     expect(
       screen.getByText('Recent work is taking longer than expected'),
     ).toBeTruthy();
@@ -707,8 +733,8 @@ describe('HomeSurface composition', () => {
         .getByRole('region', { name })
         .querySelector<HTMLElement>('.home-view__section-heading')!;
 
-    test('Recent work: held rows over a failed refresh', () => {
-      renderHome({
+    test('Recent work: held rows over a failed refresh', async () => {
+      await renderHome({
         workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
         workHeld: { since: min(5), failed: true },
         refreshWork: failedRefresh,
@@ -725,7 +751,7 @@ describe('HomeSurface composition', () => {
       const { onlineManager } = await import('@tanstack/react-query');
       onlineManager.setOnline(false);
       try {
-        renderHome({
+        await renderHome({
           workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
           workHeld: { since: min(5), failed: false },
           refreshWork: { ...failedRefresh, phase: 'refreshing' },
@@ -740,9 +766,9 @@ describe('HomeSurface composition', () => {
       }
     });
 
-    test('Continue (Recent work not drawn) carries the same one note', () => {
+    test('Continue (Recent work not drawn) carries the same one note', async () => {
       const only = item('a', 'Held work', 'Station', 3, 'Running');
-      renderHome({
+      await renderHome({
         workItems: [only],
         primaryWorkItem: only,
         workHeld: { since: min(5), failed: true },
@@ -760,7 +786,7 @@ describe('HomeSurface composition', () => {
       onlineManager.setOnline(false);
       try {
         const only = item('a', 'Held work', 'Station', 3, 'Running');
-        renderHome({
+        await renderHome({
           workItems: [only],
           primaryWorkItem: only,
           workHeld: { since: min(5), failed: false },
@@ -774,8 +800,8 @@ describe('HomeSurface composition', () => {
     });
   });
 
-  test('held rows that are fresh and online carry no note at all', () => {
-    renderHome({
+  test('held rows that are fresh and online carry no note at all', async () => {
+    await renderHome({
       workItems: [item('a', 'Held work', 'Station', 3, 'Running')],
       workHeld: { since: min(1), failed: false },
     });
@@ -783,8 +809,8 @@ describe('HomeSurface composition', () => {
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
   });
 
-  test('the New Project card names itself, so closing the route can return focus to it', () => {
-    const { onNavigate } = renderHome({
+  test('the New Project card names itself, so closing the route can return focus to it', async () => {
+    const { onNavigate } = await renderHome({
       workItems: [item('a', 'Some work', 'Station', 3, 'Running')],
     });
     fireEvent.click(screen.getByRole('button', { name: /New Project/ }));
@@ -793,16 +819,16 @@ describe('HomeSurface composition', () => {
     forgetOpener();
   });
 
-  test('an empty list renders no chart, only the one-line empty state', () => {
-    renderHome({ workItems: [] });
+  test('an empty list renders no chart, only the one-line empty state', async () => {
+    await renderHome({ workItems: [] });
     expect(
       screen.queryByRole('heading', { name: 'Where the work has been' }),
     ).toBeNull();
     expect(screen.getByText('Nothing here yet')).toBeTruthy();
   });
 
-  test('one project row is not a chart either (V3)', () => {
-    renderHome({
+  test('one project row is not a chart either (V3)', async () => {
+    await renderHome({
       workItems: [item('a', 'Some work', 'Station', 3, 'Running')],
     });
     expect(
@@ -818,8 +844,8 @@ describe('HomeSurface: what is clickable', () => {
     showSurfacePage.mockClear();
   });
 
-  test('Recent work offers no retired global Activity page', () => {
-    const { onNavigate } = renderHome({
+  test('Recent work offers no retired global Activity page', async () => {
+    const { onNavigate } = await renderHome({
       workItems: [item('a', 'Some work', 'Station', 3, 'Running')],
     });
     expect(screen.getByRole('region', { name: 'Recent work' })).toBeTruthy();
@@ -828,8 +854,8 @@ describe('HomeSurface: what is clickable', () => {
     expect(onNavigate).not.toHaveBeenCalled();
   });
 
-  test('a chart bar opens the newest item in that bucket', () => {
-    const { model: m } = renderHome({
+  test('a chart bar opens the newest item in that bucket', async () => {
+    const { model: m } = await renderHome({
       workItems: [
         item('older', 'Older work', 'Station', 30, 'Running'),
         item('newer', 'Newer work', 'Station', 5, 'Running'),
@@ -843,8 +869,8 @@ describe('HomeSurface: what is clickable', () => {
     );
   });
 
-  test('a project row whose items agree on a configured slug opens that project', () => {
-    const { onNavigate } = renderHome({
+  test('a project row whose items agree on a configured slug opens that project', async () => {
+    const { onNavigate } = await renderHome({
       workItems: [
         item('a', 'Work', 'station', 5, 'Running', { projectSlug: 'station' }),
         item('b', 'Other work', 'Forage', 8, 'Running'),
@@ -858,8 +884,8 @@ describe('HomeSurface: what is clickable', () => {
     });
   });
 
-  test('a row labelled with the project’s NAME opens it too', () => {
-    const { onNavigate } = renderHome({
+  test('a row labelled with the project’s NAME opens it too', async () => {
+    const { onNavigate } = await renderHome({
       workItems: [
         item('a', 'Work', 'Station', 5, 'Running', { projectSlug: 'station' }),
         item('b', 'Other work', 'Forage', 8, 'Running'),
@@ -879,8 +905,8 @@ describe('HomeSurface: what is clickable', () => {
    * the local project would answer the question the caveat exists to keep
    * open.
    */
-  test('a caveated project label is text, not a link', () => {
-    renderHome({
+  test('a caveated project label is text, not a link', async () => {
+    await renderHome({
       workItems: [
         item('a', 'Work', 'station (unverified name match)', 5, 'Running', {
           projectSlug: 'station',
@@ -894,8 +920,8 @@ describe('HomeSurface: what is clickable', () => {
     ).toBe('span');
   });
 
-  test('a slug with no configured project is text, not a link', () => {
-    renderHome({
+  test('a slug with no configured project is text, not a link', async () => {
+    await renderHome({
       workItems: [
         item('a', 'Work', 'ghost', 5, 'Running', { projectSlug: 'ghost' }),
       ],
@@ -903,8 +929,10 @@ describe('HomeSurface: what is clickable', () => {
     expect(screen.queryByRole('button', { name: /Open the/ })).toBeNull();
   });
 
-  test('“No project” never becomes a link', () => {
-    renderHome({ workItems: [item('a', 'Work', 'No project', 5, 'Running')] });
+  test('“No project” never becomes a link', async () => {
+    await renderHome({
+      workItems: [item('a', 'Work', 'No project', 5, 'Running')],
+    });
     expect(screen.queryByRole('button', { name: /Open the/ })).toBeNull();
   });
 });
@@ -912,8 +940,8 @@ describe('HomeSurface: what is clickable', () => {
 describe('HomeSurface: agent icons', () => {
   beforeEach(() => localStorage.clear());
 
-  test('a row whose agent is in the catalog draws that agent’s icon', () => {
-    renderHome({
+  test('a row whose agent is in the catalog draws that agent’s icon', async () => {
+    await renderHome({
       workItems: [
         item('a', 'Work', 'Station', 3, 'Running', {
           agentSlug: 'codex-agent',
@@ -932,8 +960,8 @@ describe('HomeSurface: agent icons', () => {
    * `AgentIcon` would mint an identicon for an identity nothing derived —
    * the defect that once put a Model-connection name beside a Station mark.
    */
-  test('a row naming an agent this Station does not have draws no icon', () => {
-    renderHome({
+  test('a row naming an agent this Station does not have draws no icon', async () => {
+    await renderHome({
       workItems: [
         item('a', 'Work', 'Station', 3, 'Running', {
           agentSlug: 'an-agent-that-was-deleted',
@@ -947,8 +975,10 @@ describe('HomeSurface: agent icons', () => {
     expect(screen.getAllByText(/Codex/).length).toBeGreaterThan(0);
   });
 
-  test('a row naming no agent at all draws no icon', () => {
-    renderHome({ workItems: [item('a', 'Work', 'Station', 3, 'Running')] });
+  test('a row naming no agent at all draws no icon', async () => {
+    await renderHome({
+      workItems: [item('a', 'Work', 'Station', 3, 'Running')],
+    });
     expect(document.querySelectorAll('.chat-dock-inbox__avatar')).toHaveLength(
       0,
     );
@@ -961,21 +991,24 @@ describe('HomeSurface coordinator pin (#3628)', () => {
   test.each([
     ['an empty Station', []],
     ['a page with work', [item('a', 'Wire the verbs', 'Station', 2)]],
-  ])('%s shows the coordinator after the work actions', (_, workItems) => {
-    renderHome({ workItems });
-    const actions = screen.getByRole('region', { name: 'Work actions' });
-    const pin = screen.getByRole('region', { name: 'Coordinator pin' });
-    expect(
-      actions.compareDocumentPosition(pin) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy();
-  });
+  ])(
+    '%s shows the coordinator after the work actions',
+    async (_, workItems) => {
+      await renderHome({ workItems });
+      const actions = screen.getByRole('region', { name: 'Work actions' });
+      const pin = screen.getByRole('region', { name: 'Coordinator pin' });
+      expect(
+        actions.compareDocumentPosition(pin) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy();
+    },
+  );
 });
 
 describe('HomeSurface card slot', () => {
   beforeEach(() => localStorage.clear());
 
-  test('a first visit puts the one card after what Station found', () => {
-    renderHome({ firstSession: true, projects: [], workItems: [] });
+  test('a first visit puts the one card after what Station found', async () => {
+    await renderHome({ firstSession: true, projects: [], workItems: [] });
     const found = screen.getByRole('region', { name: 'What Station found' });
     const card = screen.getByRole('region', { name: 'Home card' });
     expect(card.getAttribute('data-fresh')).toBe('true');
@@ -987,8 +1020,8 @@ describe('HomeSurface card slot', () => {
     );
   });
 
-  test('a page with work puts the one card right under the composer, not as a first visit', () => {
-    renderHome({
+  test('a page with work puts the one card right under the composer, not as a first visit', async () => {
+    await renderHome({
       firstSession: false,
       workItems: [item('a', 'Wire the verbs', 'Station', 2)],
     });
@@ -1005,5 +1038,82 @@ describe('HomeSurface card slot', () => {
     expect(screen.getAllByRole('region', { name: 'Home card' })).toHaveLength(
       1,
     );
+  });
+});
+
+describe('HomeSurface Tasks that read the same', () => {
+  beforeEach(() => localStorage.clear());
+
+  const review = (id: string, minutesAgo: number) =>
+    item(
+      id,
+      'Automation: Main qualification red',
+      'station',
+      minutesAgo,
+      'Needs attention',
+      {
+        kind: 'task',
+        kindLabel: 'Task · In review',
+        agentLabel: 'main-repair',
+        projectSlug: 'station',
+      },
+    );
+
+  test('fold to one line with their count, and open to rows told apart by creation time', async () => {
+    const tasks = [review('t1', 5), review('t2', 6), review('t3', 7)];
+    const asking = item(
+      'chat',
+      'Repair main',
+      'station',
+      8,
+      'Needs attention',
+      {
+        kind: 'chat',
+        kindLabel: 'Direct chat',
+        chatSessionId: 'chat',
+      },
+    );
+    await renderHome({
+      workItems: [...tasks, asking],
+      workFacts: new Map<string, object>([
+        ['t1', { taskCreatedAt: '2026-11-27T09:14:00.000Z' }],
+        ['t2', { taskCreatedAt: '2026-11-27T11:02:00.000Z' }],
+        ['t3', { taskCreatedAt: '2026-11-27T13:47:00.000Z' }],
+        // The work chat of Task 't3' has an open request.
+        ['chat', { runRootId: 't3' }],
+      ]),
+    });
+    const lane = screen.getByRole('region', { name: 'Needs you · 4' });
+    // The Task whose work chat needs the person is never behind the fold.
+    const own = within(lane).getAllByTestId('inbox-row');
+    expect(own.map((row) => row.dataset.rowKey)).toEqual(['t3', 'chat']);
+    const fold = await within(lane).findByRole('button', {
+      name: 'Automation: Main qualification red 2 Tasks',
+    });
+    expect(fold.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(fold);
+    expect(fold.getAttribute('aria-expanded')).toBe('true');
+    const listed = within(
+      within(lane).getByRole('list', {
+        name: '2 Tasks named Automation: Main qualification red',
+      }),
+    ).getAllByTestId('inbox-row');
+    // Each leads with when it was created, newest first, and keeps the
+    // title it shares in its name.
+    expect(listed.map((row) => row.dataset.rowKey)).toEqual(['t2', 't1']);
+    const headlines = listed.map(
+      (row) => row.querySelector('.inbox-row__title-text')?.textContent,
+    );
+    expect(headlines[0]).toMatch(/^Created \S/);
+    expect(headlines[1]).toMatch(/^Created \S/);
+    expect(headlines[0]).not.toBe(headlines[1]);
+    for (const row of listed)
+      expect(within(row).getAllByRole('button')[0].textContent).toMatch(
+        /^Automation: Main qualification red, Created /,
+      );
+
+    fireEvent.click(fold);
+    expect(within(lane).getAllByTestId('inbox-row')).toHaveLength(2);
   });
 });

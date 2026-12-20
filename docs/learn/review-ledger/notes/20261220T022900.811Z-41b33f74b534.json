@@ -1,0 +1,7 @@
+{
+  "revision": "68455bfd31f50cf020c7f063c405f299ca52e885",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"The Knowledge Library captures remain this branch's repository snapshot frames. The guide still routes to the captured walkthrough. No knowledge claim changes.","inputs":["docs/guides/knowledge.md","docs/learn/media.json#/captures/6","docs/learn/media.json#/captures/7"]}
+  ]
+}

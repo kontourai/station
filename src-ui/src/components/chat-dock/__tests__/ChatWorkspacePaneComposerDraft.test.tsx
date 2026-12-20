@@ -184,6 +184,12 @@ vi.mock('../ChatDockMobileHeader', async (importOriginal) => {
       ) : (
         <>
           <div data-testid="mobile-dock-work-badge">{props.activeCount}</div>
+          <div data-testid="mobile-dock-front-working">
+            {String(props.activeChatWorking)}
+          </div>
+          <div data-testid="mobile-dock-identity-line">
+            {props.identityLine}
+          </div>
           <div data-testid="mobile-dock-mismatch">
             {props.sessionProjectMismatchLabel}
           </div>
@@ -776,6 +782,45 @@ test('the dock passes a background-only session into its mobile work badge', asy
   expect(
     (await screen.findByTestId('mobile-dock-work-badge')).textContent,
   ).toBe('1');
+  // It is not the chat on screen, so the bar's Back mark speaks for it.
+  expect(screen.getByTestId('mobile-dock-front-working').textContent).toBe(
+    'false',
+  );
+});
+
+test('the dock tells its phone bar when the working chat is the one on screen', async () => {
+  dockProbe.mobile = true;
+  dockProbe.sessions = [
+    {
+      ...chatSession('chat-a'),
+      conversationActivity: {
+        conversationId: 'chat-a',
+        asOfSequence: 4,
+        runningChildWork: { count: 1, producers: ['engine-subagent'] },
+      },
+    },
+  ];
+  navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+  renderDockedPane();
+  await waitFor(() =>
+    expect(screen.getByTestId('mobile-dock-front-working').textContent).toBe(
+      'true',
+    ),
+  );
+  // One working chat, and it is this one: none behind it.
+  expect(screen.getByTestId('mobile-dock-work-badge').textContent).toBe('1');
+});
+
+test('the dock hands its phone bar the Agent and model line, not the connection that reaches the model', async () => {
+  dockProbe.mobile = true;
+  dockProbe.sessions = [{ ...chatSession('chat-a'), model: 'gpt-6.3-astra' }];
+  navigationStore.navigate('/', { dock: 'open', chat: 'chat-a' });
+  renderDockedPane();
+  await waitFor(() =>
+    expect(screen.getByTestId('mobile-dock-identity-line').textContent).toBe(
+      'Assistant · GPT 6.3 Astra',
+    ),
+  );
 });
 
 function chatSession(id: string): Record<string, any> {

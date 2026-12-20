@@ -193,9 +193,11 @@ const OCCLUSION_AUDIT = `(() => {
  * sideways, and every element that crosses the viewport's left or right edge
  * while partly on screen, unless an on-screen ancestor scrolls it, or clips
  * it while narrower than the viewport (a scroller's overflow is reachable; a
- * clip at the viewport edge is content cut off). Wholly off-canvas
- * elements (closed drawers) are not on screen and are skipped. Only the
- * outermost escaping element of a subtree is reported.
+ * clip at the viewport edge is content cut off). A full-width clip still
+ * contains decorative overflow the user cannot reach: `aria-hidden` with
+ * `pointer-events: none`. Wholly off-canvas elements (closed drawers) are
+ * not on screen and are skipped. Only the outermost escaping element of a
+ * subtree is reported.
  */
 const LAYOUT_AUDIT = `(() => {
   const viewport = document.documentElement.clientWidth;
@@ -228,6 +230,9 @@ const LAYOUT_AUDIT = `(() => {
       smallFieldText.push({ anchor: stableAnchor(el), pixels: parseFloat(style.fontSize) });
     if (!escapes) continue;
     let contained = false;
+    const decorative =
+      Boolean(el.closest('[aria-hidden="true"]')) &&
+      getComputedStyle(el).pointerEvents === 'none';
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
       const overflowX = getComputedStyle(a).overflowX;
       if (overflowX === 'visible') continue;
@@ -235,8 +240,17 @@ const LAYOUT_AUDIT = `(() => {
       if (ar.left < -1 || ar.right > viewport + 1) continue;
       // A scroller on screen lets the user reach it (a scrolling tab row);
       // a clip contains only when narrower than the viewport, since a clip
-      // AT the viewport edge is content cut off.
-      if (overflowX === 'auto' || overflowX === 'scroll' || ar.width < viewport - 1) { contained = true; break; }
+      // AT the viewport edge is content cut off. Decorative overflow that
+      // the same clip hides is not content the user can lose.
+      if (
+        overflowX === 'auto' ||
+        overflowX === 'scroll' ||
+        ar.width < viewport - 1 ||
+        decorative
+      ) {
+        contained = true;
+        break;
+      }
     }
     if (!contained) escaping.push({ el, left: r.left, right: r.right });
   }

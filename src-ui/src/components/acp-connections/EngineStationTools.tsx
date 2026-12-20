@@ -9,9 +9,13 @@ import { PageSection } from '../PageSection';
 import { ErrorState, SkeletonBlock } from '../state';
 
 /**
- * Station's own tools for an engine's Agent. `section` is a page's titled
- * section ("Station tools", with its help line as the description); the
- * default is the bare field a setup result shows.
+ * Station's Knowledge and Docs servers for an engine's Agent. `section` is a
+ * page's titled section (with its help line as the description); the default
+ * is the bare field a setup result shows.
+ *
+ * This adds those two servers and nothing else. The tools for finding,
+ * reading and delegating chats are the Agent's own "Station tools" server
+ * (#6067), which Station adds by default; this points there.
  */
 export function EngineStationTools({
   connectionId,
@@ -30,8 +34,9 @@ export function EngineStationTools({
     />
   ) : null;
 }
+const TOOLS_TITLE = 'Knowledge and docs';
 const TOOLS_HELP =
-  'Let this Agent work with your Station chats, knowledge and docs.';
+  'Let this agent search your Station knowledge and read Station’s docs.';
 
 function ScopedTools({
   connectionId,
@@ -67,11 +72,7 @@ function ScopedTools({
   });
   const frame = (children: ReactNode) =>
     variant === 'section' ? (
-      <PageSection
-        title="Station tools"
-        description={TOOLS_HELP}
-        headingAs="h2"
-      >
+      <PageSection title={TOOLS_TITLE} description={TOOLS_HELP} headingAs="h2">
         <div className="engine-station-tools">{children}</div>
       </PageSection>
     ) : (
@@ -114,23 +115,27 @@ ${confirmation?.command ?? ''} ${confirmation?.args.join(' ') ?? ''}`}
       ) : null}
       {!view.selected && variant === 'field' ? (
         <>
-          <span className="editor-label">Station tools</span>
+          <span className="editor-label">{TOOLS_TITLE}</span>
           <p className="editor-help">{TOOLS_HELP}</p>
         </>
       ) : null}
       {view.selected ? (
         <p className="editor-help" role="status">
-          Station tools selected for new chats.
+          Knowledge and docs added for new chats.
         </p>
       ) : view.supported ? (
         <Button pending={enable.isPending} onClick={() => enable.mutate()}>
-          Add Station tools
+          Add knowledge and docs
         </Button>
       ) : (
         <p className="editor-help">
-          Check the engine connection before adding Station tools.
+          Check the engine connection before adding knowledge and docs.
         </p>
       )}
+      <p className="editor-help">
+        Tools for chats and delegated tasks are Station tools, on this agent’s
+        Tools tab.
+      </p>
       {repair.error ? (
         <ErrorState
           title="Couldn't update engine setup"
@@ -144,7 +149,7 @@ ${confirmation?.command ?? ''} ${confirmation?.args.join(' ') ?? ''}`}
       ) : null}
       {enable.error ? (
         <ErrorState
-          title="Couldn't add Station tools"
+          title="Couldn't add knowledge and docs"
           description={describeStationFailure(enable.error).body}
           action={
             errorReconcile.exhausted ? (

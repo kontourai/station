@@ -4305,7 +4305,8 @@ const chatGeometry = (page: Page) =>
       return element.getBoundingClientRect();
     };
     const leading = box('.chat-dock__mobile-leading');
-    const overflow = box('.chat-dock__mobile-overflow-trigger');
+    // The bar's last control, at its trailing edge (the size control).
+    const actions = box('.chat-dock__mobile-actions');
     const capsule = box('.chat-input__capsule');
     return {
       vw: innerWidth,
@@ -4315,7 +4316,7 @@ const chatGeometry = (page: Page) =>
       headerTop: box('.chat-dock__mobile-header').top,
       headerHeight: box('.chat-dock__mobile-header').height,
       leadingLeft: leading.left,
-      overflowRight: overflow.right,
+      actionsRight: actions.right,
       capsuleLeft: capsule.left,
       capsuleRight: capsule.right,
       capsuleBottom: capsule.bottom,
@@ -4461,7 +4462,7 @@ test.describe('landscape iPhone (touch, so the phone chrome applies)', () => {
     await maximizeChat(page);
     const g = await chatGeometry(page);
     expect(g.leadingLeft, JSON.stringify(g)).toBeGreaterThanOrEqual(59);
-    expect(g.overflowRight).toBeLessThanOrEqual(g.vw - 59);
+    expect(g.actionsRight).toBeLessThanOrEqual(g.vw - 59);
     expect(g.capsuleLeft).toBeGreaterThanOrEqual(59);
     expect(g.capsuleRight).toBeLessThanOrEqual(g.vw - 59);
     expect(Math.round(g.vh - g.capsuleBottom), JSON.stringify(g)).toBe(21);

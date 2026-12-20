@@ -110,6 +110,21 @@ describe('EngineCapabilitySummary derivations', () => {
     expect(sentence).not.toContain('additionally supply');
   });
 
+  // #6067: Muse and the Copilot SDK take a chat's default Station tools and
+  // nothing a person configures, so neither claim may appear for them.
+  it('an engine that takes only the default Station tools shows no Tool servers chip and no supply clause', () => {
+    for (const matrix of [
+      ENGINE_CAPABILITY_MATRICES.muse,
+      ENGINE_CAPABILITY_MATRICES['copilot-sdk'],
+    ]) {
+      expect(matrix.toolServers.state).toBe('session');
+      expect(deriveCapabilityChips(matrix)).not.toContain('Tool servers');
+      expect(deriveToolsOwnership(matrix, 'Engine')).not.toContain(
+        'additionally supply',
+      );
+    }
+  });
+
   it('the gating row carries the tool-policy coverage limit VERBATIM — paraphrased limits get overstated', () => {
     const summary = deriveGatingSummary(ENGINE_CAPABILITY_MATRICES.acp);
     const policy = ENGINE_CAPABILITY_MATRICES.acp.toolPolicy;

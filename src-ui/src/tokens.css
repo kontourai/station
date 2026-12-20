@@ -390,6 +390,14 @@ html:root {
   }
 }
 
+/* Reduced transparency: nothing is see-through, so every surface a picture
+   would show through is opaque again. */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --st-decoration-surface: var(--k-bg);
+  }
+}
+
 /* Global reduced-motion: honor the OS "reduce motion" setting everywhere in one
    place (previously respected in only 2 files). Near-instant transitions. */
 @media (prefers-reduced-motion: reduce) {
@@ -435,5 +443,20 @@ html:root {
 @media (max-width: 768px), (pointer: coarse) {
   :root {
     --touch-target-min: var(--st-touch);
+  }
+}
+
+/* A bar fixed to the bottom edge of a touch screen keeps its content at least
+   this far from the bottom and from the sides, whatever inset the browser
+   reports: Android can report none while the display's rounded corners and
+   the gesture bar still cover the bar's last line. Such a bar pads by the
+   larger of this and its own padding plus `--safe-bottom`. Unset with a fine
+   pointer, where the reported inset is the whole answer. The appearance
+   preview bar cannot read custom properties and keeps the same numbers in
+   script (`lib/custom-appearance/keep-bar.ts`). */
+@media (pointer: coarse) {
+  :root {
+    --edge-bar-min-bottom: 24px;
+    --edge-bar-min-side: 16px;
   }
 }

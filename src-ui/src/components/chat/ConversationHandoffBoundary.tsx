@@ -14,7 +14,10 @@ import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import { engineChipLabel } from '../badges/EngineChip';
 import { BrandIcon } from '../icons/BrandIcon';
 import { normalizedDisplayLabel } from './message-bubble/MessageAttribution';
-import { TranscriptChangeMarker } from './TranscriptChangeMarker';
+import {
+  MarkerDisclosure,
+  TranscriptChangeMarker,
+} from './TranscriptChangeMarker';
 import './ConversationHandoff.css';
 
 /**
@@ -162,8 +165,7 @@ export function ConversationHandoffBoundary({
       {handoff.targetConnectionId && engineName === 'engine unavailable' && (
         <small>{`Recorded engine connection: ${handoff.targetConnectionId}`}</small>
       )}
-      <details>
-        <summary>What carried and reset</summary>
+      <MarkerDisclosure summary="What carried and reset">
         <div className="conversation-handoff-boundary__disclosure">
           <div>
             <span>Carried</span>
@@ -186,7 +188,7 @@ export function ConversationHandoffBoundary({
             </ul>
           </div>
         </div>
-      </details>
+      </MarkerDisclosure>
     </TranscriptChangeMarker>
   );
 }

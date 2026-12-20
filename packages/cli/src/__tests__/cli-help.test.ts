@@ -274,13 +274,14 @@ describe('lifecycle runtime defaults', () => {
 describe('tasks help inventory', () => {
   test('keeps the complete protected-reference command surface exact', () => {
     const summary =
-      'List, get, create, attach exact answers, inputs, or tool results, support them, and keep immutable task outputs';
+      'List, get, create, set status (mark done), attach exact answers, inputs, or tool results, support them, and keep immutable task outputs';
     expect(usageText()).toContain(`station tasks <action>       ${summary}`);
     expect(commandHelpText('tasks')).toContain(`station tasks — ${summary}`);
     expect(actionsFor('tasks')).toEqual([
       'list',
       'get',
       'create',
+      'set-status',
       'attach-turn',
       'show-turn',
       'attach-input',
@@ -302,6 +303,7 @@ describe('tasks help inventory', () => {
     ]);
     for (const usage of [
       'station tasks list|get|create [options]',
+      'station tasks set-status <taskId> <status>',
       'station tasks attach-turn <taskId> --session=<sessionId> --turn=<turnId>',
       'station tasks show-turn <taskId>',
       'station tasks attach-input <taskId> --session=<sessionId> --event=<eventId>',

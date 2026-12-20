@@ -93,6 +93,15 @@ historical measurements, not deadlines or guarantees on the current host. The ho
 | `node scripts/check-prepush-sdk-barrel.mjs` | ~6s, and only when the push changes the SDK's own sources | an SDK export missing from the public barrel (#3629) |
 | `node scripts/commit-message-gate.mjs --prepush-stdin` | instant | a commit subject in the push range that breaks the conventional grammar the forthcoming deploy-ledger changelog (station#4572) will generate from |
 
+Before the first check, and after the last, the hook runs
+[`prepush-pass-record.mjs`](../../scripts/lib/prepush-pass-record.mjs)
+(#6676). The last step records that this push passed. The first lets the same
+push through without repeating the checks when that record is for the exact
+refs being pushed, this HEAD with a clean working tree, and the same base, so
+a push that GitHub dropped after an idle SSH wait can be repeated at once.
+Anything else runs every check
+([the recorded pass](testing.md#pre-push-orchestration-transfer-gate)).
+
 Repository-wide Veritas readiness and all typecheck lanes belong to hosted
 `fast-checks-statics`, via `FAST_STATIC_COMMANDS` in
 `scripts/run-ci-fast.mjs`. On full runs, the `fast-checks` aggregate

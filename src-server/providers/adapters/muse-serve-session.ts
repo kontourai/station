@@ -98,6 +98,12 @@ import { UNRESOLVED_TURN_TOOL_OUTPUT } from './unresolved-tool-output.js';
  * - Sessions are durable: a fresh host re-attaches with `session/resume`
  *   and keeps context. `--no-session-log` never delivers turn or item
  *   events, so it is never passed.
+ * - #6067: a session that has an MCP server to attach asks for `sessionMcp`
+ *   in `initialize` (`requestedCapabilities`) and, on a host that grants it
+ *   (`grantedCapabilities`), sends `config.mcpServers` with `session/start`
+ *   and every `session/resume`. Schema: the 1.4.20 stable export; the grant
+ *   was observed live on 1.5.1 (asked: granted; not asked: not granted). No
+ *   session was run with a server attached.
  * - Every approval arrives as an `approval/requested` NOTIFICATION, a
  *   subagent's with `subagentOrigin`; 1.4 also presents it as an
  *   `approval/request` server REQUEST, answered with an empty presentation
@@ -329,6 +335,11 @@ export interface MuseServeSessionDeps {
   spawnHost: (posture: MuseServeHostPosture) => MuseServeSpawnResult;
   /** The session's model changed on muse's side (`session/modelChanged`). */
   onModelChanged?: (modelId: string) => void;
+  /**
+   * A later host of this session did not grant `sessionMcp`, so the server
+   * its start attached is gone and is not sent again.
+   */
+  onSessionMcpLost?: () => void;
   terminateHost: (spawned: MuseServeSpawnResult) => Promise<void>;
   /**
    * Judges a host's reported schema (`muse-serve-schema.ts`). Absent: only a
@@ -356,7 +367,30 @@ export interface MuseServeStartInput {
    * starting one. A failure never starts a new session in its place.
    */
   resumeSessionId?: string;
+  /** One MCP server for this session, if its host grants `sessionMcp`. */
+  sessionMcp?: MuseServeSessionMcpRequest;
 }
+
+/** MSP `SessionMcpServerConfig`'s `streamableHttp` arm, as Station fills it. */
+interface MuseServeSessionMcpServer {
+  url: string;
+  headers: Record<string, string>;
+}
+
+/**
+ * A server to add to the session (`config.mcpServers` on `session/start` and
+ * `session/resume`). `provide` is called once, and only after this session's
+ * own host granted `sessionMcp` at `initialize`: a host that does not grant
+ * it is never sent a server, and nothing is prepared for it. Returning
+ * `undefined` attaches nothing.
+ */
+export interface MuseServeSessionMcpRequest {
+  name: string;
+  provide: () => MuseServeSessionMcpServer | undefined;
+}
+
+/** MSP's capability name for session MCP servers (`CapabilityName`). */
+const MUSE_SESSION_MCP_CAPABILITY = 'sessionMcp';
 
 export interface MuseServeStarted {
   museSessionId: string;
@@ -364,6 +398,13 @@ export interface MuseServeStarted {
   modelId?: string;
   plan: MuseServeApprovalPlan;
   sandbox: MuseServeSandboxReport;
+  /**
+   * Present when a session MCP server was asked for: `attached` (the host
+   * granted `sessionMcp` and the server went out with the session),
+   * `not-granted` (the host did not grant it), or `not-provided` (it did,
+   * and `provide` returned nothing).
+   */
+  sessionMcp?: 'attached' | 'not-granted' | 'not-provided';
 }
 
 /** A host accepted on a structural check of a schema nobody verified. */
@@ -398,6 +439,8 @@ interface ServeHost {
   epoch: number;
   /** Set before an owner-initiated close, so its exit is not a failure. */
   closing: boolean;
+  /** This host's `initialize` granted `sessionMcp`. */
+  sessionMcpGranted: boolean;
 }
 
 interface ServeTurn {
@@ -705,6 +748,10 @@ export class MuseServeSession {
   /** Unverified-but-compatible fingerprints this session already announced. */
   private readonly announcedSchemas = new Set<string>();
   private startSchema?: MuseServeUnverifiedSchema;
+  /** The session MCP server this session asked for, until it is lost. */
+  private sessionMcpRequest?: MuseServeSessionMcpRequest;
+  /** That server once provided: sent again on every later host. */
+  private sessionMcpServer?: MuseServeSessionMcpServer;
   private stopTask?: Promise<{ terminationConfirmed: boolean }>;
   private stopConfirmed = false;
   private sending = false;
@@ -782,14 +829,22 @@ export class MuseServeSession {
    */
   async start(input: MuseServeStartInput): Promise<MuseServeStarted> {
     this.workspaceCwd = input.cwd;
+    this.sessionMcpRequest = input.sessionMcp;
     const plan = museServeApprovalPlan(input.approvalMode);
     const host = await this.openHost({ disableSandbox: plan.disableSandbox });
     if (host.sandbox.unavailable && planReliesOnSandbox(plan)) {
       await this.closeHost();
       throw new MuseSandboxUnavailableError(host.sandbox.reason);
     }
+    const sessionMcp = this.provideSessionMcp(host);
     if (input.resumeSessionId !== undefined)
-      return this.resumeOnHost(host, plan, input, input.resumeSessionId);
+      return this.resumeOnHost(
+        host,
+        plan,
+        input,
+        input.resumeSessionId,
+        sessionMcp,
+      );
     let result: unknown;
     try {
       result = await host.connection.request(
@@ -799,6 +854,7 @@ export class MuseServeSession {
           ...(input.cwd ? { workspaceRoot: input.cwd } : {}),
           approvalMode: plan.museMode,
           ...(input.modelId ? { modelId: input.modelId } : {}),
+          ...this.sessionMcpConfig(),
         },
         { timeoutMs: this.deps.handshakeTimeoutMs },
       );
@@ -838,6 +894,53 @@ export class MuseServeSession {
       ...(this.model ? { modelId: this.model } : {}),
       plan,
       sandbox: host.sandbox,
+      ...(sessionMcp ? { sessionMcp } : {}),
+    };
+  }
+
+  /**
+   * Decides the session MCP server for the start's host, once. The host's
+   * own grant comes first: without it nothing is asked of `provide`, so no
+   * credential exists for a host that could not take it.
+   */
+  private provideSessionMcp(host: ServeHost): MuseServeStarted['sessionMcp'] {
+    const request = this.sessionMcpRequest;
+    if (!request) return undefined;
+    if (!host.sessionMcpGranted) {
+      this.sessionMcpRequest = undefined;
+      return 'not-granted';
+    }
+    this.sessionMcpServer = request.provide();
+    if (this.sessionMcpServer) return 'attached';
+    this.sessionMcpRequest = undefined;
+    return 'not-provided';
+  }
+
+  /**
+   * `config.mcpServers` for `session/start` and `session/resume`, or
+   * nothing. A server is held only for a host that granted `sessionMcp`:
+   * `provideSessionMcp` decides that for the start's host, and `ensureHost`
+   * drops it before a later host that did not grant it is asked anything.
+   * `optional`: MSP's default (`required`) fails the session's runs while
+   * the server cannot be reached.
+   */
+  private sessionMcpConfig(): {
+    config?: { mcpServers: Record<string, Record<string, unknown>> };
+  } {
+    const request = this.sessionMcpRequest;
+    const server = this.sessionMcpServer;
+    if (!request || !server) return {};
+    return {
+      config: {
+        mcpServers: {
+          [request.name]: {
+            transport: 'streamableHttp',
+            mode: 'optional',
+            url: server.url,
+            headers: server.headers,
+          },
+        },
+      },
     };
   }
 
@@ -854,6 +957,7 @@ export class MuseServeSession {
     plan: MuseServeApprovalPlan,
     input: MuseServeStartInput,
     sessionId: string,
+    sessionMcp: MuseServeStarted['sessionMcp'],
   ): Promise<MuseServeStarted> {
     let result: unknown;
     try {
@@ -864,6 +968,7 @@ export class MuseServeSession {
           sessionId,
           excludeItems: true,
           ...(input.modelId ? { modelId: input.modelId } : {}),
+          ...this.sessionMcpConfig(),
         },
         { timeoutMs: this.deps.handshakeTimeoutMs },
       );
@@ -905,6 +1010,7 @@ export class MuseServeSession {
       ...(this.model ? { modelId: this.model } : {}),
       plan,
       sandbox: host.sandbox,
+      ...(sessionMcp ? { sessionMcp } : {}),
     };
   }
 
@@ -1516,6 +1622,7 @@ export class MuseServeSession {
       sandbox: { unavailable: false },
       epoch,
       closing: false,
+      sessionMcpGranted: false,
       connection: new MuseServeConnection(spawned.process, {
         onNotification: (method, params) =>
           this.handleNotification(epoch, method, params),
@@ -1532,9 +1639,15 @@ export class MuseServeSession {
     this.host = host;
     let result: unknown;
     try {
-      result = await host.connection.request('initialize', museInitialize(), {
-        timeoutMs: this.deps.handshakeTimeoutMs,
-      });
+      result = await host.connection.request(
+        'initialize',
+        // Asked for only by a session that has a server to attach: a host
+        // grants `sessionMcp` to a client that requests it, never unasked.
+        museInitialize(
+          this.sessionMcpRequest ? [MUSE_SESSION_MCP_CAPABILITY] : [],
+        ),
+        { timeoutMs: this.deps.handshakeTimeoutMs },
+      );
     } catch (error) {
       await this.closeHost();
       throw new MuseServeUnavailableError(
@@ -1592,6 +1705,14 @@ export class MuseServeSession {
     if (isRecord(result) && result.sandboxAvailability === 'available') {
       this.reportedSandboxValue = { availability: 'available' };
     }
+    // Read only from a host that passed the schema check above. A host on a
+    // schema nobody verified must also declare the members Station would
+    // send (`museServeSchemaSessionMcpGaps`); its grant alone is not enough.
+    host.sessionMcpGranted =
+      isRecord(result) &&
+      Array.isArray(result.grantedCapabilities) &&
+      result.grantedCapabilities.includes(MUSE_SESSION_MCP_CAPABILITY) &&
+      !(verdict.kind === 'compatible' && verdict.sessionMcp === false);
     host.connection.notify('initialized');
     if (verdict.kind === 'compatible') this.announceSchema(verdict);
     return host;
@@ -1668,12 +1789,20 @@ export class MuseServeSession {
     try {
       host = await this.openHost(posture);
       const sessionId = this.requireMuseSessionId();
+      if (this.sessionMcpRequest && !host.sessionMcpGranted) {
+        // The server is not sent to a host that did not grant it, now or on
+        // any later host of this session.
+        this.sessionMcpRequest = undefined;
+        this.sessionMcpServer = undefined;
+        this.deps.onSessionMcpLost?.();
+      }
       const resumed = await host.connection.request(
         'session/resume',
         {
           commandId: this.deps.newCommandId(),
           sessionId,
           excludeItems: true,
+          ...this.sessionMcpConfig(),
         },
         { timeoutMs: this.deps.handshakeTimeoutMs },
       );

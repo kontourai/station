@@ -836,6 +836,9 @@ describe('status facts for chat, task and merged rows', () => {
         agentLabel: 'Task',
         taskSessionId: undefined,
       });
+      // The fact Home shows to tell Tasks named alike apart.
+      expect(row.facts?.taskCreatedAt).toBe(task.createdAt);
+      expect(task.createdAt).toBeTruthy();
       expect(workStatus(row.item, NOW, row.facts)).toMatchObject({
         line,
         lane,

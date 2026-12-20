@@ -508,6 +508,36 @@ describe('New chat belongs to the visible inbox toolbar', () => {
   });
 });
 
+// The dock rule (`dockChromeActions`) as this bar draws it. The region bar
+// owns the size control and this bar's menu holds the region's commands, so
+// New chat is the one of the three this bar places.
+describe('New chat on an open bar follows what the pane holds', () => {
+  const chatControls = (showing?: 'chat' | 'start' | 'none') => ({
+    sessions: [],
+    unreadCount: 0,
+    focusSession: vi.fn(),
+    onNewChat: vi.fn(),
+    showing,
+    setShowChatSettings: vi.fn(),
+  });
+  test.each([
+    ['a chat', 'chat', true],
+    ['no chat', 'none', true],
+    ['the start composer', 'start', false],
+  ] as const)('%s', async (_name, showing, offered) => {
+    renderHeader({
+      chatControls: chatControls(showing),
+      workspaceControls: workspaceControls({ isInboxOpen: false }),
+    });
+    await screen.findByRole('button', { name: /^More dock actions/ });
+    if (offered)
+      expect(
+        await screen.findByRole('button', { name: 'New chat' }),
+      ).toBeTruthy();
+    else expect(screen.queryByRole('button', { name: 'New chat' })).toBeNull();
+  });
+});
+
 describe('working chats ride the inbox toggle and the one More menu', () => {
   const working = (id: string, title: string) => ({
     id,

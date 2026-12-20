@@ -17,11 +17,12 @@
   justify-content: flex-end;
   gap: var(--k-space-1);
 }
-/* Icon-only in the mobile chat header: the toolbar icon family supplies the
-   44px pill, border and weight shared with Chat actions beside it. */
+/* Icon-only in a phone chat bar: the toolbar icon family supplies the 44px
+   target and weight, and the glyph takes the size of the size control and
+   the menu beside it. */
 .chat-dock__mobile-new svg {
-  width: 18px;
-  height: 18px;
+  width: 1em;
+  height: 1em;
 }
 .chat-start__inbox-action {
   align-self: flex-end;

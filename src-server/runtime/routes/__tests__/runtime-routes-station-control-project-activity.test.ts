@@ -24,6 +24,7 @@
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
+import { STATION_DEFAULT_ORCHESTRATION_TOOLS } from '@kontourai/station-contracts/agent';
 import { sessionReadAuthorityFromRequest } from '@kontourai/station-contracts/tenancy';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -45,6 +46,7 @@ import { ProjectService } from '../../../services/projects/project-service.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import { createRuntimeSearch } from '../../../services/search/runtime-search.js';
 import {
+  createSelectedStationControlMcpServer,
   createStationControlMcpServer,
   stationControlToolCatalog,
 } from '../../../tools/station-control-mcp-server.js';
@@ -64,6 +66,8 @@ import {
   __resetStationControlMcpTokensForTests,
   mintStationControlMcpToken,
   type StationControlMcpTokenChannel,
+  stationControlTokenAssurance,
+  verifyStationControlMcpToken,
 } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
@@ -2380,6 +2384,310 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
       expect(JSON.stringify([otherProject.body, otherOwner.body])).not.toMatch(
         /OTHER-PROJECT-SECRET|CAROL-SECRET/,
       );
+    });
+  });
+
+  describe('the default orchestration set, held to its credential (#6067)', () => {
+    const CORE = [...STATION_DEFAULT_ORCHESTRATION_TOOLS];
+    const SESSION_OWNER: Record<string, string | undefined> = {
+      'a-caller': A,
+      'g-caller': A,
+      'carol-p1': CAROL,
+    };
+
+    /**
+     * One engine's connection: a credential minted for the session and held
+     * to the default set, and the server the MCP route builds from that
+     * credential (`station-control-mcp-route.ts`): only the tools the token
+     * names, listed at the assurance its channel gives. Every call then
+     * reaches Station's real routes with that credential.
+     */
+    async function connect(caller: Caller) {
+      const { token } = mintStationControlMcpToken(
+        caller.session,
+        caller.channel,
+        undefined,
+        undefined,
+        CORE,
+      );
+      const held = verifyStationControlMcpToken(token)?.allowedTools;
+      const mcp = createSelectedStationControlMcpServer(
+        held,
+        undefined,
+        'station-control',
+        stationControlTokenAssurance(caller.channel),
+      );
+      const sent: any[] = [];
+      const transport: any = {
+        start: async () => {},
+        close: async () => {},
+        send: async (message: unknown) => {
+          sent.push(message);
+        },
+      };
+      await mcp.connect(transport);
+      closers.unshift(() => mcp.close());
+      let nextId = 1;
+      const rpc = async (method: string, params: object): Promise<any> => {
+        nextId += 1;
+        const id = nextId;
+        setImmediate(() =>
+          transport.onmessage({ jsonrpc: '2.0', id, method, params }),
+        );
+        for (let i = 0; i < 1_000; i += 1) {
+          const found = sent.find((message) => message.id === id);
+          if (found) return found;
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+        throw new Error(`no response for ${method}`);
+      };
+      await rpc('initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'engine', version: '1' },
+      });
+      const owner = SESSION_OWNER[caller.session];
+      const verified: StationControlCaller = owner
+        ? {
+            sessionId: caller.session,
+            assurance: ASSURANCE[caller.channel],
+            principal: stationControlCallerPrincipal(owner, 'session-owner'),
+          }
+        : { sessionId: caller.session, assurance: ASSURANCE[caller.channel] };
+      return {
+        listed: async (): Promise<string[]> => {
+          const response = await rpc('tools/list', {});
+          const tools = (response.result?.tools ?? []) as { name: string }[];
+          return tools.map((entry) => entry.name);
+        },
+        call: async (name: string, args: Record<string, unknown>) => {
+          const response = await withStationControlCallerContext(
+            { token, resolve: () => verified },
+            () => rpc('tools/call', { name, arguments: args }),
+          );
+          const text = response.result?.content?.[0]?.text as
+            | string
+            | undefined;
+          let body: any = text;
+          try {
+            body = text === undefined ? undefined : JSON.parse(text);
+          } catch {
+            // A refusal can be plain text.
+          }
+          return {
+            isError: response.result?.isError === true,
+            rpcError: response.error?.message as string | undefined,
+            body,
+          };
+        },
+      };
+    }
+
+    /** A's own conversation and another person's, in the personal store. */
+    async function world() {
+      const made = await setup();
+      await made.memory.createConversation({
+        id: 'a-store-chat',
+        userId: A,
+        resourceId: 'default',
+        title: 'A stored chat',
+        metadata: { projectSlug: 'project-1' },
+      });
+      await made.memory.createConversation({
+        id: 'carol-store-chat',
+        userId: CAROL,
+        resourceId: 'default',
+        title: 'CAROL-SECRET stored chat',
+        metadata: { projectSlug: 'project-1' },
+      });
+      return made;
+    }
+    const text = (value: unknown) => JSON.stringify(value);
+
+    test('the credential lists exactly the set, and a tool outside it does not exist for that engine', async () => {
+      await world();
+      for (const caller of [delegated('a-caller'), bound('a-caller')]) {
+        const engine = await connect(caller);
+        expect((await engine.listed()).sort()).toEqual([...CORE].sort());
+        for (const outside of [
+          'create_agent',
+          'update_agent',
+          'delete_conversation',
+          'send_to_session',
+          'add_job',
+          'install_plugin',
+        ]) {
+          const refused = await engine.call(outside, { name: 'x' });
+          expect([outside, refused.rpcError]).toEqual([
+            outside,
+            `Tool ${outside} not found`,
+          ]);
+        }
+      }
+    });
+
+    // A header credential, as Codex and ACP engines hold: the session's own
+    // Project, the session owner's own data, never another person's.
+    test('list_conversations: the session owner’s conversations, never another person’s', async () => {
+      await world();
+      const engine = await connect(delegated('a-caller'));
+      // The reserved Station Agent's personal store is the `default` one.
+      const listed = await engine.call('list_conversations', {
+        agent: 'station',
+        source: 'store',
+      });
+      expect(listed.isError, text(listed.body)).toBe(false);
+      expect(text(listed.body)).toContain('a-store-chat');
+      expect(text(listed.body)).not.toContain('carol-store-chat');
+      expect(text(listed.body)).not.toContain('CAROL-SECRET');
+    });
+
+    test('read_conversation: its own Project’s conversation, not another Project’s or another person’s', async () => {
+      await world();
+      const engine = await connect(delegated('a-caller'));
+      const own = await engine.call('read_conversation', {
+        conversationId: 'a-peer',
+      });
+      expect(own.body?.data?.messageCount, text(own.body)).toBeGreaterThan(0);
+      expect(
+        (await engine.call('read_conversation', { conversationId: 'carol-p1' }))
+          .body,
+      ).toMatchObject({ success: false, code: 'conversation_not_found' });
+      expect(
+        (
+          await engine.call('read_conversation', {
+            conversationId: 'a-other-project',
+          })
+        ).body,
+      ).toMatchObject({
+        success: false,
+        code: 'conversation_out_of_scope',
+        reason: 'other-project',
+      });
+    });
+
+    test('search_conversations: finds its own Project’s work and nothing of another person’s', async () => {
+      await world();
+      const engine = await connect(delegated('a-caller'));
+      const own = await engine.call('search_conversations', {
+        query: 'zephyrquartz',
+      });
+      expect(own.body?.data?.results, text(own.body)).toEqual([
+        expect.objectContaining({ conversationId: 'a-anchor' }),
+      ]);
+      for (const query of ['CAROL-SECRET', 'OTHER-PROJECT-SECRET']) {
+        const other = await engine.call('search_conversations', { query });
+        expect([query, other.body?.data?.results]).toEqual([query, []]);
+      }
+    });
+
+    test('list_active_work: its own Project’s Sessions only', async () => {
+      await world();
+      const engine = await connect(delegated('a-caller'));
+      const active = await engine.call('list_active_work', {});
+      expect(active.isError, text(active.body)).toBe(false);
+      const sessions = ids(active.body);
+      expect(sessions).toContain('a-peer');
+      expect(sessions).not.toContain('carol-p1');
+      expect(sessions).not.toContain('a-other-project');
+      expect(text(active.body)).not.toContain('CAROL-SECRET');
+    });
+
+    test('get_session_digest: its own Project’s Session; another Project’s and another person’s read as absent', async () => {
+      await world();
+      const engine = await connect(delegated('a-caller'));
+      const own = await engine.call('get_session_digest', {
+        sessionId: 'a-peer',
+      });
+      expect(own.body?.data?.session?.sessionId, text(own.body)).toBe('a-peer');
+      for (const sessionId of ['carol-p1', 'a-other-project'])
+        expect([
+          sessionId,
+          (await engine.call('get_session_digest', { sessionId })).body,
+        ]).toMatchObject([
+          sessionId,
+          { success: false, code: 'session_not_found' },
+        ]);
+    });
+
+    test('settle_conversation: the session owner’s own inbox record, never another person’s conversation', async () => {
+      await world();
+      const engine = await connect(delegated('a-caller'));
+      const own = await engine.call('settle_conversation', {
+        conversationId: 'a-peer',
+        settled: true,
+      });
+      expect(own.body, text(own.body)).toMatchObject({ success: true });
+      const reopened = await engine.call('settle_conversation', {
+        conversationId: 'a-peer',
+        settled: false,
+      });
+      expect(reopened.body, text(reopened.body)).toMatchObject({
+        success: true,
+      });
+      const carols = await engine.call('settle_conversation', {
+        conversationId: 'carol-p1',
+        settled: true,
+      });
+      expect(carols.isError, text(carols.body)).toBe(true);
+      expect(carols.body).toMatchObject({ success: false });
+    });
+
+    test('a session with no recorded owner is refused every person-scoped tool in the set', async () => {
+      await world();
+      const engine = await connect(delegated('nobody-session'));
+      const calls: Record<string, Record<string, unknown>> = {
+        list_conversations: { agent: 'codex-agent' },
+        read_conversation: { conversationId: 'a-peer' },
+        search_conversations: { query: 'zephyrquartz' },
+        list_active_work: {},
+        get_session_digest: { sessionId: 'a-peer' },
+        fork_conversation: { agent: 'codex-agent', conversationId: 'a-peer' },
+        settle_conversation: { conversationId: 'a-peer', settled: true },
+      };
+      for (const [name, args] of Object.entries(calls)) {
+        const refused = await engine.call(name, args);
+        expect([name, refused.isError, refused.body?.code]).toEqual([
+          name,
+          true,
+          'station_control_role_required',
+        ]);
+      }
+    });
+
+    // Claude's in-process credential is `bound`. On a personal Station the
+    // chat owner is the operator, and a bound operator keeps the operator's
+    // reach: other Projects, but still nothing of another person's.
+    test('a bound operator credential held to the set reaches the operator’s other Projects and no other person’s content', async () => {
+      await world();
+      const engine = await connect(bound('a-caller'));
+      const otherProject = await engine.call('get_session_digest', {
+        sessionId: 'a-other-project',
+      });
+      expect(
+        otherProject.body?.data?.session?.sessionId,
+        text(otherProject.body),
+      ).toBe('a-other-project');
+      expect(
+        (await engine.call('get_session_digest', { sessionId: 'carol-p1' }))
+          .body,
+      ).toMatchObject({ success: false, code: 'session_not_found' });
+      const carols = await engine.call('read_conversation', {
+        conversationId: 'carol-p1',
+      });
+      expect(text(carols.body)).not.toContain('CAROL-SECRET');
+      expect(
+        (await engine.call('search_conversations', { query: 'CAROL-SECRET' }))
+          .body?.data?.results,
+      ).toEqual([]);
+      expect(
+        (
+          await engine.call('settle_conversation', {
+            conversationId: 'carol-p1',
+            settled: true,
+          })
+        ).isError,
+      ).toBe(true);
     });
   });
 

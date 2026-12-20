@@ -1,0 +1,9 @@
+{
+  "revision": "5344a399411d9df23be5fbeafe77ece295ad290d",
+
+  "notes": [
+    {"path":"docs/decisions/custom-appearance.md","note":"The dock-cover test now asserts the shares this branch documents: over a scene the chat list takes the bar's 72% panel share and the details card stands on the whole panel (it previously expected both at one tint). Both pages' backing-share claims match the assertion; nothing else in them changed.","inputs":["src-ui/src/__tests__/custom-appearance.browser.test.ts"]},
+
+    {"path":"docs/user/appearance.md","note":"The dock-cover test now asserts the shares this branch documents: over a scene the chat list takes the bar's 72% panel share and the details card stands on the whole panel (it previously expected both at one tint). Both pages' backing-share claims match the assertion; nothing else in them changed.","inputs":["src-ui/src/__tests__/custom-appearance.browser.test.ts"]}
+  ]
+}

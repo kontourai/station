@@ -2062,6 +2062,19 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(result.agent?.stationInstructions).toBeUndefined();
   });
 
+  test('an engine with no Station Control delivery gets no server and no receipt', async () => {
+    const result = await resolverFor({ prompt: 'Authored.' })(
+      baseInput({ provider: 'remote-task' }),
+    );
+    expect(result.agent?.toolServers).toBeUndefined();
+    expect(receiptOf(result)).toBeUndefined();
+  });
+
+  // #6067 second review, finding 7: this is the base commit's own test,
+  // unchanged (`git show 54be624b39:` this file). Muse now takes a chat's
+  // default orchestration tools and nothing else; for the whole server it is
+  // what it was, an engine with no tool server channel, so nothing is
+  // attached and no guidance is prepared.
   test('Muse, which cannot receive station-control, gets no receipt', async () => {
     const result = await resolverFor({ prompt: 'Authored.' })(
       baseInput({ provider: 'muse' }),
@@ -2070,6 +2083,11 @@ describe('Station orchestration instructions (resolution receipt)', () => {
     expect(receiptOf(result)).toBeUndefined();
   });
 
+  // Review finding 6: this is the base commit's own test, unchanged
+  // (`git show 54be624b39:` this file, "OpenCode records the missing guidance
+  // assurance even with Station Control configured"). An OpenCode session
+  // that holds Station Control without the default set is a coordinator's or
+  // the reserved Station Agent's, and reads what it read before #6067.
   test('OpenCode records the missing guidance assurance even with Station Control configured', async () => {
     const result = await resolverFor({ prompt: 'Authored.' })(
       baseInput({ provider: 'opencode' }),

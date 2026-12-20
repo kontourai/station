@@ -1,0 +1,7 @@
+{
+  "revision": "88ed7cce9079541b36deaecbe04b8f42c5bb7338",
+
+  "notes": [
+    {"path":"docs/decisions/html-replies.md","note":"Only a trailing blank line at end of file was removed; content unchanged.","inputs":["docs/decisions/html-replies.md"]}
+  ]
+}

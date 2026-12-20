@@ -56,9 +56,12 @@ const RUNG_GLYPHS: Record<
 export function InboxRowStatusGlyph({
   status,
   compact,
+  animate,
 }: {
   status: Pick<WorkStatus, 'rung' | 'word'>;
   compact?: boolean;
+  /** Last known rows keep the Working mark and stay still. */
+  animate?: boolean;
 }) {
   const Glyph =
     RUNG_GLYPHS[
@@ -72,7 +75,7 @@ export function InboxRowStatusGlyph({
     kind && (
       <LiveStatusGlyph
         kind={kind}
-        animate={kind === 'working'}
+        animate={animate ?? kind === 'working'}
         className="inbox-row__status-glyph"
       />
     )
@@ -212,7 +215,7 @@ export function InboxRowStatusLine({
       data-testid="inbox-row-status"
       title={status.reason}
     >
-      <InboxRowStatusGlyph status={status} />
+      <InboxRowStatusGlyph status={status} animate={status.tone === 'active'} />
       <span className="inbox-row__word">{status.word}</span>
       {status.reason && (
         <>

@@ -1,15 +1,13 @@
 /**
  * @vitest-environment node
  *
- * archive#3427. Nothing in this repo's test suite rendered
- * `ChatDockBody`'s history-failure notice before this file, so a
- * fault injection that deleted the whole
- * `.session-history-error` CSS block left 13 files / 172 tests passing — the
- * bundle ceiling cannot catch it either, since a ceiling is a maximum and
- * deleting CSS only lowers the measurement. These are CSS-shaped assertions
- * for the same reason `mobile-chrome-safety.test.ts`'s are: the geometry and
- * the wrap/clamp policy are authored in the stylesheet, and jsdom does not
- * lay them out.
+ * archive#3427. CSS-shaped assertions for the chat dock's boxed notice
+ * (`.session-history-error`: the missing session record and the dock's
+ * recovery status rows), for the same reason `mobile-chrome-safety.test.ts`'s
+ * are: the wrap/clamp policy is authored in the stylesheet, and jsdom does
+ * not lay it out. The failed history read no longer uses this box: it reports
+ * through `ErrorState`, pinned in `ChatDockBody.historyFailureNotice.test.tsx`
+ * and measured in `ChatDockFailureStack.geometry.test.tsx`.
  */
 
 import { readFileSync } from 'node:fs';
@@ -32,13 +30,13 @@ function ruleBodies(css: string, selector: string): string[] {
   return bodies;
 }
 
-describe('the chat dock history-failure notice (station#3427)', () => {
+describe('the chat dock boxed notice (station#3427)', () => {
   it('wraps and clamps the recorded reason instead of widening the pane (the #3203 policy)', () => {
     const css = read('index.css');
     const [rule] = ruleBodies(css, '.session-history-error__detail');
     expect(
       rule,
-      'missing .session-history-error__detail rule — the span holding transcript.error?.message',
+      'missing .session-history-error__detail rule — the span holding the recorded detail',
     ).toBeDefined();
     // An unbreakable token (ECONNREFUSED host:8443, a long path) must break
     // inside the notice rather than scroll the document sideways.
@@ -58,33 +56,14 @@ describe('the chat dock history-failure notice (station#3427)', () => {
     expect(rule).toMatch(/overflow-y:\s*auto/);
   });
 
-  it('reuses the shared secondary-button treatment instead of a bespoke duplicate', () => {
+  it('the failed history read is not a hand-rolled alert with its own button', () => {
     const css = read('index.css');
-    const chatDock = read('components/conversation/ConversationBody.tsx');
+    const body = read('components/conversation/ConversationBody.tsx');
 
-    // The old bespoke rule matched `button:hover` on specificity and lost on
-    // source order, so hover never took effect — the fix is to reuse
-    // `.button.button--secondary` (already proven two rules above, at
-    // `.session-history-controls__more`), not to keep styling this button
-    // alone. Matches any selector combining `.session-history-error` with a
-    // bare `button` element selector (descendant or child combinator, with
-    // or without surrounding whitespace) — not just the one exact spelling
-    // that shipped before.
+    // The failed read's Retry belongs to `ErrorState`. A bespoke button in
+    // this box matched `button:hover` on specificity and lost on source
+    // order, so hover never took effect.
     expect(css).not.toMatch(/\.session-history-error\s*>?\s*button\s*\{/);
-    expect(chatDock).toContain(
-      'className="button button--secondary session-history-error__retry"',
-    );
-
-    const [retryRule] = ruleBodies(css, '.session-history-error__retry');
-    expect(
-      retryRule,
-      'missing .session-history-error__retry rule',
-    ).toBeDefined();
-    // Positioning only. Reintroducing color/border/background here would
-    // resurrect the duplicate-specificity hazard the shared class exists to
-    // avoid.
-    expect(retryRule).not.toMatch(/\bcolor:/);
-    expect(retryRule).not.toMatch(/\bbackground:/);
-    expect(retryRule).not.toMatch(/\bborder:/);
+    expect(body).not.toContain('session-history-error__retry');
   });
 });

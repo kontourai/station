@@ -36,6 +36,7 @@ import {
 } from '@kontourai/station-contracts/agent';
 import { STATION_AGENT_DISPLAY_NAME } from '@kontourai/station-contracts/agent-identity';
 import {
+  deliversAuthoredToolServers,
   ENGINE_CAPABILITY_MATRICES,
   sessionDeliveryChannels,
 } from '@kontourai/station-contracts/engine-capability-matrix';
@@ -50,10 +51,13 @@ import type {
   ResolvedAgentSkill,
   ResolvedAgentToolServer,
   SessionCapabilityDeliveryMetadata,
+  StationInstructionsReceipt,
 } from '@kontourai/station-contracts/provider';
 import {
   isAcpFamilyEngine,
+  parseStationSessionToolsRecord,
   SESSION_CAPABILITY_DELIVERY_METADATA_KEY,
+  STATION_SESSION_TOOLS_METADATA_KEY,
   SYSTEM_PROMPT_CAPABILITY_ID,
 } from '@kontourai/station-contracts/provider';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
@@ -76,14 +80,20 @@ import { SC_AUTO_APPROVED_TOOLS } from '../../runtime/tools/runtime-control-tool
 import { agentCapabilityUndelivered } from '../../telemetry/metrics.js';
 import { STATION_BROWSER_MCP_SERVER_ID } from '../../tools/station-browser-policy.js';
 import { stationControlToolCatalog } from '../../tools/station-control-mcp-server.js';
+import { restrictedNetworkStationControlTools } from '../../tools/station-control-policy.js';
 import { markCanonicalStationDocsDelivery } from '../../tools/station-docs-binding.js';
 import { stationKnowledgeToolCatalog } from '../../tools/station-knowledge-mcp-server.js';
 import { matchesAgentDefinitionFingerprint } from '../agents/agent-definition-fingerprint.js';
+import {
+  stationToolsDeliverable,
+  stationToolsForAgent,
+} from '../agents/station-tools-server.js';
 import {
   guardUnreviewedToolGrants,
   ToolLibraryRefusal,
 } from '../plugins/tool-library-service.js';
 import { withProjectToolDefaults } from '../projects/project-tools.js';
+import { SESSION_OWNER_ATTRIBUTION_METADATA_KEY } from './session-owner-attribution.js';
 
 export { sessionAgentStartUnavailableReason } from './session-agent-start-policy.js';
 
@@ -129,6 +139,12 @@ interface SessionAgentResolverOptions {
   ) => Promise<boolean>;
   /** The `codex-bound-browser-device-tools` preview (Codex browser/device tools). */
   codexBoundToolsEnabled?: () => boolean;
+  /**
+   * #6067: the Station-wide switch for the default orchestration tools (the
+   * `station-default-tools` preview), read at each resolution. Absent reads
+   * as off, so a resolver nobody wired gives no session the set.
+   */
+  stationDefaultToolsEnabled?: () => boolean;
 }
 
 type ResolveSessionAgent = (
@@ -267,6 +283,64 @@ function withCoordinatorCapabilities(authored: AgentSpec | null): AgentSpec {
  * machinery in `cli-auth.ts` without new design work).
  */
 
+/**
+ * #6067: the default orchestration tools this start gets, or `undefined` for
+ * none. The session's Station tools record is the only thing that can turn
+ * them on (`prepareStart` writes it for a person's own chat); everything
+ * else here only withholds:
+ *
+ * - the Station-wide switch is off, or the person removed the Station tools
+ *   server from the Agent (`tools.stationDefaults: false`);
+ * - a hosted tenant's session, a delegated child, or a session an agent
+ *   started unattributed. The record is never written for these, and they are
+ *   refused again here so a record that reached one anyway grants nothing;
+ * - an execution override, which refuses a start it cannot deliver in full,
+ *   so nothing Station adds on its own account may ride it;
+ * - the reserved Station Agent and a coordinator, which already have Station
+ *   Control, and an engine with no reviewed way to deliver it.
+ *
+ * The tool list is that server's selection on the Agent: its own
+ * `tools.available` narrows the list as it narrows any server's (the
+ * coordinator's rule: what the Agent authored wins), and an empty result
+ * gives nothing. The editor's read model asks the same two functions
+ * (`stationToolsForAgent`, `stationToolsDeliverable`).
+ */
+function stationDefaultToolsForStart(args: {
+  options: SessionAgentResolverOptions;
+  input: ProviderSessionStartInput;
+  slug: string;
+  spec: AgentSpec;
+  deliverable: boolean;
+}): string[] | undefined {
+  const { options, input, slug, spec, deliverable } = args;
+  if (
+    parseStationSessionToolsRecord(
+      input.metadata?.[STATION_SESSION_TOOLS_METADATA_KEY],
+    )?.tools !== 'orchestration'
+  )
+    return undefined;
+  if (options.stationDefaultToolsEnabled?.() !== true) return undefined;
+  if (
+    input.tenantExecutionContext !== undefined ||
+    input.metadata?.delegation !== undefined ||
+    input.metadata?.[SESSION_OWNER_ATTRIBUTION_METADATA_KEY] !== undefined
+  )
+    return undefined;
+  if (input.metadata?.executionAgentId) return undefined;
+  if (
+    !deliverable ||
+    builtinStationAgentSpec(slug) ||
+    spec.tools?.mcpServers?.includes('station-control')
+  )
+    return undefined;
+  // Whether this Agent has the tools, and which, is the Agent's own Station
+  // tools server (`station-tools-server.ts`), the one its editor shows.
+  return stationToolsForAgent(
+    spec.tools,
+    stationControlToolCatalog().map((tool) => tool.name),
+  );
+}
+
 function recordUndelivered(
   provider: EngineId,
   entries: CapabilityUndelivered[],
@@ -379,7 +453,16 @@ async function resolveStationInstructions(args: {
   // resume fallback never reaches this.
   const codexBoundCatalog = boundChannel && !control.coordinatorDerived;
   const assurance = stationControlAssuranceFor(provider, codexBoundCatalog);
-  if (!assurance) {
+  // #6067 review finding 6: OpenCode, Muse and the Copilot SDK have an
+  // assurance only for the default set's header credential. A session that
+  // holds Station Control there some other way (a coordinator, the reserved
+  // Station Agent) is told what it was told before the default set existed:
+  // nothing, receipted for OpenCode.
+  const defaultSetOnly =
+    provider === 'opencode' ||
+    provider === 'muse' ||
+    provider === 'copilot-sdk';
+  if (!assurance || (defaultSetOnly && control.stationDefault !== true)) {
     if (provider === 'opencode') {
       report.stationInstructions = {
         version: 1,
@@ -412,10 +495,8 @@ async function resolveStationInstructions(args: {
   const delegation = input.metadata?.delegation as
     | AgentDelegationContext
     | undefined;
-  const composed = composeStationInstructions({
-    controlTools,
+  const capabilities = {
     browser: browserAllowed && (provider === 'claude' || boundChannel),
-    devices: controlTools.has('device_open'),
     delegated: Boolean(delegation),
     canDelegateFromChild:
       delegation?.mode === 'isolated-child' &&
@@ -445,46 +526,78 @@ async function resolveStationInstructions(args: {
         assurance !== 'bound',
       )) === true &&
       assurance !== 'bound',
-  });
-  if (!composed) return;
-  const base = {
-    version: 1 as const,
-    sections: composed.sections.map((section) => section.id),
-  };
-  if (
-    provider === 'claude' &&
-    authoredPrompt !== undefined &&
-    definition.systemPrompt !== undefined
-  ) {
-    definition.stationInstructions = composed.text;
-    report.stationInstructions = {
-      ...base,
-      channel: 'system-prompt-append',
-      digest: composed.digest,
-      bytes: Buffer.byteLength(composed.text),
-      appendText: composed.text,
+    ...(control.stationDefault === true ? { defaultSet: true } : {}),
+  } as const;
+  /** The receipt, and Claude's append text, for one set of offered tools. */
+  const receiptFor = (
+    offered: ReadonlySet<string>,
+  ): { receipt: StationInstructionsReceipt; append?: string } | undefined => {
+    // Device tools are bound-only, so they are offered exactly when the
+    // session's station-control is `bound` (Claude, or Codex's bound
+    // catalog), narrowed by the same allow/disable lists.
+    const composed = composeStationInstructions({
+      ...capabilities,
+      controlTools: offered,
+      devices: offered.has('device_open'),
+    });
+    if (!composed) return undefined;
+    const base = {
+      version: 1 as const,
+      sections: composed.sections.map((section) => section.id),
     };
-    return;
-  }
-  // ACP can fall back to a fresh native session. Its adapter publishes the
-  // prepared first-turn receipt only once it knows that a resume failed.
-  if (input.resumeCursor !== undefined && provider !== 'acp') return;
-  const firstTurnChannel =
-    provider === 'claude' ||
-    ENGINE_CAPABILITY_MATRICES[provider]?.instructionsInFirstTurn?.state ===
-      'session';
-  if (!firstTurnChannel) return;
-  const firstTurnText = wrapFirstTurnStationInstructions(composed.text);
-  report.stationInstructions = {
-    ...base,
-    channel: 'first-turn',
-    digest: createHash('sha256')
-      .update(firstTurnText)
-      .digest('hex')
-      .slice(0, 16),
-    bytes: Buffer.byteLength(firstTurnText),
-    firstTurnText,
+    if (
+      provider === 'claude' &&
+      authoredPrompt !== undefined &&
+      definition.systemPrompt !== undefined
+    )
+      return {
+        append: composed.text,
+        receipt: {
+          ...base,
+          channel: 'system-prompt-append',
+          digest: composed.digest,
+          bytes: Buffer.byteLength(composed.text),
+          appendText: composed.text,
+        },
+      };
+    // ACP can fall back to a fresh native session. Its adapter publishes the
+    // prepared first-turn receipt only once it knows that a resume failed.
+    if (input.resumeCursor !== undefined && provider !== 'acp')
+      return undefined;
+    const firstTurnChannel =
+      provider === 'claude' ||
+      ENGINE_CAPABILITY_MATRICES[provider]?.instructionsInFirstTurn?.state ===
+        'session';
+    if (!firstTurnChannel) return undefined;
+    const firstTurnText = wrapFirstTurnStationInstructions(composed.text);
+    return {
+      receipt: {
+        ...base,
+        channel: 'first-turn',
+        digest: createHash('sha256')
+          .update(firstTurnText)
+          .digest('hex')
+          .slice(0, 16),
+        bytes: Buffer.byteLength(firstTurnText),
+        firstTurnText,
+      },
+    };
   };
+  // #6067 review finding 7: a start that resolves to a restricted network is
+  // served fewer Station tools (#4769), on every engine: Claude's and Codex's
+  // adapters narrow the list, and the route refuses the rest for the others.
+  // The start's confinement is decided before this resolver runs, so the
+  // text is composed from the tools that are kept. For the default set only:
+  // any other session reads what it read before the default set existed.
+  const offered =
+    control.stationDefault === true && input.confinementPlan?.network
+      ? new Set(restrictedNetworkStationControlTools([...controlTools]))
+      : controlTools;
+  const composed = receiptFor(offered);
+  if (!composed) return;
+  if (composed.append !== undefined)
+    definition.stationInstructions = composed.append;
+  report.stationInstructions = composed.receipt;
 }
 
 export function createSessionAgentResolver(
@@ -605,6 +718,30 @@ export function createSessionAgentResolver(
           'Project tool permissions could not be verified. Try again after restoring the Project and its policy.',
         );
       }
+      // #6067: after the Project's source policy has seen the Agent's own
+      // servers, as for a coordinator's: Station supplies this one itself.
+      const stationDefaultTools = stationDefaultToolsForStart({
+        options,
+        input,
+        slug,
+        spec,
+        deliverable: stationToolsDeliverable(input.provider),
+      });
+      if (stationDefaultTools) {
+        spec = {
+          ...spec,
+          tools: {
+            ...spec.tools,
+            // An Agent that authored no servers keeps its engine's own, as a
+            // Project's tool defaults leave them (`withProjectToolDefaults`).
+            ...(spec.tools?.mcpServers === undefined &&
+            spec.tools?.mcpMode === undefined
+              ? { mcpMode: 'add' as const }
+              : {}),
+            mcpServers: [...(spec.tools?.mcpServers ?? []), 'station-control'],
+          },
+        };
+      }
       if (spec.tools) {
         spec = {
           ...spec,
@@ -706,12 +843,28 @@ export function createSessionAgentResolver(
           toolServersChannel?.state === 'session'
             ? toolServersChannel.builtinStationControlDelivery
             : undefined;
+        // #6067 second review, finding 7: Muse and the Copilot SDK take one
+        // thing on this channel, a chat's default orchestration tools
+        // (`scope: 'default-tools'`). For every other server they are what
+        // they were before that delivery existed: an engine with no
+        // tool-server channel. Such a server is receipted
+        // `engine-unsupported` without being resolved, so a server whose
+        // review is stale leaves the session starting without it, not
+        // refused, and nothing is attached unless the default set is.
+        const defaultSetOnlyChannel =
+          toolServersChannel !== undefined &&
+          !deliversAuthoredToolServers({ toolServers: toolServersChannel });
         const { resolved, undelivered } =
           await resolveCapability<ResolvedAgentToolServer>(
             'toolServers',
             authoredToolServers,
             channels.toolServers,
             async (id) => {
+              if (
+                defaultSetOnlyChannel &&
+                !(stationDefaultTools !== undefined && id === 'station-control')
+              )
+                return { ok: false, reason: 'engine-unsupported' };
               const toolDef = await resolveToolServer(id);
               if (!toolDef) return { ok: false, reason: 'not-found' };
               const reviewed = spec.tools?.mcpServerInstances?.[id];
@@ -741,8 +894,11 @@ export function createSessionAgentResolver(
                     : (toolDef.probe?.toolNames ?? []).map((name) =>
                         originalMcpToolName(id, name),
                       );
-              const selected =
-                spec.tools?.available === undefined
+              const stationDefault =
+                stationDefaultTools !== undefined && id === 'station-control';
+              const selected = stationDefault
+                ? stationDefaultTools
+                : spec.tools?.available === undefined
                   ? undefined
                   : selectedMcpTools(
                       id,
@@ -788,8 +944,13 @@ export function createSessionAgentResolver(
                     };
                 }
               }
+              // #6067: the default set is held to its list by the session's
+              // own credential (the token and the MCP route serve only the
+              // tools it names), not by the engine, so an ACP engine can take
+              // it. Any other selection is still refused there.
               if (
                 isAcpFamilyEngine(input.provider) &&
+                !stationDefault &&
                 (selected !== undefined || disabled.length)
               )
                 return { ok: false, reason: 'engine-unsupported' };
@@ -820,6 +981,7 @@ export function createSessionAgentResolver(
                   ...(coordinatorAdded.has(id)
                     ? { coordinatorGeneration }
                     : {}),
+                  ...(stationDefault ? { stationDefault: true as const } : {}),
                   ...(reviewed && toolDef.id === id
                     ? { wildcardReviewed: true as const }
                     : {}),
@@ -831,6 +993,7 @@ export function createSessionAgentResolver(
                   ...(disabled.length ? { disabledTools: disabled } : {}),
                   ...(spec.tools?.available !== undefined ||
                   spec.tools?.mcpMode !== undefined ||
+                  stationDefault ||
                   disabled.length
                     ? { toolNames: names }
                     : {}),
@@ -845,7 +1008,10 @@ export function createSessionAgentResolver(
         // fallback is moot since this engine has no toolServers channel at
         // all, but attaching an empty array here would misreport an
         // authored-empty override that never happened.
-        if (channels.toolServers) {
+        if (
+          channels.toolServers &&
+          (!defaultSetOnlyChannel || resolved.length > 0)
+        ) {
           definition.toolServers = resolved;
           if (spec.tools?.mcpMode !== undefined)
             definition.toolServerMode = spec.tools.mcpMode;

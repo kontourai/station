@@ -643,13 +643,18 @@ export function mintStationControlMcpHeaderAuth(
   serverId: BuiltinStationApiMcpId = 'station-control',
   coordinatorDerived = false,
   isIssuerCurrent?: () => boolean,
-): { url: string; token: string } {
+  /**
+   * #6067: the only tools this credential serves. Echoed back from the
+   * stored entry, so a caller can require that the bound was applied.
+   */
+  allowedTools?: readonly string[],
+): { url: string; token: string; allowedTools?: readonly string[] } {
   const { token } = mintStationControlMcpToken(
     sessionId,
     'http-header-token',
     undefined,
     tenantExecutionContext,
-    undefined,
+    allowedTools,
     coordinatorDerived
       ? serverId === 'station-knowledge'
         ? 'coordinator-knowledge'
@@ -658,7 +663,12 @@ export function mintStationControlMcpHeaderAuth(
     undefined,
     isIssuerCurrent,
   );
-  return { url: buildStationControlMcpHeaderUrl(port, serverId), token };
+  const held = verifyStationControlMcpTokenEntry(token)?.allowedTools;
+  return {
+    url: buildStationControlMcpHeaderUrl(port, serverId),
+    token,
+    ...(held !== undefined ? { allowedTools: held } : {}),
+  };
 }
 
 /**
@@ -680,7 +690,7 @@ export function mintCodexStationMcpHeaderAuth(input: {
   allowedTools?: readonly string[];
   coordinatorGeneration?: number;
   toolFamilies?: boolean;
-}): { url: string; token: string } {
+}): { url: string; token: string; allowedTools?: readonly string[] } {
   if (input.toolFamilies && input.serverId !== 'station-control')
     throw new Error('Only Station Control has tool families.');
   const generation = input.coordinatorGeneration;
@@ -702,9 +712,14 @@ export function mintCodexStationMcpHeaderAuth(input: {
       : undefined,
     input.toolFamilies === true,
   );
+  // #6067: echoed from the stored entry, as `mintStationControlMcpHeaderAuth`
+  // does, so the Codex adapter can require that the bound was applied before
+  // it delivers the default set.
+  const held = verifyStationControlMcpTokenEntry(token)?.allowedTools;
   return {
     url: buildStationControlMcpHeaderUrl(input.port, input.serverId),
     token,
+    ...(held !== undefined ? { allowedTools: held } : {}),
   };
 }
 

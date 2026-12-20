@@ -15,7 +15,7 @@ import type { ConversationContextBoundaryTranscriptMarker } from '@kontourai/sta
 import type { ConversationHandoffProjection } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
-import { render } from '@testing-library/react';
+import { fireEvent, render } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 
 const { agents, mobile } = vi.hoisted(() => ({
@@ -347,9 +347,13 @@ describe('chat-24 transcript markers', () => {
     );
   });
 
-  /** The disclosure's "Carried" list of the one switch row. */
+  /** The disclosure's "Carried" list of the one switch row, once opened. */
   const carriedItems = (container: HTMLElement) => {
     const [engine] = markers(container, 'engine');
+    const toggle = engine?.querySelector<HTMLElement>(
+      'button[aria-expanded="false"]',
+    );
+    if (toggle) fireEvent.click(toggle);
     const block = [
       ...(engine?.querySelectorAll(
         '.conversation-handoff-boundary__disclosure > div',
@@ -962,6 +966,50 @@ describe('chat-24 transcript markers', () => {
       expect(
         container.querySelectorAll('.message-row--exchange-start').length,
       ).toBeGreaterThan(0);
+    } finally {
+      mobile.current = false;
+    }
+  });
+
+  test('on a phone, no exchange rule is drawn straight after one of Station’s own marker lines', () => {
+    mobile.current = true;
+    try {
+      const messages = transcript(COMPLETED);
+      // A person's message that opens an exchange with its own rule.
+      const plain = renderTranscript(COMPLETED, messages);
+      const opener = plain.container.querySelector<HTMLElement>(
+        '.message-row--exchange-start',
+      )!;
+      const text = opener.querySelector('.message.user')!.textContent!;
+      const at = messages.findIndex(
+        (message) => message.role === 'user' && message.content === text,
+      );
+      expect(at).toBeGreaterThan(0);
+      plain.unmount();
+
+      // The same message with a compaction recorded just before it.
+      const { container } = renderTranscript(COMPLETED, [
+        ...messages.slice(0, at),
+        {
+          id: 'marker-1',
+          role: 'system',
+          content: '',
+          timestamp: messages[at]!.timestamp,
+          contentParts: [
+            { type: 'transcript-marker', content: 'Context compacted' },
+          ],
+        } as ChatMessage,
+        ...messages.slice(at),
+      ]);
+      const rows = [...container.querySelectorAll('article')];
+      const marker = rows.findIndex((row) =>
+        row.querySelector('.transcript-change--event'),
+      );
+      expect(marker).toBeGreaterThan(0);
+      const next = rows[marker + 1]!;
+      expect(next.querySelector('.message.user')?.textContent).toBe(text);
+      // One rule (the marker's), not the marker's and the exchange's.
+      expect(next.querySelector('.message-row--exchange-start')).toBeNull();
     } finally {
       mobile.current = false;
     }

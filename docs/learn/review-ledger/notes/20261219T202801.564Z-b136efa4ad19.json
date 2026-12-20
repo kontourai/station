@@ -1,0 +1,7 @@
+{
+  "revision": "88523a4915beb1f3dbc673e5966c0d960e4cd1e2",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"The 412px Home smoke waits for Recent work; phone bar order in this guide already matches Chat actions, New chat, Restore.","inputs":["docs/guides/responsive-ui.md","tests/cross-runtime-chat-switching.spec.ts"]}
+  ]
+}

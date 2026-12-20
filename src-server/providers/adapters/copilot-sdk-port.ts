@@ -68,6 +68,18 @@ export interface CopilotSdkSessionPort {
   ): Promise<CopilotHistoryRewindResult>;
   /** `session.mcp.restartServer`: stop then start one MCP server. */
   restartMcpServer(serverName: string): Promise<void>;
+  /**
+   * `session.mcp.listConfigured` (experimental in the SDK): the MCP servers
+   * in the session's effective configuration, without starting or waiting
+   * for any. Rejects on a runtime that does not serve the method.
+   */
+  listConfiguredMcpServers(): Promise<CopilotConfiguredMcpServer[]>;
+}
+
+/** One configured MCP server: its config key, and whether policy left it on. */
+export interface CopilotConfiguredMcpServer {
+  name: string;
+  enabled: boolean;
 }
 
 /** One Copilot runtime process and the sessions on it. */
@@ -121,6 +133,11 @@ function sessionPort(session: CopilotSession): CopilotSdkSessionPort {
     rewind: (request) => session.rpc.history.rewind(request),
     restartMcpServer: (serverName) =>
       session.rpc.mcp.restartServer({ serverName }),
+    listConfiguredMcpServers: async () =>
+      (await session.rpc.mcp.listConfigured()).servers.map((server) => ({
+        name: server.name,
+        enabled: server.enabled,
+      })),
   };
 }
 

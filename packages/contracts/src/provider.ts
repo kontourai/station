@@ -377,6 +377,43 @@ export const DELEGATION_APPROVAL_DEFAULT_METADATA_KEY =
   'stationDelegationApprovalDefault';
 
 /**
+ * #6067: whether a session has Station's default orchestration tools
+ * (`STATION_DEFAULT_ORCHESTRATION_TOOLS`), decided once when its conversation
+ * starts and recorded on the start by `prepareStart`. `orchestration` only
+ * for a person's own interactive chat on a personal Station; `none` when
+ * that person's start asked for none. A session with no record has none: a
+ * delegated child, an agent-started or unowned session, a hosted tenant's.
+ * A later session of the same conversation carries its predecessor's record;
+ * nothing changes it mid-conversation. Reserved: a caller-supplied value is
+ * stripped before Station writes its own.
+ */
+export const STATION_SESSION_TOOLS_METADATA_KEY = 'stationSessionTools';
+
+export interface StationSessionToolsRecord {
+  version: 1;
+  tools: 'orchestration' | 'none';
+}
+
+export function parseStationSessionToolsRecord(
+  value: unknown,
+): StationSessionToolsRecord | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value))
+    return undefined;
+  const { version, tools } = value as Record<string, unknown>;
+  if (version !== 1 || (tools !== 'orchestration' && tools !== 'none'))
+    return undefined;
+  return { version: 1, tools };
+}
+
+/**
+ * #6067: the start parameter that asks for a session without the default
+ * orchestration tools, as start `metadata` (`{ stationTools: 'none' }`).
+ * Restrict-only, so it is not reserved: a caller that sets it only removes
+ * tools from the conversation it starts. Any other value is ignored.
+ */
+export const STATION_TOOLS_START_PARAMETER_METADATA_KEY = 'stationTools';
+
+/**
  * Complete set of orchestration evidence fields a public caller may never
  * provide. Keep this list aligned with session-summary model projections:
  * launch plan, typed receipt, requested/effective selector and options, and
@@ -418,6 +455,7 @@ export const RESERVED_ORCHESTRATION_METADATA_KEYS = [
   DELEGATION_GRANT_METADATA_KEY,
   DELEGATION_APPROVAL_DEFAULT_METADATA_KEY,
   PARALLEL_WRITER_DECISION_METADATA_KEY,
+  STATION_SESSION_TOOLS_METADATA_KEY,
 ] as const;
 
 /**
@@ -1427,6 +1465,12 @@ export interface ResolvedAgentToolServer {
   /** Added solely by the coordinator designation, not authored by the Agent or Project. */
   coordinatorDerived?: true;
   coordinatorGeneration?: number;
+  /**
+   * #6067: Station Control added by the session's Station tools record, not
+   * authored by the Agent or Project. Always carries `allowedTools`, and an
+   * adapter that cannot hold the engine to that list delivers nothing.
+   */
+  stationDefault?: true;
   displayName?: string;
   transport?: 'stdio' | 'sse' | 'streamable-http';
   command?: string;

@@ -43,7 +43,7 @@ afterEach(() => {
 });
 
 describe('NotificationContainer decision surface', () => {
-  test('any notification carrying actions holds custom CSS off, whatever its type', () => {
+  test('any notification carrying a command holds custom CSS off, whatever its type', () => {
     notifications = [
       toast({
         actions: [{ label: 'Allow', variant: 'primary', onClick: () => {} }],
@@ -59,6 +59,64 @@ describe('NotificationContainer decision surface', () => {
     notifications = [toast({})];
     const view = render(<NotificationContainer />);
     expect(mountedDecisionSurfaces()).not.toContain('approval-toast');
+    view.unmount();
+  });
+
+  test('a finished-turn notice whose only action opens the chat does not', () => {
+    const onNavigate = () => {};
+    notifications = [
+      toast({
+        type: 'turn-activity',
+        onNavigate,
+        actions: [{ label: 'Open', variant: 'primary', onClick: onNavigate }],
+      }),
+    ];
+    const view = render(<NotificationContainer />);
+    expect(mountedDecisionSurfaces()).not.toContain('approval-toast');
+    view.unmount();
+  });
+
+  test('a notice whose only action is marked as opening a destination does not', () => {
+    notifications = [
+      toast({
+        actions: [{ label: 'Open', opensDestination: true, onClick: () => {} }],
+      }),
+    ];
+    const view = render(<NotificationContainer />);
+    expect(mountedDecisionSurfaces()).not.toContain('approval-toast');
+    view.unmount();
+  });
+
+  test('a command beside a destination action still holds custom CSS off', () => {
+    notifications = [
+      toast({
+        actions: [
+          { label: 'Open', opensDestination: true, onClick: () => {} },
+          { label: 'Undo', onClick: () => {} },
+        ],
+      }),
+    ];
+    const view = render(<NotificationContainer />);
+    expect(mountedDecisionSurfaces()).toContain('approval-toast');
+    view.unmount();
+  });
+
+  test('a pairing request holds custom CSS off though its action only opens the review', () => {
+    notifications = [
+      toast({
+        metadata: { surface: 'connections:pairing' },
+        actions: [{ label: 'Open', opensDestination: true, onClick: () => {} }],
+      }),
+    ];
+    const view = render(<NotificationContainer />);
+    expect(mountedDecisionSurfaces()).toContain('approval-toast');
+    view.unmount();
+  });
+
+  test('an approval request holds custom CSS off even with no actions', () => {
+    notifications = [toast({ type: 'tool-approval' })];
+    const view = render(<NotificationContainer />);
+    expect(mountedDecisionSurfaces()).toContain('approval-toast');
     view.unmount();
   });
 });

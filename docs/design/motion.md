@@ -149,8 +149,10 @@ Declaring an `--ease-in` token does not make a use of it legal.
 
 A hover rule that translates or scales is wrapped in
 `@media (hover: hover) and (pointer: fine)`, so a tap cannot leave the
-control moved. The scroll-to-bottom button is gated that way. Color and
-background hovers are not movement and may stay.
+control moved. Color and background hovers are not movement and may stay;
+the scroll-to-bottom button's hover is one of those. It fades and scales in
+as it appears and out as it leaves, on the fast duration token, so Reduced
+motion shows and removes it at once.
 
 ## Property contract
 

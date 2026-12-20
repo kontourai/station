@@ -118,6 +118,20 @@
   font-size: var(--k-text-sm);
 }
 
+/* A row's value, at its end ("Open project … Station"): a word, in the
+   menu's own face. Only a key chord is set in mono. A long one is cut with an
+   ellipsis before it pushes the label out. */
+.action-overflow__hint {
+  min-width: 0;
+  margin-left: auto;
+  padding-left: var(--k-space-3);
+  overflow: hidden;
+  color: var(--st-text-muted);
+  font-size: var(--k-text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 /* Live state behind the menu with no count of its own (`status`): a dot where
    the count badge would sit. The fact is in the trigger's name; this is its
    glyph. The badge wins when both apply. */
@@ -142,13 +156,67 @@
     transform: scale(1);
   }
 }
+/* The sheet: a title that stays put over rows that scroll under it. The panel
+   is the column, so a list taller than the screen scrolls inside it and ends
+   on its own padding, never under the panel's bottom edge. */
+.composer-popover-panel.action-overflow__sheet {
+  display: flex;
+  flex-direction: column;
+}
+
+/* A chat's title can run to three lines. Two, broken between words. */
+.action-overflow__sheet .responsive-dialog-header strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
+}
+
+/* The inline inset plus a row's own is the header's, so the title, the glyph
+   column and the group names start on one line. */
 .action-overflow__sheet-rows {
+  min-block-size: 0;
+  flex: 1 1 auto;
+  padding: var(--k-space-1) var(--k-space-2) var(--k-space-2);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
+/* The pressed row is the menu's own soft fill. Left to the browser, a touch
+   paints its default highlight over the row, which reads as a row the menu
+   chose to mark. */
 .action-overflow__sheet-rows .menu-row {
   min-block-size: 44px;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.action-overflow__sheet-rows
+  .menu-row:active:not(:disabled, [aria-disabled="true"]) {
+  background: var(--st-selected);
+}
+
+/* A rule runs edge to edge, like the one under the title. */
+.action-overflow__sheet-rows > .action-overflow__separator {
+  width: auto;
+  margin: var(--k-space-1) calc(var(--k-space-2) * -1);
+}
+
+/* A folded group: the shared disclosure, as a row. Its caret takes the glyph
+   slot and its rows step in by one, under its name. */
+.action-overflow__sheet-rows .action-overflow__group {
+  width: 100%;
+  gap: var(--k-space-2);
+  padding: 0 var(--k-space-2);
+}
+
+.action-overflow__group .disclosure-toggle__caret {
+  width: var(--k-space-4);
+  height: var(--k-space-4);
+}
+
+.action-overflow__group-rows {
+  padding-inline-start: calc(var(--k-space-4) + var(--k-space-2));
 }
 
 .action-overflow__choices {

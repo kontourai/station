@@ -5,7 +5,7 @@
   display: flex;
   min-width: 0;
   align-items: center;
-  gap: var(--space-2);
+  gap: var(--k-space-1);
   padding: 0;
   border: 0;
   background: transparent;
@@ -15,12 +15,28 @@
   cursor: pointer;
 }
 
+/* Pointed at, it stays a line of words. The reset above is one class, and the
+   entry sheet's `button:hover` fill is an element and a pseudo-class, which
+   outranks it wherever the two meet, so a box appeared behind every toggle.
+   This is one element more than that rule and still less than any class with
+   `:hover`, so it holds in either stylesheet order and a host that draws the
+   toggle as a row (`.menu-row`) keeps its own hover fill. */
+html button:where(.disclosure-toggle):hover {
+  background: transparent;
+}
+
+/* What answers the pointer is the caret, which takes the label's ink. A host
+   that colours its caret itself outranks this or ties with it. */
+.disclosure-toggle:hover :where(.disclosure-toggle__caret) {
+  color: currentColor;
+}
+
 .disclosure-toggle__caret {
   width: 12px;
   height: 12px;
   flex: 0 0 auto;
   margin: 0;
-  color: var(--text-tertiary);
+  color: var(--k-text-muted);
   transform: rotate(-90deg);
   transition: transform var(--motion-base) var(--ease-standard);
 }
@@ -37,7 +53,7 @@
 }
 
 .disclosure-toggle:focus-visible {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
+  outline: var(--k-focus-ring-width) solid var(--k-focus-ring);
+  outline-offset: var(--k-focus-ring-offset);
+  border-radius: var(--st-radius-control);
 }

@@ -51,6 +51,74 @@ describe('transcriptTurnLandmarks', () => {
     );
   });
 
+  test('Station’s notices open no turn, and a turn Station started is named as its marker names it', () => {
+    const model = rows([
+      { id: 'u-0', role: 'user', content: 'Fix the build', turnId: 't-0' },
+      {
+        id: 'a-0',
+        role: 'assistant',
+        content: 'Half an answer',
+        turnId: 't-0',
+      },
+      // Recovery's notice and a failed turn's marker, stored with a user role.
+      {
+        id: 'n-0',
+        role: 'user',
+        content:
+          '[SYSTEM_EVENT] [TURN_INTERRUPTED] Turn interrupted — the process restarted while this turn was in progress.',
+        interruptedTurnBoundaryId: 'boundary-1',
+      },
+      {
+        id: 'n-1',
+        role: 'user',
+        content: '[SYSTEM_EVENT] [CHAT_ERROR:engine-exited] exited with 143',
+      },
+      {
+        id: 'u-1',
+        role: 'user',
+        content: 'Station restarted while you were working.',
+        turnId: 't-1',
+        turnInterruptedContinuation: true,
+      },
+      {
+        id: 'a-1',
+        role: 'assistant',
+        content: 'Nothing ran twice.',
+        turnId: 't-1',
+      },
+      {
+        id: 'u-2',
+        role: 'user',
+        content: '[Station] The check-back you scheduled is due.',
+        turnId: 't-2',
+        stationCheckBack: true,
+      },
+      {
+        id: 'a-2',
+        role: 'assistant',
+        content: 'The deploy is green.',
+        turnId: 't-2',
+      },
+    ]);
+    const landmarks = transcriptTurnLandmarks(model);
+    expect(
+      landmarks.map(({ prompt, rowIndex, endRowIndex }) => [
+        prompt,
+        rowIndex,
+        endRowIndex,
+      ]),
+    ).toEqual([
+      // The notices stay with the turn they report on.
+      ['Fix the build', 0, 4],
+      ['Continued after restart', 4, 6],
+      ['Scheduled check-back', 6, 8],
+    ]);
+    // No raw tag or Station prompt is offered as a turn's title.
+    expect(landmarks.map(({ prompt }) => prompt).join(' ')).not.toMatch(
+      /SYSTEM_EVENT|\[Station\]|Station restarted while/,
+    );
+  });
+
   test('removing a prompt lets the preceding turn inherit a failure in the changed suffix', () => {
     const before = rows(turns(3));
     const previous = {

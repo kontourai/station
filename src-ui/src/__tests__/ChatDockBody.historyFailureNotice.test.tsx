@@ -2,13 +2,11 @@
  * @vitest-environment jsdom
  *
  * archive#3427 2. Nothing exercised `ChatDockBody`'s history
- * failure notice before this file — an independent review deleted the
- * notice's whole CSS block and 13 files / 172 tests stayed green. This pins
- * the behavior and markup a class-name assertion can reach (see
- * `session-history-error-css.test.ts` for the CSS-shaped half): the notice
- * renders exactly when the bounded history read failed, names the recorded
- * cause verbatim (or the upgrade copy), carries the shared secondary-button
- * treatment, and Retry re-issues the read.
+ * failure notice before this file. This pins when it shows and what it says:
+ * the shared `ErrorState`, only once Station has stopped re-reading the
+ * failed read, with the failure owner's copy (or the upgrade copy) and a
+ * Retry that re-issues the read. Its inset beside the transcript is measured
+ * in `ChatDockFailureStack.geometry.test.tsx`.
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
@@ -52,6 +50,7 @@ const transcriptStateMock = vi.hoisted(() => {
     loading: false,
     upgradeRequired: false,
     error: null as Error | null,
+    recovering: false,
     loadOlder: vi.fn(async () => {}),
     reload: vi.fn(async () => {}),
     setReaderPlace: vi.fn(),
@@ -425,7 +424,9 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
       await vi.advanceTimersByTimeAsync(120_000);
     });
     expect(stalledSignal?.aborted).toBe(true);
-    expect(screen.getByText(/Try again in a moment/)).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe(
+      "Couldn't load messagesRetry",
+    );
     const retry = screen.getByRole('button', {
       name: 'Status unavailable — resync this conversation',
     });
@@ -445,7 +446,107 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
     expect(
       screen.queryByRole('button', { name: /resync this conversation/ }),
     ).toBeNull();
-    expect(screen.queryByText(/Try again in a moment/)).toBeNull();
+    // The read that succeeded cleared the failure it replaced.
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  // The real reader behind the real dock: one read that could not reach
+  // Station is read again before anything is reported, and the read that
+  // lands leaves no failure behind.
+  test('a history read that could not reach Station is re-read before the dock reports it', async () => {
+    const realTranscript = await vi.importActual<
+      typeof import('../hooks/orchestration/useActiveChatTranscript')
+    >('../hooks/orchestration/useActiveChatTranscript');
+    vi.mocked(useActiveChatTranscript).mockImplementation(
+      realTranscript.useActiveChatTranscript,
+    );
+    setClientCredentialResolver(() => ({
+      origin: 'http://localhost:3242',
+      credential: 'fixture',
+    }));
+    let reads = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL) => {
+        const path = new URL(
+          input instanceof Request ? input.url : String(input),
+        ).pathname;
+        if (path === '/.well-known/station/v1')
+          return Response.json({
+            schemaVersion: PUBLIC_HANDSHAKE_SCHEMA_VERSION,
+            environmentId: 'recovery-test',
+            authentication: {
+              scheme: 'bearer',
+              protocolVersion: REMOTE_AUTH_PROTOCOL_VERSION,
+            },
+            transports: {
+              http: REMOTE_AUTH_PROTOCOL_VERSION,
+              sse: REMOTE_AUTH_PROTOCOL_VERSION,
+              websocket: REMOTE_AUTH_PROTOCOL_VERSION,
+            },
+            compatibility: {
+              serverVersion: '0.4.1',
+              protocolVersion: STATION_COMPAT_PROTOCOL_VERSION,
+              minClientProtocol: STATION_COMPAT_MIN_CLIENT_PROTOCOL,
+            },
+            capabilities: { sessionEventWindow: true },
+          });
+        if (
+          path === '/api/orchestration/conversations/thread-alpha/event-window'
+        ) {
+          reads++;
+          if (reads === 1) throw new TypeError('Failed to fetch');
+          return Response.json({
+            success: true,
+            data: {
+              protocolVersion: 1,
+              conversationId: 'thread-alpha',
+              events: [
+                {
+                  sequence: 1,
+                  event: {
+                    eventId: 'recovered-turn',
+                    method: 'turn.started',
+                    provider: 'codex',
+                    threadId: 'thread-alpha',
+                    turnId: 'turn-1',
+                    prompt: 'Recovered question',
+                    createdAt: '2026-11-01T00:00:01.000Z',
+                  },
+                },
+              ],
+              watermark: 1,
+              hasMore: false,
+            },
+          });
+        }
+        throw new Error(`Unexpected recovery request: ${path}`);
+      }),
+    );
+    renderDock(
+      buildSession({
+        conversationId: 'thread-alpha',
+        orchestrationSessionStarted: true,
+      }),
+    );
+    await waitFor(() => expect(reads).toBe(1));
+    // Let the failed read settle into the dock before looking.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    });
+    expect(reads).toBe(1);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /resync this conversation/ }),
+    ).toBeNull();
+
+    expect(
+      await screen.findByText('Recovered question', undefined, {
+        timeout: 5_000,
+      }),
+    ).toBeTruthy();
+    expect(reads).toBe(2);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   test.each(['caught-up', 'closed'] as const)(
@@ -489,31 +590,61 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  test('renders a safe connection failure, with the shared secondary-button Retry affordance', () => {
+  test("a failed refresh over held rows is one shared notice with the failure owner's copy and a Retry", () => {
     transcriptStateMock.current.enabled = true;
     transcriptStateMock.current.error = new Error('ECONNREFUSED host:8443');
-    // The banner (as opposed to the empty-state variant handed to the
-    // lazy-loaded message list) renders only once the pane already has
-    // history to sit above — a subsequent page failing, not a cold arrival.
     transcriptStateMock.current.messages = [
       { role: 'user', content: 'hi', timestamp: 1 },
     ] as any;
     renderDock();
 
     const notice = screen.getByRole('alert');
-    expect(notice.className).toBe('session-history-error');
+    // The shared state owner, not a hand-rolled alert.
+    expect(notice.classList.contains('error-state')).toBe(true);
+    expect(notice.querySelector('.empty--compact')).not.toBeNull();
     expect(notice.textContent).toBe(
-      'Session history is unavailable. Could not reach Station. Check the connection, then try again.Retry',
+      "Couldn't refresh messagesCould not reach Station. Check the connection, then try again.Retry",
     );
+    expect(document.body.textContent).not.toContain('ECONNREFUSED');
 
-    const retry = screen.getByRole('button', { name: 'Retry' });
-    // The shared class the rest of this surface's affordances use
-    // (`.session-history-controls__more` two rules above in index.css) —
-    // not a bespoke, unhovered button.
-    expect(retry.className).toContain('button--secondary');
-
-    fireEvent.click(retry);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(transcriptStateMock.current.reload).toHaveBeenCalledOnce();
+  });
+
+  test("a failed read with nothing held takes the empty transcript's place", () => {
+    transcriptStateMock.current.enabled = true;
+    transcriptStateMock.current.error = new Error('ECONNREFUSED host:8443');
+    renderDock();
+
+    const notice = screen.getByRole('alert');
+    expect(notice.querySelector('.empty--prominent')).not.toBeNull();
+    expect(notice.textContent).toBe(
+      "Couldn't load messagesCould not reach Station. Check the connection, then try again.Retry",
+    );
+    expect(screen.queryByText('Start a chat')).toBeNull();
+    expect(screen.getAllByRole('alert')).toHaveLength(1);
+  });
+
+  test('an unexplained failure says only what failed: Retry already says to try again', () => {
+    transcriptStateMock.current.enabled = true;
+    transcriptStateMock.current.error = new Error('Internal fixture detail');
+    renderDock();
+
+    expect(screen.getByRole('alert').textContent).toBe(
+      "Couldn't load messagesRetry",
+    );
+  });
+
+  test('Retry is pending while the read it started is in flight', () => {
+    transcriptStateMock.current.enabled = true;
+    transcriptStateMock.current.error = new Error('ECONNREFUSED host:8443');
+    transcriptStateMock.current.loading = true;
+    renderDock();
+
+    expect(screen.getByRole('button', { name: 'Retry' })).toHaveProperty(
+      'disabled',
+      true,
+    );
   });
 
   test('renders the upgrade copy, not the raw error, when an upgrade is required', () => {
@@ -526,10 +657,66 @@ describe('ChatDockBody history-failure notice (station#3427)', () => {
     renderDock();
 
     const notice = screen.getByRole('alert');
-    expect(notice.textContent).toContain(
-      'Update Station to use bounded managed-session history.',
-    );
+    expect(notice.textContent).toContain('Update Station to read this chat.');
     expect(notice.textContent).not.toContain('should not print');
+  });
+
+  /*
+   * The screenshot this fixes: a red "Session history is unavailable" banner
+   * over the transcript while the strip above the composer said "Catching
+   * up". A failed read Station is still re-reading is not a failure to report
+   * yet, in the transcript or in the status pill.
+   */
+  test('a failed read Station is still re-reading is reported nowhere until it gives up', async () => {
+    transcriptStateMock.current.enabled = true;
+    transcriptStateMock.current.error = new Error('ECONNREFUSED host:8443');
+    transcriptStateMock.current.recovering = true;
+    transcriptStateMock.current.messages = [
+      { role: 'user', content: 'Held question', timestamp: 1 },
+    ] as any;
+    const session = buildSession({ orchestrationSessionStarted: true });
+    const view = renderDock(session);
+    // The held rows stay on screen under no notice.
+    expect(await screen.findByText('Held question')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    // Recovery gave up: the notice and the pill's Resync appear together.
+    transcriptStateMock.current.recovering = false;
+    view.rerenderSession({ ...session });
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Couldn't refresh messages",
+    );
+    const resync = await screen.findByRole('button', {
+      name: 'Status unavailable — resync this conversation',
+    });
+
+    // The stream dropped again: both go quiet while it reconnects.
+    transcriptStateMock.current.recovering = true;
+    view.rerenderSession({ ...session });
+    expect(screen.queryByRole('alert')).toBeNull();
+    await waitFor(() => expect(resync.isConnected).toBe(false));
+    expect(screen.getByText('Held question')).toBeTruthy();
+  });
+
+  test('with nothing held, a read still being re-read shows the loading stage, not an empty chat or a failure', () => {
+    transcriptStateMock.current.enabled = true;
+    transcriptStateMock.current.error = new Error('ECONNREFUSED host:8443');
+    transcriptStateMock.current.recovering = true;
+    const session = buildSession({ orchestrationSessionStarted: true });
+    const view = renderDock(session);
+
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByText('Start a chat')).toBeNull();
+    expect(
+      document.querySelector('.conversation-loading')?.textContent,
+    ).toContain('Loading messages');
+
+    transcriptStateMock.current.recovering = false;
+    view.rerenderSession({ ...session });
+    expect(document.querySelector('.conversation-loading')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toContain(
+      "Couldn't load messages",
+    );
   });
 
   test.each([
