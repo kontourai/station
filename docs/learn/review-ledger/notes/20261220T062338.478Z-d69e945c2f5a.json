@@ -1,0 +1,7 @@
+{
+  "revision": "1fc601240dbcb5908dc5fb9d317884086727879a",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Compared smoke-live first turn and history with the Agents coverage row. Both widths now require a fully visible answer after streaming settles and one completed turn. No native engine or account participates.","inputs":["tests/agents-new-model-turn.spec.ts"]}
+  ]
+}
