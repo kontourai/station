@@ -820,6 +820,9 @@ The rehearsal uses a separate bundle identifier and pairing scheme. It has
 no direct-download updater configuration. The bundled process birth probe
 uses a PID-specific macOS query and emits the same UTC start-time fingerprint
 as normal desktop Station. An unavailable birth still stops lock admission.
+Desktop staging places a `package.json` declaring ES modules in
+`dist-server/`. This lets Node load the registry bridge and server without
+reading a parent project's manifest outside the sandbox.
 
 Verify the packaged app's startup with an isolated home in its app container.
 Store delivery also needs the production bundle identity, Apple installer
