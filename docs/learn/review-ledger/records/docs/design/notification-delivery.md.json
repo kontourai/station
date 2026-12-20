@@ -142,7 +142,9 @@
 
     "src-ui/src/components/notifications/LazyNotificationContainer.css",
 
-    "src-ui/src/components/attention/NeedsInputReply.tsx"
+    "src-ui/src/components/attention/NeedsInputReply.tsx",
+
+    "src-ui/src/hooks/useAttentionInbox.ts"
   ],
 
   "checks": [
