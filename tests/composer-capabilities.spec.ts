@@ -2,11 +2,11 @@ import { copyFile, mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { STEERING_ENGINE_DURABILITY } from '@kontourai/station-contracts/engine-capability-matrix';
 import type { ProviderDurabilityProfile } from '@kontourai/station-contracts/provider';
-import { expect, type Page, type TestInfo } from '@playwright/test';
+import { expect, type Page, type Route, type TestInfo } from '@playwright/test';
 import { createAuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
-import { test } from './helpers/fixture-audit';
+import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -72,6 +72,13 @@ function json(body: unknown) {
   };
 }
 
+function read(data: unknown) {
+  return (route: Route) =>
+    route.request().method() === 'GET'
+      ? route.fulfill(json({ success: true, data }))
+      : rejectUnexpectedFixtureRequest(route);
+}
+
 async function seedRoutes(
   page: Page,
   executionRequests: Array<Record<string, unknown>>,
@@ -81,6 +88,10 @@ async function seedRoutes(
   blockedRecovery = false,
   continueOnRecovery?: Record<string, unknown>,
 ) {
+  await page.addInitScript((project) => {
+    localStorage.setItem('lastProject', project);
+    localStorage.removeItem('recentAgents');
+  }, PROJECT.slug);
   const prepared = new Map<string, Record<string, unknown>>();
   // Either fixture stops the started turn on a usage limit.
   const stopped = blockedRecovery || continueOnRecovery !== undefined;
@@ -174,20 +185,15 @@ async function seedRoutes(
     page.route('**/api/models/capabilities', (route) =>
       route.fulfill(json({ success: true, data: [] })),
     ),
-    page.route('**/api/projects', (route) =>
-      route.fulfill(json({ success: true, data: [PROJECT] })),
-    ),
-    page.route('**/api/projects/default', (route) =>
-      route.fulfill(
-        json({
-          success: true,
-          data: {
-            ...PROJECT,
-            createdAt: '2026-04-12T00:00:00Z',
-            updatedAt: '2026-04-12T00:00:00Z',
-          },
-        }),
-      ),
+    page.route('**/api/projects', read([PROJECT])),
+    page.route(`**/api/projects/${PROJECT.slug}/layouts`, read([])),
+    page.route(
+      `**/api/projects/${PROJECT.slug}`,
+      read({
+        ...PROJECT,
+        createdAt: '2026-04-12T00:00:00Z',
+        updatedAt: '2026-04-12T00:00:00Z',
+      }),
     ),
     page.route('**/api/agents', (route) =>
       route.fulfill(
@@ -401,8 +407,9 @@ async function seedRoutes(
     page.route('**/agents/*/conversations/*/messages', (route) =>
       route.fulfill(json({ success: true, data: [] })),
     ),
-    page.route('**/api/conversations**', (route) =>
-      route.fulfill(json({ conversations: [] })),
+    page.route(
+      (url) => url.pathname === '/api/conversations',
+      read({ items: [], hasMore: false }),
     ),
     page.route('**/events', (route) => route.abort()),
   ]);
@@ -415,10 +422,6 @@ async function seedRoutes(
  * controls row (an existing reservation limit this spec does not cover).
  */
 async function openDockStartComposer(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('lastProject', 'default');
-    localStorage.removeItem('recentAgents');
-  });
   await page.goto('/?dock=open&maximize=true');
   const add = page
     .locator('#chat-dock')
@@ -443,10 +446,6 @@ async function openDockStartComposer(page: Page) {
 
 /** Home's start composer, which hands its start to the dock (a phone). */
 async function openHomeStartComposer(page: Page) {
-  await page.addInitScript(() => {
-    localStorage.setItem('lastProject', 'default');
-    localStorage.removeItem('recentAgents');
-  });
   await page.goto('/');
   const composer = page.getByRole('form', { name: 'Start work' });
   await expect(
@@ -454,6 +453,7 @@ async function openHomeStartComposer(page: Page) {
       panel.getByRole('button', { name: /^Agent: Codex/ }),
     ),
   ).toBeVisible({ timeout: 15_000 });
+  await closeRunSetup(page);
   return {
     composer,
     started: () =>
@@ -811,10 +811,13 @@ for (const [label, viewport] of [
     await expect
       .poll(() => executionRequests.length, { timeout: 15_000 })
       .toBe(1);
-    expect(executionRequests[0]).toMatchObject({ message: 'read these notes' });
-    // The file went through the new chat's own staging and rode the send.
     expect(prepared.size).toBe(1);
-    expect(JSON.stringify(executionRequests[0])).toContain('stage-0');
+    expect(executionRequests[0]).toMatchObject({
+      message: 'read these notes',
+      attachmentRefs: [
+        { stageId: 'stage-0', name: NOTES.name, source: 'current-composer' },
+      ],
+    });
     await evidence(page, testInfo, `start-composer-sent-${label}.png`);
   });
 
