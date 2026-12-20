@@ -29,9 +29,8 @@ import {
 /**
  * The toast stack loads after the entry bundle (`main.tsx`). When its chunk
  * fails, the failure reads as the stack's own: "Couldn\'t load notifications.",
- * drawn where the toasts stand (fixed, top right) and not in the page flow,
- * where it once squeezed the shell from the bottom edge. Retry imports again
- * and the notices that waited in the eager store draw once.
+ * drawn above framed pages or where the toasts stand in an unframed workspace.
+ * Retry imports again and the notices that waited in the eager store draw once.
  */
 const chunk = vi.hoisted(() => ({ fail: true, attempts: 0 }));
 const notifications = vi.hoisted(
@@ -216,6 +215,7 @@ describe.skipIf(!chromiumAvailable)(
               >
                 Could not save settings. Check your connection and try again.
               </PageCallout>
+              <input type="search" aria-label="Filter settings" />
             </main>
             <LazyNotificationContainer />
           </>,
@@ -227,20 +227,20 @@ describe.skipIf(!chromiumAvailable)(
         });
         try {
           await page.setContent(`<!doctype html><style>${css}</style>
-            <div style="padding:calc(var(--app-toolbar-total-height) + 16px) 20px">
+            <div id="root">
               ${view.container.innerHTML}
             </div>`);
           const save = page.getByRole('alert', { name: 'Settings save error' });
           const notices = page.getByRole('alert').filter({
             hasText: "Couldn't load notifications.",
           });
-          const bottom = await save.evaluate(
+          const bottom = await notices.evaluate(
             (el) => el.getBoundingClientRect().bottom,
           );
-          const top = await notices.evaluate(
+          const top = await save.evaluate(
             (el) => el.getBoundingClientRect().top,
           );
-          expect(top).toBeGreaterThan(bottom);
+          expect(top).toBeGreaterThanOrEqual(bottom);
           if (width === 390) {
             const workspace = page.locator('main');
             await workspace.evaluate((el) => el.setAttribute('inert', ''));
@@ -249,14 +249,17 @@ describe.skipIf(!chromiumAvailable)(
             ).toBe(false);
             await workspace.evaluate((el) => el.removeAttribute('inert'));
           }
-          for (const alert of [save, notices]) {
-            const retry = alert.getByRole('button', { name: 'Retry' });
+          for (const control of [
+            save.getByRole('button', { name: 'Retry' }),
+            page.getByRole('searchbox'),
+            notices.getByRole('button', { name: 'Retry' }),
+          ]) {
             await page.keyboard.press('Tab');
             expect(
-              await retry.evaluate((el) => el.matches(':focus-visible')),
+              await control.evaluate((el) => el.matches(':focus-visible')),
             ).toBe(true);
-            if (width === 390) await retry.tap({ timeout: 3000 });
-            else await retry.click({ timeout: 3000 });
+            if (width === 390) await control.tap({ timeout: 3000 });
+            else await control.click({ timeout: 3000 });
           }
         } finally {
           await page.close();
@@ -264,7 +267,7 @@ describe.skipIf(!chromiumAvailable)(
       },
     );
 
-    test('is a fixed row at the top right and leaves the workspace at the full height', async () => {
+    test('leaves an unframed workspace at full height and clears a page header when one opens', async () => {
       const view = render(<LazyNotificationContainer />);
       await screen.findByRole('alert');
       const row = view.container.innerHTML;
@@ -312,6 +315,21 @@ describe.skipIf(!chromiumAvailable)(
         expect(withIt.top).toBeLessThan(120);
         expect(withIt.right).toBe(20);
         expect(withIt.width).toBeLessThanOrEqual(400);
+        await page.setViewportSize({ width: 390, height: 844 });
+        await page.locator('#workspace').evaluate((workspace) => {
+          workspace.innerHTML =
+            '<div class="page-frame__header"><h1>Automation</h1><button>Pause</button></div>';
+        });
+        const header = page.getByRole('heading', { name: 'Automation' });
+        const bottom = await page
+          .getByRole('alert')
+          .evaluate((el) => el.getBoundingClientRect().bottom);
+        expect(
+          await header.evaluate((el) => el.getBoundingClientRect().top),
+        ).toBeGreaterThanOrEqual(bottom);
+        await page
+          .getByRole('button', { name: 'Pause' })
+          .click({ timeout: 3000 });
       } finally {
         await page.close();
       }

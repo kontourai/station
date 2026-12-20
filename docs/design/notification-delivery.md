@@ -57,6 +57,12 @@ dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
+The [notification stack](../../src-ui/src/components/notifications/LazyNotificationContainer.tsx)
+loads on the first live notice. If the download fails, **Retry** keeps the
+current page and its draft open. It requests a fresh copy of the failed
+Station module, including its styles, and draws notices still waiting in
+memory. **Reload** restarts the entire page. Save any pending edits first.
+
 With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
 keeps requests and failures ahead of routine updates. **Review** opens the
 specific updates grouped together. Closing the summary or letting a routine

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNotificationHistory } from '../../contexts/ToastContext';
+import { retryableUiChunk } from '../../lib/retryableUiChunk';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { OPEN_APPROVAL_QUEUE_EVENT } from '../status/approvalReveal';
 import './LazyNotificationContainer.css';
@@ -8,10 +9,18 @@ import './LazyNotificationContainer.css';
 // store, and the store itself is eager (`ToastContext`), so nothing raised
 // before this chunk arrives is lost. Keeping the stack out of the entry bundle
 // holds the first-paint budget (`scripts/ui-bundle-budget.json`).
-const loadNotificationContainer = () =>
-  import('./NotificationContainer').then((module) => ({
-    default: module.ConnectedNotificationContainer,
-  }));
+const stack = retryableUiChunk(
+  'NotificationContainer',
+  () => import('./NotificationContainer'),
+  () => true,
+);
+
+async function loadNotificationContainer() {
+  // LazyBoundary retries React's load. The browser may still remember the
+  // failed module URL after the Station comes back.
+  stack.resetFailure();
+  return { default: (await stack.load()).ConnectedNotificationContainer };
+}
 
 const NOTIFICATIONS_SURFACE = { id: 'notifications', label: 'notifications' };
 
@@ -37,8 +46,6 @@ export function LazyNotificationContainer() {
       pending={null}
       componentProps={{ openRequest }}
       surface={NOTIFICATIONS_SURFACE}
-      // Where the stack would stand, named for what failed. Retry imports
-      // again, and the notices that waited in the eager store draw once.
       unavailable={(retry) => (
         <div className="notification-container-unavailable">
           <LazyBoundaryError onRetry={retry} surface={NOTIFICATIONS_SURFACE} />

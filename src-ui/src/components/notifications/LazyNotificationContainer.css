@@ -1,43 +1,29 @@
-/* Where the toast stack would stand, so a failed load reads as the stack's own
-   failure and is not a row pushed into the shell from the bottom edge. This
-   file loads with the app: `NotificationContainer.css` is the chunk that
-   failed. */
+/* The failure must be readable without the notification chunk. */
 .notification-container-unavailable {
   position: fixed;
   z-index: var(--layer-notification);
-  top: calc(
-    max(var(--app-toolbar-total-height), var(--save-error-edge, 0px)) +
-    var(--k-space-2)
-  );
+  top: calc(var(--app-toolbar-total-height) + var(--k-space-2));
   right: var(--toast-right-offset, 20px);
   width: min(400px, calc(100vw - 40px));
 }
 
 .notification-container-unavailable > .lazy-boundary__error {
   margin: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
 }
 
-/* While the phone drawer owns navigation, the page and its recovery
-   controls must both stay behind it. */
+/* A persistent error over a page header can block its actions or Settings
+   recovery. Give it its own row above the shell until Retry succeeds. */
+:root:has(.page-frame__header, [data-callout-id="settings-save-error"])
+  .notification-container-unavailable {
+  position: static;
+  order: -1;
+  flex: none;
+  width: auto;
+  padding-top: var(--safe-top);
+}
+
 :root:has(.app__main[inert]) .notification-container-unavailable {
   visibility: hidden;
-}
-
-/* An offline save can fail at the same time as the first toast import.
-   Keep both Retry buttons visible even when the save error wraps. */
-[data-callout-id="settings-save-error"] {
-  anchor-name: --notification-save-error;
-}
-
-@supports (top: anchor(bottom)) {
-  .notification-container-unavailable {
-    --save-error-edge: anchor(--notification-save-error bottom, 0px);
-  }
-}
-
-@supports not (top: anchor(bottom)) {
-  :root:has([data-callout-id="settings-save-error"])
-    .notification-container-unavailable {
-    --save-error-edge: 35dvh;
-  }
 }
