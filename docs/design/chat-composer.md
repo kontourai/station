@@ -1553,7 +1553,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    entry point (`/` opens the slash menu, not the launcher). It leaves out **Open in
    Coding**, which the chat header offers. Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
-   and of the phone's Actions sheet.
+   and of the phone's Actions sheet. On desktop the menu appears once the chat's
+   open read answers; while that read is out the composer holds its 44px slot, so
+   the controls beside it do not move when it arrives.
    With both `side-chats` and `chat-workspace` enabled, the shared chat header
    lists **Open a side chat** under **This chat**, with **Re-reads this chat** as
    its hint. The leading slot shows the side chat's **Back to …** link. With
