@@ -530,19 +530,55 @@ for (const [label, width] of [
               document.documentElement.setAttribute('data-theme', value),
             theme,
           );
-          await page.getByRole('button', { name: 'Send mode: Queue' }).click();
+          await page.emulateMedia({
+            reducedMotion: theme === 'light' ? 'reduce' : 'no-preference',
+          });
+          const queue = page.getByRole('button', { name: 'Send mode: Queue' });
+          if (phase === 'unavailable') {
+            await expect(queue).toHaveAttribute(
+              'title',
+              'Steering unavailable: the host did not report a durability profile.',
+            );
+          }
+          await queue.click();
           const mode = page.getByRole('dialog', {
             name: 'Send mode',
             exact: true,
           });
-          await expect(
-            mode.getByRole('button', { name: /Steer (this turn|when safe)/ }),
-          ).toBeDisabled();
+          const steer = mode.getByRole('button', {
+            name: /Steer (this turn|when safe)/,
+          });
+          await expect(steer).toBeDisabled();
+          if (label === 'phone') {
+            await mode.evaluate(async (panel) => {
+              await Promise.all(
+                panel.getAnimations().map((animation) => animation.finished),
+              );
+            });
+            await expect
+              .poll(() =>
+                steer.evaluate((button) => {
+                  const grip = button
+                    .closest('[role=dialog]')
+                    ?.parentElement?.querySelector(
+                      '.responsive-sheet-handle__grip',
+                    );
+                  if (!grip) return null;
+                  const label = document.createRange();
+                  label.selectNodeContents(button);
+                  return (
+                    label.getBoundingClientRect().top -
+                    grip.getBoundingClientRect().bottom
+                  );
+                }),
+              )
+              .toBeGreaterThanOrEqual(0);
+          }
           await expect(
             mode.getByText(
               phase === 'pending'
                 ? 'Loading steering support…'
-                : 'Steering unavailable: the host did not report a durability profile.',
+                : 'Station couldn’t confirm steering support. Queue your message for the next turn.',
             ),
           ).toBeVisible();
           await evidence(
@@ -552,6 +588,9 @@ for (const [label, width] of [
           );
           await page.keyboard.press('Escape');
           await expect(mode).toBeHidden();
+          await expect(input.getByRole('textbox')).toHaveValue(
+            'keep this follow-up',
+          );
         }
       }
     } finally {

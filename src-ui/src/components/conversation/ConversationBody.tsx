@@ -1520,11 +1520,16 @@ function LiveConversationBody({
         steerPlacement.boundary === 'engine-defined'
       ? 'Stops the step and continues'
       : 'Sends at the next safe boundary';
-  const steeringUnavailableReason = activeSession.orchestrationDurability
+  const steeringNotice = activeSession.orchestrationDurability
     ? undefined
     : activeOrchestrationSessionRead === 'pending'
-      ? 'Loading steering support…'
-      : 'Steering unavailable: the host did not report a durability profile.';
+      ? { message: 'Loading steering support…' }
+      : {
+          message:
+            'Station couldn’t confirm steering support. Queue your message for the next turn.',
+          diagnostic:
+            'Steering unavailable: the host did not report a durability profile.',
+        };
   const busyFollowUp =
     turnInFlight &&
     !stagedAgentChange &&
@@ -2754,7 +2759,7 @@ function LiveConversationBody({
                 true,
                 station,
               ),
-            steeringUnavailableReason,
+            steeringUnavailableReason: steeringNotice?.message,
             canSteer:
               activeSession.conversationActivity?.openTurn?.trigger !==
                 'provider' &&
@@ -3674,7 +3679,8 @@ function LiveConversationBody({
             stopInActivity={stopInPill}
             busyFollowUp={busyFollowUp}
             busyQueueTakesFiles={queueTakesFiles}
-            busySteeringUnavailableReason={steeringUnavailableReason}
+            busySteeringUnavailableReason={steeringNotice?.message}
+            busySteeringDiagnostic={steeringNotice?.diagnostic}
             queueToolbarRef={setQueueToolbar}
             followUpPresentation={{
               effect: steerEffect,

@@ -179,6 +179,18 @@ export function useResponsiveSheetGesture({
       overlayRef.current?.removeAttribute('data-sheet-start-full');
       syncHandle();
     }
+    // Entry translates the panel without resizing it. A ResizeObserver can
+    // leave the grip at the first frame's position, across the first control.
+    const onPanelMotionEnd = (event: AnimationEvent) => {
+      if (
+        event.target === panel &&
+        !cleanupRef.current &&
+        settleTimerRef.current === null
+      )
+        syncHandle();
+    };
+    panel.addEventListener('animationend', onPanelMotionEnd);
+    panel.addEventListener('animationcancel', onPanelMotionEnd);
     window.addEventListener('resize', syncHandle);
     window.visualViewport?.addEventListener('resize', syncHandle);
     const observer =
@@ -194,6 +206,8 @@ export function useResponsiveSheetGesture({
       overlay?.removeAttribute(EXPANDED_ATTRIBUTE);
       if (overlay) publishFullHeight(overlay, null);
       clearInlineGeometry(panel);
+      panel.removeEventListener('animationend', onPanelMotionEnd);
+      panel.removeEventListener('animationcancel', onPanelMotionEnd);
       window.removeEventListener('resize', syncHandle);
       window.visualViewport?.removeEventListener('resize', syncHandle);
       observer?.disconnect();

@@ -287,6 +287,7 @@ interface ChatInputAreaProps {
    */
   busyQueueTakesFiles?: boolean;
   busySteeringUnavailableReason?: string;
+  busySteeringDiagnostic?: string;
   /** Hold the draft as a follow-up instead of steering the open turn. */
   onQueueFollowUp?: () => Promise<void>;
   queueToolbarRef?: (element: HTMLDivElement | null) => void;
@@ -1037,6 +1038,7 @@ function ChatInputAreaContent({
   busySteeringKind = 'native',
   busyQueueTakesFiles = false,
   busySteeringUnavailableReason,
+  busySteeringDiagnostic,
   busyFollowUp = 'queue',
   onQueueFollowUp,
   followUpPresentation,
@@ -1508,8 +1510,6 @@ function ChatInputAreaContent({
   ]
     .filter(Boolean)
     .join(' ');
-  // A turn is in flight. Steer is the default on engines that can take
-  // mid-turn input; otherwise Enter queues until this turn finishes.
   const mentionLocation =
     workingDirectory && mentionProjectSlug
       ? { projectSlug: mentionProjectSlug, workingDir: workingDirectory }
@@ -2408,7 +2408,9 @@ function ChatInputAreaContent({
               : 'Switch to Steer'
           : queuesFiles
             ? 'Messages with attachments are queued.'
-            : (busySteeringUnavailableReason ?? modeLabel)
+            : (busySteeringDiagnostic ??
+              busySteeringUnavailableReason ??
+              modeLabel)
       }
       aria-pressed={canSteer ? steeringSelected : undefined}
       tabIndex={hideMobileSubmit ? -1 : 0}
