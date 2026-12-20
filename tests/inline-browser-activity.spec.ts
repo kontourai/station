@@ -8,6 +8,8 @@ import {
   encodeLiveSurfaceRecord,
   LIVE_SURFACE_FRAMES_CONTENT_TYPE,
 } from '@kontourai/station-contracts/live-surface';
+import type { OrchestrationConversationStreamBinding } from '@kontourai/station-contracts/orchestration';
+import { ORCHESTRATION_STREAM_CAUGHT_UP_EVENT } from '@kontourai/station-contracts/runtime-events';
 import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { expect, type Page, type TestInfo } from '@playwright/test';
 import { agentConnectionFixture } from './helpers/connection-fixtures';
@@ -146,13 +148,39 @@ const base = {
   createdAt: new Date().toISOString(),
 } as const;
 
-// A new frame must follow the same watermark as the conversation window.
-// An unsequenced tool can disappear when the initial read finishes.
+// This fixture has one settled turn followed by one live turn. The history
+// window, session row and stream must agree even if the initial read races
+// the first tool. Station uses the binding's open turn to place the viewer.
+function activity(events: Record<string, unknown>[]) {
+  const last = events.at(-1);
+  const open = last?.turnId === base.turnId && last.method !== 'turn.completed';
+  return {
+    conversationId: 'conv-1',
+    currentThreadId: base.threadId,
+    asOfSequence: events.length,
+    openTurn: open
+      ? {
+          turnId: base.turnId,
+          threadId: base.threadId,
+          startedAt: base.createdAt,
+        }
+      : undefined,
+  };
+}
+
 function emitEvent(page: Page, payload: { event: Record<string, unknown> }) {
   const events = mockConversationEvents(page, 'conv-1', [base.threadId]);
-  return emitMockOrchestrationEvent(page, 'orchestration:event', payload, {
-    sequence: events.length + 1,
-  });
+  const conversation = {
+    conversationId: 'conv-1',
+    currentSessionId: base.threadId,
+    activity: activity([...events, payload.event]),
+  } satisfies OrchestrationConversationStreamBinding;
+  return emitMockOrchestrationEvent(
+    page,
+    'orchestration:event',
+    { ...payload, conversation },
+    { sequence: conversation.activity.asOfSequence },
+  );
 }
 
 async function setup(
@@ -222,21 +250,24 @@ async function setup(
   await page.route('**/api/orchestration/sessions/read-model', (route) => {
     if (route.request().method() !== 'GET')
       return rejectUnexpectedFixtureRequest(route);
+    const events = mockConversationEvents(page, 'conv-1', [base.threadId]);
+    const conversationActivity = activity(events);
+    const status = conversationActivity.openTurn ? 'running' : 'idle';
     return route.fulfill(
       json([
         {
           threadId: 'session-1',
           provider: 'codex',
           projectSlug: 'dev',
-          status: 'running',
-          lifecycleState: 'running',
-          hasActiveTurn: true,
+          status,
+          lifecycleState: status,
+          hasActiveTurn: Boolean(conversationActivity.openTurn),
+          conversationActivity,
           controlMode: 'station-owned',
           answerability: { answerable: true },
           isLoaded: true,
           isPersisted: true,
-          eventCount: mockConversationEvents(page, 'conv-1', [base.threadId])
-            .length,
+          eventCount: events.length,
           createdAt: base.createdAt,
           updatedAt: base.createdAt,
         },
@@ -316,6 +347,11 @@ async function setup(
   await page.goto('/projects/dev?chat=conv-1&dock=open');
   await waitForMockOrchestrationSse(page);
   await expect(page.getByText('Ready.', { exact: true })).toBeVisible();
+  await emitMockOrchestrationEvent(
+    page,
+    ORCHESTRATION_STREAM_CAUGHT_UP_EVENT,
+    {},
+  );
   await emitEvent(page, {
     event: { ...base, method: 'turn.started', prompt: 'Inspect the page' },
   });
