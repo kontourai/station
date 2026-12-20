@@ -64,15 +64,20 @@ test('a CLI that closes input fails sign-in without an uncaught host error', asy
   process.prependListener('uncaughtException', unhandled);
   const manager = new BrowserCodeLoginManager({
     env: async () => process.env,
-    spawn: (_command, _args, options) =>
-      spawn(
+    spawn: (_command, _args, options) => {
+      const child = spawn(
         process.execPath,
         [
           '-e',
           "require('fs').closeSync(0);console.log('https://claude.com/cai/oauth/authorize?state=S&code_challenge=C');console.log('Paste code here if prompted >');setTimeout(()=>{},10000)",
         ],
         { ...options, windowsHide: true },
-      ),
+      );
+      // Windows can accept a write after the child closes fd 0. Close the
+      // parent end too so the real stream reports the refused write.
+      if (process.platform === 'win32') child.stdin.end();
+      return child;
+    },
     verify: async () => ({ state: 'unauthenticated' }),
     capabilities: async () => ({
       engine: 'claude',
@@ -94,7 +99,13 @@ test('a CLI that closes input fails sign-in without an uncaught host error', asy
       expect(manager.get(dir)?.phase).toBe('awaiting-code'),
     );
     manager.submit(dir, 'SAMPLE#CODE', () => true);
-    await vi.waitFor(() => expect(manager.get(dir)?.phase).toBe('failed'));
+    await vi.waitFor(() =>
+      expect(manager.get(dir)).toMatchObject({
+        phase: 'failed',
+        reason:
+          'The code could not reach Claude. Check sign-in status before trying again.',
+      }),
+    );
     await new Promise<void>((resolve) => setImmediate(resolve));
     expect(unhandled).not.toHaveBeenCalled();
   } finally {
