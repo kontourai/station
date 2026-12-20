@@ -87,7 +87,6 @@ function renderBubble(extra: Partial<ChatMessage> = {}) {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={onCopy}
       />
     </QueryClientProvider>,

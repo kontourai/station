@@ -696,7 +696,13 @@ was not signed out everywhere since the message was queued); otherwise the messa
 `device_not_permitted`) and nothing is sent. Station's own coordinator wakes
 (#3628) are also checked against their sender's policy at that moment, and a
 refused one carries `coordinator_retired`, `coordinator_wake_expired`,
-`coordinator_source_unreadable` or `coordinator_preview_disabled`; a person's messages have no such policy. It never stores a full-access
+`coordinator_source_unreadable` or `coordinator_preview_disabled`. Station
+also rechecks its own [restart continuations](../user/settings.md#feature-previews)
+before sending. A replacement Session causes `conversation_binding_changed`.
+An automatic continuation without its original Session binding, with the
+preview off, or for work that is no longer eligible is `refused` with
+`restart_continuation_stale`. A person's **Continue** uses the same turn key
+but does not require the automatic preview. Station never stores a full-access
 grant: an engine restarted to take a held message starts confined. Each
 message keeps its `clientTurnId`, so the
 [delivery lookup](#find-out-what-became-of-a-send) follows it, and Station
@@ -3054,9 +3060,10 @@ metadata uses conservative approval display until a validated form is read. Olde
 classified from their validated input-request payload when the host projects
 its summary.
 
-The conversation pill and Inbox use **Needs input** for input and **Needs
-approval** for permission. Permission takes precedence when both wait, matching
-the attention ladder. Requests answered locally stop asking for attention while
+The Inbox uses **Needs input** for input and **Needs approval** for
+permission. The conversation pill says **Needs approval · Review** for
+permission and **Needs you** for input alone. Permission takes precedence when
+both wait, matching the attention ladder. Requests answered locally stop asking for attention while
 the engine confirms delivery. With no main turn open, the pill still shows
 server-reported background work and its count; its clock starts at the oldest
 reported child start. A pending provider follow-up reads **Waiting for background

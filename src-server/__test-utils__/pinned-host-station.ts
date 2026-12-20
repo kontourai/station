@@ -7,6 +7,7 @@
  * middleware are served by the real API server provider, with the real
  * pinned listener beside the plain one.
  */
+import { join } from 'node:path';
 import { TERMINAL_TICKET_PATH } from '@kontourai/station-contracts/terminal-transport';
 import type { WebSocket } from 'ws';
 import { pinnedVoiceUpgrade } from '../routes/operations/voice.js';
@@ -17,7 +18,10 @@ import {
   configureHostEnrollmentRoutes,
   type HostEnrollmentAuditRecord,
 } from '../runtime/routes/host-enrollment-routes.js';
-import { configureRuntimePublicRoutes } from '../runtime/routes/runtime-routes.js';
+import {
+  configureDevicePairingPublicRoutes,
+  configureRuntimePublicRoutes,
+} from '../runtime/routes/runtime-routes.js';
 import {
   assertRuntimeHttpRouteCoverage,
   type RuntimeHttpRouteRegistration,
@@ -28,6 +32,8 @@ import {
   isBoundRuntimeLocalOperator,
   isRuntimeRequestPrincipalCurrent,
 } from '../security/runtime-request-security.js';
+import { createStationOriginPolicy } from '../security/station-browser-origins.js';
+import { UiBootstrapCapabilities } from '../security/ui-bootstrap-capabilities.js';
 import { PinnedHostListener } from '../services/connections/pinned-host-listener.js';
 import type { EventBus } from '../services/orchestration/event-bus.js';
 import { EnvironmentSecurityService } from '../services/ssh/environment-security-service.js';
@@ -42,6 +48,7 @@ import type { VoiceSessionService } from '../voice/voice-session.js';
 
 /** An authenticated route that reports what the middleware decided. */
 export const PINNED_HOST_PROBE_PATH = '/api/auth/status';
+const RUNNING_TURNS_PATH = '/api/system/core-update/running-turns';
 
 const quiet = () => undefined;
 const logger: Logger = {
@@ -91,6 +98,11 @@ export async function startPinnedHostStation(options: {
   preview?: boolean;
   /** Called by the probe route, inside the request that reached it. */
   onProbe?: (request: Request) => void | Promise<void>;
+  /**
+   * Serves the local-grant exchanges with a secret in the home, as every
+   * production boot does. Off by default: without it they refuse.
+   */
+  localGrant?: boolean;
 }) {
   const { homeDir } = options;
   const security = new EnvironmentSecurityService({ homeDir });
@@ -104,6 +116,10 @@ export async function startPinnedHostStation(options: {
   }> = [];
   const pinned = new PinnedHostListener({ homeDir, intervalMs: 20 });
   pinned.setPreview(() => state.preview);
+  // One set of browser sign-in links for both exchanges, as production has.
+  const uiBootstrap = new UiBootstrapCapabilities();
+  let plainOrigin: string | undefined;
+  const ownOrigins: string[] = [];
   // The production voice upgrade, over a voice service that reports the
   // session it was asked for and echoes what it receives.
   pinned.setVoiceUpgrade(
@@ -152,13 +168,30 @@ export async function startPinnedHostStation(options: {
             security.credentialLocality(credential),
           resolveCredentialMintKind: (credential) =>
             security.credentialMintKind(credential),
-          allowedOrigins: [],
+          // The Station's own origin, known once the plain listener binds.
+          originPolicy: createStationOriginPolicy({
+            configured: [],
+            isOwnedOrigin: async (origin) => ownOrigins.includes(origin),
+          }),
         },
       });
       configureRuntimePublicRoutes(app as never, security);
+      configureDevicePairingPublicRoutes(app as never, security.devicePairing, {
+        ...(options.localGrant
+          ? {
+              localGrant: {
+                secretPath: join(homeDir, 'runtime', 'local-grant.secret'),
+              },
+            }
+          : {}),
+        uiBootstrapCapabilities: uiBootstrap,
+        // A browser redeems its link from the Station's own origin.
+        originPolicy: { admits: async (origin) => origin === plainOrigin },
+      });
       configureHostEnrollmentRoutes(app as never, {
         pairing: security.devicePairing,
         listener: () => pinned,
+        uiBootstrap,
         audit: (record) => audit.push(record),
         issued: (event) => issued.push(event),
       });
@@ -206,6 +239,15 @@ export async function startPinnedHostStation(options: {
           mayApprove: isBoundLocalGrantMintedOperator(c.req.raw),
         });
       });
+      // A stand-in for the running-turns read a restart makes, naming the
+      // credential that reached it in place of a turn's title.
+      (app as unknown as ProbeApp).get(RUNNING_TURNS_PATH, (c) => {
+        const principal = getRuntimeAuthenticatedRequestPrincipal(c.req.raw);
+        return c.json({
+          turns: [{ title: principal?.mintKind ?? null, engine: 'probe' }],
+          hiddenCount: 0,
+        });
+      });
       // The startup guard production runs: an unclassified route stops boot.
       assertRuntimeHttpRouteCoverage(
         (app as unknown as { routes: RuntimeHttpRouteRegistration[] }).routes,
@@ -220,13 +262,17 @@ export async function startPinnedHostStation(options: {
     pinned,
   );
   const { port } = await provider.start();
+  const plain = `http://127.0.0.1:${port}`;
+  plainOrigin = plain;
+  ownOrigins.push(plain);
   return {
     homeDir,
     security,
     pinned,
     audit,
     issued,
-    plain: `http://127.0.0.1:${port}`,
+    uiBootstrap,
+    plain,
     /** Whether a request's principal would still be admitted, checked now. */
     isCurrent: (request: Request) =>
       isRuntimeRequestPrincipalCurrent(request, security),

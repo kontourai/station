@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Re-checked claims citing conversation-message and work-facts: MessagePart adds optional toolTitle/toolServerTitle and the Home line words the running tool; the self-configuring flow is unchanged.","inputs":["docs/guides/self-configuring-agent.md","packages/shared/src/conversation-message.ts","src-ui/src/views/home/work-facts.ts"]}
+  ]
+}

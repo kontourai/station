@@ -1,0 +1,7 @@
+{
+  "revision": "a83bceaa75a4251c9e964c3e44767c82f51349af",
+
+  "notes": [
+    {"path":"docs/security/remote-access-threat-model.md","note":"Added the browser purpose bullet: same proof as cli (HostEnrollmentRequests.complete), same launcher slot as pairing/mint-ui-bootstrap through the shared UiBootstrapCapabilities in runtime-routes.ts, redeemed on pairing/ui-bootstrap; no credential or Device issued.","inputs":["docs/security/remote-access-threat-model.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

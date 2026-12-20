@@ -1,0 +1,7 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed 38b8108026: the coverage matrix's Reopening Station row now lists the rebuilt Project Overview reopen cases and the region bar swap case. The campaign plan links the matrix as its coverage ledger and states nothing about that row's contents, so it remains accurate.","inputs":["docs/guides/e2e-coverage-matrix.md"]}
+  ]
+}

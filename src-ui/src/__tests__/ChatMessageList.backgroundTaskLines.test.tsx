@@ -138,12 +138,7 @@ function renderList() {
   });
   return render(
     <QueryClientProvider client={queryClient}>
-      <ChatMessageList
-        activeSession={session()}
-        fontSize={14}
-        showReasoning
-        showToolDetails
-      />
+      <ChatMessageList activeSession={session()} fontSize={14} showReasoning />
     </QueryClientProvider>,
   );
 }

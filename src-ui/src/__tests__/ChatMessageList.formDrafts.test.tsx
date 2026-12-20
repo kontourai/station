@@ -108,7 +108,6 @@ function view(chat: ChatSession, mount = 'first') {
         activeSession={chat}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
       />
     </QueryClientProvider>
   );

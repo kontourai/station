@@ -14,28 +14,33 @@ export function createReviewedTariffRoutes(deps: {
   ): Promise<{ actorId: string; assertCurrent(): void } | undefined>;
 }) {
   const app = new Hono();
+  const disabled = (c: Context) =>
+    c.json(
+      {
+        success: false,
+        code: 'feature_preview_disabled',
+        settingsPath:
+          '/settings?view=feature-previews&highlight=feature-previews',
+        error: 'Enable reviewed tariff sources in Feature previews.',
+        previewId: 'reviewed-usage-tariffs',
+      },
+      404,
+    );
   app.all('/reviewed-tariffs', async (c) => {
-    if (!deps.enabled())
-      return c.json(
-        {
-          success: false,
-          code: 'feature_preview_disabled',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-          error: 'Enable reviewed tariff sources in Feature previews.',
-          previewId: 'reviewed-usage-tariffs',
-        },
-        404,
-      );
+    if (!deps.enabled()) return disabled(c);
     const authority = await deps.authorize(c);
     if (!authority)
       return c.json({ error: 'Local operator access required' }, 403);
     const service = deps.service();
     if (!service)
       return c.json({ error: 'Private tariff configuration unavailable' }, 503);
+    // A review waiting on the file lock rechecks the preview before it
+    // writes, so turning it off refuses a review already admitted.
+    const previewOff = new Error('Reviewed tariff sources turned off');
     const admission = {
       actorId: authority.actorId,
       assertCurrent() {
+        if (!deps.enabled()) throw previewOff;
         try {
           authority.assertCurrent();
         } catch {
@@ -71,6 +76,7 @@ export function createReviewedTariffRoutes(deps: {
         }
       });
     } catch (error) {
+      if (error === previewOff) return disabled(c);
       return c.json(
         {
           error: 'Tariff review not applied',

@@ -15,10 +15,16 @@ import {
 } from '@kontourai/station-sdk/client';
 import { readActiveLocalStation } from '@kontourai/station-shared/active-local-station';
 import { DEFAULT_SERVER_PORT } from './helpers.js';
-import { createLocalSelfHealCredentialResolver } from './local-self-auth.js';
+import {
+  createLocalSelfHealCredentialResolver,
+  isLocalSelfAuthCandidate,
+} from './local-self-auth.js';
+import { cliHostTransport, homeHasHostIdentity } from './pinned-local-host.js';
 import {
   assertCredentialTransportAllowed,
   getProfileCredentialStore,
+  isCliHostCredentialRef,
+  readCliHostCredential,
 } from './profile-credentials.js';
 import {
   describeKnownProfiles,
@@ -379,19 +385,71 @@ export function configureApiCredential(
     isCurrent: () => true,
   };
   const resolved = getResolvedApiBase();
-  const stationCredential = resolved?.station
-    ? findProfile(resolved.station)?.credentialRef
-    : undefined;
+  const station = resolved?.station ? findProfile(resolved.station) : undefined;
+  const stationCredential = station?.credentialRef;
   // Explicit credential injection stays useful for bootstrap/pairing. Saved
   // saved-Station credentials are resolved only through the platform credential
   // store; no file-backed fallback exists.
+  const overridden =
+    typeof explicit === 'string' || Boolean(process.env.STATION_API_CREDENTIAL);
+  const pinnedRef =
+    !overridden &&
+    stationCredential !== undefined &&
+    isCliHostCredentialRef(stationCredential);
   const credential =
     typeof explicit === 'string'
       ? explicit
       : process.env.STATION_API_CREDENTIAL ||
-        (stationCredential
+        (stationCredential && !pinnedRef
           ? getProfileCredentialStore().get(stationCredential)
           : undefined);
+  // #6019: a saved Station the CLI enrolled with over the pinned local
+  // listener, or one with no credential whose home now has a host identity,
+  // is reached only over that listener. None of its requests go to the
+  // plain listener, with or without a credential.
+  if (
+    station &&
+    new URL(station.endpoint).origin === origin &&
+    (pinnedRef ||
+      (!credential &&
+        isLocalSelfAuthCandidate(station) &&
+        homeHasHostIdentity(station.localService.baseDir)))
+  ) {
+    const pinned =
+      pinnedRef && stationCredential
+        ? readCliHostCredential(stationCredential)
+        : undefined;
+    if (pinned) {
+      setClientCredentialResolver(() => ({
+        credential: pinned.credential,
+        origin,
+        requestAuthority,
+        transport: cliHostTransport(pinned, origin),
+      }));
+      return true;
+    }
+    const selfHeal = createLocalSelfHealCredentialResolver(
+      station.name,
+      origin,
+    );
+    const refused = async (): Promise<Response> => {
+      throw new Error(
+        `Station "${station.name}" is reached only over its private connection to this computer, and the CLI holds no credential for it there. Run \`station mcp-clients authorize --station=${station.name}\` to connect.`,
+      );
+    };
+    setClientCredentialResolver(async () => {
+      const healed = await selfHeal?.();
+      return healed?.pinned
+        ? {
+            credential: healed.credential,
+            origin,
+            requestAuthority,
+            transport: cliHostTransport(healed.pinned, origin),
+          }
+        : { origin, requestAuthority, transport: refused };
+    });
+    return true;
+  }
   if (!credential) {
     // #1098 self-heal: a saved Station with an installed loopback local
     // service but no materialized credential (the state every pre-fix
@@ -407,7 +465,22 @@ export function configureApiCredential(
       assertCredentialTransportAllowed(origin);
       setClientCredentialResolver(async () => {
         const healed = await selfHeal();
-        return healed && { ...healed, requestAuthority };
+        if (!healed) return undefined;
+        // The home can gain an identity key between this choice and the
+        // first request, and self-authorization then enrolls over the
+        // pinned listener. That credential travels only there (#6019).
+        return healed.pinned
+          ? {
+              credential: healed.credential,
+              origin,
+              requestAuthority,
+              transport: cliHostTransport(healed.pinned, origin),
+            }
+          : {
+              credential: healed.credential,
+              origin: healed.origin,
+              requestAuthority,
+            };
       });
       return true;
     }

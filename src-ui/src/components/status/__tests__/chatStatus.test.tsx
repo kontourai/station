@@ -1,7 +1,13 @@
 /** @vitest-environment jsdom */
 
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const glyphRenders = vi.hoisted(() => ({ count: 0 }));
@@ -18,6 +24,7 @@ vi.mock('../LiveStatusGlyph', async (importOriginal) => {
   };
 });
 
+import { loadToolNameWords } from '../../../utils/tool-name-words';
 import { CHAT_STATUS_CELEBRATE_MS, ChatStatusPill } from '../ChatStatusPill';
 import { type ChatStatusInput, deriveChatStatus } from '../chatStatus';
 
@@ -354,10 +361,10 @@ describe('ChatStatusPill', () => {
     );
     expect(
       document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Needs you');
-    expect(screen.getByRole('status').textContent).toBe('Needs you (3)');
+    ).toBe('Needs approval');
+    expect(screen.getByRole('status').textContent).toBe('Needs approval (3)');
     expect(
-      screen.getByRole('button', { name: /Needs you \(3\)/ }),
+      screen.getByRole('button', { name: 'Needs approval (3) · Review' }),
     ).toBeTruthy();
     view.rerender(
       <ChatStatusPill
@@ -365,10 +372,40 @@ describe('ChatStatusPill', () => {
         onRevealApproval={() => {}}
       />,
     );
-    expect(screen.getByRole('status').textContent).toBe('Needs you (4)');
+    expect(screen.getByRole('status').textContent).toBe('Needs approval (4)');
     expect(
-      screen.getByRole('button', { name: /Needs you \(4\)/ }),
+      screen.getByRole('button', { name: 'Needs approval (4) · Review' }),
     ).toBeTruthy();
+  });
+
+  test('an approval reads as the app-wide pill does and offers Review, which reveals the card', () => {
+    const reveal = vi.fn();
+    render(
+      <ChatStatusPill
+        status={deriveChatStatus({ ...base, approvalCount: 1 })}
+        onRevealApproval={reveal}
+      />,
+    );
+    const pill = screen.getByRole('button', {
+      name: 'Needs approval · Review',
+    });
+    expect(pill.textContent).toBe('Needs approval·Review');
+    expect(pill.textContent).not.toContain('Needs you');
+    fireEvent.click(pill);
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
+
+  test('an input request still reads "Needs you", without Review', () => {
+    render(
+      <ChatStatusPill
+        status={deriveChatStatus({ ...base, inputCount: 1 })}
+        onRevealApproval={() => {}}
+      />,
+    );
+    const pill = screen.getByRole('button', {
+      name: 'Needs you — show the request',
+    });
+    expect(pill.textContent).toBe('Needs you');
   });
 
   test.each([
@@ -412,11 +449,40 @@ describe('ChatStatusPill', () => {
       );
     },
   );
+
+  test('a running engine built-in or other-server tool is named in words', async () => {
+    // The phrase tables load after first paint.
+    await loadToolNameWords();
+    const pill = (name: string) => {
+      const view = render(
+        <ChatStatusPill
+          status={deriveChatStatus({
+            ...base,
+            turnLive: true,
+            showRunningTool: true,
+            activity: {
+              ...openTurn,
+              runningTools: [
+                { name, callId: name, startedAt: '2026-09-29T00:01:00Z' },
+              ],
+            },
+          })}
+        />,
+      );
+      const text = document.querySelector(
+        '.chat-status-pill__label',
+      )?.textContent;
+      view.unmount();
+      return text;
+    };
+    expect(pill('TodoWrite')).toBe('Working · Updating the plan');
+    expect(pill('mcp__github__create_issue')).toBe('Working · Creating issue');
+  });
 });
 
 test.each([
   [{ inputCount: 1 }, 'Needs you'],
-  [{ inputCount: 2, approvalCount: 1 }, 'Needs you'],
+  [{ inputCount: 2, approvalCount: 1 }, 'Needs approval'],
   [
     {
       activity: {

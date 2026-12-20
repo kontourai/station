@@ -11,7 +11,8 @@
 //!
 //! The plugin also owns the native text-selection **Cite** item (Android's
 //! floating selection toolbar, iOS's edit menu). The page reports whether the
-//! current selection is citable with `set_cite_available`; a tap dispatches
+//! current selection is citable, and the item's localized label, with
+//! `set_cite_available` (`{ available, label }`); a tap dispatches
 //! `station:native-cite` on the app-origin page's `window`. The init script below is
 //! the page's synchronous signal that this shell carries that hook
 //! (`src-ui/src/platform/native/cite-menu.ts`).

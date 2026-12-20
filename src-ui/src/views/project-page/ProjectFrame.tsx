@@ -75,6 +75,13 @@ interface ProjectFrameProps {
     Partial<ProjectConfig>;
   selected?: string;
   branch?: string;
+  /**
+   * While the branch is read, the width its tag last settled at, held so the
+   * views do not move when it arrives (the caller owns that memory).
+   */
+  branchReserve?: number;
+  /** Records the branch tag's settled width. */
+  branchRef?: (element: HTMLElement | null) => (() => void) | undefined;
   member?: boolean;
   canManageMembers?: boolean;
   children: ReactNode;
@@ -164,6 +171,8 @@ function ProjectFrameContent({
   project,
   selected,
   branch,
+  branchReserve,
+  branchRef,
   member,
   canManageMembers = false,
   children,
@@ -220,7 +229,19 @@ function ProjectFrameContent({
               <div className="project-frame__identity">
                 <ProjectIcon project={project} size={20} fallback="initials" />
                 <strong>{project.name}</strong>
-                {branch && <Tag>{branch}</Tag>}
+                {branch ? (
+                  <span ref={branchRef} className="project-frame__branch">
+                    <Tag>{branch}</Tag>
+                  </span>
+                ) : (
+                  branchReserve !== undefined && (
+                    <span
+                      aria-hidden="true"
+                      className="project-frame__branch"
+                      style={{ inlineSize: branchReserve }}
+                    />
+                  )
+                )}
               </div>
             )}
             <Tabs

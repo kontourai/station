@@ -62,6 +62,7 @@ describe('inboxContextParts', () => {
       localStationName: 'workstation',
     });
     expect(result.station).toBe('build-server');
+    expect(result.engine).toBeUndefined();
   });
 
   test("an item's own fields win over the session's", () => {
@@ -105,17 +106,23 @@ test('an agent named for its engine is not repeated beside it', () => {
   expect(result.engine).toBe('Codex');
 });
 
-test('remote work with no Station name still reads as remote, never as this one', () => {
-  const result = parts({
-    title: 'Which database?',
-    session: session({
-      delegation: {
-        taskId: 'task-1',
-        environmentKind: 'peer',
-        environmentId: 'env-1',
-      },
-    }),
-    localStationName: 'workstation',
-  });
-  expect(result.station).toBe('Another Station');
-});
+test.each([
+  ['peer', 'Paired Station'],
+  ['ssh', 'Another Station'],
+] as const)(
+  'unnamed %s work keeps its own remote label',
+  (environmentKind, expected) => {
+    const result = parts({
+      title: 'Which database?',
+      session: session({
+        delegation: {
+          taskId: 'task-1',
+          environmentKind,
+          environmentId: 'env-1',
+        },
+      }),
+      localStationName: 'workstation',
+    });
+    expect(result.station).toBe(expected);
+  },
+);

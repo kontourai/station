@@ -170,7 +170,6 @@ function renderTranscript(
         activeSession={session(window, messages, overrides)}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
       />
     </PreviewProvider>,
   );

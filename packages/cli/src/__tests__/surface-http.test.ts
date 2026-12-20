@@ -1606,7 +1606,7 @@ describe('CLI surface commands over HTTP', () => {
         });
         await expect(
           runCli(['connections', 'models', '--station=this-computer']),
-        ).rejects.toThrow('The CLI cannot use it yet');
+        ).rejects.toThrow('The CLI cannot use it;');
         expect(
           getProfileCredentialStore().status({ kind: 'station-bearer', id }),
         ).toBe('unavailable');

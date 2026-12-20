@@ -15,7 +15,7 @@ export function ProjectEngineAccount({
   id: string;
   scope: ApiRequestScope;
   agentProfile?: string | null;
-  children(label?: string): React.ReactNode;
+  children(label: string | undefined, pending: boolean): React.ReactNode;
 }) {
   const accounts = useEngineAccountsQuery(id, scope, true);
   const ref =
@@ -25,7 +25,7 @@ export function ProjectEngineAccount({
   const current = !accounts.isError
     ? accounts.data?.accounts.find((account) => account.ref === ref)
     : undefined;
-  return children(current?.label);
+  return children(current?.label, accounts.isPending);
 }
 
 export function ProjectDefaultsCard({
@@ -67,12 +67,22 @@ export function ProjectDefaultsCard({
               scope={scope}
               agentProfile={defaults.agent.execution?.credentialProfileRef}
             >
-              {(label) =>
-                label && (
+              {(label, pending) =>
+                // The row arrived with the accounts read and pushed Approvals
+                // and the cards below down; while that read is out it holds
+                // its line.
+                pending ? (
                   <>
                     <dt>Account</dt>
-                    <dd>{label}</dd>
+                    <dd className="project-overview__pending">Checking</dd>
                   </>
+                ) : (
+                  label && (
+                    <>
+                      <dt>Account</dt>
+                      <dd>{label}</dd>
+                    </>
+                  )
                 )
               }
             </ProjectEngineAccount>

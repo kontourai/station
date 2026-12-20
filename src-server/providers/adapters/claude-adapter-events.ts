@@ -1324,6 +1324,7 @@ export function mapClaudeSdkMessage({
     if (message.parent_tool_use_id !== null) return;
     const content = message.message?.content;
     if (!Array.isArray(content)) return;
+    const toolTitles = claudeToolUseTitles(message);
     for (const block of content) {
       if (
         !block ||
@@ -1353,6 +1354,7 @@ export function mapClaudeSdkMessage({
         method: 'tool.started',
         toolCallId: toolUse.id,
         toolName: toolUse.name,
+        ...toolTitles.get(toolUse.id),
         arguments: toolUse.input,
       });
     }
@@ -2019,4 +2021,43 @@ export function mapClaudeDecisionToPermissionResult(
     message: 'User cancelled the permission request.',
     interrupt: true,
   };
+}
+
+const MAX_TOOL_TITLE_CHARS = 80;
+
+/**
+ * Claude Code's own display names for this message's tool calls
+ * (`tool_use_meta`: `display_name` and `server_display_name`, sent for
+ * claude.ai connectors), by tool-use id. Engine text, so each is shown in its
+ * display form and bounded; a malformed entry is skipped.
+ */
+function claudeToolUseTitles(
+  message: unknown,
+): ReadonlyMap<string, { toolTitle?: string; toolServerTitle?: string }> {
+  const titles = new Map<
+    string,
+    { toolTitle?: string; toolServerTitle?: string }
+  >();
+  const meta =
+    message && typeof message === 'object'
+      ? Reflect.get(message, 'tool_use_meta')
+      : undefined;
+  if (!Array.isArray(meta)) return titles;
+  const text = (value: unknown) =>
+    typeof value === 'string'
+      ? sanitizeUntrustedDisplayText(value, MAX_TOOL_TITLE_CHARS) || undefined
+      : undefined;
+  for (const entry of meta) {
+    if (!entry || typeof entry !== 'object') continue;
+    const id = Reflect.get(entry, 'id');
+    if (typeof id !== 'string' || !id) continue;
+    const toolTitle = text(Reflect.get(entry, 'display_name'));
+    const toolServerTitle = text(Reflect.get(entry, 'server_display_name'));
+    if (!toolTitle && !toolServerTitle) continue;
+    titles.set(id, {
+      ...(toolTitle ? { toolTitle } : {}),
+      ...(toolServerTitle ? { toolServerTitle } : {}),
+    });
+  }
+  return titles;
 }

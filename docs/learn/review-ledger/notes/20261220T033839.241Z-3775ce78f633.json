@@ -1,0 +1,7 @@
+{
+  "revision": "750ef280965afba1e12485355a2cfec9bd28d93a",
+
+  "notes": [
+    {"path":"docs/decisions/html-replies.md","note":"Added the html-reply-selection report: checked against html-reply-document.ts (bootstrap reporter, 4,096-char limit, 64-char context, proxy forwarding gated on userActivation.hasBeenActive), HtmlReply.tsx (frame check, gesture, limit, store) and the browser test that a pre-gesture report is not offered; iOS long-press note matches the device run.","inputs":["docs/decisions/html-replies.md"]}
+  ]
+}

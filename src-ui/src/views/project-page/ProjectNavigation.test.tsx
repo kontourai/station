@@ -41,7 +41,15 @@ afterEach(() => {
   cleanup();
 });
 
-function Frame({ member }: { member: boolean }) {
+function Frame({
+  member,
+  branch,
+  branchReserve,
+}: {
+  member: boolean;
+  branch?: string;
+  branchReserve?: number;
+}) {
   const pathname = useNavigation((state) => state.pathname);
   const selected = pathname.endsWith('/files')
     ? '@files'
@@ -55,6 +63,8 @@ function Frame({ member }: { member: boolean }) {
       project={{ id: 'project-a', slug: 'demo', name: 'Docs Site' }}
       selected={selected}
       member={member}
+      branch={branch}
+      branchReserve={branchReserve}
     >
       {member ? (
         'Shared project body'
@@ -148,4 +158,24 @@ test('the Views card opens the same Add view dialog at desktop and phone widths'
   expect(
     screen.getByRole('dialog', { name: 'Views in Docs Site' }),
   ).toBeTruthy();
+});
+
+test('while git status is read the branch slot keeps the width its tag last had', () => {
+  navigationStore.navigate('/projects/demo');
+  const frame = (branch?: string, branchReserve?: number) => (
+    <NavigationProvider>
+      <Frame member={false} branch={branch} branchReserve={branchReserve} />
+    </NavigationProvider>
+  );
+  const view = render(frame());
+  const slot = () =>
+    view.container.querySelector<HTMLElement>('.project-frame__branch');
+  // Nothing remembered and nothing read: no slot.
+  expect(slot()).toBeNull();
+  view.rerender(frame(undefined, 176));
+  expect(slot()?.style.inlineSize).toBe('176px');
+  expect(slot()?.getAttribute('aria-hidden')).toBe('true');
+  view.rerender(frame('main'));
+  expect(slot()?.textContent).toBe('main');
+  expect(slot()?.style.inlineSize).toBe('');
 });

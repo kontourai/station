@@ -1,0 +1,23 @@
+{
+  "revision": "8cfa70e23ff8e15fb674c2aefe6f1d4e89fa435a",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Since the last note, only the self-heal resolver changed: when self-authorization enrolled over the pinned listener it now returns cliHostTransport instead of dropping the binding. Citing pages' claims about credential resolution are unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Since the last note, only the self-heal resolver changed: when self-authorization enrolled over the pinned listener it now returns cliHostTransport instead of dropping the binding. Citing pages' claims about credential resolution are unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Since the last note, only the self-heal resolver changed: when self-authorization enrolled over the pinned listener it now returns cliHostTransport instead of dropping the binding. Citing pages' claims about credential resolution are unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"Since the last note, only the self-heal resolver changed: when self-authorization enrolled over the pinned listener it now returns cliHostTransport instead of dropping the binding. Citing pages' claims about credential resolution are unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"examples/portable-author-kit/README.md","note":"Since the last note, only the self-heal resolver changed: when self-authorization enrolled over the pinned listener it now returns cliHostTransport instead of dropping the binding. Citing pages' claims about credential resolution are unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"examples/related-reports/README.md","note":"Since the last note, only the self-heal resolver changed: when self-authorization enrolled over the pinned listener it now returns cliHostTransport instead of dropping the binding. Citing pages' claims about credential resolution are unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"examples/related-terminal/README.md","note":"Since the last note, only the self-heal resolver changed: when self-authorization enrolled over the pinned listener it now returns cliHostTransport instead of dropping the binding. Citing pages' claims about credential resolution are unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Since the last note, only the self-heal resolver changed: when self-authorization enrolled over the pinned listener it now returns cliHostTransport instead of dropping the binding. Citing pages' claims about credential resolution are unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Since the last note, only the self-heal resolver changed: when self-authorization enrolled over the pinned listener it now returns cliHostTransport instead of dropping the binding. Citing pages' claims about credential resolution are unchanged.","inputs":["packages/cli/src/commands/core-api.ts"]}
+  ]
+}

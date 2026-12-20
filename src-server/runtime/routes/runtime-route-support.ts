@@ -800,6 +800,10 @@ export function configureRuntimeSupportServices(
     {
       resolveProjectId: resolveSessionProjectId,
       resolveChatTitle,
+      peerTasks: {
+        store: context.orchestrationEventStore,
+        preview: context.featurePreviews.stationFleet,
+      },
       readFinishedAlertHold,
       onReplayedDelivery: (notification) =>
         options.coordinatorWakes?.()?.observeNotification(notification),
@@ -952,6 +956,8 @@ export function configureRuntimeSupportServices(
             enabled: () => true,
             disabled: () => false,
           }) === true,
+        generation: () =>
+          context.featurePreviews.generation('isolated-github-repairs'),
         policy: automationStore,
         ledger: () => automationLedger.get(),
         tasks: context.taskGraphService,

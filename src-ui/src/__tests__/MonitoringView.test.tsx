@@ -2,6 +2,7 @@
  * @vitest-environment jsdom
  */
 
+import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import { StationHttpError } from '@kontourai/station-sdk';
 import {
   cleanup,
@@ -55,7 +56,12 @@ const fleetRoutingReceiptsFixture = vi.hoisted(() => ({
 }));
 
 const orchestrationSessionsFixture: {
-  data: Array<{ lifecycleState?: string; hasActiveTurn?: boolean }> | undefined;
+  data:
+    | Pick<
+        OrchestrationSessionSummary,
+        'threadId' | 'lifecycleState' | 'hasActiveTurn'
+      >[]
+    | undefined;
   status: 'pending' | 'error' | 'success';
   refetch: () => void;
 } = { data: [], status: 'success', refetch: () => {} };
@@ -243,8 +249,8 @@ describe('MonitoringView shell port', () => {
   // from the session projection the dock reads. Same projection now.
   test('counts a running orchestration session the dock can see', () => {
     orchestrationSessionsFixture.data = [
-      { lifecycleState: 'running', hasActiveTurn: true },
-      { lifecycleState: 'completed', hasActiveTurn: false },
+      { threadId: 'live', lifecycleState: 'running', hasActiveTurn: true },
+      { threadId: 'done', lifecycleState: 'completed', hasActiveTurn: false },
     ];
 
     render(<MonitoringViewWithBoundary />);
@@ -259,9 +265,9 @@ describe('MonitoringView shell port', () => {
 
   test('a Station with only finished sessions reports none active', () => {
     orchestrationSessionsFixture.data = [
-      { lifecycleState: 'completed' },
-      { lifecycleState: 'failed' },
-      { lifecycleState: 'canceled' },
+      { threadId: 'done', lifecycleState: 'completed' },
+      { threadId: 'failed', lifecycleState: 'failed' },
+      { threadId: 'canceled', lifecycleState: 'canceled' },
     ];
 
     render(<MonitoringViewWithBoundary />);

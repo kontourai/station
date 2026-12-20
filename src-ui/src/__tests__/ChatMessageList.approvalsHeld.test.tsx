@@ -165,7 +165,6 @@ function Harness({ session, held }: { session: ChatSession; held: boolean }) {
       approvalsHeld={held}
       fontSize={13}
       showReasoning={false}
-      showToolDetails={false}
     />
   );
 }

@@ -2945,10 +2945,13 @@ div.chat-input
   padding-inline: 0;
 }
 
-.chat-input[data-phone-compact]
-  .chat-status-pill__island[data-active]:has([data-tone="attention"]) {
-  padding: var(--k-space-1);
-  border-color: var(--k-caution);
+/* An attention pill draws its own caution capsule at the touch floor, with
+   its own inline padding, rather than the island framing a borderless pill. */
+.chat-input[data-phone-compact] .chat-status-pill[data-tone="attention"] {
+  min-height: var(--touch-target-min);
+  padding-inline: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-caution);
+  border-radius: var(--st-radius-pill);
   background: var(--k-panel);
 }
 

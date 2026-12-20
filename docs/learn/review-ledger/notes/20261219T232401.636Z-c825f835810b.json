@@ -1,0 +1,7 @@
+{
+  "revision": "736a301d0974bfc3105f59bbc183fa816ab5d3b7",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Compaction section: added that turning the preview off holds a request before generation and refuses an in-progress policy change, and that a reserved boundary still applies at the next cold start; checked against context-compaction.ts and its service tests.","inputs":["docs/guides/agent-efficiency.md","src-server/services/orchestration/context-compaction.ts"]}
+  ]
+}

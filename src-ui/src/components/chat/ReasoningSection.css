@@ -1,0 +1,7 @@
+/* The step's size after its headline ("· 412 words"), kept whole while the
+   headline takes the ellipsis. */
+.reasoning-section__meta {
+  flex-shrink: 0;
+  color: var(--k-text-muted);
+  white-space: pre;
+}

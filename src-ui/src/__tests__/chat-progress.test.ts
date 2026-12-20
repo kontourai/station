@@ -74,7 +74,8 @@ describe('chat progress utils', () => {
         },
       ]),
     ).toEqual({
-      label: 'Working · search files',
+      // The running row's own words, not "Working · search files".
+      label: 'Searching search files',
       toolName: 'search files',
     });
   });

@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/design/mcp-ui-host.md","note":"Re-checked MCP UI host claims against ToolCallDisplay, conversationTranscriptParts and runtime-events: titles ride tool parts for display only; an unknown one-word server/tool name stays plain (MCPToolUIFrame test), MCP app resolution and frames unchanged.","inputs":["docs/design/mcp-ui-host.md","packages/contracts/src/runtime-events.ts","src-ui/src/__tests__/MCPToolUIFrame.test.tsx","src-ui/src/components/chat/ToolCallDisplay.tsx","src-ui/src/hooks/orchestration/conversationTranscriptParts.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "1b40e90e2915f7b817d79e72a8b15208a4a518ac",
+
+  "notes": [
+    {"path":"docs/guides/machine-relationships.md","note":"machine-relationships.md says Open task shows the receiving Station, status and read-only text replies with Paired Station chats off; PeerTaskResult still shows those via PeerTaskHeader, adds a Copy answer action and a Task replies log label. Claim holds.","inputs":["src-ui/src/components/session-detail/PeerTaskResult.tsx"]}
+  ]
+}

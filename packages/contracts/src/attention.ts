@@ -84,6 +84,14 @@ export type AttentionRequestInspection =
       title: string;
       guardianReason?: string;
       body?: string;
+      /** The tool the request gates, as one bounded display line. */
+      toolName?: string;
+      /**
+       * One bounded, redacted line naming which command or file the call
+       * touches (`toolRequestPreview`); an aid to recognising the call, not
+       * a full disclosure of it.
+       */
+      preview?: string;
       /** Complete, safely displayable command or tool arguments for inline approval. */
       decisionBody?: string;
       openedAt: string;
@@ -374,7 +382,9 @@ export interface GateExceptionAttentionItem extends AttentionItemBase {
  * session's `displayTitle`, falling back to `'Untitled session'` — never a
  * thread id (station#3139).
  */
-export interface SessionFailedAttentionItem extends AttentionItemBase {
+export interface SessionFailedAttentionItem
+  extends AttentionItemBase,
+    Pick<AttentionSessionEnvironment, 'environmentKind' | 'environmentName'> {
   kind: 'session-failed';
   source: { threadId: string };
   code?: ProviderFailureCode;
