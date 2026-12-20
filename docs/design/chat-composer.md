@@ -1478,7 +1478,11 @@ the summary counts reasoning steps separately from tools. Opening the group
 keeps reasoning disclosures among the calls in their original order. Every
 live chat shows reasoning: each reasoning row is headlined and expands inline,
 so the former **Show reasoning** setting is retired, as is **Show tool
-details** (every tool row expands). Read-only readers (a record, the first-run
+details** (every tool row expands). Claude sends its reasoning only when asked:
+Station starts Claude Code 2.1.94 and later with `--thinking-display
+summarized`, so its thinking arrives as a summary in place of the empty
+thinking blocks Claude Code otherwise streams; an older or unreadable Claude
+Code version is started without the flag and shows no Claude reasoning. Read-only readers (a record, the first-run
 sample, child work) still leave reasoning out. Standalone reasoning keeps its
 existing disclosure; commentary, artifacts, errors and
 approval controls retain their visible boundaries. While the summary's code is
