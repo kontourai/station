@@ -1028,3 +1028,36 @@ test('phone uses a closeable Inbox dialog', () => {
   );
   expect(close).toHaveBeenCalledOnce();
 });
+
+test('the bell names the executing Station and opens its task result before the sessions list loads', () => {
+  const sessionId = 'peer-delegation:1234';
+  notifications = [
+    {
+      ...updates()[0],
+      metadata: {
+        sessionId,
+        threadId: sessionId,
+        chatTitle: 'Verify the release',
+        environmentKind: 'peer',
+        environmentName: 'Workshop',
+        envelope: {
+          v: 1,
+          source: { kind: 'system', subsystem: 'turn-completion' },
+          audience: { kind: 'session-readers', sessionId },
+          urgency: 'done',
+          target: {
+            kind: 'path',
+            path: '/?surface=chat&session=peer-delegation%3A1234',
+          },
+          interrupt: 'default',
+        },
+      },
+    },
+  ];
+  mount();
+  expect(screen.getByText('Verify the release')).toBeTruthy();
+  expect(screen.getByTitle('Station: Workshop')).toBeTruthy();
+  expect(
+    screen.getByRole('link', { name: 'Open task' }).getAttribute('href'),
+  ).toBe('/?surface=chat&session=peer-delegation%3A1234');
+});

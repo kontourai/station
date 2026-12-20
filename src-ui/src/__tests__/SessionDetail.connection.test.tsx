@@ -460,12 +460,16 @@ test.each([true, false])(
     if (authorized) {
       await screen.findByText('Read through Receiver.');
       expect(
+        screen.getByTitle('Station: Receiver').closest('header'),
+      ).toBeTruthy();
+      expect(
         urls.some((url) => url.includes('/peer-record-on-source/event-window')),
       ).toBe(false);
       expect(screen.queryByRole('textbox')).toBeNull();
       expect(screen.queryByTestId('session-peer-transcript-note')).toBeNull();
     } else {
       await screen.findByText('Station unavailable');
+      expect(screen.getByTitle('Station: Receiver')).toBeTruthy();
       expect(screen.getByRole('button', { name: 'Retry' })).toBeTruthy();
       expect(urls.some((url) => url.includes('/event-window'))).toBe(false);
       expect(screen.queryByText('insufficient_scope')).toBeNull();
@@ -563,8 +567,22 @@ test('an enrolled route with a missing credential cannot fall back to the browse
     'missing',
   );
   await screen.findByRole('button', { name: 'Retry' });
+  expect(screen.getByTitle('Station: Receiver')).toBeTruthy();
   expect(request).not.toHaveBeenCalled();
   expect(screen.queryByText('Report ready')).toBeNull();
+});
+
+test('a final event without text keeps the streamed result and its Station', async () => {
+  showTask(async () =>
+    taskPage([
+      { ...completedReply, method: 'content.text-delta', sequence: 1 },
+      { ...completedReply, text: undefined },
+    ]),
+  );
+  expect(screen.getByTitle('Station: Receiver')).toBeTruthy();
+  await screen.findByText('Report ready');
+  expect(screen.getByText('Done')).toBeTruthy();
+  expect(screen.getByTitle('Station: Receiver')).toBeTruthy();
 });
 
 test('without paired chats, the sender follows task pages and replaces streamed text with the final answer', async () => {
@@ -595,7 +613,7 @@ test('without paired chats, the sender follows task pages and replaces streamed 
   });
   await screen.findByText('Report pending');
   expect(
-    screen.getByRole('heading', { name: 'Task on Receiver' }),
+    screen.getByRole('heading', { name: /Station: Receiver/ }),
   ).toBeTruthy();
   expect(screen.getByText('Running')).toBeTruthy();
   await screen.findByText('Report ready', {}, { timeout: 4000 });

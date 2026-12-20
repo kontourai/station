@@ -226,7 +226,7 @@ test.each([false, true])(
     expect(
       screen.getByText('Claude Code compacts it on its own.'),
     ).toBeTruthy();
-    expect(screen.getByText(/\$0\.9600 est\./)).toBeTruthy();
+    expect(await screen.findByText(/\$0\.9600 est\./)).toBeTruthy();
     const account = within(
       screen.getByRole('region', { name: 'Account limits' }),
     );
@@ -322,7 +322,7 @@ test.each([false, true])(
     ).toBe('60');
     expect(screen.getByText('Amazon Bedrock · Work')).toBeTruthy();
     expect(screen.getByText('Pay per use. No allowance to show.')).toBeTruthy();
-    expect(screen.getByText('$0.9600 est.')).toBeTruthy();
+    expect(await screen.findByText('$0.9600 est.')).toBeTruthy();
     expect(
       screen.getByText('Reused from cache').nextElementSibling?.textContent,
     ).toBe('Not reported');
@@ -387,7 +387,9 @@ test('sparse usage keeps measured counts and derives lower-bound tool outcomes f
     return Response.json({ success: true, data: inventory });
   });
   mount({ engineName: 'Goose', threadId: 'child' });
-  expect(screen.getByText('Turns').nextElementSibling?.textContent).toBe('6');
+  expect(
+    (await screen.findByText('Turns')).nextElementSibling?.textContent,
+  ).toBe('6');
   expect(screen.getByText('Tool calls').nextElementSibling?.textContent).toBe(
     '22',
   );

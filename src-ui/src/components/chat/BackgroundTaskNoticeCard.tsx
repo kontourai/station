@@ -1,6 +1,7 @@
 import type { ChildWorkTerminalDisplayStatus } from '@kontourai/station-contracts/child-work';
 import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { childWorkSummaryLabel } from '../../utils/child-work-display';
+import { StationRunLabel } from '../StationRunLabel';
 import {
   LiveStatusGlyph,
   type LiveStatusGlyphKind,
@@ -107,7 +108,10 @@ export function BackgroundTaskNoticeCard({
         )}
       </p>
       {notice.stationName && (
-        <p className="task-notice__summary">Via {notice.stationName}</p>
+        <StationRunLabel
+          className="task-notice__summary"
+          label={notice.stationName}
+        />
       )}
       {summary &&
         (summaryRestatesTitle ? (

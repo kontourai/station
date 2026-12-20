@@ -8,6 +8,7 @@ import type {
   OrchestrationSessionSummary,
   TaskListRecord,
 } from '@kontourai/station-sdk';
+import { pairedStationName } from '../../components/StationRunLabel';
 import type { ChatStationBindingV1 } from '../../connections/station-connection';
 import {
   chatBelongsToStation,
@@ -352,9 +353,7 @@ export function buildWorkFacts({
     ) {
       entry.station = {
         id: session.delegation.environmentId,
-        label:
-          session.delegation.environmentName ??
-          session.delegation.environmentId,
+        label: pairedStationName(session.delegation.environmentName),
       };
     }
     if (

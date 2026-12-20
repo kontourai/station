@@ -382,7 +382,9 @@ export interface GateExceptionAttentionItem extends AttentionItemBase {
  * session's `displayTitle`, falling back to `'Untitled session'` — never a
  * thread id (station#3139).
  */
-export interface SessionFailedAttentionItem extends AttentionItemBase {
+export interface SessionFailedAttentionItem
+  extends AttentionItemBase,
+    Pick<AttentionSessionEnvironment, 'environmentKind' | 'environmentName'> {
   kind: 'session-failed';
   source: { threadId: string };
   code?: ProviderFailureCode;

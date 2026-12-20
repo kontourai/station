@@ -615,7 +615,7 @@ function ChatInboxCardBody({
               data-tone={status.tone}
             >
               <InboxRowStatusGlyph
-                rung={status.rung}
+                status={status}
                 animate={status.tone === 'active'}
               />
               {/* A failure's cause is the notice below, in full, not a
