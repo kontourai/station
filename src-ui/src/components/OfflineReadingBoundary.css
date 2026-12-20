@@ -5,13 +5,15 @@
   color: var(--k-text);
 }
 .offline-reading details {
-  margin-block: var(--k-space-4);
+  overflow-wrap: anywhere;
 }
 .offline-reading summary {
   min-height: 44px;
+  padding-block: var(--k-space-3);
   cursor: pointer;
 }
 .offline-reading__text {
+  margin-block-end: var(--k-space-3);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }

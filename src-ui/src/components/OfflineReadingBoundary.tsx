@@ -10,6 +10,7 @@ import {
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { ActionRow } from './ActionRow';
 import { Button } from './Button';
+import { ErrorState } from './state/ErrorState';
 import './OfflineReadingBoundary.css';
 
 /** Local opt-in copies live outside the access gate, never inside its query cache. */
@@ -30,7 +31,8 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
     binding: string;
     values: OfflineCopy[];
   }>();
-  const [error, setError] = useState<string>();
+  const [error, setError] = useState<'read' | 'clear'>();
+  const retry = useRef<(() => void) | null>(null);
   const [clearing, setClearing] = useState(false);
   const [cleared, setCleared] = useState(false);
   const previousBinding = useRef(binding);
@@ -70,6 +72,7 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
       clearTimeout(expiry);
       // A different tab may have just cleared the shelf, or a copy expired.
       setCopies(undefined);
+      setError(undefined);
       try {
         const values = await readDeviceOfflineCopies(binding);
         if (current === revision) {
@@ -83,16 +86,17 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
                 Math.min(...values.map((copy) => copy.expiresAt)) - Date.now(),
               ),
             );
-          setError(undefined);
         }
       } catch {
-        if (current === revision) setError('Offline storage is unavailable.');
+        if (current === revision) setError('read');
       }
     };
+    retry.current = refresh;
     void refresh();
     const unsubscribe = subscribeOfflineReading(() => void refresh());
     return () => {
       revision++;
+      retry.current = null;
       clearTimeout(expiry);
       unsubscribe();
     };
@@ -142,22 +146,37 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
         {children}
       </div>
       {showReader && (
-        <main className="offline-reading">
+        <main className="offline-reading content-stack">
           <h1>Station is offline</h1>
-          <p>Saved copies from this device. Reconnect for live chats.</p>
           <ActionRow
             label="Offline reading actions"
             overflowLabel="More offline reading actions"
             primary={reloadShell ? reconnectAction : backAction}
             secondary={reloadShell ? backAction : reconnectAction}
           />
-          {error && <p role="alert">{error}</p>}
-          {!error && copies?.binding === binding && !values.length && (
-            <p>
-              No saved copies. Turn on offline reading in Settings › Privacy &
-              sharing while connected.
-            </p>
+          {error === 'read' && (
+            <ErrorState
+              variant="compact"
+              title="Offline storage is unavailable."
+              onRetry={() => retry.current?.()}
+              retrying={clearing}
+            />
           )}
+          {error === 'clear' && (
+            <p role="alert">Couldn’t clear saved copies.</p>
+          )}
+          {!error && binding && !copies && !cleared && (
+            <p role="status">Loading saved copies…</p>
+          )}
+          {!error &&
+            !cleared &&
+            copies?.binding === binding &&
+            !values.length && (
+              <p>
+                No saved copies. Turn on offline reading in Settings › Privacy &
+                sharing while connected.
+              </p>
+            )}
           {values.map((copy) => (
             <details key={copy.conversationId}>
               <summary>Chat {copy.conversationId}</summary>
@@ -176,25 +195,27 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
               ))}
             </details>
           ))}
-          <Button
-            variant="secondary"
-            disabled={clearing}
-            onClick={async () => {
-              setClearing(true);
-              setCleared(false);
-              try {
-                await clearOfflineReading();
-                setCopies(undefined);
-                setCleared(true);
-              } catch {
-                setError('Couldn’t clear saved copies.');
-              } finally {
-                setClearing(false);
-              }
-            }}
-          >
-            Clear saved copies
-          </Button>
+          {!cleared && (
+            <Button
+              variant="secondary"
+              pending={clearing}
+              onClick={async () => {
+                setClearing(true);
+                setCleared(false);
+                try {
+                  await clearOfflineReading();
+                  setCopies(undefined);
+                  setCleared(true);
+                } catch {
+                  setError('clear');
+                } finally {
+                  setClearing(false);
+                }
+              }}
+            >
+              Clear copies and stop saving
+            </Button>
+          )}
           {cleared && <p role="status">Saved copies cleared.</p>}
         </main>
       )}

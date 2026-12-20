@@ -283,7 +283,8 @@ live access gate; it does not hydrate a QueryClient, verify a person, expose liv
 approvals, or reuse saved text as current online data. Other tabs hear committed
 changes through BroadcastChannel. The reader hides old text while refreshing
 after a change or expiry. Only the latest read can replace it. Settings and
-the reader withhold copies when IndexedDB fails. A failed best-effort history
+the reader withhold copies when IndexedDB fails. Retry reads local storage
+again without reconnecting or clearing the shelf. A failed best-effort history
 capture cannot fail the live read.
 
 Separately, and never persisted, the page keeps recently read transcript windows

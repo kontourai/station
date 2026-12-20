@@ -418,7 +418,6 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
         'restore-storage',
         () => {
           IDBDatabase.prototype.transaction = original;
-          window.dispatchEvent(new Event('station:offline-reading-changed'));
         },
         { once: true },
       );
@@ -439,6 +438,11 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
         window.dispatchEvent(new Event('restore-storage')),
       );
     }
+    // Restoring access does not emit a change event. Retry must re-read the
+    // local shelf without reconnecting, reloading or clearing it.
+    const retry = reader.getByRole('button', { name: 'Retry' });
+    await retry.focus();
+    await retry.press('Enter');
     await reader.getByText('Chat conversation-a', { exact: true }).click();
     await reader.getByText('Saved answer', { exact: true }).waitFor();
     expect(await unavailable.count()).toBe(0);
@@ -461,7 +465,9 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
         .every((r) => !r.cookie),
     ).toBe(true);
     expect(errors).toEqual([]);
-    await page.getByRole('button', { name: 'Clear saved copies' }).click();
+    await reader
+      .getByRole('button', { name: 'Clear copies and stop saving' })
+      .click();
     await page.getByText('Saved copies cleared.', { exact: true }).waitFor();
     await page.reload();
     await page.getByText(/No saved copies/).waitFor();
