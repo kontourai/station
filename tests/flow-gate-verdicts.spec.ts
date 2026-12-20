@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
   installMockOrchestrationSse,
@@ -87,6 +88,7 @@ test.describe('Flow gate verdicts in session UI', () => {
         gateId: 'verify',
         summary: 'Verification gate failed.',
         nextAction: 'Fix the failing unit tests, then request completion.',
+        missing: ['unit-test-report'],
         routeBackTo: 'implement',
         attempt: 2,
         maxAttempts: 3,
@@ -103,6 +105,10 @@ test.describe('Flow gate verdicts in session UI', () => {
     await expect(
       page.getByText('Fix the failing unit tests, then request completion.'),
     ).toBeVisible();
+    const routed = page.getByRole('region', {
+      name: 'Flow gate verdict: route-back',
+    });
+    await expect(routed.getByRole('listitem')).toHaveText('unit-test-report');
     await expect(page.getByText('attempt 2 of 3')).toBeVisible();
     await expect(page.getByText('implement')).toBeVisible();
 

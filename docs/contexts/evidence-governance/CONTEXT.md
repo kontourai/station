@@ -89,7 +89,13 @@ _Avoid_: compliance folder
 - [Readiness bridge](../../../src-server/services/flow/flow-readiness-bridge.ts)
   attaches the Veritas record using the claim semantics above.
 - [Readiness service](../../../src-server/services/evidence/veritas-readiness-service.ts)
-  runs or reads the configured CLI evidence.
+  shares a cached or running result only for the same workspace and check.
+  A request for one check cannot supply full merge readiness to Flow.
+  Refresh joins a matching run or starts a new one. Different checks run
+  in sequence within a workspace. Full readiness requires a readable
+  evidence record whose run ID matches the CLI summary. If the record is
+  missing or mismatched, automatic attachment leaves the gate's missing
+  evidence verdict in place and reports the error.
 - [Independent review](../../../src-server/services/evidence/review-evidence-module.ts)
   validates finding structure and exact Git locations. Reviewer confidence and
   reproduction labels remain declarations unless separate execution evidence
@@ -108,6 +114,12 @@ the actual receipt and its source revision before interpreting a summary badge.
 
 **Approval / review / gate**:
 Approval authorizes an action. Independent review supplies attributable findings or assessments. A gate evaluates evidence under its policy; the review receipt itself has no gate verdict.
+
+The [gate card](../../../src-ui/src/components/flow/FlowGateVerdictCard.tsx)
+lists missing expectations reported with a wait, block or route-back. A
+retained Task evaluation shows the original decision and any recorded
+exception. Only a Session block that explicitly requires an exception
+prompts for one.
 
 **Done**:
 For a gated completion claim, name the pass verdict, explicit exception or NOT_VERIFIED state and its receipt. A completed review request can contain failed reviewers, and a completed invocation is not proof a work gate passed.
