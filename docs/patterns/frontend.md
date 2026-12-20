@@ -214,7 +214,8 @@ with its feature. A new rule should have real consumers and one style owner.
   table uses it ([JobDetail](../../src-ui/src/components/scheduler/JobDetail.tsx)).
 - Something an agent proposes in chat (an automation, an appearance, a Task,
   device access) uses [ProposalCard](../../src-ui/src/components/chat/ProposalCard.tsx):
-  title and status, then facts, then the card's own text, then one `ActionRow`.
+  an optional kind line ("Task proposal · Accepted"), title and status, then
+  facts, then the card's own text, then one `ActionRow`.
   The card keeps its data, approval behavior and words; only the frame is
   shared.
 - Pass one compact button or link directly to the `PageSection` actions slot.
