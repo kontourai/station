@@ -568,14 +568,20 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
     requestScope: scope ?? undefined,
   });
   const runs = useRunsQuery({ ...TELEMETRY, enabled: online });
+  const grant = observation?.grant;
+  const readModels =
+    online &&
+    grant?.kind === 'device' &&
+    grant.grantedScopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE);
   const inference = useContributedModelManifestQuery({
     ...TELEMETRY,
-    enabled: online,
+    enabled: readModels,
   });
   const mobile = useMobileDeviceInventoryQuery(
     scope ?? { apiBase, authorityKey: '' },
     { ...TELEMETRY, enabled: online },
   );
+  const readBrowser = online && grant?.kind === 'operator';
   const browser = useQuery({
     queryKey: [
       'station-fleet',
@@ -583,7 +589,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       apiBase,
       scope?.authorityKey,
     ],
-    enabled: online && observation?.grant.kind === 'operator',
+    enabled: readBrowser,
     ...TELEMETRY,
     queryFn: async ({ signal }) => {
       const response = await authenticatedFetch(
@@ -614,10 +620,9 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       : undefined;
   const inventory = online ? fresh(mobile) : undefined;
   const booted = inventory?.devices.filter((device) => device.booted);
-  const browserSessions = online ? fresh(browser) : undefined;
+  const browserSessions = readBrowser ? fresh(browser) : undefined;
   const taskList = online ? fresh(tasks) : undefined;
   const runList = online ? fresh(runs) : undefined;
-  const grant = observation?.grant;
   const platform =
     online && workloads.isSuccess
       ? workloads.data.enforcement.platform
@@ -635,7 +640,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
     <FleetCard
       {...identity}
       capacity={
-        online && scope && grant ? (
+        online && scope && grant?.kind === 'device' ? (
           <RunnerCapacityControls
             key={JSON.stringify([scope.apiBase, scope.authorityKey])}
             scope={scope}
@@ -645,7 +650,7 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
       local
       trust={
         grant?.kind === 'operator'
-          ? 'Owner'
+          ? 'Operator token'
           : grant &&
               grant.grantedScopes.length > 0 &&
               grant.grantedScopes.every(
@@ -694,7 +699,9 @@ function ThisStationCard({ identity }: { identity: FleetHost }) {
         ) : undefined
       }
       system={online ? fresh(status) : undefined}
-      contribution={contributionLabel(online ? fresh(inference) : undefined)}
+      contribution={contributionLabel(
+        readModels ? fresh(inference) : undefined,
+      )}
     />
   );
 }

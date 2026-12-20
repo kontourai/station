@@ -49,6 +49,8 @@ const state = vi.hoisted(() => ({
   peerFetch: vi.fn(),
   canReview: false,
   capacity: vi.fn(),
+  offer: vi.fn(),
+  models: vi.fn(),
   posture: vi.fn(),
   status: vi.fn(),
   mobile: vi.fn(),
@@ -131,8 +133,6 @@ vi.mock('@kontourai/station-sdk', async (original) => {
       ]),
     useWorkloadBudgetsQuery: () =>
       result({ enforcement: { platform: 'darwin' } }),
-    useContributedModelManifestQuery: () =>
-      result({ participation: 'disabled' }),
     useSshEnvironmentsQuery: () =>
       result([
         {
@@ -338,6 +338,17 @@ beforeEach(() => {
     return Response.json({ success: true, data: current });
   });
   vi.stubGlobal('fetch', async (url: string, init?: RequestInit) => {
+    if (url === `${state.scope.apiBase}/api/project-contributions/offer`) {
+      state.offer();
+      return Response.json({ success: true, data: { canManage: true } });
+    }
+    if (url === `${state.scope.apiBase}/api/connections/model-inventory`) {
+      state.models();
+      return Response.json({
+        success: true,
+        data: { participation: 'disabled' },
+      });
+    }
     if (url === `${state.scope.apiBase}/api/project-contributions/capacity`)
       return state.capacity(init);
     if (url === `${state.scope.apiBase}/api/attention`) {
@@ -418,7 +429,48 @@ function savedCapacity() {
   return JSON.parse(writes[0][0].body);
 }
 
+function activateHostDevice() {
+  state.operator = false;
+  state.scopes = [
+    'access:manage',
+    'orchestration:read',
+    'orchestration:operate',
+  ];
+  state.canReview = true;
+}
+
+test('Station and Fleet skip ineligible reads and recover when the credential changes', async () => {
+  state.enabled = true;
+  const view = renderRoute('/station');
+  await screen.findByText('Check connections, task access and activity.');
+  expect(state.offer).not.toHaveBeenCalled();
+  view.go('/station/fleet');
+  const local = await findThisStation();
+  await local.findByRole('button', { name: 'Project preview' });
+  expect(state.capacity).not.toHaveBeenCalled();
+  expect(state.models).not.toHaveBeenCalled();
+  expectNotReported(local, ['Model sharing']);
+
+  activateHostDevice();
+  view.go('/station');
+  await screen.findByText('Attach a project');
+  expect(state.offer).toHaveBeenCalledOnce();
+  view.go('/station/fleet');
+  const host = await findThisStation();
+  await host.findByText('Manage capacity');
+  expect(state.models).not.toHaveBeenCalled();
+  expectNotReported(host, ['Live browser sessions', 'Model sharing']);
+  state.scopes.push('inference:invoke');
+  view.go('/station/fleet');
+  await host.findByText('Off');
+  expect(state.models).toHaveBeenCalledOnce();
+  state.scopes.pop();
+  view.go('/station/fleet');
+  expectNotReported(host, ['Model sharing']);
+});
+
 test('Fleet displays busy slots and saves a reversible pause with the reviewed revision', async () => {
+  activateHostDevice();
   state.enabled = true;
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
@@ -437,6 +489,7 @@ test('Fleet displays busy slots and saves a reversible pause with the reviewed r
 });
 
 test('only clearing a capacity limit can remove it, even after an incomplete number', async () => {
+  activateHostDevice();
   state.enabled = true;
   renderRoute('/station/fleet');
   fireEvent.click(await screen.findByText('Manage capacity'));
@@ -462,6 +515,7 @@ test('only clearing a capacity limit can remove it, even after an incomplete num
 });
 
 test('a concurrent capacity edit keeps the draft and requires reloading before another write', async () => {
+  activateHostDevice();
   state.enabled = true;
   state.capacity.mockImplementation(async (init: RequestInit) =>
     init.method === 'PUT'
@@ -805,7 +859,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   const fleet = await screen.findByRole('region', { name: 'Execution hosts' });
   const local = within(fleet).getByRole('article', { name: 'Studio Mac' });
   expect(within(local).getByText('This computer')).toBeTruthy();
-  expect(within(local).getByText('Owner')).toBeTruthy();
+  expect(within(local).getByText('Operator token')).toBeTruthy();
   expect(within(local).getByText('macOS')).toBeTruthy();
   expect(
     within(local).getByRole('meter', { name: 'CPU' }).getAttribute('value'),
@@ -828,7 +882,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
       })
       .getAttribute('href'),
   ).toBe('/automations');
-  expect(within(local).getByText('Off')).toBeTruthy();
+  expectNotReported(within(local), ['Model sharing']);
   expect(within(local).getByRole('heading', { name: 'Engines' })).toBeTruthy();
   expect(within(local).getByText('Ready')).toBeTruthy();
   fireEvent.click(
@@ -1064,7 +1118,7 @@ test('This Station shows reported activity alongside unavailable telemetry', asy
   expect(
     card.getByRole('button', { name: 'Refresh mobile devices' }),
   ).toBeTruthy();
-  expect(card.getByText('Off')).toBeTruthy();
+  expectNotReported(card, ['Model sharing']);
   expect(
     card.getByText('Booted mobile devices').nextElementSibling?.textContent,
   ).toContain('Not reported');
@@ -1200,6 +1254,7 @@ test.skipIf(!browserAvailable)(
   async () => {
     state.enabled = true;
     state.phone = true;
+    activateHostDevice();
     const view = renderRoute('/station');
     const fleetLink = screen.getByRole('link', {
       name: 'Fleet',
@@ -1211,7 +1266,7 @@ test.skipIf(!browserAvailable)(
     const fleet = await screen.findByRole('region', {
       name: 'Execution hosts',
     });
-    await within(fleet).findByRole('button', { name: 'Project preview' });
+    await within(fleet).findByRole('button', { name: 'Connect for tasks' });
     await within(fleet).findByRole('article', { name: 'Linux Studio' });
     fireEvent.click(
       within(
@@ -1221,9 +1276,12 @@ test.skipIf(!browserAvailable)(
     fireEvent.click(await within(fleet).findByText('Manage capacity'));
     fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
     const fleetMarkup = fleet.outerHTML;
+    state.operator = true;
     view.go('/station/other-stations');
     await screen.findByText('Linux Studio');
+    await screen.findByRole('button', { name: 'Connect for tasks' });
     const otherMarkup = view.container.innerHTML;
+    view.unmount();
     const css = [
       '../../../index.css',
       '../station.css',

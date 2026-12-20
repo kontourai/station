@@ -136,6 +136,10 @@ The receiver must still be reachable and allow
 the sender to read the task. To send work back, set up and approve a
 connection in the other direction.
 
+Sign in on the receiving host or use an owner Device to attach a Project
+or manage its incoming Tasks. An operator token alone cannot do either.
+Fleet reports model sharing only to a Device with `inference:invoke`.
+
 On the receiving Station, open **Fleet** and choose
 **Manage capacity**. Enter a whole number in **Simultaneous tasks** or
 clear the field for no limit. To pause new work, choose **Pause incoming
