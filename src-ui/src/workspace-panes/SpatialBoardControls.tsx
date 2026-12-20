@@ -30,6 +30,8 @@ export function BoardTitleEditor({ board }: { board: SpatialBoard }) {
   const title = useSetSpatialBoardTitleMutation();
   const [value, setValue] = useState(board.title);
   const [editing, setEditing] = useState(false);
+  const next = value.trim();
+  const canSave = next.length > 0 && next !== board.title;
   const observedBoardTitle = useRef(board.title);
   useEffect(() => {
     if (observedBoardTitle.current === board.title) return;
@@ -41,8 +43,7 @@ export function BoardTitleEditor({ board }: { board: SpatialBoard }) {
       className="spatial-board__title"
       onSubmit={(event) => {
         event.preventDefault();
-        const next = value.trim();
-        if (next && next !== board.title)
+        if (canSave && !title.isPending)
           title.mutate({ expectedRevision: board.revision, title: next });
       }}
     >
@@ -57,7 +58,12 @@ export function BoardTitleEditor({ board }: { board: SpatialBoard }) {
           onChange={(event) => setValue(event.target.value)}
         />
       </label>
-      <Button size="sm" type="submit" pending={title.isPending}>
+      <Button
+        size="sm"
+        type="submit"
+        disabled={!canSave}
+        pending={title.isPending}
+      >
         Save title
       </Button>
       <BoardMutationError error={title.error} />
@@ -138,6 +144,57 @@ export function CleanupMissingPins({
   );
 }
 
+type PinKind =
+  | 'project'
+  | 'task'
+  | 'session'
+  | 'approval'
+  | 'agent'
+  | 'scheduler-receipt'
+  | 'review-receipt'
+  | 'flow-run'
+  | 'artifact';
+
+function pinReference(
+  kind: PinKind,
+  id: string,
+  scope: string,
+  gateId: string,
+): WorkReference | null {
+  if (!id) return null;
+  switch (kind) {
+    case 'task':
+      return scope ? { kind, id, projectId: scope } : null;
+    case 'scheduler-receipt':
+      return { kind: 'receipt', owner: 'scheduler-run', id };
+    case 'review-receipt':
+      return scope
+        ? {
+            kind: 'receipt',
+            owner: 'independent-review',
+            id,
+            projectSlug: scope,
+          }
+        : null;
+    case 'flow-run':
+      return scope
+        ? {
+            kind: 'run',
+            owner: 'flow',
+            id,
+            projectId: scope,
+            ...(gateId ? { gateId } : {}),
+          }
+        : null;
+    case 'artifact':
+      return scope
+        ? { kind: 'artifact', owner: 'run-output', id, runId: scope }
+        : null;
+    default:
+      return { kind, id };
+  }
+}
+
 export function AddPinForm({
   board,
   open,
@@ -150,62 +207,14 @@ export function AddPinForm({
   initialFieldRef?: RefObject<HTMLSelectElement | null>;
 }) {
   const create = useCreateSpatialBoardPinMutation();
-  const [kind, setKind] = useState<
-    | 'project'
-    | 'task'
-    | 'session'
-    | 'approval'
-    | 'agent'
-    | 'scheduler-receipt'
-    | 'review-receipt'
-    | 'flow-run'
-    | 'artifact'
-  >('task');
+  const [kind, setKind] = useState<PinKind>('task');
   const [id, setId] = useState('');
   const [scope, setScope] = useState('');
   const [gateId, setGateId] = useState('');
+  const reference = pinReference(kind, id.trim(), scope.trim(), gateId.trim());
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const trimmed = id.trim();
-    if (!trimmed) return;
-    const scoped = scope.trim();
-    const reference: WorkReference | null =
-      kind === 'task'
-        ? scoped
-          ? { kind, id: trimmed, projectId: scoped }
-          : null
-        : kind === 'scheduler-receipt'
-          ? { kind: 'receipt', owner: 'scheduler-run', id: trimmed }
-          : kind === 'review-receipt'
-            ? scoped
-              ? {
-                  kind: 'receipt',
-                  owner: 'independent-review',
-                  id: trimmed,
-                  projectSlug: scoped,
-                }
-              : null
-            : kind === 'flow-run'
-              ? scoped
-                ? {
-                    kind: 'run',
-                    owner: 'flow',
-                    id: trimmed,
-                    projectId: scoped,
-                    ...(gateId.trim() ? { gateId: gateId.trim() } : {}),
-                  }
-                : null
-              : kind === 'artifact'
-                ? scoped
-                  ? {
-                      kind: 'artifact',
-                      owner: 'run-output',
-                      id: trimmed,
-                      runId: scoped,
-                    }
-                  : null
-                : { kind, id: trimmed };
-    if (!reference) return;
+    if (!reference || create.isPending) return;
     const pin: SpatialBoardPin = {
       id: randomCorrelationId(),
       reference,
@@ -281,7 +290,12 @@ export function AddPinForm({
             />
           </label>
         )}
-        <Button type="submit" variant="primary" pending={create.isPending}>
+        <Button
+          type="submit"
+          variant="primary"
+          disabled={!reference}
+          pending={create.isPending}
+        >
           Pin work
         </Button>
         <BoardMutationError error={create.error} />

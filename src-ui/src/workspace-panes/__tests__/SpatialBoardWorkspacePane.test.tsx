@@ -318,15 +318,18 @@ describe('SpatialBoardWorkspacePane', () => {
         instance={instance}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Exact reference ID'), {
-      target: { value: 'task-current' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Pin work' }));
+    const pin = screen.getByRole('button', { name: 'Pin work' });
+    const id = screen.getByLabelText('Exact reference ID');
+    const slug = screen.getByLabelText('Exact Task Project slug');
+    expect(pin).toHaveProperty('disabled', true);
+    fireEvent.change(id, { target: { value: 'task-current' } });
+    fireEvent.change(slug, { target: { value: '   ' } });
+    expect(pin).toHaveProperty('disabled', true);
+    fireEvent.click(pin);
     expect(create).not.toHaveBeenCalled();
-    fireEvent.change(screen.getByLabelText('Exact Task Project slug'), {
-      target: { value: 'station-berd-dogfood' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Pin work' }));
+    fireEvent.change(slug, { target: { value: ' station-berd-dogfood ' } });
+    expect(pin).toHaveProperty('disabled', false);
+    fireEvent.click(pin);
     expect(create).toHaveBeenCalledWith(
       expect.objectContaining({
         pin: expect.objectContaining({
@@ -653,10 +656,14 @@ describe('SpatialBoardWorkspacePane', () => {
         instance={instance}
       />,
     );
-    fireEvent.change(screen.getByLabelText('Board title'), {
-      target: { value: 'My board' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Save title' }));
+    const save = screen.getByRole('button', { name: 'Save title' });
+    const title = screen.getByLabelText('Board title');
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(title, { target: { value: '   ' } });
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(title, { target: { value: ' My board ' } });
+    expect(save).toHaveProperty('disabled', false);
+    fireEvent.click(save);
     expect(setTitle).toHaveBeenCalledWith({
       expectedRevision: 3,
       title: 'My board',

@@ -7,7 +7,8 @@ receipts, and availability are always read from their owning feature.
 ## Pin and arrange work
 
 Open a Project, select **Files**, then choose **Add a pane** and
-**Work Board**. Enter the exact reference ID and any required owner scope.
+**Work Board**. Enter the exact reference ID and any required owner scope
+to enable **Pin work**.
 Use the exact Project **slug** for a Task and the Project ID for a Flow run.
 You can pin Projects, Tasks, Sessions, approval requests, gate or Flow runs,
 scheduled outcomes, receipts, artifacts, and Agents. Station keeps
@@ -33,7 +34,7 @@ your system requests reduced motion.
 
 ## Name, clean up, and restore
 
-Edit the Board title and choose **Save title**. **Undo** restores the prior
+Enter a new, nonblank Board title to enable **Save title**. **Undo** restores the prior
 Board snapshot. **Remove missing** appears for references reported missing by
 the last loaded owner resolution. The cleanup request checks the Board revision
 and asks the owners again about the selected pins. If any are no longer

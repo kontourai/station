@@ -58,6 +58,10 @@ test.describe
       const kind = page.getByLabel('Reference kind');
       const id = page.getByLabel('Exact reference ID');
       const pin = page.getByRole('button', { name: 'Pin work' });
+      await expect(pin).toBeDisabled();
+      await expect(
+        page.getByRole('button', { name: 'Save title' }),
+      ).toBeDisabled();
       const initialBoardResponse = await authenticatedRequest.get(
         `${API}/api/spatial-board`,
       );
@@ -75,10 +79,13 @@ test.describe
         ).toBeVisible();
       };
       await kind.selectOption('project');
+      await id.fill('   ');
+      await expect(pin).toBeDisabled();
       await id.fill(project.id);
       await submitPin();
       await kind.selectOption('task');
       await id.fill('missing-task');
+      await expect(pin).toBeDisabled();
       await page.getByLabel('Exact Task Project slug').fill(slug);
       await submitPin();
       await kind.selectOption('flow-run');
