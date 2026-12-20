@@ -457,11 +457,33 @@ function deferRemoval() {
 async function requestRemoval() {
   screen.getByRole('button', { name: 'More skill actions' }).focus();
   chooseOverflow('More skill actions', 'Remove');
+  expect(
+    screen.getByRole('alertdialog', { name: 'Remove skill-a?' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
   await waitFor(() => expect(deleteRequestMock).toHaveBeenCalledOnce());
   const [input, init] = deleteRequestMock.mock.calls[0];
   expect(String(input)).toBe('http://localhost/api/registry/skills/skill-a');
   expect(init?.method).toBe('DELETE');
 }
+
+test('Remove leaves the saved skill and the unsaved draft alone while editing', async () => {
+  mountRoutedLibrary();
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+  fireEvent.change(screen.getByLabelText('Body'), {
+    target: { value: 'Unsaved instructions' },
+  });
+  fireEvent.click(screen.getByRole('button', { name: 'More skill actions' }));
+  const remove = screen.getByRole('menuitem', { name: 'Remove' });
+  fireEvent.click(remove);
+  await waitFor(() => expect(queryClient.isMutating()).toBe(0));
+  expect(deleteRequestMock).not.toHaveBeenCalled();
+  expect(remove.getAttribute('aria-disabled')).toBe('true');
+  expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
+    'Unsaved instructions',
+  );
+  expect(navigationStore.getSnapshot().pathname).toBe('/skills/skill-a');
+});
 
 test('removing a filtered skill preserves the query and returns keyboard focus to search', async () => {
   const removal = deferRemoval();
