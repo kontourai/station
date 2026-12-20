@@ -182,7 +182,8 @@ test.describe('Chat Details and transcript layout (#3882)', () => {
       const sheet = page.getByRole('dialog', { name: 'Details', exact: true });
       await expect(sheet).toBeVisible();
       const close = sheet.getByRole('button', { name: 'Close details' });
-      await expect(close).toBeFocused();
+      // The shared dialog surface moves focus onto its panel when it opens.
+      await expect(sheet).toBeFocused();
       const during = await transcript.boundingBox();
       expect(during?.width).toBeCloseTo(before?.width ?? 0, 0);
       if (closeWith === 'Close') await close.press('Enter');
