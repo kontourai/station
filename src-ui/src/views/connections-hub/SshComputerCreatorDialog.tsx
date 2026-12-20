@@ -39,7 +39,7 @@ import {
   useOpenSshHostsQuery,
   useProbeSshEnvironmentMutation,
 } from '@kontourai/station-sdk';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { HostAction } from '../../components/host-action/HostAction';
@@ -82,30 +82,43 @@ export function SshComputerCreatorDialog({
   const [copyFailed, setCopyFailed] = useState(false);
 
   const trimmedHost = host.trim();
-  // A probe is bound to the host it observed: editing the host retires it
-  // (`editHost` clears `evidence`), so Save can never ride a receipt for a
-  // different computer.
+  const port = stationPort.trim();
+  const remotePort = Number(port);
+  const invalidPort =
+    port !== '' &&
+    (!/^\d+$/.test(port) || remotePort < 1 || remotePort > 65_535);
+  // Editing away and back still invalidates an in-flight result.
+  const probeRevision = useRef(0);
   const reachable = evidence?.reachable === true;
 
-  async function test() {
+  function resetProbe() {
+    probeRevision.current++;
     setFailure(null);
     setEvidence(null);
+    setCopied(false);
+    setCopyFailed(false);
+  }
+
+  async function test() {
+    resetProbe();
+    const revision = probeRevision.current;
     try {
-      setEvidence(await probe.mutateAsync(trimmedHost));
+      const result = await probe.mutateAsync(trimmedHost);
+      if (revision === probeRevision.current) setEvidence(result);
     } catch (cause) {
-      setFailure(describeStationFailure(cause).body);
+      if (revision === probeRevision.current)
+        setFailure(describeStationFailure(cause).body);
     }
   }
 
   async function save() {
     setFailure(null);
-    const port = stationPort.trim();
     try {
       await create.mutateAsync({
         hostAlias: trimmedHost,
         remoteProjectPath: projectPath.trim() || '~',
         ...(name.trim() ? { name: name.trim() } : {}),
-        ...(port ? { remotePort: Number(port) } : {}),
+        ...(port ? { remotePort } : {}),
       });
       onClose();
     } catch (cause) {
@@ -115,14 +128,13 @@ export function SshComputerCreatorDialog({
 
   function editHost(value: string) {
     setHost(value);
-    setEvidence(null);
-    setFailure(null);
-    setCopied(false);
-    setCopyFailed(false);
+    resetProbe();
   }
 
   async function copyTrustCommand(command: string) {
+    const revision = probeRevision.current;
     const ok = await copyToClipboard(command);
+    if (revision !== probeRevision.current) return;
     setCopied(ok);
     setCopyFailed(!ok);
   }
@@ -140,7 +152,7 @@ export function SshComputerCreatorDialog({
           <Button onClick={onClose}>Cancel</Button>
           <Button
             onClick={() => void test()}
-            disabled={!trimmedHost || probe.isPending}
+            disabled={!trimmedHost || probe.isPending || create.isPending}
             pending={probe.isPending}
             pendingLabel="Testing…"
           >
@@ -149,7 +161,7 @@ export function SshComputerCreatorDialog({
           <Button
             variant="primary"
             onClick={() => void save()}
-            disabled={!reachable || create.isPending}
+            disabled={!reachable || invalidPort || create.isPending}
             pending={create.isPending}
             pendingLabel="Saving…"
           >
@@ -224,11 +236,19 @@ export function SshComputerCreatorDialog({
             value={stationPort}
             inputMode="numeric"
             placeholder="3141"
-            onChange={(event) =>
-              setStationPort(event.target.value.replace(/[^0-9]/g, ''))
-            }
+            aria-invalid={invalidPort}
+            aria-describedby={invalidPort ? `${fieldId}-port-error` : undefined}
+            onChange={(event) => setStationPort(event.target.value)}
           />
         </label>
+        {invalidPort && (
+          <span
+            id={`${fieldId}-port-error`}
+            className="ssh-computer-creator__failure"
+          >
+            Enter a port from 1 to 65535 or leave it blank.
+          </span>
+        )}
 
         {evidence && (
           <div

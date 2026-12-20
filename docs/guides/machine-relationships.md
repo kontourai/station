@@ -199,12 +199,20 @@ Station's owner, in person, sees remote sessions: the connection's credential
 belongs to the whole Station, so other people's paired devices and agents are
 refused. A hosted Station offers neither the list nor the reader.
 
-The current SSH creator calls the server's environment probe and create APIs.
-It saves an SSH host alias, remote project path, and optional remote Station
-port. SSH user, SSH port, and key selection come from the server machine's
-OpenSSH configuration. This works through the server; it is not the retained
-native SSH-launcher API. An ordinary saved Station address is a connection
-profile, not an SSH execution environment or a new grant.
+In **Add computer → Run work on another computer over SSH**, enter the host
+and choose **Test connection**. Station uses the server computer's OpenSSH
+configuration for the user, SSH port and key. Editing the host requires a
+fresh test. **Save computer** records the host, remote project folder and
+optional Station port (1–65535). The test checks SSH access only. Saving a
+computer grants no Task access.
+
+**Connect** verifies the Station and project folder. **Stop** closes this
+Station's tunnel and keeps the saved computer. It leaves the remote Station
+and any running Tasks alone. **Resume** checks the saved host, Station
+identity and project folder again. If any changed, check the SSH alias and
+folder before retrying. Add a different computer separately. A failed
+[SSH connection](../../src-server/services/ssh/ssh-environment-service.ts)
+doesn't switch the Task to a direct peer connection.
 
 **Save an encrypted broker route** — in a native shell, **Add computer** can
 save a Station address, broker address, and exact Station enrollment. A separate
