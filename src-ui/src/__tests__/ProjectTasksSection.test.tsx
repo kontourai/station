@@ -16,8 +16,8 @@ import {
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
+import { portableDraftsStore } from '../contexts/portable-drafts-store';
 
 const {
   navigate,
@@ -1714,6 +1714,38 @@ describe('ProjectTasksSection', () => {
       expect(request.initialPrompt).not.toContain(item.title);
       expect(startTaskFromWorkItem).not.toHaveBeenCalled();
     });
+    test('offers only saved prompts that fit a plain issue instruction', async () => {
+      await portableDraftsStore.stash('Too long', 'x'.repeat(1201), []);
+      await portableDraftsStore.stash('With image', 'See the diagram', [
+        {
+          id: 'diagram',
+          name: 'a.png',
+          type: 'image/png',
+          size: 1,
+          data: 'YQ==',
+        },
+      ]);
+      const saved = await portableDraftsStore.stash(
+        'Approach',
+        'Find the owner.',
+        [],
+      );
+      openImport();
+      fireEvent.click(screen.getByText(item.title));
+      fireEvent.click(screen.getByText('Customize how the agent helps'));
+      const select = screen.getByLabelText('Add saved prompt');
+      expect(
+        within(select)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(['Add saved prompt', 'Approach']);
+      fireEvent.change(select, { target: { value: saved.id } });
+      expect(screen.getByLabelText('Instruction 4')).toBe(
+        screen.getByDisplayValue('Find the owner.'),
+      );
+      expect(startTaskFromWorkItem).not.toHaveBeenCalled();
+    });
+
     test('reuses an explicitly saved custom approach after reopening the dialog', () => {
       const listener = vi.fn();
       window.addEventListener('station:shape-task', listener, { once: true });

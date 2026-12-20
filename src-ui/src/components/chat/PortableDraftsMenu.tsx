@@ -1,8 +1,9 @@
 import { useId, useState, useSyncExternalStore } from 'react';
 import {
-  chatDraftsStore,
+  isTextOnlyPrompt,
   type PortableDraft,
-} from '../../contexts/chat-drafts-store';
+  portableDraftsStore,
+} from '../../contexts/portable-drafts-store';
 import type { FileAttachment } from '../../types';
 import type { DraftQuote } from '../../utils/answer-quotes';
 import { Button } from '../Button';
@@ -34,20 +35,11 @@ export function PortableDraftsMenu({
   onRestore,
 }: PortableDraftsMenuProps) {
   const savedDrafts = useSyncExternalStore(
-    chatDraftsStore.subscribe,
-    chatDraftsStore.getPortableSnapshot,
-    chatDraftsStore.getPortableSnapshot,
+    portableDraftsStore.subscribe,
+    portableDraftsStore.getSnapshot,
+    portableDraftsStore.getSnapshot,
   );
-  const drafts = textOnly
-    ? savedDrafts.filter(
-        (draft) =>
-          draft.text.trim() &&
-          !draft.attachments.length &&
-          !draft.quotes?.length &&
-          !draft.droppedImageNames.length &&
-          !draft.unreadableImageNames.length,
-      )
-    : savedDrafts;
+  const drafts = textOnly ? savedDrafts.filter(isTextOnlyPrompt) : savedDrafts;
   const nameId = useId();
   const [name, setName] = useState('');
   const [status, setStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>(
@@ -100,7 +92,7 @@ export function PortableDraftsMenu({
               if (!canSave) return;
               setStatus('saving');
               try {
-                await chatDraftsStore.stash(
+                await portableDraftsStore.stash(
                   name,
                   input,
                   attachments,

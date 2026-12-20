@@ -2,6 +2,7 @@
 
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { chatDraftsStore } from '../contexts/chat-drafts-store';
+import { portableDraftsStore } from '../contexts/portable-drafts-store';
 import type { FileAttachment } from '../types';
 
 const image = (name: string): FileAttachment => ({
@@ -15,33 +16,39 @@ const image = (name: string): FileAttachment => ({
 describe('chatDraftsStore', () => {
   beforeEach(() => {
     localStorage.clear();
-    chatDraftsStore.clearPortable();
+    portableDraftsStore.clear();
     vi.restoreAllMocks();
   });
 
   const openTab = async () => {
     vi.resetModules();
-    return (await import('../contexts/chat-drafts-store')).chatDraftsStore;
+    const { chatDraftsStore: chat } = await import(
+      '../contexts/chat-drafts-store'
+    );
+    const { portableDraftsStore: prompts } = await import(
+      '../contexts/portable-drafts-store'
+    );
+    return { chat, prompts };
   };
 
   test('an unrelated edit in a stale tab cannot restore cleared text or prompts', async () => {
     const first = await openTab();
-    first.set('discard', 'clear me');
-    first.setActivityDraft('station-a', 'chat', 'clear here too');
-    await first.stash('discard', 'old', []);
+    first.chat.set('discard', 'clear me');
+    first.chat.setActivityDraft('station-a', 'chat', 'clear here too');
+    await first.prompts.stash('discard', 'old', []);
     const stale = await openTab();
-    first.clear('discard');
-    first.clearActivityDraft('station-a', 'chat');
-    first.clearPortable();
-    first.setActivityDraft('station-b', 'chat', 'keep me');
-    await first.stash('keep', 'new', []);
-    stale.set('other', 'a new message');
+    first.chat.clear('discard');
+    first.chat.clearActivityDraft('station-a', 'chat');
+    first.prompts.clear();
+    first.chat.setActivityDraft('station-b', 'chat', 'keep me');
+    await first.prompts.stash('keep', 'new', []);
+    stale.chat.set('other', 'a new message');
     const cold = await openTab();
-    expect(cold.get('discard')).toBe('');
-    expect(cold.get('other')).toBe('a new message');
-    expect(cold.getActivityDraft('station-a', 'chat')).toBe('');
-    expect(cold.getActivityDraft('station-b', 'chat')).toBe('keep me');
-    expect(cold.getPortableSnapshot().map((draft) => draft.text)).toEqual([
+    expect(cold.chat.get('discard')).toBe('');
+    expect(cold.chat.get('other')).toBe('a new message');
+    expect(cold.chat.getActivityDraft('station-a', 'chat')).toBe('');
+    expect(cold.chat.getActivityDraft('station-b', 'chat')).toBe('keep me');
+    expect(cold.prompts.getSnapshot().map((draft) => draft.text)).toEqual([
       'new',
     ]);
   });
@@ -49,30 +56,32 @@ describe('chatDraftsStore', () => {
   test('a stale tab never writes through a failed read or drops unsaved text', async () => {
     const first = await openTab();
     const stale = await openTab();
-    first.set('safe', 'other tab');
+    first.chat.set('safe', 'other tab');
     const get = vi
       .spyOn(Storage.prototype, 'getItem')
       .mockImplementation(() => {
         throw new DOMException('Cannot read', 'SecurityError');
       });
     try {
-      stale.set('mine', 'in memory');
-      await expect(stale.stash('blocked', 'unwritten', [])).rejects.toThrow();
+      stale.chat.set('mine', 'in memory');
+      await expect(
+        stale.prompts.stash('blocked', 'unwritten', []),
+      ).rejects.toThrow();
     } finally {
       get.mockRestore();
     }
-    await stale.stash('saved', 'separate', []);
-    expect(stale.get('mine')).toBe('in memory');
+    await stale.prompts.stash('saved', 'separate', []);
+    expect(stale.chat.get('mine')).toBe('in memory');
     const cold = await openTab();
-    expect(cold.get('safe')).toBe('other tab');
-    expect(cold.getPortableSnapshot().map((draft) => draft.text)).toEqual([
+    expect(cold.chat.get('safe')).toBe('other tab');
+    expect(cold.prompts.getSnapshot().map((draft) => draft.text)).toEqual([
       'separate',
     ]);
   });
 
   test('a refused automatic write stays editable while another tab clears its draft', async () => {
     const first = await openTab();
-    first.set('discard', 'discard me');
+    first.chat.set('discard', 'discard me');
     const other = await openTab();
     const blocked = vi
       .spyOn(Storage.prototype, 'setItem')
@@ -80,31 +89,36 @@ describe('chatDraftsStore', () => {
         throw new DOMException('Full', 'QuotaExceededError');
       });
     try {
-      other.set('edit', 'keep working');
+      other.chat.set('edit', 'keep working');
     } finally {
       blocked.mockRestore();
     }
-    first.clear('discard');
-    await other.stash('name', 'copy', []);
-    expect(other.get('edit')).toBe('keep working');
-    other.set('edit', 'keep working here');
+    first.chat.clear('discard');
+    await other.prompts.stash('name', 'copy', []);
+    expect(other.chat.get('edit')).toBe('keep working');
+    other.chat.set('edit', 'keep working here');
     const cold = await openTab();
-    expect(cold.get('discard')).toBe('');
-    expect(cold.get('edit')).toBe('keep working here');
-    expect(cold.getPortableSnapshot()).toMatchObject([{ name: 'name' }]);
+    expect(cold.chat.get('discard')).toBe('');
+    expect(cold.chat.get('edit')).toBe('keep working here');
+    expect(cold.prompts.getSnapshot()).toMatchObject([{ name: 'name' }]);
   });
 
   test('a deferred image cannot overwrite a newer prompt saved in the same millisecond', async () => {
     const first = await openTab();
     const other = await openTab();
     vi.spyOn(Date, 'now').mockReturnValue(100);
-    await first.stash('old', 'discarded', [image('old.png')], async (file) => {
-      other.clearPortable();
-      await other.stash('new', 'keep', [image('new.png')]);
-      return file;
-    });
+    await first.prompts.stash(
+      'old',
+      'discarded',
+      [image('old.png')],
+      async (file) => {
+        other.prompts.clear();
+        await other.prompts.stash('new', 'keep', [image('new.png')]);
+        return file;
+      },
+    );
     const cold = await openTab();
-    expect(cold.getPortableSnapshot()).toMatchObject([
+    expect(cold.prompts.getSnapshot()).toMatchObject([
       { name: 'new', attachments: [{ name: 'new.png' }] },
     ]);
   });
@@ -190,7 +204,7 @@ describe('chatDraftsStore', () => {
       setItem.call(this, key, value);
     });
 
-    await chatDraftsStore.stash(
+    await portableDraftsStore.stash(
       'Crash-safe prompt',
       'words survive',
       [image('broken.png')],
@@ -205,7 +219,7 @@ describe('chatDraftsStore', () => {
       attachments: [],
       unreadableImageNames: [],
     });
-    expect(chatDraftsStore.getPortableSnapshot()[0]).toMatchObject({
+    expect(portableDraftsStore.getSnapshot()[0]).toMatchObject({
       text: 'words survive',
       unreadableImageNames: ['broken.png'],
     });
@@ -216,7 +230,7 @@ describe('chatDraftsStore', () => {
     const attachments = Array.from({ length: 6 }, (_, index) =>
       image(`image-${index}.png`),
     );
-    const draft = await chatDraftsStore.stash(
+    const draft = await portableDraftsStore.stash(
       'Image outcomes',
       'prompt',
       attachments,
@@ -251,10 +265,10 @@ describe('chatDraftsStore', () => {
       }),
     );
     vi.resetModules();
-    const { chatDraftsStore: reloaded } = await import(
-      '../contexts/chat-drafts-store'
+    const { portableDraftsStore: reloaded } = await import(
+      '../contexts/portable-drafts-store'
     );
-    const [draft] = reloaded.getPortableSnapshot();
+    const [draft] = reloaded.getSnapshot();
     expect(draft?.text).toBe('kept');
     expect(draft?.attachments).toEqual([image('good.png')]);
     expect(draft?.droppedImageNames).toEqual(['a.png']);
@@ -265,9 +279,9 @@ describe('chatDraftsStore', () => {
     let now = 100;
     vi.spyOn(Date, 'now').mockImplementation(() => now++);
     for (let index = 0; index <= 20; index += 1) {
-      await chatDraftsStore.stash(`draft-${index}`, `text-${index}`, []);
+      await portableDraftsStore.stash(`draft-${index}`, `text-${index}`, []);
     }
-    const drafts = chatDraftsStore.getPortableSnapshot();
+    const drafts = portableDraftsStore.getSnapshot();
     expect(drafts).toHaveLength(20);
     expect(drafts[0]?.name).toBe('draft-20');
     expect(drafts.at(-1)?.name).toBe('draft-1');
@@ -277,12 +291,13 @@ describe('chatDraftsStore', () => {
     'a refused save leaves all twenty prompts intact and retries once (image: %s)',
     async (includeImage) => {
       for (let i = 0; i < 20; i++)
-        await chatDraftsStore.stash(`entry-${i}`, 'saved', []);
-      const before = chatDraftsStore.getPortableSnapshot();
+        await portableDraftsStore.stash(`entry-${i}`, 'saved', []);
+      const before = portableDraftsStore.getSnapshot();
       const key = 'station:chat-drafts:v1';
       const original = localStorage.getItem(key);
       const attachments = includeImage ? [image('diagram.png')] : [];
-      const save = () => chatDraftsStore.stash('Review', 'words', attachments);
+      const save = () =>
+        portableDraftsStore.stash('Review', 'words', attachments);
       const write = Storage.prototype.setItem;
       const storage = vi
         .spyOn(Storage.prototype, 'setItem')
@@ -293,7 +308,7 @@ describe('chatDraftsStore', () => {
         });
       try {
         await expect(save()).rejects.toThrow();
-        expect(chatDraftsStore.getPortableSnapshot()).toBe(before);
+        expect(portableDraftsStore.getSnapshot()).toBe(before);
         expect(localStorage.getItem(key)).toBe(original);
       } finally {
         storage.mockRestore();
@@ -302,11 +317,8 @@ describe('chatDraftsStore', () => {
       chatDraftsStore.set('ordinary', 'other text');
       expect(JSON.parse(localStorage.getItem(key)!).portable).toEqual(before);
       await save();
-      vi.resetModules();
-      const { chatDraftsStore: reloaded } = await import(
-        '../contexts/chat-drafts-store'
-      );
-      const saved = reloaded.getPortableSnapshot();
+      const reloaded = await openTab();
+      const saved = reloaded.prompts.getSnapshot();
       expect(saved).toHaveLength(20);
       expect(saved[0]).toMatchObject({
         name: 'Review',
@@ -314,12 +326,12 @@ describe('chatDraftsStore', () => {
         attachments,
       });
       expect(saved.slice(1)).toEqual(before.slice(0, 19));
-      expect(reloaded.get('ordinary')).toBe('other text');
+      expect(reloaded.chat.get('ordinary')).toBe('other text');
     },
   );
 
   test('portable records structurally cannot carry execution selection', async () => {
-    const draft = await chatDraftsStore.stash('Portable', 'move me', []);
+    const draft = await portableDraftsStore.stash('Portable', 'move me', []);
     for (const key of [
       'model',
       'engine',

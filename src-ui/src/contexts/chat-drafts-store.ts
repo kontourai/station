@@ -1,4 +1,3 @@
-import type { FileAttachment } from '../types';
 import {
   boundDraftQuotes,
   citationAnchorIds,
@@ -12,9 +11,8 @@ import type { SavedCitation } from '../utils/citation-model';
 import { isRecord } from '../utils/isRecord';
 
 const CHAT_DRAFTS_STORAGE_KEY = 'station:chat-drafts:v1';
-const MAX_DRAFTS = 20;
+export const MAX_DRAFTS = 20;
 export const CHAT_DRAFT_MAX_CHARS = 20_000;
-const MAX_STASHED_IMAGES = 5;
 
 interface StoredDraft {
   quotes?: DraftQuote[];
@@ -24,22 +22,10 @@ interface StoredDraft {
 
 type StoredDrafts = Record<string, StoredDraft>;
 
-/** Deliberately has no model, engine, provider, or connection field. */
-export interface PortableDraft {
-  quotes?: DraftQuote[];
-  id: string;
-  name: string;
-  text: string;
-  createdAt: number;
-  attachments: FileAttachment[];
-  droppedImageNames: string[];
-  unreadableImageNames: string[];
-}
-
 interface StoredState {
   sessions: StoredDrafts;
   activitySessions: StoredDrafts;
-  portable: PortableDraft[];
+  portable: unknown;
 }
 
 /** Quotes that still belong to the draft: attachments, and citations its text anchors. */
@@ -77,17 +63,6 @@ function activityDraftKey(apiBase: string, threadId: string): string {
   return JSON.stringify([apiBase, threadId]);
 }
 
-function isStoredAttachment(value: unknown): value is FileAttachment {
-  return (
-    isRecord(value) &&
-    typeof value.id === 'string' &&
-    typeof value.name === 'string' &&
-    typeof value.type === 'string' &&
-    typeof value.size === 'number' &&
-    typeof value.data === 'string'
-  );
-}
-
 function readSessionDrafts(value: unknown): StoredDrafts {
   if (!isRecord(value)) return {};
   const result: StoredDrafts = {};
@@ -119,22 +94,7 @@ function readSessionDrafts(value: unknown): StoredDrafts {
   return newest(result);
 }
 
-/** A portable draft's text and quotes, with v1 answer quotes as citations. */
-function migratedPortableText(draft: PortableDraft): {
-  text: string;
-  quotes?: DraftQuote[];
-} {
-  if (!Array.isArray(draft.quotes)) return { text: draft.text };
-  const restored = migrateLegacyDraftQuotes(
-    draft.text.slice(0, CHAT_DRAFT_MAX_CHARS),
-    draft.quotes
-      .map(parseDraftQuote)
-      .filter((quote): quote is DraftQuote => quote !== null),
-  );
-  return { text: restored.text, quotes: boundDraftQuotes(restored.quotes) };
-}
-
-function readState(): StoredState | undefined {
+export function readDraftState(): StoredState | undefined {
   try {
     const parsed = JSON.parse(
       window.localStorage.getItem(CHAT_DRAFTS_STORAGE_KEY) || '{}',
@@ -147,40 +107,10 @@ function readState(): StoredState | undefined {
         portable: [],
       };
     }
-    const portable = Array.isArray(parsed.portable)
-      ? parsed.portable.filter((draft): draft is PortableDraft => {
-          if (!isRecord(draft)) return false;
-          return (
-            typeof draft.id === 'string' &&
-            typeof draft.name === 'string' &&
-            typeof draft.text === 'string' &&
-            typeof draft.createdAt === 'number' &&
-            Array.isArray(draft.attachments) &&
-            Array.isArray(draft.droppedImageNames) &&
-            Array.isArray(draft.unreadableImageNames)
-          );
-        })
-      : [];
     return {
       sessions: readSessionDrafts(parsed.sessions),
       activitySessions: readSessionDrafts(parsed.activitySessions),
-      portable: portable
-        .map((draft) => ({
-          ...draft,
-          ...migratedPortableText(draft),
-          // Elements too, not just the array: a restored attachment is read
-          // as `type.startsWith(...)` and handed to the composer, so one entry
-          // in an older or corrupt shape would throw inside render.
-          attachments: draft.attachments.filter(isStoredAttachment),
-          droppedImageNames: draft.droppedImageNames.filter(
-            (name): name is string => typeof name === 'string',
-          ),
-          unreadableImageNames: draft.unreadableImageNames.filter(
-            (name): name is string => typeof name === 'string',
-          ),
-        }))
-        .sort((a, b) => b.createdAt - a.createdAt)
-        .slice(0, MAX_DRAFTS),
+      portable: parsed.portable ?? [],
     };
   } catch {
     // A failed read cannot establish that other chats have no drafts.
@@ -188,7 +118,7 @@ function readState(): StoredState | undefined {
   }
 }
 
-function writeState(state: StoredState): boolean {
+export function writeDraftState(state: StoredState): boolean {
   try {
     window.localStorage.setItem(CHAT_DRAFTS_STORAGE_KEY, JSON.stringify(state));
     return true;
@@ -199,11 +129,14 @@ function writeState(state: StoredState): boolean {
 }
 
 const EMPTY_QUOTES: readonly DraftQuote[] = [];
-let state: StoredState = readState() ?? {
-  sessions: {},
-  activitySessions: {},
-  portable: [],
-};
+function automaticDrafts() {
+  const saved = readDraftState();
+  return {
+    sessions: saved?.sessions ?? {},
+    activitySessions: saved?.activitySessions ?? {},
+  };
+}
+let state = automaticDrafts();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
 
@@ -223,8 +156,8 @@ function saveDraft(
     return rest;
   };
   state = { ...state, [group]: patch(state[group]) };
-  const latest = readState();
-  if (latest) writeState({ ...latest, [group]: patch(latest[group]) });
+  const latest = readDraftState();
+  if (latest) writeDraftState({ ...latest, [group]: patch(latest[group]) });
   notify();
 }
 
@@ -245,22 +178,6 @@ function saveText(group: DraftGroup, key: string, text: string) {
   );
 }
 
-function savePortable(
-  change: (drafts: PortableDraft[]) => PortableDraft[],
-): void {
-  const latest = readState();
-  if (!latest) throw new Error('Draft storage unavailable');
-  const portable = change(latest.portable);
-  if (!writeState({ ...latest, portable }))
-    throw new Error('Draft storage unavailable');
-  state = { ...state, portable };
-  notify();
-}
-
-export type DraftAttachmentEncoder = (
-  attachment: FileAttachment,
-) => Promise<FileAttachment>;
-
 export const chatDraftsStore = {
   subscribe(listener: () => void): () => void {
     listeners.add(listener);
@@ -268,9 +185,6 @@ export const chatDraftsStore = {
   },
   getSnapshot(): Readonly<StoredDrafts> {
     return state.sessions;
-  },
-  getPortableSnapshot(): readonly PortableDraft[] {
-    return state.portable;
   },
   get(sessionId: string): string {
     return state.sessions[sessionId]?.text ?? '';
@@ -364,64 +278,5 @@ export const chatDraftsStore = {
   },
   clear(sessionId: string): void {
     if (sessionId in state.sessions) saveDraft(sessionId);
-  },
-  async stash(
-    name: string,
-    text: string,
-    attachments: readonly FileAttachment[],
-    encode?: DraftAttachmentEncoder,
-    quotes: readonly DraftQuote[] = [],
-  ): Promise<PortableDraft> {
-    const createdAt = Date.now();
-    const id = `draft-${createdAt}-${globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2)}`;
-    const images = attachments.filter((item) => item.type.startsWith('image/'));
-    const files = attachments.filter((item) => !item.type.startsWith('image/'));
-    const kept = images.slice(0, MAX_STASHED_IMAGES);
-    let draft: PortableDraft = {
-      id,
-      name: name.trim() || text.trim().slice(0, 48) || 'Untitled draft',
-      text: text.slice(0, CHAT_DRAFT_MAX_CHARS),
-      createdAt,
-      // Composer attachments already contain their bytes. Store the complete
-      // prompt in one write so a quota failure cannot evict an older prompt.
-      attachments: encode ? files : [...files, ...kept],
-      ...(quotes.length
-        ? {
-            quotes: boundDraftQuotes(
-              quotes
-                .map(parseDraftQuote)
-                .filter((quote): quote is DraftQuote => quote !== null),
-            ),
-          }
-        : {}),
-      droppedImageNames: images
-        .slice(MAX_STASHED_IMAGES)
-        .map((item) => item.name),
-      unreadableImageNames: [],
-    };
-    savePortable((saved) => [draft, ...saved].slice(0, MAX_DRAFTS));
-    if (!encode) return draft;
-    // When image work is needed, the words must survive an interrupted encode.
-    for (const attachment of kept) {
-      try {
-        const image = await encode(attachment);
-        draft = { ...draft, attachments: [...draft.attachments, image] };
-      } catch {
-        draft = {
-          ...draft,
-          unreadableImageNames: [
-            ...draft.unreadableImageNames,
-            attachment.name,
-          ],
-        };
-      }
-      savePortable((saved) =>
-        saved.map((item) => (item.id === id ? draft : item)),
-      );
-    }
-    return draft;
-  },
-  clearPortable(): void {
-    savePortable(() => []);
   },
 };

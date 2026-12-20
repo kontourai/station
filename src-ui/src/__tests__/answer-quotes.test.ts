@@ -175,16 +175,16 @@ test('terminal output keeps its three-per-draft budget while citations count apa
 });
 
 test('portable drafts retain citations beside full-length words, anchors never cut off', async () => {
-  const { chatDraftsStore: store } = await import(
-    '../contexts/chat-drafts-store'
+  const { portableDraftsStore: store } = await import(
+    '../contexts/portable-drafts-store'
   );
   const words = 'x'.repeat(20_000);
   await store.stash('With source', words, [], undefined, [quote]);
   vi.resetModules();
-  const { chatDraftsStore: reloaded } = await import(
-    '../contexts/chat-drafts-store'
+  const { portableDraftsStore: reloaded } = await import(
+    '../contexts/portable-drafts-store'
   );
-  const draft = reloaded.getPortableSnapshot()[0];
+  const draft = reloaded.getSnapshot()[0];
   expect(draft.text.startsWith(words)).toBe(true);
   const [migrated] = draft.quotes ?? [];
   expect(migrated && isCitation(migrated)).toBe(true);
