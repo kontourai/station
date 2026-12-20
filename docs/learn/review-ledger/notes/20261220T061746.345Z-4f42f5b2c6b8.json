@@ -1,0 +1,17 @@
+{
+  "revision": "134e15c39d6dfa4b0bc1432db34160cb14c9892e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked Project lifecycle composition and BuiltinScheduler list and claim paths. The same modules own admission. A single Project catalog snapshot now supplies IDs and held slugs to each operation without moving ownership into the UI.","inputs":["docs/architecture/module-map.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked Project catalog failure against scheduler storage and fan-out guarantees. An unavailable catalog holds dependent jobs only. Ledger read failures still propagate and concurrency limits are unchanged.","inputs":["docs/architecture/modules/runtime-and-infra.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked that ordinary Starter Work remains independent of Project list availability. Listing jobs with no Project uses no catalog, and a catalog error retains unrelated forecasts. No Starter Work setup change.","inputs":["docs/guides/starter-work.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked that a missing Project or failed Project snapshot yields the documented unavailable hold with no forecast. The list preserves unrelated jobs. No endpoint, execution authority or response contract change beyond the reviewed optional field.","inputs":["docs/reference/api.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Rechecked the Project snapshot read against scheduler logging, unattended permission and preview settings. The read uses the existing preview and lifecycle values once per operation. No persistent setting or grant changed.","inputs":["docs/reference/config.md","src-server/services/scheduling/builtin-scheduler.ts"]},
+
+    {"path":"docs/user/automations.md","note":"Reviewed Held, Run now and the weekly schedule description against the production Project wiring fixture. Listing two jobs with a failed Project read withholds their forecasts and preserves the unrelated schedule. The next healthy list recovers without changing the stored rules.","inputs":["docs/user/automations.md","src-server/services/scheduling/__tests__/project-schedules.test.ts"]}
+  ]
+}
