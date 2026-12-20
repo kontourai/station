@@ -5,6 +5,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -7605,6 +7606,8 @@ function factoryRehearsalScreens(): Screen[] {
         let previous: boolean | undefined;
         let created = false;
         let run: { id: string; revision: number; grantId: string } | undefined;
+        let repository: string | undefined;
+        let attempt = 0;
         let answers = 0;
         let trackedPage: Page | undefined;
         const countAnswer = (req: { url(): string }) => {
@@ -7624,6 +7627,7 @@ function factoryRehearsalScreens(): Screen[] {
           async beforeGoto(page) {
             created = false;
             run = undefined;
+            previous = undefined;
             answers = 0;
             trackedPage = page;
             page.on('request', countAnswer);
@@ -7642,7 +7646,14 @@ function factoryRehearsalScreens(): Screen[] {
                 })
               ).ok(),
             ).toBe(true);
-            const workingDirectory = test.info().outputPath(slug);
+            // Deleting the Project leaves its checkout intact. A second
+            // capture needs its own initial commit in a fresh repository.
+            attempt++;
+            const workingDirectory = test
+              .info()
+              .outputPath(attempt === 1 ? slug : `${slug}-attempt-${attempt}`);
+            mkdirSync(workingDirectory);
+            repository = workingDirectory;
             mkdirSync(join(workingDirectory, 'workers/foreman'), {
               recursive: true,
             });
@@ -7817,12 +7828,19 @@ function factoryRehearsalScreens(): Screen[] {
                   (await request.delete(`${api}/api/projects/${slug}`)).ok(),
                 ).toBe(true);
             } finally {
-              if (previous !== undefined)
-                expect(
-                  (
-                    await request.put(setting, { data: { enabled: previous } })
-                  ).ok(),
-                ).toBe(true);
+              try {
+                if (previous !== undefined)
+                  expect(
+                    (
+                      await request.put(setting, {
+                        data: { enabled: previous },
+                      })
+                    ).ok(),
+                  ).toBe(true);
+              } finally {
+                if (repository) rmSync(repository, { recursive: true });
+                repository = undefined;
+              }
             }
           },
         };
