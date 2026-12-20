@@ -417,6 +417,8 @@ function refusalMessage(refusal: CodingGitRefusal): string {
         )} look${refusal.files.length === 1 ? 's' : ''} like secrets. Add them to .gitignore or remove them, then commit again`;
     case 'nothing-to-commit':
       return 'There is nothing to commit';
+    case 'unresolved-conflicts':
+      return 'Resolve and stage the conflicting files in Git, then commit again';
     case 'too-many-changes':
       return 'More than 5000 files would be committed. Add build output and dependencies to .gitignore, or commit from a terminal';
     case 'detached-head':

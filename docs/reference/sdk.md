@@ -3367,10 +3367,14 @@ creates the branch from HEAD.
 
 ### `useGitCommitMutation(location)`
 
-`mutate({ message })` commits every change through `/api/coding/git/commit`
-and resolves to `GitCommitResult` (`{ sha }`). The server resolves the
-Project's own folder from `projectSlug`; `workingDir` selects a repository
-inside it.
+`mutate({ message })` commits staged and unstaged changes, including staged
+renames and deletions, and adds non-ignored untracked files. Station skips
+nested repositories.
+If the index has unresolved conflicts, `/api/coding/git/commit` returns
+`409 unresolved-conflicts` before staging anything. Resolve and stage those
+files in Git before retrying. Success resolves to `GitCommitResult` (`{ sha }`).
+The server resolves the Project's own folder from `projectSlug`.
+`workingDir` selects a repository inside it.
 
 ### `useGitPushMutation(location)`
 

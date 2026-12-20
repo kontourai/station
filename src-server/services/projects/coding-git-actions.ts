@@ -27,6 +27,7 @@ export type CodingGitRefusal =
   | { code: 'git-dir-outside-project'; reason: string }
   | { code: 'secrets'; files: Array<{ path: string; reason: string }> }
   | { code: 'nothing-to-commit' }
+  | { code: 'unresolved-conflicts' }
   | { code: 'too-many-changes' }
   | { code: 'detached-head' }
   | { code: 'invalid-branch' }
@@ -111,8 +112,8 @@ async function configValue(
 
 interface ChangedPath {
   path: string;
-  /** Removed from the working tree, so the commit records its deletion. */
-  deleted: boolean;
+  /** Porcelain v1 XY, index first and working tree second. */
+  status: string;
 }
 
 /** Every path `commit` would record: staged, unstaged and untracked. */
@@ -122,29 +123,18 @@ export async function readWorkspaceChangedPaths(
   const output = await runGit([
     'status',
     '--porcelain=v1',
+    // Keep both sides of a rename as independent paths for collision checks.
+    '--no-renames',
     '-z',
     '--untracked-files=all',
     '--ignore-submodules=all',
   ]);
-  const tokens = output.split('\0');
   const changes: ChangedPath[] = [];
-  for (let index = 0; index < tokens.length; index += 1) {
-    const token = tokens[index];
+  for (const token of output.split('\0')) {
     if (token.length < 4) continue;
     const status = token.slice(0, 2);
     const path = token.slice(3);
-    // A rename or copy is followed by its source path. A renamed source
-    // leaves the tree (a deletion); a copy's source stays as it is.
-    if (status.includes('R')) {
-      changes.push({ path: tokens[index + 1] ?? '', deleted: true });
-      index += 1;
-    } else if (status.includes('C')) {
-      index += 1;
-    }
-    changes.push({
-      path,
-      deleted: status[1] === 'D' || (status[0] === 'D' && status[1] === ' '),
-    });
+    changes.push({ path, status });
   }
   // A path ending in `/` is an untracked folder git did not look inside: a
   // nested repository. `git add` would record that repository's HEAD commit
@@ -180,7 +170,7 @@ async function secretFiles(
   const found: Array<{ path: string; reason: string }> = [];
   for (const change of changes) {
     // Removing a secret from the repository is never refused.
-    if (change.deleted) continue;
+    if (change.status[1] === 'D' || change.status === 'D ') continue;
     const byName = secretLookingPathReason(change.path);
     if (byName) {
       found.push({ path: change.path, reason: byName });
@@ -331,6 +321,15 @@ export async function commitRepository(
   if (changes.length > MAX_COMMIT_PATHS) {
     return { ok: false, refusal: { code: 'too-many-changes' } };
   }
+  // Adding an unmerged path would mark the working copy as the resolution.
+  if (
+    changes.some(
+      ({ status }) =>
+        status.includes('U') || status === 'AA' || status === 'DD',
+    )
+  ) {
+    return { ok: false, refusal: { code: 'unresolved-conflicts' } };
+  }
   const secrets = await secretFiles(root, changes);
   if (secrets.length > 0) {
     return { ok: false, refusal: { code: 'secrets', files: secrets } };
@@ -339,10 +338,11 @@ export async function commitRepository(
   if (!(await checked.location.unchanged())) {
     return { ok: false, refusal: CHANGED_WHILE_CHECKING };
   }
-  await addPaths(
-    root,
-    changes.map((change) => change.path),
-  );
+  // A staged deletion has no index entry left for git add to match.
+  const paths = changes
+    .filter(({ status }) => status !== 'D ')
+    .map(({ path }) => path);
+  if (paths.length > 0) await addPaths(root, paths);
   // `add` changed the index and the object store; what must still hold is
   // that they are the same files.
   if (!(await checked.location.sameIdentity())) {
