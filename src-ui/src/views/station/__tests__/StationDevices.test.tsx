@@ -189,6 +189,7 @@ function startRename(name: string, to: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  state.fetch.mockReset();
   state.devicesError = null;
   state.isMobile = false;
   state.authorityKey = 'a';
@@ -542,6 +543,57 @@ describe('Devices with access', () => {
         '/api/pairing/device-access-transactions/tx1',
       );
     });
+
+    it.each(['pending', 'approved', 'denied'])(
+      'Escape during a status read checks the next result (%s) without resubmitting',
+      async (status) => {
+        vi.useFakeTimers({ shouldAdvanceTime: true });
+        let finishRead!: (response: Response) => void;
+        const reading = new Promise<Response>((resolve) => {
+          finishRead = resolve;
+        });
+        state.fetch
+          .mockResolvedValueOnce(stepUp('tx-close'))
+          .mockReturnValueOnce(reading)
+          .mockResolvedValueOnce(ok({ status }));
+        renderDevices();
+        startRename('Windows · Chrome', 'Work laptop');
+        const dialog = await screen.findByRole('dialog', {
+          name: 'Confirm it’s you',
+        });
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(1_600);
+        });
+        expect(state.fetch).toHaveBeenCalledTimes(2);
+        fireEvent.keyDown(dialog, { key: 'Escape' });
+        await act(async () => {
+          finishRead(ok({ status: 'pending' }));
+          await vi.advanceTimersByTimeAsync(1_600);
+        });
+        expect(screen.queryByRole('dialog')).toBeNull();
+        if (status !== 'approved') {
+          expect(screen.getByRole('alert').textContent).toContain(
+            status === 'denied'
+              ? 'Cancelled. Nothing was applied.'
+              : 'Confirmation was still pending',
+          );
+          expect(screen.getByRole('textbox')).toHaveProperty(
+            'value',
+            'Work laptop',
+          );
+        } else {
+          expect(screen.queryByRole('alert')).toBeNull();
+          expect(screen.queryByRole('textbox')).toBeNull();
+        }
+        expect(
+          state.fetch.mock.calls.map(([url]) => new URL(url).pathname),
+        ).toEqual([
+          '/api/pairing/devices/d1/name',
+          '/api/pairing/device-access-transactions/tx-close',
+          '/api/pairing/device-access-transactions/tx-close',
+        ]);
+      },
+    );
 
     it('says "Cancelled. Nothing was applied." next to the device, not at the bottom of the page', async () => {
       vi.useFakeTimers({ shouldAdvanceTime: true });

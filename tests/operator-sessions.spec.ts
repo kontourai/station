@@ -399,10 +399,11 @@ test('paired browser signs in and changes access only after consent-origin passk
     );
     await captureConsentState(pairingConsent, 'empty');
     await numberField.fill('4829');
-    await confirmPairing.click();
+    await numberField.press('Enter');
     await expect(pairingConsent.getByRole('alert')).toContainText(
       'Type all six digits',
     );
+    await expect(numberField).toBeFocused();
     await captureConsentState(pairingConsent, 'incomplete');
     await numberField.fill('482 913');
     await expect(numberField).toHaveValue('482913');
@@ -429,7 +430,9 @@ test('paired browser signs in and changes access only after consent-origin passk
       'That’s more than six digits.',
     );
     await numberField.fill(pendingPairing.matchNumber);
-    await confirmPairing.click();
+    await numberField.press('Enter');
+    await expect(confirmPairing).toBeFocused();
+    await pairingConsent.keyboard.press('Enter');
     await expect(pairingConsent.getByRole('status')).toContainText('Applied.');
     await captureConsentState(pairingConsent, 'approved');
     const afterPairing = await host('GET', '/api/pairing/requests');

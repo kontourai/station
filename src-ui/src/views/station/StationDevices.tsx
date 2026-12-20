@@ -889,7 +889,7 @@ function DeviceInventory({
         <ConfirmWithPasskey
           stationName={stationName}
           reviewUrl={admin.review.reviewUrl}
-          onCancel={admin.cancelReview}
+          onClose={admin.review.close}
         />
       ) : null}
     </div>

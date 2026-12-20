@@ -2766,6 +2766,34 @@ describe('per-action operator passkey step-up (#3257 S4)', () => {
     ).not.toBe('Work laptop');
   });
 
+  test('the same device can operate only after passkey approval and loses access on revocation', async () => {
+    const h = await build(),
+      signed = await h.signIn();
+    const useDevice = () =>
+      h.api.request('/api/transcription', {
+        method: 'POST',
+        headers: {
+          origin: APP,
+          authorization: `Bearer ${h.second.credential}`,
+        },
+      });
+    const transaction = await requestChange(h, signed);
+    const refused = await useDevice();
+    expect(refused.status).toBe(403);
+    expect(await refused.json()).toMatchObject({
+      error: { code: 'insufficient_scope' },
+    });
+    const review = await reviewChange(h, signed, transaction.id);
+    expect((await commitChange(h, signed, transaction.id, review)).status).toBe(
+      200,
+    );
+    const admitted = await useDevice();
+    expect(admitted.status).toBe(200);
+    expect(await admitted.json()).toMatchObject({ accepted: true });
+    h.pairing.revokeDevice(h.second.device.id, 'operator-credential');
+    expect((await useDevice()).status).toBe(401);
+  });
+
   test('one assertion commits one device change, response effect matches the direct body and replay refuses', async () => {
     const h = await build(),
       signed = await h.signIn();
