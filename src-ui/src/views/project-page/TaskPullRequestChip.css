@@ -1,4 +1,6 @@
 .task-pr-open {
+  min-inline-size: var(--touch-target-min, 0px);
+  min-block-size: var(--touch-target-min, 0px);
   padding: 0;
   border: 0;
   background: transparent;

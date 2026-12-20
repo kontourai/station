@@ -203,6 +203,9 @@ test('on a phone the status and actions meet the touch floor and the selected la
     const headerPr = page
       .locator('.task-room-attention')
       .getByRole('button', { name: 'PR #12 · Ready to merge' });
+    const headerPrBox = await headerPr.boundingBox();
+    expect(headerPrBox?.height).toBeGreaterThanOrEqual(44);
+    expect(headerPrBox?.width).toBeGreaterThanOrEqual(44);
     expect(
       await headerPr.evaluate(
         (button) => getComputedStyle(button).borderTopWidth,
