@@ -5029,42 +5029,77 @@ describe('settings catalog completeness', () => {
       expect(updateProjectAsync).not.toHaveBeenCalled();
     });
 
-    test('a project refetch that never settles still lets Save finish', async () => {
+    test('the saved Project value survives a stalled refresh until a newer read arrives', async () => {
       configSnapshot = {
         config: { ...INITIAL_CONFIG, defaultWorkspaceIsolation: 'shared' },
         dataUpdatedAt: 1,
       };
-      projectRecord = { slug: 'atlas' };
-      // The write LANDS; only the re-read never comes back. Waiting on it
-      // happens after the save deadline's race is already decided, so
-      // without its own deadline `Save` would spin with nothing left to
-      // wait for.
+      projectRecord = { slug: 'atlas', id: 'atlas-id' };
+      updateProjectAsync.mockResolvedValueOnce({
+        ...projectRecord,
+        defaultWorkspaceIsolation: 'worktree',
+      });
       invalidateQuery.mockImplementation((key) =>
         Array.isArray(key) && key[0] === 'projects'
           ? new Promise<void>(() => {})
           : Promise.resolve(),
       );
-      await renderSettings();
+      const { applyServerSnapshot } = await renderSettings();
 
       selectAtlas();
-      fireEvent.change(screen.getByLabelText(WORKSPACE_ROW), {
-        target: { value: 'worktree' },
-      });
+      const workspace = screen.getByLabelText(
+        WORKSPACE_ROW,
+      ) as HTMLSelectElement;
+      expect(workspace.value).toBe('shared');
+      fireEvent.change(workspace, { target: { value: 'worktree' } });
       fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
       await waitFor(() => expect(updateProjectAsync).toHaveBeenCalledTimes(1));
-      // The button comes back and the draft clears against a record this page
-      // never re-read. This exercises the SLOW case only: the invalidation
-      // never settles, so the deadline is what releases Save. A refetch that
-      // FAILS settles on its own (errors included) and never reaches the
-      // deadline, yet leaves the same picture — the pre-save value with no
-      // pill and no error until something else refetches the project. That
-      // gap is the accepted cost of not stranding Save forever.
       await waitFor(
         () => expect(screen.queryByText('Unsaved changes')).toBeNull(),
         { timeout: 8000 },
       );
+      expect(workspace.value).toBe('worktree');
+      fireEvent.change(workspace, { target: { value: 'shared' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(workspace.value).toBe('worktree');
+
+      projectRecord = { ...projectRecord, defaultWorkspaceIsolation: 'shared' };
+      applyServerSnapshot();
+      expect(workspace.value).toBe('shared');
     }, 20000);
+
+    test('an edit made during a Project save can still be discarded to the confirmed value', async () => {
+      configSnapshot = {
+        config: { ...INITIAL_CONFIG, defaultWorkspaceIsolation: 'shared' },
+        dataUpdatedAt: 1,
+      };
+      projectRecord = { slug: 'atlas', id: 'atlas-id' };
+      let finishSave!: () => void;
+      const save = new Promise<void>((resolve) => {
+        finishSave = resolve;
+      });
+      updateProjectAsync.mockImplementationOnce(async () => {
+        await save;
+        return { ...projectRecord, defaultWorkspaceIsolation: 'worktree' };
+      });
+      await renderSettings();
+      selectAtlas();
+      const workspace = screen.getByLabelText(
+        WORKSPACE_ROW,
+      ) as HTMLSelectElement;
+      fireEvent.change(workspace, { target: { value: 'worktree' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(updateProjectAsync).toHaveBeenCalledTimes(1));
+      fireEvent.change(workspace, { target: { value: 'shared' } });
+      await act(async () => {
+        finishSave();
+        await save;
+      });
+      expect(workspace.value).toBe('shared');
+      fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+      expect(workspace.value).toBe('worktree');
+    });
 
     test('a clean override draft issues no project write, however dirty the Station draft is', async () => {
       configSnapshot = {
