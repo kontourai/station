@@ -1,0 +1,7 @@
+{
+  "revision": "8def23d96d08c52c7663eab6c047be05ae0b8ac6",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Projects row against the existing Playwright buckets. The Plan journey now uses a declared review stack with a selected conversation. It covers previews off, approval state, setup confirmation and switching between file, Plan and terminal on a narrow viewport. Project CRUD and icon propagation remain separate journeys. No live provider or physical phone was involved.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/coding-layout-plan-panel.spec.ts"]}
+  ]
+}
