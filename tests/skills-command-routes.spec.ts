@@ -1,3 +1,4 @@
+import type { Page } from '@playwright/test';
 import type { AuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { expect, test } from './helpers/authenticated-request';
 
@@ -37,35 +38,53 @@ async function createCommandSkill(request: AuthenticatedE2ERequest) {
   expect(enabled.ok()).toBe(true);
 }
 
-/**
- * Each route and the element ITS OWN view renders.
- *
- * Not a heading, and not the absence of the boundary's text: the page frame
- * renders the eyebrow and the `page__title` for every route, so under the
- * loop `/agents` still says "Agents" while the view underneath it is the
- * error boundary. Both weaker landmarks pass
- * against a genuinely broken build (verified against archive#3736's defect).
- */
-const ROUTES: Array<{ path: string; view: string }> = [
-  { path: '/agents', view: '.split-pane' },
-  { path: '/customize/engines', view: '.customize-section-frame' },
-  { path: '/guidance?tab=commands', view: '.commands-view' },
-];
+// The frame title survives a route error. Check the view underneath it
+// and the real command Skill that the legacy guidance link should select.
+function commandRoutes(page: Page) {
+  return [
+    {
+      path: '/agents',
+      view: page.getByRole('region', { name: 'Ready-made', exact: true }),
+    },
+    {
+      path: '/customize/engines',
+      view: page.getByRole('button', { name: 'Add engine', exact: true }),
+    },
+    {
+      path: '/guidance?tab=commands',
+      view: page.getByRole('button', { name: SKILL_NAME, exact: true }),
+    },
+  ];
+}
 
-/**
- * Wait until the route has decided — its own view, or the boundary that
- * replaced it — then say which it was. Asserting the boundary's absence alone
- * is satisfied by a route that has not rendered anything yet.
- */
-async function expectRouteRendered(
-  page: import('@playwright/test').Page,
-  route: { path: string; view: string },
+async function checkCommandRoutes(
+  page: Page,
+  request: AuthenticatedE2ERequest,
 ) {
-  const boundary = page.getByText('This view stopped working.');
-  const view = page.locator(route.view).first();
-  await expect(boundary.first().or(view)).toBeVisible({ timeout: 20_000 });
-  await expect(boundary).toHaveCount(0);
-  await expect(view).toBeVisible();
+  test.setTimeout(90_000);
+  await createCommandSkill(request);
+  try {
+    const boundary = page.getByText('This view stopped working.');
+    for (const { path, view } of commandRoutes(page)) {
+      await page.goto(path);
+      await expect(boundary.first().or(view)).toBeVisible({ timeout: 20_000 });
+      await expect(boundary).toHaveCount(0);
+      await expect(view).toBeVisible();
+      if (path === '/guidance?tab=commands') {
+        await expect(page).toHaveURL(/\/skills\?filter=command$/);
+        await expect(view).toHaveAccessibleDescription(
+          new RegExp(`/${SKILL_NAME}`),
+        );
+      }
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      );
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+  } finally {
+    const removed = await request.delete(`/api/skills/${SKILL_NAME}`);
+    expect(removed.ok()).toBe(true);
+  }
 }
 
 test.describe('a skill runnable as a slash command', () => {
@@ -73,16 +92,7 @@ test.describe('a skill runnable as a slash command', () => {
     page,
     authenticatedRequest,
   }) => {
-    test.setTimeout(90_000);
-    await createCommandSkill(authenticatedRequest);
-    try {
-      for (const route of ROUTES) {
-        await page.goto(route.path);
-        await expectRouteRendered(page, route);
-      }
-    } finally {
-      await authenticatedRequest.delete(`/api/skills/${SKILL_NAME}`);
-    }
+    await checkCommandRoutes(page, authenticatedRequest);
   });
 });
 
@@ -97,20 +107,6 @@ test.describe('a skill runnable as a slash command, on a phone', () => {
     page,
     authenticatedRequest,
   }) => {
-    test.setTimeout(90_000);
-    await createCommandSkill(authenticatedRequest);
-    try {
-      for (const route of ROUTES) {
-        await page.goto(route.path);
-        await expectRouteRendered(page, route);
-        const overflow = await page.evaluate(() => ({
-          scrollWidth: document.documentElement.scrollWidth,
-          innerWidth: window.innerWidth,
-        }));
-        expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth);
-      }
-    } finally {
-      await authenticatedRequest.delete(`/api/skills/${SKILL_NAME}`);
-    }
+    await checkCommandRoutes(page, authenticatedRequest);
   });
 });
