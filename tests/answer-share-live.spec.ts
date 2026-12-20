@@ -147,8 +147,9 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
     for (const marker of [PROMPT, INSTRUCTION]) {
       expect(prompts.some((request) => request.includes(marker))).toBe(true);
     }
-    await answer.hover();
-    await answer.getByRole('button', { name: 'More answer actions' }).click();
+    await answer
+      .getByRole('button', { name: 'More answer actions' })
+      .press('Enter');
     await operator.getByRole('menuitem', { name: 'Answer details' }).click();
     const dialog = operator.getByRole('dialog', { name: 'Provenance' });
     const share = dialog.getByRole('button', { name: /^Share answer \(turn / });
@@ -312,6 +313,22 @@ test('an unpaired reader can open exactly one chat answer until revocation or ex
       await expect(settings.getByText('Live', { exact: true })).toBeVisible();
       for (const width of [1440, 390]) {
         await operator.setViewportSize({ width, height: 844 });
+        if (width === 390) {
+          // An open conversation can cover Settings when the dock moves below it.
+          const handle = chat.getByRole('separator', {
+            name: 'Resize chat dock',
+          });
+          await expect(handle).toHaveAttribute(
+            'aria-valuetext',
+            /^(collapsed|half|tall|full)$/,
+          );
+          if ((await handle.getAttribute('aria-valuetext')) !== 'collapsed') {
+            await chat
+              .getByRole('button', { name: 'Collapse chat', exact: true })
+              .click();
+            await expect(handle).toHaveAttribute('aria-valuetext', 'collapsed');
+          }
+        }
         const details = settings
           .locator('summary')
           .filter({ hasText: turnId.slice(-8) });
