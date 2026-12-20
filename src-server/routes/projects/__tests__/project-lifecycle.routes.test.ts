@@ -19,7 +19,8 @@ async function harness(
     previewOn?: boolean;
     member?: boolean;
     stuck?: string;
-    beforeRemoveSchedules?: (storage: FileStorageAdapter) => Promise<void>;
+    duringScheduleRead?: (storage: FileStorageAdapter) => Promise<void>;
+    failedRemoval?: string;
   } = {},
 ) {
   const previewOn = options.previewOn ?? true;
@@ -63,17 +64,20 @@ async function harness(
         previewOn ? branches.enabled() : branches.disabled(),
     },
     projectSchedules: {
-      count: async (projectId) =>
-        [...jobs.values()].filter((id) => id === projectId).length,
-      removeAll: async (projectId) => {
-        await options.beforeRemoveSchedules?.(storage);
-        let removed = 0;
-        for (const [name, id] of jobs)
-          if (id === projectId) {
-            jobs.delete(name);
-            removed += 1;
-          }
-        return removed;
+      list: async (projectId) => {
+        await options.duringScheduleRead?.(storage);
+        return [...jobs]
+          .filter(([, id]) => id === projectId)
+          .map(([name]) => ({
+            name,
+            provider: 'built-in',
+            unattendedPrincipal: { kind: 'scheduled-job', jobId: name + '-id' },
+          }));
+      },
+      remove: async (job) => {
+        if (job.name === options.failedRemoval)
+          throw new Error('Schedule unavailable');
+        jobs.delete(job.name);
       },
     },
     countProjectTasks: () => 7,
@@ -245,8 +249,8 @@ describe('Delete', () => {
   });
 
   test('a delayed Delete cannot remove a replacement Project using the same slug', async () => {
-    const { app, storage } = await harness({
-      beforeRemoveSchedules: async (store) => {
+    const { app, storage, jobs } = await harness({
+      duringScheduleRead: async (store) => {
         const project = store.getProject('atlas');
         await store.deleteProject('atlas');
         await putProject(store, { ...project, id: 'new-atlas' });
@@ -255,6 +259,27 @@ describe('Delete', () => {
     const response = await app.request('/atlas', { method: 'DELETE' });
     expect(response.status).toBe(409);
     expect(storage.getProject('atlas').id).toBe('new-atlas');
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('a concurrent Resume preserves every schedule when Delete conflicts', async () => {
+    const { app, storage, jobs } = await harness({
+      duringScheduleRead: async (store) => {
+        await new ProjectService(store).setProjectLifecycle('atlas', undefined);
+      },
+    });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(409);
+    expect(storage.getProject('atlas').lifecycle).toBeUndefined();
+    expect([...jobs.keys()]).toEqual(['digest', 'report', 'elsewhere']);
+  });
+
+  test('a failed schedule cleanup leaves Delete committed and still attempts other jobs', async () => {
+    const { app, jobs } = await harness({ failedRemoval: 'digest' });
+    const response = await app.request('/atlas', { method: 'DELETE' });
+    expect(response.status).toBe(200);
+    expect((await app.request('/atlas')).status).toBe(404);
+    expect([...jobs.keys()]).toEqual(['digest', 'elsewhere']);
   });
 
   test('the preview counts what the delete then removes, stops and keeps', async () => {

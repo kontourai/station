@@ -474,8 +474,11 @@ hold their jobs: `SchedulerLedger.claimDue`'s `held` predicate leaves those
 occurrences unclaimed. A failed Project read preserves a known hold. The
 stop sweep checks active turns for up to 10 seconds even if an engine never
 acknowledges its interrupt. [Project deletion](../../../src-server/routes/projects/projects.ts)
-refuses to remove schedules while a turn is still running and binds removal
-to the held Project revision before schedule cleanup. Pause and Project
+refuses to remove schedules while a turn is still running. Station lists
+the jobs, removes the held Project revision, then removes the listed jobs
+by provider and job ID. A revision conflict preserves the jobs. A cleanup
+failure after deletion leaves the job held by the missing Project check,
+including after scheduler restart. Pause and Project
 schedules have separate previews (`project-pause-archive` and
 `project-schedules`). Archive and restoring a held Project remain available
 with those previews off.

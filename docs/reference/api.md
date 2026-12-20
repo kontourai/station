@@ -668,11 +668,14 @@ refuse a body naming `lifecycle` (400).
 `GET /api/projects/:slug/deletion-preview` counts what
 `DELETE /api/projects/:slug` removes (Layouts, knowledge documents, the
 Project's schedules), the running chats it stops, and what it keeps (Tasks,
-chats). `DELETE` holds the Project and stops its running turns as Pause does,
-deletes its schedules, then removes the Project. If a chat is still running
-at the deadline, Delete returns 409 and leaves the Project and schedules on
-hold. Retry once the chat stops. A changed Project revision during schedule
-cleanup also returns 409 so a replacement at the same slug survives.
+chats). `DELETE` holds the Project and stops its running turns as Pause does.
+If a chat is still running at the deadline, Delete returns 409 and leaves the
+Project and schedules on hold. Retry once the chat stops. Station reads the
+Project's jobs before removing the exact Project revision. A concurrent
+Resume, edit or replacement during that read returns 409 without deleting
+jobs. After removal, Station cleans up each listed job by its recorded ID.
+Deletion still succeeds if cleanup fails. Station logs the failure and
+holds any remaining jobs because their Project is missing.
 Shared members cannot preview or delete a Project. The request guard
 rejects unauthorized mutations with 403 and hides inaccessible Projects
 with 404.

@@ -370,7 +370,8 @@ always offered:
   keeps: Tasks, chats, the repository checkout, pushed branches and pull
   requests. Tasks and chats stay readable in history. If a chat is still
   running after 10 seconds, Station keeps the Project and its schedules
-  on hold. Try **Delete** again when the chat stops.
+  on hold. Try **Delete** again when the chat stops. If a schedule remains
+  after deletion, [remove it in Automations](automations.md#project-schedules).
 
 **Schedules** (the `project-schedules` Feature Preview) lists the Project's
 own automations. See
