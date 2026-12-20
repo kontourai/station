@@ -449,6 +449,16 @@ test.describe('Meeting Notes plugin', () => {
       expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
     }
 
+    const close = page.getByTestId('mn-ask-detail-close');
+    await close.press('Enter');
+    await expect(source).toBeFocused();
+    await source.press('Enter');
+    await expect(close).toBeFocused();
+    await expect(close).toBeInViewport();
+    await expect(result.getByTestId('mn-ask-detail')).toContainText(
+      'Weekly sync',
+    );
+
     // A second query, engineered to surface the honest NO_EMBEDDER_ERROR
     // state — never a generic/blank failure.
     await page.getByTestId('mn-ask-query').fill('NO_EMBEDDER_TRIGGER');

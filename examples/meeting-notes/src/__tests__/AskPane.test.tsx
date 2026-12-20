@@ -164,7 +164,11 @@ describe('AskPane', () => {
     });
     fireEvent.click(source);
     await screen.findByText('Earlier body');
-    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    const close = screen.getByRole('button', { name: 'Close' });
+    expect(document.activeElement).toBe(close);
+    expect(close.closest('li')).toBe(source.closest('li'));
+    fireEvent.click(close);
+    expect(document.activeElement).toBe(source);
     fireEvent.click(source);
     expect(screen.queryByText('Earlier body')).toBeNull();
     await screen.findByText('Access denied');

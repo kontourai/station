@@ -23,7 +23,7 @@ import {
   useSearchKnowledgeIndexMutation,
 } from '@kontourai/station-sdk';
 import type { KnowledgeSearchResult } from '@kontourai/station-sdk/client';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { isRelevantRoot } from './roots';
 import { Empty, ErrorState, Skeleton } from './state';
 
@@ -60,6 +60,8 @@ interface SourceDetailProps {
  * same K3 "never treat an index hit as the record" rule the search route
  * itself already applies server-side). */
 function SourceDetail({ rootId, recordId, onClose }: SourceDetailProps) {
+  const close = useRef<HTMLButtonElement>(null);
+  useEffect(() => close.current?.focus(), []);
   const recordQuery = useKnowledgeRecordQuery(rootId, recordId, {
     refetchOnMount: 'always',
     retry: false,
@@ -76,6 +78,7 @@ function SourceDetail({ rootId, recordId, onClose }: SourceDetailProps) {
         <button
           type="button"
           className="button button--secondary button--small"
+          ref={close}
           data-testid="mn-ask-detail-close"
           onClick={onClose}
         >
@@ -126,6 +129,7 @@ interface AnswerCardProps {
 }
 
 function AnswerCard({ result, isSelected, onViewSource }: AnswerCardProps) {
+  const source = useRef<HTMLButtonElement>(null);
   return (
     <li className="mn-ask-card" data-testid="mn-ask-result">
       <div className="mn-ask-card__header">
@@ -141,12 +145,23 @@ function AnswerCard({ result, isSelected, onViewSource }: AnswerCardProps) {
           type="button"
           className="mn-ask-card__source-link"
           data-testid={`mn-ask-source-link-${result.recordId}`}
-          aria-pressed={isSelected}
+          ref={source}
+          aria-expanded={isSelected}
           onClick={onViewSource}
         >
           View source record →
         </button>
       </div>
+      {isSelected && (
+        <SourceDetail
+          rootId={result.rootId}
+          recordId={result.recordId}
+          onClose={() => {
+            onViewSource();
+            source.current?.focus();
+          }}
+        />
+      )}
     </li>
   );
 }
@@ -409,15 +424,6 @@ function AskSearch({
             />
           ))}
         </ul>
-      )}
-
-      {selectedResult && (
-        <SourceDetail
-          key={JSON.stringify([selectedResult.rootId, selectedResult.recordId])}
-          rootId={selectedResult.rootId}
-          recordId={selectedResult.recordId}
-          onClose={() => setSelectedResult(null)}
-        />
       )}
     </div>
   );
