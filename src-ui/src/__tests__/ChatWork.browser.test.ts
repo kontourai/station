@@ -14,7 +14,7 @@ test.each([
     const { browser, page, errors } = await workFixture(width, theme);
     try {
       page.setDefaultTimeout(8000);
-      const panel = page.getByRole('tabpanel', { name: 'Work' });
+      const panel = page.getByRole('region', { name: 'Work' });
       const button = (name: string | RegExp) =>
         panel.getByRole('button', { name });
       const evidence = process.env.STATION_UI_EVIDENCE_DIR;

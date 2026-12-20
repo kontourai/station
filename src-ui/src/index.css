@@ -6042,7 +6042,10 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
   }
 
   .chat-input {
-    padding-bottom: var(--safe-bottom);
+    padding-bottom: max(
+      0px,
+      calc(var(--safe-bottom) - var(--chat-visual-viewport-bottom, 0px))
+    );
     flex-shrink: 1;
     min-height: 0;
     max-height: 100%;
@@ -8543,10 +8546,6 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
     z-index: 1;
     flex-shrink: 0;
     background: var(--bg-secondary);
-    padding-bottom: max(
-      0px,
-      calc(var(--safe-bottom) - var(--chat-visual-viewport-bottom, 0px))
-    );
   }
 
   .app__main

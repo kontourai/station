@@ -576,11 +576,13 @@ function nativeHeader(connection: AgentConnectionViewData) {
  */
 function NativeEngineSetup({
   connection,
+  onRefresh,
   onBack,
   onDone,
   onOpenEngine,
 }: {
   connection: AgentConnectionViewData;
+  onRefresh: () => void;
   onBack: () => void;
   onDone: (connectionId?: string) => void;
   onOpenEngine: (id: string) => void;
@@ -616,10 +618,21 @@ function NativeEngineSetup({
       setStage('error');
     },
   });
+  const installing = stage === 'confirm' && !isFoundNative(connection);
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    sectionRef.current?.focus({ preventScroll: true });
-  }, []);
+    if (!installing) sectionRef.current?.focus({ preventScroll: true });
+  }, [installing]);
+  // A catalog refresh during the save can lose the detection result.
+  // Once Add is pressed, the save owns the checking and result screens.
+  if (installing)
+    return (
+      <NativeInstallStep
+        connection={connection}
+        onBack={onBack}
+        onRefresh={onRefresh}
+      />
+    );
   const add = () => {
     setStage('checking');
     setError(null);
@@ -918,19 +931,13 @@ export function EngineAddFlow({
     const live =
       connections.find((candidate) => candidate.id === choice.connection.id) ??
       choice.connection;
-    return isFoundNative(live) ? (
+    return (
       <NativeEngineSetup
         key={live.id}
         connection={live}
         onBack={back}
         onDone={onDone}
         onOpenEngine={onOpenEngine}
-      />
-    ) : (
-      <NativeInstallStep
-        key={live.id}
-        connection={live}
-        onBack={back}
         onRefresh={onRefresh ?? (() => undefined)}
       />
     );

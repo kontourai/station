@@ -1976,6 +1976,9 @@ function ChatMessageListComponent({
           !messageRevealPending.current &&
           !reopenPendingRef.current
         ) {
+          // Restore a mounted row before this frame paints, while React
+          // reopens the virtualized page at the same bookmark.
+          if (restoreChatScrollAnchor(el, bookmark)) noteProgrammaticScroll(el);
           writeTranscriptReaderPosition(readerPositionKey, bookmark);
           preserveBookmarkOnExit.current = true;
           reopenPendingRef.current = true;

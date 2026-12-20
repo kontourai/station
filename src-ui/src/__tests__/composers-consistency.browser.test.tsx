@@ -299,6 +299,38 @@ for (const theme of ['dark', 'light'] as const)
           fullPage: true,
         });
 
+        if (width === 390) {
+          // An appearance can paint the composer. Its frame must end above
+          // the gesture area, even when the keyboard leaves a tall viewport.
+          await page.addStyleTag({
+            content: `:root { --safe-bottom: 32px; }
+              [data-surface="composer"] { border: 1px solid currentColor; }
+              [data-surface="composer"]:has(textarea:focus) { outline: 2px solid currentColor; }`,
+          });
+          const field = page.locator('.chat-input textarea');
+          await field.focus();
+          const readFrame = () =>
+            field.evaluate((textarea) => {
+              const wrapper = textarea.closest('.chat-input')!;
+              const surface = textarea.closest('[data-surface="composer"]')!;
+              const frame = textarea.closest('.chat-input__capsule')!;
+              return {
+                rings: [wrapper, frame, textarea].filter(
+                  (el) => getComputedStyle(el).outlineStyle !== 'none',
+                ).length,
+                clearance:
+                  wrapper.getBoundingClientRect().bottom -
+                  surface.getBoundingClientRect().bottom,
+              };
+            });
+          await expect.poll(readFrame).toEqual({ rings: 1, clearance: 32 });
+          const keyboard = await page.addStyleTag({
+            content: ':root { --chat-visual-viewport-bottom: 280px; }',
+          });
+          await expect.poll(readFrame).toEqual({ rings: 1, clearance: 0 });
+          await keyboard.evaluate((style) => style.remove());
+          await expect.poll(readFrame).toEqual({ rings: 1, clearance: 32 });
+        }
         const [reply, draft, home, room] = composers;
         for (const composer of [draft, home, room]) {
           const at = `${composer.name} vs reply, ${width}px ${theme}`;

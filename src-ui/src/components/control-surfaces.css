@@ -2899,6 +2899,15 @@ div.chat-input
   );
 }
 
+/* When attachments and a refusal share the short dock, give the
+   second line of the draft room before it starts scrolling. */
+.chat-dock__body[data-composer-priority]
+  .chat-input[data-phone-compact]
+  .chat-input__textarea-wrapper:has(.chat-input__send-failure)
+  > textarea {
+  padding-block: var(--k-space-2);
+}
+
 .chat-input[data-phone-compact] .composer-run-control .composer-choice__value {
   display: none;
 }

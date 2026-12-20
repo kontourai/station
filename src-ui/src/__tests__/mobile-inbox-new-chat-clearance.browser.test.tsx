@@ -1,10 +1,6 @@
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import {
-  HIT_TARGET_AUDIT,
-  type HitTargetAudit,
-} from '../../../tests/helpers/hit-target-audit';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
 // A phone Inbox in a half-height dock, longer than its room: the real New
@@ -21,7 +17,7 @@ const fixture = `
       <section className="mobile-inbox" aria-label="Chats">
         <div className="mobile-inbox__list">
           {rows.map((title) => (
-            <button key={title} type="button" style={{ minHeight: '44px', width: '100%' }}>
+            <button key={title} onClick={() => document.title = title} type="button" style={{ minHeight: '44px', width: '100%' }}>
               {title}
             </button>
           ))}
@@ -29,13 +25,13 @@ const fixture = `
             Working · 2
           </button>
         </div>
-        <NewChatAction className="mobile-inbox__new-chat" onClick={() => {}} />
+        <NewChatAction className="mobile-inbox__new-chat" onClick={() => document.title = "New chat"} />
       </section>
     </div>
   );
 `;
 
-test('a phone Inbox list ends above New chat, so no row is pressed through it', async () => {
+test('New chat floats over scrolling rows and clears the last control', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
     hasTouch: true,
     isMobile: true,
@@ -48,29 +44,32 @@ test('a phone Inbox list ends above New chat, so no row is pressed through it', 
     const newChat = page.getByRole('button', { name: 'New chat' });
     await newChat.waitFor();
     const list = page.locator('.mobile-inbox__list');
-    for (const position of ['top', 'bottom'] as const) {
-      await list.evaluate((element, where) => {
-        element.scrollTop = where === 'top' ? 0 : element.scrollHeight;
-      }, position);
-      // The Gallery's overlap rule, at either end of the list.
-      const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
-      expect(
-        audit.overlapPairs
-          .filter((pair) => pair.checkable && !pair.layered)
-          .map((pair) => `${pair.firstAnchor} / ${pair.secondAnchor}`),
-      ).toEqual([]);
-      const listBottom = (await list.boundingBox())!;
-      const action = (await newChat.boundingBox())!;
-      expect(listBottom.y + listBottom.height).toBeLessThanOrEqual(action.y);
-    }
-    // Scrolled to the end, the last toggle is whole and pressable.
-    const toggle = page.getByRole('button', { name: 'Working · 2' });
-    await expect(toggle.isVisible()).resolves.toBe(true);
-    const toggleBox = (await toggle.boundingBox())!;
+    await page
+      .locator('html')
+      .evaluate((el) => el.style.setProperty('--safe-bottom', '32px'));
+    const action = (await newChat.boundingBox())!;
     const listBox = (await list.boundingBox())!;
-    expect(toggleBox.y + toggleBox.height).toBeLessThanOrEqual(
-      listBox.y + listBox.height,
+    expect(listBox.y + listBox.height).toBeGreaterThan(
+      action.y + action.height + 32,
     );
+    const y = action.y + action.height / 2;
+    const row = await page.evaluate(
+      (y) => document.elementFromPoint(32, y)?.textContent,
+      y,
+    );
+    expect(row).toMatch(/^Chat \d+$/);
+    await page.touchscreen.tap(32, y);
+    expect(await page.title()).toBe(row);
+    await newChat.tap();
+    expect(await page.title()).toBe('New chat');
+    await list.evaluate((element) => {
+      element.scrollTop = element.scrollHeight;
+    });
+    expect(await newChat.boundingBox()).toEqual(action);
+    const toggle = page.getByRole('button', { name: 'Working · 2' });
+    const toggleBox = (await toggle.boundingBox())!;
+    expect(toggleBox.y + toggleBox.height).toBeLessThan(action.y);
+    await toggle.tap();
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

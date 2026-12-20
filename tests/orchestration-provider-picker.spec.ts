@@ -10,6 +10,19 @@ import { mockRuntimeConversation } from './helpers/runtime-conversation-fixture'
 
 test.describe('Orchestration Execution Settings', () => {
   test.beforeEach(async ({ page }) => {
+    await seedOrchestrationRoutes(page);
+    await page.route('**/api/orchestration/commands', (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ success: true, data: null }),
+      }),
+    );
+  });
+
+  test('opens delivery settings for an active chat without triggering onboarding', async ({
+    page,
+  }) => {
     await seedActiveChats(page, [
       {
         sessionId: 'session-1',
@@ -23,19 +36,6 @@ test.describe('Orchestration Execution Settings', () => {
         inputHistory: [],
       },
     ]);
-    await seedOrchestrationRoutes(page);
-    await page.route('**/api/orchestration/commands', (route) =>
-      route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ success: true, data: null }),
-      }),
-    );
-  });
-
-  test('shows the active execution summary without triggering onboarding', async ({
-    page,
-  }) => {
     const status = page.waitForResponse(
       (response) => new URL(response.url()).pathname === '/api/system/status',
     );
@@ -54,9 +54,15 @@ test.describe('Orchestration Execution Settings', () => {
     await expect(
       page.getByRole('heading', { name: 'Chat settings' }),
     ).toBeVisible();
-    await expect(
-      page.getByRole('switch', { name: 'Show reasoning' }),
-    ).toBeVisible();
+    const delivery = page.getByRole('combobox', { name: 'Answer delivery' });
+    await delivery.selectOption({ label: 'Reveal text at a steady pace' });
+    await page.getByRole('button', { name: 'Done', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Chat settings', exact: true })
+      .click();
+    await expect(delivery.locator('option:checked')).toHaveText(
+      'Reveal text at a steady pace',
+    );
   });
 
   test('round-trips persisted provider options through foreground execution', async ({
@@ -168,19 +174,6 @@ test.describe('Orchestration Execution Settings', () => {
       message: 'Inspect the repo',
       target: {
         agent: 'dev-agent',
-        // `environment` is deliberately absent here. `foregroundMessageDispatch.ts:38-59`
-        // makes it EXCLUSIVE with `workspace`: a turn bound to a project sends
-        // `workspace: { kind: 'project', ... }` and no environment, and only an
-        // unbound turn carries `environment: { kind: 'current' }`. This fixture
-        // seeds `projectSlug: 'dev'`, so asserting both was asserting a payload
-        // the client cannot produce.
-        //
-        // The exclusivity itself is not re-asserted here — it is owned a layer
-        // down, by `src-ui/src/__tests__/useActiveChatSessionMessaging.test.ts`
-        // (project case: `expect(input.target).not.toHaveProperty('environment')`)
-        // and `src-ui/src/hooks/orchestration/__tests__/queueDrain.test.ts`
-        // (unbound case: it still carries it). What needs a browser, and stays
-        // here, is that the persisted selection reaches the dispatch at all.
         workspace: { kind: 'project', projectSlug: 'dev' },
         model: {
           override: model,

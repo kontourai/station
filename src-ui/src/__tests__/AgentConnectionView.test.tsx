@@ -1035,11 +1035,26 @@ describe('AgentConnectionView', () => {
     );
     expect(screen.getByRole('button', { name: 'Add Muse Code' })).toBeTruthy();
     expect(save).not.toHaveBeenCalled();
+    saveResult = {
+      ...museMissingBinaryConnection(),
+      status: 'ready',
+      prerequisites: [],
+      setup: { state: 'ready', detected: true, configured: true },
+    };
     fireEvent.click(screen.getByRole('button', { name: 'Add Muse Code' }));
     expect(save).toHaveBeenCalledWith({
       connection: expect.objectContaining({ id: 'muse' }),
       isNew: false,
     });
+    // The catalog may drop the newly added engine or return a stale miss.
+    agentCatalog = DEFAULT_AGENT_CATALOG;
+    view.rerender(
+      <AgentConnectionView selectedRuntimeId="new" onNavigate={vi.fn()} />,
+    );
+    expect(screen.queryByTestId('native-engine-install')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Start a chat with Muse Code' }),
+    ).toBeTruthy();
     view.unmount();
   });
 
