@@ -1,5 +1,7 @@
 import { copyFile } from 'node:fs/promises';
 import type { AccountPreferencesView } from '@kontourai/station-contracts/account-preferences';
+import type { LocalAccountAdministrationView } from '@kontourai/station-contracts/local-accounts';
+import type { PluginVisibilityDirectory } from '@kontourai/station-contracts/plugin-visibility';
 import type {
   ProjectAccessRefusalDetails,
   ProjectSharingEnablement,
@@ -1566,3 +1568,164 @@ test('renders pinned input context without leaking a revoked projection', async 
   await expect(revoked).not.toContainText('session-secret');
   await expect(revoked).not.toContainText('event-secret');
 });
+
+for (const width of [390, 1440]) {
+  test(`Sharing settings opens and highlights project sharing at ${width}px`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await seedStationAccess(page);
+    await page.route('**/api/operator/accounts', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: { kind: 'none' } satisfies LocalAccountAdministrationView,
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route('**/api/plugins/visibility', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: {
+                principals: [
+                  {
+                    id: 'local-operator',
+                    display: 'Station operator',
+                    revoked: false,
+                    plugins: [],
+                    operator: true,
+                  },
+                ],
+              } satisfies PluginVisibilityDirectory,
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route('**/api/usage-telemetry/status', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            status: 503,
+            ...json({
+              success: false,
+              error: 'Usage reporting is unavailable in this settings journey.',
+            }),
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route('**/api/feature-previews', (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: [{ id: 'project-sharing-setting', enabled: true }],
+        }),
+      ),
+    );
+    await page.route('**/api/operator/account-sharing', (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: {
+                source: 'setting',
+                lockedBy: [],
+                active: {
+                  projectSharing: false,
+                  localAccounts: false,
+                  externalProvider: false,
+                },
+                stored: { enabled: false },
+                origins: [
+                  {
+                    origin: 'https://share.example.test',
+                    sources: ['allowed-origin'],
+                  },
+                ],
+                restart: 'unavailable',
+              },
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route('**/api/projects/project-ui/access/enablement', (route) =>
+      route.fulfill(json({ success: true, data: { enable: 'unavailable' } })),
+    );
+    await page.route(
+      `**/api/projects/project-ui/shared-work/${taskId}/publication`,
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              status: 404,
+              ...json({
+                success: false,
+                error: 'Task publication is unavailable.',
+              }),
+            })
+          : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route(`**/api/tasks/${taskId}/graph`, (route) =>
+      route.fulfill(
+        json({
+          success: true,
+          data: {
+            task: {
+              id: taskId,
+              projectId: 'project-ui',
+              title: 'Review the launch checklist',
+              description: 'Review the release.',
+              priority: 'normal',
+              status: 'in_progress',
+              createdBy: 'user',
+              createdAt: '2026-08-24T00:00:00.000Z',
+              updatedAt: '2026-08-24T00:00:00.000Z',
+              workspaceBinding: { availability: 'unavailable' },
+            },
+            links: [],
+          },
+        }),
+      ),
+    );
+    await page.route(`**/api/tasks/${taskId}/room**`, (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            status: 503,
+            ...json({
+              success: false,
+              error: 'Room unavailable in this settings journey.',
+            }),
+          })
+        : rejectUnexpectedFixtureRequest(route),
+    );
+    await page.route(`**/api/tasks/${taskId}/turn-references`, (route) =>
+      route.fulfill(json({ success: true, data: [] })),
+    );
+
+    await page.goto(`/tasks/${taskId}`);
+    const share = page.getByRole('button', { name: 'Share', exact: true });
+    await expect(share).toHaveAttribute('aria-disabled', 'true');
+    await expect(share).toHaveAccessibleDescription(
+      "Sharing isn't available from here.",
+    );
+    await share.focus();
+    const reason = page.getByRole('region', {
+      name: 'Why sharing is unavailable',
+    });
+    await reason.getByRole('link', { name: 'Sharing settings' }).click();
+    const target = page.locator('#project-sharing');
+    const control = target.getByRole('switch', {
+      name: 'Project sharing with local accounts',
+    });
+    await expect(control).toBeInViewport();
+    await expect(target).toBeFocused();
+    await expect(
+      page.getByText(
+        'Project sharing with local accounts revealed in Settings.',
+      ),
+    ).toBeAttached();
+    await expect(page).toHaveURL(/\/settings\?view=system$/);
+  });
+}

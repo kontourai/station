@@ -1,0 +1,9 @@
+{
+  "revision": "32476f2c8215d98c142f4ab930ea8f5c24b7c669",
+
+  "notes": [
+    {"path":"docs/design/plugin-authority-model.md","note":"The desktop delivery test now supplies activatePlugin through the real activateDesktopPlugin; it still proves ports follow host admission and are revoked on a Station switch.","inputs":["src-ui/src/__tests__/PluginRegistry.csp.test.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"The desktop delivery test now supplies activatePlugin through the real activateDesktopPlugin; it still proves ports follow host admission and are revoked on a Station switch.","inputs":["src-ui/src/__tests__/PluginRegistry.csp.test.ts"]}
+  ]
+}

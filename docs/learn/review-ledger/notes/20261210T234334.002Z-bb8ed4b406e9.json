@@ -1,0 +1,7 @@
+{
+  "revision": "b3a70f3735f5529dc0012b79f4ee25c41092b1fb",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the formatted Run setup assertion against the preview-off composer. An unnamed agent still uses Current Agent on the setup trigger.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

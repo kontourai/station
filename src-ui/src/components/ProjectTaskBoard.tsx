@@ -32,11 +32,12 @@ import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerm
 import { useTaskStatusWrite } from '../views/task-workspace/useTaskStatusWrite';
 import { Button } from './Button';
 import { Count } from './Count';
-import { UnconfirmedDeliveryFlag } from './chat-dock/ChatDockInboxRows';
 import { DisclosureToggle } from './DisclosureToggle';
+import UnconfirmedDeliveryFlag from './inbox-row/UnconfirmedDeliveryFlag';
 import './InlineLink.css';
 import { Empty } from './state';
 import { Tag } from './Tag';
+import { TaskPlanProgressLine, useTaskPlanProgress } from './TaskPlanProgress';
 import { WriteOutcome } from './WriteOutcome';
 import './ProjectTaskBoard.css';
 
@@ -382,6 +383,11 @@ function TaskCard({
   const branch = task.taskWorktree?.branch;
   const factTime = parseEpochMs(derivation.factTime);
   const action = derivation.nextAction;
+  const plan = useTaskPlanProgress(derivation.evidence.sessionId, {
+    running:
+      derivation.activity.kind === 'lane' &&
+      derivation.activity.lane === 'running',
+  });
   const open = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (!isPlainLeftClick(event)) return;
     event.preventDefault();
@@ -433,6 +439,7 @@ function TaskCard({
         </a>
       )}
       <TaskAgentLine derivation={derivation} presentation={presentation} />
+      {plan && <TaskPlanProgressLine progress={plan} />}
       {derivation.feedbackNote && (
         <span className="task-card__feedback">
           {derivation.feedbackNote.text}

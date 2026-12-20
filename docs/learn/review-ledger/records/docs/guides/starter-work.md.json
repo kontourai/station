@@ -140,7 +140,13 @@
 
     "src-ui/src/components/home/FoundEngines.tsx",
 
-    "src-ui/src/views/settings/AboutYouSettings.tsx"
+    "src-ui/src/views/settings/AboutYouSettings.tsx",
+
+    "src-ui/src/workspace-panes/TaskRoomComposer.tsx",
+
+    "src-ui/src/workspace-panes/TaskTeamInvitation.tsx",
+
+    "src-ui/src/__tests__/task-team-invitation.browser.test.tsx"
   ],
 
   "checks": [

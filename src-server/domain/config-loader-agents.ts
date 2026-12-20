@@ -39,6 +39,7 @@ import {
   pluginAgentInstallationBinding,
   pluginAgentOwner,
 } from './plugin-agent-ownership.js';
+import type { SharedComputePublication } from './shared-compute-publication.js';
 import { validator } from './validator.js';
 
 const logger = createLogger({ name: 'config-loader' });
@@ -396,9 +397,10 @@ export async function saveAgentConfig(
   projectHomeDir: string,
   slug: string,
   spec: AgentSpec,
+  publication?: SharedComputePublication,
 ): Promise<void> {
   await withAgentPersistenceLock(projectHomeDir, slug, () =>
-    saveAgentConfigWithOwnedLock(projectHomeDir, slug, spec),
+    saveAgentConfigWithOwnedLock(projectHomeDir, slug, spec, publication),
   );
 }
 
@@ -447,6 +449,7 @@ async function saveAgentConfigWithOwnedLock(
   projectHomeDir: string,
   slug: string,
   spec: AgentSpec,
+  publication?: SharedComputePublication,
 ): Promise<AgentSpec> {
   assertCustomAgentIdentity(slug);
   assertRegistryIntegrityAtHomeSync(projectHomeDir);
@@ -460,9 +463,13 @@ async function saveAgentConfigWithOwnedLock(
       { agent: slug },
     );
   }
-  validator.validateAgentSpec(persisted, slug);
-  assertSafeAgentSpec(slug, persisted);
-  await assertOwningProjectSavable(projectHomeDir, slug, persisted);
+  // Snapshot once before yielding. Validation, identity admission and the
+  // generation must all describe exactly the bytes we are about to publish.
+  const content = JSON.stringify(persisted, null, 2);
+  const committed: AgentSpec = JSON.parse(content);
+  validator.validateAgentSpec(committed, slug);
+  assertSafeAgentSpec(slug, committed);
+  await assertOwningProjectSavable(projectHomeDir, slug, committed);
   const agentDir = join(projectHomeDir, 'agents', slug);
   await mkdir(join(agentDir, 'memory', 'sessions'), {
     recursive: true,
@@ -473,10 +480,14 @@ async function saveAgentConfigWithOwnedLock(
     projectHomeDir,
     slug,
     join(agentDir, 'agent.json'),
-    JSON.stringify(persisted, null, 2),
-    () => assertEngineIdentityWritable(projectHomeDir, slug, persisted),
+    content,
+    () => {
+      assertEngineIdentityWritable(projectHomeDir, slug, committed);
+      const finish = publication?.begin('agent', slug);
+      return finish && (() => finish(committed));
+    },
   );
-  return persisted;
+  return committed;
 }
 
 export function resolveAgentConfigSlug(spec: AgentSpec): string {
@@ -499,6 +510,7 @@ export async function createAgentConfig(
   projectHomeDir: string,
   spec: AgentSpec,
   signal?: AbortSignal,
+  publication?: SharedComputePublication,
 ): Promise<{ slug: string; spec: AgentSpec }> {
   const slug = resolveAgentConfigSlug(spec);
   const { slug: _ignored, ...cleanSpec } = spec as AgentSpec & {
@@ -517,7 +529,12 @@ export async function createAgentConfig(
       if (await agentConfigExists(projectHomeDir, slug)) {
         throw new Error(`Agent with slug '${slug}' already exists`);
       }
-      return saveAgentConfigWithOwnedLock(projectHomeDir, slug, cleanSpec);
+      return saveAgentConfigWithOwnedLock(
+        projectHomeDir,
+        slug,
+        cleanSpec,
+        publication,
+      );
     },
     signal,
   );
@@ -553,6 +570,7 @@ export async function createAgentConfig(
 function mergeAgentConfigUpdate(
   existing: AgentSpec,
   updates: Partial<AgentSpec>,
+  reviewedToolSources: boolean,
 ): AgentSpec {
   const {
     slug: _ignoredSlug,
@@ -600,6 +618,15 @@ function mergeAgentConfigUpdate(
       };
     }
   }
+  if (updated.tools && submittedTools && !reviewedToolSources) {
+    const { mcpServerInstances: _untrusted, ...tools } = updated.tools;
+    updated.tools = {
+      ...tools,
+      ...(existing.tools?.mcpServerInstances
+        ? { mcpServerInstances: existing.tools.mcpServerInstances }
+        : {}),
+    };
+  }
   if (clearsProject) {
     delete updated.project;
   }
@@ -613,16 +640,33 @@ export async function updateAgentConfig(
   projectHomeDir: string,
   slug: string,
   updates: Partial<AgentSpec>,
+  options: {
+    reviewedToolSources?: true;
+    prepareUpdate?: (current: AgentSpec) => Promise<Partial<AgentSpec>>;
+  } = {},
+  publication?: SharedComputePublication,
 ): Promise<AgentSpec> {
   return withAgentPersistenceLock(projectHomeDir, slug, async () => {
     assertCustomAgentIdentity(slug);
     assertRegistryIntegrityAtHomeSync(projectHomeDir);
     const existing = await loadAgentConfigAsStored(projectHomeDir, slug);
-    const updated = mergeAgentConfigUpdate(existing, updates);
+    const reviewed = options.prepareUpdate
+      ? await options.prepareUpdate(existing)
+      : updates;
+    const updated = mergeAgentConfigUpdate(
+      existing,
+      reviewed,
+      options.reviewedToolSources === true,
+    );
     // The WRITE is what decides the record, not the merge: the reserved
     // Station identity's binding is stripped there (archive#3662 delta H3),
     // so returning the merge result would report a field that is not on disk.
-    return saveAgentConfigWithOwnedLock(projectHomeDir, slug, updated);
+    return saveAgentConfigWithOwnedLock(
+      projectHomeDir,
+      slug,
+      updated,
+      publication,
+    );
   });
 }
 
@@ -652,6 +696,7 @@ export async function mutateAgentConfig(
   slug: string,
   updater: (current: AgentSpec) => AgentSpec | null,
   signal?: AbortSignal,
+  publication?: SharedComputePublication,
 ): Promise<AgentSpec | null> {
   return withAgentPersistenceLock(
     projectHomeDir,
@@ -662,7 +707,12 @@ export async function mutateAgentConfig(
       const existing = await loadAgentConfigAsStored(projectHomeDir, slug);
       const next = updater(structuredClone(existing));
       if (next === null) return null;
-      return saveAgentConfigWithOwnedLock(projectHomeDir, slug, next);
+      return saveAgentConfigWithOwnedLock(
+        projectHomeDir,
+        slug,
+        next,
+        publication,
+      );
     },
     signal,
   );
@@ -671,6 +721,7 @@ export async function mutateAgentConfig(
 export async function deleteAgentConfig(
   projectHomeDir: string,
   slug: string,
+  publication?: SharedComputePublication,
 ): Promise<void> {
   await withAgentPersistenceLock(projectHomeDir, slug, async () => {
     assertCustomAgentIdentity(slug);
@@ -681,11 +732,13 @@ export async function deleteAgentConfig(
     const releaseIdentity =
       await acquireAgentIdentityMutationLockAtHome(projectHomeDir);
     try {
+      const finish = publication?.begin('agent', slug);
       renameForDurableDeletion(
         agentDir,
         tombstone,
         join(projectHomeDir, 'agents'),
       );
+      finish?.(null);
     } finally {
       await releaseIdentity();
     }
@@ -946,7 +999,7 @@ async function publishAgentTextWithIdentityFence(
    * writers "win" the same id. `saveRegistry`'s fence is the mirror of this
    * one, so whichever commits first is the one the other observes.
    */
-  assertUnderIdentityLock?: () => void,
+  beginUnderIdentityLock?: () => (() => void) | undefined,
 ): Promise<void> {
   const temporaryPath = `${path}.${process.pid}.${randomUUID()}.tmp`;
   try {
@@ -960,11 +1013,12 @@ async function publishAgentTextWithIdentityFence(
     const releaseIdentity =
       await acquireAgentIdentityMutationLockAtHome(projectHomeDir);
     try {
-      assertUnderIdentityLock?.();
+      const finish = beginUnderIdentityLock?.();
       renameSync(temporaryPath, path);
       // The file fsync makes its bytes durable; the parent-directory fsync
       // makes the rename itself durable across power loss.
       fsyncDirectorySync(dirname(path));
+      finish?.();
     } finally {
       await releaseIdentity();
     }

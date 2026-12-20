@@ -11,6 +11,7 @@ export class NativeStartupTimeout extends Error {
 export async function beforeNativeStartupDeadline<T>(
   stage: string,
   pending: Promise<T>,
+  maxWaitMs = STARTUP_DEADLINE_MS,
 ): Promise<T> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
@@ -19,7 +20,7 @@ export async function beforeNativeStartupDeadline<T>(
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () => reject(new NativeStartupTimeout(stage)),
-          Math.max(0, deadline - performance.now()),
+          Math.max(0, Math.min(maxWaitMs, deadline - performance.now())),
         );
       }),
     ]);

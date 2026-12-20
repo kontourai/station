@@ -28,6 +28,10 @@
 > described below. An isolated repair/publication API preview is also available; broader sources and full management UI remain proposed. They extend
 > the same Automations surface.
 
+> A Standing Agent routine can use the same signed inbound webhook endpoint.
+> The operator binds one credential to one routine, which wakes its existing
+> home conversation through the scheduler. See [routine setup and signing](../guides/inbound-webhooks.md#wake-a-standing-agent-routine).
+
 Status: **proposal.** It extends the existing
 [inbound webhook](../../src-server/routes/webhooks/inbound-webhooks.ts) and
 [scheduler](../../packages/contracts/src/scheduler.ts) paths with one model:
@@ -113,8 +117,31 @@ item and records a partial look, and a later poll delivers it and everything
 numbered after it. An item dated further ahead is refused as `clock_behind`
 and passed, and the stream's record says `clock_behind`: if this Station's
 clock runs persistently behind, every new item would be lost that way, so the
-record names the clock as the cause. Repository replacement or an invalid cursor stalls that stream until its rules
-are turned off and on again. The source's poll record lists each stream's last
+record names the clock as the cause. Repository replacement or an invalid cursor stops that stream until its rules
+are turned off and on again, or the operator starts it again from now
+(`POST /automations/sources/:target/streams/:stream/reset`, `station
+automation stream-reset`, or **Start again from now** in Settings). That
+deletes only a stopped stream's record, so the next look takes a new baseline
+and items opened while it was stopped never start runs; any other stream is
+refused with `automation_stream_not_stopped`. A 403 or 429 from GitHub in a
+new item listing is recorded as `rate_limited` when the answer says the
+allowance is used up (`x-ratelimit-remaining: 0`, `retry-after`, a 429, or a
+403 whose message names a rate limit or GitHub's older abuse detection), with
+`retryAt` from `x-ratelimit-reset` or `retry-after`, and the stream does not
+look again before it. Only whole seconds count: an empty or malformed header
+is no answer. `retryAt` is at most one hour after the look. Any other 403 is
+`forbidden`, usually a credential that cannot read issues or pull requests.
+GitHub documents some secondary limits only by their message, so a changed
+message would read as `forbidden`. A 404 is `not_found`: GitHub answers it
+both for a missing repository and for one the credential cannot see. The
+reason is read from GitHub's latest failed answer in the look, so a refusal
+a later request got past (Telltale reads a 404 for one numbered item as an
+absent item and goes on) does not stand for a look that then failed on
+something else. A look that sends no request
+because the source's credential binding could not be resolved records
+`credential_unresolved`, published as `unauthorized`; GitHub refusing the
+credential stays `unauthorized`. Workflow-run looks record `not_found` and
+`credential_unresolved` the same way. The source's poll record lists each stream's last
 look (workflow runs, issues, pull requests) with a typed reason when it was not
 complete, when it is next due, and, for an incomplete new item stream, how
 many numbers were still to be classified. Its overall outcome is the most
@@ -159,7 +186,124 @@ cannot take the next turn) has its own thread id, and the mark does not follow
 it. No turn runs there: a step never continues in a successor, and a successor
 inherits the Task's binding, so every turn sent to it, a person's included,
 finds no intent for that Session and is refused. A person who wants to go on
-starts new work instead.
+starts new work instead. The rule's approval and budget apply to that one
+conversation. So the chat surfaces withhold what would continue the Task's
+work in another conversation. That is another Agent, a context reset, an
+engine change, and the Task's Dispatch and board Start.
+
+A chat started by an automation rule is held. The rule's runtime records
+the start on the Session when it reserves it, before the Agent starts; no
+route or client writes that record. The hold reads it through the
+conversation's lineage, so a later Session of the same conversation is held
+too, and through verified delegation, so a chat the held chat's Agent
+delegated to is held with it and counts as its own. A person who presses
+Start on a rule's Task starts an ordinary chat: nothing is recorded for it.
+It is deliberately strict while the new item triggers are a preview; there
+is no way yet for the person to release a chat.
+
+A chat begun before this Station recorded rule starts has no record. For
+those only, Station asks the rule's own ledger whether the chat's Task and
+Session were its start. A ledger that cannot be read answers "not held", so
+a person's ordinary Task chat keeps working; only such an older rule chat
+loses its hold while the ledger is down. If Station cannot read its own
+records of the conversation at all, it answers "held": copies and other
+chats' Agents are refused, and a person still works in the chat. The hold
+reads no Task record, so deleting the Task does not lift it. If Station
+stops between writing the record and starting the Agent, the record stays,
+and the Task's next dispatch reuses that Session id, so even a person's
+later Start of that Task opens a held chat; the dock shows the chip and
+its reason, and that is the side this fails toward.
+
+What is held, whatever the preview state and whatever the client:
+
+- Fork, side chat, and edit and resend answer 403
+  `conversation_fork_automation_held` once the caller's read of the source
+  is confirmed.
+- New Task from the chat (Task shaping), Add to Task (a reference to it on
+  any Task but the rule's own), a share link, and Continue on another
+  Station answer 403 `automation_chat_held`, after the caller's read.
+- Another chat's Agent cannot read its transcript, events, digest, turn
+  basis, Task basis, search hits, knowledge records, monitoring rows,
+  delegated task or that task's events, cannot wait on it, cannot write an
+  assessment or narrative of its turns, and cannot send it work or a thread
+  command (a steer, an adoption, an interrupt, a stop, an approval). Each of
+  those routes asks once the caller's own read is admitted, so a caller who
+  could not read the chat gets the route's own answer. Searches, knowledge
+  search (`search_knowledge`) included, leave the held chat's rows out, and
+  `list_knowledge_records` and `get_knowledge_record` answer as if it were
+  absent. Monitoring history and its live stream leave out the held chat's
+  rows, which carry its tool input and output and its reasoning, and the
+  content rows a turn with no conversation yet writes without naming one. A job whose
+  runs land in the held chat keeps its state and schedule in another chat's
+  Agent's job list, without its logs, runs or run output. In another
+  Session's Task brief, the held chat keeps its line and state and loses its
+  last request and outcome; until the hold is composed, the brief a
+  dispatched Session receives withholds every other Session's last turn.
+  An Agent request with no caller identity, and a request a paired Station
+  forwarded, cannot show the chat is their own, so they are refused too,
+  once the read found it. A paired Station's delegation Device is never
+  tied to a person, so its requests act as that Device.
+- A coordinator chat's wake still names a held chat's Session and its
+  state (finished, failed, needs the person), but quotes none of its
+  notification title.
+- An outside Agent (an MCP client on a person's grant) is not the held
+  chat's own Agent: `search_conversations`, `list_active_work` and
+  `list_project_activity` leave the held chat out, as they leave out a chat
+  outside the grant.
+- Its own Agent, and the Agents of its delegates, cannot send work into,
+  start, interrupt, rename or delete a conversation other than their own
+  chat and its delegates, on this Station or another, or write an
+  assessment or narrative of another chat's turn: those answer 403
+  `automation_chat_held`. A new chat it starts here is its delegate and is
+  held with it, and its delegates' results still reach it.
+- It starts no work outside its chat. A rule's own Session acts for no one,
+  but a later Session that a person's turn starts in the same conversation
+  acts for that person, so the hold, not the role, decides: its Agent
+  cannot add, edit, enable or run a scheduled job unless every run lands in
+  its own chat, and cannot request an independent review, whose reviewer
+  Sessions' receipts any reader of the Project lists. A job it proposes
+  exists only once a person approves it.
+
+What is not held:
+
+- Chat titles in lists. A title is taken from the first prompt, and the
+  chat's Agent can set it.
+- State in lists and the session read model: a claim's note in Project
+  activity rows, and a Session's child-work title and progress, last
+  runtime error and blocked reason.
+- The server log: an Agent reads it only after the person approves that
+  read in chat, and the approval says it may contain conversation content.
+- Operator configuration tools (`update_agent`, `update_config`,
+  `install_skill`, `create_integration` and the like): a later Session of a
+  held chat that acts for the operator can use them as any operator chat
+  can. They change Station's configuration, not another chat.
+- The session inventory: attachment names, tool names, output items and
+  child Session ids.
+- What the chat's own Agent writes to its own Task (summary, records,
+  thread replies), to Project memory and the library, and its
+  notifications.
+- The person's own export of the chat, and whole-home transfer.
+- **New chat from this message** and **Save to Project**, which are
+  withheld only in the app. The first sends nothing that names the source
+  conversation. The second creates a Task from what the person typed, then
+  links it back to the chat, and that link is refused.
+
+A person in the app and Station's own server code are never refused.
+
+`GET /api/orchestration/sessions/:threadId/automation-hold` returns
+`{ held }` for a Session the caller can read. The client asks for the
+Session on screen whatever its id, since a continuation or a delegate has
+an ordinary id. A request answered away from its chat (an inbox row, the
+attention card, a notification, the request details) asks only about a
+Task's Session or a later Session of that conversation, so a list does not
+cost a read per row; a delegate's request there shows no note, and Station
+still refuses what the hold refuses. Where the chat's state shows (the dock's header and the
+Task view), a held chat carries the **Automation chat** chip with one
+reason, `AUTOMATION_CHAT_HELD_REASON`. The refused actions stay in their
+menus, disabled, with that reason.
+
+The Settings source row counts only the streams armed now, never the
+source-wide outcome.
 
 Before running an older Station, delete every new issue and pull request rule
 while both GitHub automation Tasks and this preview are still on, and let
@@ -423,13 +567,18 @@ How a run moves:
    Task question, authored as the run's Session and marked as the run's own
    (see "The question on the Task"). That open question raises the Task's
    `openQuestionCount`, which is what Home and the Inbox read for Needs you;
-   the `inbox-task-questions` preview only adds a shortcut to the Plan.
+   Inbox Task rows also link to the Plan. With **Task Inbox actions**
+   enabled, the list counts only automation waits for the current operator
+   or assigned reviewer. It checks the recorded Task incarnation, current
+   team and authority on a read-only path. A failed read marks the count
+   unavailable. The mutation rechecks the wait before recording any answer.
    While the run waits nothing is armed and no turn is sent, and every turn
    into the Session except a person's own is refused.
 3. A person answers through `POST /automations/runs/:runId/answer` with
    `{ waitId, choiceId }` (`station automation answer-step <run-id>
    <wait-id> <choice-id>`, or the choice buttons on the Task). The route
-   takes the operator in person, like every Automation mutation. It records
+   requires the assigned reviewer for team runs and otherwise the operator
+   in person. It records
    the choice on the intent's `wait`, then applies it: the Task question is
    answered with the choice's label, and the run continues or ends.
 4. A `continue` choice resumes the run: the intent moves to `queued` at the
@@ -703,6 +852,14 @@ Waiting and the budget:
   wait ceiling bound it instead.
 - When a step ends with the budget spent (turns, tokens or wall time),
   nobody is asked and the run fails with `step_budget_exhausted`.
+- While a question is open, the runtime checks the current budget on each
+  tick and before recording an answer. It counts turns and reported tokens
+  from the first turn and evaluates the deadline at the start of the wait.
+  The ledger saves a budget amendment and its adjusted deadline together.
+  If the budget is spent, the runtime retires the question, fails the run
+  with `step_budget_exhausted` and refuses a new answer with 409
+  `not-waiting`. A recorded Continue stays in history without starting a
+  step. A recorded Stop still ends the run as requested.
 
 What ends a waiting run: a `stop` choice; the wait ceiling; any revocation
 (steps are authority, so editing a rule's steps is `rule-changed`, and
@@ -713,8 +870,8 @@ conversation's current one (`step_session_ended`); an engine that no longer
 declares a ground or is no longer the one the run started on
 (`step_engine_unsupported`); and stored steps that are
 not the rule's (`step_mandate_damaged`). A later answer is refused with
-409. An instructions or budget edit is still an amendment: the wait stands,
-and no notice turn is sent for an amendment adopted while a run waits.
+409. An instructions or budget edit keeps the wait open if budget remains.
+Station sends no notice turn for an amendment adopted while a run waits.
 
 **The steps a run acts on are the steps the rule states.** The prompts, the
 question and what each choice means are read from the mandate captured at
@@ -744,7 +901,7 @@ stepped run", which would hand the turn to an adapter's own default client.
 | `step_engine_unsupported` | `refused` at start, `failed` later | The rule's Agent cannot run steps (it is not on Station's own engine with a model from a provider a text-only adapter answers from), the engine could not be resolved here, the engine is no longer the one the run started on (its provider was edited, turned off or removed, or the Agent was given another), or a tool list reached a text-only model call. | Give the Agent a model from an Ollama or Amazon Bedrock provider and retry the episode, or remove the rule's steps. |
 | `step_session_ended` | `failed` | The run's Session is not the conversation's current one, or cannot take a turn as itself. | Start the work again; a step is never sent to another Session. |
 | `step_mandate_damaged` | `failed` | The steps stored with the run are not the steps its rule states. | Check the Station's automation data; retry the episode. |
-| `step_budget_exhausted` | `failed` | A step ended with the turn, token or wall budget spent. | Raise the rule's budget. |
+| `step_budget_exhausted` | `failed` | The run reached a turn, token or wall limit before the next step, including a limit lowered while waiting. | Review the Task and adjust the rule before retrying an eligible episode. |
 | `step_approval_mode_stated` | `refused` | A stored stepped rule states an approval mode. | Remove `approvalMode` from the rule. |
 | `turn_start_unconfirmed`, `dispatch_response_unknown` | `indeterminate` | A start or a step's turn was handed over and nothing confirmed it. Never sent again. | Look at the Task's chat; resolve the episode in Settings. |
 
@@ -772,12 +929,34 @@ Downgrade: an older Station refuses the `steps` key in
 reads the policy as unavailable and starts nothing. That fails closed, and
 holds until no rule has steps and no run waits.
 
+**Team responsibility.** Under the same steps preview an operator may bind
+a stepped action to a team label, portable Project identity and two distinct
+human memberships. The local Project ID must match. The server checks the
+owner's execute and the reviewer's approve permissions at the exact stored
+revisions. It checks when saving or enabling the rule and during action
+admission, supervision and answers. The label confers no authority. The
+rule list resolves current names and limits. The Task mandate freezes them
+at dispatch alongside the assignment and event. Redelivery retains the
+same intent and the same wait.
+
+An answer still needs management scope. For a team run the server requires
+the named reviewer's current direct deployment session. Neither an operator
+alias nor a delegated credential can substitute for it. The ledger checks
+the reviewer ID in the answer transaction. Assignment edits change the
+policy fingerprint. Removing and granting access again changes the member
+revision. Either stops the old run on its next check, as does losing a source
+grant, including a policy that no longer validates. A transfer is a rule
+update for future work. An edit cannot drop the assignment. Team runs
+exclude automatic completion on recovery and confer no new Task access.
+See [team setup and recovery](../user/automations.md#assign-recurring-triage-to-a-team).
+
 Limits and gaps:
 
 - Rules are written as JSON (`station automation rule-create`) or proposed
   by an agent. There is no form for steps.
 - The choice buttons are shown to anyone who can open the Task. The server
-  accepts an answer only from the operator in person, and the buttons show
+  accepts answers from the assigned reviewer or, on rules without a team,
+  the operator in person. The buttons show
   its refusal otherwise.
 - A waiting run whose rule changes is ended by the next tick, or by an
   answer that arrives first; not at the moment of the edit.
@@ -799,7 +978,7 @@ Limits and gaps:
 `AUTOMATION_OPERATOR_SURFACE` (#4513) is served under `/automations`, by the
 SDK (`packages/sdk/src/client/automations.ts`) and by `station automation`.
 Reads (sources, rules, deliveries, episodes) need management access; Station
-Control exposes only those four reads. Every change needs the operator in
+Control exposes only those four reads. Configuration changes and retries need the operator in
 person, the same proof the isolated repair API uses, so an agent session or
 Station Control can never create, widen, enable or retry its own triggers.
 This surface creates and edits `dispatch-task` rules only, and refuses to
@@ -826,7 +1005,7 @@ cancels its Task, so no leftover Task can be started outside the rule's
 authority; the retry creates the episode's next Task.
 
 `answer-step` records a person's choice at a stepped run's open question
-(`POST /automations/runs/:runId/answer` with `{choiceId}`). It is the only
+(`POST /automations/runs/:runId/answer` with `{waitId, choiceId}`). It is the only
 thing that admits the run's next step, so it has no Station Control tool. It
 is refused for a run that is not waiting, was taken over, already holds a
 different answer, or waited past its ceiling, and for a choice the question
@@ -1038,7 +1217,7 @@ Four findings shape the design.
    [`agent-hooks.ts`](../../src-server/runtime/agents/agent-hooks.ts) is the
    agent lifecycle and tool-approval layer, and git hooks and Claude hooks
    use the word too. This feature is named **Automations**.
-4. **Webhook turns are ephemeral today.** `listSessionReadModel` excludes
+4. **New chats started by webhooks are ephemeral.** `listSessionReadModel` excludes
    them and they raise no card alerts (see
    [notification delivery](notification-delivery.md)). A repair must be a
    durable, visible Task, which is the path the external monitor already
@@ -1060,7 +1239,10 @@ Four findings shape the design.
   it entered by. Before Telltale commits the replay key, Station checks the
   payload shape and the token's grants (bound to the token its own lookup
   returned) and emits only the fields it uses; a refusal releases the key.
-  Station then starts the turn and answers 202 only after the turn starts.
+  For a new chat, Station answers 202 after the turn starts. For a Standing
+  Agent routine, Station answers 202 with the run ID once the scheduler claims
+  it. The run history records the final outcome. An active run for the same
+  routine produces `409 routine_busy`.
   [Authorization](../../src-server/services/webhooks/inbound-webhook-authorization.ts)
   supplies Telltale's credential, replay and audit bindings and keeps the
   grant check.
@@ -1355,7 +1537,7 @@ text. The agent fetches logs itself with `gh`.
 - **Steps.** A stepped action adds no authority: every step runs under the
   same principal and budget, answers in text, and has no approval mode and
   no tool to act with. A later step is admitted only by
-  the operator's recorded choice, in person; neither the Agent nor Task
+  the assigned reviewer's or operator's recorded choice in person. Neither the Agent nor Task
   memory can supply it ([Steps](#steps)).
 - **Never.** Merge, arm auto-merge, push to main, edit protected paths (port
   the list from `qualification-repair.mjs`), or change automations or

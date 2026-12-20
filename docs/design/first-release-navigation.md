@@ -8,6 +8,8 @@ A quiet sidebar with one labelled Customize page replaces the footer dialog, and
 
 ## What is wrong today
 
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
+
 - The sidebar has three things (Home, Projects, Apps) and an empty navigation list in code. Every other destination is in a footer Customize dialog, the avatar menu or Cmd-K.
 - Customize is an unlabelled footer icon, one of four with no labels. It opens a dialog with no URL and no back button.
 - Nothing inside Customize raises attention when something needs fixing, and the dialog ignores the three groups the code already declares.
@@ -19,7 +21,7 @@ A quiet sidebar with one labelled Customize page replaces the footer dialog, and
 
 ## Agreed structure
 
-- The sidebar is quiet: only Home and Automations sit above Projects. An Apps section follows, with one row per installed app and then Discover. Customize is pinned above Settings, with a dot when anything inside needs attention.
+- New chat, Home and Automations sit above Projects. An Apps section follows, with one row per installed app and then Discover. Customize is pinned above Settings, with a dot when anything inside needs attention.
 - Customize is a real page with its own URL. A grouped left list uses the groups the code already declares, renamed for people: Your agents (Agents, Skills), What they run on (Engines, Providers), What they can reach (Tools, Knowledge). Each item shows counts and dots.
 - The Customize landing shows one card per item with what is there and what needs attention, and the fix inline. A banner such as "3 things need you" names each problem.
 - The Customize dot rolls up only recorded readiness failures. Agents and Skills have no attention signal today, so they never raise it.
@@ -47,10 +49,10 @@ A quiet sidebar with one labelled Customize page replaces the footer dialog, and
 
 On a phone: The menu button opens the drawer. The composer wraps so the engine picker and Start get their own row.
 
-1. **Only Home and Automations sit above Projects.** A sidebar listing every destination was considered and rejected as too noisy. _(layout; slice 1.5)_
+1. **Home and Automations sit between New chat and Projects.** A sidebar listing every destination was considered and rejected as too noisy. _(layout; slice 1.5)_
 2. **An APPS section replaces Boards: one row per installed app, each with its own icon, then Discover.** Apps are the word people see. An installed app's row is a Layout you own, so today's Boards are listed here too. The app names shown are placeholders. _(layout, copy; slice 1.5)_
 3. **Customize is labelled and pinned above Settings, with a dot when anything inside needs attention.** Today Customize is an unlabelled footer icon, and nothing inside it can raise attention. _(layout, new screen state; slice 1.5)_
-4. **New chat is the first row, above Home.** It makes the same request as the chat dock's own New chat, and opens Chat when no dock is showing. Its hint is the dock's New chat shortcut as bound; the render's "⌘N" waits for the palette and shortcut work, because ⌘N opens New project today. Today the sidebar has no New chat. _(layout; slice 1.5)_
+4. **New chat is the first row, above Home.** It makes the same request as the chat dock's own New chat, and opens Chat when no dock is showing. Its hint is the dock's New chat shortcut as bound; the render's "⌘N" waits for the palette and shortcut work, because ⌘N opens New project today. The original sidebar had no New chat. _(layout; slice 1.5)_
 
 ### `navigation-07` Fresh Home
 
@@ -107,16 +109,25 @@ On a phone: A bottom sheet at 86% height, one column, with 44px rows. The footer
 2. **"Go to": Home, Automations, each project, each app, Customize and its six items, the Station page, Discover apps, Settings ⌘,.** Today the palette lists about 80 entries, including retired routes and every Connections tab. _(layout; slice 2.18)_
 3. **The Station page is reachable by its name.** One place for devices and other Stations. _(copy; slice 2.18)_
 4. **"Actions": New chat ⌘N, New project, Connect a device, Add a provider. More appear when typing.** Today's palette lists 80 entries at once. The common actions lead, and the rest appear as you type. _(layout; slice 2.18)_
-5. **"Ask": "Ask Station about …" opens a new chat with the text.** Chat can do what screens do. No such fallthrough exists in the palette today. _(new screen state; slice 2.18)_
+5. **"Ask": "Ask Station about …" opens a new chat draft when the unfiltered search has no matches.** _(new screen state; slice 2.18, updated for Board 5)_
 6. **Footer hints: ↑↓ Move, ↵ Open, ⌘↵ Open beside, ">" for actions only.** _(layout; slice 2.18)_
 
-Amended while building (slice 2.18): the shortcuts shown are the app's own bindings, so New chat reads ⌘T (Ctrl+T), not ⌘N. The footer spells Enter as a word ("Enter", "⌘Enter"), because "↵" is outside the bundled fonts and would fall back to a host font. ⌘Enter opens an app beside the page; any other row opens as Enter does. Rows have no icons in the first release: the Customize item marks load with the Customize page, and the palette is in the first bundle. A row's keyboard chords are hidden wherever the footer is.
+Amended while building (slice 2.18): New chat shows the app's own binding,
+⌘T (Ctrl+T). The footer spells Enter as a word ("Enter", "⌘Enter") because
+"↵" is outside the bundled fonts. ⌘Enter opens an app beside the page. Any
+other row opens as Enter does. A row's keyboard chords are hidden wherever
+the footer is.
+
+Board 5 adds Settings pages and synonyms, the focused chat's permission
+picker, pending approvals, and Copy link for the current chat or page under the
+Chat workspace preview. The palette uses sidebar marks, Project avatars and
+app icons. Copy link is also available with ⌘C (Ctrl+C) when no text is selected.
 
 ## Feature calls
 
 | Feature | Call | Reason |
 | --- | --- | --- |
-| Sidebar navigation | Simplify | Quiet: Home, Automations, Projects, Apps, Customize and Settings. Listing every destination was considered and rejected. |
+| Sidebar navigation | Simplify | New chat, Home, Automations, Projects, Apps, Customize and Settings. Listing every destination was considered and rejected. |
 | Customize dialog | Simplify | Becomes a page with its own URL, a grouped left list and an attention dot. |
 | Registry as its own page | Remove | Installable things are Apps, found through Discover. |
 | "Apps" section label | Simplify | Now means installed apps, one row each, with Discover below. |

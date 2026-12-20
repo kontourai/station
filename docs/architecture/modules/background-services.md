@@ -41,8 +41,15 @@ system row with a fixed label, drawn as a quiet line, and the UI handler
 leaves it to the projection. The ACP mapper drops an engine notification in a
 marker namespace, so only Station mints one. A marker never splits a turn: one that arrives
 during a turn is held until the turn closes and follows its single answer row,
-so the turn keeps its canonical id and answer eligibility. One table entry binds and renders a tuple; the
-label never comes from the engine payload. Claude task registry/settled
+so the turn keeps its canonical id and answer eligibility. Consecutive Claude
+task notices can share a provider turn before any reply or tool activity. Their
+markers appear immediately. A person prompt can displace an empty provider
+turn. That closure adds no assistant row. Replay also ignores a late terminal
+when a contiguous history window shows an older empty provider turn being
+displaced. The projection uses these marker labels when
+it encounters a notice stored as prompt text by an older Claude import. One table
+entry binds and renders a tuple. The label never comes from the engine payload.
+Claude task registry/settled
 bindings remain for older replay; current child work uses its canonical event.
 Unknown tuples have no application semantics, though bounded diagnostics and
 the [replay observer](../../../src-ui/src/hooks/orchestration/replay/observe.ts)
@@ -541,12 +548,13 @@ The [operator routes](../../../src-server/routes/operations/automations.ts) serv
 `AUTOMATION_OPERATOR_SURFACE` ([operator surface](../../design/automations.md#operator-surface)).
 
 Behind the `automation-steps` preview a native Task action may run in ordered
-steps: the intent waits in the ledger between steps, and only the operator's
-recorded answer, naming that wait, admits the next one, in the same Session
-and under the approval posture the run started with
-([steps](../../design/automations.md#steps)). The operator check for every
-Automation mutation is
-[`automationOperatorProof`](../../../src-server/routes/operations/automation-operator-proof.ts).
+steps. The intent waits in the ledger between steps. Only a recorded answer
+naming that wait can admit another step in the same Session
+([steps](../../design/automations.md#steps)). The
+[route proofs](../../../src-server/routes/operations/automation-operator-proof.ts)
+require the assigned reviewer's direct session for team answers and the
+operator in person for other answers, configuration changes and retries.
+The action runtime checks both Project membership revisions on team runs.
 
 [Ledger tests](../../../src-server/services/scheduling/__tests__/scheduler-ledger.test.ts),
 [execution tests](../../../src-server/services/scheduling/__tests__/builtin-scheduler-execution.test.ts),

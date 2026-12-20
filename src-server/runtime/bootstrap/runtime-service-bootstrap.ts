@@ -10,6 +10,7 @@ import {
   assertEngineConnectionRegistrable,
   loadOrCreateAgentRegistry,
   registerEngineConnection,
+  saveNativeEngineConnection,
   unregisterEngineConnection,
 } from '../../domain/agent-registry.js';
 import type { ConfigLoader } from '../../domain/config-loader.js';
@@ -154,7 +155,11 @@ export function createRuntimeServiceBundle(
 ) {
   const storageAdapter =
     factories.createStorageAdapter?.(context.projectHomeDir) ??
-    new FileStorageAdapter(context.configLoader.getProjectHomeDir());
+    new FileStorageAdapter(
+      context.configLoader.getProjectHomeDir(),
+      undefined,
+      context.orchestrationEventStore.sharedComputeGenerations(),
+    );
   const agentPluginLoader = context.agentPluginLoader;
   let connectionService: ConnectionService | undefined;
   // The default ConnectionService owns this monitor and disposes it with the
@@ -447,6 +452,11 @@ export function createRuntimeServiceBundle(
             registerEngineConnection(context.configLoader, id),
           unregister: (id: EngineConnectionId) =>
             unregisterEngineConnection(context.configLoader, id),
+          saveNative: (
+            id: EngineConnectionId,
+            writeSettings: () => Promise<void>,
+          ) =>
+            saveNativeEngineConnection(context.configLoader, id, writeSettings),
           assertRegistrable: (id: EngineConnectionId) =>
             assertEngineConnectionRegistrable(context.configLoader, id),
         },
@@ -480,6 +490,11 @@ export function createRuntimeServiceBundle(
             registerEngineConnection(context.configLoader, id),
           unregister: (id: EngineConnectionId) =>
             unregisterEngineConnection(context.configLoader, id),
+          saveNative: (
+            id: EngineConnectionId,
+            writeSettings: () => Promise<void>,
+          ) =>
+            saveNativeEngineConnection(context.configLoader, id, writeSettings),
           assertRegistrable: (id: EngineConnectionId) =>
             assertEngineConnectionRegistrable(context.configLoader, id),
         },

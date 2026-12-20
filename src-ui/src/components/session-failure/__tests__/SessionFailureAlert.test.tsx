@@ -86,12 +86,12 @@ describe('SessionFailureAlert', () => {
 });
 
 describe('the session detail renders that same component', () => {
-  test('its failure banner is the shared one, not a local copy', () => {
+  test('its failure banner is the shared one, not a local copy', async () => {
     render(
       <SessionDetailErrors failureText="ECONNREFUSED api.example.com:443" />,
     );
 
-    const banner = screen.getByTestId('session-failure');
+    const banner = await screen.findByTestId('session-failure');
     expect(banner.classList.contains('session-failure')).toBe(true);
     expect(banner.textContent).toBe('Failed: ECONNREFUSED api.example.com:443');
     // The detail hides its composer for a terminal session, so it must not
@@ -130,7 +130,9 @@ describe.each(AMBIGUITY_CASES)(
       render(<SessionFailureAlert failureText={raw} />);
 
       const banner = screen.getByTestId('session-failure');
-      expect(banner.querySelector('.session-failure__cause')?.textContent).toBe(
+      expect(
+        banner.querySelector('.session-failure__cause')?.textContent,
+      ).toContain(
         'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
       );
       const details = banner.querySelector('details');
@@ -152,3 +154,21 @@ describe.each(AMBIGUITY_CASES)(
     });
   },
 );
+
+test('provider owner guidance is inline within the session cause while Details is closed', async () => {
+  render(
+    <SessionFailureAlert
+      failureText="A recorded detail"
+      failureCode="model_provider_ambiguous"
+    />,
+  );
+  const guidance = await screen.findByText(
+    'Ask the Station owner to turn one off.',
+  );
+  expect(guidance.closest('p')?.textContent).toContain(
+    'Couldn’t start: more than one provider',
+  );
+  expect(
+    screen.getByTestId('session-failure').querySelector('details')?.open,
+  ).toBe(false);
+});

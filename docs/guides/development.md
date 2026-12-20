@@ -207,6 +207,16 @@ handoff. A private LAN peer does not become a local operator: internal lifecycle
 credentials still require a loopback socket. If either bind fails, startup
 fails rather than falling back to a wildcard listener.
 
+On a loopback-only listener, the opt-in
+[Wi-Fi listener](connections.md#accept-connections-from-this-wi-fi)
+(`lanListenerEnabled`, behind the `lan-listener` preview) adds a listener on
+the default route interface's private IPv4 address, on the same port, only on
+the network it was turned on for. It serves the same middleware with the same
+loopback guarantee, gets terminal capacity once it listens, follows the network
+every five seconds, and a failed bind is retried rather than fatal. The
+supervisor does not hold it: a drain closes it, and the next generation binds
+its own.
+
 When a launcher supplies a readiness file, the UI also requires a private
 snapshot declaring the expected SHA ready before authenticating the backend's
 boot identity. POSIX files must belong to the current user with no group or
@@ -285,6 +295,51 @@ refuses a proxy that identifies a different Station. Use the command without
 operator's browser for the installed UI on the target Station's own ports.
 The Browser pane blocks those ports and can open the explicitly admitted dev
 origin on its separate port.
+
+### Use a custom frontend in the desktop app
+
+The Nightly and Dev desktop apps on macOS can load a UI build folder, such as
+a worktree's `dist-ui`, in place of the bundled interface. The app keeps its
+sign-ins, running Stations and agents. This is phase 1 of
+[#6060](https://github.com/kontourai/station/issues/6060): pinned build folders
+only, with no Vite dev server and no live reload.
+
+1. Build the UI in the worktree: `npm run build:native-client`. Build from the
+   same release as the installed app when you can, because a UI from another
+   version may call native commands or server routes the app lacks.
+2. In the desktop app, choose **View › Use Custom Frontend…**, then pick the
+   build folder. Station shows the folder, its file count and a fingerprint.
+   Choose **Use Custom Frontend** to approve it, and the windows reload with
+   that build.
+3. To go back, choose **View › Restore Bundled Frontend**. It works even when
+   the custom interface is blank.
+
+The custom frontend has everything the bundled interface has on this device:
+native commands, saved credentials and the sign-in of every Station the app
+uses. Nothing else changes. The server sees the same Device and person, and no
+Station, command, Station Control tool or CLI action can choose or clear the
+frontend. Only the native menu and dialogs can.
+
+The approval pins one exact build:
+
+- Station reads the folder into memory when you approve it and serves that
+  copy. Later edits on disk, by you or by an agent, are never served.
+- Links inside the folder are refused, and the folder must have a top-level
+  `index.html`.
+- The choice is saved for this device only, as `custom-frontend.json` in the
+  app's config directory. It is outside the Station home and never synced.
+- At each launch, the app starts on the bundled interface. It loads the custom
+  frontend only after you confirm it again, and only if the folder is still at
+  the same real path with the same fingerprint. Otherwise it forgets the choice
+  and tells you why. To use a new build, choose the folder again.
+- The build gets no Content Security Policy hashes from the bundled build. It
+  runs under the app's configured policy plus the per-response nonce Tauri adds
+  where the HTML carries its token.
+
+The menu items are absent from Stable builds, from `npm run dev:desktop` (a
+`tauri dev` build loads its UI from the Vite server, so there is nothing to
+replace), from Windows and Linux (which have no app menu to restore from), and
+from any machine with a [managed policy](managed-policy.md) installed.
 
 ### Running a second Station in development mode
 
@@ -412,16 +467,13 @@ and a failed change leaves the file, the reported state and the enforced limits
 as they were. Where enforcement is not running, the saved values are read when
 it next starts.
 
-Only the editor is a preview: Settings → Advanced → Host options shows it, and
-`PUT /api/system/workload/settings` accepts a save, only while the **Workload
-budget settings** Feature Preview is on. The budgets themselves, the
-host-sized default, the engine statement, `workload_status` and memory-kill
-recovery are not previews. Turning the preview off keeps saved values in
-force; to clear them, save empty fields (the default) before turning it off, or
-remove `workload-budgets.json` and restart Station. The read
-(`GET /api/system/workload`) and the save are ordinary `/api/system` routes:
-a paired device holding `orchestration:operate` can save, like it can change
-feature previews. Hosted deployments mount neither.
+On a personal Station, the owner can open the
+[budget editor](../user/settings.md#workload-memory-budgets) under
+**Settings → Advanced → Host options** with **Developer tools** enabled.
+Save empty fields to clear the values. Hiding the editor preserves them.
+The host checks access separately. A paired device needs `orchestration:read`
+for `GET /api/system/workload` and `orchestration:operate` for
+`PUT /api/system/workload/settings`. Hosted deployments mount neither route.
 
 The slice also caps combined swap at 1 GiB. At most 256 scopes can be active.
 One engine's budget includes all of its tools, so size it for the intended
@@ -442,7 +494,10 @@ preference applies.
 The idle sweep checks every five minutes by default. A resumable Session with
 no turn, running child work, or open request can park before its usual
 30-minute idle timeout when its engine scope's working set exceeds the recycle
-threshold. The next turn resumes the Session in place. Invalid threshold
+threshold. On a personal Station, the same sweep can also
+[park older interactive Claude chats](../architecture/modules/orchestration.md#conversationsessionlineage)
+after two idle minutes, keeping the four most recently active eligible
+chats warm. The next turn resumes the Session in place. Invalid threshold
 values use the default. On macOS the sweep can sample the resident memory of an
 attributed engine process on a best-effort basis. See the
 [macOS engine memory decision](../decisions/engine-workload-memory-on-macos.md).
@@ -718,7 +773,7 @@ when mount namespaces do not share the default temporary directory. This bounds
 these script entry points, not arbitrary commands or direct Biome invocations.
 
 
-The pinned MCP client 2.4.0 patch adds a spawn callback at the physical process
+The pinned MCP client 2.5.0 patch adds a spawn callback at the physical process
 boundary. Its protocol-negotiation sibling inherits that callback, so probe and
 session processes each own a fresh scope. Retain the patch until the upstream
 client supports equivalent process ownership across negotiation and session
@@ -742,7 +797,7 @@ every scope once more, abandoned ones included, and reports any that do not
 settle. `GET /api/system/workload` and the resource-posture route list pending
 and abandoned scopes under `cleanup` (at most 256 abandoned are kept, with a
 count of any dropped). Settings › Advanced › Host options lists the abandoned
-ones, with a restart hint, whether or not the workload budget preview is on.
+ones with a restart hint even when Developer tools is off.
 Attempts are counted by
 `station.workload.scope_cleanup.attempts`, and the backlog is observed by
 `station.workload.scope_cleanup.backlog`.
@@ -1096,24 +1151,40 @@ prose that drifts:
 gh api repos/kontourai/station/rules/branches/main
 ```
 
+- Check open PRs for overlapping files and fixes before starting another lane.
+  Batch related changes that share one review and rollback. Keep unrelated work
+  independent so a single failure does not hold the rest.
 - **Iterate as a draft; mark it ready once, to land.** While a PR is a draft,
   and for the automation app's `changeset-release/main` PR, the heavy platform
   jobs (`build-ios-verification`, `Windows PR portable floor`, and the Gallery
-  capture) skip on PR events and report `skipped`. Marking the PR ready for
-  review runs them on its head, and every later push to the ready PR runs them
-  again, so open the PR as a draft (`gh pr create --draft`) and run
-  `gh pr ready <n> --repo kontourai/station` when you intend to land it. Let
-  the ready run's checks appear on the PR before arming auto-merge: until they
-  do, the newest check on that head is the draft's `skipped`, which GitHub
-  counts as passing, so arming at once can enqueue without the PR-level run.
-  The merge queue is the gate either way; the post-ready run is early
-  feedback. The
-  merge queue runs the Windows floor, and the iOS build when native inputs
+  capture) skip on PR events and report `skipped`. Open the PR as a draft
+  (`gh pr create --draft`) and run
+  `gh pr ready <n> --repo kontourai/station` when you intend to land it.
+  With `STATION_PR_HEAVY_CHECKS=when-armed`, ready same-repository PRs
+  wait for arming or explicit opt-in before spending platform runners.
+  GitHub accepts skipped checks, so the source policy holds the head
+  until Windows succeeds and iOS succeeds or explicitly finds no native
+  inputs. In every-push mode, let the ready checks appear before arming.
+  The merge queue runs the Windows floor, and the iOS build when native inputs
   changed, for every candidate either way; the Gallery capture runs on ready
   PRs only. Pre-landing iOS builds
   cover native inputs only; a change confined to the rest of `src-ui/` or
   the bundled packages gets its iOS build from the main push, and a red one
   opens a `Main pipeline red: PR: iOS build` tracker.
+- **Check the two common queue failures before arming.** For changes that
+  can reach Home, inspect [first-paint feedback](#cold-home-first-paint) on
+  the current head. For overlapping work, fetch main and run
+  `git merge-tree --write-tree --name-only origin/main HEAD` from a clean
+  worktree. A conflict needs a merge of main and focused verification of
+  the resolution. Do not refresh a clean branch just because main moved.
+  Coordinate edits to the same UI components and review-ledger records.
+- **After a removal**, read the timeline reason and the failed candidate's
+  job annotations. A group can contain earlier PRs. Attribute the first
+  failing check to the composed diff before changing your branch. A stopped
+  shard, missing receipt or failed aggregate can be a consequence. For a
+  conflict, check the current main again before resolving it. For a failed
+  test, reproduce the named case with the relevant changes together.
+  Do not re-arm an unchanged failing candidate on speculation.
 - **Retry an iOS runner-acquisition failure.** When GitHub removes a PR
   because the required `build-ios-verification` job could not acquire a hosted
   macOS runner, landing automation can return the same human-enqueued head to
@@ -1122,8 +1193,9 @@ gh api repos/kontourai/station/rules/branches/main
   check or one cancelled at or after the removal can run on the next candidate.
   App-armed (`station-autoland`) PRs receive no automatic iOS retries.
   The dequeue report records each automatic attempt, up to two per head.
-  Convert the PR to draft to opt out. Automation can wait once for up to
-  90 seconds for another candidate's iOS classification. It skips the retry
+  Convert the PR to draft to opt out. If another candidate is still classifying
+  its iOS changes, automation checks again after 30, 60 and 90 seconds.
+  The two eligibility checks share this three-minute limit. Automation skips the retry
   for that removal if the other iOS build is active, its classification is
   still unresolved, or the app already has a queue entry. Read the report
   before requeuing manually.
@@ -1142,7 +1214,8 @@ gh api repos/kontourai/station/rules/branches/main
   armed" until the run that arming starts (`PR armed`) passes on that head;
   a push to an armed PR runs everything. Arm at your final push as before. For
   a full run before arming, add the `full-checks` label and push or use
-  **Re-run all jobs** (**Re-run failed jobs** repeats the old decision).
+  **Re-run all jobs** on CI and the platform workflows. Retrying only
+  failed jobs repeats the earlier CI admission decision.
   Unset or `every-push` (the default), every push runs everything. See
   [heavy checks when armed](testing.md#heavy-checks-when-armed).
 - **Pass no merge-method flag.** The `merge_queue` rule's `merge_method` owns
@@ -1163,6 +1236,9 @@ gh api repos/kontourai/station/rules/branches/main
 
   Never poll the queue; a red or conflicted dequeue shows only on the PR
   itself. A red entry is removed and the entries behind it rebuild.
+- **Check source-size messages in the Windows portable floor.** The static
+  ratchets step reports growth for the merged candidate. See the
+  [source size ratchet](testing.md#source-size-ratchet) for rollout and fixes.
 - **Done means `MERGED`.** Arming and queueing are not completion: work that
   opens a pull request is done only when that PR's state reads `MERGED`
   (`gh pr view <n> --repo kontourai/station --json state`). Watch it with the
@@ -1182,6 +1258,48 @@ gh api repos/kontourai/station/rules/branches/main
   trailer.
 - **Do not arm another lane's in-flight PR.** Coordinate with the owning
   session first; green checks do not make its merge yours.
+
+## Review a change with the Open Factory example
+
+Station's [factory.yaml](../../factory.yaml) and
+[foreman](../../workers/foreman/worker.md) describe a change review in
+[Open Factory Spec 0.2.0](https://github.com/warpdotdev/open-factory-spec/blob/b1eb020dfc8de1c475c6bfdc8d2a9b6274370785/SPEC.md).
+After `npm run dependencies:ci`, try the last commit locally.
+
+```bash
+node scripts/open-factory-review.mjs check
+node scripts/open-factory-review.mjs review --base HEAD~1
+```
+
+The [walkthrough](../../scripts/open-factory-review.mjs) prints the scope
+and inspection prompts, lists committed paths that changed since the merge
+base, and pauses at `maintainer_decision` with exit status 2. It shows a
+digest of the diff. Inspect the diff yourself with `git diff HEAD~1...HEAD`.
+For a branch review, use `--base origin/main` instead. Add
+`--evidence path/to/test.log` for each file you want included in the digest.
+
+To try the report stage, repeat the review command with
+`--review-digest <printed-digest>` and one of the following options.
+
+- `--decision approve`
+- `--decision revise --notes "Add a test for a missing file"`
+- `--decision cancel`
+
+The command reports the supplied choice and exits 0 for all three outcomes.
+An invalid definition, unreadable input, ambiguous choice or stale digest
+exits 1. The digest binds the current definition, both commits, the diff and
+each evidence file. Uncommitted code changes are outside the diff.
+
+This optional example checks the [pinned schemas](../../schemas/open-factory/0.2.0/UPSTREAM.md)
+and the specific Station workflow. It requires one inline foreman, the
+scope → inspect → report path, an empty network policy and one unconditional
+gate. The `x-station` extension defines the accepted replies. Other workflow
+shapes, worker overrides, hooks and additional factory resources are unsupported.
+
+The walkthrough runs no agents, authenticates no one and grants no access.
+Treat its output as an exercise. [AGENTS.md](../../AGENTS.md) still governs
+contributors, Flow evaluates evidence, and [GitHub checks and
+reviews](#landing-a-pull-request) still govern merging.
 
 ## Conversation database retention
 
@@ -1260,14 +1378,15 @@ replaces a deleted file or a file replaces the parent directory of a deleted
 child. Readiness keeps those deletions in scope for boundary checks and
 continues scanning new or modified files for content rules.
 
-`npm run ci:fast` runs affected tests
-against `STATION_CI_FAST_BASE` first, then fixed runtime, lockfile, workflow,
+`npm run ci:fast` runs the state-primitives ratchet first, then affected
+tests against `STATION_CI_FAST_BASE`, then fixed runtime, lockfile, workflow,
 evidence-check registration, generated-output, documentation,
 verification-policy, lint, governance and typecheck invariants. It is not
 the full static/build chain or full Vitest corpus.
 Hosted CI splits that work: `fast-checks-plan` selects once, zero to sixteen planned
 `fast-checks-shard` jobs run the affected tests, and `fast-checks-statics` runs
-the fixed invariants plus browser/performance smoke and the UI bundle budget.
+the fixed invariants and performance smoke. [Browser smoke](../testing/browser-smoke.md)
+enforces the entry CSS budget on runtime PRs and viable queue candidates.
 The `fast-checks` result combines job outcomes with exact-plan shard receipts;
 the required `Source verification policy` context reconciles it (the
 [ruleset](#landing-a-pull-request) lists required contexts). A failing shard also annotates each failed test and uploads its
@@ -1280,6 +1399,84 @@ Follow the [local feedback rule](testing.md#what-counts-as-tested).
 GitHub's merge queue verifies the synthesized latest-main candidate.
 Do not run `npm run full:regression`
 locally merely because `main` moved.
+
+### Cold Home first paint
+
+For a same-repository UI build change, check the **UI entry bundle delta
+(report only)** summary in `PR: CI`. It also runs the cold Home probe on
+two builds, the fetched tip of `main` and the PR merged into that tip.
+If the fetched tip is unavailable or does not descend from the event's base,
+the comparison uses the event's base. A merge conflict stops measurement
+before either install. Look for the
+request and normalized byte deltas, including growth outside the entry chunk.
+For a failure, inspect the per-asset changes in the log. Defer unnecessary
+startup imports or use the approval path below for intentional growth.
+The entry bundle report stays advisory. A confirmed cold Home regression
+fails the PR's `fast-checks` aggregate unless the exact head has owner approval.
+A missing or failed measurement gives no evidence and leaves the decision to
+the queue. Leave headroom on both budgets where possible. Chunk boundaries
+and compressed sizes can shift as other work lands or joins the group.
+
+The `Cold Home first paint` check in `PR: CI` builds the merge group's exact
+base and composed candidate. Against the base, the candidate may start zero
+extra JavaScript requests and zero extra normalized encoded JavaScript bytes
+before the Home composer paints. The probe runs seven cold Chromium pairs
+with throttled network and CPU. For each asset and repeat request, including
+modulepreloads and prefetches, the probe compares how often it starts before
+the marker on each side. Two to five early starts on either side make the
+request ambiguous and exclude its cost from both totals. Six or seven early
+starts count when the other side has at most one early start. If both sides
+have six or seven, their normalized byte sizes still count. Vite content
+hashes are normalized before measuring full Brotli-11 body sizes. The report
+lists each ambiguous request with both counts and warns when it was never
+early on the base. It also includes raw transfer sizes and composer paint
+time for each sample. [#6061](https://github.com/kontourai/station/issues/6061)
+
+The marker is the second consecutive animation frame in which the Home
+composer is visible within the viewport and the startup frame is absent.
+The probe serves production assets on an OS-assigned loopback port with
+fixture API responses. Browser cache and service workers are disabled.
+
+To reproduce, run the following in both the base and candidate worktrees:
+
+```bash
+npm run dependencies:ci
+STATION_BUILD_UI_DIR=dist-ui-first-paint npm run build:ui
+```
+
+Then run the same probe from the candidate worktree:
+
+```bash
+npm run install:playwright:ci
+npm run ui:first-paint -- <base-worktree>/dist-ui-first-paint dist-ui-first-paint [report.json]
+```
+
+If a feature needs more JavaScript before Home paints, explain the increase
+in its PR and get the owner's approval. A designated maintainer applies
+`first-paint-approved`, and a designated maintainer submits an approving
+review on the current PR head. GitHub refuses an author's own approving
+review, so a designated maintainer may instead comment
+`first-paint-approved <full head SHA>` on the PR; that comment approves only
+the head it names. The single-PR queue check verifies that head
+against GitHub's queue entry and checks the latest review state per reviewer.
+If approval arrived after a failed PR check, rerun the complete PR CI run
+once so its trusted admission job can read the updated review and label.
+A new head needs a fresh approval. The queue check records the increase and
+approval together. Set the designated GitHub logins in the repository
+variable `STATION_FIRST_PAINT_APPROVERS`.
+
+For the initial hosted qualification, dispatch
+`Cold Home first-paint A/A` with a full main SHA. One dispatch starts ten
+independent comparisons that build that commit twice. Review ten passing jobs
+and their sample artifacts before requiring `Cold Home first paint`. GitHub
+enables the dispatch once the workflow exists on the default branch.
+
+The web build prints normalized and raw gzip entry sizes. The 450,000-byte
+normalized JS figure is a reporting reference. The build still checks the
+entry asset graph, dependency provenance and entry CSS ceiling. The PR entry
+bundle delta remains available for attribution.
+
+### Local and hosted evidence
 
 Prefer live acceptance before arming auto-merge for a change to a user journey
 or integration when the affected runtime is available. Exercise a representative

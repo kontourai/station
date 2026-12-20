@@ -15,8 +15,22 @@ import {
 } from '@kontourai/station-sdk/project-task-rooms';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '../components/Button';
+import { IconButton } from '../components/IconButton';
+import {
+  CloseGlyph,
+  DocumentGlyph,
+  WarningGlyph,
+} from '../components/icons/Glyph';
 import { ConfirmModal } from '../components/modals/ConfirmModal';
 import { RoomComposer } from '../components/room/RoomComposer';
 import {
@@ -24,13 +38,16 @@ import {
   RoomMentionPicker,
   useRoomMention,
 } from '../components/room/RoomMentionPicker';
+import { SkeletonBlock } from '../components/state';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useTaskRoomAttachments } from '../hooks/useTaskRoomAttachments';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { describeStationFailure } from '../utils/stationFailure';
 import { useConfirmTerminalStatus } from '../views/task-workspace/useConfirmTerminalStatus';
 import { useProjectTaskRoomContext } from './ProjectTaskRoomContext';
+import { TaskRoomBriefPreview } from './TaskRoomBriefPreview';
 import {
   readTaskRoomDraft,
   removeTaskRoomDraft,
@@ -38,6 +55,12 @@ import {
   type TaskRoomDraftRecovery,
 } from './task-room-draft-recovery';
 import './TaskRoomComposer.css';
+
+const TaskTeamInvitation = lazy(() => import('./TaskTeamInvitation'));
+
+const TaskReferenceMenu = lazy(
+  () => import('../components/task-references/TaskReferenceMenu'),
+);
 
 /** What a recorded saved request means for retrying it, in the user's words. */
 export function savedRequestStateNotice(
@@ -143,6 +166,7 @@ export function TaskRoomComposer({
     taskCreatedAt,
   });
   const [draft, setDraft] = useState('');
+  const flags = useSurfaceVisibilityFlags();
   const [recipient, setRecipient] = useState<{ id: string; name: string }>();
   const [leadingPerson, setLeadingPerson] = useState<string>();
   const [composing, setComposing] = useState(false);
@@ -162,7 +186,9 @@ export function TaskRoomComposer({
   const [preparing, setPreparing] = useState(false);
   const sendInFlight = useRef(false);
   const [includeBrief, setIncludeBrief] = useState(true);
-  const [brief, setBrief] = useState<TaskRoomContextSnapshot>();
+  const [reviewedBriefDigest, setReviewedBriefDigest] = useState<string>();
+  const [preview, setPreview] = useState<TaskRoomContextSnapshot>();
+  const [checkingBrief, setCheckingBrief] = useState(false);
   const briefSelection = useRef(0);
   const [draftOwner, setDraftOwner] = useState<string>();
   const owner = JSON.stringify([
@@ -233,7 +259,8 @@ export function TaskRoomComposer({
       setUnconfirmed(undefined);
       setUnconfirmedMessage(undefined);
       setDraftOwner(undefined);
-      setBrief(undefined);
+      setReviewedBriefDigest(undefined);
+      setPreview(undefined);
       setIncludeBrief(true);
       setRecoveryError(false);
       setShowDiscardRecovery(false);
@@ -278,6 +305,7 @@ export function TaskRoomComposer({
             recipient,
             leadingPerson,
             includeBrief,
+            reviewedBriefDigest,
             unconfirmed,
             unconfirmedMessage,
           },
@@ -295,6 +323,7 @@ export function TaskRoomComposer({
     recipient,
     leadingPerson,
     includeBrief,
+    reviewedBriefDigest,
     unconfirmed,
     unconfirmedMessage,
     scope,
@@ -305,12 +334,34 @@ export function TaskRoomComposer({
     preparing || request.isPending || message.isPending || attachments.busy;
   const recoveryHeld =
     !!recovery.saved || recovery.error || recovery.owner !== recoveryOwner;
-  const locked =
-    pending ||
-    !!unconfirmed ||
-    !!unconfirmedMessage ||
-    connectionChanged ||
-    recoveryHeld;
+  const recoveryLocked =
+    !!unconfirmed || !!unconfirmedMessage || connectionChanged || recoveryHeld;
+  const locked = pending || checkingBrief || recoveryLocked;
+  const [teamOwner, setTeamOwner] = useState<string>();
+  const canInvite =
+    flags.has('task-collaboration') &&
+    readable &&
+    writable &&
+    projectSlug &&
+    taskCreatedAt &&
+    !recipient &&
+    !locked &&
+    scope?.isCurrent();
+  useEffect(() => {
+    if (!canInvite || teamOwner !== owner) setTeamOwner(undefined);
+  }, [canInvite, teamOwner, owner]);
+  const showReferences =
+    flags.has('draft-references') &&
+    readable &&
+    writable &&
+    !!recipient &&
+    !recoveryLocked &&
+    scope?.isCurrent();
+  const removeRecipient = () => {
+    briefSelection.current += 1;
+    setRecipient(undefined);
+    setReviewedBriefDigest(undefined);
+  };
   useLayoutEffect(() => {
     if (!returnToMessage) return;
     if (
@@ -389,18 +440,72 @@ export function TaskRoomComposer({
       briefSelection.current += 1;
       setLeadingPerson(undefined);
       setRecipient({ id: candidate.id, name: candidate.name });
-      setBrief(
-        !requests.isError && scope?.isCurrent()
-          ? (requests.data?.context ?? undefined)
-          : undefined,
-      );
+      setReviewedBriefDigest(undefined);
       setDraft(draft.slice(0, query.start) + draft.slice(query.end));
       textarea.current?.focus();
     },
   });
+  const canReviewBrief =
+    !!recipient &&
+    includeBrief &&
+    !unconfirmed &&
+    readable &&
+    !connectionChanged &&
+    scope?.isCurrent() === true;
+  const visibleBrief =
+    canReviewBrief && !requests.isError ? requests.data?.context : undefined;
+  const briefChanged =
+    reviewedBriefDigest &&
+    visibleBrief &&
+    reviewedBriefDigest !== visibleBrief.digest;
+
+  const previewLabel = checkingBrief
+    ? 'Loading…'
+    : briefChanged
+      ? 'Brief changed'
+      : 'Preview brief';
+
+  const refreshBrief = async () => {
+    const selection = ++briefSelection.current;
+    const generation = ownerGeneration.current;
+    const refreshed = await requests.refetch();
+    if (
+      !mounted.current ||
+      currentOwner.current !== owner ||
+      ownerGeneration.current !== generation ||
+      !scope?.isCurrent() ||
+      briefSelection.current !== selection
+    )
+      return;
+    if (refreshed.isError || !refreshed.data?.context) {
+      setNotice('Task brief is unavailable. Try again or uncheck the brief.');
+      return;
+    }
+    return refreshed.data.context;
+  };
+  const previewBrief = async () => {
+    if (locked || !canReviewBrief || !scope?.isCurrent()) return;
+    setCheckingBrief(true);
+    setNotice('');
+    try {
+      const saved = await refreshBrief();
+      if (saved) {
+        setReviewedBriefDigest((reviewed) => reviewed ?? saved.digest);
+        setPreview(saved);
+      }
+    } finally {
+      setCheckingBrief(false);
+    }
+  };
+  const removeBrief = () => {
+    setIncludeBrief(false);
+    setReviewedBriefDigest(undefined);
+    setPreview(undefined);
+  };
   const submit = async (confirmed?: 'done' | 'canceled') => {
     if (
       !writable ||
+      checkingBrief ||
       sendInFlight.current ||
       currentOwner.current !== owner ||
       pending ||
@@ -505,10 +610,7 @@ export function TaskRoomComposer({
           return;
         }
       }
-      const selectedAttachments =
-        unconfirmed?.attachments ??
-        unconfirmedMessage?.attachments ??
-        (await attachments.prepare());
+      let latestBrief: TaskRoomContextSnapshot | undefined;
       if (selectedRecipient) {
         const currentRecipient = options.data?.targets.find(
           (target) => target.id === selectedRecipient.id && target.ready,
@@ -525,27 +627,29 @@ export function TaskRoomComposer({
           );
           return;
         }
-        let latestBrief = brief;
         if (!unconfirmed && includeBrief) {
-          const selection = ++briefSelection.current;
-          const refreshed = await requests.refetch();
+          latestBrief = await refreshBrief();
+          if (!latestBrief || !scope.isCurrent()) return;
           if (
-            currentOwner.current !== owner ||
-            !scope.isCurrent() ||
-            briefSelection.current !== selection
-          )
-            return;
-          latestBrief = !refreshed.isError
-            ? (refreshed.data?.context ?? undefined)
-            : undefined;
-          setBrief(latestBrief);
-          if (!latestBrief) {
-            setNotice(
-              'Task brief is unavailable. Retry or uncheck Brief attached to send request text only.',
-            );
+            reviewedBriefDigest &&
+            latestBrief.digest !== reviewedBriefDigest
+          ) {
+            setPreview(latestBrief);
             return;
           }
         }
+      }
+      const selectedAttachments =
+        unconfirmed?.attachments ??
+        unconfirmedMessage?.attachments ??
+        (await attachments.prepare());
+      if (
+        !mounted.current ||
+        ownerGeneration.current !== sendGeneration ||
+        !scope.isCurrent()
+      )
+        return;
+      if (selectedRecipient) {
         const input = unconfirmed ?? {
           operationId: randomCorrelationId(),
           agentId: selectedRecipient.id,
@@ -579,6 +683,7 @@ export function TaskRoomComposer({
             },
             leadingPerson,
             includeBrief,
+            reviewedBriefDigest,
             unconfirmed: input,
           });
         } catch {
@@ -605,7 +710,7 @@ export function TaskRoomComposer({
             setDraft((current) => (current === draft ? '' : current));
             setRecipient(undefined);
             attachments.clear();
-            setBrief(undefined);
+            setReviewedBriefDigest(undefined);
             setIncludeBrief(true);
             setUnconfirmed(undefined);
             setNotice(
@@ -750,6 +855,7 @@ export function TaskRoomComposer({
               );
               setLeadingPerson(saved.leadingPerson);
               setIncludeBrief(saved.includeBrief);
+              setReviewedBriefDigest(saved.reviewedBriefDigest);
               setUnconfirmed(saved.unconfirmed);
               setUnconfirmedMessage(saved.unconfirmedMessage);
               setDraftOwner(owner);
@@ -900,7 +1006,7 @@ export function TaskRoomComposer({
           onKeyDown: mention.onKeyDown,
         }}
         above={
-          recipient ? (
+          recipient && !showReferences ? (
             <fieldset
               className="room-composer__chip"
               aria-label="Agent recipient"
@@ -911,10 +1017,7 @@ export function TaskRoomComposer({
                 size="sm"
                 disabled={locked}
                 aria-label={`Remove ${recipient.name}`}
-                onClick={() => {
-                  briefSelection.current += 1;
-                  setRecipient(undefined);
-                }}
+                onClick={removeRecipient}
               >
                 Remove
               </Button>
@@ -937,6 +1040,61 @@ export function TaskRoomComposer({
                 Ask an agent
               </Button>
             )}
+            {canInvite && (
+              <Button
+                size="sm"
+                variant="ghost"
+                aria-haspopup="dialog"
+                onClick={() => setTeamOwner(owner)}
+              >
+                Invite team
+              </Button>
+            )}
+            {showReferences && recipient && (
+              <fieldset
+                className="task-room-recipient"
+                aria-label="Agent recipient"
+              >
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  disabled={locked}
+                  title={`Remove ${recipient.name}`}
+                  aria-label={`Remove ${recipient.name}`}
+                  onClick={removeRecipient}
+                >
+                  <strong>@{recipient.name}</strong>
+                  <CloseGlyph />
+                </Button>
+              </fieldset>
+            )}
+            {showReferences && (
+              <Suspense
+                fallback={<SkeletonBlock label="Loading Task references" />}
+              >
+                <TaskReferenceMenu
+                  key={owner}
+                  disabled={locked}
+                  onDiscard={() => setShowDiscardRecovery(true)}
+                  taskId={taskId}
+                  taskCreatedAt={taskCreatedAt}
+                  projectSlug={projectSlug}
+                  context={
+                    !requests.isError ? requests.data?.context : undefined
+                  }
+                  draft={draft}
+                  onAdd={(request) => {
+                    if (!scope?.isCurrent() || currentOwner.current !== owner)
+                      return;
+                    setDraftOwner(owner);
+                    setDraft((current) =>
+                      current ? `${current}\n\n${request}` : request,
+                    );
+                    textarea.current?.focus();
+                  }}
+                />
+              </Suspense>
+            )}
             <label className="task-room-brief-choice">
               <input
                 type="checkbox"
@@ -944,14 +1102,48 @@ export function TaskRoomComposer({
                 checked={includeBrief}
                 disabled={locked}
                 onChange={(event) =>
-                  setIncludeBrief(event.currentTarget.checked)
+                  event.currentTarget.checked
+                    ? setIncludeBrief(true)
+                    : removeBrief()
                 }
               />
-              <span className="task-room-brief-long">
-                Brief attached to agent requests
-              </span>
-              <span className="task-room-brief-short">Brief attached</span>
+              {recipient ? (
+                showReferences ? (
+                  'Brief'
+                ) : (
+                  'Include brief'
+                )
+              ) : (
+                <>
+                  <span className="task-room-brief-long">
+                    Brief attached to agent requests
+                  </span>
+                  <span className="task-room-brief-short">Brief attached</span>
+                </>
+              )}
             </label>
+            {canReviewBrief &&
+              (showReferences && compact ? (
+                <IconButton
+                  className="room-composer__tool"
+                  aria-label={previewLabel}
+                  aria-haspopup="dialog"
+                  disabled={locked}
+                  onClick={() => void previewBrief()}
+                >
+                  {briefChanged ? <WarningGlyph /> : <DocumentGlyph />}
+                </IconButton>
+              ) : (
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  aria-haspopup="dialog"
+                  disabled={locked}
+                  onClick={() => void previewBrief()}
+                >
+                  {previewLabel}
+                </Button>
+              ))}
           </>
         }
         below={
@@ -971,7 +1163,7 @@ export function TaskRoomComposer({
                 textarea.current?.focus();
               }}
             />
-            {recipient && brief?.text.includes('Brief shortened to fit') && (
+            {visibleBrief?.text.includes('Brief shortened to fit') && (
               <p className="room-composer__status" role="status">
                 The brief exceeds 16,000 characters. A shortened version with a
                 notice will be attached.
@@ -984,6 +1176,22 @@ export function TaskRoomComposer({
           </>
         }
       />
+      {canInvite && scope && teamOwner === owner && (
+        <Suspense fallback={<SkeletonBlock label="Loading team" />}>
+          <TaskTeamInvitation
+            key={owner}
+            scope={scope}
+            projectSlug={projectSlug}
+            taskId={taskId}
+            taskCreatedAt={taskCreatedAt}
+            onClose={() => setTeamOwner(undefined)}
+            onPosted={() => {
+              setTeamOwner(undefined);
+              setNotice('Invitation posted. Request work separately.');
+            }}
+          />
+        </Suspense>
+      )}
       {notice ? (
         <p className="task-room-inline-status" role="status">
           {notice}
@@ -995,7 +1203,8 @@ export function TaskRoomComposer({
           Task to resolve it.
         </p>
       ) : null}
-      {(draft || recipient || unconfirmed || unconfirmedMessage) &&
+      {!showReferences &&
+        (draft || recipient || unconfirmed || unconfirmedMessage) &&
         !recoveryHeld && (
           <Button
             variant="secondary"
@@ -1005,6 +1214,18 @@ export function TaskRoomComposer({
             Discard draft
           </Button>
         )}
+      {preview && visibleBrief && (
+        <TaskRoomBriefPreview
+          brief={preview}
+          changed={preview.digest !== reviewedBriefDigest}
+          onClose={() => setPreview(undefined)}
+          onAccept={() => {
+            setReviewedBriefDigest(preview.digest);
+            setPreview(undefined);
+          }}
+          onRemove={removeBrief}
+        />
+      )}
       <ConfirmModal
         isOpen={showDiscardRecovery}
         title="Discard saved draft?"

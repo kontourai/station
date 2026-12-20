@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -135,6 +135,13 @@ export class CheckpointRestoreService {
     threadId: string;
     turnId: string;
   }): Promise<string> {
+    return (await this.readTurnPatch(input)).patch;
+  }
+
+  async readTurnPatch(input: {
+    threadId: string;
+    turnId: string;
+  }): Promise<{ patch: string; revision: string }> {
     const [baseline, settle] = await Promise.all([
       this.resolveTarget({ ...input, phase: 'baseline' }),
       this.resolveTarget({ ...input, phase: 'settle' }),
@@ -163,7 +170,12 @@ export class CheckpointRestoreService {
           maxBuffer: TURN_PATCH_MAX_BYTES,
         },
       );
-      return stdout;
+      const revision = createHash('sha256')
+        .update(
+          JSON.stringify([baseline.checkpointId, settle.checkpointId, stdout]),
+        )
+        .digest('hex');
+      return { patch: stdout, revision };
     });
   }
 

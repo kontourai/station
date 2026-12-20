@@ -8,6 +8,7 @@ import type {
 import {
   ConnectionStore,
   ConnectionsProvider,
+  clearPendingExchange,
   completeVerifiedPairing,
   encodeDevicePairingPayload,
   registerConnectionCandidateProvider,
@@ -24,14 +25,21 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { PendingPairingReconciler } from '../components/PendingPairingReconciler';
+import { NavigationProvider } from '../contexts/NavigationContext';
+import { consumePendingConnectionsModal } from '../lib/connectionModalEvents';
+import { StationPeerSetup } from '../views/station/StationPeerSetup';
 
 const wire = vi.hoisted(() => ({
+  observation: vi.fn(),
+  eligible: vi.fn(),
+  broker: vi.fn(),
   start: vi.fn(),
   get: vi.fn(),
   complete: vi.fn(),
@@ -42,6 +50,8 @@ const wire = vi.hoisted(() => ({
   commit: vi.fn(),
   reconcile: vi.fn(),
   stale: false,
+  authorityKey: 'controller-authority',
+  draftRecoveryKey: undefined as string | undefined,
   unbound: false,
   useConnections: vi.fn(),
   actualUseConnections: null as
@@ -57,6 +67,12 @@ const wire = vi.hoisted(() => ({
     | null,
   qrScanner: vi.fn(),
 }));
+vi.mock('../platform/native/useNativeConsentBroker', () => ({
+  useNativeConsentBroker: () => wire.broker,
+}));
+vi.mock('@kontourai/station-sdk/authority-observation', () => ({
+  getAuthorityObservation: wire.observation,
+}));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => {
   const actual =
     await importOriginal<typeof import('@kontourai/station-sdk')>();
@@ -64,19 +80,22 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => {
 });
 vi.mock('../../../packages/sdk/src/client/peer-enrollments', () => ({
   startPeerEnrollment: wire.start,
+  canReviewPeerEnrollment: wire.eligible,
   getPeerEnrollment: wire.get,
   completePeerEnrollment: wire.complete,
   cancelPeerEnrollment: wire.cancel,
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () =>
-    wire.unbound
-      ? undefined
-      : {
-          apiBase: 'https://controller.test',
-          authorityKey: 'controller-authority',
-          isCurrent: () => !wire.stale,
-        },
+  useHostRequestAuthorityScope: () => {
+    if (wire.unbound) return undefined;
+    const { authorityKey, draftRecoveryKey } = wire;
+    return {
+      apiBase: 'https://controller.test',
+      authorityKey,
+      draftRecoveryKey,
+      isCurrent: () => !wire.stale && wire.authorityKey === authorityKey,
+    };
+  },
 }));
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ isTauri: false }),
@@ -166,6 +185,14 @@ const pending: PeerEnrollment = {
   expiresAt: Date.now() + 60_000,
 };
 
+function mockPendingRequest(request: PeerEnrollment = pending) {
+  wire.start.mockImplementation(async (_base, input: PeerEnrollmentInput) => ({
+    ...request,
+    id: input.id,
+  }));
+  wire.get.mockImplementation(async (_base, id) => ({ ...request, id }));
+}
+
 function deferred<T>() {
   let resolve!: (value: T) => void;
   const promise = new Promise<T>((fulfill) => {
@@ -219,7 +246,12 @@ async function identify(address = 'https://destination.test') {
 describe('Connect Station grant composition', () => {
   beforeEach(() => {
     sessionStorage.clear();
+    wire.observation
+      .mockReset()
+      .mockResolvedValue({ grant: { kind: 'operator' } });
     wire.stale = false;
+    wire.authorityKey = 'controller-authority';
+    wire.draftRecoveryKey = undefined;
     wire.unbound = false;
     wire.useConnections.mockReset();
     const fixtureValues = new Map<string, string>();
@@ -267,6 +299,8 @@ describe('Connect Station grant composition', () => {
       verdict: 'compatible',
       reason: 'Compatible',
     });
+    wire.eligible.mockReset().mockResolvedValue(false);
+    wire.broker.mockReset().mockResolvedValue({ status: 'ok' });
     wire.start.mockReset();
     wire.get.mockReset();
     wire.complete.mockReset();
@@ -276,16 +310,7 @@ describe('Connect Station grant composition', () => {
     wire.credential.mockReset();
     wire.commit.mockReset();
     wire.reconcile.mockReset();
-    wire.start.mockImplementation(
-      async (
-        _base: string,
-        input: PeerEnrollmentInput,
-      ): Promise<PeerEnrollment> => ({
-        ...pending,
-        id: input.id,
-      }),
-    );
-    wire.get.mockImplementation(async (_base, id) => ({ ...pending, id }));
+    mockPendingRequest();
     wire.complete.mockImplementation(async (_base, id) => ({
       ...pending,
       id,
@@ -308,6 +333,43 @@ describe('Connect Station grant composition', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     setClientCredentialResolver(undefined);
+  });
+
+  test('an empty nearby search offers scanning and a pairing code in place', async () => {
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: vi.fn(() => new Promise(() => {})) },
+    });
+    const unregister = registerConnectionCandidateProvider({
+      id: 'test.nearby-empty',
+      discover: async () => [],
+    });
+    const view = mount();
+    try {
+      fireEvent.click(screen.getByRole('button', { name: 'Nearby Stations' }));
+      await screen.findByText('No Stations found.');
+      fireEvent.click(screen.getByRole('button', { name: 'Scan a QR code' }));
+      expect(
+        screen
+          .getByRole('button', { name: 'Scan QR' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(wire.qrScanner).toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Nearby Stations' }));
+      await screen.findByText('No Stations found.');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Enter a pairing code' }),
+      );
+      expect(
+        screen
+          .getByRole('button', { name: 'Pairing code' })
+          .getAttribute('aria-pressed'),
+      ).toBe('true');
+      expect(wire.compatibility).not.toHaveBeenCalled();
+    } finally {
+      view.unmount();
+      unregister();
+    }
   });
 
   test('offers desktop Nearby only after the selected Station admits it, asking on each open and Station change', async () => {
@@ -512,6 +574,217 @@ describe('Connect Station grant composition', () => {
     }
   });
 
+  test('Connect for tasks goes through approval without adding this device or switching Stations', async () => {
+    const setup = render(
+      <NavigationProvider>
+        <StationPeerSetup canEnroll />
+      </NavigationProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Connect for tasks' }));
+    const intent = consumePendingConnectionsModal();
+    expect(intent?.mode).toBe('connect-station');
+    setup.unmount();
+    mount(false, undefined, intent ?? {});
+    expect(
+      screen.getByText(
+        'Ask the receiving Station’s operator to approve task access.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Station address', pressed: true }),
+    ).toBeTruthy();
+    await identify();
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+    expect(
+      screen.getByRole('checkbox', {
+        name: /Let Kontour send work/,
+        checked: true,
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('checkbox', {
+        name: /from this device/,
+        checked: false,
+      }),
+    ).toBeTruthy();
+    expect(wire.start).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Check approval' }),
+    );
+    await screen.findByText(/Task connection saved/);
+    expect(
+      sessionStorage.getItem(
+        'station-peer-enrollment:https://controller.test:controller-authority:https://destination.test:remote-station',
+      ),
+    ).toBeNull();
+    expect(wire.start).toHaveBeenCalledOnce();
+    expect(wire.complete).toHaveBeenCalledOnce();
+    expect(wire.joinPanel).not.toHaveBeenCalled();
+    expect(wire.commit).not.toHaveBeenCalled();
+    expect(wire.select).not.toHaveBeenCalled();
+  });
+
+  test('a long Station address works without a Fleet name', async () => {
+    const address =
+      'https://office-mac-on-the-other-side-of-town.example-tailnet.ts.net';
+    mount();
+    await identify(address);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    expect(wire.start.mock.calls[0][1].apiBase).toBe(address);
+    expect(wire.start.mock.calls[0][1]).not.toHaveProperty('label');
+  });
+
+  test('a long suggested name can be corrected before either request starts', async () => {
+    mount(true, undefined, {
+      mode: 'connect-station',
+      address: 'https://destination.test',
+      name: 'n'.repeat(65),
+    });
+    const name = await screen.findByLabelText('Fleet name (optional)');
+    const submit = screen.getByRole('button', {
+      name: 'Request selected access',
+    });
+    expect(screen.getByRole('alert').textContent).toContain('64 characters');
+    expect(name.getAttribute('aria-invalid')).toBe('true');
+    expect(submit).toHaveProperty('disabled', true);
+    expect(wire.start).not.toHaveBeenCalled();
+    fireEvent.change(name, { target: { value: 'Office' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    fireEvent.click(submit);
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    expect(wire.start.mock.calls[0][1].label).toBe('Office');
+  });
+
+  test('after reload only the original sign-in can resume an existing task request', async () => {
+    wire.draftRecoveryKey = 'original-sign-in';
+    const view = mount();
+    await identify();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await screen.findByRole('button', { name: 'Check approval' });
+    const original = wire.start.mock.calls[0][1];
+    view.unmount();
+    wire.get.mockClear();
+
+    wire.authorityKey = 'second-activation';
+    wire.draftRecoveryKey = 'another-sign-in';
+    const other = mount();
+    await identify();
+    expect(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    ).toBeTruthy();
+    expect(wire.get).not.toHaveBeenCalled();
+    other.unmount();
+
+    wire.authorityKey = 'third-activation';
+    wire.draftRecoveryKey = 'original-sign-in';
+    mount();
+    await identify();
+    await screen.findByRole('button', { name: 'Check approval' });
+    expect(wire.get).toHaveBeenCalledWith(
+      'https://controller.test',
+      original.id,
+      expect.objectContaining({
+        requestScope: expect.objectContaining({
+          authorityKey: 'third-activation',
+        }),
+      }),
+    );
+    expect(wire.start).toHaveBeenCalledOnce();
+    expect(wire.complete).not.toHaveBeenCalled();
+  });
+
+  test('switching back lets the sender recheck a closed request without showing a stale number', async () => {
+    wire.draftRecoveryKey = 'original-sign-in';
+    mockPendingRequest({ ...pending, matchNumber: '007120' });
+    const view = mount();
+    await identify();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await screen.findByText('007 120');
+    const original = wire.start.mock.calls[0][1];
+    const closeAndSwitch = (authorityKey: string, recoveryKey: string) => {
+      wire.authorityKey = authorityKey;
+      wire.draftRecoveryKey = recoveryKey;
+      view.rerender(
+        <QueryClientProvider client={view.client}>
+          <ConnectStationDialog {...view.props} isOpen={false} />
+        </QueryClientProvider>,
+      );
+    };
+    closeAndSwitch('second-activation', 'another-sign-in');
+    expect(screen.queryByText(/destination.test/)).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Review Station connection' }),
+    ).toBeNull();
+
+    closeAndSwitch('third-activation', 'original-sign-in');
+    expect(screen.queryByText(/007 120/)).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Station connection' }),
+    );
+    expect(view.props.onReopen).not.toHaveBeenCalled();
+    const intent = consumePendingConnectionsModal();
+    expect(intent).toEqual({
+      mode: 'connect-station',
+      peerOnly: true,
+      address: pending.apiBase,
+    });
+    view.unmount();
+
+    wire.get.mockImplementation(async (_base, id) => ({
+      ...pending,
+      id,
+      status: 'denied',
+    }));
+    mount(true, undefined, intent!);
+    await screen.findByText('The receiving Station declined this request.');
+    expect(wire.get).toHaveBeenCalledWith(
+      'https://controller.test',
+      original.id,
+      expect.objectContaining({
+        requestScope: expect.objectContaining({
+          authorityKey: 'third-activation',
+        }),
+      }),
+    );
+    expect(wire.start).toHaveBeenCalledOnce();
+    expect(wire.complete).not.toHaveBeenCalled();
+  });
+
+  test('the Fleet name stays with the same request after reopening setup', async () => {
+    wire.start.mockRejectedValue(new Error('No response'));
+    wire.get.mockRejectedValue(new StationHttpError(404, 'Unknown request'));
+    const view = mount();
+    await identify();
+    fireEvent.change(screen.getByLabelText('Fleet name (optional)'), {
+      target: { value: '  Office Mac  ' },
+    });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await screen.findByRole('button', { name: 'Retry this same request' });
+    const original = wire.start.mock.calls[0][1];
+    expect(original.label).toBe('Office Mac');
+    view.unmount();
+    mount();
+    await identify();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Retry this same request' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledTimes(2));
+    expect(wire.start.mock.calls[1][1]).toEqual(original);
+  });
+
   test('identifies once, requests peer access from the captured controller, and saves Device access independently without activating it', async () => {
     mount();
     await identify();
@@ -545,7 +818,7 @@ describe('Connect Station grant composition', () => {
     );
     expect(wire.select).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
-    await screen.findByText(/Peer access approved/);
+    await screen.findByText(/Task connection saved/);
     expect(wire.start).toHaveBeenCalledOnce();
     expect(wire.select).not.toHaveBeenCalled();
   });
@@ -577,6 +850,68 @@ describe('Connect Station grant composition', () => {
     // its own gate, come next.
     expect(wire.start).not.toHaveBeenCalled();
     expect(wire.commit).not.toHaveBeenCalled();
+  });
+
+  const savedTaskIntent = {
+    address: pending.apiBase,
+    name: 'Notes box',
+    savedTaskRoute: {
+      environmentId: pending.environmentId,
+      senderAuthorityKey: 'controller-authority',
+    },
+  };
+
+  test('a saved Station leads to separate task review without replacing or activating its Device grant', async () => {
+    mount(true, undefined, savedTaskIntent);
+    await screen.findByText('remote-station');
+    const task = screen.getByLabelText(
+      'Let Kontour send work to Notes box',
+    ) as HTMLInputElement;
+    expect(task.checked).toBe(true);
+    expect(screen.queryByLabelText(/from this device/)).toBeNull();
+    expect(wire.start).not.toHaveBeenCalled();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request task access' }),
+    );
+    await waitFor(() => expect(wire.start).toHaveBeenCalledOnce());
+    expect(wire.start.mock.calls[0][1]).toMatchObject({
+      apiBase: pending.apiBase,
+      environmentId: pending.environmentId,
+      label: 'Notes box',
+    });
+    expect(screen.queryByText('Request access for this device')).toBeNull();
+    expect(wire.joinPanel).not.toHaveBeenCalled();
+    expect(wire.commit).not.toHaveBeenCalled();
+    expect(wire.select).not.toHaveBeenCalled();
+  });
+
+  test('a saved address that now answers as another Station stops at identification, including on retry', async () => {
+    mount(true, undefined, {
+      ...savedTaskIntent,
+      savedTaskRoute: {
+        ...savedTaskIntent.savedTaskRoute,
+        environmentId: 'original-station',
+      },
+    });
+    await screen.findByText(
+      /A different Station answered at this saved address/,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(wire.compatibility).toHaveBeenCalledTimes(2));
+    await screen.findByText(
+      /A different Station answered at this saved address/,
+    );
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(wire.start).not.toHaveBeenCalled();
+    expect(wire.joinPanel).not.toHaveBeenCalled();
+  });
+
+  test('a new sending sign-in cannot take over a saved task shortcut before it opens', async () => {
+    wire.authorityKey = 'another-sign-in';
+    mount(true, undefined, savedTaskIntent);
+    await screen.findByText(/Station access changed/);
+    expect(wire.compatibility).not.toHaveBeenCalled();
+    expect(wire.start).not.toHaveBeenCalled();
   });
 
   test('handed the name typed with the address, labels the Station by it with the address kept under it, and saves its device access under that name', async () => {
@@ -747,6 +1082,113 @@ describe('Connect Station grant composition', () => {
     expect(wire.cancel).not.toHaveBeenCalled();
   });
 
+  test.each(['browser', 'desktop'])(
+    'keeps receiver approval separate from the %s sender review',
+    async (surface) => {
+      wire.observation.mockResolvedValue({
+        grant: { kind: 'device', grantedScopes: ['access:manage'] },
+      });
+      wire.eligible.mockResolvedValue(true);
+      const reviewUrl =
+        surface === 'browser'
+          ? 'https://controller.test:48102/consent/review-id'
+          : null;
+      const review = {
+        ...pending,
+        matchNumber: undefined,
+        status: 'awaiting-owner',
+        ownerReview: { id: 'review-id', reviewUrl },
+      };
+      wire.start.mockImplementation(async (_base, { id }) => ({
+        ...review,
+        id,
+      }));
+      wire.get.mockImplementation(async (_base, id) => ({ ...review, id }));
+      const popup = vi.spyOn(window, 'open').mockReturnValue(null);
+      try {
+        const { client } = mount();
+        await identify();
+        const request = screen.getByRole('button', {
+          name: 'Request selected access',
+        });
+        await waitFor(() => expect(request).toHaveProperty('disabled', false));
+        fireEvent.click(request);
+        const open = await screen.findByRole('button', {
+          name: reviewUrl ? 'Review in a new tab' : 'Review in the desktop app',
+        });
+        expect(
+          screen.queryByRole('button', { name: 'Check approval' }),
+        ).toBeNull();
+        expect(wire.complete).not.toHaveBeenCalled();
+        wire.get.mockImplementation(async (_base, id) => ({ ...pending, id }));
+        fireEvent.click(open);
+        if (reviewUrl) {
+          expect(popup).toHaveBeenCalledWith(
+            reviewUrl,
+            '_blank',
+            'noopener,noreferrer',
+          );
+          expect(wire.broker).not.toHaveBeenCalled();
+          await act(async () => {
+            await client.invalidateQueries({ queryKey: ['peer-enrollments'] });
+          });
+        } else {
+          expect(wire.broker).toHaveBeenCalledWith('review-id');
+          expect(popup).not.toHaveBeenCalled();
+        }
+        expect(
+          await screen.findByRole('button', { name: 'Check approval' }),
+        ).toBeTruthy();
+        expect(wire.complete).not.toHaveBeenCalled();
+      } finally {
+        popup.mockRestore();
+      }
+    },
+  );
+
+  test.each(['untrusted address', 'native failure'])(
+    'keeps review recoverable after a %s',
+    async (reason) => {
+      const reviewUrl =
+        reason === 'untrusted address'
+          ? 'https://elsewhere.test/consent/review-id'
+          : null;
+      const review = {
+        ...pending,
+        status: 'awaiting-owner',
+        ownerReview: { id: 'review-id', reviewUrl },
+      };
+      wire.start.mockImplementation(async (_base, { id }) => ({
+        ...review,
+        id,
+      }));
+      wire.get.mockImplementation(async (_base, id) => ({ ...review, id }));
+      wire.broker.mockRejectedValue(new Error('Dialog unavailable'));
+      mount();
+      await identify();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Request selected access' }),
+      );
+      if (reviewUrl) {
+        await screen.findByText('Check the review address');
+        expect(
+          screen.queryByRole('button', { name: 'Review in a new tab' }),
+        ).toBeNull();
+      } else {
+        fireEvent.click(
+          await screen.findByRole('button', {
+            name: 'Review in the desktop app',
+          }),
+        );
+        await screen.findByText('Couldn’t open the review');
+      }
+      expect(
+        screen.getByRole('button', { name: 'Cancel task request' }),
+      ).toHaveProperty('disabled', false);
+      expect(wire.complete).not.toHaveBeenCalled();
+    },
+  );
+
   test('starting a peer request waits for its reservation before reading status', async () => {
     const start = deferred<PeerEnrollment>();
     wire.start.mockReturnValueOnce(start.promise);
@@ -772,6 +1214,41 @@ describe('Connect Station grant composition', () => {
     expect(screen.queryByText(/Couldn't read the request status/)).toBeNull();
   });
 
+  test.each(['device', 'unavailable'])(
+    'keeps Device pairing independent when the sender authority is %s',
+    async (kind) => {
+      if (kind === 'device')
+        wire.observation.mockResolvedValue({
+          grant: { kind: 'device', grantedScopes: ['access:manage'] },
+        });
+      else wire.observation.mockRejectedValue(new Error('offline'));
+      mount(false);
+      await identify();
+      await screen.findByText(
+        kind === 'device'
+          ? /An operator on Kontour can connect/
+          : /Couldn’t check task access/,
+      );
+      expect(wire.observation).toHaveBeenCalledWith(
+        'https://controller.test',
+        expect.objectContaining({
+          requestScope: expect.objectContaining({
+            authorityKey: 'controller-authority',
+          }),
+        }),
+      );
+      expect(screen.getByLabelText(/Let Kontour send work/)).toHaveProperty(
+        'disabled',
+        true,
+      );
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Request selected access' }),
+      );
+      await screen.findByRole('button', { name: 'Approve device transport' });
+      expect(wire.start).not.toHaveBeenCalled();
+    },
+  );
+
   test('an operator refusal keeps the peer reference while Device pairing remains available', async () => {
     wire.start.mockRejectedValue(
       new StationHttpError(403, 'insufficient_scope'),
@@ -782,7 +1259,9 @@ describe('Connect Station grant composition', () => {
     fireEvent.click(
       screen.getByRole('button', { name: 'Request selected access' }),
     );
-    await screen.findByText('Peer setup needs operator access on Kontour.');
+    await screen.findByText(
+      'Task setup needs the original sign-in on Kontour.',
+    );
     const reservation = wire.start.mock.calls[0][1].id;
     expect(
       sessionStorage.getItem(
@@ -802,6 +1281,34 @@ describe('Connect Station grant composition', () => {
     expect(wire.select).not.toHaveBeenCalled();
   });
 
+  test('a saved destination conflict explains recovery without asking for approval again', async () => {
+    const result = {
+      ...pending,
+      status: 'failed',
+      error:
+        'A connection to this Station is already saved. Review its access in Other Stations.',
+    };
+    wire.start.mockResolvedValue(result);
+    wire.get.mockResolvedValue(result);
+    mount();
+    await identify();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    );
+    await screen.findByText(result.error);
+    expect(screen.queryByText(/Approval expires/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check approval' })).toBeNull();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Choose another Station' }),
+    );
+    await identify();
+    expect(
+      screen.getByRole('button', { name: 'Request selected access' }),
+    ).toHaveProperty('disabled', false);
+    expect(wire.start).toHaveBeenCalledOnce();
+    expect(wire.complete).not.toHaveBeenCalled();
+  });
+
   test('confirmed peer cancellation allows another destination without restarting setup', async () => {
     wire.cancel.mockImplementation(async (_base, id) => ({
       ...pending,
@@ -816,11 +1323,13 @@ describe('Connect Station grant composition', () => {
     await screen.findByText('Waiting for https://destination.test to approve.');
     wire.complete.mockRejectedValueOnce(new StationHttpError(403, 'Forbidden'));
     fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
-    await screen.findByText('Peer setup needs operator access on Kontour.');
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Cancel peer request' }),
+    await screen.findByText(
+      'Task setup needs the original sign-in on Kontour.',
     );
-    await screen.findByText('Peer setup: cancelled.');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Cancel task request' }),
+    );
+    await screen.findByText('Task connection request cancelled.');
     fireEvent.click(
       screen.getByRole('button', { name: 'Choose another Station' }),
     );
@@ -852,14 +1361,7 @@ describe('Connect Station grant composition', () => {
     expect(wire.start).not.toHaveBeenCalled();
   });
   test('a refused status read withdraws cached approval instead of presenting it as current', async () => {
-    const numbered = { ...pending, matchNumber: '007120' };
-    wire.start.mockImplementation(
-      async (_base, input: PeerEnrollmentInput) => ({
-        ...numbered,
-        id: input.id,
-      }),
-    );
-    wire.get.mockImplementation(async (_base, id) => ({ ...numbered, id }));
+    mockPendingRequest({ ...pending, matchNumber: '007120' });
     const mounted = mount();
     await identify();
     fireEvent.click(
@@ -895,7 +1397,7 @@ describe('Connect Station grant composition', () => {
       </QueryClientProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: 'Check approval' }));
-    await screen.findByText(/Peer access approved/);
+    await screen.findByText(/Task connection saved/);
     expect(screen.queryByText(/007 120/)).toBeNull();
     wire.get.mockRejectedValue(new Error('Operator access denied'));
     await act(async () => {
@@ -904,7 +1406,7 @@ describe('Connect Station grant composition', () => {
       });
     });
     await screen.findByText(/Couldn't read the request status/);
-    expect(screen.queryByText(/Peer access approved/)).toBeNull();
+    expect(screen.queryByText(/Task connection saved/)).toBeNull();
     expect(
       screen.queryByText('Waiting for https://destination.test to approve.'),
     ).toBeNull();
@@ -947,55 +1449,109 @@ describe('Connect Station grant composition', () => {
     expect(wire.get).not.toHaveBeenCalled();
   });
 
-  test('a first Device request reports waiting, then saved, from the real request and connection state', async () => {
-    wire.unbound = true;
-    const values = new Map<string, string>();
-    const storage: StorageAdapter = {
-      get: (key) => values.get(key) ?? null,
-      set: (key, value) => {
-        values.set(key, value);
-      },
-      remove: (key) => {
-        values.delete(key);
-      },
-    };
-    const store = new ConnectionStore({ storage, credentialStorage: storage });
-    globalThis.localStorage.clear();
-    mount(false, store);
-    const address = screen.getByLabelText('Station address');
-    expect(address.getAttribute('inputmode')).toBe('url');
-    expect(address.getAttribute('autocapitalize')).toBe('none');
-    fireEvent.change(address, {
-      target: { value: 'https://destination.test' },
-    });
-    // Return in the field submits, like Continue.
-    fireEvent.submit(address.closest('form')!);
-    await screen.findByText('remote-station');
+  test.each([false, true])(
+    'Device status follows this request through waiting and completion even with a previous credential (%s)',
+    async (alreadySaved) => {
+      wire.unbound = true;
+      const values = new Map<string, string>();
+      const storage: StorageAdapter = {
+        get: (key) => values.get(key) ?? null,
+        set: (key, value) => {
+          values.set(key, value);
+        },
+        remove: (key) => {
+          values.delete(key);
+        },
+      };
+      const store = new ConnectionStore({
+        storage,
+        credentialStorage: storage,
+      });
+      globalThis.localStorage.clear();
+      if (alreadySaved) {
+        const original = store.add('Notes box', pending.apiBase);
+        store.setCredential(original.id, 'old-grant');
+        store.add('Controller', 'https://controller.test');
+        store.setActive(
+          store.getAll().find((row) => row.url === 'https://controller.test')!
+            .id,
+        );
+      }
+      const view = mount(false, store);
+      const report = (
+        requestId: string,
+        endpoint = pending.apiBase,
+        denied = false,
+      ) =>
+        view.rerender(
+          <QueryClientProvider client={view.client}>
+            <ConnectionsProvider store={store}>
+              <ConnectStationDialog
+                {...view.props}
+                deviceRequestOutcome={
+                  denied
+                    ? {
+                        requestId,
+                        endpoint,
+                        status: 'failed',
+                        message: 'Notes box declined this request.',
+                      }
+                    : { requestId, endpoint, status: 'saved' }
+                }
+              />
+            </ConnectionsProvider>
+          </QueryClientProvider>,
+        );
+      const address = screen.getByLabelText('Station address');
+      expect(address.getAttribute('inputmode')).toBe('url');
+      expect(address.getAttribute('autocapitalize')).toBe('none');
+      fireEvent.change(address, {
+        target: { value: 'https://destination.test' },
+      });
+      // Return in the field submits, like Continue.
+      fireEvent.submit(address.closest('form')!);
+      await screen.findByText('remote-station');
 
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Submit device request' }),
-    );
-    expect(
-      await screen.findByText(
-        'Waiting for approval on https://destination.test…',
-      ),
-    ).toBeTruthy();
-    expect(screen.queryByText(/Device access requested/)).toBeNull();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Submit device request' }),
+      );
+      expect(
+        await screen.findByText(
+          'Waiting for approval on https://destination.test…',
+        ),
+      ).toBeTruthy();
+      expect(screen.queryByText(/Device access requested/)).toBeNull();
 
-    // The shell's completion saves access to the target; the line follows.
-    const target = store
-      .getAll()
-      .find((connection) => connection.url === 'https://destination.test')!;
-    act(() => {
-      store.setCredential(target.id, 'device-grant');
-    });
-    expect(
-      await screen.findByText(
-        'Device access saved. This Station is available in Stations.',
-      ),
-    ).toBeTruthy();
-    globalThis.localStorage.clear();
-  });
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+      report('other-request');
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+      report('request-id', 'https://other.test');
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+      act(() => clearPendingExchange(pending.apiBase, 'direct'));
+      await screen.findByText(/Check Stations for the outcome/);
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+
+      report('request-id', pending.apiBase, true);
+      expect(screen.getByText('Notes box declined this request.')).toBeTruthy();
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+
+      // A store change alone cannot prove that the shell completed this request.
+      const target = store
+        .getAll()
+        .find((connection) => connection.url === 'https://destination.test')!;
+      act(() => {
+        store.setCredential(target.id, 'device-grant');
+      });
+      expect(screen.queryByText(/Device access saved/)).toBeNull();
+      report('request-id');
+      expect(
+        await screen.findByText(
+          'Device access saved. This Station is available in Stations.',
+        ),
+      ).toBeTruthy();
+      globalThis.localStorage.clear();
+    },
+  );
 
   test.each(['immediate', 'pending'] as const)(
     'approved same-identity endpoint replacement binds the credential to the approved origin (%s)',
@@ -1149,8 +1705,13 @@ describe('Connect Station grant composition', () => {
         authentication: { scheme: 'bearer', protocolVersion: 1 },
       });
       store.setCredential(controlling.id, 'controlling-origin-grant');
-      mount(false, store);
+      mount(true, store);
       await identify(address);
+      expect(screen.getByLabelText(/Let Kontour send work/)).toHaveProperty(
+        'disabled',
+        true,
+      );
+      expect(screen.getByText(/already using this Station/)).toBeTruthy();
       expect(
         screen.getByLabelText(`Use ${address} from this device`),
       ).toHaveProperty('disabled', true);
@@ -1232,19 +1793,14 @@ describe('Connect Station grant composition', () => {
         },
       };
       if (mode === 'immediate') {
-        let context: ReturnType<typeof useConnections> | undefined;
-        function CapturePairingOwner() {
-          context = useConnections();
-          return null;
-        }
-        render(
-          <ConnectionsProvider store={store}>
-            <CapturePairingOwner />
-          </ConnectionsProvider>,
-        );
+        const { result: owner } = renderHook(() => useConnections(), {
+          wrapper: ({ children }) => (
+            <ConnectionsProvider store={store}>{children}</ConnectionsProvider>
+          ),
+        });
         await expect(
           completeVerifiedPairing(
-            context!,
+            owner.current,
             {
               connectionId: target.id,
               name: target.name,

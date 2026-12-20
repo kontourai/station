@@ -102,6 +102,41 @@ function saved() {
   };
 }
 
+test('staged documents need a fresh choice after the same store ID is reconnected', async () => {
+  const view = render(<ProjectDocumentImport {...props} />);
+  const choose = () =>
+    fireEvent.change(screen.getByLabelText('Destination store'), {
+      target: { value: root.id },
+    });
+  choose();
+  fireEvent.change(screen.getByLabelText('Documents'), {
+    target: { files: [file('A policy')] },
+  });
+  await screen.findByText(/SHA-256:/);
+  const button = screen.getByRole('button', {
+    name: 'Import 1 document',
+  }) as HTMLButtonElement;
+  expect(button.disabled).toBe(false);
+  view.rerender(<ProjectDocumentImport {...props} sourcesAvailable={false} />);
+  expect(button.disabled).toBe(true);
+  const replacement = {
+    ...root,
+    registrationId: '33333333-3333-4333-8333-333333333333',
+  };
+  view.rerender(<ProjectDocumentImport {...props} roots={[replacement]} />);
+  expect(screen.getByText(/destination changed/i)).toBeTruthy();
+  expect(button.disabled).toBe(true);
+  expect(state.upload).not.toHaveBeenCalled();
+  choose();
+  expect(button.disabled).toBe(false);
+  fireEvent.click(button);
+  await waitFor(() =>
+    expect(state.upload).toHaveBeenCalledWith(
+      expect.objectContaining({ expectedRoot: replacement }),
+    ),
+  );
+});
+
 test('preview precedes upload and lost acknowledgement retains only a recovery pointer without automatic resend', async () => {
   state.upload.mockImplementation(async () => {
     expect(Object.values(localStorage).join('')).toContain('requestId');
@@ -117,7 +152,7 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   });
   await screen.findByText(/SHA-256:/);
   expect(state.upload).not.toHaveBeenCalled();
-  fireEvent.click(screen.getByRole('button', { name: 'Import 1 documents' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 document' }));
   await screen.findByText('Try again in a moment.');
   expect(screen.queryByText('Connection lost')).toBeNull();
   expect(state.upload).toHaveBeenCalledTimes(1);
@@ -135,7 +170,8 @@ test('preview precedes upload and lost acknowledgement retains only a recovery p
   expect(retained).not.toContain('contentBase64');
   view.unmount();
   render(<ProjectDocumentImport {...props} />);
-  expect(screen.getByText(/Saved import:/)).toBeTruthy();
+  expect(screen.getByLabelText('Saved imports')).toBeTruthy();
+  expect(screen.queryByText(/Saved import:/)).toBeNull();
   expect(state.upload).toHaveBeenCalledTimes(1);
   expect(state.resume).not.toHaveBeenCalled();
 });
@@ -224,7 +260,7 @@ test('stale tabs retain separate import pointers and setting aside cannot delete
       target: { files: [file('Tab source')] },
     });
     await tab.findByText(/SHA-256:/);
-    fireEvent.click(tab.getByRole('button', { name: 'Import 1 documents' }));
+    fireEvent.click(tab.getByRole('button', { name: 'Import 1 document' }));
     await tab.findByText('Try again in a moment.');
     expect(tab.queryByText('Lost response')).toBeNull();
   }
@@ -249,7 +285,8 @@ test('recovery survives a new live activation without resending the import', () 
   localStorage.setItem(stableKey, localStorage.getItem(key)!);
   localStorage.removeItem(key);
   const first = render(<ProjectDocumentImport {...props} authority={stable} />);
-  expect(screen.getByText(/Saved import:/)).toBeTruthy();
+  expect(screen.getByLabelText('Saved imports')).toBeTruthy();
+  expect(screen.queryByText(/Saved import:/)).toBeNull();
   first.unmount();
   render(
     <ProjectDocumentImport
@@ -257,7 +294,8 @@ test('recovery survives a new live activation without resending the import', () 
       authority={{ ...stable, authorityKey: 'new-live-activation' }}
     />,
   );
-  expect(screen.getByText(/Saved import:/)).toBeTruthy();
+  expect(screen.getByLabelText('Saved imports')).toBeTruthy();
+  expect(screen.queryByText(/Saved import:/)).toBeNull();
   expect(state.upload).not.toHaveBeenCalled();
   expect(state.resume).not.toHaveBeenCalled();
 });
@@ -280,7 +318,8 @@ test('held import receipts cannot authorize continuation or an already open unce
   fireEvent.click(confirm);
   expect(state.resume).not.toHaveBeenCalled();
   expect(screen.queryByText("Couldn't confirm")).toBeNull();
-  expect(screen.getByText(/Saved import:/)).toBeTruthy();
+  expect(screen.getByLabelText('Saved imports')).toBeTruthy();
+  expect(screen.queryByText(/Saved import:/)).toBeNull();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   state.data = { ...state.data!, phase: 'partial' };
   view.rerender(<ProjectDocumentImport {...props} />);

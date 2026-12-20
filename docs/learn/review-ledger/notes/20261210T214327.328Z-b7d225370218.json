@@ -1,0 +1,9 @@
+{
+  "revision": "b195fcb4b3a4cfaaa6e8a1f65761a5046f42e7b9",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the Chromium fixture after typing its synthetic Retry and Close events as PointerEvent. The negative control still dispatches untrusted events. The successful sequence still uses Playwright actions and observes the clean document.","inputs":["tests/shell-safe-mode.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the Chromium fixture after typing its synthetic Retry and Close events as PointerEvent. The negative control still dispatches untrusted events. The successful sequence still uses Playwright actions and observes the clean document.","inputs":["tests/shell-safe-mode.spec.ts"]}
+  ]
+}

@@ -20,7 +20,7 @@ import {
   navigationStore,
 } from '../../../contexts/NavigationContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
-import { composeQuotedReply } from '../../../utils/answer-quotes';
+import { composeQuotedReply } from '../../../utils/quote-composition';
 import { TerminalPanel } from '../TerminalPanel';
 
 const restartFetch = vi.hoisted(() =>
@@ -180,7 +180,9 @@ beforeEach(() => {
   chatDraftsStore.clear('chat-a');
   activeChatsStore.initChat('chat-a');
   navigationStore.setActiveChat('chat-a');
-  vi.stubGlobal('matchMedia', () => ({ matches: false }));
+  vi.stubGlobal('matchMedia', () =>
+    Object.assign(new EventTarget(), { matches: false }),
+  );
 });
 
 afterEach(() => {
@@ -648,6 +650,17 @@ test.each([
   renderTerminal(props);
   await connectTerminal();
   expect(latestView().touchKeys).toBe(false);
+});
+
+test('a wide touchscreen exposes terminal keys without switching to phone layout', async () => {
+  vi.stubGlobal('matchMedia', (query: string) =>
+    Object.assign(new EventTarget(), {
+      matches: query === '(pointer: coarse)',
+    }),
+  );
+  renderTerminal();
+  await connectTerminal();
+  expect(latestView().touchKeys).toBe(true);
 });
 
 test('on a phone, a pane that can be typed into still shows the key bar', async () => {

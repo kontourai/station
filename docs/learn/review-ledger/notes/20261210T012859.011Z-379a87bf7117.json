@@ -1,0 +1,11 @@
+{
+  "revision": "a574e9b0e97019dc29b133f13f0d48d97d2cf20f",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Settings link change against the guide's comparison workflow. It changes the destination URL for the same Usage by agent documentation and makes no change to the usage or outcome measurements.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The Settings catalog still lists the same bound preview, scope, and cost. The absolute repository link follows the public documentation boundary, and the preview catalog check passed.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that the public settings row links to the Usage by agent heading in the repository monitoring guide. The public-docs hygiene and preview catalog checks passed.","inputs":["docs/user/settings.md"]}
+  ]
+}

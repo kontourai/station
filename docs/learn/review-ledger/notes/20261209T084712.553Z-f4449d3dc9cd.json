@@ -1,0 +1,7 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"#6048 slice 6: dropped the deleted PairingEndpointSuggestions.tsx citation; the suggestions UI was removed. Replaced the slot paragraph with the typed-address check (checkPairingEndpoint, Create anyway, unchecked on 404) against DevicePairingPanel.tsx and pairingEndpointCheck.ts; modal props no longer carry the slot.","inputs":["docs/reference/connect.md","packages/connect/src/react/ConnectionManagerModal.tsx","packages/connect/src/react/ConnectionManagerModalContent.tsx","packages/connect/src/react/DevicePairingPanel.tsx","src-server/runtime/routes/runtime-routes.ts","src-server/security/pairing-route-scopes.ts","src-server/services/ssh/__tests__/environment-security-service.test.ts","src-server/services/ssh/environment-security-service.ts","src-ui/src/components/PairingEndpointSuggestions.tsx"]}
+  ]
+}

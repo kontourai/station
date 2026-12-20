@@ -1,0 +1,7 @@
+{
+  "revision": "6121a08aa2b7a2a0a50bc584a1fe87e2aac2c5b8",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the operator and guest Task journey. The added layout assertions cover address spacing and Add on the same Devices page. Saved participation, Commenter and Viewer access and withdrawal criteria are unchanged.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}

@@ -1,4 +1,5 @@
 import type { Server } from 'node:http';
+import type { BrowserContext, Locator } from '@playwright/test';
 import {
   ensureChatDockOpen,
   waitForSeededAgent,
@@ -9,6 +10,7 @@ import {
   test,
 } from './helpers/authenticated-request';
 import { monitorBrowserHealth } from './helpers/browser-health';
+import { checkDictationRetry, installSpeechInput } from './helpers/dictation';
 import { requireE2EOperatorCredential } from './helpers/e2e-operator-credential';
 import { resolveE2EApiBase } from './helpers/e2e-target';
 import { pairBrowserDevice } from './helpers/live-station-task';
@@ -17,6 +19,7 @@ import {
   type OllamaFixtureStream,
   startOllamaFixture,
 } from './helpers/ollama-fixture';
+import { closeRunSetup, runSetupControl } from './helpers/run-setup';
 
 /**
  * The archive#4518 journey: the merge-gating suite never actually sent a real chat
@@ -90,6 +93,32 @@ async function setConnectionsEnabled(
   }
 }
 
+async function expectSettledAnswer(transcript: Locator, text: string) {
+  const answer = transcript.getByText(text, { exact: true });
+  await expect(answer).toBeVisible();
+  await expect(transcript.locator('.streaming-message')).toHaveCount(0);
+  await expect(
+    transcript.page().locator('[data-chat-status-pill]'),
+  ).toHaveCount(0);
+  await expect(answer).toBeInViewport({ ratio: 1 });
+  return answer;
+}
+
+async function expectDraftBelowAnswer(
+  answer: Locator,
+  composer: Locator,
+  draft: string,
+) {
+  await expect(composer).toHaveValue(draft);
+  await expect(answer).toBeInViewport({ ratio: 1 });
+  await expect(composer).toBeInViewport({ ratio: 1 });
+  const bottom = await answer.evaluate(
+    (el) => el.getBoundingClientRect().bottom,
+  );
+  const top = await composer.evaluate((el) => el.getBoundingClientRect().top);
+  expect(bottom).toBeLessThanOrEqual(top);
+}
+
 test.describe('Paired-device chat round trip', () => {
   let fixtureServer: Server | null = null;
   let suspended: LlmConnection[] = [];
@@ -123,7 +152,7 @@ test.describe('Paired-device chat round trip', () => {
         test.setTimeout(150_000);
         if (!baseURL) throw new Error('Playwright baseURL is required');
 
-        // 1. Provision a real model connection + agent as the ONLY ready model —
+        // Provision a real model connection + agent as the ONLY ready model —
         // same "own the model landscape" reasoning as agents-new-model-turn.spec.ts.
         suspended = await enabledLlmConnections(authenticatedRequest);
         await setConnectionsEnabled(authenticatedRequest, suspended, false);
@@ -183,23 +212,28 @@ test.describe('Paired-device chat round trip', () => {
         seededAgentSlug = agentSlug;
         await waitForSeededAgent(authenticatedRequest, agentSlug);
 
-        // 2. Pair a real device against the SAME running suite server — the exact
-        // public handshake device-pairing-mobile.spec.ts proves, reused rather
-        // than re-driven through the UI so this journey stays about the chat
-        // round trip.
         const operatorCredential = requireE2EOperatorCredential(
           process.env.STATION_E2E_HOST_CREDENTIAL,
         );
-        const paired = await pairBrowserDevice(
-          { api: resolveE2EApiBase(), ui: baseURL },
-          operatorCredential,
-          'Paired Device Chat E2E',
-        );
+        const pairDevice = async (context: BrowserContext, name: string) => {
+          const { credential, device } = await pairBrowserDevice(
+            { api: resolveE2EApiBase(), ui: baseURL },
+            operatorCredential,
+            name,
+          );
+          await context.addCookies([
+            {
+              name: 'station-device',
+              value: credential,
+              url: baseURL,
+              httpOnly: true,
+              sameSite: 'Strict',
+            },
+          ]);
+          return device;
+        };
 
-        // 3. Build the paired context: the host page's own established-user
-        // storage state, with the stored operator credential removed and the
-        // device-session cookie the pairing exchange returned installed instead
-        // — same recipe as project-task-room-collaboration.spec.ts.
+        // Keep onboarding state, but neither the operator nor its device session.
         const hostStorage = await page.context().storageState();
         const peerStorage = {
           ...hostStorage,
@@ -239,23 +273,26 @@ test.describe('Paired-device chat round trip', () => {
           ...(broadcast ? { viewport: { width: 390, height: 844 } } : {}),
         });
         if (broadcast) {
-          // Network-fault seam: Chromium's offline emulation does not close
-          // an existing fetch body. Cut only this real SSE stream; other HTTP
-          // remains healthy. All delivered bytes and resume cursors come from Station.
+          // Abort alone can leave a WebKit fetch reader waiting. Interrupt
+          // the response body after it has carried real Station events.
           await peerContext.addInitScript(() => {
             const originalFetch = window.fetch.bind(window);
-            const streams = new Set<AbortController>();
+            const streams = new Set<
+              TransformStreamDefaultController<Uint8Array>
+            >();
             let disconnected = false;
             Object.assign(window, {
-              __disconnectChatStream: (value: boolean) => {
+              __disconnectChatStream(value: boolean) {
                 disconnected = value;
                 if (!value) return;
-                for (const controller of streams)
-                  controller.abort(new TypeError('Fixture connection lost'));
+                if (!streams.size)
+                  throw new Error('No event stream to interrupt');
+                for (const stream of streams)
+                  stream.error(new TypeError('Fixture connection lost'));
                 streams.clear();
               },
             });
-            window.fetch = (input, init) => {
+            window.fetch = async (input, init) => {
               const url = input instanceof Request ? input.url : String(input);
               if (
                 !new URL(url, location.href).pathname.endsWith(
@@ -263,59 +300,30 @@ test.describe('Paired-device chat round trip', () => {
                 )
               )
                 return originalFetch(input, init);
-              if (disconnected)
-                return Promise.reject(new TypeError('Fixture connection lost'));
-              const controller = new AbortController();
-              streams.add(controller);
-              const inherited =
-                init?.signal ??
-                (input instanceof Request ? input.signal : undefined);
-              return originalFetch(input, {
-                ...init,
-                signal: inherited
-                  ? AbortSignal.any([inherited, controller.signal])
-                  : controller.signal,
+              if (disconnected) throw new TypeError('Fixture connection lost');
+              const response = await originalFetch(input, init);
+              if (!response.ok || !response.body) return response;
+              const channel = new TransformStream<Uint8Array, Uint8Array>({
+                start(controller) {
+                  streams.add(controller);
+                },
+                flush(controller) {
+                  streams.delete(controller);
+                },
               });
+              return new Response(response.body.pipeThrough(channel), response);
             };
           });
         }
-        await peerContext.addCookies([
-          {
-            name: 'station-device',
-            value: paired.credential,
-            url: baseURL,
-            httpOnly: true,
-            sameSite: 'Strict',
-          },
-        ]);
-        // Independent, separately paired devices share this personal Station's
-        // conversations while preserving their own action principals.
-        const viewerPair = broadcast
-          ? await pairBrowserDevice(
-              { api: resolveE2EApiBase(), ui: baseURL },
-              operatorCredential,
-              'Desktop SSE viewer',
-            )
-          : undefined;
         const viewerContext = broadcast
           ? await browser.newContext({ storageState: peerStorage })
           : undefined;
-        if (viewerContext)
-          await viewerContext.addCookies([
-            {
-              name: 'station-device',
-              value: viewerPair!.credential,
-              url: baseURL,
-              httpOnly: true,
-              sameSite: 'Strict',
-            },
-          ]);
-        const viewer = viewerContext ? await viewerContext.newPage() : page;
         const peer = await peerContext.newPage();
+        if (!broadcast) await installSpeechInput(peer, true);
         const browserHealth = await monitorBrowserHealth(peer);
 
         try {
-          // 4. The paired device opens the app.
+          await pairDevice(peerContext, 'Paired Device Chat E2E');
           await peer.goto(baseURL);
           await expect(
             peer.getByText(PRINCIPAL_UNRESOLVED_PATTERN),
@@ -324,44 +332,34 @@ test.describe('Paired-device chat round trip', () => {
             peer.getByText(PRINCIPAL_UNRESOLVED_CANNED_COPY_PATTERN),
           ).toHaveCount(0);
 
-          // 5. Open the New Chat picker deterministically. The compact header
-          // "New chat" icon only mounts inside a project/coding layout — a
-          // paired device landing on Home sees the big "Start direct chat" card
-          // instead, which is a one-click direct path to whatever agent Home
-          // suggests, not necessarily the one this journey seeded. Dispatch the
-          // same global event `ChatDock.tsx` listens for everywhere (same
-          // reasoning as first-run-live.spec.ts) once the shell has mounted, and
-          // select the seeded agent by its stable slug.
-          await expect(
-            peer.getByRole(broadcast ? 'link' : 'button', {
-              name: 'Station home',
-            }),
-          ).toBeVisible({ timeout: 20_000 });
-          await peer.evaluate(() =>
-            window.dispatchEvent(new Event('station:open-new-chat')),
+          // Pick the seeded Agent in the paired device's actual Home draft.
+          const draft = peer.getByRole('form', { name: 'Start work' });
+          await (
+            await runSetupControl(draft, (panel) =>
+              panel.getByRole('button', { name: /^Agent:/ }),
+            )
+          ).click();
+          await peer
+            .getByRole('dialog', { name: 'Choose agent' })
+            .locator(`[data-agent-slug="${agentSlug}"]`)
+            .click();
+          await closeRunSetup(peer);
+          await draft
+            .getByRole('textbox', { name: 'What would you like done?' })
+            .fill('Confirm the paired-device round trip.');
+          const dispatchResponse = peer.waitForResponse(
+            (response) =>
+              response.request().method() === 'POST' &&
+              new URL(response.url()).pathname === '/api/orchestration/chat',
           );
-          const agentRow = peer.locator(
-            `.new-chat-modal__agent[data-agent-slug="${agentSlug}"]`,
+          await draft
+            .getByRole('button', { name: 'Start', exact: true })
+            .click();
+          const dispatched = await dispatchResponse;
+          expect(dispatched.ok()).toBe(true);
+          expect(dispatched.request().postDataJSON().target.agent).toBe(
+            agentSlug,
           );
-          await expect(agentRow).toBeVisible({ timeout: 20_000 });
-          await agentRow.click();
-
-          await ensureChatDockOpen(peer);
-
-          // 6. Send a real message through the real endpoint and observe the
-          // real fixture's streamed reply.
-          const composer = peer.getByPlaceholder(/^Type a message/);
-          await expect(composer).toBeVisible({ timeout: 20_000 });
-          await composer.fill('Confirm the paired-device round trip.');
-          const dispatchResponse = broadcast
-            ? peer.waitForResponse(
-                (response) =>
-                  response.request().method() === 'POST' &&
-                  new URL(response.url()).pathname ===
-                    '/api/orchestration/chat',
-              )
-            : undefined;
-          await peer.getByRole('button', { name: 'Send', exact: true }).click();
           // A bare 60s poll on `chatRequests.length`
           // reads a reintroduced archive#4529/#4518 regression as a generic dispatch
           // timeout with no indication of why. Race the dispatch against the
@@ -383,19 +381,23 @@ test.describe('Paired-device chat round trip', () => {
               .toBeGreaterThan(0),
             principalRefused,
           ]);
-          if (broadcast) {
+          if (viewerContext) {
             await expect.poll(() => streams.length).toBe(1);
             await expect
               .poll(() => new URL(peer.url()).searchParams.get('chat'))
               .toBeTruthy();
-            const dispatched = await dispatchResponse!;
-            expect(dispatched.ok()).toBe(true);
             const dispatchBody = await dispatched.json();
             const receipt = dispatchBody.data ?? dispatchBody;
             expect(typeof receipt.sessionId).toBe('string');
             expect(typeof receipt.conversationId).toBe('string');
             const sharedUrl = new URL(peer.url());
             sharedUrl.searchParams.set('chat', receipt.conversationId);
+            const viewerDevice = await pairDevice(
+              viewerContext,
+              'Desktop SSE viewer',
+            );
+            const viewer = await viewerContext.newPage();
+            const viewerHealth = await monitorBrowserHealth(viewer);
             await viewer.goto(sharedUrl.toString());
             await ensureChatDockOpen(viewer);
             const hostTranscript = viewer.getByRole('log', {
@@ -456,10 +458,10 @@ test.describe('Paired-device chat round trip', () => {
               'shared-read-only-tool',
             );
             streams[0].finish('tool_calls');
-            await viewer
-              .getByRole('button', { name: '1 pending approval' })
-              .click();
-            await viewer
+            await expect(
+              peer.getByRole('dialog', { name: 'Needs approval' }),
+            ).toBeVisible();
+            await hostTranscript
               .getByRole('button', { name: 'Allow once', exact: true })
               .click();
             await expect
@@ -474,9 +476,11 @@ test.describe('Paired-device chat round trip', () => {
                 }
               ).__disconnectChatStream(true);
             });
-            await expect(
-              peer.getByText('Reconnecting…', { exact: true }),
-            ).toBeVisible();
+            const reconnecting = peer.locator(
+              '[data-chat-status-pill="reconnecting"]',
+            );
+            await expect(reconnecting).toBeVisible();
+            await expect(reconnecting).toContainText('Reconnecting');
             streams[1].text('Recovered after disconnect.');
             await expect(hostTranscript).toContainText(
               'Recovered after disconnect.',
@@ -495,6 +499,7 @@ test.describe('Paired-device chat round trip', () => {
               'Recovered after disconnect.',
               { timeout: 30_000 },
             );
+            await expect(reconnecting).toBeHidden();
             streams[1].text(` ${FIXTURE_REPLY}`);
             streams[1].finish();
             for (const transcript of [hostTranscript, peerTranscript]) {
@@ -506,7 +511,10 @@ test.describe('Paired-device chat round trip', () => {
                 transcript.getByText(FIXTURE_REPLY, { exact: false }),
               ).toHaveCount(1);
             }
-            const viewerComposer = viewer.getByPlaceholder(/^Type a message/);
+            const viewerComposer = viewer.getByRole('textbox', {
+              name: 'Message',
+              exact: true,
+            });
             await viewerComposer.fill(
               'Continue this conversation from the desktop.',
             );
@@ -526,48 +534,62 @@ test.describe('Paired-device chat round trip', () => {
             await expect(peerTranscript).toContainText(
               'Continue this conversation from the desktop.',
             );
-            streams[2].text('The second turn reaches both paired devices.');
+            const answer = 'The second turn reaches both paired devices.';
+            streams[2].text(answer);
             streams[2].finish();
-            await expect(peerTranscript).toContainText(
-              'The second turn reaches both paired devices.',
+            await expectSettledAnswer(hostTranscript, answer);
+            const phoneAnswer = await expectSettledAnswer(
+              peerTranscript,
+              answer,
             );
-            await expect(hostTranscript).toContainText(
-              'The second turn reaches both paired devices.',
+            const phoneComposer = peer.getByRole('textbox', {
+              name: 'Message',
+              exact: true,
+            });
+            const draftAfterReconnect = 'Verify access after revocation.';
+            await peer.setViewportSize({ width: 390, height: 430 });
+            await phoneComposer.click();
+            await phoneComposer.fill(draftAfterReconnect);
+            await expectDraftBelowAnswer(
+              phoneAnswer,
+              phoneComposer,
+              draftAfterReconnect,
             );
-            await expect(
-              hostTranscript.locator('.streaming-message'),
-            ).toHaveCount(0);
-            await expect(
-              peer.getByPlaceholder(/^Type a message/),
-            ).toBeEnabled();
+            await peer.setViewportSize({ width: 390, height: 844 });
+            await expectDraftBelowAnswer(
+              phoneAnswer,
+              phoneComposer,
+              draftAfterReconnect,
+            );
+            await expect(phoneComposer).toBeEnabled();
             await expect(
               peer.getByText('Session record missing.', { exact: true }),
             ).toHaveCount(0);
-            await peer.getByRole('button', { name: 'Chat actions' }).click();
-            await peer
-              .getByRole('menu', { name: 'Chat actions' })
-              .getByRole('menuitem', { name: /^Expand chat/ })
-              .click();
+            await expect(
+              peer.getByRole('button', {
+                name: 'Restore chat size',
+                exact: true,
+              }),
+            ).toBeVisible();
             await peer.screenshot({
               path: testInfo.outputPath('paired-phone-two-turns.png'),
             });
             await viewer.screenshot({
               path: testInfo.outputPath('paired-desktop-two-turns.png'),
             });
+            viewerHealth.assertHealthy();
             const revoked = await authenticatedRequest.delete(
-              `/api/pairing/devices/${encodeURIComponent(viewerPair!.device.id)}`,
+              `/api/pairing/devices/${encodeURIComponent(viewerDevice.id)}`,
             );
             expect(revoked.ok()).toBe(true);
-            const denied = await viewerContext!.request.get(
+            const denied = await viewerContext.request.get(
               new URL(
                 `/api/orchestration/sessions/${encodeURIComponent(sharedSessionId)}`,
                 baseURL,
               ).toString(),
             );
             expect(denied.status()).toBe(401);
-            await peer
-              .getByPlaceholder(/^Type a message/)
-              .fill('Verify access after revocation.');
+            await expect(phoneComposer).toHaveValue(draftAfterReconnect);
             await peer
               .getByRole('button', { name: 'Send', exact: true })
               .click();
@@ -581,9 +603,14 @@ test.describe('Paired-device chat round trip', () => {
             await expect(peerTranscript).toContainText(
               'Only the still-authorized device receives this turn.',
             );
+            // The viewer can receive Retry-After: 60 when the first wave
+            // of denied reads reaches the auth limiter before SSE reconnects.
+            // Require the terminal state after that window and the normal UI wait.
             await expect(
-              viewer.getByText('Connection needs attention', { exact: true }),
-            ).toBeVisible({ timeout: 15_000 });
+              viewer
+                .locator('[data-chat-status-pill="blocked"]')
+                .filter({ hasText: 'Check connection' }),
+            ).toBeVisible({ timeout: 60_000 + 15_000 });
             await expect(hostTranscript).not.toContainText(
               'Only the still-authorized device receives this turn.',
             );
@@ -594,14 +621,27 @@ test.describe('Paired-device chat round trip', () => {
               .getByText(FIXTURE_REPLY, { exact: !broadcast }),
           ).toBeVisible({ timeout: 30_000 });
 
-          // 7. The load-bearing negative: the principal resolved end to end, no
-          // toast/copy anywhere named it unresolved.
           await expect(
             peer.getByText(PRINCIPAL_UNRESOLVED_PATTERN),
           ).toHaveCount(0);
           await expect(
             peer.getByText(PRINCIPAL_UNRESOLVED_CANNED_COPY_PATTERN),
           ).toHaveCount(0);
+          if (!broadcast) {
+            const dock = peer.locator('#chat-dock, #chat-workspace-pane');
+            // The last text chunk can paint before the turn releases the composer.
+            await expect(
+              peer.getByRole('button', {
+                name: 'This chat — Idle',
+                exact: true,
+              }),
+            ).toBeVisible({ timeout: 30_000 });
+            await checkDictationRetry(
+              peer,
+              dock.getByRole('textbox', { name: 'Message', exact: true }),
+              dock.getByRole('button', { name: 'Speak message' }),
+            );
+          }
           browserHealth.assertHealthy();
         } finally {
           await peerContext.close();

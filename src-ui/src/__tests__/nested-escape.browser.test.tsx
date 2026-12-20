@@ -16,7 +16,9 @@ const fixture = `
   import React, {useRef, useState} from 'react';
   import {createRoot} from 'react-dom/client';
   import {createPortal} from 'react-dom';
-  import {useDialogFocusTrap} from './packages/sdk/src/components/useDialogFocusTrap';
+  import {PackageDialog} from './packages/sdk/src/components/PackageDialog';
+  import {AuthStatusBadge} from './packages/sdk/src/components/AuthStatusBadge';
+  import {SDKContext} from './packages/sdk/src/providers';
   import {ResponsiveDialogSurface} from './src-ui/src/components/ResponsiveDialogSurface';
   import {useMenuFocus} from './src-ui/src/hooks/useMenuFocus';
 
@@ -36,13 +38,12 @@ const fixture = `
   }
 
   function SdkParent() {
-    const ref = useDialogFocusTrap({ active: true, onEscape: () => { counts.dialog += 1; } });
     const [menu, setMenu] = useState(true);
     return (
-      <div ref={ref} role="dialog" aria-label="Parent" aria-modal="true">
+      <PackageDialog title="Parent" className="test-dialog" onClose={() => { counts.dialog += 1; }}>
         <button type="button">Parent action</button>
         {menu ? <Menu onClose={() => setMenu(false)} /> : null}
-      </div>
+      </PackageDialog>
     );
   }
 
@@ -56,10 +57,22 @@ const fixture = `
     );
   }
 
+  function AuthHost() {
+    const sdk = {
+      apiBase: '',
+      contexts: { auth: { useAuth: () => ({
+        status: 'expired', provider: 'Test provider', user: null, expiresAt: null,
+        renew: () => {}, isRenewing: false,
+      }) } },
+      hooks: {},
+    };
+    return <SDKContext.Provider value={sdk}><AuthStatusBadge /></SDKContext.Provider>;
+  }
+
   createRoot(document.getElementById('root')).render(
     <>
       <button type="button" id="behind">Behind the dialog</button>
-      {kind === 'sdk' ? <SdkParent /> : <ShellParent />}
+      {kind === 'sdk' ? <SdkParent /> : kind === 'auth' ? <AuthHost /> : <ShellParent />}
     </>,
   );
 `;
@@ -78,9 +91,13 @@ for (const parent of ['shell', 'sdk'] as const) {
       await page.goto(`http://station.test/?parent=${parent}`);
       const menu = page.getByRole('menu', { name: 'Row menu' });
       await menu.waitFor();
-      // Let focus settle: the trap's entry focus runs on a timer, and a browser
-      // moves focus out of an inert subtree on its own schedule.
-      await page.waitForTimeout(800);
+      // Let the browser process focus loss caused by inert before asserting.
+      await page.evaluate(
+        () =>
+          new Promise((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(resolve)),
+          ),
+      );
 
       expect(await menu.count(), 'the menu is still open').toBe(1);
       expect(
@@ -92,18 +109,41 @@ for (const parent of ['shell', 'sdk'] as const) {
       expect(await counts(page)).toEqual({ menu: 0, dialog: 0 });
 
       await page.keyboard.press('Escape');
-      await page.waitForTimeout(400);
-      expect(await menu.count(), 'the first Escape closed the menu').toBe(0);
+      await menu.waitFor({ state: 'detached' });
       // Exactly one close for the menu (focus leaving with it does not ask
       // again), and the dialog stays.
       expect(await counts(page)).toEqual({ menu: 1, dialog: 0 });
 
       await page.keyboard.press('Escape');
-      await page.waitForTimeout(300);
-      expect(await counts(page)).toEqual({ menu: 1, dialog: 1 });
+      await expect.poll(() => counts(page)).toEqual({ menu: 1, dialog: 1 });
       expect(errors).toEqual([]);
     } finally {
       await browser.close();
     }
   }, 60_000);
 }
+
+test('the lazy SDK auth confirmation returns focus to the badge on Escape', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(fixture);
+  try {
+    await page.goto('http://station.test/?parent=auth');
+    const badge = page.getByRole('button', { name: 'expired' });
+    await badge.click();
+    const dialog = page.getByRole('dialog', { name: 'Renew authentication' });
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    await cancel.waitFor();
+    await expect
+      .poll(() =>
+        cancel.evaluate((button) => document.activeElement === button),
+      )
+      .toBe(true);
+    await page.keyboard.press('Escape');
+    await dialog.waitFor({ state: 'detached' });
+    await expect
+      .poll(() => badge.evaluate((button) => document.activeElement === button))
+      .toBe(true);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60_000);

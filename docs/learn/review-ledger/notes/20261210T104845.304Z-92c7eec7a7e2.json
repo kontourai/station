@@ -1,0 +1,7 @@
+{
+  "revision": "db1739bafef01a597352627e2f651fdcc86e94b9",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Rechecked the close regression after correcting the Testing Library query options. The same Close chat action, exact active tab assertions, and saved parent relation remain covered.","inputs":["docs/design/station-connection.md","src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

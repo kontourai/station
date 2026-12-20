@@ -90,7 +90,9 @@ label/route overrides. A flag-gated surface stays registered while
 sidebar when the Chat workspace preview is on.
 [`routing.ts`](../../../src-ui/src/app-shell/routing.ts) parses `/chats/<id>`.
 [`App.tsx`](../../../src-ui/src/App.tsx) waits for preview settings before
-opening Chats or showing Page not found.
+opening Chats. Retired Project Coding links carry their selected conversation
+to project-scoped Chats. With the preview off, the same link opens the
+conversation in the Project dock.
 Developer advertisement uses the device-scoped `device:developer-tools` flag; other
 flags can come from server previews. `hiddenFromNav` removes the sidebar affordance;
 route, palette, badge, and header callers remain independent projections. Parameterized
@@ -112,6 +114,43 @@ resolution) plus sidebar (`PinnedSidebar.test.tsx`), palette, routing, and heade
 arrays, route-to-sidebar switch statements, hard-coded badge copy outside the registry,
 mutable post-construction registration, or treating a contributed renderer declaration
 as navigation authority.
+
+**Route warming.** [`route-preload.ts`](../../../src-ui/src/app-shell/route-preload.ts)
+starts the Automations, Customize and Settings code before the press that opens
+them: once per page in idle time after the first view paints (on Home, after the
+composer), and for one row when a pointer or focus reaches it. Only the sidebar
+imports it, and only at those moments, so it adds nothing before Home's first
+paint. `ROUTE_PRELOADS` in `AppViewContent.tsx` lists the loaders the route
+outlet itself renders, made with
+[`preloadableLazy`](../../../src-ui/src/app-shell/preloadable-lazy.ts), so a
+resolved warm lets the first render commit the page instead of the route
+placeholder. Idle warming is skipped offline and under Save-Data. A failed warm
+is dropped; the route's own boundary owns a failure when the person navigates.
+`route-preload.test.tsx`, `preloadable-lazy.test.tsx` and
+`QuietSidebar.routeWarming.test.tsx` cover the first commit and warm timing.
+
+**Expressive page transitions.** [`route-view-transition.ts`](../../../src-ui/src/app-shell/route-view-transition.ts)
+is the one seam every committed route change passes through:
+`navigationStore` sends its listener notification (and, for a push, the
+`popstate` App derives `currentView` from) through `commitRouteChange`, and
+App's own `popstate` handler does the same. Unless Appearance's Motion is
+Expressive and the device allows motion (`prefersExpressiveMotion()`), it
+applies them at once, as before. Under Expressive, a hop to a
+different `routeSurfaceIdentity` starts `document.startViewTransition` and
+holds those notifications until the browser has captured the outgoing page,
+then applies them in one `flushSync`. The URL and the store's own state still
+change synchronously, and `renderedLocationPathname()` keeps App rendering the
+departing pathname until then. A replaced entry passes no hop, so a redirect
+never animates. The seam itself is small and on the startup path; the held
+state and the transition are
+[`route-view-transition-start.ts`](../../../src-ui/src/app-shell/route-view-transition-start.ts),
+part of the Expressive chunk. `loadComponentMotion`
+([component-motion.ts](../../../src-ui/src/lib/component-motion.ts)) installs
+it in the seam once that chunk has loaded, which `applyMotion` requests when
+Expressive applies (on start for a person who chose it earlier). Until then
+every change applies at once and nothing is held. [Motion](../../design/motion.md#expressive-page-transitions) owns
+the visual contract and the reasons for not using React's `<ViewTransition>`;
+`tests/route-view-transitions.spec.ts` covers it in Chromium only.
 
 ## Keyboard shortcuts
 
@@ -246,6 +285,18 @@ resource graph, sibling-repository scraping, provider-supplied owner stamping,
 unauthorized hit/count projection, cached-snippet authority, inferred identity,
 unbounded fan-out, or a second command-palette registry.
 
+**Linked pull requests.** A request explicitly including `session` in
+`filters.kinds` also selects `station.linked-pull-requests`. The device preview
+requests it in Search and Project search. The host requires personal mode and
+the Pull request agent feedback preview. The provider reads up to 500 recent
+owner-scoped history rows in process, excludes remote environments, applies
+the Project filter and checks access to the whole conversation before one
+batch of linked observations. It reads existing snapshots without scheduling
+forge requests. A number can match an unobserved link. Title words require a
+current snapshot. The source reports partial results when history or the
+eight-chat result window is truncated. The palette keeps loaded matches,
+combines duplicates by conversation ID and resolves the chat again on open.
+
 The current Task and message providers return bounded result windows and do
 not issue search-page continuations; they reject a provider continuation if
 one is supplied. The generic aggregator's continuation support is a separate
@@ -299,9 +350,13 @@ principal currentness and the generation are rechecked before publication.
 **Owner-backed exact open reads (#1363).** The same Task reader now supports a
 fresh personal-only Task/project point read, and the same transcript reader
 supports exact Session metadata and indexed-message event point reads. Hosted
-Task authority is rejected before worker admission. The search route first
-resolves a Project filter given as id or slug to the Project's slug (refusing
-one that names no Project). Transcript owner/tenant and
+Task authority is rejected before worker admission. The search route resolves
+a Project filter against the caller's readable Projects. An unreadable id or
+slug returns the same response as a missing Project. The personal Task worker
+receives the bounded id and slug references for the allowed Projects. A member
+with no readable Projects receives no Task hits. An exact Task open checks
+Project membership again and hides a denied Task behind the missing result.
+Transcript owner/tenant and
 optional project filtering happen in SQL before the search limit; parent
 SessionAuthorization, principal currentness, cancellation and runtime generation
 still gate returned facts. Indexed messages carry an exact `matchedEventId`
@@ -511,6 +566,61 @@ and reclaim only blobs a complete scan proves are unbound. Persisted records
 are validated against their row identities before use. History reads use a deferred transaction;
 discovery is lookup-only. Explicit opening requires current discussion authority.
 
+Schema version 3 adds a [writer record](../../../src-server/services/projects/project-room-writer.ts)
+per channel. The Station process takes ownership on its first mutation. All
+connections in that process share it. Each commit updates the private revision
+inside the same SQLite transaction as the room change. Another process can read
+history and resolve committed message retries. It can take over only when the
+previous process is gone or its PID has provably been reused. An uncertain
+identity keeps the room closed to new writes. A takeover advances the writer
+epoch and preserves message sequence, receipts and read markers. See the
+[two-process test](../../../src-server/services/projects/__tests__/project-room-writer.process.test.ts).
+
+Run one Station per home on local storage. Stop the old version before upgrading.
+Version 4 adds [Project-wide fences](../../../src-server/services/projects/project-room-replica.ts).
+Older servers reject that version. Every local writer must see the same file
+and host process identities. A copied database cannot establish a second writer.
+
+The opt-in [personal mirror](../../guides/home-transfer-controller.md#mirror-a-project-room)
+adds a [paired HTTP route](../../../src-server/runtime/routes/project-room-continuity.ts)
+and a [write protocol](../../../src-server/services/projects/project-room-continuity.ts).
+Without a manual file, the [room controls](../../../src-ui/src/views/project-page/RoomStandbySetup.tsx)
+use [operator setup](../../../src-server/runtime/routes/project-room-setup.ts).
+An empty destination reserves one existing transfer grant for five minutes.
+The source checks the portable identity and current peer before accepting
+a review ticket. Only the servers [exchange the key](../../../src-server/runtime/routes/project-room-setup-transport.ts)
+and [persist it outside each home](../../../src-server/runtime/routes/project-room-setup-storage.ts).
+[Private storage](../../../src-server/security/continuity-storage.ts) verifies owner-only
+permissions. Windows checks the account and inheritable access rule on the
+directory, then publishes the flushed key by handle without replacing an
+existing key. A lost installation reply resumes by operation ID.
+
+The [copy worker](../../../src-server/runtime/routes/project-room-copy-runtime.ts)
+runs outside the source Project lock. Ordinary sends commit locally even if
+the destination is offline. The [copy protocol](../../../src-server/services/projects/project-room-copy.ts)
+reserves a version before sending a snapshot. Acknowledged versions can lag
+local messages. Moving requires a fresh acknowledgement and an atomic check
+that the source still matches the copy. A durable seal ends local writes
+before the activation request. Recovery retries that exact move. No timeout
+promotes a passive copy.
+
+**Operator-configured automatic failover** uses a separate authenticated
+protocol. An optional witness can be selected at enrollment.
+
+The target stages a validated snapshot before the source protects every
+channel. Once protected, the source requires a fresh grant per write.
+The [journal](../../../src-server/services/projects/project-room-mirror-journal.ts)
+and channel records share one SQLite file per Station. Admission checks that
+the exact ticket is still outstanding inside the room mutation transaction.
+Recovery consumes an ambiguous grant before republishing stored bytes. It
+never reruns the mutation. Promotion and grant issuance compete for the same
+ready version. Only the promoted target can accept subsequent writes.
+An optional [witness](../../../src-server/services/projects/project-room-mirror-witness.ts)
+owns the grant instead of the standby. The source can then send the standby
+a later checkpoint. The witness refuses promotion until its settled version
+and digest match the standby. A client can opt into [following that room](../../../src-ui/src/views/project-page/RoomFollow.tsx)
+through a saved direct sign-in after the target proves activation.
+
 The [access adapter](../../../src-server/runtime/routes/project-room-access.ts)
 composes Project membership with current transport grants and checks again at
 mutation commit and delivery. Reading, discussion, note editing and Agent execution
@@ -520,8 +630,8 @@ history and guarded live delivery. [One live stream](../../../src-server/routes/
 per client and Project carries up to 50 channels, each admitted as its own history
 read and re-checked before each frame (#4798). It sends the next message and the
 messages a reaction, edit or delete changed, from the store's commit hints, with the
-sequence and activity range each covers; a change it cannot describe exactly (an
-other-process writer, a burst) is a `resync`. Typing and stream-bound presence live
+sequence and activity range each covers. A writer change, an incomplete range
+of edit IDs or a burst too large for one page triggers a `resync`. Typing and stream-bound presence live
 in the service's memory and clear when their stream closes. Structured person
 mentions (#4799) are validated against the access adapter's member directory and
 told once per newly named person through the notification service's principal
@@ -560,6 +670,11 @@ brief and memory arrive through its Session start (`composeProjectSessionContext
 #5132), and each request rebuilds its picture from the
 [store](../../../src-server/services/projects/project-room-coordinator-store.ts)'s rows
 and the room, so a replacement coordinator Session loses nothing (#3513).
+For a manually reviewed proposal, the
+[Agent module](../../../src-server/services/projects/project-room-agent-module.ts)
+checks the requester and the published answer in the default room. The
+coordinator records the message link and proposed row in one transaction
+under the original request key. This path always waits for a separate Start.
 The private `security/project-room-coordinator.sqlite` store is Station home
 state. Home backups check and checkpoint the database before copying it.
 Rows move
@@ -696,7 +811,7 @@ requires current transport and account authority, the exact Task/share and
 Project incarnation, and the member action. `view` admits reads and presence,
 `discuss` admits messages, and `edit` admits edit planning. The account-bound
 allowlist does not admit document batch settlement, attachments, review, memory
-or agent-request leaves in this slice. Discovery reports message and document
+or personal agent requests. Discovery reports message and document
 write availability. A captured membership revision fences delayed effects and
 stream delivery; post-commit membership notifications close stale streams, with
 the 15-second idle check retained. The `task-collaboration` preview reveals
@@ -738,8 +853,10 @@ composes request publication, todo/ready to in_progress transitions, exact-sessi
 thread replies, and canonical completed-answer reads. Turn events and startup
 reconcile the existing agent-publish text append path; no new history body or
 storage worker is needed.
-An unavailable canonical answer remains visibly blocked and is logged with its
-Task, Session, and turn identity. Lifecycle reconciliation continues with other
+When a canonical answer becomes unavailable, the runtime checks the room receipt
+for that Session and turn. A delivered answer leaves later replies free to post.
+An unconfirmed answer remains visibly blocked and is logged with its Task,
+Session, and turn identity. Lifecycle reconciliation continues with other
 Sessions so that answer cannot prevent startup. An authorized agent-request list
 read retries publication without restarting its provider. Other recovery errors
 still fail readiness.
@@ -761,12 +878,29 @@ origin requires a server-recorded admission in the private request journal;
 a client turn prefix alone is insufficient. Abandoned publication holds expire
 after 30 seconds. Each answer pass opens history once and truncates oversized
 text precisely at a code-point boundary within both string and body byte limits.
-The Project shared-work projection continues to publish human messages and the
-document; it excludes agent answers and private execution metadata. The direct
-personal Task room's admitted members can read its published history, including
-room-published agent answers; private Session access remains separate.
-Invited/public agent execution and actual-provider acceptance remain separate
-qualification scopes.
+Shared-work history includes human messages. The Brief has its own document
+read. Shared agent answers require [separate execute checks](../../reference/api.md#shared-task-agent-requests)
+and stay out of general member history. Private Sessions remain separate.
+
+The guest header uses an independent, default-off
+[shared Task presence service](../../../src-server/services/projects/shared-task-presence.ts).
+The [history watch](../../../src-server/routes/projects/shared-task-change-stream.ts)
+sends empty hints. The [guest client](../../../src-ui/src/views/account/guest-task-presence.ts)
+reads a fresh roster, checks the current account and renews only a confirmed
+visit. The [dialog](../../../src-ui/src/views/account/GuestTaskPresence.tsx)
+shows publication-specific labels. The service retains visits in memory and
+rechecks both the observer and each visible person. Ordinary Task room joins,
+past message authors and Project membership never populate this roster.
+
+Only the [human reply box](../../../src-ui/src/views/account/GuestTaskReply.tsx)
+signals typing. After a separate opt-in for a visible visit, the client sends
+a boolean on focused edits, at most once every 2.5 seconds while typing
+continues. It stops on blur, send, empty text or 2.5 seconds of inactivity.
+Restored drafts, Agent prompts and answer comments do not signal. The
+server expires activity after five seconds independently of the 30-second
+visit. The [account check](../../../src-ui/src/views/account/guest-account-authority.ts)
+can group simultaneous checks for the same host and person only before
+dispatch. A check after a response always needs a fresh read.
 
 Immutable output review uses the same room history, rather than a second
 feedback journal. [TaskOutputModule](../../../src-server/services/projects/task-output-module.ts)
@@ -957,7 +1091,13 @@ which retains bounded, redacted request metadata in memory per generation.
 an optional target PNG crop after checking page identity. The Browser pane's
 annotation overlay maps pointer positions to the target viewport; its file
 intake passes the image and JSON description to the selected conversation's
-existing attachment staging owner. A person can capture a bounded WebM through
+existing attachment staging owner. For image-only engines, the receiver commits
+the same parsed provenance as labeled draft data with the images, preserving
+current text and refusing a stale target, authority, capability or oversized
+saved draft. `useChatInput.browserIntake.test.tsx` exercises that real receiver,
+file conversion and staging service, including cancellation and upload retry.
+Closing the artifact editor after commit does not invalidate draft-owned uploads.
+A person can capture a bounded WebM through
 `browser-human-recording.ts`, save it locally, or stage four sampled frames with untrusted provenance in chat. A Task-bound person recording pins the workspace at start and can publish through the Task clip store after rechecks. Human and Task Browser capture share a runtime recording limiter. The separate Task recorder described below accepts a bound Agent call.
 
 **Evidence and limits.** Synthetic tests include `chromium-acquisition.test.ts`,
@@ -984,6 +1124,19 @@ dispatch adapter; `registry.ts` registers a producer with its authorizer, hub
 and read-only lease. A live surface is not a placement Surface or a second
 Project authorization system. Browser and Device callers supply their own
 view/input/control decisions; absent authority fails closed.
+
+**Agent feedback.** Device automation publishes accepted tap/swipe geometry in
+the producer's shown-pixel input space, including rotation, and publishes
+non-spatial keyboard/app activity without input text, URLs or app identifiers.
+Both require the Browser experience preview and the current surface/control
+fence. The hub retains at most twelve events per kind of feedback. The existing
+frames route negotiates `agentActions=2` for activity plus geometry; version 1
+keeps its old geometry-only payload. A viewer falls back to version 1 only when
+the host returns HTTP 400 with `invalid-request` and either names
+`agentActions` or omits the field name (older hosts). The UI expires
+geometry after 700 ms and activity after 2.5 seconds, using the server-relative
+age so reconnecting does not replay old feedback. The Device pane's menu and
+command palette share action records and retire their scope when focus leaves.
 
 **State and ordering.** `surface-hub.ts` fans one producer out to viewers with
 one pending frame per viewer, latest-frame replacement, acknowledgments and
@@ -1231,9 +1384,15 @@ of cross-process coordination.
 The [personal routes](../../../src-server/routes/me/personal-layouts.ts) resolve the
 request's authenticated principal. Behind the `pane-apps` preview,
 `POST /api/me/layouts/from-plugin-pane` adds a visible installed plugin pane
-that needs no project as one such Board, idempotently, and
+that needs no project as one such Board, idempotently, recording
+`config.paneApp`.
 `POST /api/me/layouts/from-plugin-layout` does the same for an installed plugin
-layout that needs no repository (#5462). Agent tools can list,
+layout that needs no repository (#5462), and `POST /api/me/layouts/reorder`
+stores the order the caller's Boards list in, per person, beside them (#5463).
+`GET .../from-plugin-pane/boards` and `POST .../from-plugin-pane/remove` name
+and delete the caller's unchanged pane apps after the plugin is removed
+([helper](../../../src-server/services/layouts/plugin-pane-app-boards.ts)).
+Agent tools can list,
 read and propose through
 [dedicated tools](../../../src-server/tools/station-control-personal-board-tools.ts)
 and the canonical SDK transport. Agent-originated requests cannot publish.
@@ -1277,10 +1436,11 @@ adopts the palette and the [sanitized](../../../src-ui/src/lib/custom-appearance
 CSS, suspends the CSS while a [decision surface](../../../src-ui/src/lib/custom-appearance/decision-surfaces.ts)
 is mounted and caches it for pre-paint; [previews](../../../src-ui/src/lib/custom-appearance/preview.ts)
 run under the [keep bar](../../../src-ui/src/lib/custom-appearance/keep-bar.ts).
-The Appearance studio preview adds typed visual settings through
-[visual-css.ts](../../../src-ui/src/lib/custom-appearance/visual-css.ts), bounded
-embedded raster backgrounds, person-owned saved themes and versioned portable
-JSON packs. The store shares one atomic owner lock while library revisions
+[Backgrounds](../../user/appearance.md#background) use bundled scenes or
+bounded embedded raster images through the protected
+[visual sheet](../../../src-ui/src/lib/custom-appearance/visual-css.ts).
+Appearance studio adds advanced style controls, person-owned saved themes
+and versioned portable JSON packs. The store shares one atomic owner lock while library revisions
 remain independent. The [studio editor](../../../src-ui/src/pages/AppearanceStudio.tsx)
 uses scoped SDK queries and protected previews. The
 [inline card](../../../src-ui/src/components/chat/AppearanceProposalCard.tsx)

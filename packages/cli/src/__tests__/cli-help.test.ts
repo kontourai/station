@@ -118,7 +118,7 @@ describe('--version', () => {
   });
 });
 
-test('plugin recovery-backups prints the inventory returned by the Station API', async () => {
+test('plugin recovery-backups sends the selected credential and prints the inventory', async () => {
   const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
     new Response(
       JSON.stringify({
@@ -142,6 +142,9 @@ test('plugin recovery-backups prints the inventory returned by the Station API',
   expect(String(fetchMock.mock.calls[0][0])).toContain(
     '/api/plugins/recovery-backups',
   );
+  expect(
+    new Headers(fetchMock.mock.calls[0][1]?.headers).get('authorization'),
+  ).toBe('Bearer test');
   expect(printed()).toContain('plugin-install-abc123');
   expect(printed()).toContain('Review backup');
 });

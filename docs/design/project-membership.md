@@ -194,16 +194,76 @@ composes the current account-bound Device and Project membership with the exact
 Task incarnation, share and portable Project identity. `view` admits discovery,
 history, document and presence reads; `discuss` admits messages; `edit` admits
 edit planning. The account-bound route inventory does not admit batch settlement,
-attachments, Task memory, review or agent requests in this slice. The member's
-revision is captured and rechecked, including on delivery. The service notifies
+attachments, Task memory, personal Task review or personal Agent requests.
+The [Shared Task agents preview](task-room-agent-requests.md#shared-work-negotiation)
+has separate, publication-bound routes requiring `execute` and a participating
+browser. With **Task review** also enabled, eligible members can
+[comment on a published answer](../reference/api.md#shared-answer-comments)
+and inspect decisions. A Contributor can preview and send selected feedback
+from other members to the original Agent. Accepting the latest answer also
+requires `approve`. The server captures the requesting member's revision
+and rechecks it through delivery. The service notifies
 in-process subscribers synchronously after a committed membership change, with
 the Project, principal and committed revision. Listener errors are isolated;
 notifications are not durable across a process failure. A stream whose captured
 admission is no longer current closes, with a 15-second idle recheck as a
-fallback. A missing or
-unshared Task is not found. Membership grants no host execution or private
-Session access. Local account and route tests exercise two principals; the
-real two-person/device journey remains unverified.
+fallback. Missing and unpublished Tasks give the same response. Membership
+grants no host execution or private Session access. The local account and
+route tests exercise two principals. Independent human use remains unverified.
+
+**Guest visibility.** The [presence preview](../reference/api.md#shared-task-presence)
+uses the same Project `view` action for observing and volunteering a label.
+Publishing also requires an approved participating browser and explicit
+confirmation for this visit. A Viewer can show a label. Sharing typing
+also requires Project `discuss` and a live visible visit. The guest makes
+that choice separately each visit. A read-only observer can see both signals
+without publishing either. The signed account, Device grant, membership
+revision and publication must stay current. The roster excludes the reader
+and anyone who merely holds a role. Hiding a visit leaves the person's
+membership, messages and access to published work unchanged.
+
+**Shared Task Agent configuration.** The private
+[configuration check](../../src-server/services/projects/task-room-shared-agent.ts)
+requires `execute`, the Agent's audience and an explicit model-only policy.
+It compares the current publication, member revision and account before and
+after loading the Agent. It accepts only a named, enabled Ollama connection
+with default local settings and an exact model on the allowlist. The EventStore
+tracks Agent and provider generations across Station writes. Restoring
+identical settings through Station still invalidates the original grant.
+Offline file replacements outside Station are outside that guarantee. A local URL alone cannot establish where a model runs.
+
+For direct browser sign-in, the
+[authentication owner](../../src-server/services/identity/deployment-authentication-service.ts)
+can capture a private reference to the original provider session. After
+restart it compares the issuer, principal, session ID and timestamps with
+the live provider. A new login by the same person cannot replace the original.
+Browser and native application continuations have another revocable grant
+that this reference cannot verify. Both remain unsupported for shared work.
+
+The private [standing check](../../src-server/services/identity/shared-task-standing.ts)
+pairs that session with the approved Device on the same request. Both
+must name the same local account. The [pairing service](../../src-server/services/ssh/device-pairing-service.ts)
+checks account status and effective Device access again on recovery.
+
+| What changed | Can earlier work continue past this check? |
+| --- | --- |
+| Restart with the original session and Device | Yes, while both remain current |
+| New sign-in or replacement Device | No |
+| Removed and restored `orchestration:read` or `orchestration:operate` | No. Removing either retires the original grant ID |
+| Personal token, relay alias or missing account directory | No |
+
+The first capture stores a random grant ID in the private
+[Device record](../../src-server/services/ssh/paired-device-record.ts).
+Ordinary pairing writes no such ID. The reference contains no bearer
+credential and grants no Project or model access.
+
+The [local provider tests](../../src-server/services/identity/__tests__/local-account-provider.test.ts)
+reopen both stores and check the original approval. The
+[configuration tests](../../src-server/services/projects/__tests__/task-room-shared-agent.test.ts)
+exercise a session revoked during the Agent read. The
+[shared requester](../../src-server/services/projects/task-room-shared-service.ts)
+retains the reference in its private journal. The inbox checks the original
+grant again before model dispatch and answer publication.
 
 Private Sessions remain private by default. New Project work must explicitly
 record whether it is Project-shared. Sharing existing work requires a review
@@ -268,7 +328,9 @@ create/edit constrained agents bound to the exact local Project ID. Owners can
 narrow the default all-shared-sources policy. Operators install sources;
 Project admins request missing permitted sources through a durable Inbox item.
 Operator installation approval does not widen a selected Project policy.
-Personal OAuth remains owned by the requesting principal and Project.
+Personal OAuth remains owned by the requesting principal and Project. **Give to
+agents** checks current Project authority and tool-source policy. The attachment
+references the installed instance and starts with Ask for that source.
 
 **My access** projects Station authority and current Project roles without
 promoting an account merely because its browser also presents an operator
@@ -357,7 +419,10 @@ handlers:
   `isLiveApproval` predicate decides this. A member's bulk
   `DELETE /notifications` clears its readable rows and keeps live approvals,
   because a dismissal declines the approval. Ordinary and settled rows
-  behave as before.
+  behave as before. The Inbox's revision-bound completion routes accept only
+  eligible updates and never dispatch an approval decision.
+  The exact request inspection and local input reply context routes use the
+  same member refusal while member turns are unavailable.
   `POST /api/orchestration/delegations/:id/respond` is not gated here; it
   already admits only the task's owner holding the Project's `approve`
   action.

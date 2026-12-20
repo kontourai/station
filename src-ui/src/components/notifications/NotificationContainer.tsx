@@ -1,10 +1,11 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
+import { useNotificationPreferencesQuery } from '@kontourai/station-sdk';
 import {
   captureReturnFocus,
   restoreReturnFocus,
 } from '@kontourai/station-shared/return-focus';
 import {
-  type KeyboardEvent as ReactKeyboardEvent,
-  type MouseEvent as ReactMouseEvent,
   useCallback,
   useEffect,
   useRef,
@@ -12,7 +13,9 @@ import {
   useSyncExternalStore,
 } from 'react';
 import { useActiveChatIds } from '../../contexts/ActiveChatsContext';
+import { useDeviceSettings } from '../../contexts/DeviceSettingsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { useProjects } from '../../contexts/ProjectsContext';
 import {
   toastStore,
   useNotificationHistory,
@@ -24,22 +27,29 @@ import {
   PRESENCE_FALLBACK_MS,
   usePresenceList,
 } from '../../hooks/usePresenceList';
+import { useSurfaceVisibility } from '../../hooks/useSurfaceVisibilityFlags';
 import { useSwipeToDismiss } from '../../hooks/useSwipeToDismiss';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
+import { notificationOpenTarget } from '../../lib/notificationStationOpen';
+import { prefersReducedMotion } from '../../lib/reduced-motion';
 import { requestTroubleshoot } from '../../lib/troubleshootEvents';
 import { relativeTime } from '../../utils/relativeTime';
 import { ActionOverflowMenu, type OverflowAction } from '../ActionOverflowMenu';
 import { Button } from '../Button';
+import { Dialog } from '../Dialog';
 import { CheckGlyph, WarningGlyph } from '../icons/Glyph';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   focusRenderedApprovalCard,
   getApprovalClaims,
-  OPEN_APPROVAL_QUEUE_EVENT,
   subscribeApprovalClaims,
 } from '../status/approvalReveal';
+import { useStackClearance, useToastActivity } from './ToastActivity';
+import { ToastSummary } from './ToastSummary';
+import { planToasts, type ToastPreferences, toastTarget } from './toast-plan';
 import './NotificationContainer.css';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
-import { selectToastStackItems } from './toast-stack-layout';
+import './ToastStack.css';
 
 type Notification = ReturnType<typeof useNotificationHistory>[number];
 
@@ -56,8 +66,10 @@ function ToastCard({
   dismissToast,
   getSessionShortcut,
   handleNavigateTo,
-  onActivate,
-  clickable,
+  onReview,
+  onLeaveReview,
+  compact = false,
+  project,
   swipeToDismiss = false,
   queueKey,
   onMenuOpenChange,
@@ -69,8 +81,10 @@ function ToastCard({
     metadata: Record<string, unknown>,
     toastId: string,
   ) => void;
-  onActivate?: () => void;
-  clickable: boolean;
+  onReview?: () => void;
+  onLeaveReview?: () => void;
+  compact?: boolean;
+  project?: string;
   /** Transient toasts only: a touch swipe sideways dismisses the card. */
   swipeToDismiss?: boolean;
   /**
@@ -82,6 +96,7 @@ function ToastCard({
   /** Approval queue only: whether this card's session-grant menu is open. */
   onMenuOpenChange?: (open: boolean) => void;
 }) {
+  const reviewing = Boolean(onLeaveReview);
   const isApproval = notification.type === 'tool-approval';
   const isActivity = notification.type === 'tool-activity';
   const isTurn = notification.type === 'turn-activity';
@@ -102,7 +117,7 @@ function ToastCard({
     dismissToast(notification.id),
   );
   useEffect(() => {
-    if (isApproval) return;
+    if (isApproval || reviewing) return;
     const element = cardRef.current;
     if (!element) return;
     const visible = () => {
@@ -140,7 +155,7 @@ function ToastCard({
         toastStore.pause(notification.id, reason, false);
       }
     };
-  }, [notification.id, isApproval]);
+  }, [notification.id, isApproval, reviewing]);
   const shortcut = getSessionShortcut(notification.sessionId);
   // #4470: error toasts offer Troubleshoot here, at the one renderer, rather
   // than at each of the call sites that raise one. Not when the toast already
@@ -167,21 +182,41 @@ function ToastCard({
     if (isApproval) {
       action.onClick();
       dismissToast(notification.id);
-    } else toastStore.runAction(notification.id, index);
+    } else {
+      if (action.opensDestination || action.onClick === notification.onNavigate)
+        onLeaveReview?.();
+      toastStore.runAction(notification.id, index);
+    }
   };
+  const target =
+    onReview || reviewing
+      ? toastTarget(notification)
+      : notification.metadata?.navigateTo;
+  const destination = ownActions.findIndex(
+    (action) =>
+      action.opensDestination || action.onClick === notification.onNavigate,
+  );
   const navigate = () => {
+    if (notification.pendingAction !== undefined) return;
+    if ((onReview || reviewing) && destination >= 0)
+      return runToastAction(destination);
     if (!toastStore.isCurrentScope(notification.stationScope)) return;
+    onLeaveReview?.();
     if (notification.onNavigate) {
       notification.onNavigate();
       dismissToast(notification.id);
-    } else if (notification.metadata?.navigateTo != null)
-      handleNavigateTo(notification.metadata, notification.id);
+    } else if (target != null)
+      handleNavigateTo(
+        { ...notification.metadata, navigateTo: target },
+        notification.id,
+      );
   };
   type ToastItem = {
     key: string;
     label: string;
     inMenu: boolean;
     index?: number;
+    touchTarget?: boolean;
     run: () => void;
   };
   const items: ToastItem[] = [];
@@ -192,17 +227,21 @@ function ToastCard({
         label: action.label,
         inMenu: Boolean(action.inMenu),
         index,
+        touchTarget: action.touchTarget,
         run: () => runToastAction(index),
       });
     });
-    if (notification.onNavigate && ownActions.length === 0)
+    if (
+      notification.onNavigate &&
+      !ownActions.some((action) => action.onClick === notification.onNavigate)
+    )
       items.push({
         key: 'open-chat',
         label: 'Open chat',
-        inMenu: false,
+        inMenu: ownActions.length > 0,
         run: navigate,
       });
-    if (notification.metadata?.navigateTo != null)
+    else if (!notification.onNavigate && target != null)
       items.push({ key: 'view', label: 'View', inMenu: false, run: navigate });
     if (canTroubleshoot)
       items.push({
@@ -210,6 +249,7 @@ function ToastCard({
         label: 'Troubleshoot',
         inMenu: false,
         run: () => {
+          onLeaveReview?.();
           requestTroubleshoot({ message: notification.message });
           dismissToast(notification.id);
         },
@@ -259,8 +299,14 @@ function ToastCard({
     ) : null;
   const message = notification.message.trim();
   const firstLine = message.split(/\r?\n/, 1)[0] ?? message;
+  const providerRefusal =
+    notification.metadata?.failureCode === MODEL_PROVIDER_AMBIGUOUS_CODE
+      ? notification.metadata
+      : undefined;
   const headline =
-    firstLine.length > 160 ? `${firstLine.slice(0, 157)}…` : firstLine;
+    !providerRefusal && firstLine.length > 160
+      ? `${firstLine.slice(0, 157)}…`
+      : firstLine;
   const attribution =
     typeof notification.metadata?.attribution === 'string'
       ? notification.metadata.attribution
@@ -274,34 +320,25 @@ function ToastCard({
     .filter(Boolean)
     .join('\n\n');
 
-  const activate = (event?: ReactMouseEvent | ReactKeyboardEvent) => {
-    if (
-      !clickable ||
-      !onActivate ||
-      !toastStore.isCurrentScope(notification.stationScope)
-    )
-      return;
-    event?.stopPropagation?.();
-    onActivate();
-  };
+  const hasDestination =
+    !isApproval &&
+    (((onReview || reviewing) && destination >= 0) ||
+      Boolean(notification.onNavigate) ||
+      target != null);
 
-  const onKeyDown = (event: ReactKeyboardEvent) => {
-    if (!clickable || event.target !== event.currentTarget) return;
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      activate(event);
-    }
-  };
-
+  const clickable = !isApproval && (Boolean(onReview) || hasDestination);
+  const activate = hasDestination ? navigate : onReview;
   return (
     <article
       className={[
         'toast-card',
+        compact ? 'toast-card--compact' : '',
         ['success', 'warning', 'error'].includes(notification.type ?? '')
           ? `toast-card--${notification.type}`
           : '',
         isApproval ? 'toast-card--approval' : '',
         isTurn ? 'toast-card--turn' : '',
+        providerRefusal ? 'toast-card--provider-refusal' : '',
         clickable ? 'toast-card--clickable' : '',
         swipeToDismiss ? 'toast-card--swipe' : '',
         swipe.dragging ? 'toast-card--dragging' : '',
@@ -318,27 +355,38 @@ function ToastCard({
       onPointerCancel={swipe.onPointerCancel}
       onLostPointerCapture={swipe.onLostPointerCapture}
       onClickCapture={swipe.onClickCapture}
-      onMouseEnter={() => toastStore.pause(notification.id, 'hover', true)}
-      onMouseLeave={() => toastStore.pause(notification.id, 'hover', false)}
-      onFocusCapture={() => toastStore.pause(notification.id, 'focus', true)}
+      onMouseEnter={() =>
+        !reviewing && toastStore.pause(notification.id, 'hover', true)
+      }
+      onMouseLeave={() =>
+        !reviewing && toastStore.pause(notification.id, 'hover', false)
+      }
+      onFocusCapture={() =>
+        !reviewing && toastStore.pause(notification.id, 'focus', true)
+      }
       onBlurCapture={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget))
+        if (!reviewing && !event.currentTarget.contains(event.relatedTarget))
           toastStore.pause(notification.id, 'focus', false);
       }}
-      {...(clickable
-        ? {
-            role: 'button',
-            tabIndex: 0,
-            onClick: () => activate(),
-            onKeyDown,
-          }
-        : {})}
+      {...(clickable && !onReview && !reviewing ? { onClick: navigate } : {})}
     >
+      {clickable && (onReview || reviewing) && (
+        <button
+          type="button"
+          className="toast-card__body"
+          disabled={notification.pendingAction !== undefined}
+          aria-label={`${hasDestination ? 'Open' : 'Details for'} ${headline}`}
+          onClick={activate}
+        />
+      )}
       <div className="toast-card__header">
         <div className="toast-card__content">
-          {eyebrow && (
+          {(eyebrow || project || reviewing) && (
             <div className="toast-card__meta">
-              <span className="toast-card__eyebrow">{eyebrow}</span>
+              <span className="toast-card__eyebrow">
+                {[project, eyebrow].filter(Boolean).join(' · ') ||
+                  'App message'}
+              </span>
               <time className="toast-card__time">
                 {relativeTime(notification.timestamp, Date.now())}
               </time>
@@ -349,6 +397,7 @@ function ToastCard({
             {headline}
             {(notification.occurrences ?? 1) > 1 && (
               <span
+                key={notification.occurrences}
                 className="toast-card__repeat"
                 role="img"
                 aria-label={`repeated ${notification.occurrences} times`}
@@ -373,7 +422,19 @@ function ToastCard({
           {attribution && (
             <div className="toast-card__conversation">{attribution}</div>
           )}
-          {details ? (
+          {providerRefusal && (
+            <ProviderAmbiguityRecovery
+              target={{
+                environmentId:
+                  typeof providerRefusal.environmentId === 'string'
+                    ? providerRefusal.environmentId
+                    : null,
+              }}
+            />
+          )}
+          {details && reviewing ? (
+            <div className="toast-card__detail">{details}</div>
+          ) : details ? (
             <details
               className="toast-card__diagnostics"
               onToggle={(event) =>
@@ -399,19 +460,27 @@ function ToastCard({
             </div>
           )}
         </div>
-        <button
-          type="button"
-          className="toast-card__dismiss"
-          aria-label={
-            isApproval ? 'Dismiss approval alert' : 'Dismiss notification'
-          }
-          onClick={(event) => {
-            event.stopPropagation();
-            dismissToast(notification.id);
-          }}
-        >
-          ×
-        </button>
+        {!compact &&
+          !(reviewing && notification.undo && !notification.actionError) && (
+            <button
+              type="button"
+              className="toast-card__dismiss"
+              disabled={notification.pendingAction !== undefined}
+              aria-label={
+                isApproval
+                  ? 'Dismiss approval alert'
+                  : notification.undo && !notification.actionError && onReview
+                    ? 'Minimize undo notice'
+                    : 'Dismiss notification'
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                dismissToast(notification.id);
+              }}
+            >
+              ×
+            </button>
+          )}
       </div>
 
       {linkOnly && items.length > 0 && (
@@ -422,6 +491,7 @@ function ToastCard({
               tone="link"
               size="sm"
               className="toast-card__action toast-card__action--link"
+              data-touch-target={items[firstVisible]?.touchTarget || undefined}
               disabled={notification.pendingAction !== undefined}
               aria-busy={
                 (items[firstVisible]?.index !== undefined &&
@@ -509,7 +579,52 @@ function ToastCard({
   );
 }
 
-export function NotificationContainer() {
+export function ConnectedNotificationContainer({
+  openRequest,
+}: {
+  openRequest: number;
+}) {
+  const { flags, previewsLoading } = useSurfaceVisibility();
+  return flags.has('notification-inbox') ? (
+    <PreviewContainer openRequest={openRequest} />
+  ) : (
+    <NotificationContainer
+      openRequest={openRequest}
+      deferAlerts={previewsLoading}
+    />
+  );
+}
+
+function PreviewContainer({ openRequest }: { openRequest: number }) {
+  const { featureSettings } = useDeviceSettings();
+  const preferences = useNotificationPreferencesQuery(undefined, {
+    refetchOnMount: true,
+  });
+  const { projects, isLoading } = useProjects();
+  return (
+    <NotificationContainer
+      openRequest={openRequest}
+      preview={{
+        mode: featureSettings.toastMode ?? 'all',
+        projects,
+        perProject: preferences.data?.perProject ?? {},
+        perAgent: preferences.data?.perAgent,
+        agentNotifications: preferences.data?.agentNotifications,
+        loading: isLoading || preferences.isLoading,
+      }}
+    />
+  );
+}
+
+export function NotificationContainer({
+  openRequest = 0,
+  preview,
+  deferAlerts,
+}: {
+  openRequest?: number;
+  deferAlerts?: boolean;
+  preview?: ToastPreferences;
+}) {
   const history = useNotificationHistory();
   const { dismissToast } = useToast();
   const activeChatIds = useActiveChatIds();
@@ -518,29 +633,13 @@ export function NotificationContainer() {
   const coarsePointer = useCoarsePointer();
   const phone = useIsMobile();
   const { navigate } = useNavigationActions();
-  const measureStack = useCallback((container: HTMLDivElement | null) => {
-    if (!container) return;
-    const { style } = container.ownerDocument.documentElement;
-    const property = '--notification-stack-clearance';
-    const update = () =>
-      style.setProperty(
-        property,
-        `calc(${container.offsetHeight}px + var(--k-space-2))`,
-      );
-    update();
-    const observer =
-      typeof ResizeObserver === 'undefined'
-        ? undefined
-        : new ResizeObserver(update);
-    observer?.observe(container);
-    return () => {
-      observer?.disconnect();
-      style.removeProperty(property);
-    };
-  }, []);
+  const measureStack = useStackClearance();
   const approvalQueueRef = useRef<HTMLDivElement>(null);
   const approvalQueueTriggerRef = useRef<HTMLButtonElement>(null);
-  const [approvalQueueOpen, setApprovalQueueOpen] = useState(false);
+  const [queue, setQueue] = useState<'closed' | 'unclaimed' | 'all'>('closed');
+  const approvalQueueOpen = queue !== 'closed';
+  const revealingApproval = useRef<AbortController>(undefined);
+  useEffect(() => () => revealingApproval.current?.abort(), []);
   /**
    * archive#1259. This popover is the one surface in the app whose own action
    * removes the control it has to hand focus back to: approving or denying the
@@ -561,7 +660,7 @@ export function NotificationContainer() {
    * pointer path: a tap on a real control keeps that control.
    */
   const closeApprovalQueue = useCallback(() => {
-    setApprovalQueueOpen(false);
+    setQueue('closed');
     restoreReturnFocus(returnFocusRef.current, approvalQueueRef.current);
   }, []);
 
@@ -576,12 +675,10 @@ export function NotificationContainer() {
     getApprovalClaims,
     getApprovalClaims,
   );
-  const [showAllApprovals, setShowAllApprovals] = useState(false);
   const unclaimedApprovals = allApprovals.filter(
     (item) => !item.sessionId || !claimedThreads.has(item.sessionId),
   );
-  const approvals =
-    showAllApprovals && approvalQueueOpen ? allApprovals : unclaimedApprovals;
+  const approvals = queue === 'all' ? allApprovals : unclaimedApprovals;
   const approvalQueueKey = approvals.map(notificationKey).join(' ');
   // How many approval cards have their session-grant menu open. A ref, not
   // state: the queue's document listeners read it in the same event the
@@ -594,30 +691,38 @@ export function NotificationContainer() {
     );
   }, []);
   useEffect(() => {
-    const open = () => {
-      returnFocusRef.current = captureReturnFocus(
-        document.activeElement instanceof HTMLElement
-          ? document.activeElement
-          : null,
-      );
-      setShowAllApprovals(true);
-      setApprovalQueueOpen(true);
-    };
-    window.addEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-    return () => window.removeEventListener(OPEN_APPROVAL_QUEUE_EVENT, open);
-  }, []);
-  useEffect(() => {
-    if (!approvalQueueOpen) setShowAllApprovals(false);
-  }, [approvalQueueOpen]);
+    if (!openRequest) return;
+    returnFocusRef.current = captureReturnFocus(
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null,
+    );
+    setQueue('all');
+  }, [openRequest]);
   const transientNotifications = activeNotifications.filter(
-    (item) => !belongsToApprovalQueue(item),
+    (item) =>
+      !belongsToApprovalQueue(item) &&
+      (!deferAlerts || item.undo) &&
+      (preview || item.presentation !== 'quiet'),
   );
-  const stackedTransients = selectToastStackItems(
+  const {
+    cards: stackedTransients,
+    group,
+    quiet,
+    compact,
+    projects,
+    importantCount,
+  } = planToasts(transientNotifications, phone, preview);
+  const { selection, setSelection, reviewing, hide } = useToastActivity(
     transientNotifications,
-    phone,
+    group,
+    quiet,
+    compact,
+    Boolean(preview),
+    dismissToast,
   );
   const toastPresence = usePresenceList(
-    stackedTransients,
+    [...compact, ...stackedTransients],
     notificationKey,
     PRESENCE_FALLBACK_MS,
   );
@@ -698,21 +803,12 @@ export function NotificationContainer() {
     } else if (nav.project) {
       navigate(`/projects/${nav.project}`);
     } else if (nav.path) {
-      navigate(nav.path);
+      if (preview) {
+        const target = notificationOpenTarget(nav.path);
+        if (target) navigate(target.pathname, target.params);
+      } else navigate(nav.path);
     }
     dismissToast(toastId);
-  };
-
-  const activateNotification = (notification: Notification) => {
-    if (!toastStore.isCurrentScope(notification.stationScope)) return;
-    if (notification.onNavigate) {
-      notification.onNavigate();
-      dismissToast(notification.id);
-      return;
-    }
-    if (notification.metadata?.navigateTo != null) {
-      handleNavigateTo(notification.metadata, notification.id);
-    }
   };
 
   const getSessionShortcut = (sessionId: string | undefined): string | null => {
@@ -723,19 +819,13 @@ export function NotificationContainer() {
     return `${isMac ? '⌘' : 'Ctrl+'}${sessionIndex + 1}`;
   };
 
-  /**
-   * archive#872 (archive#1971) put an empty state here and it was the wrong
-   * surface. This container is mounted unconditionally in `main.tsx` as the
-   * fixed-position toast overlay (z-index 1900) — it has no open/closed state,
-   * so "render something when empty" means a card pinned over the top-right of
-   * every page forever, with `pointer-events: auto` swallowing clicks on the
-   * chrome underneath it. The issue asked for an empty state on the surfaces a
-   * user *navigates to*, and both already have one: the header popover
-   * (`NotificationHistory`) renders its zero-notifications `Empty` card, and
-   * `/notifications` is a routed destination reachable at zero notifications.
-   * An overlay with nothing to show must render nothing.
-   */
-  if (activeNotifications.length === 0 && renderedToasts.length === 0)
+  // Empty notification chrome must never intercept clicks (archive#872).
+  if (
+    !approvals.length &&
+    !renderedToasts.length &&
+    !reviewing.length &&
+    !group.length
+  )
     return null;
 
   const approvalCountLabel = `${approvals.length} pending approval${approvals.length === 1 ? '' : 's'}`;
@@ -743,9 +833,15 @@ export function NotificationContainer() {
   return (
     <div
       ref={
-        approvals.length || stackedTransients.length ? measureStack : undefined
+        approvals.length ||
+        stackedTransients.length ||
+        group.length ||
+        compact.length
+          ? measureStack
+          : undefined
       }
       className="notification-container"
+      data-toast-motion={(preview && !prefersReducedMotion()) || undefined}
       aria-live="polite"
     >
       {approvals.length > 0 && (
@@ -757,27 +853,38 @@ export function NotificationContainer() {
             aria-label={approvalCountLabel}
             aria-expanded={approvalQueueOpen}
             aria-controls="notification-approval-panel"
-            onClick={() => {
+            onClick={async (event) => {
               if (approvalQueueOpen) {
                 closeApprovalQueue();
                 return;
               }
-              // One request whose own card is on screen: go there rather than
-              // open a second copy of the same decision. More than one, or a
-              // card that is not actually rendered: the queue lists them all.
+              if (revealingApproval.current) return;
+              const trigger = event.currentTarget;
               const only = approvals.length === 1 ? approvals[0] : undefined;
-              if (
-                only?.approvalRequestId &&
-                focusRenderedApprovalCard({
-                  requestId: only.approvalRequestId,
-                  threadId: only.sessionId,
-                })
-              )
-                return;
+              if (only?.approvalRequestId) {
+                const controller = new AbortController();
+                revealingApproval.current = controller;
+                try {
+                  const reveal = focusRenderedApprovalCard(
+                    {
+                      requestId: only.approvalRequestId,
+                      threadId: only.sessionId,
+                    },
+                    document,
+                    controller.signal,
+                  );
+                  if (reveal && (await reveal) !== false) return;
+                } catch {
+                  // A failed card reveal falls back to the approval queue.
+                } finally {
+                  revealingApproval.current = undefined;
+                }
+                if (controller.signal.aborted || !trigger.isConnected) return;
+              }
               returnFocusRef.current = captureReturnFocus(
                 approvalQueueTriggerRef.current,
               );
-              setApprovalQueueOpen(true);
+              setQueue('unclaimed');
             }}
           >
             <span
@@ -802,7 +909,6 @@ export function NotificationContainer() {
                 dismissToast={dismissToast}
                 getSessionShortcut={getSessionShortcut}
                 handleNavigateTo={handleNavigateTo}
-                clickable={false}
                 queueKey={approvalQueueKey}
                 onMenuOpenChange={trackToastMenu}
               />
@@ -811,7 +917,36 @@ export function NotificationContainer() {
         </div>
       )}
 
-      {transientNotifications.length > stackedTransients.length && (
+      {group.length > 0 && (
+        <ToastSummary
+          items={group}
+          importantCount={importantCount}
+          reviewing={reviewing.length > 0}
+          onReview={() => setSelection(group)}
+        />
+      )}
+      {reviewing.length > 0 && (
+        <Dialog
+          title={selection.length === 1 ? 'Notification details' : 'Updates'}
+          closeLabel="Close updates"
+          onClose={() => setSelection([])}
+        >
+          <div className="toast-review">
+            {reviewing.map((item) => (
+              <ToastCard
+                key={item.id}
+                notification={item}
+                onLeaveReview={() => setSelection([])}
+                project={projects.get(item.id)}
+                dismissToast={hide}
+                getSessionShortcut={getSessionShortcut}
+                handleNavigateTo={handleNavigateTo}
+              />
+            ))}
+          </div>
+        </Dialog>
+      )}
+      {!preview && transientNotifications.length > stackedTransients.length && (
         <div
           className="notification-container__overflow"
           data-testid="toast-overflow"
@@ -820,7 +955,7 @@ export function NotificationContainer() {
             variant="ghost"
             tone="link"
             size="sm"
-            onClick={() => navigate('/notifications')}
+            onClick={() => navigate(INBOX_PATH)}
           >
             {`${transientNotifications.length - stackedTransients.length} more `}
             <span className="sr-only">
@@ -831,8 +966,7 @@ export function NotificationContainer() {
             {' · View all'}
           </Button>
           {/* In the row at every threshold: wherever the row shows, the
-              person can clear the lot from it (two toasts on a phone: one
-              card and this row). */}
+              person can clear the lot from it, even when the phone shows one toast. */}
           <Button
             variant="ghost"
             size="sm"
@@ -852,13 +986,13 @@ export function NotificationContainer() {
           className="toast-stack"
           data-testid="toast-stack"
           data-count={stackedTransients.length}
-          data-exit-only={stackedTransients.length === 0 || undefined}
+          data-exit-only={
+            stackedTransients.length + compact.length === 0 || undefined
+          }
         >
           {renderedToasts.map(({ key, item: notification, phase }) => {
+            const small = compact.some((item) => item.id === key);
             const exiting = phase === 'exiting';
-            const canNavigate =
-              Boolean(notification.onNavigate) ||
-              notification.metadata?.navigateTo != null;
             return (
               <div
                 key={key}
@@ -872,16 +1006,18 @@ export function NotificationContainer() {
                 }}
               >
                 <ToastCard
+                  key={small ? 'compact' : 'full'}
                   notification={notification}
-                  dismissToast={dismissToast}
+                  compact={small}
+                  project={projects.get(key)}
+                  onReview={
+                    preview ? () => setSelection([notification]) : undefined
+                  }
+                  dismissToast={hide}
                   getSessionShortcut={getSessionShortcut}
                   handleNavigateTo={handleNavigateTo}
-                  clickable={canNavigate}
-                  swipeToDismiss
-                  onActivate={
-                    canNavigate
-                      ? () => activateNotification(notification)
-                      : undefined
+                  swipeToDismiss={
+                    !small && notification.pendingAction === undefined
                   }
                 />
               </div>

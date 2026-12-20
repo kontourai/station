@@ -1,0 +1,57 @@
+{
+  "path": "docs/plans/multiplayer-validation.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Proposed release criteria for the multiplayer epic #4647: journeys to show, an evidence table, dated local and three-computer observations from December 11 to 16, 2026, the commands for the local checks, a two-person pilot script and a result template. The runnable parts were checked against package.json scripts, the collaboration lab script, the E2E manifest and runner options, the guest browser helper and the named spec files.",
+
+  "limits": "Source inspection only; no command in 'Run the local checks' was executed and no dated observation, timing, revision or model run was reproduced. The record does not establish any journey on a candidate build, a physical phone, a second runner or independent human use. Third-party links were not opened.",
+
+  "sources": [
+    "scripts/local-collaboration-lab.ts",
+
+    "scripts/lib/e2e-runner-options.mjs",
+
+    "tests/e2e-manifest.mjs",
+
+    "tests/helpers/guest-browser.ts",
+
+    "tests/project-guest-shared-task-live.spec.ts",
+
+    "tests/project-guest-admin-live.spec.ts",
+
+    "tests/project-task-room-collaboration.spec.ts",
+
+    "tests/first-run-live.spec.ts",
+
+    "tests/answer-share-live.spec.ts",
+
+    "tests/portable-receiver-live-proof.spec.ts",
+
+    "src-server/services/projects/project-memory-store.ts",
+
+    "src-server/services/projects/project-principal-permission.ts",
+
+    "package.json#/scripts/dependencies:ci",
+
+    "package.json#/scripts/build:connect",
+
+    "package.json#/scripts/install:playwright",
+
+    "package.json#/scripts/typecheck:e2e",
+
+    "package.json#/scripts/test:fixtures:check",
+
+    "package.json#/scripts/lab:collaboration",
+
+    "package.json#/scripts/test:e2e:first-run",
+
+    "package.json#/scripts/test:e2e:extended",
+
+    "package.json#/scripts/test:e2e:smoke-live"
+  ],
+
+  "checks": []
+}

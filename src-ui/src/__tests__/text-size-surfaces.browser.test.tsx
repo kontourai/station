@@ -38,7 +38,8 @@ const controls: Plugin = {
       useAgentSchedule: `export const useAgentSchedule=()=>({schedule:{wakeUps:[],jobProposals:[],automationProposals:[]},loaded:true,cancelWakeUp:{mutate(){}},approveWakeUp:{},declineWakeUp:{},declineProposal:{},approveProposal:{},confirmAutomationProposal:{},declineAutomationProposal:{}});`,
       DeviceSettingsContext:
         'export const useDeviceSettings = () => ({chatReturnBehavior:"newline"}); export const useDeviceSettingsActions = () => ({setDeviceSetting(){}});',
-      KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
+      KeyboardShortcutsContext:
+        'export const setShortcutContext = () => {}; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
     };
@@ -49,8 +50,7 @@ const controls: Plugin = {
       'ComposerIconAction',
       'ComposerStopButton',
       'PortableDraftsMenu',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'FileAttachmentInput',
       'SlashCommandSelector',

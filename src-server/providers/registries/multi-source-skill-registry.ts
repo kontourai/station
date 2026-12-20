@@ -59,9 +59,12 @@ export class MultiSourceSkillRegistryProvider
     };
   }
 
-  async getContent(id: string): Promise<string | null> {
+  async getContent(
+    id: string,
+    options?: { original?: boolean },
+  ): Promise<string | null> {
     for (const provider of this.providers) {
-      const content = await provider.getContent?.(id);
+      const content = await provider.getContent?.(id, options);
       if (content) return content;
     }
     return null;

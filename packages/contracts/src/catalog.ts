@@ -1,4 +1,8 @@
 import { layoutUsesRepositoryWorkspace } from './layout.js';
+import {
+  isWorkspacePaneAppScreen,
+  parseWorkspacePaneDescriptor,
+} from './workspace-pane.js';
 
 export interface SkillSourceContext {
   kind: 'agent' | 'plugin' | 'user' | 'asset';
@@ -122,6 +126,7 @@ export interface SkillProvenance {
   catalog?: RegistryCatalogSelection & {
     source: string;
     contentDigest: string;
+    reviewedMarkdownDigest?: string;
     installedAt: string;
   };
   createdFrom?: SkillSourceContext;
@@ -213,6 +218,14 @@ export interface RegistryItem {
    * remote package, or a manifest that is missing, malformed or over a bound.
    */
   app?: RegistryAppFacts;
+  /** Optional publisher illustration and walkthrough. Never used to infer capabilities or trust. */
+  showcase?: {
+    /** Base64 of one opaque 960 × 400 VP8 WebP frame, up to 48 KiB decoded. */
+    cover: string;
+    alt: string;
+    steps: Array<{ title: string; detail: string }>;
+    setup: string;
+  };
 }
 
 /**
@@ -484,14 +497,18 @@ export function deriveRegistryAppFacts(input: {
       if (requirement.session === true || requirement.run === true)
         worksWith.add('chats-and-agents');
     }
-    const needsProject =
-      requirements.length > 0 &&
-      requirements.every((requirement) => requirement.project === true);
+    // A pane opens as a screen of its own exactly when Library offers Add to
+    // my apps for it: the one rule the server's add route also applies.
+    const descriptor = parseWorkspacePaneDescriptor(pane);
+    const appScreen =
+      descriptor !== null &&
+      descriptor.provenance.pluginId === manifest.name &&
+      isWorkspacePaneAppScreen(descriptor);
     const regions = Array.isArray(pane.placement.supportedRegions)
       ? pane.placement.supportedRegions
       : [];
     if (regions.includes('primary') || regions.includes('standalone'))
-      opensAs.add(needsProject ? 'project-view' : 'screen');
+      opensAs.add(appScreen ? 'screen' : 'project-view');
     if (regions.includes('secondary') || regions.includes('docked'))
       opensAs.add('pane');
     const actions = panePromptActions(pane.actions);
@@ -887,7 +904,10 @@ export interface SkillRegistryProvider {
   ): Promise<InstallResult>;
   uninstall(id: string, targetDir: string): Promise<InstallResult>;
   update?(id: string): Promise<InstallResult>;
-  getContent?(id: string): Promise<string | null>;
+  getContent?(
+    id: string,
+    options?: { original?: boolean },
+  ): Promise<string | null>;
 }
 
 /** Rows and package claims from one fresh observation of a catalog revision. */

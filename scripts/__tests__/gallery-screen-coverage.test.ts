@@ -8,6 +8,7 @@ import {
   GALLERY_SCREEN_ENTRIES,
   GALLERY_SHELL_ENTRIES,
 } from '../../tests/gallery-screen-sources.mjs';
+import { selectGalleryScreens } from '../gallery-pr-selection.mjs';
 import {
   galleryCoverage,
   isGalleryUiPath,
@@ -98,6 +99,29 @@ describe('ui module graph', () => {
 });
 
 describe('gallery screen sources', () => {
+  it('narrows only fully mapped PRs and widens mixed, deleted and shared paths', () => {
+    const paths = [
+      'src-ui/src/views/schedule/automation-page.css',
+      'src-ui/src/components/monitoring/event-entry/utils.ts',
+      'scripts/verification-policy-gate.mjs',
+      'docs/guides/testing.md',
+    ];
+    const selection = selectGalleryScreens(paths);
+    expect(selection).toContain('schedule');
+    expect(selection).toContain('developer-telemetry');
+    expect(selection).not.toContain('home');
+    for (const path of [
+      'src-ui/src/main.tsx',
+      'src-ui/src/Deleted.tsx',
+      'src-ui/src/Deleted.ts',
+      'src-ui/src/views/schedule/automationRow.d.ts',
+      'package.json',
+      'tests/screenshots.spec.ts',
+    ]) {
+      expect(selectGalleryScreens([...paths, path]), path).toBeNull();
+    }
+  }, 60000);
+
   it('names entries the app actually loads from its HTML entry', () => {
     const graph = createUiModuleGraph(process.cwd());
     const reachable = graph.closure(['src-ui/index.html'], {
@@ -177,7 +201,9 @@ describe('gallery screen sources', () => {
   });
 
   it('routes UI source by import closure', () => {
-    expect(isGalleryUiPath('src-ui/src/views/ScheduleView.css')).toBe(true);
+    expect(
+      isGalleryUiPath('src-ui/src/views/schedule/automation-page.css'),
+    ).toBe(true);
     expect(
       isGalleryUiPath('packages/basis-pane/src/SessionInventory.tsx'),
     ).toBe(true);
@@ -185,13 +211,13 @@ describe('gallery screen sources', () => {
     expect(isGalleryUiPath('src-ui/src/lib/queryPersistence.ts')).toBe(false);
     const coverage = galleryCoverage({
       changedPaths: [
-        'src-ui/src/views/ScheduleView.css',
+        'src-ui/src/views/schedule/automation-page.css',
         'docs/guides/testing.md',
       ],
     });
     expect(coverage?.paths).toEqual([
       {
-        path: 'src-ui/src/views/ScheduleView.css',
+        path: 'src-ui/src/views/schedule/automation-page.css',
         scope: 'screens',
         screens: expect.arrayContaining(['schedule', 'overlay-add-job-modal']),
       },
@@ -219,8 +245,16 @@ describe('gate:for gallery routing (child process)', {
   timeout: 150_000,
 }, () => {
   it('prints covering screens, the subset command and the PNG reminder for a UI path', () => {
-    const run = gateFor(['src-ui/src/views/ScheduleView.tsx']);
+    const run = gateFor([
+      'src-ui/src/views/ScheduleView.tsx',
+      'src-ui/src/views/home/useHomeViewModel.ts',
+    ]);
     expect(run.status, run.stderr).toBe(0);
+    expect(run.stdout).toContain(
+      'src-ui/src/views/HomeView.tsx → src-ui/src/views/home/useHomeViewModel.ts',
+    );
+    expect(run.stdout).not.toContain('→ src-ui/src/views/ScheduleView.tsx');
+    expect(run.stdout).toContain('npm run ui:first-paint');
     expect(run.stdout).toContain('Gallery screens covering changed UI source:');
     expect(run.stdout).toMatch(
       /src-ui\/src\/views\/ScheduleView\.tsx\n {4}[^\n]*\bschedule\b/,
@@ -245,6 +279,7 @@ describe('gate:for gallery routing (child process)', {
     const run = gateFor(['docs/guides/testing.md']);
     expect(run.status, run.stderr).toBe(0);
     expect(run.stdout).not.toContain('Gallery screens');
+    expect(run.stdout).not.toContain('npm run ui:first-paint');
     expect(run.stdout).not.toContain('before/after PNGs');
   });
 });

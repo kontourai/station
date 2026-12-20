@@ -211,6 +211,7 @@ vi.mock('../components/project-sidebar/SidebarAccountControl', () => ({
   SidebarAccountControl: () => null,
 }));
 
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import QuietSidebarPart from '../components/project-sidebar/QuietSidebar';
 import { CustomizeLanding } from '../views/customize/CustomizeLanding';
 import { CustomizeNav } from '../views/customize/CustomizeNav';
@@ -367,6 +368,10 @@ function markedCards(): string[] {
     .map((heading) => heading.querySelector('a')!.textContent!);
 }
 
+// The quiet sidebar's Customize dot loads after the person's first view
+// (`AfterFirstView`); these tests start after it.
+markHomeStartPainted();
+
 beforeEach(() => {
   state.agents = [];
   state.agentsLoaded = true;
@@ -446,7 +451,7 @@ describe('a fresh Station', () => {
     const step = (label: string) =>
       screen.getByRole('link', { name: label }).getAttribute('href');
     expect(step('New agent')).toBe('/agents/new');
-    expect(step('Browse skills')).toBe('/registry/skills');
+    expect(step('Browse skills')).toBe('/skills?tab=browse');
     expect(step('Add a provider')).toBe('/customize/providers/new');
     expect(step('Add tool server')).toBe('/customize/tools/new');
     expect(step('Set up search')).toBe('/customize/knowledge');
@@ -545,7 +550,9 @@ describe('resting engine setup and turning off an engine', () => {
     expect(
       screen.getByRole('heading', { name: '1 thing needs you' }),
     ).toBeTruthy();
-    expect(document.querySelector('.sidebar__quiet-dot')).not.toBeNull();
+    await waitFor(() =>
+      expect(document.querySelector('.sidebar__quiet-dot')).not.toBeNull(),
+    );
     fireEvent.click(
       screen.getByRole('button', { name: 'Turn off, Codex needs sign-in' }),
     );
@@ -1039,7 +1046,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
       'Tools',
       /^Set up, Linear needs setup/,
     ],
-  ])('%s', (_name, arrange, words, item, fixName) => {
+  ])('%s', async (_name, arrange, words, item, fixName) => {
     freshStation();
     arrange();
     render(
@@ -1055,7 +1062,7 @@ describe('every recorded failure, through the banner, the card and the roll-up',
     expect(screen.getByRole('link', { name: fixName })).toBeTruthy();
     expect(navMarks()).toEqual([item]);
     // The quiet sidebar's own Customize row carries the dot.
-    const customize = screen.getByRole('button', {
+    const customize = await screen.findByRole('button', {
       name: 'Customize, needs attention',
     });
     expect(customize.querySelector('.sidebar__quiet-dot')).not.toBeNull();

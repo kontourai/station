@@ -1,0 +1,7 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Only the Sign in button's size changed (default, like Install). The not-connected page's sections, callout and actions as documented are unchanged.","inputs":["src-ui/src/views/NotConnectedEngineDetail.tsx"]}
+  ]
+}

@@ -49,7 +49,10 @@ vi.mock(
       // Tailscale daemon which origin serves this Station.
       publicIngressOriginResolver: (port: number) => {
         ingress.ports.push(port);
-        return { resolve: async () => ingress.origins };
+        return {
+          resolve: async () => ingress.origins,
+          resolveOwned: async () => ingress.origins,
+        };
       },
     };
   },

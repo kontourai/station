@@ -13,6 +13,7 @@ import { InboxDismissUndo } from '../components/chat-dock/inbox-dismissals';
 import { LIFECYCLE_HOLD_MS } from '../components/chat-dock/useHeldLifecycles';
 import { useInboxNeedsYouCount } from '../components/chat-dock/useInboxGroups';
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
+import { findShortcutConflicts } from '../components/shortcuts-cheatsheet-utils';
 import { UndoableActionShortcut } from '../components/undo/UndoableActionShortcut';
 import {
   offerUndoableAction,
@@ -21,7 +22,6 @@ import {
 import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { ActiveChatsStore } from '../contexts/active-chats-store';
 import {
-  findShortcutConflicts,
   KeyboardShortcutsProvider,
   useShortcutRegistry,
 } from '../contexts/KeyboardShortcutsContext';

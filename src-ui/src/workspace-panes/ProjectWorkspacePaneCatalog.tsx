@@ -47,6 +47,10 @@ const developerPaneIds = new Set([
 ]);
 
 interface CatalogProps {
+  projectSlug?: string;
+  projectName?: string;
+  retainedAt?: number;
+  failure?: string;
   entries: readonly ResolvedWorkspacePaneCatalogEntry[];
   loading: boolean;
   error: boolean;
@@ -73,6 +77,10 @@ interface CatalogProps {
 }
 
 function CatalogContents({
+  projectSlug,
+  projectName,
+  retainedAt,
+  failure,
   entries,
   loading,
   error,
@@ -137,6 +145,17 @@ function CatalogContents({
       />
     );
   }
+  const refreshNotice = (
+    <WorkspacePaneCatalogRefreshNotice
+      projectSlug={projectSlug}
+      projectName={projectName}
+      retainedAt={retainedAt}
+      failure={failure}
+      failed={error}
+      onRetry={onRetry}
+      retrying={retrying}
+    />
+  );
   // The picker's own title already names the noun ("Add workspace pane"), so
   // the label collapses to the family's shared phrasing (#192 ratchet) and the
   // description carries the only information the old "No workspace panes are
@@ -144,12 +163,7 @@ function CatalogContents({
   if (defaultPanes.length === 0 && developerPanes.length === 0) {
     return (
       <>
-        {error ? (
-          <WorkspacePaneCatalogRefreshNotice
-            onRetry={onRetry}
-            retrying={retrying}
-          />
-        ) : null}
+        {refreshNotice}
         <Empty
           variant="compact"
           label="Nothing here yet"
@@ -163,12 +177,7 @@ function CatalogContents({
       {/* #2345: `error` with a list on screen is a failed background
           refresh over a cached answer (#2319 keeps it). The list stays
           usable; this says it may be out of date. */}
-      {error ? (
-        <WorkspacePaneCatalogRefreshNotice
-          onRetry={onRetry}
-          retrying={retrying}
-        />
-      ) : null}
+      {refreshNotice}
       {[
         { title: 'Workspace panes', panes: defaultPanes },
         { title: 'Developer panes', panes: developerPanes },

@@ -3,9 +3,6 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 vi.mock('@kontourai/station-sdk', () => ({
   agentQueries: {
     tools: (slug: string) => ({ queryKey: ['agent-tools', slug] }),
-    stats: (slug: string, conversationId: string) => ({
-      queryKey: ['stats', slug, conversationId],
-    }),
   },
 }));
 
@@ -428,45 +425,5 @@ describe('default-agent slash commands', () => {
 
       expect(context.autocomplete.openNewChat).toHaveBeenCalled();
     }
-  });
-
-  test('/stats in a new chat reports an empty state without a server query', async () => {
-    const { getCommand } = await import('../slashCommands/registry');
-    const handler = getCommand('stats');
-    const context = baseContext({
-      chatState: { agentSlug: 'station' },
-    });
-
-    await handler!(context);
-
-    expect(context.addEphemeralMessage).toHaveBeenCalledWith(
-      's1',
-      expect.objectContaining({
-        content: 'Messages: 0. No usage recorded yet.',
-      }),
-    );
-    expect(context.queryClient.fetchQuery).not.toHaveBeenCalled();
-  });
-
-  test('/stats omits context-window usage when the percentage is unresolved', async () => {
-    const { getCommand } = await import('../slashCommands/registry');
-    const handler = getCommand('stats');
-    const context = baseContext({
-      chatState: { agentSlug: 'station', conversationId: 'c1' },
-      queryClient: {
-        fetchQuery: vi.fn().mockResolvedValue({
-          contextTokens: 50_000,
-          contextWindowPercentage: undefined,
-        }),
-      },
-    });
-
-    await handler!(context);
-
-    const message = (context.addEphemeralMessage as ReturnType<typeof vi.fn>)
-      .mock.calls[0][1];
-    expect(message.content).toContain('Conversation Statistics');
-    expect(message.content).not.toContain('Context Window Usage');
-    expect(message.content).not.toContain('0.0%');
   });
 });

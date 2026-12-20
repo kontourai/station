@@ -18,7 +18,8 @@ const controls: Plugin = {
   name: 'composer-controls',
   setup(builder) {
     const modules: Record<string, string> = {
-      KeyboardShortcutsContext: 'export const setShortcutContext = () => {};',
+      KeyboardShortcutsContext:
+        'export const setShortcutContext = () => {}; export const activateShortcutScope = () => () => {}; export const useOptionalKeyboardShortcuts = () => null;',
       UnconfirmedDiscardConfirm:
         'export const UnconfirmedDiscardConfirm=()=>null; export const useUnconfirmedDiscardDisclosure=()=>({});',
       StatsContext:
@@ -33,8 +34,7 @@ const controls: Plugin = {
       'SessionModelPicker',
       'PortableDraftsMenu',
       'AcpSessionModeChip',
-      'FileMentionAutocomplete',
-      'SessionReferencePicker',
+      'MentionAutocomplete',
       'ComposerAttachmentStrip',
       'FileAttachmentInput',
       'SlashCommandSelector',
@@ -42,6 +42,9 @@ const controls: Plugin = {
       'ComposerContextUsage',
     ];
     for (const name of names) modules[name] = `export const ${name}=()=>null;`;
+    // The Agent & model picker reads the context window label from here.
+    modules.SessionModelPicker +=
+      ' export const formatContextWindow=(tokens)=>`${Math.round(tokens/1000)}k`;';
     modules.ModelSelector = 'export const ModelSelectorAutocomplete=()=>null;';
     builder.onResolve({ filter: /./ }, (args) => {
       const name = args.path.split('/').at(-1)!;
@@ -105,7 +108,7 @@ test('the composer’s context meter has a visible track and fill in the control
         ring: box('.context-meter__ring'),
         trackStroke: stroke('.context-meter__track'),
         fillStroke: stroke('.context-meter__fill'),
-        model: box('.chat-input__model-btn'),
+        model: box('.chat-input__settings > .agent-model-trigger'),
         meterInControls: Boolean(
           document
             .querySelector('.context-meter')
@@ -113,9 +116,13 @@ test('the composer’s context meter has a visible track and fill in the control
         ),
       };
     });
-    // #4377: the meter trails the controls row, right of the model picker.
+    // The meter sits in the controls row beside the Agent & model chip it
+    // measures (chat-composer.md): it ends where the chip begins, with only
+    // the row's gap between them.
     expect(geometry.meterInControls).toBe(true);
-    expect(geometry.track.left).toBeGreaterThan(geometry.model.left);
+    const ringRight = geometry.ring.left + geometry.ring.width;
+    expect(ringRight).toBeLessThanOrEqual(geometry.model.left + 0.5);
+    expect(geometry.model.left - ringRight).toBeLessThanOrEqual(16);
     // #4377: a ring. The track is a stroked circle with real size; the
     // fill's dash covers 4 of the circle's 100 path units.
     expect(geometry.ring.width).toBeGreaterThanOrEqual(20);

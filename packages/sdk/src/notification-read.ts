@@ -1,5 +1,5 @@
 import { _getApiBase, apiErrorMessage } from './api-core';
-import { authenticatedFetch } from './client/http';
+import { type ApiRequestScope, authenticatedFetch } from './client/http';
 
 export type NotificationReadOutcome =
   | 'read'
@@ -19,12 +19,14 @@ export type NotificationReadOutcome =
 export async function markNotificationRead(input: {
   id: string;
   clientSessionId: string;
+  requestScope?: ApiRequestScope;
 }): Promise<NotificationReadOutcome> {
-  const apiBase = await _getApiBase();
+  const apiBase = input.requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(
     `${apiBase}/notifications/${encodeURIComponent(input.id)}/read`,
     {
       method: 'POST',
+      requestScope: input.requestScope,
       headers: { 'X-Station-Client-Session': input.clientSessionId },
     },
   );

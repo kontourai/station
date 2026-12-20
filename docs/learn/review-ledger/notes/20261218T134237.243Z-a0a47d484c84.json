@@ -1,0 +1,9 @@
+{
+  "revision": "4e1cde2ef60fd4514f0b5fcccdc5fc32118507a4",
+
+  "notes": [
+    {"path":"docs/plans/task-experience-follow-through.md","note":"Compared the Task list hook and its request reader against the original Task graph source. The same query keys and invalidation-aware mount behavior remain in the list module. The reference, dispatch and status mutations still invalidate the same lists and Task-specific keys. This preserves the historical account of #3707.","inputs":["docs/plans/task-experience-follow-through.md","packages/sdk/src/query-domains/taskGraph.ts","packages/sdk/src/query-domains/taskList.ts","packages/sdk/src/query-domains/taskResponse.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Followed useTasksQuery and fetchTasks from the SDK query barrel through the Task graph re-export to the separate list module, then checked Home, Chat Dock and the scoped destination picker. Limit and Project keys, scoped refusal handling, cancellation, refresh on mount, the Task list projection and the envelope reader retain their implementations. No public signature or plugin import path changes.","inputs":["docs/reference/sdk.md","packages/sdk/src/query-domains/taskGraph.ts","packages/sdk/src/query-domains/taskList.ts","packages/sdk/src/query-domains/taskResponse.ts"]}
+  ]
+}

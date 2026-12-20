@@ -1,0 +1,61 @@
+{
+  "revision": "e1d1b5babce16f082678c9e28132f28509770714",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the preview switch, default attention view, phone back action, activity and mention tabs, grouping, and the private-feed read action. The existing request inspector, Undo and Snooze still use the shared controls.","inputs":["docs/user/getting-started.md","src-ui/src/pages/NotificationsPage.css","src-ui/src/pages/NotificationsPage.tsx","src-ui/src/pages/NotificationInbox.tsx","src-ui/src/pages/notificationRows.ts","src-ui/src/components/notifications/PersonMentionsSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the Notification inbox label and key against the default-off registry consumer. The page returns to its existing sectioned layout when disabled.","inputs":["docs/user/settings.md","src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared the paired approval and answer branches with peerRequestDecision, the exact input reply and the unavailable-access note. Corrected the blanket statement that no reply was possible.","inputs":["docs/guides/agent-configuration.md","src-ui/src/components/attention/AttentionCard.tsx","src-ui/src/utils/peerAttention.ts"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The paired reply correction describes request binding and viewer access. It leaves the Agent identity and configuration inventory unchanged.","inputs":["docs/guides/agent-configuration.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the wrapped project and filter controls and shared list-detail sheet against the responsive guidance in both themes. The new inventory row leaves token, dialog, and backend conventions unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the wrapped project and filter controls and shared list-detail sheet against the responsive guidance in both themes. The new inventory row leaves token, dialog, and backend conventions unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the wrapped project and filter controls and shared list-detail sheet against the responsive guidance in both themes. The new inventory row leaves token, dialog, and backend conventions unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the wrapped project and filter controls and shared list-detail sheet against the responsive guidance in both themes. The new inventory row leaves token, dialog, and backend conventions unchanged.","inputs":["docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The settings table adds a default-off inbox layout. No changes to learning, Agent tool permissions, device-only settings or preview promotion rules.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The settings table adds a default-off inbox layout. No changes to learning, Agent tool permissions, device-only settings or preview promotion rules.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The new Station consumer controls Notifications presentation only. Registry activation, device flags and existing previews keep their prior scope.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The new Station consumer controls Notifications presentation only. Registry activation, device flags and existing previews keep their prior scope.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"The new Station consumer controls Notifications presentation only. Registry activation, device flags and existing previews keep their prior scope.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the expected consumer lists for the new Notification inbox identifier. No existing preview changed default or availability.","inputs":["src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed the exact request and paired reply paths and the guard while a decision is pending. Request addressing, inspection and permission checks remain unchanged. Failed Session dismissal waits for the activity read in the preview.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Reviewed the exact request and paired reply paths and the guard while a decision is pending. Request addressing, inspection and permission checks remain unchanged. Failed Session dismissal waits for the activity read in the preview.","inputs":["src-ui/src/components/attention/AttentionCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified that reporting draft and sending state to the selected detail leaves attachment staging, request scope, locked payload and uncertain-attempt retry semantics unchanged.","inputs":["src-ui/src/components/attention/NeedsInputReply.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Project grouping uses the slug for identity. The shared context line still uses the same project name, icon, session and remote Station evidence. Delivery and registration are unaffected.","inputs":["src-ui/src/components/notifications/inboxContext.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Traced both sides of the default-off preview. The recorded inspection walkthrough still opens the same request dialog from the original page, with unchanged review controls. The split view uses the same exact cards and actions.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Traced both sides of the default-off preview. The recorded inspection walkthrough still opens the same request dialog from the original page, with unchanged review controls. The split view uses the same exact cards and actions.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Traced both sides of the default-off preview. The recorded inspection walkthrough still opens the same request dialog from the original page, with unchanged review controls. The split view uses the same exact cards and actions.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Traced both sides of the default-off preview. The recorded inspection walkthrough still opens the same request dialog from the original page, with unchanged review controls. The split view uses the same exact cards and actions.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced both sides of the default-off preview. The recorded inspection walkthrough still opens the same request dialog from the original page, with unchanged review controls. The split view uses the same exact cards and actions.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Only preview filters gain wrapping and phone field sizing. Checked the original request inspector and review walkthrough layout remain outside those rules.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Only preview filters gain wrapping and phone field sizing. Checked the original request inspector and review walkthrough layout remain outside those rules.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Only preview filters gain wrapping and phone field sizing. Checked the original request inspector and review walkthrough layout remain outside those rules.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only preview filters gain wrapping and phone field sizing. Checked the original request inspector and review walkthrough layout remain outside those rules.","inputs":["src-ui/src/pages/NotificationsPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only preview filters gain wrapping and phone field sizing. Checked the original request inspector and review walkthrough layout remain outside those rules.","inputs":["src-ui/src/pages/NotificationsPage.css"]}
+  ]
+}

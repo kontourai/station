@@ -8,6 +8,7 @@ on:
     paths-ignore:
       - docs/reference/deploy-ledger.json
       - docs/reference/deploy-ledger.md
+      - docs/user/whats-new.md
   workflow_dispatch:
 
 # A push-triggered VERSION run and a dispatched PUBLISH run are different
@@ -74,6 +75,23 @@ jobs:
       # thing it exists to guard.
       PUBLISH_RUN: ${{ github.event_name == 'workflow_dispatch' }}
     steps:
+      - name: Require current release advisory decisions
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          DECISION: ${{ needs.advisory.outputs.decision }}
+          SOURCE: ${{ github.sha }}
+          POLICY: ${{ github.workflow_sha }}
+          BOUNDARY: packages
+          JOB_MINUTES: '60'
+        run: |
+          set -euo pipefail
+          expires=${DECISION##*/}
+          now=$(date +%s)
+          if [[ ! "$expires" =~ ^[1-9][0-9]{9}$ || "$DECISION" != "npm/$GITHUB_RUN_ID/$GITHUB_RUN_ATTEMPT/$BOUNDARY/$SOURCE/$POLICY/$expires" ]] ||
+             (( now + JOB_MINUTES * 60 >= expires || expires > now + 21600 )); then
+            echo '::error::Missing, mismatched or expired release scans. Reconcile any partial delivery before starting fresh scans.'
+            exit 1
+          fi
       # `persist-credentials: false` removes the credential a git-CLI push
       # would need — which is fine: the changesets step below pushes through
       # the GitHub API (action v2's default; `push-with-git-cli` stays false),
@@ -125,10 +143,10 @@ jobs:
       # a manual bootstrap publish uses. Whether the floor check should move
       # to pnpm is a follow-up; this block deliberately leaves it as it was.
       - name: Setup pinned pnpm
-        uses: pnpm/setup@fa36a5ef7dcdefc3a7cb25655c122e00cf6e636e # v3.1.2
+        uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with: { install: false }
 
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
 
@@ -513,7 +531,7 @@ jobs:
       - name: Mint version PR installation token
         if: steps.version-operation.outputs.version-pr == 'true' && steps.version-operation.outputs.skip-empty-version != 'true'
         id: version-token
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.STATION_AUTOMATION_APP_ID }}
           private-key: ${{ secrets.STATION_AUTOMATION_APP_PRIVATE_KEY }}
@@ -651,7 +669,7 @@ jobs:
       - name: Mint the ledger push token
         id: ledger_token
         if: env.PUBLISH_RUN == 'true' && steps.changesets.outputs.published == 'true'
-        uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           app-id: ${{ vars.RELEASE_APP_ID }}
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}

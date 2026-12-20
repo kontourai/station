@@ -651,10 +651,18 @@ describe('the tab strip writes the model', () => {
 
   test('the move menu dismisses on Escape and on its backdrop, and a model-less mount has none', () => {
     const { unmount } = renderBar();
-    fireEvent.contextMenu(screen.getByRole('tab', { name: 'Chat' }));
-    expect(screen.getByRole('menu', { name: 'Move Chat' })).toBeTruthy();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    const trigger = screen.getByRole('tab', { name: 'Chat' });
+    trigger.focus();
+    fireEvent.contextMenu(trigger);
+    const menu = screen.getByRole('menu', { name: 'Move Chat' });
+    const left = within(menu).getByRole('menuitem', { name: 'Move to Left' });
+    const right = within(menu).getByRole('menuitem', { name: 'Move to Right' });
+    expect(document.activeElement).toBe(left);
+    fireEvent.keyDown(left, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(right);
+    fireEvent.keyDown(right, { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
 
     // #1386: every end of a backdrop gesture dismisses, and the press alone
     // does not — the same contract as the toolbar's menus.

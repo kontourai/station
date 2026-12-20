@@ -40,18 +40,42 @@ export function MemoryErasurePreview() {
   const enabled = previews.data?.some(
     (item) => item.id === 'private-memory' && item.enabled,
   );
+  if (!scope?.isCurrent() || !enabled) return null;
+  return (
+    <MemoryLookupDisclosure
+      key={JSON.stringify([scope.apiBase, scope.authorityKey])}
+      scope={scope}
+    />
+  );
+}
+
+type LookupScope = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
+
+function MemoryLookupDisclosure({ scope }: { scope: LookupScope }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details
+      className="knowledge-store-section__details"
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <summary>Look up a memory or proposal by ID</summary>
+      {open && <MemoryLookup scope={scope} />}
+    </details>
+  );
+}
+
+function MemoryLookup({ scope }: { scope: LookupScope }) {
   const [kind, setKind] = useState<'record' | 'proposal'>('record');
   const [id, setId] = useState('');
   const [target, setTarget] = useState<{
     kind: 'record' | 'proposal';
     id: string;
   } | null>(null);
-  const scopeKey = [scope?.apiBase ?? null, scope?.authorityKey ?? null];
+  const scopeKey = [scope.apiBase, scope.authorityKey];
   const proposals = useApiQuery(
     ['memory', 'proposals', ...scopeKey],
     async (signal) => {
-      if (!scope || !scope.isCurrent())
-        throw new MemoryLookupError('unavailable');
+      if (!scope.isCurrent()) throw new MemoryLookupError('unavailable');
       const response = await getJson(
         `${scope.apiBase}/api/knowledge/memory/proposals`,
         { requestScope: scope, signal },
@@ -65,7 +89,6 @@ export function MemoryErasurePreview() {
         .map((item) => ({ id: item.id, title: item.candidate.title }));
     },
     {
-      enabled: Boolean(enabled && scope),
       retry: false,
       staleTime: 0,
       gcTime: 0,
@@ -81,7 +104,7 @@ export function MemoryErasurePreview() {
       target?.id ?? null,
     ],
     async (signal) => {
-      if (!scope || !target || !scope.isCurrent())
+      if (!target || !scope.isCurrent())
         throw new MemoryLookupError('unavailable');
       const query = new URLSearchParams({ kind: target.kind, id: target.id });
       const response = await getJson(
@@ -96,14 +119,14 @@ export function MemoryErasurePreview() {
       return result;
     },
     {
-      enabled: Boolean(enabled && scope && target),
+      enabled: Boolean(target),
       retry: false,
       staleTime: 0,
       gcTime: 0,
       cancelWhenInactive: true,
     },
   );
-  if (!scope || !enabled || !scope.isCurrent()) return null;
+  if (!scope.isCurrent()) return null;
   const listMissing =
     proposals.error instanceof MemoryLookupError &&
     proposals.error.kind === 'not-found';
@@ -112,9 +135,8 @@ export function MemoryErasurePreview() {
     preview.error.kind === 'not-found';
   return (
     <section aria-label="Look up a memory" className="knowledge-memory-preview">
-      <h3>Look up a memory</h3>
       <p>Erasing memories isn’t available yet.</p>
-      <h4>Proposals</h4>
+      <h3>Proposals</h3>
       {proposals.isFetching && (
         <SkeletonBlock count={1} label="Loading proposals" />
       )}
@@ -206,19 +228,19 @@ export function MemoryErasurePreview() {
       )}
       {!preview.isError && preview.data && target && (
         <div>
-          <h4>{preview.data.title}</h4>
+          <h3>{preview.data.title}</h3>
           <p>
             Found {preview.data.kind} · {preview.data.id}
           </p>
           <p>
-            Claims affected (from Surface): unavailable.{' '}
+            Station can’t show which answers use this memory or what else
+            erasing it would remove.
+          </p>
+          <p>
             <a href="https://github.com/kontourai/surface/issues/360">
               About claim impact
             </a>
-          </p>
-          <p>Station can’t yet show which answers depend on this memory.</p>
-          <p>
-            Station can’t yet show what else erasing this would remove.{' '}
+            {' · '}
             <a href="https://github.com/kontourai/station/issues/4593">
               About erasure
             </a>

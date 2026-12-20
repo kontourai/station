@@ -63,11 +63,14 @@ export type SessionReadModelPurpose =
 export interface SessionReadModelReadOptions {
   /** Who is reading, for the read's telemetry only; never changes the result. */
   purpose: SessionReadModelPurpose;
+  signal?: AbortSignal;
   /**
    * Narrows the read to these sessions. Each is still held to the same
    * readability and ephemeral checks as the full read.
    */
   threadIds?: readonly string[];
+  /** Return at most this many of the newest readable sessions by creation. */
+  newestLimit?: number;
   /** Select Sessions from the ordinary inventory after refresh, before projections. */
   selectThreadIds?: (
     canList: (threadId: string) => boolean,

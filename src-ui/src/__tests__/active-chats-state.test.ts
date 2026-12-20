@@ -150,6 +150,19 @@ describe('active chat state helpers', () => {
     });
   });
 
+  test('a restricted start retains its choice with queued drafts but never carries it to follow-ups', () => {
+    const draft = {
+      ...createDefaultChatState(),
+      agentSlug: 'assistant',
+      initialChatMemoryMode: 'temporary' as const,
+      queuedMessages: ['Follow-up'],
+    };
+    const restored = hydrateActiveChats(serializeActiveChats({ draft })).draft;
+    expect(restored.initialChatMemoryMode).toBe('temporary');
+    expect(
+      assignConversationIdState(restored, 'confirmed').initialChatMemoryMode,
+    ).toBeUndefined();
+  });
   test('hydrates and serializes only conversation-backed sessions', () => {
     const planArtifact: PlanArtifact = {
       source: 'reasoning',
@@ -260,6 +273,20 @@ describe('active chat state helpers', () => {
     });
     expect(hydrateActiveChats([persisted])['chat:1']).toMatchObject({
       title: 'Deploying the app to production',
+    });
+  });
+
+  test('#5463: the app a chat was sent from survives a reload', () => {
+    const [persisted] = serializeActiveChats({
+      'chat:1': {
+        ...createDefaultChatState(),
+        agentSlug: 'enterprise-assistant',
+        conversationId: 'conv-1',
+        sentFromApp: 'Enterprise',
+      },
+    });
+    expect(hydrateActiveChats([persisted])['chat:1']).toMatchObject({
+      sentFromApp: 'Enterprise',
     });
   });
 

@@ -1,6 +1,7 @@
-import type { PluginCommandEffectContent } from '@kontourai/station-contracts/plugin-command-effect';
+import { isPendingAttentionItem } from '@kontourai/station-contracts/attention';
 import {
   useAgentsQuery,
+  useAttentionQuery,
   useMessageSearchQuery,
   usePersonalLayoutsQuery,
   usePluginsQuery,
@@ -8,16 +9,10 @@ import {
   useSkillsQuery,
 } from '@kontourai/station-sdk';
 import {
-  captureReturnFocus,
-  restoreReturnFocus,
-} from '@kontourai/station-shared/return-focus';
-import {
-  type CSSProperties,
-  type KeyboardEventHandler,
   type ReactNode,
-  type Ref,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -25,7 +20,9 @@ import {
 } from 'react';
 import { boardPath } from '../app-shell/board-route';
 import { showChatPageOrDock } from '../app-shell/chat-placement';
+import { useChatWorkspacePreview } from '../app-shell/chat-workspace-preview';
 import { APP_DESTINATION_REGISTRY } from '../app-shell/destination-registry';
+import { skillDetailPath } from '../app-shell/skill-routes';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
@@ -39,8 +36,8 @@ import {
 } from '../contexts/KeyboardShortcutsContext';
 import { KERNEL_RESERVED_SHORTCUTS } from '../contexts/kernelReservedShortcuts';
 import { useNavigation } from '../contexts/NavigationContext';
-import { navigationStore } from '../contexts/navigation-store';
 import {
+  chatFocusSource,
   openChatIdentitiesSnapshot,
   openChatsStore,
 } from '../contexts/open-chats-store';
@@ -50,25 +47,19 @@ import { useActiveStationName } from '../hooks/useActiveStationName';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
 import { useDeveloperFeatures } from '../hooks/useDeveloperFeatures';
 import { useIsMobile } from '../hooks/useIsMobile';
-import { useKeyboardShortcut } from '../hooks/useKeyboardShortcut';
 import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { useLocale } from '../i18n/LocaleContext';
+import { copyToClipboard } from '../lib/clipboard';
 import { openConnectionsModal } from '../lib/connectionModalEvents';
 import { isComposingKeyEvent } from '../lib/isComposingKeyEvent';
 import { openNewChatDraft } from '../lib/newChatIntent';
-import { requestReportProblem } from '../lib/reportProblemEvents';
-import { requestTroubleshoot } from '../lib/troubleshootEvents';
+import {
+  requestReportProblem,
+  requestTroubleshoot,
+} from '../lib/troubleshootEvents';
 import { hasLocalStationForProfile } from '../platform/client-origin-surface';
 import { usePlatformProfile } from '../platform/PlatformProfileContext';
-import type {
-  formatSettingsMessage,
-  localizedSettingsTargetLabel,
-  SettingsPaletteCommand,
-} from '../views/settings/settings-catalog';
-import {
-  SETTINGS_DEEP_LINK_PATH,
-  settingsDeepLinkParams,
-} from '../views/settings/settings-deep-link';
+import { isApprovalLivePending } from '../utils/attention';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import { presentWorkspacePaneAvailability } from '../workspace-panes/workspacePaneAvailabilityPresentation';
 import {
@@ -76,12 +67,23 @@ import {
   workspacePaneRequiresLayoutIdentity,
 } from '../workspace-panes/workspacePaneDirectRoute';
 import { Button } from './Button';
+import type { PaletteRequest } from './CommandPaletteHost';
+import {
+  CommandPaletteOverlay,
+  CommandPalettePanel,
+} from './CommandPaletteSurface';
 import { commandFrecencyStorage } from './command-frecency-storage';
+import {
+  commandPaletteLink,
+  openChatPermissionCommand,
+  useChatPermissionCommand,
+} from './command-palette-chat';
 import {
   ACTIONS_GROUP,
   ASK_COMMAND_ID,
   ASK_GROUP,
   CHATS_GROUP,
+  COPY_LINK_COMMAND_ID,
   emptyQueryGroups,
   GO_TO_GROUP,
   isFrecencyEligible,
@@ -93,87 +95,30 @@ import {
 } from './command-palette-utils';
 import { useStationRoutesPreview } from './connections/useStationRoutes';
 import { Dialog } from './Dialog';
+import {
+  ArrowRightGlyph,
+  CheckGlyph,
+  LinkGlyph,
+  MessageGlyph,
+  ShieldGlyph,
+  SparkleGlyph,
+} from './icons/Glyph';
+import { LayoutIcon } from './icons/LayoutIcon';
+import { ProjectIcon } from './icons/ProjectIcon';
 import { LazyBoundary } from './LazyBoundary';
 import {
   type InstalledPluginCommandSource,
   projectPluginPaletteCommands,
 } from './plugin-command-registry';
+import { destinationIcon } from './project-sidebar/nav-items';
 import { useSidebarPillRegions } from './project-sidebar/pill-region-open';
 import { sidebarLayoutPaneId } from './project-sidebar/pill-region-placement';
 import { Empty, ErrorState, SkeletonBlock } from './state';
-import './CommandPalette.css';
-
-export function CommandPaletteOverlay({
-  onClose,
-  sheet = false,
-  children,
-}: {
-  onClose: () => void;
-  sheet?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: backdrop dismiss; keyboard path is Escape.
-    <div
-      className={
-        sheet
-          ? 'command-palette-overlay command-palette-overlay--sheet'
-          : 'command-palette-overlay'
-      }
-      role="presentation"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      {children}
-    </div>
-  );
-}
-
-export function CommandPalettePanel({
-  id,
-  label,
-  onKeyDown,
-  panelRef,
-  bounds,
-  coarsePointer = false,
-  sheet = false,
-  children,
-}: {
-  id?: string;
-  label: string;
-  onKeyDown: KeyboardEventHandler<HTMLDivElement>;
-  panelRef?: Ref<HTMLDivElement>;
-  bounds?: Pick<CSSProperties, 'top' | 'left' | 'width' | 'height'>;
-  coarsePointer?: boolean;
-  sheet?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <div
-      ref={panelRef}
-      id={id}
-      className={[
-        'command-palette',
-        bounds && 'chat-palette',
-        bounds && coarsePointer && 'chat-palette--coarse',
-        sheet && 'command-palette--sheet',
-      ]
-        .filter(Boolean)
-        .join(' ')}
-      style={bounds}
-      role="dialog"
-      aria-modal="true"
-      aria-label={label}
-      onKeyDown={onKeyDown}
-    >
-      {children}
-    </div>
-  );
-}
 
 /** `dock.session1` … `dock.session9` — the ⌘1–⌘9 chat-switch bindings. */
 const SESSION_SWITCH_SHORTCUT = /^dock\.session[1-9]$/;
+const NO_MESSAGE_MATCHES: never[] = [];
+const NO_COMMANDS: PaletteCommand[] = [];
 /**
  * The shortcut-backed commands that lead the Actions (`navigation-22` 4): New
  * chat and New project. They keep their live chord; every other shortcut
@@ -193,6 +138,7 @@ export function WorkspaceSearchBoundary({
   onClose: () => void;
   onCommands?: () => void;
   find?: import('./search/WorkspaceSearchPalette').GlobalFindShell;
+  projects?: import('./search/work-search-row').WorkSearchProject[];
   projectId?: string;
   initialFilter?: 'Messages';
 }) {
@@ -223,57 +169,26 @@ export function WorkspaceSearchBoundary({
     />
   );
 }
-type LegacySearchData = ReturnType<typeof useMessageSearchQuery>['data'];
+type LegacySearchResult = Pick<
+  ReturnType<typeof useMessageSearchQuery>,
+  'data' | 'isFetching'
+> & { query: string };
 /** Unmounting the owning observer cancels its consumed AbortSignal on mode switch. */
 function LegacyMessageSearch({
   query,
   onData,
 }: {
   query: string;
-  onData: (data: LegacySearchData) => void;
+  onData: (result: LegacySearchResult) => void;
 }) {
-  const { data } = useMessageSearchQuery(query);
+  const { data, isFetching } = useMessageSearchQuery(query);
   useEffect(() => {
-    onData(data);
-  }, [data, onData]);
+    onData({ query, data, isFetching });
+  }, [query, data, isFetching, onData]);
   return null;
 }
 
-function settingsScopeDetail(
-  scope: SettingsPaletteCommand['scope'],
-  locale: Parameters<typeof formatSettingsMessage>[1],
-  formatMessage: typeof formatSettingsMessage,
-) {
-  switch (scope) {
-    case 'station':
-      return formatMessage('scopeStation', locale);
-    case 'defaults':
-      return formatMessage('scopeDefaults', locale);
-    case 'account':
-      return formatMessage('scopeAccount', locale);
-    case 'personal':
-      return formatMessage('scopePersonal', locale);
-    case 'device':
-      return formatMessage('scopeDevice', locale);
-    case 'mixed':
-      return formatMessage('scopeMixed', locale);
-    case 'temporary':
-      return formatMessage('scopeTemporary', locale);
-    case 'informational':
-      return formatMessage('scopeInformational', locale);
-  }
-}
-
-type SettingsLocaleFormatter = {
-  formatMessage: typeof formatSettingsMessage;
-  targetLabel: typeof localizedSettingsTargetLabel;
-};
-type SettingsCatalogModule = Pick<
-  typeof import('../views/settings/settings-catalog'),
-  | 'formatSettingsMessage'
-  | 'localizedSettingsTargetLabel'
-  | 'settingsPaletteCommands'
->;
+type SettingsCatalogModule = typeof import('./command-palette-settings');
 
 const SearchIcon = (
   <svg
@@ -293,18 +208,25 @@ const SearchIcon = (
   </svg>
 );
 
-export function CommandPalette() {
+export default function CommandPalette({
+  request,
+  onClose,
+}: {
+  request: PaletteRequest | null;
+  onClose: () => void;
+}) {
+  const open = request !== null;
   const showSurfacePage = useShowSurfacePage();
   const showSurface = useShowSurface();
-  const [open, setOpen] = useState(false);
-  const [initialProject, setInitialProject] = useState<string>();
   const [connectedSearch, setConnectedSearch] = useState(false);
-  const [workspaceSearch, setWorkspaceSearch] = useState(false);
-  const [messagesOnly, setMessagesOnly] = useState(false);
-  const [messageSearch, setMessageSearch] = useState<LegacySearchData>();
+  const [workspaceSearch, setWorkspaceSearch] = useState(
+    request?.messagesOnly ?? false,
+  );
+  const [legacySearch, setMessageSearch] = useState<LegacySearchResult>();
   // What was typed, and the text the palette searches for. A leading `>` asks
   // for actions only (`navigation-22` 6) and is not part of the search.
-  const [rawQuery, setQuery] = useState('');
+  const [rawQuery, setQuery] = useState(request?.query ?? '');
+  const searchRef = useRef<HTMLInputElement>(null);
   const { text: query, actionsOnly } = parsePaletteQuery(rawQuery);
   const [activeIndex, setActiveIndex] = useState(0);
   const [debouncedMessageQuery, setDebouncedMessageQuery] = useState('');
@@ -327,13 +249,13 @@ export function CommandPalette() {
     useState<SettingsCatalogModule | null>(null);
   const [settingsCatalogLoadState, setSettingsCatalogLoadState] = useState<
     'idle' | 'loading' | 'failed'
-  >('idle');
+  >('loading');
 
-  const inputRef = useRef<HTMLInputElement>(null);
-  const returnFocusRef = useRef<HTMLElement[]>([]);
   // archive#3313: previewFlag-gated destinations (Developer, enabled previews)
   // appear here iff their flag is on — same set the sidebar filters with.
   const surfaceVisibilityFlags = useSurfaceVisibilityFlags();
+  const initialProject = request?.projectId;
+  const messagesOnly = request?.messagesOnly ?? false;
 
   const {
     navigate,
@@ -359,18 +281,10 @@ export function CommandPalette() {
     if (!open || query.trim().length === 0 || settingsCatalog) return;
     let cancelled = false;
     setSettingsCatalogLoadState('loading');
-    void import('../views/settings/settings-catalog').then(
-      ({
-        formatSettingsMessage,
-        localizedSettingsTargetLabel,
-        settingsPaletteCommands,
-      }) => {
+    void import('./command-palette-settings').then(
+      (catalog) => {
         if (cancelled) return;
-        setSettingsCatalog({
-          formatSettingsMessage,
-          localizedSettingsTargetLabel,
-          settingsPaletteCommands,
-        });
+        setSettingsCatalog(catalog);
         setSettingsCatalogLoadState('idle');
       },
       () => {
@@ -388,6 +302,7 @@ export function CommandPalette() {
 
   const developerFeatures = useDeveloperFeatures();
   const stationRoutesEnabled = useStationRoutesPreview();
+  const chatWorkspace = useChatWorkspacePreview().enabled;
   const { developerToolsEnabled } = useDeviceSettings();
   // The operator read, asked only while the palette is open with Developer
   // tools on: it decides whether Device hosts is offered, and no other entry
@@ -401,32 +316,34 @@ export function CommandPalette() {
   const isOperator = operatorRead.isSuccess;
   const settingsCommands = useMemo(
     () =>
-      settingsCatalog?.settingsPaletteCommands({
-        isMobile,
-        isDesktop,
-        isOperator,
-        developerToolsEnabled,
-        experimentalTrustEnabled: developerFeatures.trust,
-        experimentalStationRoutesEnabled: stationRoutesEnabled,
-      }) ?? [],
+      settingsCatalog?.buildSettingsCommands(
+        {
+          isMobile,
+          isDesktop,
+          includeSections: chatWorkspace,
+          isOperator,
+          developerToolsEnabled,
+          experimentalTrustEnabled: developerFeatures.trust,
+          experimentalStationRoutesEnabled: stationRoutesEnabled,
+          chatWorkspaceEnabled: chatWorkspace,
+        },
+        locale,
+        navigate,
+        setPaneNotice,
+      ) ?? [],
     [
       isMobile,
       isDesktop,
       isOperator,
       settingsCatalog,
+      locale,
+      navigate,
       developerToolsEnabled,
       developerFeatures.trust,
       stationRoutesEnabled,
+      chatWorkspace,
     ],
   );
-  const settingsLocaleFormatter: SettingsLocaleFormatter | null =
-    settingsCatalog
-      ? {
-          formatMessage: settingsCatalog.formatSettingsMessage,
-          targetLabel: settingsCatalog.localizedSettingsTargetLabel,
-        }
-      : null;
-
   useEffect(() => {
     if (settingsCommands.length === 0) return;
     commandFrecencyStorage.reconcileSettings(
@@ -434,8 +351,7 @@ export function CommandPalette() {
     );
   }, [settingsCommands]);
 
-  // Command sources. Palette is global, so these queries are always mounted;
-  // they share react-query cache with the views that own them.
+  // These command sources share React Query caches with their owning views.
   const { data: agents = [] } = useAgentsQuery();
   const { data: projects = [] } = useScopedProjectsQuery();
   const { data: skills = [] } = useSkillsQuery();
@@ -453,6 +369,30 @@ export function CommandPalette() {
     data: InstalledPluginCommandSource[];
   };
   const { apiBase } = useApiBase();
+  const permissionCommand = useChatPermissionCommand(open);
+  const { data: attention } = useAttentionQuery(apiBase, {
+    enabled: open && chatWorkspace,
+  });
+  const pendingApprovals =
+    open && chatWorkspace
+      ? (attention?.items ?? []).filter(
+          (item) =>
+            item.kind === 'approval' &&
+            isPendingAttentionItem(item) &&
+            isApprovalLivePending(item),
+        )
+      : [];
+  const approvalCount = pendingApprovals.length;
+  // An execution or registry approval can also belong to a Task. Count
+  // durable chats only when the host chat store resolves every approval.
+  const waitingChats = new Set(
+    pendingApprovals.map(({ sessionId }) =>
+      sessionId
+        ? activeChatsStore.getChatForExecutionSession(sessionId)?.conversationId
+        : undefined,
+    ),
+  );
+  const waitingChatCount = waitingChats.has(undefined) ? 0 : waitingChats.size;
   // Captured once per render for the plugin command effect coordinator
   // (station#1418/#1419 review round 2, HIGH): a settlement retried after a
   // Station switch must authenticate for the SAME Station its admission was
@@ -540,100 +480,36 @@ export function CommandPalette() {
   );
   const runPluginCommand = useCallback(
     (command: (typeof pluginPaletteCommands)[number]) => {
-      const { contribution, pluginName, installationGeneration } = command;
-      if (!installationGeneration) return;
-      const currentGeneration = () =>
-        pluginGenerationByName.get(pluginName)?.installationGeneration ??
-        undefined;
-      const notify = (message: string) => setPluginCommandNotice(message);
-      const context =
-        selectedProject || activeChatId
-          ? {
-              ...(selectedProject ? { projectSlug: selectedProject } : {}),
-              ...(activeChatId ? { activeChatSessionId: activeChatId } : {}),
-            }
-          : undefined;
-      if (contribution.intent.kind === 'navigate') {
-        const surfaceId = contribution.intent.surfaceId;
-        void import('./plugin-command-effect-transport').then(
-          ({ getPluginCommandEffectCoordinator }) => {
-            getPluginCommandEffectCoordinator().runCommand({
-              apiBase,
-              requestScope: pluginCommandEffectRequestScope,
-              pluginId: pluginName,
-              commandId: contribution.id,
-              installationGeneration,
-              target: { kind: 'destination', destinationId: surfaceId },
-              context,
-              currentGeneration,
-              notify,
-              apply: (content: PluginCommandEffectContent) => {
-                if (content.kind !== 'navigate') return false;
-                const destination = APP_DESTINATION_REGISTRY.get(
-                  content.destinationId,
-                );
-                if (!destination) return false;
-                // Match a built-in palette destination: region surfaces use
-                // the page verb, which updates the RegionModel directly and
-                // does not enter navigate()'s asynchronous guard flow. Guard
-                // preflight below remains specific to route destinations.
-                if (destination.regionSurface) {
-                  showSurfacePage(destination.regionSurface);
-                  return true;
-                }
-                // Owner decision (#1419): a plugin-command navigation settles
-                // `aborted` with a notice rather than opening the async
-                // discard-changes dialog `navigate()` would otherwise run —
-                // the local effect stays one synchronous step. Answered for
-                // THIS target: `wouldNavigationGuardBlock` shares the exact
-                // predicate `navigate()` itself uses, so a guard that would
-                // never actually run (same pathname, no guard registered)
-                // never blocks this command either.
-                if (
-                  navigationStore.wouldNavigationGuardBlock(destination.route)
-                ) {
-                  notify(
-                    'Unsaved changes are blocking navigation. This command was cancelled.',
-                  );
-                  return false;
-                }
-                if (destination.palette?.params) {
-                  navigate(destination.route, destination.palette.params);
-                } else {
-                  navigate(destination.route);
-                }
-                return true;
-              },
-            });
-          },
+      if (!command.installationGeneration) return;
+      // Capture the exact draft before yielding to the import. An edit while
+      // the command loads must invalidate the seed, even on the first click.
+      const seed = command.contribution.intent.kind === 'seed-composer';
+      if (seed && !activeChatId) return;
+      const draft =
+        seed && activeChatId
+          ? activeChatsStore.captureComposerDraft(activeChatId)
+          : null;
+      if (seed && !draft) {
+        setPluginCommandNotice(
+          'This chat is no longer open. The command was cancelled.',
         );
         return;
       }
-      // contribution.intent.kind === 'seed-composer' (the registry marks
-      // every other kind unavailable, so `run` never reaches this otherwise).
-      if (!activeChatId) return;
-      const draft = activeChatsStore.captureComposerDraft(activeChatId);
-      if (!draft) {
-        notify('This chat is no longer open. The command was cancelled.');
-        return;
-      }
-      void import('./plugin-command-effect-transport').then(
-        ({ getPluginCommandEffectCoordinator }) => {
-          getPluginCommandEffectCoordinator().runCommand({
+      void import('./command-palette-plugin').then(
+        ({ runPalettePluginCommand }) =>
+          runPalettePluginCommand(command, {
             apiBase,
             requestScope: pluginCommandEffectRequestScope,
-            pluginId: pluginName,
-            commandId: contribution.id,
-            installationGeneration,
-            target: { kind: 'composer', sessionId: activeChatId },
-            context,
-            currentGeneration,
-            notify,
-            apply: (content: PluginCommandEffectContent) =>
-              content.kind === 'seed-composer' &&
-              draft.replaceInputIfUnchanged(content.text),
-          });
-        },
+            selectedProject,
+            activeChatId,
+            draft,
+            currentGeneration: () =>
+              pluginGenerationByName.get(command.pluginName)
+                ?.installationGeneration,
+            notify: setPluginCommandNotice,
+            navigate,
+            showSurfacePage,
+          }),
       );
     },
     [
@@ -658,7 +534,8 @@ export function CommandPalette() {
     const timer = window.setTimeout(() => setDebouncedMessageQuery(query), 200);
     return () => window.clearTimeout(timer);
   }, [query]);
-  const messageMatches = messageSearch?.matches ?? [];
+  const messageSearch = legacySearch?.data;
+  const messageMatches = messageSearch?.matches ?? NO_MESSAGE_MATCHES;
   const remoteSearchStates =
     messageSearch?.instances.filter(
       (instance) => instance.instanceId !== 'local',
@@ -666,71 +543,22 @@ export function CommandPalette() {
   const deferredRemoteInstanceCount = messageSearch?.deferredInstanceCount ?? 0;
   const paneCatalog = useResolvedWorkspacePaneCatalog(selectedProject ?? '');
 
-  // Capture the return target at the moment the palette is *asked* for, not in
-  // the effect that reacts to `open`. The input carries `autoFocus`, which
-  // React applies while committing the palette's DOM — before any effect runs
-  // so an effect-time `document.activeElement` reads the palette's own input
-  // and the restore has nothing outside the palette to return to.
-  //
-  // A pointer or touch opener passes itself as `detail.trigger`: a tapped
-  // button is not focused on every touch platform, so `activeElement` alone
-  // would miss it (#4694).
-  const openPalette = useCallback(
-    (event?: Event) => {
-      const trigger =
-        event instanceof CustomEvent &&
-        event.detail?.trigger instanceof HTMLElement
-          ? event.detail.trigger
-          : null;
-      const projectId =
-        event instanceof CustomEvent ? event.detail?.projectId : undefined;
-      if (projectId && !surfaceVisibilityFlags.has('global-find')) return;
-      if (projectId) event?.preventDefault();
-      const messages =
-        event instanceof CustomEvent && event.type === 'open-message-search';
-      setInitialProject(projectId);
-      setConnectedSearch(false);
-      setWorkspaceSearch(messages);
-      setMessagesOnly(messages);
-      if (messages)
-        setQuery(
-          typeof event.detail?.query === 'string' ? event.detail.query : '',
-        );
-      returnFocusRef.current = captureReturnFocus(trigger);
-      setOpen(true);
-    },
-    [surfaceVisibilityFlags],
-  );
-
-  useKeyboardShortcut(
-    KERNEL_RESERVED_SHORTCUTS.commandPalette.id,
-    KERNEL_RESERVED_SHORTCUTS.commandPalette.binding.key,
-    [...KERNEL_RESERVED_SHORTCUTS.commandPalette.binding.modifiers],
-    'Open command palette',
-    () => openPalette(),
-  );
-
-  // Allow non-keyboard surfaces (e.g. the status bar) to open the palette.
-  useEffect(() => {
-    window.addEventListener('open-command-palette', openPalette);
-    window.addEventListener('open-project-search', openPalette);
-    window.addEventListener('open-message-search', openPalette);
-    return () => {
-      window.removeEventListener('open-project-search', openPalette);
-      window.removeEventListener('open-message-search', openPalette);
-      window.removeEventListener('open-command-palette', openPalette);
-    };
-  }, [openPalette]);
+  useLayoutEffect(() => {
+    if (!request) return;
+    setConnectedSearch(false);
+    setWorkspaceSearch(request.messagesOnly);
+    if (request.messagesOnly) setQuery(request.query);
+  }, [request]);
 
   const close = useCallback(() => {
-    setOpen(false);
+    onClose();
     setWorkspaceSearch(false);
     setConnectedSearch(false);
     setQuery('');
     setActiveIndex(0);
     setPaneNotice(null);
     setFrecencyNotice(null);
-  }, []);
+  }, [onClose]);
 
   const runCommand = useCallback(
     (command: PaletteCommand, options: { beside?: boolean } = {}) => {
@@ -750,7 +578,52 @@ export function CommandPalette() {
     [close],
   );
 
-  const commands = useMemo<PaletteCommand[]>(() => {
+  const copyLink = useCallback(async () => {
+    const copied = await copyToClipboard(commandPaletteLink(apiBase));
+    setFrecencyNotice(copied ? 'Link copied.' : 'Could not copy the link.');
+  }, [apiBase]);
+
+  useEffect(() => {
+    if (
+      !open ||
+      !chatWorkspace ||
+      workspaceSearch ||
+      connectedSearch ||
+      messagesOnly
+    )
+      return;
+    const onCopy = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.altKey ||
+        event.shiftKey ||
+        !(event.metaKey || event.ctrlKey) ||
+        event.key.toLowerCase() !== 'c' ||
+        isComposingKeyEvent(event) ||
+        !(event.target instanceof HTMLElement) ||
+        !event.target.closest('.command-palette, .global-find') ||
+        (event.target instanceof HTMLInputElement &&
+          event.target.selectionStart !== event.target.selectionEnd) ||
+        window.getSelection()?.toString()
+      )
+        return;
+      event.preventDefault();
+      void copyLink();
+    };
+    window.addEventListener('keydown', onCopy);
+    return () => window.removeEventListener('keydown', onCopy);
+  }, [
+    open,
+    chatWorkspace,
+    workspaceSearch,
+    connectedSearch,
+    messagesOnly,
+    copyLink,
+  ]);
+
+  // The registry does not depend on the query, so a key reuses it (and the
+  // ranking's per-command text cache); only the Messages group follows it.
+  const registryCommands = useMemo<PaletteCommand[]>(() => {
     const list: PaletteCommand[] = [];
 
     // The shortcut editor and command palette consume the same live command
@@ -786,6 +659,49 @@ export function CommandPalette() {
     }
 
     // Actions
+    if (permissionCommand) {
+      list.push({
+        id: 'action:chat-permission-mode',
+        label: 'Change this chat’s permission mode',
+        group: ACTIONS_GROUP,
+        icon: <ShieldGlyph />,
+        detail: `Currently ${permissionCommand.modeLabel}`,
+        keywords: ['permissions', 'approval mode', 'sandbox'],
+        run: () => openChatPermissionCommand(permissionCommand),
+      });
+    }
+    if (chatWorkspace) {
+      list.push({
+        id: COPY_LINK_COMMAND_ID,
+        label: 'Copy link',
+        group: ACTIONS_GROUP,
+        icon: <LinkGlyph />,
+        shortcut: formatShortcutChord(['cmd'], 'c'),
+        keywords: ['url', 'share page', 'share chat'],
+        closeOnRun: false,
+        run: () => void copyLink(),
+      });
+      if (approvalCount > 0) {
+        const count = waitingChatCount || approvalCount;
+        const label = waitingChatCount ? 'chat' : 'approval';
+        list.push({
+          id: 'action:review-approvals',
+          label: 'Review pending approvals',
+          group: ACTIONS_GROUP,
+          icon: <CheckGlyph />,
+          keywords: [
+            'permissions',
+            'approval requests',
+            'waiting for approval',
+          ],
+          detail:
+            count === 1
+              ? `1 ${label} is waiting on you`
+              : `${count} ${label}s are waiting on you`,
+          run: () => navigate('/notifications', { category: 'approval' }),
+        });
+      }
+    }
     // SHELL-19: "New chat" appeared twice — once from the ⌘T shortcut, which
     // starts one, and once here as an Action whose `run` was byte-identical to
     // "Open chat dock" below. Two labels for one behaviour, one of them a
@@ -888,6 +804,7 @@ export function CommandPalette() {
         id: `nav:${destination.id}`,
         label,
         group: GO_TO_GROUP,
+        icon: destination.icon ? destinationIcon(destination.icon) : undefined,
         kind: goTo?.kind,
         goToOrder: goTo?.order,
         shortcut: settingsChord
@@ -935,73 +852,7 @@ export function CommandPalette() {
       });
     }
 
-    // Generated from the rendered-settings catalog, never DOM text or a
-    // second parallel list. An unavailable row remains an explanation rather
-    // than a disabled navigation that silently does nothing.
-    for (const setting of settingsCommands) {
-      list.push({
-        id: setting.id,
-        label: settingsLocaleFormatter
-          ? settingsLocaleFormatter.formatMessage('paletteTitle', locale, {
-              target: settingsLocaleFormatter.targetLabel(
-                setting.highlight,
-                locale,
-              ),
-            })
-          : setting.label,
-        group: settingsLocaleFormatter
-          ? settingsLocaleFormatter.formatMessage('paletteGroup', locale)
-          : 'Settings',
-        keywords: [...setting.keywords],
-        detail: settingsLocaleFormatter
-          ? setting.unavailable
-            ? settingsLocaleFormatter.formatMessage(
-                setting.unavailableReason === 'desktop'
-                  ? 'unavailableDesktop'
-                  : 'unavailableMobile',
-                locale,
-              )
-            : settingsScopeDetail(
-                setting.scope,
-                locale,
-                settingsLocaleFormatter.formatMessage,
-              )
-          : '',
-        closeOnRun: !setting.unavailable,
-        disabled: setting.unavailable,
-        run: () => {
-          if (setting.unavailable) {
-            setPaneNotice({
-              label:
-                settingsLocaleFormatter?.targetLabel(
-                  setting.highlight,
-                  locale,
-                ) ?? setting.label,
-              stateLabel:
-                settingsLocaleFormatter?.formatMessage(
-                  'unavailableStatus',
-                  locale,
-                ) ?? 'Unavailable',
-              reasonLabel:
-                settingsLocaleFormatter?.formatMessage(
-                  setting.unavailableReason === 'desktop'
-                    ? 'unavailableDesktop'
-                    : 'unavailableMobile',
-                  locale,
-                ) ?? '',
-            });
-            return;
-          }
-          navigate(
-            SETTINGS_DEEP_LINK_PATH,
-            settingsDeepLinkParams({
-              view: setting.view,
-              highlight: setting.highlight,
-            }),
-          );
-        },
-      });
-    }
+    list.push(...settingsCommands);
 
     // Chats — one row per open chat, from the store the dock renders.
     for (const chat of openChats) {
@@ -1009,6 +860,7 @@ export function CommandPalette() {
         id: `chat:${chat.sessionId}`,
         label: chat.label,
         group: CHATS_GROUP,
+        icon: <MessageGlyph />,
         keywords: [
           'chat',
           'session',
@@ -1021,12 +873,13 @@ export function CommandPalette() {
     }
 
     // Projects
-    for (const project of projects as Array<{ slug: string; name?: string }>) {
+    for (const project of projects) {
       if (!project?.slug) continue;
       list.push({
         id: `project:${project.slug}`,
         label: project.name || project.slug,
         group: GO_TO_GROUP,
+        icon: <ProjectIcon project={project} size={16} fallback="initials" />,
         kind: 'Project',
         goToOrder: 30,
         keywords: ['project', project.slug],
@@ -1040,6 +893,7 @@ export function CommandPalette() {
       id: string;
       slug: string;
       name?: string;
+      icon?: string;
     }>) {
       if (!app?.slug) continue;
       const paneId = sidebarLayoutPaneId({ kind: 'board', layoutId: app.id });
@@ -1047,6 +901,12 @@ export function CommandPalette() {
         id: `app:${app.slug}`,
         label: app.name || app.slug,
         group: GO_TO_GROUP,
+        icon: (
+          <LayoutIcon
+            layout={{ name: app.name || app.slug, icon: app.icon }}
+            size={16}
+          />
+        ),
         kind: 'App',
         goToOrder: 40,
         keywords: ['app', app.slug],
@@ -1142,41 +1002,8 @@ export function CommandPalette() {
         label: name,
         group: 'Skills',
         keywords: ['skill', 'guidance'],
-        run: () => navigate(`/skills/${encodeURIComponent(name)}`),
+        run: () => navigate(skillDetailPath(name)),
       });
-    }
-
-    // Transcript content is deliberately its own result group. Excerpts are
-    // plain React text children below; no HTML string or innerHTML path exists
-    // for model output, including when it contains markup-looking characters.
-    if (query.trim().length >= 2) {
-      for (const match of messageMatches) {
-        if (!match.agentSlug) continue;
-        const remote =
-          match.sourceInstanceId && match.sourceInstanceName
-            ? {
-                sourceInstanceId: match.sourceInstanceId,
-                sourceInstanceName: match.sourceInstanceName,
-              }
-            : undefined;
-        list.push({
-          id: `message:${match.sourceInstanceId ?? 'local'}:${match.conversationId}:${match.messageId}`,
-          label: match.excerpt,
-          group: 'Messages',
-          detail: remote
-            ? `${match.role === 'user' ? 'You' : 'Agent'} · On ${remote.sourceInstanceName} · Remote opening is not available here; review its connection.`
-            : `${match.role === 'user' ? 'You' : 'Agent'} · Project: ${match.projectSlug ?? 'No project'} · Engine: ${match.engine ?? 'Unknown'}`,
-          closeOnRun: !remote,
-          run: () =>
-            openChatsStore.focus({
-              conversationId: match.conversationId,
-              agentSlug: match.agentSlug,
-              projectSlug: match.projectSlug,
-              messageId: match.messageId,
-              ...remote,
-            }),
-        });
-      }
     }
 
     return list;
@@ -1196,17 +1023,58 @@ export function CommandPalette() {
     paneCatalog.entries,
     selectedProject,
     selectedProjectLayout,
-    messageMatches,
     openChats,
-    query,
     surfaceVisibilityFlags,
     settingsCommands,
-    settingsLocaleFormatter,
-    locale,
     pluginPaletteCommands,
     runPluginCommand,
     showSurfacePage,
+    chatWorkspace,
+    copyLink,
+    permissionCommand,
+    approvalCount,
+    waitingChatCount,
   ]);
+
+  const searchesMessages = query.trim().length >= 2;
+  const messageCommands = useMemo<PaletteCommand[]>(() => {
+    if (!searchesMessages) return NO_COMMANDS;
+    // Transcript content is deliberately its own result group. Excerpts are
+    // plain React text children below; no HTML string or innerHTML path exists
+    // for model output, including when it contains markup-looking characters.
+    const list: PaletteCommand[] = [];
+    for (const match of messageMatches) {
+      if (!match.agentSlug) continue;
+      const remote = chatFocusSource(match);
+      if (remote === null) continue;
+      list.push({
+        id: `message:${match.sourceInstanceId ?? 'local'}:${match.conversationId}:${match.messageId}`,
+        label: match.excerpt,
+        group: 'Messages',
+        detail: remote
+          ? `${match.role === 'user' ? 'You' : 'Agent'} · On ${remote.sourceInstanceName} · Remote opening is not available here; review its connection.`
+          : `${match.role === 'user' ? 'You' : 'Agent'} · Project: ${match.projectSlug ?? 'No project'} · Engine: ${match.engine ?? 'Unknown'}`,
+        closeOnRun: !remote,
+        run: () =>
+          openChatsStore.focus({
+            conversationId: match.conversationId,
+            agentSlug: match.agentSlug,
+            projectSlug: match.projectSlug,
+            messageId: match.messageId,
+            ...remote,
+          }),
+      });
+    }
+
+    return list;
+  }, [searchesMessages, messageMatches]);
+  const commands = useMemo(
+    () =>
+      messageCommands.length > 0
+        ? [...registryCommands, ...messageCommands]
+        : registryCommands,
+    [registryCommands, messageCommands],
+  );
 
   // A leading `>` narrows the search to the Actions.
   const searched = useMemo(
@@ -1240,8 +1108,17 @@ export function CommandPalette() {
     if (actionsOnly || !askText) return undefined;
     return {
       id: ASK_COMMAND_ID,
-      label: `Ask Station about “${askText}”`,
+      label: chatWorkspace
+        ? `Ask Station: “${askText}”`
+        : `Ask Station about “${askText}”`,
       group: ASK_GROUP,
+      detail: chatWorkspace
+        ? 'Open a new chat draft with your question'
+        : undefined,
+      shortcut: chatWorkspace
+        ? formatShortcutChord(['cmd'], 'Enter')
+        : undefined,
+      icon: chatWorkspace ? <SparkleGlyph /> : undefined,
       // A draft in a new chat, never a sent turn: the person reads it first.
       run: () => {
         void openNewChatDraft({ initialPrompt: askText }, () =>
@@ -1249,16 +1126,49 @@ export function CommandPalette() {
         );
       },
     };
-  }, [actionsOnly, askText, setDockState]);
+  }, [actionsOnly, askText, chatWorkspace, setDockState]);
+  const canOfferAsk =
+    settingsCatalogLoadState !== 'failed' &&
+    !!settingsCatalog &&
+    (askText.length < 2 ||
+      (legacySearch?.query === query && !legacySearch.isFetching));
   const groups = useMemo<PaletteGroup[]>(() => {
     if (isEmptyQuery) return emptyQueryGroups(commands);
-    return [
-      {
-        label: actionsOnly ? ACTIONS_GROUP : '',
-        commands: ask ? [...listed, { ...ask, score: 0 }] : listed,
-      },
-    ];
-  }, [isEmptyQuery, commands, listed, actionsOnly, ask]);
+    if (!chatWorkspace || actionsOnly) {
+      return [
+        {
+          label: actionsOnly ? ACTIONS_GROUP : '',
+          commands: ask ? [...listed, { ...ask, score: 0 }] : listed,
+        },
+      ];
+    }
+    if (listed.length === 0) {
+      return ask && canOfferAsk
+        ? [{ label: 'No matching commands', commands: [{ ...ask, score: 0 }] }]
+        : [];
+    }
+    // The first match for each group determines its position. This keeps
+    // the highest-ranked command selected when Enter runs the first row.
+    const byLabel = new Map<string, PaletteGroup>();
+    for (const command of listed) {
+      const label =
+        command.id.startsWith('settings:') || command.group === ACTIONS_GROUP
+          ? command.group
+          : '';
+      const group = byLabel.get(label);
+      if (group) group.commands.push(command);
+      else byLabel.set(label, { label, commands: [command] });
+    }
+    return [...byLabel.values()];
+  }, [
+    isEmptyQuery,
+    commands,
+    listed,
+    actionsOnly,
+    ask,
+    canOfferAsk,
+    chatWorkspace,
+  ]);
   // The rows in the order they are drawn. Arrow keys, Enter and the
   // announced option all index this list, so the highlighted row is the one
   // that runs even when grouping reorders the ranked results.
@@ -1275,51 +1185,23 @@ export function CommandPalette() {
     });
   }, [ordered.length]);
 
-  // Manage focus: remember what was focused before, focus the input on open,
-  // and restore on close through the shared return-focus module (archive#1245).
-  //
-  // The palette's own restore used to be `previouslyFocused.current.focus?.`
-  // with no `isConnected` guard at all — worse than the archive#1126 shape the guard
-  // was added for, and the palette is where it bites hardest: every command
-  // navigates, so the element that opened the palette is routinely unmounted
-  // by the command the palette just ran. `.focus` on a detached node is a
-  // silent no-op and focus lands on `<body>`.
-  //
-  // Restoring on the next frame rather than synchronously is deliberate: the
-  // command's `navigate` has to commit first, or the chain is still attached
-  // and we would focus a node that is about to be torn down. Deferring also
-  // lets the destination view's own initial focus win — the shared module
-  // leaves an already-claimed focus alone (gap 1).
-  useEffect(() => {
-    if (open) {
-      // Defer so the input is mounted.
-      requestAnimationFrame(() => inputRef.current?.focus());
-      return;
-    }
-    const chain = returnFocusRef.current;
-    if (chain.length === 0) return;
-    returnFocusRef.current = [];
-    const frame = restoreReturnFocus(chain);
-    return () => cancelAnimationFrame(frame);
-  }, [open]);
-
   const onKeyDown = useCallback(
     (e: React.KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        close();
+      if (
+        chatWorkspace &&
+        (e.target !== searchRef.current || isComposingKeyEvent(e))
+      )
         return;
-      }
-      if (e.key === 'ArrowDown') {
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
         e.preventDefault();
-        setActiveIndex((i) => (ordered.length ? (i + 1) % ordered.length : 0));
-        return;
-      }
-      if (e.key === 'ArrowUp') {
-        e.preventDefault();
-        setActiveIndex((i) =>
-          ordered.length ? (i - 1 + ordered.length) % ordered.length : 0,
-        );
+        if (ordered.length) {
+          const step = e.key === 'ArrowDown' ? 1 : -1;
+          const next = (activeIndex + step + ordered.length) % ordered.length;
+          setActiveIndex(next);
+          document
+            .getElementById(`command-palette-option-${next}`)
+            ?.scrollIntoView?.({ block: 'nearest' });
+        }
         return;
       }
       if (e.key === 'Enter' && !isComposingKeyEvent(e)) {
@@ -1328,7 +1210,7 @@ export function CommandPalette() {
         if (selected) runCommand(selected, { beside: e.metaKey || e.ctrlKey });
       }
     },
-    [ordered, activeIndex, close, runCommand],
+    [ordered, activeIndex, chatWorkspace, runCommand],
   );
 
   if (!open) return null;
@@ -1380,6 +1262,7 @@ export function CommandPalette() {
         onClose={close}
         onCommands={messagesOnly ? undefined : () => setWorkspaceSearch(false)}
         initialFilter={messagesOnly ? 'Messages' : undefined}
+        projects={projects}
       />
     );
 
@@ -1394,6 +1277,7 @@ export function CommandPalette() {
       />
       <CommandPalettePanel
         sheet={isMobileLayout}
+        searchRef={searchRef}
         label={
           connectedSearch ? 'Search connected Stations' : 'Command palette'
         }
@@ -1410,19 +1294,14 @@ export function CommandPalette() {
           >
             {connectedSearch
               ? 'Back to Station search'
-              : 'Search Tasks and messages'}
+              : 'Search tasks and messages'}
           </Button>
           {/* One wrapping unit: on a narrow palette the field moves to its
               own line under the button instead of being squeezed (#4694). */}
           <div className="command-palette__search-field">
             {SearchIcon}
             <input
-              ref={inputRef}
-              // The palette is a modal the user explicitly summoned to type
-              // into; landing anywhere else would be the surprise. Focus is
-              // returned to the opener on close (restoreReturnFocus above).
-              // biome-ignore lint/a11y/noAutofocus: user-invoked modal whose sole purpose is this input.
-              autoFocus
+              ref={searchRef}
               className="command-palette__input"
               type="text"
               role="combobox"
@@ -1559,7 +1438,16 @@ export function CommandPalette() {
                   </div>
                 )}
                 <ul
-                  role="presentation"
+                  role={
+                    chatWorkspace && !isEmptyQuery && group.label
+                      ? 'group'
+                      : 'presentation'
+                  }
+                  aria-label={
+                    chatWorkspace && !isEmptyQuery
+                      ? group.label || undefined
+                      : undefined
+                  }
                   className={`command-palette__group-rows${
                     // Go to and Actions are short, quiet rows: two columns where
                     // there is room, one on a phone (`navigation-22`).
@@ -1601,11 +1489,14 @@ export function CommandPalette() {
                         onMouseMove={() => setActiveIndex(index)}
                         onClick={() => runCommand(cmd)}
                       >
-                        {(cmd.icon as ReactNode) ? (
-                          <span className="command-palette__option-icon">
-                            {cmd.icon as ReactNode}
+                        {chatWorkspace && (
+                          <span
+                            className="command-palette__option-icon"
+                            aria-hidden="true"
+                          >
+                            {(cmd.icon as ReactNode) ?? <ArrowRightGlyph />}
                           </span>
-                        ) : null}
+                        )}
                         <span className="command-palette__option-label">
                           {cmd.label}
                           {cmd.detail && (
@@ -1624,6 +1515,7 @@ export function CommandPalette() {
                           </span>
                         ) : !isEmptyQuery &&
                           !actionsOnly &&
+                          (!chatWorkspace || !group.label) &&
                           cmd.id !== ASK_COMMAND_ID ? (
                           <span className="command-palette__option-group">
                             {cmd.group}
@@ -1643,29 +1535,15 @@ export function CommandPalette() {
   );
 }
 
-/**
- * The palette's own keys, drawn as its footer (`navigation-22` 6). Not drawn
- * for a finger-only pointer or on a phone, where the sheet has no footer.
- */
+const loadPaletteKeyLegend = () => import('./PaletteKeyLegend');
+
 function PaletteKeyLegend() {
-  // The platform's own spelling of the command key, so the hint matches the
-  // chord a person presses.
-  const modifier = formatShortcutChord(['cmd'], '');
   return (
-    <ul className="command-palette__legend" aria-label="Palette keys">
-      <li>
-        <kbd className="command-palette__key">↑↓</kbd> Move
-      </li>
-      <li>
-        <kbd className="command-palette__key">Enter</kbd> Open
-      </li>
-      <li>
-        <kbd className="command-palette__key">{`${modifier}Enter`}</kbd> Open
-        beside
-      </li>
-      <li className="command-palette__legend-end">
-        Type <kbd className="command-palette__key">&gt;</kbd> for actions only
-      </li>
-    </ul>
+    <LazyBoundary
+      load={loadPaletteKeyLegend}
+      componentProps={{}}
+      pending={null}
+      unavailable={() => null}
+    />
   );
 }

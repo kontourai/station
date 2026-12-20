@@ -12,12 +12,14 @@ import {
   type CanonicalRuntimeEvent,
   SERVER_EVENTS,
 } from '@kontourai/station-contracts/runtime-events';
+import type { StandingAgentChannelOption } from '@kontourai/station-contracts/standing-agents';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import WebSocket from 'ws';
 import { discordGatewayEvents } from '../../telemetry/metrics.js';
 import { isRecord } from '../../utils/is-record.js';
 import type { Logger } from '../../utils/logger.js';
 import { ChatAppCore, splitChatText } from '../chat-apps/chat-app-core.js';
+import type { StandingAgentsService } from '../orchestration/standing-agents-service.js';
 import type { DiscordAuthorizationResult } from './discord-authorization.js';
 import { DiscordAuthorizationService } from './discord-authorization.js';
 import {
@@ -29,6 +31,24 @@ import { DiscordTurnRelayStore } from './discord-turn-relay-store.js';
 
 const DISCORD_GATEWAY_URL = 'wss://gateway.discord.gg/?v=10&encoding=json';
 const DISCORD_GUILD_MESSAGES_INTENT = 1 << 9;
+/**
+ * Close codes after which Discord will refuse every retry until the operator
+ * changes the token, intents or shard settings. Reconnecting only burns
+ * identify attempts against Discord's rate limit, so the gateway stops (#3908).
+ */
+const DISCORD_FATAL_CLOSE_CODES: ReadonlyMap<number, string> = new Map([
+  [4004, 'authentication failed'],
+  [4010, 'invalid shard'],
+  [4011, 'sharding required'],
+  [4012, 'invalid API version'],
+  [4013, 'invalid intents'],
+  [4014, 'disallowed intents'],
+]);
+const DEFAULT_MAX_RECONNECT_DELAY_MS = 60_000;
+const channelRef = (guildId: string, channelId: string) => ({
+  kind: 'discord',
+  id: `${guildId}/${channelId}`,
+});
 
 interface GatewaySocket {
   on(
@@ -42,6 +62,7 @@ interface GatewaySocket {
 interface DiscordGatewayServiceOptions {
   homeDir: string;
   logger: Logger;
+  chatApps?: ChatAppCore;
   /**
    * #4519: the managed sentence when the policy allows no remote clients.
    * Discord messages are commands from people off this machine, even over an
@@ -50,7 +71,12 @@ interface DiscordGatewayServiceOptions {
    */
   managedRefusal?: string;
   socketFactory?: (url: string) => GatewaySocket;
+  /** Base delay before the first reconnect; it doubles per failed attempt. */
   reconnectDelayMs?: number;
+  /** Upper bound for the exponential reconnect delay. */
+  maxReconnectDelayMs?: number;
+  /** Jitter source in [0, 1); tests inject a fixed value. */
+  random?: () => number;
   onAuthorization?: (result: DiscordAuthorizationResult) => void;
   /**
    * The same foreground orchestration entrypoint used by interactive callers.
@@ -125,8 +151,13 @@ export class DiscordGatewayService {
   private readonly core: ChatAppCore;
   private readonly socketFactory: (url: string) => GatewaySocket;
   private readonly reconnectDelayMs: number;
+  private readonly maxReconnectDelayMs: number;
+  private readonly random: () => number;
+  private reconnectAttempt = 0;
+  private fatalClose: { code: number; reason: string } | undefined;
   private readonly relayStore: DiscordTurnRelayStore;
   private readonly dispatchingSessions = new Set<string>();
+  private standingAdmission?: StandingAgentsService['channelAdmission'];
   private unsubscribeEvents: (() => void) | undefined;
   private socket: GatewaySocket | undefined;
   private reconnectTimer: NodeJS.Timeout | undefined;
@@ -143,19 +174,100 @@ export class DiscordGatewayService {
     this.configurationStore = new DiscordGatewayConfigurationStore(
       options.homeDir,
     );
-    this.core = new ChatAppCore(options.homeDir);
+    this.core = options.chatApps ?? new ChatAppCore(options.homeDir);
     this.authorization = new DiscordAuthorizationService(
       this.configurationStore,
       this.core,
     );
     this.relayStore = new DiscordTurnRelayStore(options.homeDir);
+    // CodeQL keys this line's grandfathered js/request-forgery baseline entry
+    // (#688) on the text from here through the next line, so keep both as is.
     this.socketFactory = options.socketFactory ?? ((url) => new WebSocket(url));
     this.reconnectDelayMs = options.reconnectDelayMs ?? 1_000;
+    this.maxReconnectDelayMs = Math.max(
+      this.reconnectDelayMs,
+      options.maxReconnectDelayMs ?? DEFAULT_MAX_RECONNECT_DELAY_MS,
+    );
+    this.random = options.random ?? Math.random;
+  }
+
+  setStandingAgentAdmission(admit: StandingAgentsService['channelAdmission']) {
+    this.standingAdmission = admit;
+  }
+
+  standingAgentChannels(conversationId: string, userId: string) {
+    const config = this.configurationStore.read();
+    const binding = config.sessionBindings?.find(
+      (row) => row.sessionId === conversationId,
+    );
+    if (!binding) return [];
+    const { guildId, channelId } = binding;
+    const state: StandingAgentChannelOption['state'] =
+      !config.enabled ||
+      !config.token ||
+      this.options.managedRefusal ||
+      this.core.isBuiltinDisabled('discord')
+        ? 'disabled'
+        : (config.identities ?? []).some(
+              ({ discordUserId, stationIdentity }) =>
+                stationIdentity === userId &&
+                this.core.readDiscordAuthorization(config, {
+                  discordUserId,
+                  guildId,
+                  channelId,
+                  capability: 'turn:start',
+                  expectedSessionId: conversationId,
+                }).allowed,
+            )
+          ? 'available'
+          : 'unauthorized';
+    return [
+      {
+        ...channelRef(guildId, channelId),
+        label: `Discord · ${channelId}`,
+        state,
+      },
+    ];
+  }
+
+  private checkStandingAgent(
+    config: DiscordGatewayConfiguration,
+    binding: DiscordChannelSessionBinding,
+    discordUserId: string,
+    capability: 'turn:start' | 'transcript:read',
+    expectedAgentId?: string,
+  ) {
+    if (!this.standingAdmission)
+      return expectedAgentId
+        ? { kind: 'refused' as const }
+        : { kind: 'ordinary' as const };
+    const authorization =
+      config.enabled && config.token && !this.options.managedRefusal
+        ? this.core.readDiscordAuthorization(config, {
+            discordUserId,
+            guildId: binding.guildId,
+            channelId: binding.channelId,
+            capability,
+            expectedSessionId: binding.sessionId,
+          })
+        : undefined;
+    const result = this.standingAdmission(
+      binding.sessionId,
+      channelRef(binding.guildId, binding.channelId),
+      authorization?.allowed ? authorization.stationIdentity : '',
+      expectedAgentId,
+    );
+    if (result.kind !== 'allowed') return result;
+    return authorization?.allowed
+      ? { ...result, stationIdentity: authorization.stationIdentity }
+      : { kind: 'refused' as const };
   }
 
   start(): void {
     if (!this.stopped && this.socket) return;
     this.stopped = false;
+    this.fatalClose = undefined;
+    this.reconnectAttempt = 0;
     let configuration: DiscordGatewayConfiguration;
     try {
       configuration = this.configurationStore.read();
@@ -189,7 +301,7 @@ export class DiscordGatewayService {
         configuration,
         () => JSON.stringify(this.configurationStore.read()) === snapshot,
       );
-      if (this.core.isDisabled('discord')) {
+      if (this.core.isBuiltinDisabled('discord')) {
         recordGatewayEvent('disabled');
         return;
       }
@@ -251,6 +363,11 @@ export class DiscordGatewayService {
         reason:
           'Discord gateway is connected; channel and identity authorization still apply.',
       };
+    if (this.fatalClose)
+      return {
+        state: 'failed',
+        reason: `Discord closed the gateway with code ${this.fatalClose.code} (${this.fatalClose.reason}); Station stopped reconnecting. Fix the Discord bot configuration, then restart Station.`,
+      };
     if (this.gatewayState === 'failed')
       return { state: 'failed', reason: 'Discord gateway connection failed.' };
     return { state: 'failed', reason: 'Discord gateway is not connected.' };
@@ -274,8 +391,10 @@ export class DiscordGatewayService {
               typeof envelope.d.session_id === 'string' &&
               envelope.d.session_id.length > 0) ||
               (envelope.t === 'RESUMED' && !!this.sessionId))
-          )
+          ) {
             this.gatewayState = 'connected';
+            this.reconnectAttempt = 0;
+          }
         } catch {
           // The message handler owns invalid-envelope diagnostics.
         }
@@ -287,23 +406,54 @@ export class DiscordGatewayService {
       this.options.logger.warn('Discord gateway connection error');
       recordGatewayEvent('connection_error');
     });
-    socket.on('close', () => this.handleClose(socket));
+    socket.on('close', (code?: unknown) =>
+      this.handleClose(socket, typeof code === 'number' ? code : undefined),
+    );
   }
 
-  private handleClose(socket: GatewaySocket): void {
+  private handleClose(socket: GatewaySocket, code: number | undefined): void {
     if (this.socket !== socket) return;
     this.socket = undefined;
     this.gatewayState = this.stopped ? 'stopped' : 'connecting';
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     this.heartbeatTimer = undefined;
     if (this.stopped) return;
+    const fatalReason =
+      code === undefined ? undefined : DISCORD_FATAL_CLOSE_CODES.get(code);
+    if (code !== undefined && fatalReason) {
+      this.gatewayState = 'failed';
+      this.fatalClose = { code, reason: fatalReason };
+      this.sessionId = undefined;
+      this.resumeGatewayUrl = undefined;
+      this.sequence = undefined;
+      this.options.logger.warn(
+        `Discord gateway closed with fatal code ${code} (${fatalReason}); not reconnecting`,
+      );
+      recordGatewayEvent('fatal_close');
+      return;
+    }
     recordGatewayEvent('reconnecting');
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = undefined;
       if (!this.stopped)
         this.connect(this.resumeGatewayUrl ?? DISCORD_GATEWAY_URL);
-    }, this.reconnectDelayMs);
+    }, this.nextReconnectDelayMs());
     this.reconnectTimer.unref?.();
+  }
+
+  /**
+   * Capped exponential backoff with equal jitter: the wait lies between half
+   * and all of `base * 2^attempt`, bounded by the cap. A READY or RESUMED
+   * dispatch resets the attempt count.
+   */
+  private nextReconnectDelayMs(): number {
+    const ceiling = Math.min(
+      this.maxReconnectDelayMs,
+      this.reconnectDelayMs * 2 ** Math.min(this.reconnectAttempt, 30),
+    );
+    this.reconnectAttempt += 1;
+    const jitter = Math.min(Math.max(this.random(), 0), 1);
+    return Math.round(ceiling / 2 + (ceiling / 2) * jitter);
   }
 
   private handleMessage(raw: unknown): void {
@@ -407,24 +557,40 @@ export class DiscordGatewayService {
     ) {
       return;
     }
-    const result = this.authorization.authorize({
-      discordUserId: payload.author.id,
-      guildId: payload.guild_id,
-      channelId: payload.channel_id,
-      capability: 'turn:start',
-    });
-    recordGatewayEvent(result.allowed ? 'authorized' : result.reason);
-    this.options.onAuthorization?.(result);
-    if (!result.allowed || !this.options.executeForegroundMessage) return;
-
     let binding: DiscordChannelSessionBinding | undefined;
+    let standingAgentId: string | undefined;
+    let result: DiscordAuthorizationResult;
     try {
+      const config = this.configurationStore.read();
       const current = findDiscordChannelSessionBinding(
-        this.configurationStore.read(),
+        config,
         payload.guild_id,
         payload.channel_id,
       );
-      const retained = this.core.resolveBinding({
+      const standing =
+        current &&
+        this.checkStandingAgent(
+          config,
+          current,
+          payload.author.id,
+          'turn:start',
+        );
+      if (standing?.kind === 'refused') return;
+      standingAgentId =
+        standing?.kind === 'allowed' ? standing.agentId : undefined;
+      result =
+        standing?.kind === 'allowed'
+          ? { allowed: true, stationIdentity: standing.stationIdentity }
+          : this.authorization.authorize({
+              discordUserId: payload.author.id,
+              guildId: payload.guild_id,
+              channelId: payload.channel_id,
+              capability: 'turn:start',
+            });
+      recordGatewayEvent(result.allowed ? 'authorized' : result.reason);
+      this.options.onAuthorization?.(result);
+      if (!result.allowed || !this.options.executeForegroundMessage) return;
+      const retained = this.core.resolveBuiltinBinding({
         app: 'discord',
         externalWorkspaceId: payload.guild_id,
         externalChannelId: payload.channel_id,
@@ -492,6 +658,17 @@ export class DiscordGatewayService {
 
     this.dispatchingSessions.add(binding.sessionId);
     try {
+      if (
+        standingAgentId &&
+        this.checkStandingAgent(
+          this.configurationStore.read(),
+          binding,
+          payload.author.id,
+          'turn:start',
+          standingAgentId,
+        ).kind !== 'allowed'
+      )
+        return;
       const deliveryId = this.core.recordDelivery(
         {
           app: 'discord',
@@ -506,6 +683,7 @@ export class DiscordGatewayService {
       );
       // No await separates the final link/kill-switch recheck from dispatch.
       if (
+        !standingAgentId &&
         !this.authorization.authorize({
           discordUserId: payload.author.id,
           guildId: payload.guild_id,
@@ -540,6 +718,7 @@ export class DiscordGatewayService {
         discordUserId: payload.author.id,
         guildId: payload.guild_id,
         channelId: payload.channel_id,
+        ...(standingAgentId ? { standingAgentId } : {}),
       });
       this.core.settleDelivery(deliveryId, {
         state: 'delivered',
@@ -586,6 +765,20 @@ export class DiscordGatewayService {
   ): Promise<void> {
     const relay = this.relayStore.findByTurnId(event.turnId);
     if (!relay) return;
+    // Consume the relay before authorization reads or delivery. A failed read
+    // must release the channel, and a duplicate completion must not send twice.
+    this.relayStore.remove(event.turnId);
+    const standingReplyAllowed = () => {
+      const admission = this.checkStandingAgent(
+        this.configurationStore.read(),
+        relay,
+        relay.discordUserId,
+        'transcript:read',
+        relay.standingAgentId,
+      );
+      return admission.kind !== 'refused';
+    };
+    if (!standingReplyAllowed()) return;
 
     // Capability is deliberately re-resolved at delivery time. A user who
     // may start a turn but may not read transcripts gets only the completion
@@ -602,7 +795,6 @@ export class DiscordGatewayService {
         relay.channelId,
         `Station completed the turn. View it in Station: ${stationSessionPointer(relay.sessionId)}`,
       );
-      this.relayStore.remove(event.turnId);
       recordGatewayEvent('relay_acknowledged');
       return;
     }
@@ -612,9 +804,6 @@ export class DiscordGatewayService {
         sessionId: relay.sessionId,
         turnId: event.turnId,
       }) || 'Station completed the turn.';
-    // Claim the relay before sending: a duplicate completion must never replay
-    // chunks already delivered or whose transport outcome is unknown.
-    this.relayStore.remove(event.turnId);
     const iterator = splitChatText(transcript, DISCORD_MESSAGE_MAX_CHARS);
     const chunks: string[] = [];
     for (const chunk of iterator) {
@@ -646,7 +835,7 @@ export class DiscordGatewayService {
         expectedSessionId: relay.sessionId,
         replyChunk,
       });
-      if (!authorization.allowed) return;
+      if (!authorization.allowed || !standingReplyAllowed()) return;
       const delivered = await this.deliverAcknowledgement(
         relay.guildId,
         relay.channelId,

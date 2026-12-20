@@ -15,7 +15,12 @@ import {
 } from '@kontourai/station-contracts/walkthrough';
 import type { DeploymentAuthenticationService } from '../services/identity/deployment-authentication-service.js';
 import { isOperatorSessionRead } from '../services/identity/operator-sessions.js';
+import type { Logger } from '../utils/logger.js';
 import type { ClientProtocolPolicy } from './client-protocol-admission.js';
+import {
+  type HostEnrolledMintKind,
+  runAsRequest,
+} from './pinned-host-scope.js';
 import type { StationOriginPolicy } from './station-browser-origins.js';
 
 export type RuntimePeerClass = 'loopback' | 'remote' | 'absent';
@@ -74,7 +79,23 @@ export type CredentialLocality = 'home-possession';
  * native consent broker) must require `local-grant`; read-only local
  * surfaces (log reads) keep keying on locality alone.
  */
-export type CredentialMintKind = 'local-grant' | 'ui-bootstrap';
+export type CredentialMintKind =
+  | 'local-grant'
+  | 'ui-bootstrap'
+  // #6019: issued by host enrollment over the pinned listener. `desktop-host`
+  // is the Station app and may approve; `cli-host` may not.
+  | HostEnrolledMintKind;
+
+/**
+ * The mint kinds of the Station app on this computer: the ones whose proof
+ * no browser or webview context can produce, and so the only ones that may
+ * approve for the person.
+ */
+export function isDesktopOperatorMintKind(
+  kind: CredentialMintKind | undefined,
+): kind is 'local-grant' | 'desktop-host' {
+  return kind === 'local-grant' || kind === 'desktop-host';
+}
 
 export interface RuntimeAuthenticatedRequestPrincipal {
   /** Explicit server-minted principal discriminant; never inferred from credential text. */
@@ -129,7 +150,10 @@ const authenticatedRequestPrincipals = new WeakMap<
 >();
 const boundLocalOperator = new WeakMap<Request, boolean>();
 const boundOwner = new WeakMap<Request, boolean>();
-const boundLocalGrantMintedOperator = new WeakMap<Request, boolean>();
+const boundDesktopApprovals = new WeakMap<
+  Request,
+  { credential: string; mintKind: CredentialMintKind }
+>();
 export function setRuntimeAuthenticatedRequestPrincipal(
   request: Request,
   principal: RuntimeAuthenticatedRequestPrincipal,
@@ -360,10 +384,36 @@ export interface RuntimeSecurityAuditRecord {
   /** Leading-slash-free closed-vocabulary label safe for durable logs. */
   routeLabel: string;
   reason: string;
+  /**
+   * On a `route_scope_unmapped` record: whether any route handler serves the
+   * method and path (#2396). `false` is a request for a path nothing serves;
+   * absent means the composition could not tell.
+   */
+  routeMounted?: boolean;
   routeClass: 'public' | 'protected';
   peerClass: RuntimePeerClass;
   transport: 'http';
   timestamp: number;
+}
+
+/**
+ * The production sink for runtime security audit records. An unmapped
+ * request for a path no route serves (a probe, a typo, a stale client) is an
+ * ordinary refusal and logs at debug (#2396); a mounted route missing its
+ * table entry, or one the composition could not place, stays a loud error;
+ * every other refusal is a warning.
+ */
+export function logRuntimeSecurityAudit(
+  logger: Pick<Logger, 'debug' | 'warn' | 'error'>,
+  record: RuntimeSecurityAuditRecord,
+): void {
+  if (record.reason !== 'route_scope_unmapped') {
+    logger.warn('Remote authentication denied', { ...record });
+  } else if (record.routeMounted === false) {
+    logger.debug('Request refused: no route serves this path', { ...record });
+  } else {
+    logger.error('Route missing pairing-scope table entry', { ...record });
+  }
 }
 
 export interface RuntimeHttpSecurityOptions {
@@ -800,10 +850,16 @@ export function bindRuntimeLocalOperator(
   // pre-#3677 record (locality with no recorded kind) all bind false —
   // their credentials exist in, or are reachable from, JS contexts where
   // same-origin plugin code runs, so they must not be able to APPROVE.
-  boundLocalGrantMintedOperator.set(
-    request,
-    local && principal?.mintKind === 'local-grant',
-  );
+  // #6019: `desktop-host` proves the same thing over the pinned listener, to
+  // a client no browser context can reach. `cli-host` never approves.
+  if (local && principal && isDesktopOperatorMintKind(principal.mintKind)) {
+    boundDesktopApprovals.set(request, {
+      credential: principal.credential,
+      mintKind: principal.mintKind,
+    });
+  } else {
+    boundDesktopApprovals.delete(request);
+  }
   return local;
 }
 
@@ -881,7 +937,26 @@ export function isBoundRuntimeOwner(request: Request): boolean {
  * the same {@link bindRuntimeLocalOperator} write; absent means refuse.
  */
 export function isBoundLocalGrantMintedOperator(request: Request): boolean {
-  return boundLocalGrantMintedOperator.get(request) === true;
+  return boundDesktopApprovals.has(request);
+}
+
+/** Recheck desktop custody after asynchronous work. The caller still checks the required scope. */
+export function isCurrentDesktopOperator(
+  request: Request,
+  security: {
+    credentialMintKind(credential: string): CredentialMintKind | undefined;
+  },
+): boolean {
+  const bound = boundDesktopApprovals.get(request);
+  const principal = getRuntimeAuthenticatedRequestPrincipal(request);
+  return (
+    !!bound &&
+    principal?.authority === 'device-credential' &&
+    principal.locality === 'home-possession' &&
+    principal.credential === bound.credential &&
+    principal.mintKind === bound.mintKind &&
+    security.credentialMintKind(principal.credential) === bound.mintKind
+  );
 }
 
 /**
@@ -1007,6 +1082,19 @@ export class RuntimeAuthFailureLimiter {
     return Math.max(1, Math.ceil((entry.expiresAt - now) / 1_000));
   }
 
+  /** Reserve before an asynchronous check. Only the owner of that attempt
+   * can refund it, once, without affecting a later window for the peer. */
+  reserveAttempt(key: string): () => void {
+    this.recordFailure(key);
+    const reserved = this.#entries.get(key);
+    let released = false;
+    return () => {
+      if (released || !reserved || this.#entries.get(key) !== reserved) return;
+      released = true;
+      if (--reserved.count === 0) this.#entries.delete(key);
+    };
+  }
+
   recordFailure(key: string): void {
     const now = this.#now();
     this.#prune(now);
@@ -1072,6 +1160,7 @@ const STREAMING_MUTATION_PREFIXES: readonly string[] = [
   // createOrchestrationRoutes mounted at /api/orchestration — foreground chat
   // and its continuation, both of which stream model output back.
   '/api/orchestration/chat',
+  '/api/orchestration/chat/with-private-memory',
   '/api/orchestration/chat/:conversationId/continue',
 ];
 
@@ -1444,6 +1533,19 @@ export function isRuntimeRequestPrincipalCurrent(
  * that posts to `route`. `route.path` must be a concrete path.
  */
 export function runtimeRequestPrincipalMayAccessHttpRoute(
+  request: Request,
+  security: CurrentRuntimeRequestPrincipalSecurity,
+  route: { method: string; path: string },
+): boolean {
+  // #6019: decided as the request arrived, not as the caller happens to be
+  // running. A stream re-checking its principal for an event another request
+  // caused must neither lose a pinned credential nor borrow one.
+  return runAsRequest(request, () =>
+    principalMayAccessHttpRoute(request, security, route),
+  );
+}
+
+function principalMayAccessHttpRoute(
   request: Request,
   security: CurrentRuntimeRequestPrincipalSecurity,
   route: { method: string; path: string },

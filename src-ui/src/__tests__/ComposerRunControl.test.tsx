@@ -34,7 +34,7 @@ test('one setup button names current choices, opens every picker, and tracks cha
     'Writer · Sonnet; Ask; Plan',
   );
   fireEvent.click(trigger);
-  expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
   for (const name of [
     'Agent: Writer',
     'Model: Sonnet',
@@ -77,12 +77,14 @@ test('exposes exceptional safety state on the closed trigger', () => {
   );
   const result = render(view('Approval pending; Conversation override'));
   const trigger = screen.getByTestId('run-setup-trigger');
-  expect(trigger.textContent).toContain('⚠');
+  expect(
+    trigger.querySelector('.composer-run-control__safety svg'),
+  ).toBeTruthy();
   expect(trigger.getAttribute('aria-label')).toContain(
     'Approval pending; Conversation override',
   );
   result.rerender(view());
-  expect(trigger.textContent).not.toContain('⚠');
+  expect(trigger.querySelector('.composer-run-control__safety')).toBeNull();
 });
 
 test('neutral conversation changes and approval risk remain separate on the closed trigger', () => {
@@ -99,13 +101,15 @@ test('neutral conversation changes and approval risk remain separate on the clos
   );
   const result = render(view());
   const trigger = screen.getByTestId('run-setup-trigger');
-  expect(trigger.textContent).toContain('·');
-  expect(trigger.textContent).not.toContain('⚠');
+  expect(trigger.querySelector('.composer-run-control__changed')).toBeTruthy();
+  expect(trigger.querySelector('.composer-run-control__safety')).toBeNull();
   expect(trigger.getAttribute('aria-label')).toContain(
     'changed for this conversation',
   );
   result.rerender(view('Full access'));
-  expect(trigger.textContent).toContain('⚠');
+  expect(
+    trigger.querySelector('.composer-run-control__safety svg'),
+  ).toBeTruthy();
   expect(trigger.getAttribute('aria-label')).toContain('Full access');
 });
 
@@ -165,9 +169,9 @@ test('safety is a corner badge and the model has its own untruncated label segme
   const trigger = screen.getByTestId('run-setup-trigger');
   expect(
     trigger.querySelector(
-      '.composer-run-control__marks .composer-run-control__safety',
-    )?.textContent,
-  ).toBe('⚠');
+      '.composer-run-control__marks .composer-run-control__safety svg',
+    ),
+  ).toBeTruthy();
   expect(trigger.getAttribute('aria-label')).toContain('Full access');
   expect(
     trigger.querySelector('.composer-run-control__agent')?.textContent,
@@ -177,7 +181,7 @@ test('safety is a corner badge and the model has its own untruncated label segme
   ).toBe('Mini');
 });
 
-test('a choice that opens its own dialog can close Run setup behind it', () => {
+test('a choice that opens its own dialog can close Agent & model behind it', () => {
   const openHandoff = vi.fn();
   const keep = vi.fn();
   render(
@@ -200,10 +204,10 @@ test('a choice that opens its own dialog can close Run setup behind it', () => {
   fireEvent.click(screen.getByTestId('run-setup-trigger'));
   fireEvent.click(screen.getByRole('button', { name: 'Model: Sonnet' }));
   // An ordinary choice leaves the panel open.
-  expect(screen.getByRole('dialog', { name: 'Agent & model' })).toBeTruthy();
+  expect(screen.getByRole('dialog', { name: 'Run settings' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Agent: Writer' }));
   expect(openHandoff).toHaveBeenCalledOnce();
-  expect(screen.queryByRole('dialog', { name: 'Agent & model' })).toBeNull();
+  expect(screen.queryByRole('dialog', { name: 'Run settings' })).toBeNull();
 });
 
 test('spends visible text on the Model when the Agent mark names the Agent', () => {
@@ -243,9 +247,7 @@ test('the open panel marks the choice that raised the trigger warning', () => {
   const risky = screen.getByRole('button', {
     name: 'Permissions: Full access',
   });
-  expect(risky.querySelector('.composer-choice__safety')?.textContent).toBe(
-    '⚠',
-  );
+  expect(risky.querySelector('.composer-choice__safety svg')).toBeTruthy();
   // The mark sits beside the value, never inside the visible label text.
   expect(risky.querySelector('.composer-choice__value')?.textContent).toBe(
     'Full access',

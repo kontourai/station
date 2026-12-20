@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"The app-read route refuses another chat's Agent a page built from a held automation chat and revokes the read.","inputs":["docs/reference/task-basis-mcp-app.md","src-server/routes/orchestration/tasks.ts"]}
+  ]
+}

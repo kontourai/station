@@ -1,5 +1,5 @@
-import type { IncomingMessage, Server } from 'node:http';
-import type { Socket } from 'node:net';
+import type { IncomingMessage } from 'node:http';
+import type { Duplex } from 'node:stream';
 import {
   TERMINAL_CLOSE,
   TERMINAL_SOCKET_PATH,
@@ -32,6 +32,21 @@ export function terminalGatewayFor(
   app: object,
 ): TerminalGateway<Request> | undefined {
   return gateways.get(app);
+}
+
+export type TerminalUpgradeListener = (
+  request: IncomingMessage,
+  socket: Duplex,
+  head: Buffer,
+) => void;
+
+/**
+ * Where terminal upgrades come from: an HTTP server, or a listener that
+ * checks each upgrade before passing it on (the pinned local listener).
+ */
+export interface TerminalUpgradeSource {
+  on(event: 'upgrade', listener: TerminalUpgradeListener): unknown;
+  off(event: 'upgrade', listener: TerminalUpgradeListener): unknown;
 }
 
 export interface TerminalGatewayLimits {
@@ -108,7 +123,15 @@ export class TerminalGateway<Principal> {
     this.limits = { ...DEFAULT_LIMITS, ...options.limits };
   }
 
-  mount(server: Server, link: Pick<ListenerLink, 'upgraded'>): void {
+  /**
+   * Serves terminal upgrades on one listener. The returned function stops
+   * serving them there: a listener that closes before the gateway stops (a
+   * Wi-Fi listener turned off) calls it, so the gateway keeps nothing for it.
+   */
+  mount(
+    server: TerminalUpgradeSource,
+    link: Pick<ListenerLink, 'upgraded'>,
+  ): () => void {
     const wss = (this.wss ??= new WebSocketServer({
       noServer: true,
       maxPayload: 64 * 1024 + 13,
@@ -122,11 +145,7 @@ export class TerminalGateway<Principal> {
             ? TERMINAL_SOCKET_PROTOCOL
             : false,
     }));
-    const upgrade = (
-      request: IncomingMessage,
-      socket: Socket,
-      head: Buffer,
-    ) => {
+    const upgrade: TerminalUpgradeListener = (request, socket, head) => {
       if (request.url !== TERMINAL_SOCKET_PATH) {
         socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\n\r\n');
         return;
@@ -160,7 +179,13 @@ export class TerminalGateway<Principal> {
       this.heartbeat = setInterval(() => this.ping(), this.limits.heartbeatMs);
       this.heartbeat.unref?.();
     }
-    this.unmounts.push(() => server.off('upgrade', upgrade));
+    const unmount = () => {
+      server.off('upgrade', upgrade);
+      const index = this.unmounts.indexOf(unmount);
+      if (index >= 0) this.unmounts.splice(index, 1);
+    };
+    this.unmounts.push(unmount);
+    return unmount;
   }
 
   stop(): void {

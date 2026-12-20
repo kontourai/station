@@ -23,6 +23,8 @@ import {
   test,
   vi,
 } from 'vitest';
+import { RequiredSlotRecoveryKernel } from '../app-shell/RequiredSlotRenderRecovery';
+import { foundEnginesLede } from '../components/home/found-engines';
 import { activeChatsStore } from '../contexts/active-chats-store';
 import { navigationStore } from '../contexts/navigation-store';
 import { openChatsStore } from '../contexts/open-chats-store';
@@ -32,8 +34,8 @@ import {
 } from '../hooks/useStartSelection';
 import { writeSnooze } from '../utils/activity-snooze-store';
 import { TERMINAL_LINGER_MS } from '../views/home/home-lane-model';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import * as homeLanes from '../views/home/useHomeWorkLanes';
-import { subscribeRequiredSlotFailures } from '../workspace-panes/requiredSlotRecovery';
 import { peerRecordSummary } from './fixtures/peer-delegation-record';
 
 // #928: Activity has no route left, so every Home affordance that used to
@@ -98,6 +100,8 @@ vi.mock('../contexts/useShowSurface', () => ({
   useShowSurfacePage: () => showSurfacePage,
 }));
 
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { HomeView } from '../views/HomeView';
 
 // #2312: Draft rows carry "Discard draft", a server mutation, so Home renders
@@ -187,9 +191,7 @@ const CONTINUE_DECOY = {
   },
 };
 
-vi.mock('../contexts/open-chats-store', async (importOriginal) => {
-  const { useOpenChatStatus } =
-    await importOriginal<typeof import('../contexts/open-chats-store')>();
+vi.mock('../contexts/open-chats-store', async () => {
   // #1582 B9: the work selector shares the store's own predicate rather than
   // restating it, so this double cannot disagree with production about which
   // chats Home may name.
@@ -211,7 +213,6 @@ vi.mock('../contexts/open-chats-store', async (importOriginal) => {
       lifecycleLabel: chat.status === 'sending' ? 'Running' : 'Recent',
     }));
   return {
-    useOpenChatStatus,
     useOpenChats: () => map(Object.entries(fixtures.chats) as [string, any][]),
     useOpenWorkChats: () =>
       map(
@@ -369,6 +370,10 @@ vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   StationHttpError: (
     await importOriginal<typeof import('@kontourai/station-sdk/client')>()
   ).StationHttpError,
+  // The failure translator a failed read's warning is keyed through.
+  envelopeReasons: (
+    await importOriginal<typeof import('@kontourai/station-sdk/client')>()
+  ).envelopeReasons,
   // U1: the layouts read Home makes before routing a row to its Coding layout.
   listProjectLayouts: (_apiBase: string, slug: string) => {
     return (
@@ -412,10 +417,13 @@ vi.mock('../hooks/useSystemStatus', () => ({
 // `FoundEngines.test.tsx` owns. Home's own part is wiring: the lede it hands
 // the composer and the two links it routes.
 vi.mock('../components/home/FoundEngines', () => ({
-  useFoundEngines: () => ({
-    rows: [],
-    lede: 'Station found two coding engines on Test Host, both signed in. You can start right away.',
-  }),
+  useFoundEngines: (_enabled: boolean, canStart: boolean) => {
+    const rows = [
+      { id: 'claude', name: 'Claude Code', step: 'add' },
+      { id: 'codex', name: 'Codex', step: 'add' },
+    ] as const;
+    return { rows, lede: foundEnginesLede(rows, 'Test Host', canStart) };
+  },
   FoundEngines: ({
     onAddProject,
     onConnectElse,
@@ -537,6 +545,13 @@ function continueRow(): HTMLElement {
   return row;
 }
 
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
+
 describe('HomeView', () => {
   test.each(['ready', 'closed'] as const)(
     'shows an idle delegation with %s transport under Just finished until its result is read',
@@ -605,9 +620,9 @@ describe('HomeView', () => {
     },
   );
 
-  test('real Home render errors keep Retry and Close without an initial recovery signal', async () => {
-    const signal = vi.fn();
-    const unsubscribe = subscribeRequiredSlotFailures(signal);
+  test('a built-in Home render error offers kernel recovery actions', () => {
+    const enterSafeMode = vi.fn();
+    const onNavigate = vi.fn();
     const consoleError = vi
       .spyOn(console, 'error')
       .mockImplementation(() => {});
@@ -616,45 +631,27 @@ describe('HomeView', () => {
       .mockImplementation(() => {
         throw new Error('injected real Home render failure');
       });
-    const onNavigate = vi.fn();
     try {
-      renderHomeView({
-        continuation: { type: 'project', slug: 'station' },
-        onNavigate,
-      });
+      render(
+        <QueryClientProvider client={new QueryClient()}>
+          <RequiredSlotRecoveryKernel enterSafeMode={enterSafeMode}>
+            <HomeView continuation={null} onNavigate={onNavigate} />
+          </RequiredSlotRecoveryKernel>
+        </QueryClientProvider>,
+      );
       const failure = screen.getByRole('region', { name: 'Home unavailable' });
       expect(
         within(failure).getByText(/injected real Home render failure/),
       ).toBeTruthy();
-      expect(
+      fireEvent.click(
         within(failure).getByRole('button', { name: 'Close Home' }),
+      );
+      expect(
+        within(failure).getByRole('button', { name: 'Retry' }),
       ).toBeTruthy();
-      expect(signal).not.toHaveBeenCalled();
-      fireEvent.click(within(failure).getByRole('button', { name: 'Retry' }));
-      await waitFor(() => expect(lanes.mock.calls.length).toBeGreaterThan(2));
-      expect(signal).not.toHaveBeenCalled();
-      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-      await waitFor(() =>
-        expect(signal).toHaveBeenCalledExactlyOnceWith({
-          slot: 'home',
-          defaultFiller: 'builtin:workspace-home',
-          reason: 'repeated-render-failure',
-        }),
-      );
-      lanes.mockRestore();
-      fireEvent.click(screen.getByRole('button', { name: 'Close Home' }));
-      expect(onNavigate).toHaveBeenCalledWith({
-        type: 'project',
-        slug: 'station',
-      });
-      await waitFor(() =>
-        expect(
-          screen.queryByRole('region', { name: 'Home unavailable' }),
-        ).toBeNull(),
-      );
-      expect(screen.getByRole('region', { name: 'Home' })).toBeTruthy();
+      expect(enterSafeMode).not.toHaveBeenCalled();
+      expect(onNavigate).not.toHaveBeenCalled();
     } finally {
-      unsubscribe();
       lanes.mockRestore();
       consoleError.mockRestore();
     }
@@ -744,7 +741,7 @@ describe('HomeView', () => {
 
   test('shows guided start/open actions with a concrete selected identity', () => {
     const onNavigate = vi.fn();
-    const newChat = vi.fn();
+    const newChat = vi.fn((event: Event) => event.preventDefault());
     window.addEventListener('station:open-new-chat', newChat, { once: true });
     renderHomeView({ continuation: null, onNavigate });
 
@@ -764,10 +761,12 @@ describe('HomeView', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     expect(newChat).toHaveBeenCalledTimes(1);
-    expect(newChat.mock.calls[0][0].detail).toMatchObject({
-      startWithDefault: true,
-      initialPrompt: 'Help me plan my day',
-      selection: { context: '__global__', agentSlug: 'codex-agent' },
+    expect(newChat.mock.calls[0][0]).toMatchObject({
+      detail: {
+        startWithDefault: true,
+        initialPrompt: 'Help me plan my day',
+        selection: { context: '__global__', agentSlug: 'codex-agent' },
+      },
     });
     fireEvent.click(screen.getByRole('button', { name: /New Project/i }));
     expect(onNavigate).toHaveBeenCalledWith({ type: 'project-new' });
@@ -1151,7 +1150,7 @@ describe('HomeView', () => {
     ['gpt-5.4', 'gpt-5.4', 'Codex · gpt-5.4'],
     ['Model not reported', 'Codex', 'Codex'],
   ])(
-    'the compact start composer names the default selection (%s) on Run setup',
+    'the compact start composer names the default selection (%s) on Agent & model',
     (modelLabel, expected, accessibleName) => {
       fixtures.defaultModelLabel = modelLabel;
       fixtures.sessions = [workSession()];
@@ -1185,7 +1184,7 @@ describe('HomeView', () => {
   test('with no Agent to offer the chip asks for one and Start still goes (first run)', () => {
     fixtures.defaultAgent = undefined;
     fixtures.sessions = [workSession()];
-    const newChat = vi.fn();
+    const newChat = vi.fn((event: Event) => event.preventDefault());
     window.addEventListener('station:open-new-chat', newChat, { once: true });
     renderHomeView({ continuation: null, onNavigate: vi.fn() });
     const form = screen.getByRole('form', { name: 'Start work' });
@@ -1200,7 +1199,7 @@ describe('HomeView', () => {
     );
     fireEvent.click(within(form).getByRole('button', { name: 'Start' }));
     // No Agent is pinned: the dock's automatic start prepares one.
-    expect(newChat.mock.calls[0][0].detail.selection).toEqual({
+    expect(newChat.mock.calls[0][0]).toHaveProperty('detail.selection', {
       context: '__global__',
     });
   });
@@ -1392,7 +1391,7 @@ describe('HomeView', () => {
     const idle = screen.getByRole('region', { name: /^Idle/ });
     expect(within(idle).queryByText('Never prompted title')).toBeNull();
     expect(within(idle).getByText('Worked session title')).toBeTruthy();
-    expect(screen.queryByRole('region', { name: /^Running/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: /^Working/ })).toBeNull();
   });
 
   // #2312: a Draft is discarded by the SERVER (so every device agrees), from
@@ -1633,12 +1632,12 @@ describe('HomeView', () => {
     expect(
       screen.getAllByRole('textbox', { name: 'What would you like done?' }),
     ).toHaveLength(1);
-    // The lede names the computer, in the composer, under the heading.
+    // The default Agent can already run, even though both engines are suggestions.
     expect(
-      screen
-        .getByRole('form', { name: 'Start work' })
-        .textContent?.includes('Station found two coding engines on Test Host'),
-    ).toBe(true);
+      screen.getByRole('form', { name: 'Start work' }).textContent,
+    ).toContain(
+      'Station found two coding engines on Test Host. Ready to chat.',
+    );
     // The numbered setup cards are gone; so is the wizard's re-entry card.
     expect(screen.queryByText(/Choose your AI/)).toBeNull();
     expect(screen.queryByText(/Add a Project, if you need one/)).toBeNull();
@@ -1746,13 +1745,13 @@ describe('HomeView', () => {
 
     renderHomeView({ continuation: null, onNavigate: vi.fn() });
 
-    const active = screen.getByRole('region', { name: 'Running · 1' });
+    const active = screen.getByRole('region', { name: 'Working · 1' });
     const recentlyFinished = screen.getByRole('region', {
       name: 'Just finished · 1',
     });
     expect(within(active).getByText('Keep working')).toBeTruthy();
     expect(
-      within(active).getByText('Running', { selector: '.inbox-row__word' }),
+      within(active).getByText('Working', { selector: '.inbox-row__word' }),
     ).toBeTruthy();
     expect(
       within(recentlyFinished).getByText('Repair the failed run'),
@@ -1800,8 +1799,11 @@ describe('HomeView', () => {
     // The Continue row reads like every work row: no invented Agent, the
     // project, and the Task's own status rather than a session lifecycle.
     expect(continueRow().textContent).toContain('Durable local work');
-    expect(continueRow().textContent).toContain('Task · station');
+    expect(continueRow().textContent).toMatch(/station/i);
     expect(continueRow().textContent).toContain('Task · To do');
+    // The kind is said once: "Task · To do", then the project, not "Task ·
+    // station" again.
+    expect(continueRow().textContent?.match(/Task/g)).toHaveLength(1);
     expect(screen.queryByRole('button', { name: 'View Activity' })).toBeNull();
     expect(onNavigate).not.toHaveBeenCalled();
     onNavigate.mockClear();
@@ -2348,6 +2350,50 @@ describe('HomeView remote-session read augmentation (station#1097)', () => {
       ).toHaveLength(hasLocalWork ? 0 : 1);
     },
   );
+
+  test('a temporary remote-inventory failure can be hidden until it changes; a refusal cannot', () => {
+    fixtures.projects = [];
+    fixtures.remoteSessionsError = new StationHttpError(503);
+    const hide = { name: 'Hide until it changes' };
+    const ui = () => (
+      <QueryClientProvider client={new QueryClient()}>
+        <HiddenWarningsPreviewContext.Provider value={true}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'home-remote-test',
+              observation: null,
+            }}
+          >
+            <HomeView continuation={null} onNavigate={vi.fn()} />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
+      </QueryClientProvider>
+    );
+    try {
+      const { rerender, unmount } = render(ui());
+      fireEvent.click(screen.getByRole('button', hide));
+      expect(
+        screen.queryByRole('button', { name: 'Retry remote work' }),
+      ).toBeNull();
+      rerender(ui());
+      expect(
+        screen.queryByRole('button', { name: 'Retry remote work' }),
+      ).toBeNull();
+      unmount();
+
+      fixtures.remoteSessionsError = new StationHttpError(403, undefined, {
+        code: 'insufficient_scope',
+      });
+      render(ui());
+      expect(screen.getByRole('alert').textContent).toContain(
+        'Ask the Station operator for access to remote work.',
+      );
+      expect(screen.queryByRole('button', hide)).toBeNull();
+    } finally {
+      localStorage.clear();
+    }
+  });
 
   test('can retry a temporary remote-inventory failure on a fresh Station', () => {
     fixtures.projects = [];

@@ -144,7 +144,31 @@ export async function runKnowledgeSearch(
     },
   );
   // On stderr, so `--json` output keeps its shape.
+  if (report?.mode === 'local')
+    console.error(
+      report.semanticUnavailable
+        ? 'Search model unavailable. Searched local records by text.'
+        : report.emptyIndex
+          ? 'Nothing indexed yet. Searched local records by text.'
+          : 'Searched local records by text.',
+    );
+  if (report?.mode === 'hybrid')
+    console.error('Combined local text and indexed matches.');
+  if (report?.skippedRoots?.length)
+    console.error(`Skipped sources: ${report.skippedRoots.join(', ')}.`);
+  if (report?.incompleteRoots?.length)
+    console.error(
+      `Some files could not be read in ${report.incompleteRoots.join(', ')}.`,
+    );
+  if (report?.scanLimitReached)
+    console.error('Search reached its scan limit. Results may be incomplete.');
   for (const stale of report?.staleRoots ?? []) {
+    if (report?.mode === 'hybrid' || report?.mode === 'local') {
+      console.error(
+        `Warning: skipped the outdated index for ${stale.rootId}. Run: station knowledge reindex --root=${stale.rootId}`,
+      );
+      continue;
+    }
     console.error(
       stale.reason === 'embedding-changed'
         ? `Warning: ${stale.rootId} was indexed with a different embedding model and was not searched. Run: station knowledge reindex --root=${stale.rootId}`
@@ -153,7 +177,9 @@ export async function runKnowledgeSearch(
   }
   if (report && report.staleRecords > 0) {
     console.error(
-      `Warning: ${report.staleRecords} record(s) changed since they were indexed; their excerpts were withheld. Reindex to search them.`,
+      report.mode === 'hybrid'
+        ? `Warning: skipped outdated excerpts from ${report.staleRecords} indexed record(s). Rebuild the index for current model matches.`
+        : `Warning: ${report.staleRecords} record(s) changed since they were indexed; their excerpts were withheld. Reindex to search them.`,
     );
   }
 

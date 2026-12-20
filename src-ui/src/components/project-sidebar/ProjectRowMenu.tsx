@@ -9,6 +9,7 @@ import { useNavigationActions } from '../../contexts/NavigationContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
+import { dismissOnEscape } from '../../hooks/useMenuFocus';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { ProjectDeleteConfirm } from '../../views/project-settings/ProjectDeleteConfirm';
 import {
@@ -273,12 +274,7 @@ function ProjectRenameInput({
         value={value}
         disabled={pending}
         onChange={(event) => setValue(event.target.value)}
-        onKeyDown={(event) => {
-          if (event.key === 'Escape') {
-            event.stopPropagation();
-            onClose();
-          }
-        }}
+        onKeyDown={(event) => dismissOnEscape(event, onClose)}
       />
       <WriteOutcome
         state={write.state}

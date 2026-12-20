@@ -13,9 +13,13 @@ import {
 } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
+import { CheckGlyph, LockGlyph, TimeGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageFrame } from '../../components/page-frame';
+import { InvitationAccess } from '../../components/people/InvitationAccess';
+import { ROLE_NAMES } from '../../components/people/projectRoles';
 import { ErrorState, SkeletonList } from '../../components/state';
+import { navigationStore } from '../../contexts/navigation-store';
 import { clearTranscriptWindowCache } from '../../hooks/orchestration/transcriptWindowCache';
 import { clearOfflineReading } from '../../lib/offlineReading';
 import { errorText, userFacingErrorMessage } from '../../utils/errorText';
@@ -26,6 +30,7 @@ import {
   readAccountEntryContinuation,
   rememberSharedWork,
   type SharedWorkDestination,
+  sharedWorkDestination,
 } from './account-entry-continuation';
 import './account-entry.css';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
@@ -48,11 +53,44 @@ export function AccountEntryPage({ apiBase }: { apiBase: string }) {
   const [client] = useState(() => new QueryClient());
   const [entry, setEntry] = useState({ flow: browserFlow, generation: 0 });
   useEffect(() => {
-    const receive = () => {
+    const receive = (event?: HashChangeEvent) => {
+      if (event?.newURL && event.newURL !== window.location.href) return;
       const fragment = new URLSearchParams(window.location.hash.slice(1));
-      if (!fragment.has('invitation') && !fragment.has('token')) return;
+      const previous = event?.oldURL
+        ? sharedWorkDestination(
+            new URLSearchParams(new URL(event.oldURL).hash.slice(1)),
+          )
+        : undefined;
+      const memberLink =
+        window.location.pathname === '/account' &&
+        (fragment.has('discussion') ||
+          (!fragment.has('invitation') &&
+            (fragment.has('project') ||
+              fragment.has('share') ||
+              fragment.has('accepted') ||
+              (previous && !window.location.hash))));
+      if (!memberLink && !fragment.has('invitation') && !fragment.has('token'))
+        return;
       const flow = readAccountEntryContinuation();
-      setEntry((current) => ({ flow, generation: current.generation + 1 }));
+      const open = () =>
+        setEntry((current) => ({ flow, generation: current.generation + 1 }));
+      if (!memberLink) return open();
+      const from = event ? previous : browserFlow.destination;
+      if (
+        from &&
+        from.projectId === flow.destination?.projectId &&
+        from.shareId === flow.destination.shareId &&
+        from.discussion === flow.destination.discussion &&
+        from.accepted === flow.destination.accepted
+      )
+        return;
+      // The browser has already changed its fragment. Keep the old Task in
+      // the address bar until the author agrees to leave their unsent reply.
+      if (from) rememberSharedWork(from);
+      navigationStore.runNavigationGuards(() => {
+        rememberSharedWork(flow.destination);
+        open();
+      });
     };
     window.addEventListener('hashchange', receive);
     receive();
@@ -83,6 +121,7 @@ export function AccountEntryView({
     resetToken?: string;
     authenticationError?: boolean;
     invalidInvitation?: boolean;
+    invalidDiscussion?: boolean;
   };
 }) {
   const client = useQueryClient();
@@ -94,13 +133,21 @@ export function AccountEntryView({
     };
   }, []);
   const [invitation, setInvitation] = useState(initialFlow.invitation);
+  const [invalidInvitation, setInvalidInvitation] = useState(
+    initialFlow.invalidInvitation,
+  );
   const [mode, setMode] = useState<
     'sign-in' | 'register' | 'recover' | 'reset'
   >(initialFlow.resetToken ? 'reset' : 'sign-in');
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
-  const [notice, setNotice] = useState<string>();
+  const [showPassword, setShowPassword] = useState(false);
+  const [notice, setNotice] = useState<string | undefined>(
+    initialFlow.invalidDiscussion
+      ? 'This discussion is unavailable.'
+      : undefined,
+  );
   const [error, setError] = useState<string | undefined>(
     initialFlow.authenticationError
       ? 'Sign-in could not be completed. Try again, or contact this Station’s operator.'
@@ -145,8 +192,7 @@ export function AccountEntryView({
   const passkey = useMutation({ gcTime: 0, mutationFn: runPasskeyCeremony });
   const busy = mutation.isPending || passkey.isPending;
   const login = descriptor.data?.login;
-  const createAndSignIn =
-    !!initialFlow.invitationShareId && login?.kind === 'username-password';
+  const createAndSignIn = !!invitation && login?.kind === 'username-password';
   const endpoint = (operation: string) =>
     descriptor.data?.endpoints.find(
       (candidate) =>
@@ -155,7 +201,13 @@ export function AccountEntryView({
   const passkeyPath = (operation: string) =>
     passkeysSupported() ? endpoint(operation) : undefined;
 
+  function clearPassword() {
+    setPassword('');
+    setShowPassword(false);
+  }
+
   async function passkeyEntry(kind: 'sign-in' | 'register' | 'recover') {
+    clearPassword();
     setError(undefined);
     setNotice(undefined);
     try {
@@ -208,12 +260,13 @@ export function AccountEntryView({
   }
   function changeMode(next: typeof mode) {
     setMode(next);
-    setPassword('');
+    clearPassword();
     setError(undefined);
     setNotice(undefined);
   }
 
   async function externalSignIn(path: string) {
+    clearPassword();
     setError(undefined);
     try {
       const result = await mutation.mutateAsync({
@@ -250,6 +303,7 @@ export function AccountEntryView({
   }
 
   async function submit() {
+    setShowPassword(false);
     setError(undefined);
     setNotice(undefined);
     try {
@@ -326,6 +380,21 @@ export function AccountEntryView({
       mutation.reset();
     }
   }
+  function openSharedProjects() {
+    if (busy) return;
+    // A used link cannot prove who joined. Forget just this invitation and
+    // ask the current account for its own catalogue, with no Task selected.
+    if (invitation) clearAccountEntryContinuation(invitation);
+    setInvalidInvitation(false);
+    rememberSharedWork();
+    setDestination(undefined);
+    setInvitation(undefined);
+    setEmail('');
+    setName('');
+    changeMode('sign-in');
+    void client.resetQueries({ queryKey: ['account', apiBase, 'session'] });
+  }
+
   async function join() {
     if (!invitation) return;
     setError(undefined);
@@ -368,6 +437,7 @@ export function AccountEntryView({
   async function signOut() {
     const path = endpoint('logout');
     if (!path) return;
+    clearPassword();
     setError(undefined);
     try {
       await clearOfflineReading();
@@ -415,28 +485,35 @@ export function AccountEntryView({
         }}
       />
     ) : undefined;
-  const passkeyChoice =
-    mode === 'sign-in' && passkeyPath('passkey-sign-in') ? (
-      <Button disabled={busy} onClick={() => void passkeyEntry('sign-in')}>
-        Sign in with a passkey
-      </Button>
-    ) : mode === 'register' && invitation && passkeyPath('passkey-register') ? (
-      <Button disabled={busy} onClick={() => void passkeyEntry('register')}>
-        Create account with a passkey
-      </Button>
-    ) : mode === 'reset' && passkeyPath('passkey-recover') ? (
-      <Button disabled={busy} onClick={() => void passkeyEntry('recover')}>
-        Add a passkey instead
-      </Button>
-    ) : undefined;
+  const passkeyMode =
+    mode === 'sign-in' && passkeyPath('passkey-sign-in')
+      ? 'sign-in'
+      : mode === 'register' && invitation && passkeyPath('passkey-register')
+        ? 'register'
+        : mode === 'reset' && passkeyPath('passkey-recover')
+          ? 'recover'
+          : undefined;
+  const passkeyLabels = {
+    'sign-in': 'Sign in with a passkey',
+    register: 'Create account with a passkey',
+    recover: 'Add a passkey instead',
+  };
 
+  const stationAddress = (
+    <span className="account-entry__address">
+      Station address <bdi>{new URL(apiBase).origin}</bdi>
+    </span>
+  );
+  const signOutButton = endpoint('logout') && (
+    <Button variant="ghost" disabled={busy} onClick={() => void signOut()}>
+      Sign out
+    </Button>
+  );
   const accountControls = (
     <>
       {passkeyPanel}
-      {endpoint('logout') && (
-        <Button disabled={busy} onClick={() => void signOut()}>
-          Sign out
-        </Button>
+      {signOutButton && (
+        <div className="account-entry__actions">{signOutButton}</div>
       )}
     </>
   );
@@ -444,7 +521,25 @@ export function AccountEntryView({
   // access) renders inside this same card: give it desktop width while the
   // sign-in, invitation-accept, and recovery flows keep the compact form.
   const guestHome =
-    !!session.data && (joined || (mode !== 'reset' && !invitation));
+    !!session.data &&
+    !invalidInvitation &&
+    (joined || (mode !== 'reset' && !invitation));
+  const sharedTask = guestHome && destination?.shareId;
+  function pageTitle() {
+    if (invalidInvitation) return 'Project invitation';
+    if (sharedTask) return 'Shared Task';
+    if (joined) return 'You joined the Project';
+    if (mode === 'reset')
+      return endpoint('passkey-recover')
+        ? 'Recover your account'
+        : 'Choose a new password';
+    if (invitation)
+      return invitationView
+        ? `Join ${invitationView.projectName}`
+        : 'Project invitation';
+    return session.data ? 'Projects shared with you' : 'Sign in to Station';
+  }
+
   return (
     <main className="account-entry">
       <div
@@ -457,40 +552,31 @@ export function AccountEntryView({
         <PageFrame
           routeIdentity="account-entry"
           spec={{
-            eyebrow: 'Station',
-            title:
-              guestHome && destination?.shareId
-                ? 'Shared Task'
-                : joined
-                  ? 'You joined the Project'
-                  : mode === 'reset'
-                    ? endpoint('passkey-recover')
-                      ? 'Recover your account'
-                      : 'Choose a new password'
-                    : invitation
-                      ? invitationView
-                        ? `Join ${invitationView.projectName}`
-                        : 'Join your Project'
-                      : session.data
-                        ? 'Projects shared with you'
-                        : 'Sign in to Station',
-            subtitle: `${descriptor.data?.displayName ?? 'Your Station account'} · ${new URL(apiBase).host}`,
+            eyebrow: guestHome
+              ? 'Station'
+              : (descriptor.data?.displayName ?? 'Station'),
+            title: pageTitle(),
+            subtitle: stationAddress,
             width: 'narrow',
             body: 'flow',
+            className: guestHome
+              ? 'page-frame--mobile-inline-actions'
+              : undefined,
           }}
         >
           {invitationView && invitation && mode !== 'reset' && (
             <div className="account-entry__invitation">
               <p>
                 {invitationView.inviterName} invited you as a{' '}
-                <strong>
-                  {invitationView.role === 'admin'
-                    ? 'Project admin'
-                    : invitationView.role}
-                </strong>
-                .
+                <strong>{ROLE_NAMES[invitationView.role]}</strong>.
               </p>
-              <p>Expires {formatDateTime(invitationView.expiresAt)}.</p>
+              <InvitationAccess role={invitationView.role} />
+              <p className="account-entry__expiry">
+                <TimeGlyph /> Expires{' '}
+                <time dateTime={invitationView.expiresAt}>
+                  {formatDateTime(invitationView.expiresAt)}
+                </time>
+              </p>
               {invitationView.recipientEmail && (
                 <p>
                   Use an account with the verified email{' '}
@@ -499,15 +585,12 @@ export function AccountEntryView({
               )}
             </div>
           )}
-          {initialFlow.invalidInvitation ? (
-            <ErrorState
-              title="Invitation unavailable"
-              description="This invitation link is incomplete or invalid. Ask the inviter for a new link."
-            />
-          ) : descriptor.isPending ? (
+          {descriptor.isPending ? (
             <SkeletonList count={2} />
           ) : descriptor.isError ? (
             <ErrorState
+              className="account-entry__recovery"
+              variant="compact"
               title="Sign-in is unavailable"
               description="Couldn't load this Station's account service. Contact its operator or try again."
               action={
@@ -516,14 +599,34 @@ export function AccountEntryView({
             />
           ) : invitation && mode !== 'reset' && preview.isPending ? (
             <SkeletonList count={2} label="Checking invitation" />
-          ) : invitation && mode !== 'reset' && preview.isError ? (
+          ) : invalidInvitation ||
+            (invitation && mode !== 'reset' && preview.isError) ? (
             <ErrorState
+              className="account-entry__recovery"
+              variant="compact"
               title="Invitation unavailable"
-              description="It may have expired, been accepted, or been cancelled. Ask the inviter for a new link."
+              description="If you already joined, open Shared Projects. Otherwise, ask the sender for a new link."
               action={
-                <Button onClick={() => void preview.refetch()}>
-                  Check invitation again
-                </Button>
+                <div className="account-entry__actions">
+                  {invitation && (
+                    <Button
+                      variant="ghost"
+                      tone="link"
+                      disabled={busy}
+                      onClick={() => void preview.refetch()}
+                    >
+                      Retry
+                    </Button>
+                  )}
+                  <Button
+                    variant="primary"
+                    aria-label="Open shared Projects"
+                    disabled={busy}
+                    onClick={openSharedProjects}
+                  >
+                    Shared Projects
+                  </Button>
+                </div>
               }
             />
           ) : session.isPending ? (
@@ -538,58 +641,75 @@ export function AccountEntryView({
             />
           ) : session.data && mode !== 'reset' ? (
             <>
-              {(invitation || !destination?.shareId) && (
-                <>
+              {(invitation || !destination?.projectId) && (
+                <div className="account-entry__identity">
                   <p>
                     Signed in as{' '}
-                    <strong>{session.data.principal.display}</strong>
+                    <strong>
+                      <bdi>{session.data.principal.display}</bdi>
+                    </strong>
                   </p>
                   {session.data.contacts.map((contact) => (
                     <p key={contact.value}>{contact.value}</p>
                   ))}
-                </>
+                </div>
               )}
               {invitation ? (
-                <Button
-                  variant="primary"
-                  pending={busy}
-                  pendingLabel="Joining…"
-                  onClick={() => void join()}
-                >
-                  Accept invitation
-                </Button>
+                <>
+                  <div className="account-entry__actions">
+                    {signOutButton}
+                    <Button
+                      variant="primary"
+                      pending={busy}
+                      pendingLabel="Joining…"
+                      onClick={() => void join()}
+                    >
+                      <CheckGlyph /> Accept invitation
+                    </Button>
+                  </div>
+                  {passkeyPanel}
+                </>
               ) : (
-                <LazyBoundary
-                  key={`${apiBase}:${session.data.principal.id}`}
-                  load={loadGuestDeviceOnboarding}
-                  componentProps={{
-                    apiBase,
-                    principalId: session.data.principal.id,
-                    destination,
-                    onWorkChange: setDestination,
-                    onAccountRequired: () => {
-                      setJoined(false);
-                      void client.resetQueries({
-                        queryKey: ['account', apiBase, 'session'],
-                      });
-                    },
-                  }}
-                  pending={
-                    <SkeletonList count={2} label="Opening shared Projects" />
-                  }
-                />
-              )}
-              {destination?.shareId && !invitation ? (
-                <details>
-                  <summary>Account · {session.data.principal.display}</summary>
-                  {accountControls}
-                </details>
-              ) : (
-                accountControls
+                <>
+                  <LazyBoundary
+                    key={`${apiBase}:${session.data.principal.id}`}
+                    load={loadGuestDeviceOnboarding}
+                    componentProps={{
+                      apiBase,
+                      principalId: session.data.principal.id,
+                      destination,
+                      onWorkChange: (next?: SharedWorkDestination) => {
+                        setJoined(false);
+                        setDestination(next);
+                      },
+                      onAccountRequired: () => {
+                        setJoined(false);
+                        void client.resetQueries({
+                          queryKey: ['account', apiBase, 'session'],
+                        });
+                      },
+                    }}
+                    pending={
+                      <SkeletonList count={2} label="Opening shared Projects" />
+                    }
+                  />
+                  {destination?.projectId ? (
+                    <details className="account-entry__account">
+                      <summary>
+                        Account · {session.data.principal.display}
+                      </summary>
+                      {stationAddress}
+                      {accountControls}
+                    </details>
+                  ) : (
+                    accountControls
+                  )}
+                </>
               )}
             </>
           ) : login?.kind === 'redirect' ? (
-            <>
+            <div className="account-entry__actions">
+              {externalChoices}
               <Button
                 variant="primary"
                 onClick={() => {
@@ -600,17 +720,47 @@ export function AccountEntryView({
               >
                 Continue to sign in
               </Button>
-              {externalChoices}
-            </>
+            </div>
           ) : login?.kind === 'email-password' ||
             login?.kind === 'username-password' ? (
             <>
               <form
+                className="account-entry__credentials"
                 onSubmit={(event) => {
                   event.preventDefault();
                   void submit();
                 }}
               >
+                {invitation &&
+                  login.signUpPath &&
+                  (mode === 'sign-in' || mode === 'register') && (
+                    <fieldset
+                      className="segmented account-entry__modes"
+                      disabled={busy}
+                    >
+                      <legend className="sr-only">Station account</legend>
+                      <button
+                        type="button"
+                        className="segmented__option"
+                        aria-pressed={mode === 'sign-in'}
+                        onClick={() =>
+                          mode !== 'sign-in' && changeMode('sign-in')
+                        }
+                      >
+                        Existing account
+                      </button>
+                      <button
+                        type="button"
+                        className="segmented__option"
+                        aria-pressed={mode === 'register'}
+                        onClick={() =>
+                          mode !== 'register' && changeMode('register')
+                        }
+                      >
+                        Create an account
+                      </button>
+                    </fieldset>
+                  )}
                 {mode === 'register' && login.kind === 'email-password' && (
                   <label>
                     Your name
@@ -647,64 +797,91 @@ export function AccountEntryView({
                   </label>
                 )}
                 {mode !== 'recover' && (
-                  <label>
-                    {mode === 'reset' ? 'New password' : 'Password'}
-                    <input
-                      type="password"
-                      required
-                      minLength={mode === 'sign-in' ? undefined : 12}
-                      maxLength={128}
-                      value={password}
-                      onChange={(event) => setPassword(event.target.value)}
-                      autoComplete={
-                        mode === 'sign-in' ? 'current-password' : 'new-password'
-                      }
+                  <div className="account-entry__password">
+                    <label>
+                      {mode === 'reset' ? 'New password' : 'Password'}
+                      <input
+                        type={showPassword ? 'text' : 'password'}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        spellCheck={false}
+                        required
+                        placeholder={
+                          mode === 'sign-in'
+                            ? undefined
+                            : 'At least 12 characters'
+                        }
+                        minLength={mode === 'sign-in' ? undefined : 12}
+                        maxLength={128}
+                        value={password}
+                        onChange={(event) => setPassword(event.target.value)}
+                        autoComplete={
+                          mode === 'sign-in'
+                            ? 'current-password'
+                            : 'new-password'
+                        }
+                        disabled={busy}
+                      />
+                    </label>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      tone="link"
                       disabled={busy}
-                    />
-                  </label>
+                      onClick={() => setShowPassword((visible) => !visible)}
+                    >
+                      {showPassword ? 'Hide' : 'Show'}{' '}
+                      <span className="sr-only">password</span>
+                    </Button>
+                  </div>
                 )}
-                <Button
-                  variant="primary"
-                  type="submit"
-                  pending={busy}
-                  pendingLabel="Working…"
-                >
-                  {mode === 'register'
-                    ? createAndSignIn
-                      ? 'Create account and sign in'
-                      : 'Create account'
-                    : mode === 'recover'
-                      ? 'Send reset link'
-                      : mode === 'reset'
-                        ? 'Update password'
-                        : 'Sign in'}
-                </Button>
-              </form>
-              {passkeyChoice && (
-                <div className="account-entry__alternative">
-                  {passkeyChoice}
-                </div>
-              )}
-              <div className="account-entry__links">
-                {login.kind === 'username-password' && mode === 'sign-in' && (
-                  <p>
-                    Need help signing in? Ask the Station operator for a
-                    recovery link.
-                  </p>
-                )}
-                {invitation && login.signUpPath && mode === 'sign-in' && (
+                <div className="account-entry__actions">
+                  {login.kind === 'username-password' && mode === 'sign-in' && (
+                    <details className="account-entry__help">
+                      <summary>Help</summary>
+                      <p>Ask the Station operator for a recovery link.</p>
+                    </details>
+                  )}
+                  {passkeyMode && (
+                    <Button
+                      aria-label={passkeyLabels[passkeyMode]}
+                      disabled={busy}
+                      onClick={() => void passkeyEntry(passkeyMode)}
+                    >
+                      <LockGlyph /> Passkey
+                    </Button>
+                  )}
                   <Button
-                    disabled={busy}
-                    onClick={() => changeMode('register')}
+                    variant="primary"
+                    type="submit"
+                    aria-label={
+                      !busy && mode === 'register' && createAndSignIn
+                        ? 'Create account and sign in'
+                        : undefined
+                    }
+                    pending={busy}
+                    pendingLabel="Working…"
                   >
-                    Create an account
+                    {mode === 'register'
+                      ? 'Create account'
+                      : mode === 'recover'
+                        ? 'Send reset link'
+                        : mode === 'reset'
+                          ? 'Update password'
+                          : 'Sign in'}
                   </Button>
-                )}
-                {mode !== 'sign-in' && (
-                  <Button disabled={busy} onClick={() => changeMode('sign-in')}>
-                    Back to sign in
-                  </Button>
-                )}
+                </div>
+              </form>
+              <div className="account-entry__actions">
+                {mode !== 'sign-in' &&
+                  (mode !== 'register' || !invitation || !login.signUpPath) && (
+                    <Button
+                      disabled={busy}
+                      onClick={() => changeMode('sign-in')}
+                    >
+                      Back to sign in
+                    </Button>
+                  )}
                 {mode === 'sign-in' && endpoint('request-recovery') && (
                   <Button
                     variant="ghost"
@@ -715,11 +892,11 @@ export function AccountEntryView({
                     Forgot password?
                   </Button>
                 )}
+                {externalChoices}
               </div>
-              {externalChoices}
             </>
           ) : externalChoices?.length ? (
-            externalChoices
+            <div className="account-entry__actions">{externalChoices}</div>
           ) : (
             <p>
               This provider uses its own sign-in interface. Contact the Station

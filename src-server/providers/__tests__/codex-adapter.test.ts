@@ -15,7 +15,10 @@ import { PassThrough, Writable } from 'node:stream';
 import { FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY } from '@kontourai/station-contracts/provider';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { builtinStationControlServerPath } from '../../runtime/bootstrap/station-control-runtime-env.js';
+import {
+  builtinStationControlServerPath,
+  builtinStationKnowledgeServerPath,
+} from '../../runtime/bootstrap/station-control-runtime-env.js';
 import {
   mintStationControlMcpHeaderAuth,
   revokeStationControlMcpToken,
@@ -735,7 +738,12 @@ describe('CodexAdapter', () => {
         observedAt: expect.any(String),
         baselineAt: expect.any(String),
         windows: [
-          { id: 'primary', usedPercent: 42, observedAt: expect.any(String) },
+          {
+            id: 'primary',
+            scope: 'account',
+            usedPercent: 42,
+            observedAt: expect.any(String),
+          },
         ],
       },
     });
@@ -754,7 +762,12 @@ describe('CodexAdapter', () => {
         observedAt: expect.any(String),
         baselineAt: expect.any(String),
         windows: [
-          { id: 'primary', usedPercent: 42, observedAt: expect.any(String) },
+          {
+            id: 'primary',
+            scope: 'account',
+            usedPercent: 42,
+            observedAt: expect.any(String),
+          },
         ],
       },
     });
@@ -767,7 +780,10 @@ describe('CodexAdapter', () => {
     expect(processFactory).toHaveBeenNthCalledWith(1, {
       CODEX_HOME: '/profile',
     });
-    expect(processFactory).toHaveBeenNthCalledWith(2, undefined);
+    // The global read passes no profile environment (no arguments at all).
+    expect(
+      (processFactory.mock.calls[1] as unknown[] | undefined)?.[0],
+    ).toBeUndefined();
   });
 
   test('merges a sparse rolling update onto its pull baseline without clearing null account metadata', async () => {
@@ -818,6 +834,63 @@ describe('CodexAdapter', () => {
       },
     });
     await adapter.stopAll();
+  });
+
+  test('a model quota notification leaves the account weekly window unchanged', async () => {
+    const pull = new FakeCodexProcess();
+    const session = new FakeCodexProcess();
+    const processes = [pull, session];
+    const adapter = new CodexAdapter({
+      processFactory: vi.fn(() => processes.shift()!),
+    });
+    const request = { connectionId: 'codex-a' };
+    const read = adapter.readQuotaSnapshot(request);
+    await respondToQuotaRead(pull, {
+      rateLimits: {
+        limitId: 'codex',
+        secondary: { usedPercent: 20, windowDurationMins: 10080 },
+      },
+    });
+    await read;
+    await startQuotaSession({
+      adapter,
+      connectionId: request.connectionId,
+      process: session,
+      threadId: 'quota-account-only',
+    });
+    const modelLimits = {
+      rateLimits: {
+        limitId: 'codex_spark',
+        secondary: { usedPercent: 95, windowDurationMins: 10080 },
+      },
+    };
+    try {
+      session.stdout.write(
+        `${JSON.stringify({
+          method: 'account/rateLimits/updated',
+          params: modelLimits,
+        })}\n`,
+      );
+      await flushIo();
+
+      await expect(adapter.readQuotaSnapshot(request)).resolves.toMatchObject({
+        snapshot: {
+          windows: [{ id: 'secondary', scope: 'account', usedPercent: 20 }],
+        },
+      });
+      const model = projectCodexQuotaUpdate(
+        modelLimits,
+        request.connectionId,
+        '2026-12-11T00:00:00.000Z',
+      );
+      expect(model?.windows[0]).toMatchObject({
+        id: 'secondary',
+        usedPercent: 95,
+      });
+      expect(model?.windows[0]).not.toHaveProperty('scope');
+    } finally {
+      await adapter.stopAll();
+    }
   });
 
   test('keeps a rolling update in its emitting profile scope, never its sibling profile cache', async () => {
@@ -876,6 +949,7 @@ describe('CodexAdapter', () => {
         windows: [
           {
             id: 'primary',
+            scope: 'account',
             usedPercent: 90,
             observedAt: expect.any(String),
           },
@@ -1156,6 +1230,7 @@ describe('CodexAdapter', () => {
         windows: [
           {
             id: 'primary',
+            scope: 'account',
             usedPercent: 42,
             observedAt: '2026-08-10T12:00:00.000Z',
           },
@@ -4306,6 +4381,8 @@ describe('CodexAdapter', () => {
     await flushIo();
     const opened = await nextEvent(iterator, 'request.opened');
 
+    expect(opened.payload).toMatchObject({ approvalOnceUnavailable: true });
+
     await adapter.respondToRequest(
       'thread-elicitation-data',
       opened.requestId,
@@ -5206,6 +5283,102 @@ describe('CodexAdapter', () => {
       ),
     ).rejects.toThrow(/codex session not found/i);
   });
+
+  test.each([
+    {
+      door: 'process exit',
+      tearDown: (handle: FakeCodexProcess) => handle.emit('exit', 1, null),
+      // Not asserted: this fixture's reap re-emits `exit` with code 0.
+      reason: undefined,
+    },
+    {
+      door: 'process error',
+      tearDown: (handle: FakeCodexProcess) =>
+        handle.emit('error', new Error('kill EPERM')),
+      reason: 'process-error',
+    },
+    {
+      door: 'stdin error',
+      tearDown: (handle: FakeCodexProcess) =>
+        handle.stdin.emit('error', new Error('write EPIPE')),
+      reason: 'process-error',
+    },
+  ])(
+    'unexpected teardown ($door) settles a pending approval with request.resolved before session.exited (#776)',
+    async ({ tearDown, reason }) => {
+      const handle = new FakeCodexProcess();
+      processHandle = handle;
+      const adapter = new CodexAdapter({
+        processFactory: () => handle,
+      });
+      const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+      const threadId = 'thread-teardown-approval';
+
+      const sessionPromise = adapter.startSession({
+        provider: 'codex',
+        threadId,
+        cwd: '/tmp/project',
+      });
+      await flushIo();
+      writeServerMessage(adapter, threadId, {
+        id: '1',
+        result: {
+          userAgent: 'test',
+          codexHome: '/tmp/.codex',
+          platformFamily: 'unix',
+          platformOs: 'linux',
+        },
+      });
+      await flushIo();
+      writeServerMessage(adapter, threadId, {
+        id: '2',
+        result: { thread: { id: 'codex-thread-teardown-approval' } },
+      });
+      await withTimeout(sessionPromise, 'startSession teardown-approval');
+      await nextEvent(iterator, 'session.started');
+      await nextEvent(iterator, 'session.configured');
+
+      writeServerMessage(adapter, threadId, {
+        id: 'approval-teardown-1',
+        method: 'item/permissions/requestApproval',
+        params: {
+          threadId: 'codex-thread-teardown-approval',
+          turnId: 'turn-1',
+          itemId: 'perm-1',
+          reason: 'Needs network access',
+          permissions: { network: { enabled: true }, fileSystem: null },
+        },
+      });
+      await flushIo();
+      const opened = await nextEvent(iterator, 'request.opened');
+      expect(opened.method).toBe('request.opened');
+
+      tearDown(handle);
+
+      const seen: any[] = [];
+      for (;;) {
+        const event = await nextEvent(iterator, `teardown events (${reason})`);
+        seen.push(event);
+        if (event.method === 'session.exited') break;
+      }
+      const methods = seen.map((event) => event.method);
+      const resolvedIndex = methods.indexOf('request.resolved');
+      expect(resolvedIndex).toBeGreaterThanOrEqual(0);
+      expect(resolvedIndex).toBeLessThan(methods.indexOf('session.exited'));
+      expect(seen[resolvedIndex]).toMatchObject({
+        requestId: opened.requestId,
+        status: 'cancelled',
+      });
+      expect(seen.at(-1)).toMatchObject({
+        sessionId: threadId,
+        ...(reason ? { reason } : {}),
+      });
+      // Exactly one settle for the request.
+      expect(methods.filter((method) => method === 'request.resolved')).toEqual(
+        ['request.resolved'],
+      );
+    },
+  );
 
   test('stopAll rejects pending RPC promises and settles pending approvals across sessions', async () => {
     const processA = new FakeCodexProcess();
@@ -7255,6 +7428,88 @@ describe('station#1195: toolServers wire delivery (mcp_servers -c config args)',
 
     await adapter.stopAll();
   });
+
+  test.each([
+    {
+      allowedTools: ['search_knowledge', 'add_knowledge_record'],
+      disabledTools: ['add_knowledge_record'],
+      selected: ['search_knowledge'],
+    },
+    { allowedTools: [], disabledTools: [], selected: [] },
+  ])(
+    'starts Codex with the Knowledge selection $selected and its transport together',
+    async ({ allowedTools, disabledTools, selected }) => {
+      const processHandle = new FakeCodexProcess();
+      let spawnArgs: string[] | undefined;
+      const auth = {
+        url: 'http://127.0.0.1:41031/mcp/station-knowledge',
+        token: 'fixture-credential',
+      };
+      const mint = vi.fn(() => auth);
+      const adapter = new CodexAdapter({
+        processFactory: (_env, args) => {
+          spawnArgs = args;
+          return processHandle;
+        },
+        mintStationKnowledgeMcpAuth: mint,
+      });
+      const threadId = 'knowledge-selection';
+      const start = adapter.startSession({
+        provider: 'codex',
+        confinement: 'host',
+        threadId,
+        cwd: '/tmp/project',
+        agent: {
+          slug: 'research',
+          toolServers: [
+            {
+              id: 'station-knowledge',
+              transport: 'stdio',
+              command: 'node',
+              args: [builtinStationKnowledgeServerPath()],
+              allowedTools,
+              disabledTools,
+            },
+          ],
+        },
+      });
+      await flushIo();
+      writeServerMessage(adapter, threadId, {
+        id: '1',
+        result: { userAgent: 'fixture' },
+      });
+      await flushIo();
+      expect(
+        processHandle.stdin.lines
+          .map(parseLine)
+          .some((line) => line.method === 'config/read'),
+      ).toBe(true);
+      writeServerMessage(adapter, threadId, {
+        id: '2',
+        result: { config: { mcp_servers: {} } },
+      });
+      await flushIo();
+      const request = processHandle.stdin.lines
+        .map(parseLine)
+        .find((line) => line.method === 'thread/start');
+      expect(mint).toHaveBeenCalledWith(threadId, undefined, selected);
+      expect(spawnArgs ?? []).toEqual([]);
+      expect(request.params.config).toMatchObject({
+        'mcp_servers.station-knowledge.url': auth.url,
+        'mcp_servers.station-knowledge.http_headers': {
+          Authorization: 'Bearer ' + auth.token,
+        },
+        'mcp_servers.station-knowledge.enabled_tools': allowedTools,
+        'mcp_servers.station-knowledge.disabled_tools': disabledTools,
+      });
+      writeServerMessage(adapter, threadId, {
+        id: '3',
+        result: { thread: { id: 'codex-knowledge' } },
+      });
+      await withTimeout(start, 'Knowledge start');
+      await adapter.stopSession(threadId);
+    },
+  );
 
   test('SECURITY: delivers the built-in Station credential through private thread config, never argv or env', async () => {
     const processHandle = new FakeCodexProcess();

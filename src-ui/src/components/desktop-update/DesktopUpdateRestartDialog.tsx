@@ -29,6 +29,7 @@ interface DesktopUpdateRestartDialogViewProps {
   impact: DesktopRestartServerImpact;
   turns: TurnsRead;
   installing: boolean;
+  combined?: boolean;
   /** The last install attempt's failure, when it is the latest outcome. */
   installError: Pick<DesktopUpdateError, 'message' | 'reason'> | null;
   onRestart: () => void;
@@ -108,6 +109,7 @@ function DesktopUpdateRestartDialogView({
   impact,
   turns,
   installing,
+  combined,
   installError,
   onRestart,
   onClose,
@@ -125,10 +127,9 @@ function DesktopUpdateRestartDialogView({
             ? 'Station update failed'
             : 'Restart Station to update?'
       }
-      closeLabel="Close update dialog"
+      closeLabel={installing ? undefined : 'Close update dialog'}
       onClose={onClose}
       dismissible={!installing}
-      hideClose={installing}
       historyMode="none"
       returnFocusTarget={returnFocusTarget}
       size="sm"
@@ -140,7 +141,10 @@ function DesktopUpdateRestartDialogView({
           <Button
             variant="primary"
             onClick={onRestart}
-            disabled={awaitingTurns}
+            disabled={
+              awaitingTurns ||
+              (combined && (!turnsMatter || turns.status !== 'ready'))
+            }
             pending={installing}
             pendingLabel="Installing…"
           >
@@ -157,6 +161,12 @@ function DesktopUpdateRestartDialogView({
         )}
         <p>Installed version {currentVersion}</p>
         <p>Update version {version}</p>
+        {combined && (
+          <p>
+            After the app restarts, Station will verify the same server update
+            and apply it when idle.
+          </p>
+        )}
         <ImpactCopy impact={impact} />
         {turnsMatter && <TurnsCopy turns={turns} />}
         {installError && (
@@ -176,10 +186,12 @@ function DesktopUpdateRestartDialogView({
  */
 export function DesktopUpdateRestartDialog({
   state,
+  updateAll,
   onClose,
   returnFocusTarget,
 }: {
   state: DesktopUpdateState;
+  updateAll?: { serverSequence: number; isCurrent: () => boolean };
   onClose: () => void;
   returnFocusTarget?: HTMLElement | null;
 }) {
@@ -222,13 +234,20 @@ export function DesktopUpdateRestartDialog({
       impact={impact}
       turns={turns}
       installing={installing}
+      combined={!!updateAll}
       installError={installError}
       returnFocusTarget={returnFocusTarget}
       onClose={onClose}
       onRestart={() => {
+        if (updateAll && !updateAll.isCurrent()) {
+          onClose();
+          return;
+        }
         setRequestError(null);
         setRequested(true);
-        installDesktopUpdateAndRestart().then(
+        installDesktopUpdateAndRestart(
+          updateAll ? [state.sequence, updateAll.serverSequence] : undefined,
+        ).then(
           // On success the app restarts before this resolves. Any answer
           // that is not `installing` (a failed install, or a refusal because
           // nothing was ready) ends this request.

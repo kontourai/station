@@ -1,13 +1,13 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-sdk';
-import { useMemo, useSyncExternalStore } from 'react';
+import { useMemo } from 'react';
 import type { AgentSummary } from '../types';
 import type { HomeWorkItem } from '../views/home/home-view-model';
 import {
   buildActiveChatTaskItems,
   type ResolveModelLabel,
 } from '../views/home/home-view-model';
-import type { ChatUIState } from './active-chats-state';
 import { activeChatsStore } from './active-chats-store';
+import { useOpenChatStatus } from './open-chat-status';
 
 export interface ChatFocusTarget {
   sessionId?: string;
@@ -26,6 +26,23 @@ export interface ChatFocusTarget {
    */
   sourceInstanceId?: string;
   sourceInstanceName?: string;
+}
+
+// A missing label is recoverable. A missing Station id cannot select a route.
+export function chatFocusSource({
+  sourceInstanceId,
+  sourceInstanceName,
+}: ChatFocusTarget) {
+  if (sourceInstanceId === undefined && sourceInstanceName === undefined)
+    return undefined;
+  if (typeof sourceInstanceId !== 'string' || !sourceInstanceId.trim())
+    return null;
+  return {
+    sourceInstanceId,
+    sourceInstanceName:
+      (typeof sourceInstanceName === 'string' && sourceInstanceName.trim()) ||
+      sourceInstanceId,
+  };
 }
 
 export interface OpenChatsNavigation {
@@ -66,16 +83,9 @@ class OpenChatsStore {
   }
 
   focus(target: ChatFocusTarget) {
-    if (target.sourceInstanceId && target.sourceInstanceName) {
-      // A remote ID may collide with a local conversation ID. Never queue it
-      // for the local navigator; a missing remote handler is intentionally a
-      // no-op rather than a silently wrong local open.
-      void this.navigation?.focusRemote?.(
-        target as Required<
-          Pick<ChatFocusTarget, 'sourceInstanceId' | 'sourceInstanceName'>
-        > &
-          ChatFocusTarget,
-      );
+    const source = chatFocusSource(target);
+    if (source !== undefined) {
+      if (source) void this.navigation?.focusRemote?.({ ...target, ...source });
       return;
     }
     if (!this.navigation) {
@@ -204,11 +214,6 @@ export function openChatIdentitiesSnapshot(): readonly OpenChatIdentity[] {
  * work may name. A chat created and never typed into produced a Continue card
  * naming "New chat" that a reload erased; the store never writes such a chat,
  * so it was never work.
- *
- * Deliberately a second hook rather than a filter inside `useOpenChats`: the
- * dock inbox and the sidebar's mini-inbox list the chats OPEN IN THIS TAB, and
- * a chat the user is looking at belongs in both whatever its contents. Two
- * questions, two selectors, one shared predicate.
  */
 export function useOpenWorkChats(
   agents: AgentSummary[],
@@ -261,101 +266,5 @@ export function useOpenChatInbox(
       ),
     }),
     [agents, chats, sessions, resolveModelLabel],
-  );
-}
-
-export function useOpenChats(
-  agents: AgentSummary[],
-  sessions: OrchestrationSessionSummary[] = [],
-  /**
-   * archive#3391: supplied by a caller that holds the model catalog, so the
-   * rows it renders name a model the same way the New Chat surfaces do.
-   * Omitted by callers with no catalog (the store's own `select`), which then
-   * take `buildActiveChatTaskItems`'s catalog-free default.
-   */
-  resolveModelLabel?: ResolveModelLabel,
-): HomeWorkItem[] {
-  const chats = useOpenChatStatus();
-  return useMemo(
-    () =>
-      buildActiveChatTaskItems({
-        chats,
-        agents,
-        sessions,
-        ...(resolveModelLabel ? { resolveModelLabel } : {}),
-      }),
-    [agents, chats, sessions, resolveModelLabel],
-  );
-}
-
-type OpenChats = ReturnType<typeof activeChatsStore.getSnapshot>;
-
-/**
- * What a streamed token or a composer keystroke rewrites. Status readers ask
- * only whether a chat is streaming, never what it has said so far.
- */
-const STREAMED_OR_TYPED = new Set<keyof ChatUIState>([
-  'streamingMessage',
-  'planArtifact',
-  'activityHint',
-  'isProcessingStep',
-  'input',
-  'inputHistory',
-  'historyIndex',
-  'savedInput',
-]);
-
-function sameChatStatus(a: ChatUIState, b: ChatUIState): boolean {
-  if (a === b) return true;
-  if (Boolean(a.streamingMessage) !== Boolean(b.streamingMessage)) return false;
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
-  for (const key of keys as Set<keyof ChatUIState>) {
-    if (STREAMED_OR_TYPED.has(key)) continue;
-    if (!Object.is(a[key], b[key])) return false;
-  }
-  return true;
-}
-
-let statusRaw: OpenChats | null = null;
-let statusValue: OpenChats | null = null;
-
-/**
- * The open-chat map as its status readers see it: the same reference until
- * a chat is added, removed, reordered, starts or stops streaming, or changes
- * any field other than streamed text and the composer draft.
- *
- * Streaming writes the store once per token, so the dock inbox, Home's work
- * rows and their status facts, all subscribed to the raw map, rebuilt every
- * open chat's row and re-rendered their hosts 20 to 50 times a second while
- * a reply streamed. The rows read only streaming presence, so the rebuild
- * produced the same rows each time.
- */
-export function openChatStatusSnapshot(): OpenChats {
-  const raw = activeChatsStore.getSnapshot();
-  if (raw === statusRaw && statusValue) return statusValue;
-  statusRaw = raw;
-  const previous = statusValue;
-  if (previous) {
-    const keys = Object.keys(raw);
-    const priorKeys = Object.keys(previous);
-    if (
-      keys.length === priorKeys.length &&
-      keys.every(
-        (key, index) =>
-          key === priorKeys[index] && sameChatStatus(previous[key]!, raw[key]!),
-      )
-    )
-      return previous;
-  }
-  statusValue = raw;
-  return raw;
-}
-
-/** Re-renders when a chat's status changes, not per streamed token. */
-export function useOpenChatStatus(): OpenChats {
-  return useSyncExternalStore(
-    activeChatsStore.subscribe,
-    openChatStatusSnapshot,
-    openChatStatusSnapshot,
   );
 }

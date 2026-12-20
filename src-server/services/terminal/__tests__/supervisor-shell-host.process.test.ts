@@ -23,6 +23,7 @@ import { createACPBridgeClient } from '../../acp/acp-bridge-client.js';
 import { AcpSessionTerminals } from '../../acp/acp-session-terminals.js';
 import { ApprovalRegistry } from '../../approvals/approval-registry.js';
 import { PtyWorkloadHost, WorkloadFailure } from '../pty-workload-host.js';
+import { InProcessShellHost } from '../shell-host.js';
 import {
   SupervisorShellHost,
   type WorkloadChannel,
@@ -136,7 +137,73 @@ function count(haystack: string, needle: string): number {
   return haystack.split(needle).length - 1;
 }
 
+describe.each(['in-process', 'supervisor'])(
+  '%s terminal credentials',
+  (owner) => {
+    it.each(['overlay', 'replace'] as const)(
+      'removes Station credentials from %s commands and PTYs',
+      async (environment) => {
+        const home = makeTempDir('workload-env-');
+        const root = await realpath(makeTempDir('workload-env-root-'));
+        const { host, routes } = startHost();
+        const channel = connect(host, routes);
+        const sessions =
+          owner === 'supervisor'
+            ? core(home, root, channel)
+            : new TerminalSessions<string>(
+                home,
+                new InProcessShellHost(new NodePtyAdapter()),
+                {
+                  authorize: () => true,
+                  resolveRoot: async () => root,
+                },
+              );
+        vi.stubEnv('STATION_PRODUCT_TELEMETRY_KEY', 'private-pty-canary-a');
+        try {
+          for (const command of [false, true]) {
+            const { terminalId, exited } = await sessions.openInternal(scope, {
+              cwd: root,
+              cols: 100,
+              rows: 24,
+              ...(command ? { kind: 'command' as const } : {}),
+              launch: {
+                file: process.execPath,
+                environment,
+                args: [
+                  '-e',
+                  `
+                const clean = ![...Object.values(process.env), ...process.argv].some(v => v?.includes('private-pty-canary'));
+                console.log(clean && process.env.TEST_ENGINE_KEY === 'engine-only' ? 'clean-child' : 'bad-child');
+              `,
+                ],
+                env: {
+                  ...(windows ? { SystemRoot: process.env.SystemRoot! } : {}),
+                  TEST_ENGINE_KEY: 'engine-only',
+                  STATION_UI_BOOTSTRAP_TOKEN: 'private-pty-canary-b',
+                  STATION_INTERNAL_API_TOKEN: 'private-pty-canary-c',
+                  Station_Internal_Tenant: 'private-pty-canary-d',
+                },
+              },
+            });
+            expect((await exited).exitCode).toBe(0);
+            expect(await text(sessions, terminalId)).toContain('clean-child');
+          }
+        } finally {
+          vi.unstubAllEnvs();
+          await sessions.dispose();
+          channel.close();
+        }
+      },
+      30_000,
+    );
+  },
+);
+
 describe('terminals as supervisor workloads (real PTYs)', () => {
+  // The lifetime must outlast open, the first read and the disconnect on a
+  // slow runner: if it ends first, the read has no pid and the test no longer
+  // shows the host ending the command after the core has gone (#6701).
+  const BOUNDED_LIFETIME_MS = 5_000;
   it('ends a bounded setup command while no core is attached and keeps that outcome after restart', async () => {
     const home = makeTempDir('bounded-workload-');
     const root = await realpath(makeTempDir('bounded-root-'));
@@ -147,14 +214,16 @@ describe('terminals as supervisor workloads (real PTYs)', () => {
       cwd: root,
       cols: 80,
       rows: 24,
-      maxRuntimeMs: 1000,
+      maxRuntimeMs: BOUNDED_LIFETIME_MS,
       operationId: 'bounded-setup',
       launch: {
         file: process.execPath,
         args: ['-e', 'setInterval(()=>{},1000)'],
       },
     });
-    const pid = (await before.read('operator', scope, opened.terminalId)).pid;
+    const running = await before.read('operator', scope, opened.terminalId);
+    expect(running).toMatchObject({ status: 'running' });
+    const pid = running.pid;
     expect(pid).toEqual(expect.any(Number));
     await before.dispose();
     first.close();
@@ -163,7 +232,7 @@ describe('terminals as supervisor workloads (real PTYs)', () => {
         expect(
           await host.handle({ op: 'attach', workloadId: opened.terminalId }),
         ).toMatchObject({ state: 'exited' }),
-      { timeout: 5_000, interval: 50 },
+      { timeout: BOUNDED_LIFETIME_MS + 10_000, interval: 50 },
     );
     expect(pidAlive(pid!)).toBe(false);
     const next = connect(host, routes);
@@ -174,7 +243,7 @@ describe('terminals as supervisor workloads (real PTYs)', () => {
     expect(await host.handle({ op: 'list' })).toHaveLength(1);
     await after.dispose();
     next.close();
-  });
+  }, 30_000);
 
   it('refuses a bounded launch before spawn when the workload host cannot enforce its lifetime', async () => {
     const calls: WorkloadRequest[] = [];

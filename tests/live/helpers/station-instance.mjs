@@ -297,12 +297,13 @@ export async function startTempHomeInstance({
  * docs/design/local-bootstrap-token.md), then the browser exchanges the
  * one-time token itself via the fragment path — the exact journey
  * `station start` prints for a human.
+ * @param {import('@playwright/test').Page} page
+ * @param {{serverPort: number | string, uiOrigin: string} & ({home: string} | {root: string, instance: string})} target
  */
-export async function pairBrowser(
-  page,
-  { root, instance, serverPort, uiOrigin },
-) {
-  const home = instanceHome(root, instance);
+export async function pairBrowser(page, target) {
+  const { serverPort, uiOrigin } = target;
+  const home =
+    'home' in target ? target.home : instanceHome(target.root, target.instance);
   const secret = readFileSync(
     join(home, 'runtime', 'local-grant.secret'),
     'utf8',

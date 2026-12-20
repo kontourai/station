@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Only the expected Task dispatch reason text changed in the test.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]}
+  ]
+}

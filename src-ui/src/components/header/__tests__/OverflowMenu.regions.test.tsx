@@ -15,6 +15,8 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const harness = vi.hoisted(() => ({
+  preview: false,
+  navigate: vi.fn(),
   regions: {
     main: {
       visible: true,
@@ -24,7 +26,12 @@ const harness = vi.hoisted(() => ({
     },
     left: { visible: false, size: 400, panes: [], occupant: null },
     right: { visible: false, size: 400, panes: [], occupant: null },
-    bottom: { visible: true, size: 320, panes: ['chat'], occupant: 'chat' },
+    bottom: {
+      visible: true,
+      size: 320,
+      panes: ['chat'],
+      occupant: 'chat' as string | null,
+    },
   },
   setRegion: vi.fn(),
   placeSurface: vi.fn(),
@@ -43,7 +50,13 @@ const harness = vi.hoisted(() => ({
 // Live work's phone row reads the same session inventory the footer's tray
 // reads and opens Activity through `useShowSurface`.
 vi.mock('@kontourai/station-sdk', () => ({
-  useOrchestrationSessionsQuery: () => harness.sessions,
+  // Applies a reader's `select` as the real hook does.
+  useOrchestrationSessionsQuery: (config?: {
+    select?: (rows: NonNullable<typeof harness.sessions.data>) => unknown;
+  }) =>
+    config?.select && harness.sessions.data
+      ? { ...harness.sessions, data: config.select(harness.sessions.data) }
+      : harness.sessions,
 }));
 vi.mock('../../../contexts/useShowSurface', () => ({
   useShowSurface: () => harness.showLiveWork,
@@ -93,7 +106,22 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => ({
   ConnectionStatusDot: () => <span data-testid="connection-status" />,
 }));
 
-import { OverflowMenu } from '../OverflowMenu';
+vi.mock('../../../hooks/useAccountPreview', () => ({
+  useAccountPreview: () => harness.preview,
+}));
+vi.mock('../../../contexts/AuthContext', () => ({
+  useAuth: () => ({ user: { alias: 'tester' } }),
+}));
+vi.mock('../../../contexts/NavigationContext', () => ({
+  useNavigationActions: () => ({ navigate: harness.navigate }),
+}));
+vi.mock('../../../views/agent-editor/ToolLibraryContext', () => ({
+  StationToolLibraryProvider: ({ children }: { children: React.ReactNode }) =>
+    children,
+}));
+vi.mock('../../profile/MyAccessPanel', () => ({ MyAccessPanel: () => null }));
+
+import { OverflowMenu, WorkspaceControls } from '../OverflowMenu';
 
 const onClose = vi.fn();
 
@@ -407,4 +435,31 @@ describe('OverflowMenu region section (#917)', () => {
     ).toBeNull();
     expect(harness.toggleSurface).not.toHaveBeenCalled();
   });
+});
+
+test('account preview separates navigation from workspace commands and recovers Chat', () => {
+  harness.preview = true;
+  try {
+    harness.regions.bottom.panes = [];
+    harness.regions.bottom.occupant = null;
+    renderMenu();
+    for (const label of ['Connections', 'Live work', 'Show Chat in the dock'])
+      expect(screen.queryByText(label)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Usage & insights' }));
+    expect(harness.navigate).toHaveBeenCalledWith('/profile?section=usage');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Access & permissions' }),
+    );
+    expect(harness.navigate).toHaveBeenCalledWith('/profile?section=access');
+    const dismiss = vi.fn();
+    render(<WorkspaceControls dismiss={dismiss} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Dock' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Show Chat in the dock' }),
+    );
+    expect(dismiss).toHaveBeenCalled();
+    expect(harness.toggleSurface).toHaveBeenCalledWith('chat');
+  } finally {
+    harness.preview = false;
+  }
 });

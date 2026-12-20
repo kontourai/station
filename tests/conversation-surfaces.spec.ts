@@ -8,6 +8,7 @@ import type {
   ProjectSharedTaskSummary,
 } from '@kontourai/station-contracts/project-shared-task';
 import type { ProjectTaskRoomBrowserHistory } from '@kontourai/station-contracts/project-task-room-browser';
+import { isSessionLifecycleStateAtRest } from '@kontourai/station-contracts/session-lifecycle';
 import { activityDeepLink } from '@kontourai/station-contracts/surface-deep-link';
 import { expect } from '@playwright/test';
 import {
@@ -126,7 +127,7 @@ test('host and peer dock adopt the same writable conversation controls', async (
   await captureConnectionState(page, testInfo, 'direct-idle');
   const inbox = await ensureConnectionInboxOpen(page);
   await inbox
-    .getByRole('button', { name: /^Check the local project\.,/ })
+    .getByRole('button', { name: /^Check the local project\.(?:\s|$)/ })
     .click();
   await expect(transcript).toContainText('Local approval completed.');
   await expect(transcript).not.toContainText(
@@ -211,6 +212,22 @@ test('Activity uses the shared record composer and immediate turn interrupt', as
   await expect(
     page.getByRole('log', { name: 'Conversation transcript' }),
   ).toContainText('Activity retains the same Markdown and composer.');
+  await expect
+    .poll(
+      async () => {
+        const { data } = await stationJson<{
+          data: OrchestrationSessionSummary[];
+        }>(stations.source, '/api/orchestration/sessions/read-model');
+        const lifecycle = data.find(
+          (session) => session.threadId === accepted.data.sessionId,
+        )?.lifecycleState;
+        return (
+          lifecycle !== undefined && isSessionLifecycleStateAtRest(lifecycle)
+        );
+      },
+      { timeout: 45_000 },
+    )
+    .toBe(true);
   await page.goto(
     new URL(
       activityDeepLink({ sessionId: accepted.data.sessionId }),
@@ -413,7 +430,7 @@ test('attached record fixture requires consent and opens the owned child in the 
     .fill('Continue this exact draft.');
   expect(commands).toEqual([]);
   // One action, no confirmation: Continue adopts and carries the draft.
-  await detail
+  await page
     .getByRole('button', { name: 'Continue in Station', exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -512,13 +529,16 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         if (route.request().method() !== 'GET')
           return rejectUnexpectedFixtureRequest(route);
         if (access === 'owner') {
-          // The real initial room snapshot invalidates history. Admit the
-          // fixture checkpoint only after that snapshot has reached its UI.
+          // Start paging after the automatic presence join and announcement.
+          // Receiving the initial viewer id can precede the published row.
+          const presence = page.locator(
+            '[data-station-performance-surface="task-room-presence"]',
+          );
+          await expect(presence).toHaveAttribute('data-viewer-actor-id', /.+/);
+          const viewerId = await presence.getAttribute('data-viewer-actor-id');
           await expect(
-            page.locator(
-              '[data-station-performance-surface="task-room-presence"]',
-            ),
-          ).toHaveAttribute('data-viewer-actor-id', /.+/);
+            presence.locator(`[data-actor-id=${JSON.stringify(viewerId)}]`),
+          ).toBeVisible();
         }
         const cursor = new URL(route.request().url()).searchParams.get(
           'cursor',
@@ -587,18 +607,27 @@ for (const access of ['owner', 'member', 'guest'] as const) {
               },
             }),
         );
-        await page.route(
-          '**/api/projects/' +
-            project.slug +
-            '/shared-work/' +
-            encodeURIComponent(task.id) +
-            '/document',
-          (route) =>
-            route.fulfill({
-              json: { success: true, data: { kind: 'unavailable' } },
-            }),
+        const documentPath =
+          '/api/projects/' +
+          project.slug +
+          '/shared-work/' +
+          encodeURIComponent(task.id) +
+          '/document';
+        const documentRoute =
+          access === 'guest'
+            ? (url: URL) =>
+                url.pathname === documentPath &&
+                url.searchParams.get('share') === summary.shareId
+            : '**' + documentPath;
+        await page.route(documentRoute, (route) =>
+          route.request().method() === 'GET'
+            ? route.fulfill({
+                json: { success: true, data: { kind: 'unavailable' } },
+              })
+            : rejectUnexpectedFixtureRequest(route),
         );
         if (access === 'guest') {
+          const guestId = `human:deployment:${'a'.repeat(64)}`;
           // The guest entry must not retain the owner's Device cookie.
           await page.context().clearCookies();
           await page.route('**/api/account-auth', (route) =>
@@ -617,7 +646,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
               json: {
                 data: {
                   principal: {
-                    id: 'human:deployment:' + 'a'.repeat(64),
+                    id: guestId,
                     kind: 'human',
                     display: 'Guest',
                   },
@@ -628,38 +657,48 @@ for (const access of ['owner', 'member', 'guest'] as const) {
               },
             }),
           );
-          await page.route('**/api/auth/authority', (route) =>
+          await page.route('**/api/tool-library/access', (route) =>
             route.request().method() === 'GET'
               ? route.fulfill({
                   json: {
-                    schemaVersion: 'station.authority-observation/v1',
-                    environmentId: 'history-station',
-                    principal: {
-                      kind: 'human',
-                      id: 'human:deployment:' + 'a'.repeat(64),
-                    },
-                    grant: {
-                      kind: 'device',
-                      deviceId: 'history-guest-device',
-                      grantedScopes: ['orchestration:read'],
+                    success: true,
+                    principalId: guestId,
+                    data: {
+                      principalId: guestId,
+                      name: 'Guest',
+                      station: {
+                        name: 'Shared Station',
+                        operator: false,
+                        canInstallTools: false,
+                      },
+                      projects: [
+                        {
+                          id: project.id,
+                          slug: project.slug,
+                          name: memberProject.name,
+                          role: 'viewer',
+                          canManageAgents: false,
+                          canManageTools: false,
+                          canExecute: false,
+                        },
+                      ],
                     },
                   },
                 })
               : rejectUnexpectedFixtureRequest(route),
           );
           await page.route(
-            '**/api/projects/' + project.slug + '/access',
+            `**/api/tasks/${encodeURIComponent(task.id)}/room`,
             (route) =>
               route.request().method() === 'GET'
                 ? route.fulfill({
-                    status: 403,
-                    json: {
-                      success: false,
-                      error: 'project_access_forbidden',
-                      code: 'project_access_forbidden',
-                    },
+                    json: { success: true, data: { kind: 'denied' } },
                   })
                 : rejectUnexpectedFixtureRequest(route),
+          );
+          await page.route(
+            `**/api/projects/${project.slug}/access`,
+            rejectUnexpectedFixtureRequest,
           );
           await page.route('**/api/projects', (route) =>
             route.request().method() === 'GET'
@@ -668,16 +707,24 @@ for (const access of ['owner', 'member', 'guest'] as const) {
                 })
               : rejectUnexpectedFixtureRequest(route),
           );
-          await page.goto(stations.source.ui + '/account');
+          await page.goto(`${stations.source.ui}/account`);
           await page
-            .getByRole('button', { name: 'Read Project details' })
+            .getByRole('button', { name: memberProject.name, exact: true })
             .click();
-          await page.getByRole('button', { name: 'Read shared Task' }).click();
+          await page
+            .locator('summary')
+            .filter({ hasText: 'My access' })
+            .click();
           await expect(
-            page.getByRole('region', { name: 'People and access' }),
-          ).toContainText(
-            'People and invitation management is limited to Project admins.',
-          );
+            page.getByRole('region', { name: 'My access' }),
+          ).toContainText('Viewer');
+          await page
+            .getByRole('button', { name: summary.task.title, exact: true })
+            .click();
+          await expect(
+            page.getByRole('region', { name: 'My access' }),
+          ).toHaveCount(0);
+          await page.getByRole('tab', { name: 'Chat', exact: true }).click();
           await expect(
             page.getByText(/This browser’s approval changed/),
           ).toHaveCount(0);
@@ -700,9 +747,7 @@ for (const access of ['owner', 'member', 'guest'] as const) {
         list.getByText('published decision', { exact: true }),
       ).toBeVisible();
       if (access !== 'owner')
-        await page
-          .getByRole('button', { name: 'Load earlier messages' })
-          .click();
+        await page.getByRole('button', { name: 'Load more messages' }).click();
       await expect(
         page.getByRole('button', { name: 'Retry', exact: true }),
       ).toBeVisible();
@@ -856,15 +901,21 @@ for (const layout of ['desktop', 'mobile'] as const) {
       ).toContainText('Current chat is ready.');
       const inbox = await ensureConnectionInboxOpen(page);
       if (layout === 'mobile')
-        await inbox.getByRole('button', { name: 'Search chats' }).click();
-      const search = inbox.getByRole('searchbox');
+        await page
+          .getByTestId('chat-dock-mobile-header')
+          .getByRole('button', { name: 'Search chats', exact: true })
+          .click();
+      const search = inbox.getByRole('searchbox', {
+        name: layout === 'mobile' ? 'Search chats and tasks' : 'Search chats',
+        exact: true,
+      });
       if (layout === 'mobile') await expect(search).toBeFocused();
       await search.fill('First cold');
       await expect(
-        inbox.getByRole('button', { name: /Latest cold selection,/ }),
+        inbox.getByRole('button', { name: /^Latest cold selection\b/ }),
       ).toHaveCount(0);
       await inbox
-        .getByRole('button', { name: /First cold selection,/ })
+        .getByRole('button', { name: /^First cold selection\b/ })
         .focus();
       await page.keyboard.press('Enter');
       try {
@@ -872,7 +923,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
         if (layout === 'mobile') await ensureConnectionInboxOpen(page);
         await search.fill('Latest cold');
         const latest = inbox.getByRole('button', {
-          name: /Latest cold selection,/,
+          name: /^Latest cold selection\b/,
         });
         await latest.focus();
         await expect(latest).toBeFocused();
@@ -907,16 +958,32 @@ for (const layout of ['desktop', 'mobile'] as const) {
         await search.fill('First cold');
         const firstTitle = 'First cold selection';
         const firstRow = inbox.getByRole('button', {
-          name: /First cold selection,/,
+          name: /^First cold selection\b/,
         });
         await expect(firstRow).toBeVisible();
+        const detailsSheet = page.getByRole('dialog', {
+          name: 'Details for ' + firstTitle,
+          exact: true,
+        });
+        const openMobileDetails = async () => {
+          await firstRow.press('Shift+F10');
+          await expect(firstRow).toHaveAttribute('aria-pressed', 'true');
+          const details = inbox
+            .getByRole('region', {
+              name: 'Selected conversations',
+              exact: true,
+            })
+            .getByRole('button', { name: 'Details', exact: true });
+          const bounds = await details.boundingBox();
+          expect(bounds?.width).toBeGreaterThanOrEqual(44);
+          expect(bounds?.height).toBeGreaterThanOrEqual(44);
+          await details.click();
+          await expect(detailsSheet).toBeVisible();
+        };
         if (layout === 'mobile') {
-          await inbox
-            .getByRole('button', { name: 'Details for ' + firstTitle })
-            .click();
-          await page
-            .getByRole('dialog')
-            .getByRole('button', { name: /^In 1 hour,/ })
+          await openMobileDetails();
+          await detailsSheet
+            .getByRole('button', { name: /^In 1 hour\s*,/ })
             .click();
         } else {
           await firstRow.hover();
@@ -926,7 +993,7 @@ for (const layout of ['desktop', 'mobile'] as const) {
               exact: true,
             })
             .click();
-          await page.getByRole('menuitem', { name: /^In 1 hour,/ }).click();
+          await page.getByRole('menuitem', { name: /^In 1 hour\s*,/ }).click();
         }
         const snoozed = inbox.getByRole('button', { name: /^Snoozed/ });
         await expect(snoozed).toContainText('1');
@@ -943,25 +1010,15 @@ for (const layout of ['desktop', 'mobile'] as const) {
             .getByRole('menuitem', { name: 'Wake now', exact: true })
             .click();
         } else {
-          await inbox
-            .getByRole('button', { name: 'Details for ' + firstTitle })
-            .click();
-          await page
-            .getByRole('dialog')
+          await openMobileDetails();
+          await detailsSheet
             .getByRole('button', { name: 'Wake now', exact: true })
             .click();
         }
         await expect(firstRow).toBeVisible();
         if (layout === 'mobile') {
-          const details = inbox.getByRole('button', {
-            name: 'Details for ' + firstTitle,
-          });
-          const bounds = await details.boundingBox();
-          expect(bounds?.width).toBeGreaterThanOrEqual(44);
-          expect(bounds?.height).toBeGreaterThanOrEqual(44);
-          await details.click();
-          await page
-            .getByRole('dialog')
+          await openMobileDetails();
+          await detailsSheet
             .getByRole('button', { name: 'Mark done', exact: true })
             .click();
         } else {

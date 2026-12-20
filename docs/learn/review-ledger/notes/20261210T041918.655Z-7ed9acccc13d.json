@@ -1,0 +1,11 @@
+{
+  "revision": "63ec1713fcb9ef4a330c2c213e005d05336785a3",
+
+  "notes": [
+    {"path":"docs/guides/development.md","note":"Reviewed the desktop draft resize, native keyboard scrolling and transcript stability claims. Page Up and Page Down exercise the textarea on macOS. The unchanged checks require exact draft text, focus and selection, scroll movement and the independent transcript anchor at the bottom. All four cases passed, both desktop cases failed with the legacy commands, and all four passed after restoration.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the desktop draft resize, native keyboard scrolling and transcript stability claims. Page Up and Page Down exercise the textarea on macOS. The unchanged checks require exact draft text, focus and selection, scroll movement and the independent transcript anchor at the bottom. All four cases passed, both desktop cases failed with the legacy commands, and all four passed after restoration.","inputs":["tests/transcript-load-stability.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the saved failure and Chat History journey. The real Open chat picker reads the declared persisted runtime event and renders exactly one safe failure card with Send again and Troubleshoot this. The browser still excludes raw provider exceptions. #2987 retired provider exception detail on Station chat surfaces. Withholding the durable failure removed the card and failed the browser case.","inputs":["tests/default-agent-workflow.spec.ts"]}
+  ]
+}

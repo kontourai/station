@@ -1,6 +1,7 @@
 import {
   canTransitionTaskStatus,
   TASK_STATUSES,
+  type TaskKeptDeclaredPullRequest,
   type TaskRecord,
   type TaskStatus,
   taskStatusLabel,
@@ -11,27 +12,35 @@ import {
   type TaskLaneDerivation,
   taskBoardPlacement,
 } from '@kontourai/station-contracts/task-lane';
-import { mutateJson, readEnvelopeOrThrow } from '@kontourai/station-sdk';
+import {
+  getJson,
+  mutateJson,
+  readEnvelopeOrThrow,
+  useTaskTurnReferencesQuery,
+} from '@kontourai/station-sdk';
 import {
   refetchAuthoritativeProjectTaskRoomDocument,
   usePlanProjectTaskRoomEditMutation,
   useProjectTaskRoomDocumentQuery,
   useSubmitProjectTaskRoomBatchMutation,
 } from '@kontourai/station-sdk/project-task-rooms';
+import { useTaskOutputsQuery } from '@kontourai/station-sdk/task-outputs';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ActionOverflowMenu } from '../../components/ActionOverflowMenu';
 import { Button } from '../../components/Button';
 import { LazyMarkdown } from '../../components/chat/LazyMarkdown';
 import { ArrowDownGlyph, ChecklistGlyph } from '../../components/icons/Glyph';
+import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
 import { PageSection } from '../../components/PageSection';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { StatusChip } from '../../components/StatusChip';
-import { SkeletonBlock } from '../../components/state';
+import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { WriteOutcome } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { openChatsStore } from '../../contexts/open-chats-store';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { copyToClipboard } from '../../lib/clipboard';
 import { describeStationFailure } from '../../utils/stationFailure';
@@ -42,6 +51,8 @@ import { TaskAgentLine } from '../project-page/TaskAgentLine';
 import { TaskPullRequestChip } from '../project-page/TaskPullRequestChip';
 import type { TaskStatusPresentation } from '../project-page/taskStatusPresentation';
 import { useTaskPullRequestOpen } from '../project-page/useTaskPullRequestOpen';
+import { TaskOutputRow } from './TaskOutputsSection';
+import { taskPlan } from './task-plan';
 import { useConfirmTerminalStatus } from './useConfirmTerminalStatus';
 import { useTaskStatusWrite } from './useTaskStatusWrite';
 
@@ -335,6 +346,151 @@ function StatusReason({
   );
 }
 
+function useKeptPullRequests(task: TaskRecord) {
+  const scope = useHostRequestAuthorityScope();
+  return useQuery({
+    queryKey: [
+      'task-kept-pull-requests',
+      task.id,
+      task.createdAt,
+      scope?.apiBase,
+      scope?.authorityKey,
+    ],
+    enabled: !!scope,
+    retry: false,
+    queryFn: async ({ signal }) => {
+      if (!scope?.isCurrent()) throw new Error('Task connection changed.');
+      const result = await readEnvelopeOrThrow<TaskKeptDeclaredPullRequest[]>(
+        await getJson(
+          `${scope.apiBase}/api/tasks/${encodeURIComponent(task.id)}/kept-pull-requests`,
+          { requestScope: scope, signal },
+        ),
+      );
+      if (!scope.isCurrent()) throw new Error('Task connection changed.');
+      return result;
+    },
+  });
+}
+
+function useResults(task: TaskRecord) {
+  const scope = useHostRequestAuthorityScope();
+  const answers = useTaskTurnReferencesQuery(task.id);
+  const outputs = useTaskOutputsQuery(task.id, {
+    requestScope: scope,
+    taskCreatedAt: task.createdAt,
+  });
+  const prs = useKeptPullRequests(task);
+  return {
+    answers,
+    outputs,
+    prs,
+    unavailable: !!(answers.error || outputs.error || prs.error),
+  };
+}
+
+export function TaskRoomResults({ task }: { task: TaskRecord }) {
+  const { answers, outputs, prs, unavailable } = useResults(task);
+  const [selected, setSelected] = useState<string>();
+  const [runNotice, setRunNotice] = useState('');
+  const openRun = async (sessionId: string) => {
+    setRunNotice('');
+    if (!(await openChatsStore.openConversation(sessionId)))
+      setRunNotice(
+        'This run could not be opened. Try again when the chat dock is ready.',
+      );
+  };
+  return (
+    <section aria-label="Task results" className="task-room-results">
+      <h2>Ready to review</h2>
+      {runNotice && <p role="alert">{runNotice}</p>}
+      {unavailable && (
+        <p role="alert">
+          Couldn't load some results.{' '}
+          <Button
+            size="sm"
+            aria-label="Retry results"
+            disabled={
+              answers.isFetching || outputs.isFetching || prs.isFetching
+            }
+            onClick={() => {
+              if (answers.error) void answers.refetch();
+              if (outputs.error) void outputs.refetch();
+              if (prs.error) void prs.refetch();
+            }}
+          >
+            Retry
+          </Button>
+        </p>
+      )}
+      {(answers.isLoading || outputs.isLoading || prs.isLoading) && (
+        <SkeletonList count={2} label="Loading results" />
+      )}
+      <ul aria-label="Kept results">
+        {answers.data?.map((answer, index) =>
+          answer.state === 'available' ? (
+            <li key={answer.id}>
+              <span className="task-room-result-kind">Answer</span>
+              <Button
+                onClick={() =>
+                  setSelected(selected === answer.id ? undefined : answer.id)
+                }
+              >
+                {answer.answer.content
+                  .split('\n')
+                  .find((line) => line.trim())
+                  ?.replace(/^#+\s*/, '')
+                  .slice(0, 120) || 'Kept answer'}
+              </Button>
+              <Button onClick={() => void openRun(answer.sessionId)}>
+                Open full run
+              </Button>
+              {selected === answer.id && (
+                <div className="task-room-result-content">
+                  <LazyMarkdown>{answer.answer.content}</LazyMarkdown>
+                </div>
+              )}
+            </li>
+          ) : (
+            <li key={`unavailable-${index}`}>Kept answer unavailable</li>
+          ),
+        )}
+        {outputs.data?.map((output) => (
+          <TaskOutputRow
+            key={output.id}
+            taskId={task.id}
+            taskCreatedAt={task.createdAt}
+            output={output}
+            compact
+          />
+        ))}
+        {prs.data?.map((pr) => (
+          <li key={`${pr.provider}:${pr.host}:${pr.nativeId}`}>
+            <span className="task-room-result-kind">Pull request</span>
+            <strong>
+              {pr.repository.owner}/{pr.repository.name} #{pr.ref}
+            </strong>
+            <span>
+              {task.closeOnMerge
+                ? 'Closes Task when all kept PRs merge'
+                : 'Kept on this Task'}
+            </span>
+            <Button onClick={() => void openRun(pr.provenance.sessionId)}>
+              Open full run
+            </Button>
+          </li>
+        ))}
+      </ul>
+      {!unavailable &&
+        !answers.isLoading &&
+        !outputs.isLoading &&
+        !prs.isLoading &&
+        !(answers.data?.length || outputs.data?.length || prs.data?.length) && (
+          <Empty label="Nothing kept yet" />
+        )}
+    </section>
+  );
+}
+
 export function TaskRoomRail({
   task,
   onBrief,
@@ -356,51 +512,12 @@ export function TaskRoomRail({
       ? current
       : undefined;
   const source = planDocument?.text || task.description || '';
-  const newline = source.includes('\r\n') ? '\r\n' : '\n';
-  const lines = source.split(newline);
-  const section = (heading: RegExp) => {
-    const start = lines.findIndex((line) => heading.test(line));
-    if (start < 0) return undefined;
-    const end = lines.findIndex(
-      (line, index) => index > start && /^#{1,6}\s/.test(line),
-    );
-    return {
-      start: start + 1,
-      lines: lines.slice(start + 1, end < 0 ? undefined : end),
-    };
-  };
-  const goalSection = section(/^#{1,6}\s+Goal\s*#*\s*$/i);
-  const doneSection =
-    section(/^#{1,6}\s+Done when\s*#*\s*$/i) ??
-    section(/^#{1,6}\s+Checklist\s*#*\s*$/i);
-  const firstHeading = lines.findIndex((line) => /^#{1,6}\s/.test(line));
-  const prose = lines
-    .slice(0, firstHeading < 0 ? undefined : firstHeading)
-    .join('\n')
-    .trim();
-  const goal = (goalSection?.lines.join('\n').trim() ?? prose).split(
-    /\n\s*\n/,
-  )[0];
-  const checklist =
-    doneSection?.lines.flatMap((line, index) => {
-      const match = /^(\s*(?:[-*+]|\d+\.)\s+)(?:\[([ xX])\]\s+)?(.+)$/.exec(
-        line,
-      );
-      return match
-        ? [
-            {
-              index: doneSection.start + index,
-              prefix: match[1] ?? '',
-              done:
-                match[2] === undefined ? null : match[2].toLowerCase() === 'x',
-              text: match[3],
-            },
-          ]
-        : [];
-    }) ?? [];
+  const PlanMarkdown = task.workItemRef ? LazyTaskMarkdown : LazyMarkdown;
+  const { goal, checklist, doneSection, lines, newline, section } =
+    taskPlan(source);
 
   async function toggle(item: (typeof checklist)[number]) {
-    if (!scope?.isCurrent() || !planDocument || editingChecklist) return;
+    if (!scope?.isCurrent() || !planDocument?.text || editingChecklist) return;
     setEditingChecklist(true);
     setChecklistNotice('');
     try {
@@ -479,11 +596,11 @@ export function TaskRoomRail({
       <section>
         {goal ? (
           <div className="task-room-goal">
-            <LazyMarkdown
+            <PlanMarkdown
               loadingProjection={<SkeletonBlock label="Loading brief" />}
             >
               {goal}
-            </LazyMarkdown>
+            </PlanMarkdown>
           </div>
         ) : document.isLoading ? (
           <SkeletonBlock label="Loading brief" />
@@ -499,32 +616,43 @@ export function TaskRoomRail({
             {checklist.map((item) => (
               <li key={item.index}>
                 {item.done === null ? (
-                  <LazyMarkdown>{item.text}</LazyMarkdown>
+                  <PlanMarkdown>{item.text}</PlanMarkdown>
                 ) : (
                   <label>
                     <input
                       type="checkbox"
                       checked={item.done}
-                      disabled={!scope || !planDocument || editingChecklist}
+                      disabled={
+                        !scope || !planDocument?.text || editingChecklist
+                      }
                       aria-label={item.text}
                       onChange={() => void toggle(item)}
                     />
-                    <span>{item.text}</span>
+                    <PlanMarkdown>{item.text}</PlanMarkdown>
                   </label>
                 )}
               </li>
             ))}
           </ul>
         ) : doneSection?.lines.length ? (
-          <LazyMarkdown
+          <PlanMarkdown
             loadingProjection={<SkeletonBlock label="Loading brief" />}
           >
             {doneSection.lines.join('\n')}
-          </LazyMarkdown>
+          </PlanMarkdown>
         ) : (
           <p>Add a checklist in the plan.</p>
         )}
       </section>
+      {(['Decisions', 'Blockers'] as const).map((name) => {
+        const text = section(name);
+        return text ? (
+          <section key={name}>
+            <h3>{name}</h3>
+            <PlanMarkdown>{text}</PlanMarkdown>
+          </section>
+        ) : null;
+      })}
     </PageSection>
   );
 }

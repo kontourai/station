@@ -167,6 +167,7 @@ const ADDRESSED = /^\/(?:api\/)?agents\/([^/]+)(\/.*)?$/;
 /** Orchestration routes whose body names the Agent a new turn runs on. */
 const TURN_WITH_TARGET = new Set([
   '/api/orchestration/chat',
+  '/api/orchestration/chat/with-private-memory',
   '/api/orchestration/chat/delegated',
   '/api/orchestration/chat/background',
   '/api/orchestration/delegations',
@@ -206,6 +207,13 @@ function classify(method: string, rawPath: string): Surface | undefined {
   const read = method === 'GET' || method === 'HEAD';
   if (
     APPROVAL_ANSWERS.some(([m, pattern]) => m === method && pattern.test(path))
+  )
+    return { kind: 'approval-answer', command: false };
+  if (
+    read &&
+    /^\/api\/orchestration\/sessions\/[^/]+\/(?:input-requests|requests)\/[^/]+$/.test(
+      path,
+    )
   )
     return { kind: 'approval-answer', command: false };
   if (method === 'POST' && path === COMMANDS_PATH)

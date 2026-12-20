@@ -131,6 +131,8 @@ export const FAILING_CHECK_CONCLUSIONS: ReadonlySet<string> = new Set([
 
 /** One check on the head commit, as the forge reported it. */
 export interface PullRequestFeedbackCheck {
+  actionsRunId?: string;
+  approvalRequired?: boolean;
   /** "workflow / job" when the forge names the workflow, else the job. */
   name: string;
   /** Upper-case conclusion; null while the check has not finished. */
@@ -178,6 +180,8 @@ export interface PullRequestFeedbackReview {
 
 /** Everything one forge read observed about one pull request. */
 export interface PullRequestFeedbackObservation {
+  authorLogin?: string;
+  commitCount?: number;
   identity: PullRequestLinkIdentity;
   url: string;
   state: 'OPEN' | 'CLOSED' | 'MERGED';

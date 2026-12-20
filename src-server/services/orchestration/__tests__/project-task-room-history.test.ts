@@ -2408,6 +2408,94 @@ const sealIntent = {
   targetHomeRef: 'target-home',
 };
 
+it('fences Task memory and learning at source closure while other Tasks stay writable', async () => {
+  const path = databasePath();
+  const events = new EventStore(path);
+  const source = history(path);
+  const writer = {
+    projectId: scope.projectId,
+    taskId: scope.taskId,
+    taskCreatedAt: '2026-10-20T00:00:00.000Z',
+    author: { kind: 'person' as const, principalId: 'operator' },
+    beforeCommit: () => true,
+  };
+  const summary = { ...writer, text: 'First', baseRevision: 0 };
+  const candidate = {
+    ...writer,
+    kind: 'decision' as const,
+    key: 'design',
+    version: 1,
+    principalId: 'operator',
+  };
+  try {
+    const memory = events.taskMemoryStore();
+    expect(memory.updateSummary(summary).kind).toBe('updated');
+    expect(
+      memory.writeRecord({
+        ...writer,
+        write: { kind: 'decision', key: 'design', text: 'Keep history' },
+      }).kind,
+    ).toBe('recorded');
+    await source.open({ grant: grant('discover') });
+    expect(
+      (
+        await source.sealSource({
+          grant: grant('home-transfer'),
+          ...sealIntent,
+        })
+      ).kind,
+    ).toBe('sealed');
+    expect(
+      memory.updateSummary({ ...writer, text: 'Late', baseRevision: 1 }),
+    ).toEqual({ kind: 'stale' });
+    expect(
+      memory.writeRecord({
+        ...writer,
+        write: { kind: 'question', key: 'next', text: 'What now?' },
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(
+      memory.writeAutomationQuestion({
+        ...writer,
+        key: 'automation-step-1',
+        mark: { runId: 'a'.repeat(64), waitId: 'b'.repeat(32) },
+        write: { text: 'Continue?' },
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(memory.dismissLearningCandidate(candidate)).toEqual({
+      kind: 'stale',
+    });
+    expect(
+      memory.claimLearningPromotion({
+        ...candidate,
+        rootId: 'root',
+        adapterId: 'local',
+        storeRoot: 'knowledge',
+      }),
+    ).toEqual({ kind: 'stale' });
+    expect(memory.readSummary(writer)?.text).toBe('First');
+    expect(memory.listRecords(writer)).toHaveLength(1);
+    expect(memory.listLearningDismissals(writer)).toEqual([]);
+    expect(memory.listLearningPromotions(writer)).toEqual([]);
+    expect(
+      memory.updateSummary({ ...summary, taskId: 'another-task' }).kind,
+    ).toBe('updated');
+  } finally {
+    await source.close();
+    await events.close();
+  }
+  const restarted = new EventStore(path);
+  try {
+    expect(
+      restarted
+        .taskMemoryStore()
+        .updateSummary({ ...writer, baseRevision: 1, text: 'After restart' }),
+    ).toEqual({ kind: 'stale' });
+  } finally {
+    await restarted.close();
+  }
+});
+
 it('source seal fences already-running history and document workers and survives restart', async () => {
   const path = databasePath();
   const source = history(path);
@@ -3536,5 +3624,555 @@ it('writes member records as v5 and permanently fences older writers after reten
   } finally {
     db?.close();
     await room.close();
+  }
+});
+
+it('preserves trimmed proposal receipts and refuses a nonempty target or revoked import without partial rows', async () => {
+  const source = history();
+  const existing = history();
+  const target = history();
+  const authorized = {
+    grant: grant('home-transfer'),
+    ...sealIntent,
+    current: () => true,
+  };
+  const read = { grant: grant('history-read') };
+  try {
+    for (const room of [source, existing, target])
+      expect((await room.open({ grant: grant('discover') })).kind).toBe(
+        'opened',
+      );
+    const first = await source.append(message('original'));
+    expect(first.kind).toBe('committed');
+    for (let index = 0; index < TEST_RETENTION; index++)
+      expect((await source.append(message(`next-${index}`))).kind).toBe(
+        'committed',
+      );
+    const check = await target.transferReplica({
+      ...authorized,
+      replica: { action: 'check' },
+    });
+    if (check.kind !== 'ready') throw new Error('Expected an empty target');
+    expect(
+      await source.transferReplica({
+        ...authorized,
+        replica: { action: 'export', scopeDigest: '0'.repeat(64) },
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await source.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    const archive = await source.transferReplica({
+      ...authorized,
+      replica: { action: 'export', scopeDigest: check.scopeDigest },
+    });
+    if (archive.kind !== 'exported')
+      throw new Error('Expected a sealed room archive');
+    const replica = { action: 'import' as const, packet: archive.packet };
+    expect((await existing.append(message('do not overwrite'))).kind).toBe(
+      'committed',
+    );
+    expect(await existing.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'conflict',
+    });
+    expect(await existing.read(read)).toMatchObject({
+      kind: 'available',
+      records: [{ body: { text: 'do not overwrite' } }],
+    });
+    expect(await existing.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    const reserve = {
+      ...authorized,
+      replica: { action: 'reserve' as const, scopeDigest: check.scopeDigest },
+    };
+    expect(await target.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'conflict',
+    });
+    expect(await existing.transferReplica(reserve)).toEqual({
+      kind: 'conflict',
+    });
+    expect(await target.transferReplica(reserve)).toEqual(check);
+    let checks = 0;
+    expect(
+      await target.transferReplica({
+        ...authorized,
+        replica,
+        current: () => ++checks === 1,
+      }),
+    ).toEqual({ kind: 'denied' });
+    expect(checks).toBe(2);
+    expect(await target.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    expect(await target.read(read)).toMatchObject({
+      kind: 'available',
+      records: [],
+    });
+    expect(
+      await target.transferReplica({
+        ...authorized,
+        operationId: 'other-operation',
+        replica,
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await target.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'imported',
+    });
+    expect(await target.transferReplica({ ...authorized, replica })).toEqual({
+      kind: 'imported',
+    });
+    expect(await target.readSourceSeal(read)).toEqual(
+      await source.readSourceSeal(read),
+    );
+    expect(await target.append(message('original'))).toMatchObject({
+      ...first,
+      kind: 'duplicate',
+    });
+    expect(await target.append(message('another'))).toEqual({ kind: 'denied' });
+  } finally {
+    await Promise.all([source.close(), existing.close(), target.close()]);
+  }
+});
+
+it('moves edit replay, save history, an unclaimed publication and Task memory without replaying a wake', async () => {
+  const sourcePath = databasePath();
+  const targetPath = databasePath();
+  const sourceStore = new EventStore(sourcePath);
+  const targetStore = new EventStore(targetPath);
+  const source = history(sourcePath);
+  const target = history(targetPath);
+  const working = createProjectTaskRoomWorkingState(sourcePath, {
+    maxRetainedOperations: 1,
+  });
+  const restored = createProjectTaskRoomWorkingState(targetPath);
+  const document = {
+    projectId: scope.projectId,
+    taskId: scope.taskId,
+    documentId: 'plan',
+  };
+  const sourceTask = {
+    projectId: scope.projectId,
+    taskId: scope.taskId,
+    taskCreatedAt: '2026-08-01T00:00:00.000Z',
+  };
+  const targetTask = {
+    ...sourceTask,
+    taskCreatedAt: '2026-08-02T00:00:00.000Z',
+  };
+  const approved = {
+    grant: grant('home-transfer'),
+    ...sealIntent,
+    current: () => true,
+    taskDigest: sha('task'),
+    taskCreatedAt: sourceTask.taskCreatedAt,
+  };
+  const receiving = { ...approved, taskCreatedAt: targetTask.taskCreatedAt };
+  const read = { grant: grant('history-read') };
+  const edit = (id: string) => ({
+    scope: document,
+    intentId: id,
+    intentDigest: sha(id),
+    actorId: 'operator',
+    epoch: 1,
+    coalesceRevisionPublication: true as const,
+    operations: [
+      {
+        schemaVersion: 1 as const,
+        operationId: id,
+        documentId: document.documentId,
+        replicaId: id,
+        actor: { actorId: 'operator', kind: 'human' as const },
+        parents: [],
+        authorizationEpoch: 1,
+        kind: 'insert' as const,
+        after: null,
+        text: id,
+      },
+    ],
+  });
+  try {
+    for (const room of [source, target])
+      expect((await room.open({ grant: grant('discover') })).kind).toBe(
+        'opened',
+      );
+    const check = await target.transferReplica({
+      ...receiving,
+      replica: { action: 'check' },
+    });
+    if (check.kind !== 'ready') throw new Error('Expected an empty target');
+    const send = {
+      ...approved,
+      replica: { action: 'export' as const, scopeDigest: check.scopeDigest },
+    };
+    expect(
+      await source.transferReplica({ ...send, taskDigest: sha('changed') }),
+    ).toEqual({ kind: 'conflict' });
+    const first = await working.settle(edit('first'));
+    const second = await working.settle(edit('second'));
+    if (
+      first.kind !== 'committed' ||
+      second.kind !== 'committed' ||
+      !first.revision ||
+      !second.revision
+    )
+      throw new Error('Expected two saves');
+    const memory = sourceStore.taskMemoryStore();
+    const destination = targetStore.taskMemoryStore();
+    const author = { kind: 'person' as const, principalId: 'alice' };
+    expect(
+      memory.updateSummary({
+        ...sourceTask,
+        author,
+        baseRevision: 0,
+        text: 'Start',
+      }).kind,
+    ).toBe('updated');
+    expect(
+      memory.updateSummary({
+        ...sourceTask,
+        author,
+        baseRevision: 1,
+        text: 'Finish',
+      }).kind,
+    ).toBe('updated');
+    expect(
+      memory.updateSummary({
+        ...targetTask,
+        author,
+        baseRevision: 0,
+        text: 'unrelated memory',
+      }).kind,
+    ).toBe('updated');
+    const question = { kind: 'question' as const, key: 'choice' };
+    expect(
+      memory.writeRecord({
+        ...sourceTask,
+        author,
+        write: { ...question, text: 'Which one?' },
+      }).kind,
+    ).toBe('recorded');
+    expect(
+      memory.writeRecord({
+        ...sourceTask,
+        author,
+        write: { ...question, action: 'answer', text: 'B', keepInBrief: true },
+      }).kind,
+    ).toBe('recorded');
+    expect(await source.transferReplica(send)).toEqual({ kind: 'conflict' });
+    expect(await source.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    memory.acknowledgeQuestionWake({
+      ...sourceTask,
+      key: question.key,
+      version: 2,
+      action: 'answer',
+    });
+    const inspect = {
+      ...approved,
+      replica: { action: 'inspect' as const, scopeDigest: check.scopeDigest },
+    };
+    expect(await source.transferReplica(inspect)).toEqual(check);
+    expect(await source.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    const reserve = {
+      ...receiving,
+      replica: { action: 'reserve' as const, scopeDigest: check.scopeDigest },
+    };
+    expect(await target.transferReplica(reserve)).toEqual(check);
+    expect(await target.transferReplica(reserve)).toEqual(check);
+    expect(
+      await target.transferReplica({ ...reserve, taskCreatedAt: 'different' }),
+    ).toEqual({ kind: 'conflict' });
+    expect(
+      await target.transferReplica({ ...reserve, operationId: 'different' }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await target.readSourceSeal(read)).toEqual({ kind: 'unsealed' });
+    expect(await target.append(message('blocked-before-import'))).toEqual({
+      kind: 'denied',
+    });
+    expect(await restored.settle(edit('racing'))).toEqual({
+      kind: 'unavailable',
+    });
+    expect(
+      await restored.recovery({
+        scope: document,
+        generation: 'one',
+        value: {},
+      }),
+    ).toBe('unavailable');
+    expect(
+      await targetStore.bindProjectTaskRoomExecution({
+        ...targetTask,
+        sessionId: 'racing',
+      }),
+    ).toEqual({ kind: 'unavailable' });
+    expect(
+      destination.updateSummary({
+        ...targetTask,
+        author,
+        baseRevision: 0,
+        text: 'race',
+      }),
+    ).toEqual({ kind: 'stale' });
+    const archive = await source.transferReplica(send);
+    expect(await source.transferReplica(inspect)).toEqual(check);
+    expect(archive.kind).toBe('exported');
+    if (archive.kind !== 'exported') throw new Error('Expected export');
+    expect(archive.packet).not.toContain('unrelated memory');
+    expect(await source.transferReplica(send)).toEqual(archive);
+    const packetDigest = sha(archive.packet);
+    expect(await source.readSourceSeal(read)).toMatchObject({
+      kind: 'sealed',
+      seal: { workingStateDigest: packetDigest },
+    });
+    const receive = {
+      ...receiving,
+      replica: { action: 'import' as const, packet: archive.packet },
+    };
+    expect(
+      await source.transferReplica({
+        ...receive,
+        taskCreatedAt: sourceTask.taskCreatedAt,
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(
+      await source.transferReplica({
+        ...approved,
+        replica: { action: 'activate', packetDigest },
+      }),
+    ).toEqual({ kind: 'conflict' });
+    const forged = JSON.parse(archive.packet);
+    forged[7][0][0][3] = JSON.stringify({
+      revision: first.revision,
+      text: first.text,
+      kind: 'committed',
+    });
+    expect(
+      await target.transferReplica({
+        ...receiving,
+        replica: { action: 'import', packet: JSON.stringify(forged) },
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(destination.readSummary(targetTask)).toBeUndefined();
+    expect(await restored.receipt(edit('first'))).toEqual({ kind: 'missing' });
+    expect(await target.transferReplica(receive)).toEqual({ kind: 'imported' });
+    expect(await target.transferReplica(reserve)).toEqual(check);
+    expect(
+      await target.transferReplica({
+        ...send,
+        taskCreatedAt: targetTask.taskCreatedAt,
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(
+      await target.transferReplica({
+        ...receive,
+        taskCreatedAt: sourceTask.taskCreatedAt,
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await target.readSourceSeal(read)).toEqual(
+      await source.readSourceSeal(read),
+    );
+    expect(await restored.receipt(edit('first'))).toEqual({
+      ...first,
+      kind: 'duplicate',
+    });
+    expect(
+      await restored.receipt({
+        ...edit('first'),
+        intentDigest: sha('different'),
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(
+      await restored.read({ scope: document, after: first.revision }),
+    ).toEqual(await working.read({ scope: document, after: first.revision }));
+    expect(
+      await restored.readRevisionOrdinals({
+        scope: document,
+        revision: second.revision,
+        revisions: [first.revision, second.revision],
+      }),
+    ).toEqual({
+      kind: 'available',
+      revisionOrdinals: { [first.revision]: 1, [second.revision]: 2 },
+    });
+    const publication = await working.readRevisionPublication({
+      scope: document,
+    });
+    expect(publication).toMatchObject({
+      kind: 'available',
+      publication: { freezeRequested: false },
+    });
+    expect(await restored.readRevisionPublication({ scope: document })).toEqual(
+      publication,
+    );
+    expect(
+      destination.listSummaryRevisions({ ...targetTask, limit: 10 }),
+    ).toEqual(memory.listSummaryRevisions({ ...sourceTask, limit: 10 }));
+    expect(
+      destination.listRecordVersions({ ...targetTask, ...question }),
+    ).toEqual(memory.listRecordVersions({ ...sourceTask, ...question }));
+    expect(destination.pendingQuestionWakes()).toEqual([]);
+    const changed = new DatabaseSync(targetPath);
+    try {
+      changed
+        .prepare(
+          'UPDATE project_task_room_working_batches SET intent_digest=? WHERE intent_id=?',
+        )
+        .run(sha('changed'), 'first');
+    } finally {
+      changed.close();
+    }
+    expect(await target.readSourceSeal(read)).toEqual({ kind: 'unavailable' });
+    expect(
+      await target.transferReplica({
+        ...receiving,
+        replica: { action: 'activate', packetDigest },
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await target.append(message('blocked'))).toEqual({ kind: 'denied' });
+  } finally {
+    await Promise.all([
+      source.close(),
+      target.close(),
+      working.close(),
+      restored.close(),
+    ]);
+    sourceStore.close();
+    targetStore.close();
+  }
+});
+
+it('activates only the matching target once and rechecks authority on a retry after another save', async () => {
+  const source = history();
+  const path = databasePath();
+  const target = history(path);
+  const approved = {
+    grant: grant('home-transfer'),
+    ...sealIntent,
+    current: () => true,
+    taskDigest: sha('task'),
+    taskCreatedAt: '2026-08-01T00:00:00.000Z',
+  };
+  try {
+    expect((await source.open({ grant: grant('discover') })).kind).toBe(
+      'opened',
+    );
+    expect((await source.append(message('seed'))).kind).toBe('committed');
+    const check = await target.transferReplica({
+      ...approved,
+      replica: { action: 'check' },
+    });
+    if (check.kind !== 'ready') throw new Error('Expected an empty target');
+    const send = {
+      ...approved,
+      replica: { action: 'export' as const, scopeDigest: check.scopeDigest },
+    };
+    expect(
+      await target.transferReplica({
+        ...approved,
+        replica: { action: 'reserve', scopeDigest: check.scopeDigest },
+      }),
+    ).toEqual(check);
+    const archive = await source.transferReplica(send);
+    if (archive.kind !== 'exported') throw new Error('Expected an export');
+    const packetDigest = sha(archive.packet);
+    const receive = {
+      ...approved,
+      replica: { action: 'import' as const, packet: archive.packet },
+    };
+    expect(await target.transferReplica(receive)).toEqual({ kind: 'imported' });
+    const activate = {
+      ...approved,
+      replica: { action: 'activate' as const, packetDigest },
+    };
+    let checks = 0;
+    expect(
+      await target.transferReplica({
+        ...activate,
+        current: () => ++checks === 1,
+      }),
+    ).toEqual({ kind: 'denied' });
+    expect(checks).toBe(2);
+    expect(await target.append(message('before'))).toEqual({ kind: 'denied' });
+    expect(
+      await target.transferReplica({
+        ...activate,
+        replica: { action: 'activate', packetDigest: sha('other') },
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(await target.transferReplica(activate)).toEqual({
+      kind: 'activated',
+    });
+    expect((await target.append(message('after'))).kind).toBe('committed');
+    expect(await source.append(message('former-source'))).toEqual({
+      kind: 'denied',
+    });
+    await target.close();
+    const restarted = history(path);
+    try {
+      checks = 0;
+      expect(
+        await restarted.transferReplica({
+          ...activate,
+          current: () => ++checks === 1,
+        }),
+      ).toEqual({ kind: 'denied' });
+      expect(checks).toBe(2);
+      expect(
+        await restarted.transferReplica({ ...activate, operationId: 'other' }),
+      ).toEqual({ kind: 'conflict' });
+      expect(await restarted.transferReplica(activate)).toEqual({
+        kind: 'activated',
+      });
+      expect(await restarted.transferReplica(receive)).toEqual({
+        kind: 'conflict',
+      });
+      expect(await restarted.transferReplica(send)).toEqual({
+        kind: 'conflict',
+      });
+      expect(await restarted.sealSource(approved)).toEqual({
+        kind: 'conflict',
+      });
+      expect(
+        await restarted.read({ grant: grant('history-read') }),
+      ).toMatchObject({
+        kind: 'available',
+        records: [{ body: { text: 'seed' } }, { body: { text: 'after' } }],
+      });
+    } finally {
+      await restarted.close();
+    }
+  } finally {
+    await source.close();
+    await target.close();
+  }
+});
+
+it('refuses to infer a source or target role from a seal without a replica receipt', async () => {
+  const source = history();
+  const target = history();
+  const approved = {
+    grant: grant('home-transfer'),
+    ...sealIntent,
+    current: () => true,
+  };
+  try {
+    expect((await source.open({ grant: grant('discover') })).kind).toBe(
+      'opened',
+    );
+    const check = await target.transferReplica({
+      ...approved,
+      replica: { action: 'check' },
+    });
+    if (check.kind !== 'ready') throw new Error('Expected an empty target');
+    expect((await source.sealSource(approved)).kind).toBe('sealed');
+    expect(
+      await source.transferReplica({
+        ...approved,
+        replica: { action: 'check' },
+      }),
+    ).toEqual({ kind: 'conflict' });
+    expect(
+      await source.transferReplica({
+        ...approved,
+        replica: { action: 'export', scopeDigest: check.scopeDigest },
+      }),
+    ).toEqual({ kind: 'conflict' });
+  } finally {
+    await source.close();
+    await target.close();
   }
 });

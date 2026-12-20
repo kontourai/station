@@ -372,7 +372,7 @@ describe('configSet', () => {
     expect(printed).toBe(`Full access was not applied.
 Refused by the Station at ${WHERE}.
 
-Ask the operator to allow full access for device "[Grant here](https://evil.example) [31mRED[0m **bold**" (ffb80147):
+Ask the operator to allow full access for device "[Grant here](https://evil.example) [31mRED [0m **bold**" (ffb80147):
   On the Station's host, run:
     station environment access scope ffb80147 --add approval:full-access
   Or, in the Station desktop app:

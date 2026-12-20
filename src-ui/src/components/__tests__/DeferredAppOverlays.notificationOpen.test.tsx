@@ -23,6 +23,7 @@ const host = vi.hoisted(() => ({
   listeners: new Map<string, Set<() => void>>(),
   listens: [] as string[],
   takes: 0,
+  subscribeTray: vi.fn(() => ({ dispose() {} })),
 }));
 const navigate = vi.hoisted(() => vi.fn());
 
@@ -46,7 +47,7 @@ vi.mock('../../platform/native/tauriInvoke', () => ({
 // recorded phone tap (a phone's answer when nothing was tapped).
 vi.mock('../../platform/native', () => ({
   nativePlatformPromise: Promise.resolve({
-    subscribeToTrayNavigation: () => ({ dispose() {} }),
+    subscribeToTrayNavigation: host.subscribeTray,
     subscribeToAgentActivityLaunchRoutes: () => ({
       dispose() {},
       ready: Promise.resolve(),
@@ -60,7 +61,8 @@ vi.mock('../../platform/native', () => ({
 vi.mock('../../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => host.profile,
 }));
-vi.mock('@kontourai/station-connect', () => ({
+vi.mock('@kontourai/station-connect', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@kontourai/station-connect')>()),
   useConnections: () => ({
     connections: [A],
     activeConnection: A,
@@ -69,11 +71,11 @@ vi.mock('@kontourai/station-connect', () => ({
   }),
 }));
 vi.mock('../../contexts/NavigationContext', () => ({
+  navigationStore: { getHistoryIndex: () => 0 },
   useNavigationActions: () => ({ navigate }),
 }));
 // Siblings with their own owners and no notification edge.
 // AgentActivityLaunchRoutes opens notifications, so it stays real.
-vi.mock('../CommandPalette', () => ({ CommandPalette: () => null }));
 vi.mock('../report-problem/ReportProblemHost', () => ({
   ReportProblemHost: () => null,
 }));
@@ -146,6 +148,7 @@ beforeEach(() => {
   host.listeners.clear();
   host.listens = [];
   host.takes = 0;
+  host.subscribeTray.mockClear();
   navigate.mockClear();
 });
 
@@ -198,12 +201,14 @@ describe('desktop notification clicks through DeferredAppOverlays', () => {
     if (label) setWindowLabel(label);
     host.taken.push({ link: '/notifications', origin: 'https://a.example' });
     render(<DeferredAppOverlays />);
-    // Long enough for a subscription to register; the gate's negative
-    // controls prove it.
-    await act(async () => {
-      await import('../../platform/native/tauriInvoke');
-      await new Promise((resolve) => setTimeout(resolve, 0));
-    });
+    // A native negative case must reach the listener bundle before we
+    // assert that the desktop alert listener stayed off.
+    if (profile.isTauri) {
+      await waitFor(() => expect(host.subscribeTray).toHaveBeenCalled());
+    } else {
+      await act(async () => {});
+      expect(host.subscribeTray).not.toHaveBeenCalled();
+    }
     expect(host.listens).not.toContain(NOTIFICATION_OPEN_EVENT);
     expect(host.takes).toBe(0);
     expect(navigate).not.toHaveBeenCalled();

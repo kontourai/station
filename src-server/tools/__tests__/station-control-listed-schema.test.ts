@@ -86,6 +86,23 @@ test('no listed input schema carries the $schema dialect URL, on any registratio
   }
 });
 
+test('a browser action loaded on its own explains how to find its session and target', async () => {
+  const { tools } = await (await connect('station-browser')).listTools();
+  const click = tools.find((tool) => tool.name === 'browser_click');
+  expect(click?.inputSchema).toMatchObject({
+    required: ['browserSessionId'],
+    properties: {
+      browserSessionId: {
+        description: expect.stringContaining('browser_status'),
+      },
+      ref: { description: expect.stringContaining('browser_snapshot') },
+      locator: { description: expect.stringContaining('role=') },
+      x: { description: expect.stringContaining('CSS') },
+      y: { description: expect.stringContaining('CSS') },
+    },
+  });
+});
+
 /** Every property name a schema declares, at any depth. */
 function propertyNames(node: unknown, found = new Set<string>()): Set<string> {
   if (Array.isArray(node)) for (const item of node) propertyNames(item, found);

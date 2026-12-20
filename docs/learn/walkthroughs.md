@@ -19,33 +19,28 @@ layout shows a saved Task before any Agent Session starts.
 
 ![A Project Tasks view with one saved Task in Backlog.](media/project-with-task.png)
 
-The Task's shared plan and conversation keep revisions and discussion with
-that work. The historical capture below shows the earlier Brief tab;
-the document was saved through the real autosave path. This historical capture
-also shows revision evidence from the earlier per-save policy. Current saves
-retain an unlinked candidate; a [revision reference](../design/revision-bound-evidence.md#freeze-and-retention-decision)
-requests an immutable receipt. This does not demonstrate an external Agent editing alongside
-them. The current editor uses the available width and gives a multi-paragraph
-brief room to breathe. [#2844](https://github.com/kontourai/station/issues/2844)
-also tracks heading/focus and revision-label usability; this capture does not
-establish that every part of that issue is resolved.
+The historical **Plan** tab below shows the **Brief** after a single user
+saved it through autosave and reopened it. The old “shared plan” hint did
+not indicate whether the operator had published the Task. Check **Share**
+on the Task to see its audience. In the current editor, the autosave hint
+appears when editing a writable Brief.
 
-![A saved shared Task document and its revision history.](media/shared-task-document.png)
+![The Plan tab showing a saved Brief with a goal, checklist, decisions and blockers.](media/shared-task-document.png)
 
-The historical Project capture shows a saved Task in Backlog with Overview, Project room,
-Tasks, and Files & connections in its navigation. It retains the revision and
-evidence limits recorded in the media manifest; it does not verify Room
-interaction or Agent execution. Use [the getting-started guide](../user/getting-started.md)
-for the current controls.
-The Task
-document capture was replaced after actual single-user save/send/reopen checks.
-The current Task workspace opens on **Overview**, where **Linked chats** opens
-separately authorized Agent conversations. **Chat** opens the shared discussion
-and **Plan** opens the document. **Details › Task identity and workspace** holds
-technical identity and the **Local workspace** section. The older captures do
-not qualify the current layout or its responsive behavior. The captures above do not verify agent participation,
-two-human collaboration, or every issue in #2844. The [shared-work delivery ledger](../plans/shared-work-delivery.md)
-records the broader channel, board, agent and preview work still to deliver.
+The screenshot shows no revision history. Current saves retain an unlinked
+candidate. A [revision reference](../design/revision-bound-evidence.md#freeze-and-retention-decision)
+requests an immutable receipt.
+
+The current Task workspace opens on **Overview**. **Chat** opens the
+discussion and **Plan** opens the brief. **Linked chats** on Overview lists
+separately authorized Agent conversations. **Details › Task identity and workspace**
+holds technical identity and the **Local workspace** section.
+See [Getting started](../user/getting-started.md) for current controls.
+
+These dated images leave responsive behavior, collaboration between people,
+Agent participation and the usability work in [#2844](https://github.com/kontourai/station/issues/2844)
+unverified. The [shared-work delivery ledger](../plans/shared-work-delivery.md)
+covers the broader channel, board, Agent and preview work.
 
 Continue with [Starter Work](../guides/starter-work.md),
 [shared working state](../design/shared-working-state.md), and the
@@ -59,35 +54,19 @@ Providers are what agents run on: a subscription signed in through an engine,
 or a key or local model Station keeps. Engine connections reach an agent app
 that owns its own loop. Customize lists Providers and Engines separately.
 
-This screenshot uses **sample API responses**. Its Ready label shows how that
-state is presented; it is not a successful test against a live model service.
-The detail pane exposes the endpoint, chosen model, last check and test action.
-The replacement screenshot shows the resting selection. Earlier captures
-recorded reduced selected-row hover contrast; [#2843](https://github.com/kontourai/station/issues/2843)
-tracks that usability work. The shared SplitPane stylesheet now preserves normal
-text colors over a selected-row tint and retains that treatment on hover. This
-capture alone does not measure hover contrast across every consuming view.
-Its connection headings and test explanation predate the newer intent-first
-wording and the disclosure before Create. The current form explains credential
-prerequisites and its immediate, potentially billable check before creating a
-connection; this older capture does not show that guidance. The recorded
-capture revision and sample-data limits remain explicit. Both captures here
-also predate the Customize page: they show the retired Connections section
-tabs, where Models is now **Customize → Providers** and Engines is
-**Customize → Engines**. They also predate the Providers pages: a saved provider now has its own page,
-and Add provider is a catalogue that checks a key before it saves anything.
+The example provider's detail page shows its address, last check and **Retry
+check** action. The sample API reports **Ready** while the last check says
+**Not checked**. The browser fixture makes no requests to a live provider. This frame shows the
+resting page. The earlier selected-row hover finding is recorded in
+[#2843](https://github.com/kontourai/station/issues/2843).
 
-![The Models page with an example local connection selected.](media/connections-models.png)
+![Provider details for an example local connection.](media/connections-models.png)
 
-This short, silent walkthrough opens the model's settings, switches to Engines,
-and expands an engine's details. The sample engine still needs setup. It does
-not run a connection test or log in to an account. These Connections captures
-also predate the row status badges, the inset tab frame and the in-pane Add engine journey; use the
-Connections guide for current setup actions and layout.
-They also predate the optional Chat apps integration-status disclosure; they
-do not demonstrate its probes or write-back history.
+The silent walkthrough shows the Providers list, opens the example provider,
+and switches to the Engines overview. The fixture has no connected engines
+and the walkthrough ends before any check, sign-in or setup action.
 
-![Open model settings and inspect an engine that needs setup.](media/connections-tour.webm)
+![Browse Providers, inspect an example provider and open Engines.](media/connections-tour.webm)
 
 Read [Connections](../guides/connections.md) for the readiness states and
 [smoke confidence](../reference/agent-smoke-confidence.md) for what an explicitly
@@ -97,16 +76,15 @@ owns runtime observations.
 
 ## Inspect an approval
 
-An attention item can point to an exact pending request. An approval answers
-on its row: **Details** shows the request, and **Approve once** or **Deny**
-answers that exact version. A review request opens **Inspect request**,
-pictured below; **Request identity** exposes the underlying identifiers, and
-opening the panel does not approve the action.
+The Inbox can show an exact pending approval. Read the full command or tool
+arguments before choosing **Approve once** or **Deny**. Expand a clipped command
+with **Show all**. **Details** shows who asked and when. When the row needs
+more information, **Open chat** takes you to the request's review path.
 
-![A request inspector with Deny and Approve once actions.](media/inspect-request.png)
+The capture shows the request inspector from an earlier version. **Open chat** now sits beside **Close**.
+**Request identity** still shows the inspected identifiers.
 
-The picture predates the shared dialog layout: the link under the buttons now
-reads **Open chat**, and it sits in a footer beside **Close**.
+![An archived capture of the exact-request inspector.](media/inspect-request.png)
 
 This example uses a controlled provider behind real request routes and an event
 store. It inspects a synthetic file-read request without deciding it or contacting
@@ -121,6 +99,8 @@ The silent clip follows those steps: open **Inspect request**, expand
 **Request identity**, then close the inspector. Neither decision button is used.
 
 ![Inspect a pending request without approving or denying it.](media/inspect-request.webm)
+
+The clip predates the shared dialog layout too: its footer link and type are the earlier ones.
 
 ## Explore repository knowledge
 
@@ -138,9 +118,13 @@ Those counts describe this capture, not a fixed application limit or the latest
 repository. The record identifies the snapshot and attributes its purpose text
 to the module map. No model, embedding service or vector index was used.
 
-Follow the [repository graph guide](../guides/repository-knowledge-graph.md) to
-create a fresh snapshot, or the [Knowledge Library example](../../examples/knowledge-library/README.md)
-to understand the UI and its read-only permissions.
+To create a fresh snapshot, follow the [repository graph example](../../examples/repository-knowledge-graph/README.md#export-without-changing-a-store):
+export the graph, then import it into a separate Station. A first import of
+this repository makes about 4,600 paced writes, so expect it to take around
+20 minutes; a run stopped at its deadline resumes when you repeat the command.
+The [repository graph guide](../guides/repository-knowledge-graph.md) explains
+what the records and links mean, and the [Knowledge Library example](../../examples/knowledge-library/README.md)
+explains the UI and its read-only permissions.
 
 ## Follow the implementation
 

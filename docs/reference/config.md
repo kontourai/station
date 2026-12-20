@@ -55,6 +55,13 @@ A [managed policy](../guides/managed-policy.md#pinned-launch-fields) that locks
 the engine's environment stops `proxyConnectionId`, `env` and `configHome` from
 being applied.
 
+Claude Code, Codex, Muse Code and GitHub Copilot SDK can set
+`agentConnections.<engine>.config.binaryPath` to a full path on the Station
+host. A locked organization pin wins, followed by this path, then an unlocked
+pin, then automatic discovery. Choosing a program is the `engine-launch-settings`
+Feature Preview: with it off, changing `binaryPath` through `PUT /config/app`
+returns 404 `feature_preview_disabled`, and a saved path keeps working. See [engine program and environment settings](../guides/connections.md#choose-the-program-and-manage-environment-values).
+
 ## app.json
 
 **Location:** `<STATION_HOME>/config/app.json`
@@ -107,7 +114,7 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `builtinAgentEngineConnectionId` | engine connection id \| `null` | unset | Which engine runs the built-in Station identity. `null` is an authored choice of Station's own engine. When unset, Station adopts the single ready control-plane-capable engine and records that adoption here, so a later readiness change does not move it; genuine ambiguity records nothing and leaves the choice to you. See [agent engine unification](../design/agent-engine-unification.md#711-the-station-identitys-engine-is-app-state-not-agent-state). |
 | `defaultApprovalMode` | `"connection-default"` \| `"ask"` \| `"auto"` \| `"never"` | `"connection-default"` | Approval posture applied when a session starts, below the chat's own pick, its Agent's default, its Project's new-chat approval mode ([Project new-chat defaults](api.md#project-new-chat-defaults)), and the signed-in person's per-engine default for new interactive chats; never applied to a session already running. Raising it to `"never"` (full access) needs the operator in person or an authenticated caller, such as a paired device, whose scope carries `approval:full-access` (for a device tied to a person, only while that person's Station group is Admin); an Agent can never set it. Under a [managed approval ceiling](../guides/managed-policy.md#approval-mode-ceiling), changing it to a mode above the ceiling is refused (403 `managed-policy-approval-ceiling`) for everyone, and a value already above it is lowered to the ceiling where it applies. A refused write is 403 `approval-full-access-not-granted`; when a paired device asked, the refusal names that device and the operator's grant command (`station environment access scope <device> --add approval:full-access`). When the device's person is in the Member group, the refusal names that group and People as the first step, and carries the grant command only if the device's own grant also lacks the scope. See [Device access and remote work](../guides/machine-relationships.md#what-a-paired-device-may-do-and-full-access). |
 | `providerAllowanceReceipts` | Record of opaque account keys to accepted notice revisions | Absent (off) | Set through **Show allowance from…** on the engine account page. Only the operator can write receipts with `PUT /config/app`. A patch with a null entry withdraws that account's permission. See [Provider honesty](../decisions/provider-honesty.md). |
-| `confinedNetwork` | `{ "mode": "full" }` \| `{ "mode": "restricted", "allowedHosts": string[] }` | `{ "mode": "full" }` | The network a confined session reaches (#4769). Absent or `full` leaves it open, as before. `restricted` applies only to starts that require confinement (a full-access session that someone other than you starts, such as a Project member, a shared Agent or delegated work). On macOS such a session's own connections go only to Station's per-session egress broker (outbound IPv4 TCP to this host's own addresses at the broker's port, where only the broker listens on loopback; Mach services limited to a reviewed local list), and the broker admits the engine's own model endpoint (derived from the Claude connection: an `https:` `ANTHROPIC_BASE_URL`, else `api.anthropic.com`) and the `allowedHosts`, refusing other hosts with HTTP 403; Station's in-process browser, the device tools, HTML previews, starting or steering other sessions, and operator settings are not offered to it. `PUT /config/app` refuses an agent's change to this setting (an agent with a host shell could still edit the file, as for `terminalShell`). Each entry is `host`, `host:port`, `*.domain` (subdomains only) or an IP literal (IPv6 in brackets), port 443 unless named; at most 256 entries. A value with an entry the broker cannot read is refused when written. A start that requires confinement and cannot run restricted is refused rather than run open: on Linux (bubblewrap), with Codex's own sandbox, with a Claude connection that uses Bedrock, Vertex, Foundry or a plain-HTTP base URL, and where it would otherwise fall back to Auto (no confined credential, a folder too broad to confine, a resume bound elsewhere, an adoption). Sessions at Auto or Ask, and your own sessions, are not confined, and their network is not restricted at all. A refused connection appears as a warning toast while the session is open and in its diagnostics log. Read at each start that requires confinement. No Settings row yet: set it with `PUT /config/app`, `station config set` or a [managed policy](../guides/managed-policy.md#settings). See [restricted network](../design/approval-posture-server-ordered.md#restricted-network-4769). |
+| `confinedNetwork` | `{ "mode": "full" }` \| `{ "mode": "restricted", "allowedHosts": string[] }` | `{ "mode": "full" }` | The network a confined session reaches (#4769). Absent or `full` leaves it open, as before. `restricted` applies only to starts that require confinement (a full-access session that someone other than you starts, such as a Project member, a shared Agent or delegated work). On macOS such a session's own connections go only to Station's per-session egress broker (outbound IPv4 TCP to this host's own addresses at the broker's port, where only the broker listens on loopback; Mach services limited to a reviewed local list), and the broker admits the engine's own model endpoint (derived from the Claude connection: an `https:` `ANTHROPIC_BASE_URL`, else `api.anthropic.com`) and the `allowedHosts`, refusing other hosts with HTTP 403; Station's in-process browser, the device tools, HTML previews, starting or steering other sessions, and operator settings are not offered to it. Changing it with `PUT /config/app` requires a verified Station Owner acting in person. Each entry is `host`, `host:port`, `*.domain` (subdomains only) or an IP literal (IPv6 in brackets), port 443 unless named; at most 256 entries. A value with an entry the broker cannot read is refused when written. A start that requires confinement and cannot run restricted is refused rather than run open: on Linux (bubblewrap), with Codex's own sandbox, with a Claude connection that uses Bedrock, Vertex, Foundry or a plain-HTTP base URL, and whenever the required sandbox cannot be applied. A missing confined credential, a folder too broad to confine, a resume bound elsewhere or an adoption pinned to the global configuration blocks a confined start under either network policy. Sessions at Auto or Ask, and your own sessions, are not confined, and their network is not restricted at all. A refused connection appears as a warning toast while the session is open and in its diagnostics log. Read at each start that requires confinement. No Settings row yet: set it with `PUT /config/app`, `station config set` or a [managed policy](../guides/managed-policy.md#settings). See [restricted network](../design/approval-posture-server-ordered.md#restricted-network-4769). |
 | `projectParallelWriterPolicies` | Project-slug map of `isolate`, `share-with-warning`, or `refuse` | `{}` | Operator-only policy for [overlapping delegated writers](../design/isolated-agent-runs.md#parallel-station-writers). Each Project uses `isolate` unless listed here. |
 | `runtime` | `"voltagent"` \| `"strands"` | `"voltagent"` | Agent framework runtime. Read once at startup, so a change applies after a restart: `station config set runtime strands`, then restart Station. |
 | `gitRemote` | string | — | Not currently used. The update path reads the git remote from the Station checkout itself, never from config. |
@@ -127,6 +134,8 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 | `javaHomePath` | absolute path | — | Java runtime folder (a `JAVA_HOME`) for Android's SDK tools, which Station needs to list Android emulators. Takes precedence over `JAVA_HOME`, a `java` on `PATH`, Android Studio's bundled Java and system JDKs; a folder without `bin/java` reports Java missing. Read on every device operation, so a change applies without a restart. See [devices](browser-and-devices.md). |
 | `knowledgeStores` | boolean | `false` | Whether a personal Station adds past conversations to Knowledge as the read-only `root:conversations` source. Read once at [startup](../../src-server/knowledge-store/conversation-root-bootstrap.ts), so a change applies after a restart. The conversations become searchable after a Knowledge reindex, which needs an embedding connection and the local operator. Turning it off does not remove the root, and the root cannot be deleted. Hosted Stations never register it. Settings → Your knowledge → Past conversations in Knowledge. |
 | `claudeArtifactsEnabled` | boolean | `false` | Turns on Claude Code's Artifact tool, which publishes a local HTML or Markdown file as a page on claude.ai. Read when each Claude session starts, so a running session keeps its value. [`claudeArtifactsSpawnEnv`](../../src-server/providers/adapters/claude-adapter.ts) sets `CLAUDE_CODE_ARTIFACT=1` when on and `CLAUDE_CODE_ARTIFACT=0` when off, overriding Station's own environment and the connection's `env`, so the setting decides. The engine offers the tool only to a claude.ai subscription login; API-key, Bedrock and Vertex sessions do not get it. A publish shows in chat as a link to its claude.ai page, taken from the tool's structured output and shown only for an `https://claude.ai` address. Settings → Agent runs → Claude Code artifacts. |
+| `chatHostImages` | boolean | `true` | Whether Station copies images an agent saves on this Station and names in a finished reply (by absolute path or `file:` URL, PNG, JPEG, GIF or WebP, up to 5 of 512 KiB each, from the chat's working folder, a verified worktree of it, or its own temporary folder) into the chat's attachment storage, and gives engines started while it is on a per-session temporary folder. Read at each engine start and each settled turn by [`ChatHostImagesSetting`](../../src-server/services/orchestration/chat-host-images-setting.ts). While absent, a home's saved choice for the retired `chat-host-images` Feature Preview decides; startup writes a saved off choice here once and removes the saved entry. Only the Station operator can change it (`PUT /config/app` answers others 403). The preview catalog keeps a `graduated` `chat-host-images` entry carrying this value for clients. Settings → Agent runs → Chat images from the host. See [images saved on the host](../user/html-replies.md#images-saved-on-the-host). |
+| `chatServerLogApproval` | boolean | `false` | On a personal Station, lets an agent ask in its active chat to read the server logs; the Owner answers the card. Only the Owner in person can change it. Read at each log request and again when the Owner answers, so turning it off ends every session approval and cancels open cards. Ignored on hosted Stations, which also leave it out of Settings. Personal Stations list a `chat-server-log-approval` entry with `graduated: true` and this value in `GET /api/feature-previews`, and Settings shows the setting only where that entry appears; it has no writable switch. A standing `diagnostics-session` grant is separate and unaffected. See [Reading Station's own logs](#reading-stations-own-logs-station1896). |
 
 ### Delegation grants
 
@@ -164,13 +173,18 @@ See the [delegation grants decision](../decisions/delegation-grants.md).
 `lanDiscoveryEnabled` is a Station boolean, default `false`, saved in
 `config/app.json`. Changing it requires the bound Station owner (the local
 operator, or one of the owner's own devices with
-[owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)); an `access:manage` grant alone does not suffice. **Settings → Pairing → Discover
-this Station nearby** changes that intent without changing listener binding,
-ports or firewall rules.
+[owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02)); an `access:manage` grant alone does not suffice. **Let nearby
+devices find this Station**, on the Station page under Devices with access,
+changes that intent without changing listener binding, ports or firewall rules.
 
 The authorized config read also reports `lanDiscoveryStatus`, an observation
-with `state` (`disabled`, `starting`, `published`, `loopback-only` or
-`unavailable`), `message`, and optional `serviceName`, `port` and `addresses`.
+with `state` (`disabled`, `starting`, `published`, `published-app-origin`,
+`loopback-only` or `unavailable`), `message`, and optional `serviceName`,
+`port`, `addresses` and `appOrigin`. `localOnly` is `true` while the API
+listener accepts only loopback connections, whatever the discovery choice.
+`published-app-origin` means a loopback-only Station advertises its one owned
+HTTPS app address instead of a LAN address; see
+[loopback-only hosts](../guides/connections.md#loopback-only-hosts).
 This status is not persisted configuration or authenticated identity. Publication
 uses the actual bound API port and eligible private IPv4 interface; IPv6-only,
 IPv6 wildcard and public-only listeners do not establish a publishable address.
@@ -180,6 +194,39 @@ for failure and withdrawal semantics. Under a
 clients, discovery stays off whatever this value says, its status gives the
 policy's sentence, and turning it on is refused with
 `managed-policy-remote-clients`.
+
+### Wi-Fi listener
+
+`lanListenerEnabled` is a Station boolean, default `false`, saved in
+`config/app.json`. It takes effect only with the default-off `lan-listener`
+Feature Preview (Wi-Fi connections) and only while the API listener is
+loopback-only: Station then also listens, over plain HTTP on the API port, on
+the private IPv4 address of the interface that carries the default route, while
+this computer is on the network the setting was turned on for. Turning it on
+requires the operator in person on this computer (home possession) and is
+refused for an agent; any other caller, a paired owner device included, gets
+`403`. Turning it off requires the bound Station owner, as for
+`lanDiscoveryEnabled`. Turning it on while the preview is off is refused with
+the typed `404` `feature_preview_disabled` refusal (`previewId:
+"lan-listener"`), and under a managed policy without `remote` clients with `403`
+`managed-policy-remote-clients`. Turning it off is always accepted. **Accept
+connections from this Wi-Fi**, under Devices with access, changes it.
+
+Turning it on records the network (default-route interface, subnet and gateway
+MAC address) in `config/lan-listener-network.json`, owner-readable only;
+turning it off removes the file. `POST /config/lan-listener/network` (**Use
+this network**) records the current one, with the same authority, preview and
+policy refusals as turning it on, and `409` while the setting is off or when
+this computer has no usable network.
+
+While the preview is on, the authorized config read also reports
+`lanListenerStatus`: `state` (`disabled`, `listening`, `paused`, `unavailable`
+or `not-needed`), `message`, and, while listening, `addresses` and `port`;
+`managedPolicy: true` when the policy refuses it. `paused` means this computer
+is on a network that was not confirmed; `not-needed` means the API listener
+already accepts network connections. The status is an observation, not
+configuration. See
+[Accept connections from this Wi-Fi](../guides/connections.md#accept-connections-from-this-wi-fi).
 
 ### telemetry destinations
 
@@ -431,7 +478,8 @@ Diagnostics chooses its rendering from the request's bound owner authority:
 or [owner-device standing](../security/remote-access-threat-model.md#owner-device-standing-2026-11-02),
 not from a caller-supplied query or the socket address alone. That locality is
 minted through local-grant secret possession or a qualifying same-machine
-UI-bootstrap exchange. Pairing codes, access requests, operator credentials,
+UI-bootstrap exchange. With the `pinned-local-host` Feature Preview,
+[host enrollment](api.md#enroll-a-local-client-preview) mints it too. Pairing codes, access requests, operator credentials,
 and remote browser bootstrap do not by themselves earn it. UI-bootstrap keeps
 its distinct mint kind and does not gain the consent broker's local-grant
 approval authority.
@@ -444,6 +492,12 @@ unredacted logs. Agent access additionally requires the session-specific grant
 described below. The [mint routes](../../src-server/runtime/routes/runtime-routes.ts)
 and [diagnostics handler](../../src-server/routes/system/diagnostics.ts) show the
 issuance and read boundaries.
+
+Provider checks log transport details in the top-level `diagnostic` field.
+Standard output and redacted log queries replace that field with `[REDACTED]`
+before printing or matching a search. Local operators with unredacted log
+access can still read the stored field. Separately, third-party processes
+can write directly to the captured log. Review the bundle before sharing it.
 
 | variable | default | description |
 |---|---|---|
@@ -522,17 +576,31 @@ The write side above has a matching self-read path — Station can answer "what 
 - **`read_logs`** MCP tool (station-control) — calls the same HTTP handler. Its caller binding determines redaction; the internal hop alone is insufficient. Its tool schema accepts integer limits 1–1000, while the HTTP route clamps an out-of-range value.
 - **Redaction on egress:** without bound owner authority (home-possession or owner-device standing), the reader applies `redactDeep` to secret-named fields and secret-pattern redaction to string leaves, including message and error text. Both filtering and output use this rendering. With bound owner authority, the reader uses the unredacted stored entry. This differs from stdout, where write-time redaction remains in place.
 
-On a personal Station, enable **Server log approvals in chat** under
-**Settings → Advanced → Feature previews** to approve a log query from its
-active conversation. The approval card shows the severity, time bounds, and
-maximum entries. Station checks the operator's authority when the operator
-answers. Choose **Allow** for one query or **Allow all read_logs calls for this
+On a personal Station, turn on **Log requests in chat** under
+**Settings → Permissions and safety** (`chatServerLogApproval`) to approve a
+log query from its active conversation. Only the Owner in person can change
+the setting. The approval card shows the severity, time bounds, and maximum
+entries. Station checks the operator's authority when the operator answers.
+Choose **Allow** for one query or **Allow all read_logs calls for this
 session** for subsequent active turns in the same session. The card expires
 after one minute. Both choices return redacted results. The session grant is
-held in memory and ends when the session stops, resets, or the server restarts.
+held in memory and ends when the session stops, resets, or the server
+restarts. Turning the setting off ends every session grant and cancels open
+cards, and an answer admits a read only while the setting is still on and
+unchanged since the card opened, so turning it back on asks again. Station
+reads the saved setting at each request and again when the Owner answers.
+
+The setting replaced the `chat-server-log-approval` Feature Preview on
+December 18, 2026, by the owner's decision. At its first start after the
+upgrade, a Station whose saved preview choice was on turns the setting on;
+a saved off or no saved choice leaves it at its default, off. Station marks
+the old preview entry in `<home>/config/feature-previews.json` with
+`migratedTo`, so clearing the setting later does not bring the old choice back.
 
 Agent log reads are denied by default, including calls made with the internal
-token and no verified caller. An operator may grant one verified **bound**
+token and no verified caller. The standing grant below is separate from
+**Log requests in chat**: it keeps working with that setting off and
+survives restarts. An operator may grant one verified **bound**
 session through `POST /api/agents/unattended-grants` as the owner in person (the
 operator credential, a home-possession credential or a device with owner-device
 standing) and `access:manage`. Use `toolName: "station-control:read_logs"` and a
@@ -589,8 +657,9 @@ all jobs. Job names and engine errors remain in admitted run records. These are 
 [execution owner](../../src-server/services/scheduling/builtin-scheduler-execution.ts)
 invokes the scheduled-turn adapter after durable admission; a job with a
 `target` uses the conversation runner instead, whose turn carries the key
-`scheduler:<runId>`; monitor actions have their own Task dispatch path. Use the job's receipts when following an
-attempt into any resulting session, rather than assuming the IDs match.
+`scheduler:<runId>`. Orbit routines use
+`standing-agent:<agentId>:scheduler:<runId>`. Monitor actions have their own
+Task dispatch path. Use the job's receipts to follow an attempt into its session.
 
 ---
 
@@ -643,6 +712,7 @@ Defines a single agent. The directory name is the agent's slug.
 | `ui` | object | no | UI configuration including quick prompts |
 | `skills` | string[] | no | Skill IDs available to this agent |
 | `execution` | object | no | Runtime, provider, and optional model dispatch policy |
+| `execution.sharedTurns` | object | no | Saved declaration for shared Tasks. Version `station.agent-shared-turns/v1`, mode `model-only`, and `allowedModelIds` with 1–160 distinct IDs of up to 512 characters each. The Shared Task agents preview additionally requires an eligible Project Agent, an approved browser and an exact installed local Ollama model. See [Inspect shared Task models](../guides/agent-configuration.md#inspect-shared-task-models). |
 | `project` | string | no | Owning Project slug; absent means global scope. The Project must exist when the value is introduced. |
 | `audience` | object | no | Who besides the operator may list, read and use the Agent (`station.agent-audience/v1`). Absent means operator only. See [audience](#audience). |
 | `delegation` | object | no | Limits on the tasks this Agent delegates (`delegate_task`, `send_message`). See [delegation](#delegation). |
@@ -655,7 +725,17 @@ this field existed need no rewrite.
 
 ```json
 { "version": "station.agent-audience/v1", "kind": "operator" }
+```
+
+To admit members with permission to discuss the Project, use the following value.
+
+```json
 { "version": "station.agent-audience/v1", "kind": "project-permission", "permission": "discuss" }
+```
+
+To admit members by Project role, use the following value.
+
+```json
 { "version": "station.agent-audience/v1", "kind": "project-roles", "roles": ["viewer", "contributor"] }
 ```
 
@@ -801,6 +881,7 @@ external-engine approval are separate; see the [Agent guide](../guides/agent-con
 | field | type | description |
 |---|---|---|
 | `mcpServers` | string[] | IDs of MCP server integrations to connect (defined in `<STATION_HOME>/integrations/<id>/integration.json`) |
+| `mcpServerInstances` | object | Station-managed map from an integration ID to the reviewed installation instance. Ordinary Agent updates preserve these bindings. A replacement needs a new review. |
 | `mcpMode` | `add` / `replace` | Preserve harness MCP integrations or replace their configured list. Omission retains legacy engine behavior. Harness built-in tools remain. |
 | `mcpLoading` | `on-demand` / `always` | Claude native tool-search setting; omission preserves the harness default. |
 | `available` | string[] | Loaded-tool filter. Omitted or `["*"]` includes all loaded tools; `[]` includes none. The VoltAgent loader matches runtime/original MCP names through its mapping; Strands matches runtime/mapped original names and trailing-`*` prefixes. |

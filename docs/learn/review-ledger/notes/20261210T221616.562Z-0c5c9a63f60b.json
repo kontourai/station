@@ -1,0 +1,7 @@
+{
+  "revision": "e58fb24e8854a759a3bccdb0fafcfb0fefcdbf7a",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Checked the webhook fixture against the replay ledger's token, timestamp, and nonce key. The replay case resends the same signed delivery after the routine completes.","inputs":["docs/user/settings.md","src-server/routes/orchestration/__tests__/standing-agents.routes.test.ts"]}
+  ]
+}

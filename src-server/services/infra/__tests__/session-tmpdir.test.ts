@@ -166,7 +166,7 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
       release = resolve;
     });
     const capture = new HostImageTurnCapture({
-      preview: { select: (branches) => branches.enabled() },
+      enabled: () => true,
       eventStore: {
         listTurnEventsByMethods: () =>
           [
@@ -230,7 +230,7 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
     const restarted = launch('delayed')!;
     writeFileSync(join(restarted, 'live.png'), 'x');
     const capture = new HostImageTurnCapture({
-      preview: { select: (branches) => branches.disabled() },
+      enabled: () => false,
       eventStore: undefined,
       sessionCwd: () => undefined,
       publish: () => {},
@@ -359,7 +359,7 @@ describe('per-session engine TMPDIR (chat-host-images)', () => {
       threadId: 'thread-exit',
     });
     const capture = new HostImageTurnCapture({
-      preview: { select: (branches) => branches.disabled() },
+      enabled: () => false,
       eventStore: undefined,
       sessionCwd: () => undefined,
       publish: () => {},

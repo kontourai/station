@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/github-issue-import.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for preview-gated GitHub issue searches in Project work items and source verification when importing an issue or accepting a Task proposal.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. No GitHub search or import was run.",
+
+  "sources": [],
+
+  "checks": []
+}

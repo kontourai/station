@@ -95,6 +95,7 @@ export const ROOT_DECISIONS = Object.freeze({
   automation: 'pending-work',
   scheduler: 'pending-work',
   'task-follow-ups': 'pending-work',
+  'work-follow-up.json': 'pending-work',
   'pull-request-feedback': 'pending-work',
   'action-operations.json': 'pending-work',
   'attention-snoozes.json': 'pending-work',
@@ -109,8 +110,10 @@ export const ROOT_DECISIONS = Object.freeze({
   'project-creation-requests': 'pending-work',
   'proposed-changes.json': 'pending-work',
   'setup-imports.json': 'pending-work',
+  'task-benchmark-runs.json': 'pending-work',
   'task-room-work.json': 'pending-work',
   'task-worktrees.json': 'pending-work',
+  'turn-patch-comments': 'pending-work',
   imports: 'pending-work',
   'station-home-recovery.json': 'pending-work',
 
@@ -126,6 +129,7 @@ export const ROOT_DECISIONS = Object.freeze({
   'plugin-install-publication.mutation': 'execution',
   'plugin-trust.json': 'execution',
   'mcp-ui-render-grants.json': 'execution',
+  'open-factory': 'execution',
   'project-working-configuration': 'execution',
   'workspace-home-role.json': 'execution',
 

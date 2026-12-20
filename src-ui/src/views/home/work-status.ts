@@ -4,7 +4,12 @@ import {
 } from '@kontourai/station-contracts/session-attention';
 import { parseEpochMs } from '../../utils/parseEpochMs';
 import { formatDuration } from '../../utils/relativeTime';
-import { type HomeWorkItem, TASK_AWAITS_ANSWER_LABEL } from './home-view-model';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
+import {
+  type HomeWorkItem,
+  TASK_AWAITS_ANSWER_LABEL,
+  TASK_BLOCKED_LABELS,
+} from './home-view-model';
 import type { WorkAttentionKind, WorkFacts } from './work-facts';
 
 /**
@@ -110,6 +115,9 @@ export interface WorkStatus {
    * open: the turn's start, or for a quiet run the instant it went quiet.
    */
   since?: number;
+  /** Start of the observed open turn, including quiet and sub-agent rungs. */
+  turnStartedAt?: number;
+  childWorkCount?: number;
   /** The whole line as text at `now`. */
   line: string;
 }
@@ -127,19 +135,39 @@ export function attentionWord(kind: WorkAttentionKind): string {
 
 function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
   if (item.kind === 'task') {
+    // The word and the lifecycle are the Tasks board's (`deriveTaskLane`).
     const word = item.kindLabel;
     switch (item.lifecycleLabel) {
       case 'Needs attention':
-        // #4003: an open Task-memory question asks a person for an answer.
+        // #4003: an open Task-memory question asks a person for an answer,
+        // as does a run that owes one.
         if (word === TASK_AWAITS_ANSWER_LABEL)
           return { rung: 'answer', lane: 'needsYou', tone: 'attention', word };
+        if (word === `Task · ${SESSION_STATUS_WORDS.approval}`)
+          return {
+            rung: 'approval',
+            lane: 'needsYou',
+            tone: 'attention',
+            word,
+          };
+        if (word === `Task · ${SESSION_STATUS_WORDS.interrupted}`)
+          return {
+            rung: 'interrupted',
+            lane: 'needsYou',
+            tone: 'attention',
+            word,
+          };
         // Only a blocked Task wears the lock; review waits on a person.
-        return word === 'Task · Blocked'
+        return TASK_BLOCKED_LABELS.has(word)
           ? { rung: 'blocked', lane: 'needsYou', tone: 'attention', word }
           : { rung: 'waiting', lane: 'needsYou', tone: 'attention', word };
+      case 'Failed':
+        // The board files a Task whose run broke under Needs you.
+        return { rung: 'failed', lane: 'needsYou', tone: 'broken', word };
       case 'Running':
-        // Task progress does not establish a running engine turn. A working chat promotes its family.
-        return { rung: 'idle', lane: 'idle', tone: 'neutral', word };
+        // The board's Running is an observed run in flight, not a stored
+        // "in progress".
+        return { rung: 'running', lane: 'running', tone: 'active', word };
       case 'Completed':
         return { rung: 'done', lane: 'finished', tone: 'neutral', word };
       case 'Stopped':
@@ -179,7 +207,10 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: kind,
         lane: 'needsYou',
         tone: 'attention',
-        word: SESSION_STATUS_WORDS[kind],
+        word:
+          kind === 'approval' || kind === 'answer' || kind === 'waiting'
+            ? WORK_STATUS_WORDS.needsYou
+            : SESSION_STATUS_WORDS[kind],
         ...(facts?.attentionStartedAt !== undefined
           ? { since: facts.attentionStartedAt }
           : {}),
@@ -192,16 +223,22 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: 'failed',
         lane: 'finished',
         tone: 'broken',
-        word: SESSION_STATUS_WORDS.failed,
-        detail: item.failureNotice,
+        word: WORK_STATUS_WORDS.failed,
+        detail:
+          typeof item.failureNotice === 'string'
+            ? item.failureNotice
+            : item.failureNotice?.body,
       };
     case 'Stopped':
       return {
         rung: 'stopped',
         lane: 'finished',
         tone: 'neutral',
-        word: SESSION_STATUS_WORDS.stopped,
-        reason: item.failureNotice,
+        word: WORK_STATUS_WORDS.canceled,
+        reason:
+          typeof item.failureNotice === 'string'
+            ? item.failureNotice
+            : item.failureNotice?.body,
       };
     case 'Unanswerable':
       return {
@@ -212,6 +249,8 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         reason: item.unanswerableNotice,
       };
     case 'Running': {
+      const activity = facts?.activity;
+      const turnStartedAt = parseEpochMs(activity?.turnStartedAt);
       const ownedState = facts?.ownedWorkState;
       if (ownedState && ownedState !== 'running')
         return {
@@ -229,8 +268,6 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
               ? facts?.ownedStopReasons?.join(' ')
               : undefined,
         };
-      const activity = facts?.activity;
-      const since = parseEpochMs(activity?.turnStartedAt);
       const children = activity?.childWorkCount ?? 0;
       if (children > 0) {
         return {
@@ -238,7 +275,9 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           lane: 'running',
           tone: 'active',
           word: `${children} sub-agent${children === 1 ? '' : 's'}`,
-          since,
+          since: turnStartedAt,
+          turnStartedAt,
+          childWorkCount: children,
         };
       }
       // The watchdog's own silence marker, never a comparison of
@@ -254,12 +293,6 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
       const silentSince = parseEpochMs(
         item.turnProgress?.progressSilence?.silentSinceEventAt,
       );
-      //
-      // The duration is how long it has been quiet, not how long the turn
-      // has run: it is the line's one ticking number ("No progress · 4m",
-      // "No progress · Bash · 4m"), the same `since` slot a running row
-      // ticks in, so every surface counts it off the one shared clock
-      // instead of baking a minute count into the word at its own `now`.
       if (silentSince !== undefined) {
         return {
           rung: 'quiet',
@@ -268,15 +301,17 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           word: 'No progress',
           detail: activity?.toolName,
           since: silentSince,
+          turnStartedAt,
         };
       }
       return {
         rung: 'running',
         lane: 'running',
         tone: 'active',
-        word: SESSION_STATUS_WORDS.running,
+        word: WORK_STATUS_WORDS.working,
         detail: activity?.toolName,
-        since,
+        since: turnStartedAt,
+        turnStartedAt,
       };
     }
     case 'Draft':
@@ -296,12 +331,12 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
           ? {
               rung: 'cutOff' as const,
               tone: 'caution' as const,
-              word: SESSION_STATUS_WORDS.cutOff,
+              word: WORK_STATUS_WORDS.cutOff,
             }
           : {
               rung: 'done' as const,
               tone: 'neutral' as const,
-              word: SESSION_STATUS_WORDS.done,
+              word: WORK_STATUS_WORDS.idle,
             }),
         lane:
           facts?.resumableDelegationResult && item.unread === false
@@ -313,7 +348,7 @@ function rungFor(item: HomeWorkItem, facts: WorkFacts | undefined): Rung {
         rung: 'idle',
         lane: 'idle',
         tone: 'neutral',
-        word: SESSION_STATUS_WORDS.idle,
+        word: WORK_STATUS_WORDS.idle,
       };
   }
 }
@@ -347,6 +382,7 @@ export function workStatus(
         word: `Last known: ${known.word}`,
         tone: 'neutral' as const,
         since: undefined,
+        turnStartedAt: undefined,
       }
     : known;
   const line = [

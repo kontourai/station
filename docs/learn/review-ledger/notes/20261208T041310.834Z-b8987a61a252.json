@@ -1,0 +1,15 @@
+{
+  "revision": "854244c72c0b289d7a994389ef2ca7e12a5c3f33",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Exported ./security-audit subpath; existing contract exports unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Exported ./security-audit subpath; existing contract exports unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"docs/reference/contracts.md","note":"Exported ./security-audit subpath; existing contract exports unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Exported ./security-audit subpath; existing contract exports unchanged.","inputs":["packages/contracts/package.json#/exports"]},
+
+    {"path":"packages/contracts/README.md","note":"Exported ./security-audit subpath; existing contract exports unchanged.","inputs":["packages/contracts/package.json#/exports"]}
+  ]
+}

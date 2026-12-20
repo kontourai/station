@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/agent-configuration.md","note":"ConnectionListPanel now renders its Scan a QR code and Enter a pairing code labels from PAIRING_LABELS and says remove under Devices with access for a cookie device; no agent configuration claim depends on that copy.","inputs":["docs/guides/agent-configuration.md","packages/connect/src/react/connection-manager-modal/ConnectionListPanel.tsx"]}
+  ]
+}

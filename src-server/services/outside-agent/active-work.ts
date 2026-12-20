@@ -5,6 +5,7 @@ import {
   ACTIVE_WORK_DEFAULT_MINUTES,
   WORK_DISCOVERY_DEFAULT_LIMIT,
 } from '../../routes/chat/work-discovery-limits.js';
+import { PROJECT_ACTIVITY_DEFAULT_LIMIT } from '../../routes/orchestration/project-activity-limits.js';
 import { sameScope } from '../../tools/station-control-policy.js';
 import type { ActiveWorkInput } from '../../tools/station-control-work-discovery-tools.js';
 import type { EventStore } from '../orchestration/event-store.js';
@@ -31,6 +32,7 @@ export interface OutsideActiveWorkDeps extends SessionActivityReaderDeps {
     OutsideWorkAdmissionDeps['eventStore'] &
     Pick<EventStore, 'iterateOwnedActiveWorkCandidates'>;
   dispatchScope: OutsideWorkAdmissionDeps['dispatchScope'];
+  automationChatHold: OutsideWorkAdmissionDeps['automationChatHold'];
 }
 
 /** Read through the existing activity projection using a live grant, without a Session caller. */
@@ -45,13 +47,20 @@ export function createOutsideActiveWorkReader(
     caller: OutsideAgentCaller,
     input: ActiveWorkInput,
     assertCurrent: () => void,
+    tool: 'list_active_work' | 'list_project_activity',
   ) {
     const { scope, projectId, classify } = createOutsideWorkAdmission(
       deps,
       caller,
     );
     const activeWithinMinutes =
-      input.activeWithinMinutes ?? ACTIVE_WORK_DEFAULT_MINUTES;
+      tool === 'list_active_work'
+        ? (input.activeWithinMinutes ?? ACTIVE_WORK_DEFAULT_MINUTES)
+        : undefined;
+    const defaultLimit =
+      tool === 'list_active_work'
+        ? WORK_DISCOVERY_DEFAULT_LIMIT
+        : PROJECT_ACTIVITY_DEFAULT_LIMIT;
     const cursorSignature = (cursor: string) =>
       createHmac('sha256', cursorKey)
         .update(
@@ -60,6 +69,7 @@ export function createOutsideActiveWorkReader(
             caller.familyId,
             caller.grantVersion,
             scope,
+            tool,
             activeWithinMinutes,
             cursor,
           ]),
@@ -67,7 +77,12 @@ export function createOutsideActiveWorkReader(
         .digest();
     let cursor: ReturnType<typeof decodeActivityCursor>;
     if (input.cursor !== undefined) {
-      const invalid = new ProtocolError(-32602, 'Invalid active-work cursor');
+      const invalid = new ProtocolError(
+        -32602,
+        tool === 'list_active_work'
+          ? 'Invalid active-work cursor'
+          : 'Invalid Project activity cursor',
+      );
       const [raw, signature, ...rest] = input.cursor.split('.');
       if (
         !raw ||
@@ -139,7 +154,7 @@ export function createOutsideActiveWorkReader(
         showsClaim: (claim) => sameScope(scope, claim.scope),
       },
       cursor,
-      limit: input.limit ?? WORK_DISCOVERY_DEFAULT_LIMIT,
+      limit: input.limit ?? defaultLimit,
       selectThreadIds,
       activeWithinMinutes,
       now,

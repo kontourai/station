@@ -315,6 +315,9 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #3386: confirmed against `attachedSessionsOutsideProjectsEnabled`
         // (`!== false`) — absent follows them.
         'attachedSessionsOutsideProjects',
+        // Confirmed against `requestChatLogRead` in runtime-routes.ts
+        // (`=== true`) — absent is off.
+        'chatServerLogApproval',
         // Confirmed against `resolveProjectCheckoutStaleThresholds`, which
         // falls through to 50 commits and 3 days.
         'checkoutStaleAfterCommits',
@@ -322,6 +325,10 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // Confirmed against `claudeArtifactsSpawnEnv` (`=== true`) in
         // claude-adapter.ts — absent is off.
         'claudeArtifactsEnabled',
+        // Confirmed against `ChatHostImagesSetting.enabled` — absent, with no
+        // saved choice for the retired preview, is on (startup migrates a
+        // saved off choice into the key).
+        'chatHostImages',
         // #4769: confirmed against `confinedNetworkPlan`, which reads an
         // absent value as an open network.
         'confinedNetwork',
@@ -332,6 +339,9 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         'defaultWorkspaceIsolation',
         'knowledgeStores',
         'lanDiscoveryEnabled',
+        // #6048: confirmed against `LanListeners.configure` (`=== true`) —
+        // absent is off.
+        'lanListenerEnabled',
         'mcpUiHost',
         // #4389: confirmed against `OrchestrationService.noProjectChatFolder`
         // (`?? DEFAULT_NO_PROJECT_CHAT_FOLDER`) — absent is 'private'.

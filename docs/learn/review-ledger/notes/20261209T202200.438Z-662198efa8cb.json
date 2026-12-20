@@ -1,0 +1,7 @@
+{
+  "revision": "9d269492fcd5119d950b24dde1d195068f95f918",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the active-turn Stop control and its browser fixture. The stop action still uses the existing request and dispatch lifecycle. The focused Chromium case verifies that the real Stop glyph stays legible when hovered in both themes.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/composer-sizing.browser.test.tsx"]}
+  ]
+}

@@ -8,6 +8,8 @@ import { beforeEach, expect, test, vi } from 'vitest';
 import { PageFrame } from '../components/page-frame';
 
 const mocks = vi.hoisted(() => ({
+  get: vi.fn(),
+  answers: [] as unknown[],
   rename: vi.fn(),
   status: vi.fn(),
   plan: vi.fn(),
@@ -19,6 +21,8 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock('@kontourai/station-sdk', async (original) => ({
   ...(await original<object>()),
+  getJson: mocks.get,
+  useTaskTurnReferencesQuery: () => ({ data: mocks.answers }),
   mutateJson: mocks.rename,
   useUpdateTaskStatusMutation: () => ({
     mutateAsync: mocks.status,
@@ -36,6 +40,10 @@ vi.mock('@kontourai/station-sdk/project-task-rooms', () => ({
       revision: 'r1',
     },
   }),
+}));
+vi.mock('@kontourai/station-sdk/task-outputs', async (actual) => ({
+  ...(await actual<typeof import('@kontourai/station-sdk/task-outputs')>()),
+  useTaskOutputsQuery: () => ({ data: [] }),
 }));
 vi.mock('../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -59,6 +67,7 @@ vi.mock('../components/chat/LazyMarkdown', () => ({
 import {
   TaskRoomHeader,
   TaskRoomRail,
+  TaskRoomResults,
 } from '../views/task-workspace/TaskRoomPage';
 
 const task: TaskRecord = {
@@ -393,3 +402,86 @@ test.each([
     ).toBeNull();
   },
 );
+
+test('rail parses the description only when the document is empty, with mixed checked and unchecked markers', () => {
+  mocks.brief = '';
+  mount(
+    <TaskRoomRail
+      task={{
+        ...task,
+        description:
+          '## Goal\nDescription goal.\n## Done when\n1. [X] Complete\n+ [ ] Pending\n* Neutral\n## Suggested first step\nExcluded step',
+      }}
+      onBrief={vi.fn()}
+    />,
+  );
+  expect(screen.getByText('Description goal.')).toBeTruthy();
+  const boxes = screen.getAllByRole<HTMLInputElement>('checkbox');
+  expect(boxes.map((box) => [box.checked, box.disabled])).toEqual([
+    [true, true],
+    [false, true],
+  ]);
+  expect(screen.getByText('Neutral')).toBeTruthy();
+  expect(screen.queryByText('Excluded step')).toBeNull();
+});
+
+test('a heading-only document does not substitute the description or later sections for a goal', () => {
+  mocks.brief = '## Notes\nNot the goal\n## Done when\n- [x] Complete';
+  mount(
+    <TaskRoomRail
+      task={{ ...task, description: 'Stale description' }}
+      onBrief={vi.fn()}
+    />,
+  );
+  const goal = screen
+    .getByRole('heading', { name: 'Goal' })
+    .closest('section')!;
+  expect(goal.textContent).toContain('Add the goal');
+  expect(goal.textContent).not.toContain('Stale description');
+  expect(goal.textContent).not.toContain('Not the goal');
+});
+
+test('Results retries a failed read in place and preserves the kept content', async () => {
+  mocks.get
+    .mockReset()
+    .mockRejectedValueOnce(new Error('Results offline'))
+    .mockResolvedValue(
+      new Response(JSON.stringify({ success: true, data: [] })),
+    );
+  mocks.answers = [
+    {
+      id: 'answer',
+      state: 'available',
+      sessionId: 'session',
+      turnId: 'turn',
+      answer: { content: 'Kept investigation' },
+    },
+  ];
+  mount(<TaskRoomResults task={task} />);
+  await screen.findByText(/Couldn't load some results/);
+  expect(
+    screen.getByRole('button', { name: 'Kept investigation' }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Retry results' }));
+  await waitFor(() =>
+    expect(screen.queryByText(/Couldn't load some results/)).toBeNull(),
+  );
+  expect(mocks.get).toHaveBeenCalledTimes(2);
+  expect(
+    screen.getByRole('button', { name: 'Kept investigation' }),
+  ).toBeTruthy();
+});
+
+test('a linked Task renders the imported plan without loading external images', async () => {
+  mocks.brief =
+    '## Goal\nShip **safely**. ![Image](https://example.org/img.png)\n\n## Done when\n- [ ] Check `logs`';
+  mount(
+    <TaskRoomRail
+      task={{ ...task, workItemRef: 'github:demo/app#1' }}
+      onBrief={vi.fn()}
+    />,
+  );
+  expect((await screen.findByText('safely')).tagName).toBe('STRONG');
+  expect(screen.getByText('logs').tagName).toBe('CODE');
+  expect(document.querySelector('img')).toBeNull();
+});

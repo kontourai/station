@@ -1,0 +1,7 @@
+{
+  "revision": "d2c4126704add8430e6c8a1458aecb56998d204a",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Only an unused isPrivateIpv4 re-export was removed; the listener's behavior, private-address check and every claim connections.md makes about Wi-Fi connections are unchanged.","inputs":["src-server/services/connections/lan-listener.ts"]}
+  ]
+}

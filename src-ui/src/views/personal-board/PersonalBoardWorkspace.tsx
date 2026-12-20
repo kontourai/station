@@ -216,7 +216,10 @@ function BoardWorkspace({
               variant="compact"
               title="Could not load Projects"
               action={
-                <Button onClick={() => void projects.refetch()}>
+                <Button
+                  className="personal-board__retry-projects"
+                  onClick={() => void projects.refetch()}
+                >
                   Retry Projects
                 </Button>
               }

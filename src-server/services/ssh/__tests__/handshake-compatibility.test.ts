@@ -129,6 +129,7 @@ describe('public handshake capability flags (station#1095)', () => {
       fleetInference: true,
       portableExecutionOffers: true,
       delegationAttemptClaims: true,
+      delegationAttemptSettlement: true,
       executionPreparation: true,
       delegatedInputAnswers: true,
       connectionRoutes: true,
@@ -141,12 +142,15 @@ describe('public handshake capability flags (station#1095)', () => {
       cliSessionGroups: true,
       pluginAgentEngines: true,
       pluginPaneApps: true,
+      pluginPaneAppRemoval: true,
       pluginLayoutApps: true,
+      personalAppOrder: true,
       pluginRegistryAgentEngines: true,
     });
   });
 
-  test('the HTTP handshake withdraws the coordinator for shared Project Rooms', async () => {
+  test('the hosted HTTP handshake withdraws personal Station capabilities', async () => {
+    vi.stubEnv(HOSTED_TENANT_REGISTRY_FILE_ENV, 'test-hosted-registry.json');
     const service = new EnvironmentSecurityService({ homeDir: makeHome() });
     const app = new Hono();
     configureRuntimePublicRoutes(app as never, service, () => false, true);
@@ -157,6 +161,9 @@ describe('public handshake capability flags (station#1095)', () => {
       capabilities?: Record<string, boolean>;
     };
     expect(handshake.capabilities).not.toHaveProperty('projectRoomCoordinator');
+    expect(handshake.capabilities).not.toHaveProperty(
+      'delegationAttemptSettlement',
+    );
     expect(handshake.capabilities).toHaveProperty('projectRoomLive', true);
   });
 
@@ -208,6 +215,7 @@ describe('public handshake capability flags (station#1095)', () => {
       fleetInference: true,
       portableExecutionOffers: true,
       delegationAttemptClaims: true,
+      delegationAttemptSettlement: true,
       executionPreparation: true,
       delegatedInputAnswers: true,
       connectionRoutes: true,
@@ -220,7 +228,9 @@ describe('public handshake capability flags (station#1095)', () => {
       cliSessionGroups: true,
       pluginAgentEngines: true,
       pluginPaneApps: true,
+      pluginPaneAppRemoval: true,
       pluginLayoutApps: true,
+      personalAppOrder: true,
       pluginRegistryAgentEngines: true,
     });
     for (const buildIdentityField of [

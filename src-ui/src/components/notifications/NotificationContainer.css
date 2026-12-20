@@ -175,6 +175,10 @@
   line-height: var(--st-leading);
 }
 
+.toast-card .provider-ambiguity-link {
+  font-size: var(--k-text-sm);
+}
+
 .toast-card__detail {
   margin-top: var(--k-space-1);
   color: var(--st-text-muted);
@@ -268,6 +272,99 @@
   margin-top: var(--k-space-2);
 }
 
+/* A plain toast is one line when it fits: icon, message, ×n, the link, ⋯ and
+   ×. Its header dissolves so the message, the actions and × are one flex row,
+   and the row wraps only when the message is too long to leave the actions
+   room: they then drop under it, still ending at ×.
+
+   A toast with an eyebrow, a detail, a chat title or diagnostics is several
+   lines of its own and keeps the stacked card. */
+.toast-card:not(
+  :has(
+    .toast-card__meta,
+    .toast-card__detail,
+    .toast-card__conversation,
+    .toast-card__diagnostics
+  )
+) {
+  --toast-dismiss-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--k-space-2);
+  row-gap: var(--k-space-1);
+}
+
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  )
+  > .toast-card__header {
+  display: contents;
+}
+
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  )
+  .toast-card__content {
+  order: 1;
+  flex: 1 1 auto;
+  padding-right: 0;
+}
+
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  )
+  > .toast-card__actions {
+  order: 2;
+  flex: 0 0 auto;
+  margin-top: 0;
+  /* The × that follows is part of this unit: it reserves the × box here so
+     the actions wrap only if the ×, too, cannot sit on their line. */
+  margin-inline-end: var(--toast-dismiss-size);
+}
+
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  )
+  .toast-card__dismiss {
+  order: 3;
+  margin-block: calc(-1 * var(--k-space-3));
+  margin-inline-start: auto;
+}
+
+/* With actions, × takes back the room the actions reserved for it. */
+.toast-card:not(
+    :has(
+      .toast-card__meta,
+      .toast-card__detail,
+      .toast-card__conversation,
+      .toast-card__diagnostics
+    )
+  ):has(> .toast-card__actions)
+  .toast-card__dismiss {
+  margin-inline-start: calc(-1 * var(--toast-dismiss-size));
+}
+
 .toast-card__action {
   min-height: max(var(--st-control-h-sm), var(--touch-target-min, 0px));
   padding: 0 var(--k-space-3);
@@ -289,6 +386,12 @@
 
 .toast-card .toast-card__action--link {
   padding-inline: 0;
+}
+
+.toast-card .toast-card__action--link[data-touch-target] {
+  min-width: var(--st-touch);
+  min-height: var(--st-touch);
+  justify-content: flex-start;
 }
 
 .toast-card__action--secondary {
@@ -402,11 +505,6 @@
   pointer-events: auto;
 }
 
-.toast-card--clickable:focus-visible {
-  outline: 2px solid var(--k-focus-ring);
-  outline-offset: 2px;
-}
-
 .toast-card--clickable {
   cursor: pointer;
 }
@@ -460,6 +558,21 @@
     left: max(10px, var(--safe-left, 0px));
     width: auto;
     max-height: calc(100dvh - var(--notification-top) - 8px);
+  }
+
+  /* Keep the Inbox heading and settings reachable while an Undo is offered. */
+  :root:has(.inbox-frame)
+    .notification-container:has(> .toast-stack):not(
+      :has(> .notification-approval-queue)
+    ) {
+    top: auto;
+    bottom: calc(var(--dock-bottom-clearance) + var(--k-space-2));
+    max-height: calc(
+      100dvh -
+      var(--app-toolbar-total-height) -
+      var(--dock-bottom-clearance) -
+      var(--k-space-4)
+    );
   }
 
   /* With Inbox open, leave room for the controls and its own scrolling list. */
@@ -516,7 +629,7 @@
     display: none;
   }
 
-  .toast-card--turn .toast-card__message,
+  .toast-card--turn:not(.toast-card--provider-refusal) .toast-card__message,
   .toast-card--turn .toast-card__conversation span {
     overflow: hidden;
     text-overflow: ellipsis;

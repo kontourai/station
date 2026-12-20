@@ -500,21 +500,68 @@ async function bootAndProbe({
       `http://127.0.0.1:${serverPort}/api/registry/plugins`,
       authorization,
     );
-    const curated = catalog.data?.find(
-      (entry) => entry.catalog?.itemId === 'matt-pocock-engineering',
+    const example = catalog.data?.find(
+      (entry) => entry.catalog?.itemId === 'minimal-layout',
     );
-    if (curated?.catalogSourceName !== 'Station')
-      fail(
-        'Fresh archive did not expose its bundled Station engineering collection',
-      );
-    const source = realpathSync(curated.source);
+    if (
+      example?.catalogSourceName !== 'Station' ||
+      !example.tags?.includes('example')
+    )
+      fail('Fresh archive did not expose its bundled Station example');
+    const source = realpathSync(example.source);
     if (!source.startsWith(`${realpathSync(root)}${sep}`))
       fail('Bundled catalog resolved a build-host path outside this archive');
     if (!existsSync(join(source, 'plugin.json')))
-      fail('Bundled engineering collection has no portable plugin manifest');
-    log(
-      'Fresh archive exposes its source-bound Station engineering collection',
+      fail('Bundled example has no portable plugin manifest');
+    const official = catalog.data.filter(
+      (entry) => entry.catalogSourceName === 'Kontour AI',
     );
+    const pins = JSON.parse(
+      readFileSync(
+        new URL('../examples/registry/optional-packages.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const remote = official.filter(
+      (entry) => !pins.some((pin) => pin.id === entry.catalog?.itemId),
+    );
+    if (
+      remote.length !== 5 ||
+      !remote.every(
+        (entry) =>
+          entry.showcase &&
+          entry.source.startsWith('https://github.com/kontourai/') &&
+          entry.source.endsWith(`v${entry.version}`),
+      )
+    )
+      fail('Fresh archive is missing versioned Kontour AI listings or covers');
+    for (const pin of pins) {
+      const item = official.find((entry) => entry.catalog?.itemId === pin.id);
+      if (
+        !item?.showcase ||
+        item.installed !== false ||
+        item.version !== pin.version ||
+        realpathSync(item.source) !==
+          realpathSync(join(root, 'examples/registry/packages', pin.id))
+      )
+        fail(
+          `Expected ${pin.id} to be available locally and await installation`,
+        );
+      const manifest = JSON.parse(
+        readFileSync(join(item.source, 'plugin.json'), 'utf8'),
+      );
+      if (
+        manifest.name !== pin.id ||
+        manifest.version !== pin.version ||
+        !existsSync(join(item.source, pin.entrypoint)) ||
+        !existsSync(
+          join(item.source, pin.entrypoint.replace(/\.js$/, '.css')),
+        ) ||
+        !existsSync(join(item.source, 'layout.json'))
+      )
+        fail(`Incomplete or mismatched local package for ${pin.id}`);
+    }
+    log('Fresh archive exposes local examples and optional Kontour AI apps');
     const identity = await getJson(
       `http://127.0.0.1:${serverPort}/api/system/instance`,
       authorization,

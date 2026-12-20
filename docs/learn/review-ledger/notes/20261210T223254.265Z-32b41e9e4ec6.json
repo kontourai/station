@@ -1,0 +1,11 @@
+{
+  "revision": "cdc1e5d1722aebbb84bac42d7d1fdb95ff1cd071",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the registered chat route and shell adapter against the cold chat fixture. The Usage route selects the same open conversation in both preview states, while Setup and Delegated remain preview-only. The fixture continues to exercise the existing routed reader, connection scope and conversation recovery.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the registered chat route and shell adapter against the cold chat fixture. The Usage route selects the same open conversation in both preview states, while Setup and Delegated remain preview-only. The fixture continues to exercise the existing routed reader, connection scope and conversation recovery.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the registered chat route and shell adapter against the cold chat fixture. The Usage route selects the same open conversation in both preview states, while Setup and Delegated remain preview-only. The fixture continues to exercise the existing routed reader, connection scope and conversation recovery.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

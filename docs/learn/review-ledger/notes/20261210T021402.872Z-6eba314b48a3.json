@@ -1,0 +1,11 @@
+{
+  "revision": "25323327eac237a9a446c66be940b689aab9fe07",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked responsive dialog, composer and getting-started references. This sheet keeps its normal dismissal and returns focus to the persistent Chat actions opener.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked responsive dialog, composer and getting-started references. This sheet keeps its normal dismissal and returns focus to the persistent Chat actions opener.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked responsive dialog, composer and getting-started references. This sheet keeps its normal dismissal and returns focus to the persistent Chat actions opener.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx"]}
+  ]
+}

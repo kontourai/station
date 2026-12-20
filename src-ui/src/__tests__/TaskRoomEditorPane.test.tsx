@@ -88,6 +88,7 @@ vi.mock('../workspace-panes/ProjectTaskRoomContext', () => ({
   }),
 }));
 
+import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { navigationStore } from '../contexts/navigation-store';
 import {
   type InteractiveWorkspacePerformanceProductMark,
@@ -157,14 +158,80 @@ beforeEach(() => {
 describe('TaskRoomEditorPane', () => {
   test('the Brief display renders Markdown and explicitly enters the same live editor', async () => {
     await import('../components/chat/MarkdownRenderer');
-    mocks.document.data.text = '## Goal\nA useful shared plan';
+    mocks.document.data.text = '## Goal\nSet a launch date.';
     render(<TaskRoomEditorPane taskId="task-1" startInPreview />);
     expect(await screen.findByRole('heading', { name: 'Goal' })).toBeTruthy();
+    expect(screen.queryByText(/shared plan/i)).toBeNull();
+    expect(screen.queryByText(/Changes save automatically/)).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Task brief' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
     expect((editor() as HTMLTextAreaElement).value).toBe(
       mocks.document.data.text,
     );
+    expect(screen.getByText('Changes save automatically.')).toBeTruthy();
+  });
+
+  test('a linked issue brief keeps images inert and editing preserves the exact source', async () => {
+    const source =
+      '## Goal\nCheck **progress**.\n\n![Preview](https://example.org/preview.png)';
+    mocks.document.data.text = source;
+    const view = render(
+      <TaskRoomEditorPane
+        taskId="task-1"
+        startInPreview
+        BriefMarkdown={LazyTaskMarkdown}
+      />,
+    );
+    expect((await screen.findByText('progress')).tagName).toBe('STRONG');
+    expect(view.container.querySelector('img')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    expect((editor() as HTMLTextAreaElement).value).toBe(source);
+  });
+
+  test('the autosave hint follows current write access', () => {
+    const { rerender } = render(
+      <TaskRoomEditorPane taskId="task-1" startInPreview />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    expect(screen.getByText('Changes save automatically.')).toBeTruthy();
+    mocks.discovery.data.capabilities.documentWrite = false;
+    rerender(<TaskRoomEditorPane taskId="task-1" startInPreview />);
+    expect((editor() as HTMLTextAreaElement).readOnly).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe(
+      'This document is read-only.',
+    );
+    expect(screen.queryByText(/Changes save automatically/)).toBeNull();
+  });
+
+  test('leaving the focused editor plans and commits its draft once', async () => {
+    let finishPlanning!: (value: ReturnType<typeof planned>) => void;
+    mocks.plan.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishPlanning = resolve;
+        }),
+    );
+    const saved = {
+      kind: 'snapshot',
+      revision: 'revision-2',
+      text: 'One brief',
+    };
+    mocks.batch.mockResolvedValue({ ...saved, kind: 'committed' });
+    mocks.adoptCommitted.mockReturnValue(saved);
+    render(<TaskRoomEditorPane taskId="task-1" startInPreview />);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit brief' }));
+    changeDraft(saved.text);
+
+    act(() => {
+      fireEvent.blur(editor());
+      fireEvent.click(screen.getByRole('button', { name: 'View brief' }));
+    });
+    expect(mocks.plan).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ desiredText: saved.text }),
+    );
+    await act(async () => finishPlanning(planned()));
+    expect(mocks.batch).toHaveBeenCalledOnce();
+    expect(screen.getByRole('status').textContent).toBe('Saved');
   });
 
   test('autosaves without a Save gesture and retains typing during an in-flight commit', async () => {
@@ -304,13 +371,13 @@ describe('TaskRoomEditorPane', () => {
       label: 'gap',
       data: { kind: 'gap', floor: 'revision-stream' },
       isError: false,
-      status: 'The shared document is stale. Resync before editing.',
+      status: 'The brief is out of date. Reload it before editing.',
     },
     {
       label: 'unavailable',
       data: { kind: 'unavailable' },
       isError: false,
-      status: 'The shared document is unavailable. Editing is disabled.',
+      status: 'The brief is unavailable. Editing is disabled.',
     },
     {
       label: 'failed read',
@@ -320,7 +387,7 @@ describe('TaskRoomEditorPane', () => {
         text: 'older query text',
       },
       isError: true,
-      status: "Couldn't load the shared document. Resync to edit again.",
+      status: 'This brief is read-only until it refreshes.',
     },
   ])(
     'keeps stream text visible but revokes edit/save authority after $label query truth',
@@ -582,9 +649,7 @@ describe('TaskRoomEditorPane', () => {
     changeDraft();
     fireEvent.blur(editor());
     expect(
-      await screen.findByText(
-        'No changes were needed; your draft already matches the shared document.',
-      ),
+      await screen.findByText('Your draft matches the saved brief.'),
     ).toBeTruthy();
     expect(mocks.batch).not.toHaveBeenCalled();
     expect(editor().getAttribute('value')).toBeNull();
@@ -603,7 +668,10 @@ describe('TaskRoomEditorPane', () => {
     changeDraft('refused draft');
     fireEvent.blur(editor());
     expect((await screen.findByRole('alert')).textContent).toBe(
-      'Room policy changed Draft retained; the shared document was not changed.',
+      'Room policy changed',
+    );
+    expect(screen.getByRole('status').textContent).toContain(
+      'Your draft is retained for retry.',
     );
     expect((editor() as HTMLTextAreaElement).value).toBe('refused draft');
     expect(screen.getByRole('button', { name: 'Retry autosave' })).toBeTruthy();
@@ -1148,9 +1216,13 @@ describe('TaskRoomEditorPane', () => {
     mocks.document.isError = true;
     rerender(<TaskRoomEditorPane taskId="task-1" />);
     expect(screen.getByRole('alert').textContent).toBe(
-      'The latest shared document read failed.',
+      "Couldn't load the latest brief",
     );
-    expect(screen.getByText(/Couldn't load the shared document/i)).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toBe(
+      'This brief is read-only until it refreshes.',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Reload brief' }));
+    expect(mocks.document.refetch).toHaveBeenCalledOnce();
   });
 
   test('keeps the last readable document visible and blocks writes after stream revocation', () => {

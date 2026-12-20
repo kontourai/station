@@ -1,0 +1,25 @@
+{
+  "revision": "41ec6b64f87b233823d5bb5ad4d9703ef1b6ffa6",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Traced the managed build overlay, updater registration, desktop install command, signed held offer, target version, one-use continuation, failure cleanup and idle request. The current managed overlay has no app channel. The preview can combine only distinct compatible native updates. The native tests exercise expiry during staging, mismatches, retries and failure.","inputs":["docs/guides/desktop-build.md","scripts/__tests__/desktop-host-installer.test.ts","scripts/desktop-host/installer.ts","src-desktop/src/desktop_update.rs","src-desktop/src/managed_update.rs","src-ui/src/components/updates/DesktopAppUpdateRow.tsx","src-ui/src/components/updates/ManagedHostUpdate.tsx","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx","src-ui/src/platform/native/desktopUpdate.ts","src-ui/src/platform/native/managedUpdate.ts","src-ui/src/components/updates/UpdateAll.tsx","src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx","src-ui/src/components/desktop-update/__tests__/fakeNativeUpdater.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the app and server rows, scoped selection, developer preview and local update preference with the restart dialog. Documented app-first sequencing, idle restart for this one offer and manual instructions without a feed. The larger Copy details button leaves the diagnostics unchanged.","inputs":["docs/user/settings.md","src-ui/src/components/updates/DesktopAppUpdateRow.tsx","src-ui/src/components/updates/ManagedHostUpdate.tsx","src-ui/src/components/updates/UpdatesPanel.tsx","src-ui/src/views/settings/ConnectedServerUpdates.tsx","src-ui/src/components/updates/UpdateAll.tsx","src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx","src-ui/src/views/settings/coreUpdatePresentation.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked both existing opt-ins and the distinction between a managed server and ordinary built-in, service and remote targets. The current preview cannot receive bundled app updates. Documented the extra requirements and how to cancel.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Station updates developer preference, the local installation setting and the new one-time action. Agent efficiency guidance, disclosure and settings ownership are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Station updates developer preference, the local installation setting and the new one-time action. Agent efficiency guidance, disclosure and settings ownership are unchanged.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Compared the managed desktop preview and its promotion requirements to the UX campaign. This adds no background connection, scheduled install capability or automatic promotion.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/guides/android-build.md","note":"Reviewed the command arguments through the desktop registration and the existing app-only path. Only a managed main window can pass two sequences. No mobile installation, service or tray routing, channel endpoint, first-run setup or public installer contract changes.","inputs":["src-ui/src/platform/native/desktopUpdate.ts"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the command arguments through the desktop registration and the existing app-only path. Only a managed main window can pass two sequences. No mobile installation, service or tray routing, channel endpoint, first-run setup or public installer contract changes.","inputs":["src-ui/src/platform/native/desktopUpdate.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the command arguments through the desktop registration and the existing app-only path. Only a managed main window can pass two sequences. No mobile installation, service or tray routing, channel endpoint, first-run setup or public installer contract changes.","inputs":["src-ui/src/platform/native/desktopUpdate.ts"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the command arguments through the desktop registration and the existing app-only path. Only a managed main window can pass two sequences. No mobile installation, service or tray routing, channel endpoint, first-run setup or public installer contract changes.","inputs":["src-ui/src/platform/native/desktopUpdate.ts"]}
+  ]
+}

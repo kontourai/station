@@ -12,6 +12,41 @@ import {
 import { createConnectionServiceForTest } from '../../../services/connections/__tests__/connection-service-test-helper.js';
 import { createConnectionRoutes } from '../connections.js';
 
+/**
+ * Every outbound request a provider check opens, as the host and port its
+ * `node:http`/`node:https` request was made for. The check's transport is
+ * the real one; this only records what it asks for, so "nothing was sent"
+ * is observed where a request would leave.
+ */
+const { outbound, recordingRequest } = vi.hoisted(() => {
+  const outbound = { requests: [] as string[] };
+  const recordingRequest = <T extends (...args: never[]) => unknown>(
+    request: T,
+  ): T =>
+    ((...args: Parameters<T>) => {
+      const options = args[0] as unknown as {
+        hostname?: string;
+        port?: string | number;
+      };
+      outbound.requests.push(`${options.hostname}:${options.port ?? ''}`);
+      return request(...args);
+    }) as T;
+  return { outbound, recordingRequest };
+});
+vi.mock('node:http', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:http')>();
+  const request = recordingRequest(actual.request);
+  return { ...actual, request, default: { ...actual, request } };
+});
+vi.mock('node:https', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('node:https')>();
+  const request = recordingRequest(actual.request);
+  return { ...actual, request, default: { ...actual, request } };
+});
+afterEach(() => {
+  outbound.requests.length = 0;
+});
+
 const OPERATOR: RuntimeAuthenticatedRequestPrincipal = {
   kind: 'credential',
   credential: 'operator',
@@ -357,7 +392,6 @@ describe('POST /check: a custom endpoint is held to the destination policy', () 
   ])(
     '%s is refused with the fixed sentence, and nothing is sent',
     async (_label, baseUrl) => {
-      const outbound = vi.spyOn(globalThis, 'fetch');
       const { app } = buildApp();
 
       const response = await check(app, {
@@ -372,7 +406,7 @@ describe('POST /check: a custom endpoint is held to the destination policy', () 
         error:
           'Station does not check a provider at a link-local or cloud metadata address.',
       });
-      expect(outbound).not.toHaveBeenCalled();
+      expect(outbound.requests).toEqual([]);
     },
   );
 
@@ -399,44 +433,15 @@ describe('POST /check: a custom endpoint is held to the destination policy', () 
 
     expect(body.data.formats['anthropic-messages']).toBe('unknown');
     expect(target.seen).toEqual([]);
-  });
-
-  test('a format route that sends the key to a metadata address is never followed to it', async () => {
-    server = await startServer((_request, response, path) => {
-      if (path === '/v1/models') return modelsReply(response);
-      if (path === '/v1/responses') {
-        response.writeHead(302, {
-          location: 'http://169.254.169.254/latest/meta-data',
-        });
-        response.end();
-        return;
-      }
-      reply(response, 404);
-    });
-    const real = globalThis.fetch;
-    const reached: string[] = [];
-    vi.spyOn(globalThis, 'fetch').mockImplementation((input, init) => {
-      const target =
-        typeof input === 'string'
-          ? input
-          : input instanceof URL
-            ? input.href
-            : input.url;
-      reached.push(target);
-      return real(input, init);
-    });
-    const { app } = buildApp();
-
-    const body = await json(
-      await check(app, {
-        baseUrl: `${server.origin}/v1`,
-        apiKey: KEY,
-        apiFormat: 'detect',
-      }),
-    );
-
-    expect(body.data.formats['openai-responses']).toBe('unknown');
-    expect(reached.some((url) => url.includes('169.254'))).toBe(false);
+    // The recorder is live: the check's requests to the server are seen, and
+    // none to the redirect's target.
+    const serverPort = new URL(server.origin).port;
+    expect(outbound.requests).toContain(`127.0.0.1:${serverPort}`);
+    expect(
+      outbound.requests.some((entry) =>
+        entry.endsWith(`:${new URL(target?.origin ?? '').port}`),
+      ),
+    ).toBe(false);
   });
 });
 
@@ -548,14 +553,12 @@ describe('POST /:id/formats: a saved provider is asked which formats it answers'
   });
 
   test('a provider that is not saved is 404 and nothing is asked', async () => {
-    const outbound = vi.spyOn(globalThis, 'fetch');
     const { app } = buildApp();
 
     const response = await app.request('/nope/formats', { method: 'POST' });
 
     expect(response.status).toBe(404);
-    expect(outbound).not.toHaveBeenCalled();
-    outbound.mockRestore();
+    expect(outbound.requests).toEqual([]);
   });
 
   test.each([
@@ -564,7 +567,6 @@ describe('POST /:id/formats: a saved provider is asked which formats it answers'
   ])(
     'a saved address at %s is refused with the fixed sentence',
     async (address) => {
-      const outbound = vi.spyOn(globalThis, 'fetch');
       const { app, stored } = buildApp();
       stored.push(saved(address));
 
@@ -578,8 +580,7 @@ describe('POST /:id/formats: a saved provider is asked which formats it answers'
         error:
           'Station does not check a provider at a link-local or cloud metadata address.',
       });
-      expect(outbound).not.toHaveBeenCalled();
-      outbound.mockRestore();
+      expect(outbound.requests).toEqual([]);
     },
   );
 });

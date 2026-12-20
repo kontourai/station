@@ -1,0 +1,7 @@
+{
+  "revision": "fcbcbba314d694e60ce5653f476b0cf5906eeb35",
+
+  "notes": [
+    {"path":"docs/guides/code-hygiene.md","note":"Rechecked the component/style policy against the final dialog migrations and the scanner inventory. The remaining alert baseline is 468. Removed four obsolete bespoke-dialog allowances after their callers adopted shared surfaces. The documented scanner rules and ownership still match.","inputs":["scripts/component-style-hygiene-baseline.json"]}
+  ]
+}

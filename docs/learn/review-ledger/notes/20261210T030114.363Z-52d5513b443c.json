@@ -1,0 +1,7 @@
+{
+  "revision": "f4ce3e31b68eb229c9c6074e32552d84fd8712e3",
+
+  "notes": [
+    {"path":"docs/design/session-tape-replay.md","note":"Reviewed all 18 browser replay cases after declaring the exact read-only no-worktree settlement response in the audited fixture. The screenshots, observations, and scenario assertions remain covered by the same browser matrix.","inputs":["docs/design/session-tape-replay.md","tests/chat-replay.spec.ts"]}
+  ]
+}

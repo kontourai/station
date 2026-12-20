@@ -31,8 +31,42 @@ const unavailableStore: ProfileCredentialStore = {
 
 let credentialStore: ProfileCredentialStore = unavailableStore;
 
+/**
+ * The desktop app's host-enrolled credentials (#6019; `REFERENCE_PREFIX` in
+ * `src-desktop/src/pinned_local_service.rs`) may be sent only over a TLS
+ * connection pinned to the Station home's identity key. The CLI has no pinned
+ * client yet, so it never reads or writes one; it may still delete one.
+ */
+const HOST_ENROLLED_PREFIX = 'host-enrolled:';
+
+function isHostEnrolledCredentialRef(
+  ref: StationProfileCredentialRef,
+): boolean {
+  return ref.id.toLowerCase().startsWith(HOST_ENROLLED_PREFIX);
+}
+
+function refuseHostEnrolled(ref: StationProfileCredentialRef): void {
+  if (isHostEnrolledCredentialRef(ref))
+    throw new Error(
+      'This saved Station is the Station app’s private connection to this computer. The CLI cannot use it yet; pair the CLI with `station stations pair` instead.',
+    );
+}
+
 export function getProfileCredentialStore(): ProfileCredentialStore {
-  return credentialStore;
+  const store = credentialStore;
+  return {
+    get(ref) {
+      refuseHostEnrolled(ref);
+      return store.get(ref);
+    },
+    set(ref, credential) {
+      refuseHostEnrolled(ref);
+      store.set(ref, credential);
+    },
+    delete: (ref) => store.delete(ref),
+    status: (ref) =>
+      isHostEnrolledCredentialRef(ref) ? 'unavailable' : store.status(ref),
+  };
 }
 
 /** Test/runtime bootstrap seam; callers must install an OS-keyring adapter. */

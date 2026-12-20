@@ -1,0 +1,15 @@
+{
+  "revision": "44a83de6df1f0361ea8dce6a4f5cc3ea41b58560",
+
+  "notes": [
+    {"path":"docs/guides/web-push-notifications.md","note":"Reviewed direct pairing dismissal, the internal Stations manager return panels, and the dialog close and focus path. Device grants, notifications and verification semantics are unchanged. The isolated browser showed the standalone Done action dismiss the sheet and leave Home visible.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Reviewed direct pairing dismissal, the internal Stations manager return panels, and the dialog close and focus path. Device grants, notifications and verification semantics are unchanged. The isolated browser showed the standalone Done action dismiss the sheet and leave Home visible.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/README.md","note":"Reviewed direct pairing dismissal, the internal Stations manager return panels, and the dialog close and focus path. Device grants, notifications and verification semantics are unchanged. The isolated browser showed the standalone Done action dismiss the sheet and leave Home visible.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Reviewed direct pairing dismissal, the internal Stations manager return panels, and the dialog close and focus path. Device grants, notifications and verification semantics are unchanged. The isolated browser showed the standalone Done action dismiss the sheet and leave Home visible.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]},
+
+    {"path":"packages/connect/README.md","note":"Reviewed direct pairing dismissal, the internal Stations manager return panels, and the dialog close and focus path. Device grants, notifications and verification semantics are unchanged. The isolated browser showed the standalone Done action dismiss the sheet and leave Home visible.","inputs":["packages/connect/src/react/ConnectionManagerModalContent.tsx"]}
+  ]
+}

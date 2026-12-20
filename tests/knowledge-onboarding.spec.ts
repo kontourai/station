@@ -149,10 +149,11 @@ test.describe('Knowledge onboarding (product, mocked)', () => {
       }),
     );
     await section.getByRole('button', { name: 'Validate' }).click();
-    await expect(
-      section.getByText('Vault validation could not be completed'),
-    ).toBeVisible();
-    await expect(section.getByText(requestFailure)).toBeVisible();
+    const failure = section.getByRole('alert');
+    await expect(failure).toContainText(
+      'Vault validation could not be completed',
+    );
+    await expect(failure).toContainText('Try again in a moment.');
     await expect(section.getByText(MOCK_REASON)).toHaveCount(0);
     await expect(
       section.getByRole('button', { name: 'Connect' }),

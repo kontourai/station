@@ -48,6 +48,12 @@ const deviceToolchainStatusKey = (scope: ApiRequestScope) => [
   scope.authorityKey,
 ];
 
+const deviceAccessProposalsKey = (scope: ApiRequestScope) => [
+  'device-access-proposal',
+  scope.apiBase,
+  scope.authorityKey,
+];
+
 /** True while the server is doing something the status will change under. */
 function statusIsMoving(status: DeviceToolchainStatus | undefined): boolean {
   if (!status) return false;
@@ -61,15 +67,21 @@ function statusIsMoving(status: DeviceToolchainStatus | undefined): boolean {
 }
 
 export function useDeviceToolchainStatus(scope: ApiRequestScope) {
-  return useQuery({
-    queryKey: deviceToolchainStatusKey(scope),
-    queryFn: async ({ signal }) =>
-      data<DeviceToolchainStatus>(
-        await getJson(`${scope.apiBase}/api/mobile-devices/toolchain`, {
+  const client = useQueryClient();
+  const queryKey = deviceToolchainStatusKey(scope);
+  const read = async (signal: AbortSignal, recheck = false) =>
+    data<DeviceToolchainStatus>(
+      await getJson(
+        `${scope.apiBase}/api/mobile-devices/toolchain${recheck ? '?recheck=1' : ''}`,
+        {
           signal,
           requestScope: scope,
-        }),
+        },
       ),
+    );
+  const status = useQuery({
+    queryKey,
+    queryFn: ({ signal }) => read(signal),
     // Poll only while an install or start is in flight; otherwise the
     // person asks with "Check again".
     refetchInterval: (query) =>
@@ -77,6 +89,18 @@ export function useDeviceToolchainStatus(scope: ApiRequestScope) {
     retry: false,
     staleTime: 5_000,
   });
+  return {
+    ...status,
+    recheck: () => {
+      void client.invalidateQueries({ queryKey: deviceSharesKey(scope) });
+      return client.fetchQuery({
+        queryKey,
+        queryFn: ({ signal }) => read(signal, true),
+        staleTime: 0,
+        retry: false,
+      });
+    },
+  };
 }
 
 /** The read-only version check. Starts and installs nothing. */
@@ -156,6 +180,11 @@ export function useDeviceToolchainAction(scope: ApiRequestScope) {
       queryClient.setQueryData(deviceToolchainStatusKey(scope), status);
       void queryClient.invalidateQueries({
         queryKey: deviceToolchainStatusKey(scope),
+      });
+      // An approved chat request reports the install live: a retry here
+      // shows on any open card.
+      void queryClient.invalidateQueries({
+        queryKey: deviceAccessProposalsKey(scope),
       });
     },
   });
@@ -254,7 +283,9 @@ export function useRunningAvds(
   scope: ApiRequestScope,
   serials: string[],
   /** The device host running the emulators (#1973); `local` when absent. */
-  hostId = 'local',
+  hostId: string,
+  // Ports are reused. A new inventory must resolve even unchanged serials.
+  inventoryUpdatedAt: number,
 ) {
   const sorted = [...new Set(serials)].sort();
   return useQuery({
@@ -264,7 +295,9 @@ export function useRunningAvds(
       scope.authorityKey,
       sorted,
       hostId,
+      inventoryUpdatedAt,
     ],
+    gcTime: 0,
     queryFn: async ({ signal }) => {
       const query = new URLSearchParams(
         sorted.map((serial) => ['serial', serial]),
@@ -284,7 +317,7 @@ export function useRunningAvds(
 
 export function useDeviceAccessProposal(scope: ApiRequestScope, id: string) {
   const client = useQueryClient();
-  const key = ['device-access-proposal', scope.apiBase, scope.authorityKey, id];
+  const key = [...deviceAccessProposalsKey(scope), id];
   const url = `${scope.apiBase}/api/mobile-devices/toolchain/agent-access-proposals/${encodeURIComponent(id)}`;
   const proposal = useQuery<DeviceAccessProposal, DeviceToolchainRequestError>({
     queryKey: key,
@@ -292,8 +325,12 @@ export function useDeviceAccessProposal(scope: ApiRequestScope, id: string) {
       data<DeviceAccessProposal>(
         await getJson(url, { requestScope: scope, signal }),
       ),
+    // Poll while the decision or the install it started is still open.
     refetchInterval: (query) =>
-      query.state.data?.state === 'pending' ? 3000 : false,
+      query.state.data?.state === 'pending' ||
+      query.state.data?.install?.state === 'installing'
+        ? 3000
+        : false,
     retry: false,
   });
   const decision = useMutation({

@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/worktree-discard/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Screenshots for PR #6026 of discarding a chat's kept worktree, from the running app with disposable Git repositories: ten states from kept through confirmation, failed removal, leftover folder and completed discard, at 1440 by 900 and 390 by 844 in both themes. Added on 2026-12-09 by commit 6a8a5103fe (PR #6026, for #5990).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. Two of the forty images were opened for this review.",
+
+  "sources": [],
+
+  "checks": []
+}

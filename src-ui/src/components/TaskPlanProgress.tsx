@@ -4,6 +4,7 @@ import {
   projectTaskPlanProgress,
   sessionPlanProgressRead,
   type TaskPlanProgress,
+  taskPlanHaltWord,
   taskPlanProgressLabel,
 } from '../utils/taskPlanProgress';
 import type { WorkStatus } from '../views/home/work-status';
@@ -48,9 +49,21 @@ function usePlanProgress(
  * and `running` is its derived lane. Any other Task makes no read at all, so
  * a board of idle and finished Tasks costs no activity reads.
  */
-const HALT_TEXT = { stopped: 'Stopped', waiting: 'Waiting' } as const;
+export function useTaskPlanProgress(
+  sessionId: string | undefined,
+  { running }: { running: boolean },
+): TaskPlanProgress | null {
+  return usePlanProgress(sessionId?.trim() ?? '', {
+    enabled: running,
+    live: running,
+  });
+}
 
-function TaskPlanProgressLine({
+/**
+ * One fixed-height line: "Agent plan 3/5" and a thin bar. The fraction and
+ * any halt word carry the meaning in text; the bar's tone only repeats it.
+ */
+export function TaskPlanProgressLine({
   progress,
   className,
   announce = 'img',
@@ -65,6 +78,7 @@ function TaskPlanProgressLine({
    */
   announce?: 'img' | 'text';
 }) {
+  const haltWord = taskPlanHaltWord(progress);
   const percent = Math.round((progress.done / progress.total) * 100);
   const state =
     progress.done === progress.total
@@ -87,7 +101,7 @@ function TaskPlanProgressLine({
       )}
       <span className="task-plan-progress__text" aria-hidden="true">
         Agent plan {progress.done}/{progress.total}
-        {progress.halted ? ` · ${HALT_TEXT[progress.halted]}` : ''}
+        {haltWord ? ` · ${haltWord}` : ''}
         {progress.stale ? ' · Earlier turn' : ''}
       </span>
       <span className="task-plan-progress__track" aria-hidden="true">

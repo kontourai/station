@@ -107,7 +107,7 @@ describe.skipIf(process.platform === 'win32')(
         expect(result.error).toBeUndefined();
         expect(result.status, result.stderr).toBe(0);
         expect(readFileSync(selected, 'utf8')).toBe(
-          'trusted:build-essential\n',
+          'trusted:build-essential python3\n',
         );
         expect(readFileSync(staged, 'utf8')).toContain(
           'BOOTSTRAP_SELECTION_LOG',

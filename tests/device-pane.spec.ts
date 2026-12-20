@@ -19,6 +19,7 @@
  */
 import { expect, type Locator, type Page } from '@playwright/test';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { checkLiveConversation } from './helpers/live-conversation';
 import {
   documentFitsViewportWidth,
   FIRST_RENDER_TIMEOUT_MS,
@@ -142,7 +143,10 @@ function phoneDevicePane(page: Page): Locator {
   return page.getByRole('region', { name: 'Dock' });
 }
 
+test.use({ serviceWorkers: 'block' });
+
 test.describe('Device pane', () => {
+  test.use({ isMobile: false, hasTouch: false });
   test('answers the real route: an unconfigured Station renders the setup card, not an empty list', async ({
     page,
   }) => {
@@ -152,16 +156,30 @@ test.describe('Device pane', () => {
     // and the real SDK client, and the card below is the pane's own reading
     // of it. It is the one assertion in this file that costs nothing to make
     // honest, and the one that would notice the route disappearing.
+    const inventory = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname ===
+          '/api/mobile-devices/hosts/local/devices',
+    );
     await page.goto('/?surface=device');
     const pane = devicePane(page);
     await expect(pane).toBeVisible({ timeout: FIRST_RENDER_TIMEOUT_MS });
+    const response = await inventory;
+    expect(response.ok()).toBe(true);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: { state: 'unavailable', failure: 'not-configured' },
+    });
 
     await expect(
-      pane.getByText('Set up devices to start a simulator', { exact: true }),
+      pane.getByText('Set up a simulator or emulator', { exact: true }),
       'an unconfigured Station must say it is unconfigured',
     ).toBeVisible();
     await expect(
-      pane.getByText(/Choose Set up devices, or set Device helper URL/),
+      pane.getByText(
+        'Connect an iOS simulator or Android emulator on this computer or a device host.',
+      ),
     ).toBeVisible();
     // The way out is the managed hub's setup wizard (#1970).
     await expect(
@@ -325,6 +343,27 @@ async function seedDrawerRoutes(page: Page): Promise<void> {
   });
 }
 
+test.describe('Live view conversation', () => {
+  for (const width of [390, 1440])
+    for (const theme of ['dark', 'light'] as const) {
+      test(`Device at ${width} in ${theme}`, async ({ page }) => {
+        await seedDrawerRoutes(page);
+        await checkLiveConversation(
+          page,
+          OPEN_SESSION.surfaceId,
+          async () => {
+            await page.goto('/?surface=device');
+            await page
+              .getByRole('button', { name: `Open ${IOS_NAME}` })
+              .click();
+          },
+          theme,
+          width,
+        );
+      });
+    }
+});
+
 test.describe('Device Tools drawer at 390x844', () => {
   test.use({
     viewport: { width: 390, height: 844 },
@@ -364,15 +403,23 @@ test.describe('Device Tools drawer at 390x844', () => {
       await folded.first().click();
     }
 
-    // Below 560px of pane width the drawer OVERLAYS the stage.
+    // The phone tools sheet covers the stage at this width (#5204).
     await expect(drawer).toHaveAttribute('data-layout', 'overlay');
     const drawerBox = await drawer.boundingBox();
+    const workspace = pane.getByRole('region', { name: 'Device workspace' });
+    const workspaceBox = await workspace.boundingBox();
     expect(drawerBox, 'the drawer must be laid out').not.toBeNull();
+    expect(workspaceBox, 'the stage must be laid out').not.toBeNull();
     expect(drawerBox!.x).toBeGreaterThanOrEqual(-TOUCH_FLOOR_EPSILON_PX);
     expect(drawerBox!.x + drawerBox!.width).toBeLessThanOrEqual(
       390 + TOUCH_FLOOR_EPSILON_PX,
     );
-    expect(drawerBox!.width).toBeLessThanOrEqual(288 + TOUCH_FLOOR_EPSILON_PX);
+    expect(Math.abs(drawerBox!.x - workspaceBox!.x)).toBeLessThanOrEqual(
+      TOUCH_FLOOR_EPSILON_PX,
+    );
+    expect(
+      Math.abs(drawerBox!.width - workspaceBox!.width),
+    ).toBeLessThanOrEqual(TOUCH_FLOOR_EPSILON_PX);
     expect(
       await documentFitsViewportWidth(page),
       'the open drawer must not push the phone document sideways',

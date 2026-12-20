@@ -14,7 +14,14 @@ import { isAbsolute, relative, sep } from 'node:path';
 /** The walked entry's identity and change time, since a file number can be reused. */
 export type ScanFileIdentity = Pick<
   BigIntStats,
-  'dev' | 'ino' | 'ctimeNs' | 'size'
+  | 'dev'
+  | 'ino'
+  | 'ctimeNs'
+  | 'size'
+  | 'birthtime'
+  | 'mtime'
+  | 'mtimeNs'
+  | 'nlink'
 >;
 
 /** Whether `candidate` is `root` or lies below it. Both must be real paths. */
@@ -42,6 +49,10 @@ export async function scanFileIdentity(
       ino: info.ino,
       ctimeNs: info.ctimeNs,
       size: info.size,
+      nlink: info.nlink,
+      birthtime: info.birthtime,
+      mtime: info.mtime,
+      mtimeNs: info.mtimeNs,
     };
   } catch {
     return null;
@@ -86,6 +97,8 @@ function sameFile(info: BigIntStats, expected: ScanFileIdentity): boolean {
     info.dev === expected.dev &&
     info.ino === expected.ino &&
     info.ctimeNs === expected.ctimeNs &&
+    info.mtimeNs === expected.mtimeNs &&
+    info.nlink === expected.nlink &&
     info.size === expected.size
   );
 }
@@ -131,9 +144,11 @@ export async function readScanFile(
     return { status: 'unreadable' };
   }
   try {
-    const info = await handle.stat({ bigint: true });
-    if (!sameFile(info, expected)) return { status: 'refused' };
-    if (!isInsideScanRoot(root, await realpath(path))) {
+    const [info, canonical] = await Promise.all([
+      handle.stat({ bigint: true }),
+      realpath(path),
+    ]);
+    if (!sameFile(info, expected) || !isInsideScanRoot(root, canonical)) {
       return { status: 'refused' };
     }
     const size = Number(info.size);

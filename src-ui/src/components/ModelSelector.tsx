@@ -1,12 +1,29 @@
-import { type RefObject, useMemo, useRef, useState } from 'react';
+import {
+  type MutableRefObject,
+  type RefObject,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { useModels } from '../contexts/ModelsContext';
-import { useModelPickerPreferences } from '../settings/modelPickerPreferences';
+import {
+  type ModelPickerPreferences,
+  useModelPickerPreferences,
+} from '../settings/modelPickerPreferences';
 import {
   chooseModelRoute,
+  modelChoiceKey,
   visibleModelChoices,
 } from '../settings/modelPickerSelection';
 import type { SelectableModel } from '../utils/modelCapabilities';
-import { AutocompleteSelector } from './AutocompleteSelector';
+import {
+  type AutocompleteKey,
+  type AutocompleteKeyboardController,
+  AutocompleteSelector,
+  rankSearchResults,
+  type SearchField,
+} from './AutocompleteSelector';
 import { ModelIcon } from './icons/ModelIcon';
 
 export interface Model {
@@ -37,6 +54,37 @@ function findModelById(
   );
 }
 
+function modelSearchFields(model: SelectableModel): SearchField[] {
+  return [
+    { text: model.name, kind: 'name' },
+    // A model's id is its name in another form; where it runs only describes it.
+    ...[model.id, model.originalId].map((text) => ({
+      text,
+      kind: 'alias' as const,
+      fuzzy: false,
+    })),
+    ...[model.providerName, model.engineName, model.stationName].map(
+      (text) => ({ text, kind: 'description' as const }),
+    ),
+  ];
+}
+
+/**
+ * The `/model` choices for a query, best match first. Hidden routes stay
+ * hidden; with no query the saved order and recents decide.
+ */
+function rankedModelChoices(
+  models: readonly SelectableModel[],
+  preferences: ModelPickerPreferences,
+  query: string,
+): SelectableModel[] {
+  return rankSearchResults(
+    visibleModelChoices(models, preferences, ''),
+    query,
+    modelSearchFields,
+  );
+}
+
 // Autocomplete version for chat interface
 interface ModelSelectorAutocompleteProps {
   query: string;
@@ -47,6 +95,9 @@ interface ModelSelectorAutocompleteProps {
   onClose: () => void;
   maxHeight?: string;
   anchorRef?: RefObject<HTMLElement | null>;
+  listboxId?: string;
+  keyboardController?: MutableRefObject<AutocompleteKeyboardController | null>;
+  onActiveDescendantChange?: (id: string | undefined) => void;
 }
 
 export function ModelSelectorAutocomplete({
@@ -58,12 +109,19 @@ export function ModelSelectorAutocomplete({
   onClose,
   maxHeight,
   anchorRef,
+  listboxId,
+  keyboardController,
+  onActiveDescendantChange,
 }: ModelSelectorAutocompleteProps) {
   const preferences = useModelPickerPreferences();
   const items = useMemo(
     () =>
-      visibleModelChoices(models, preferences, query).map((model) => ({
-        id: `${model.providerId ?? 'current'}:${model.id}`,
+      rankedModelChoices(models, preferences, query).map((model) => ({
+        id: JSON.stringify([
+          model.agentSlug,
+          model.executionAgentId,
+          modelChoiceKey(model),
+        ]),
         title: model.name,
         description: [
           model.engineName,
@@ -97,6 +155,10 @@ export function ModelSelectorAutocomplete({
       emptyMessage="No models found"
       maxHeight={maxHeight}
       anchorRef={anchorRef}
+      listboxId={listboxId}
+      keyboardController={keyboardController}
+      onActiveDescendantChange={onActiveDescendantChange}
+      resetKey={query}
     />
   );
 }
@@ -127,6 +189,11 @@ export function ModelSelector({
   const [isOpen, setIsOpen] = useState(false);
   const [search, setSearch] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const listboxId = useId();
+  const keyboardController = useRef<AutocompleteKeyboardController | null>(
+    null,
+  );
+  const [activeDescendant, setActiveDescendant] = useState<string>();
 
   const selectedModel = findModelById(models, value);
   const defaultModelInfo = findModelById(models, defaultModel);
@@ -183,8 +250,8 @@ export function ModelSelector({
     return [...options, ...sorted, ...custom];
   }, [models, search, value, defaultModel, defaultModelInfo]);
 
-  // The popup returns its keyboard highlight to the first row whenever it is
-  // handed a new `items` array, so the array must change only with the list.
+  // The popup keeps its highlight on the same model while the list refreshes
+  // and returns it to the first row when the search changes (`resetKey`).
   const items = useMemo(
     () =>
       filteredModels.map((model) => ({
@@ -203,6 +270,21 @@ export function ModelSelector({
         type="text"
         value={isOpen ? search : displayValue}
         onChange={(e) => setSearch(e.target.value)}
+        onKeyDown={(e) => {
+          if (!isOpen || e.nativeEvent.isComposing) return;
+          if (
+            (e.key === 'ArrowDown' ||
+              e.key === 'ArrowUp' ||
+              e.key === 'Enter' ||
+              e.key === 'Tab') &&
+            !e.shiftKey &&
+            keyboardController.current?.(e.key as AutocompleteKey)
+          )
+            e.preventDefault();
+        }}
+        aria-autocomplete="list"
+        aria-controls={isOpen ? listboxId : undefined}
+        aria-activedescendant={isOpen ? activeDescendant : undefined}
         disabled={disabled}
         onFocus={() => {
           if (disabled) return;
@@ -222,6 +304,10 @@ export function ModelSelector({
       {isOpen && (
         <AutocompleteSelector
           anchorRef={inputRef}
+          listboxId={listboxId}
+          keyboardController={keyboardController}
+          onActiveDescendantChange={setActiveDescendant}
+          resetKey={search}
           items={items}
           onSelect={(item) => {
             onChange(item.metadata.id);

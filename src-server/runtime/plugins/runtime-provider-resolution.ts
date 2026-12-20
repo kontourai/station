@@ -3,8 +3,11 @@ import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   AMBIGUOUS_AGENT_MODEL_CONNECTION_MESSAGE,
   classifyManagedModelBinding,
+  managedModelPreference,
 } from '@kontourai/station-contracts/managed-model-binding';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
+import { MISSING_PROVIDER_CAPABILITIES } from '../../domain/file-storage-adapter.js';
 import {
   createEmbeddingProvider,
   createLLMProvider,
@@ -40,8 +43,16 @@ export interface ResolvedManagedModelIdentity {
   region?: string;
 }
 
+export type ManagedAvailabilityDiagnosis = {
+  reason: string;
+  code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE;
+};
+
 export class ManagedModelUnavailableError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly code?: typeof MODEL_PROVIDER_AMBIGUOUS_CODE,
+  ) {
     super(message);
     this.name = 'ManagedModelUnavailableError';
   }
@@ -208,10 +219,10 @@ export function resolveManagedModelIdentity(
         : `Provider '${label}' was refused by its service at its last check. Fix its settings and test it again in Customize › Providers.`,
     );
   }
-  const modelId = firstDefinedString(
+  const modelId = managedModelPreference(
     spec.execution?.modelId,
     spec.model,
-    getConnectionDefaultModel(providerConnection),
+    providerConnection.config.defaultModel,
     options.appConfig.defaultModel,
   );
   if (!modelId) {
@@ -290,7 +301,7 @@ export function resolveManagedChatBinding(
  * detects the ambiguous/missing-connection and missing-model triggers, which
  * is exactly the class of failure that leaves an agent unregistered.
  */
-export function resolveManagedAvailabilityReason(
+function resolveManagedAvailabilityDiagnosis(
   spec: Pick<AgentSpec, 'model' | 'execution' | 'region'>,
   options: {
     appConfig: Pick<
@@ -301,7 +312,7 @@ export function resolveManagedAvailabilityReason(
     /** See `resolveManagedModelIdentity`; legibility only. */
     gatedConnectionIds?: ReadonlyMap<string, 'failed' | 'unreachable'>;
   },
-): string | null {
+): ManagedAvailabilityDiagnosis | null {
   // An Agent bound to a connection saved without a setting it cannot run
   // without is not ready: the relay refuses it with this same sentence, so
   // readiness must not report it runnable. The binding is judged before the
@@ -316,7 +327,7 @@ export function resolveManagedAvailabilityReason(
     );
     if (bound.kind === 'resolved') {
       const unusable = boundConnectionUnusableMessage(bound.connection);
-      if (unusable) return unusable;
+      if (unusable) return { reason: unusable };
     }
   }
   try {
@@ -324,10 +335,19 @@ export function resolveManagedAvailabilityReason(
     return null;
   } catch (error) {
     if (error instanceof ManagedModelUnavailableError) {
-      return error.message;
+      return {
+        reason: error.message,
+        ...(error.code ? { code: error.code } : {}),
+      };
     }
     throw error;
   }
+}
+
+export function resolveManagedAvailabilityReason(
+  ...args: Parameters<typeof resolveManagedAvailabilityDiagnosis>
+): string | null {
+  return resolveManagedAvailabilityDiagnosis(...args)?.reason ?? null;
 }
 
 /**
@@ -373,8 +393,17 @@ export interface StationEngineAvailabilitySource {
 export function createStationEngineAvailabilityReader(
   source: StationEngineAvailabilitySource,
 ): (spec: Pick<AgentSpec, 'model' | 'execution' | 'region'>) => string | null {
+  const read = createStationEngineAvailabilityDiagnosisReader(source);
+  return (spec) => read(spec)?.reason ?? null;
+}
+
+export function createStationEngineAvailabilityDiagnosisReader(
+  source: StationEngineAvailabilitySource,
+): (
+  spec: Pick<AgentSpec, 'model' | 'execution' | 'region'>,
+) => ManagedAvailabilityDiagnosis | null {
   return (spec) =>
-    resolveManagedAvailabilityReason(spec, {
+    resolveManagedAvailabilityDiagnosis(spec, {
       appConfig: source.getLiveAppConfig(),
       listProviderConnections: () =>
         source.providerService.listProviderConnections(),
@@ -496,15 +525,30 @@ function classifyManagedProviderConnection(
             reason: `Configured LLM provider connection '${binding.connectionId}' is unavailable.`,
           };
     }
-    case 'invalid':
+    case 'invalid': {
+      const connection = providerConnections.find(
+        (candidate) => candidate.id === binding.declaredConnectionId,
+      );
+      const name = connection?.name || binding.declaredConnectionId;
+      let reason: string;
+      if (!connection) {
+        const source = binding.source === 'explicit' ? 'Configured' : 'Default';
+        reason = `${source} LLM provider connection '${name}' is unavailable.`;
+      } else if (connection.enabled === false) {
+        reason = `Provider '${name}' is disabled.`;
+      } else if (MISSING_PROVIDER_CAPABILITIES in connection) {
+        reason = `Provider '${name}' has not reported its capabilities.`;
+      } else if (!connection.capabilities.includes('llm')) {
+        reason = `Provider '${name}' has no language model capability.`;
+      } else {
+        reason = `Provider '${name}' is unavailable.`;
+      }
       return {
         kind: 'invalid',
         declaredConnectionId: binding.declaredConnectionId,
-        reason:
-          binding.source === 'explicit'
-            ? `Configured LLM provider connection '${binding.declaredConnectionId}' is unavailable.`
-            : `Default LLM provider connection '${binding.declaredConnectionId}' is unavailable.`,
+        reason,
       };
+    }
     case 'none':
       return {
         kind: 'none',
@@ -529,7 +573,10 @@ function resolveManagedProviderConnection(
     providerConnections,
   );
   if (resolution.kind === 'resolved') return resolution.connection;
-  throw new ManagedModelUnavailableError(resolution.reason);
+  throw new ManagedModelUnavailableError(
+    resolution.reason,
+    resolution.kind === 'ambiguous' ? MODEL_PROVIDER_AMBIGUOUS_CODE : undefined,
+  );
 }
 
 // The selector is never empty here: `resolveManagedModelIdentity` derives it
@@ -554,12 +601,13 @@ async function resolveManagedModelId(
     modelCatalog?: BedrockModelResolver;
   },
 ): Promise<string> {
-  const preferredModel = firstDefinedString(
-    spec.execution?.modelId,
-    spec.model,
-    getConnectionDefaultModel(options.providerConnection),
-    options.appConfig.defaultModel,
-  );
+  const preferredModel =
+    managedModelPreference(
+      spec.execution?.modelId,
+      spec.model,
+      options.providerConnection.config.defaultModel,
+      options.appConfig.defaultModel,
+    ) ?? '';
   if (options.providerConnection.type === 'bedrock') {
     const region = resolveEffectiveBedrockRegion(
       spec,

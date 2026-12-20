@@ -114,7 +114,8 @@ export function PairingSection() {
         />
       ) : canInviteDevice ? null : (
         <p className="settings__section-note">
-          Scan a pairing code to connect this phone to another Station.
+          Scan a QR code or enter a pairing code to connect this phone to
+          another Station.
         </p>
       )}
       {/* #3557: a person's own tokens, beside the device they act from. It

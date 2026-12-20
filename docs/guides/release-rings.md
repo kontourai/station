@@ -115,6 +115,13 @@ installation.
 
 ## Signed host-stream manifests
 
+The signed versioned release also carries the [desktop compatibility
+manifest](releasing.md#desktop-compatibility-for-host-releases). Its schema
+v3 adds the host's minimum client protocol to the same archive facts.
+Publication reads back the companion and compares it with the signed
+bytes before promoting the v2 rolling pointer. A rerun refuses a different
+companion on a tagged release.
+
 This implements the ring pointers and the one manifest base of
 [ADR 0020](../adr/0020-distribution-two-trains-channels-as-pointers.md)
 (D1 and D3). Every tag also builds the host stream (#2959): the five
@@ -153,8 +160,11 @@ rolling-pointer operations. Final publication performs these steps:
 A separate `host-pointer` job then moves the pointer. It runs once publish
 reports the release public, even if a later publish step such as the deploy
 ledger failed (but not after the owner cancels the run), and its own failure
-never skips the ledger or release availability. Re-running the failed job retries only the pointer. It holds no
-secret: it downloads the signed manifest and its payload from the public
+never skips the ledger or release availability. The pointer job checks the
+remaining [advisory window](releasing.md#expired-release-scans) after its own
+environment wait. A failed-job rerun alone cannot reuse an earlier attempt's
+scans. Check the current pointer and public version, then use a fresh protected
+publication or authorized repair for the original release mode. The job downloads the signed manifest and its payload from the public
 versioned release, requires the payload to name this run's version, producing tag and
 source SHA (and its authenticated producer tag for promotion), and verifies them with the pinned key table before any pointer
 write. The pointer plan also refuses a signed manifest for any other
@@ -254,7 +264,7 @@ The injection boundary is the official producer, not a workflow-wide `env`:
 | --- | --- |
 | Tagged Stable RC/final desktop, macOS/Windows/Linux (`release.yml`) | Repo variable and `STATION_CHANNEL` only in desktop build steps; RC and final builds both use runtime channel `stable`. Tauri resource builds inherit both. |
 | Tagged Stable Mac App Store RC (`macos-store-delivery.yml`) | The build step reads the same repository variable when Release: Stage calls it for the matching RC tag. The bundled host reports `stable`. |
-| Nightly desktop, macOS/Windows (`nightly-native-stage.yml`, called by `nightly.yml`) | Repo variable only in build steps for official main Nightly runs; server build stamp records `nightly`. The Windows wrapper and nested resource builds inherit it. There is no Nightly Linux release producer. |
+| Nightly desktop, macOS/Windows/Linux (`nightly-native-stage.yml`, called by `nightly.yml`) | Repo variable only in build steps for official main Nightly runs; server build stamp records `nightly`. The Windows wrapper and nested resource builds inherit it. The Linux AppImage reuses the server staged for the DEB and RPM. |
 | Five portable server archive targets, Stable/Nightly (`portable-server-archives.yml`) | Repo variable in both the initial server/UI build and the archive-packaging step, which rebuilds the server. Official tag or main Nightly callers must supply release inputs. Both builds use the selected runtime channel; staging reads it from packaged-release metadata. Direct dispatch and PR packaging proof get no endpoint. |
 | npm CLI stable/Nightly and portable CLI | No endpoint injection: the CLI has no author sink. It installs or connects to a separately distributed host, whose server stamp owns telemetry. CLI package versions remain independent from the product base. |
 | iOS device/simulator and Android Stable/Nightly | These clients build the UI, not a Node server. No server author constant or author sink is embedded in those apps. A connected host uses its own build's endpoint and channel. Mobile channel metadata remains owned by the native release pipeline. |
@@ -303,6 +313,46 @@ and may be published without reports.
 
 These are build and policy checks. They do not deploy a receiver, enable data
 flow, or prove signed native artifacts or store delivery.
+
+### Qualify installation analytics
+
+The [full qualification workflow](../../.github/workflows/full-regression.yml)
+runs the sender, receiver, owner dashboard, public distribution, consent UI and
+privacy inventory tests in its ordinary Vitest shards. These tests use temporary
+homes and an isolated receiver. To run just these checks locally, use the
+following command from the repository root.
+
+```sh
+npm run test:focused -- \
+  deploy/telemetry-worker/test/station-sender.test.ts \
+  deploy/telemetry-worker/test/installation.test.ts \
+  deploy/telemetry-worker/test/downloads.test.ts \
+  deploy/telemetry-worker/test/pages.test.ts \
+  src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx \
+  src-server/services/__tests__/privacy-inventory.test.ts
+```
+
+Before activating the separate installation receiver, repeat this matrix
+with packaged hosts against a controlled receiver. Keep deployment disabled
+until the checks pass.
+
+1. Start with the preview off. Check Off, Do Not Track, managed Off, Lite
+   and stale consent. None may create a linked report. Confirm enrollment
+   explicitly on a test home and mark internal hosts as internal.
+2. Complete, fail and cancel one turn each. Leave a second day idle. Restart
+   the host and upgrade it across a UTC rollover. Verify one active day,
+   the three outcomes, one code across restart, no extra anonymous send and
+   the reported base version. Do not infer upgrade success from version counts.
+3. Disconnect, restore connectivity, and simulate a lost acknowledgement
+   after commit in a test environment. Verify deduplication, expiry and
+   private counts. Check separate groups and day 1, 7 and 30 eligibility.
+4. Stop with pending work, restart, delete and verify disappearance from
+   live summaries. Check replay refusal, retention and backup expiry before
+   promotion. Verify public responses contain no linked data.
+5. For legacy counts, reconcile only controlled outbox UUIDs with the
+   [operator endpoint](../../deploy/telemetry-worker/README.md#installation-analytics-and-distribution).
+   Record discrepancies and build versions alongside the qualification
+   receipt. Never attach payloads, codes or deletion secrets to a public run.
 
 ## Publish a release candidate
 

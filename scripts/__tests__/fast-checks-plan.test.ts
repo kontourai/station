@@ -115,6 +115,61 @@ describe('adaptive planner outputs (child process)', () => {
     );
   });
 
+  // #6693: above 300 files the process-heavy group also sets the count, at
+  // most 35 of its files a shard; the production CLI reads it from the
+  // selection's groups.
+  test.each([
+    // [ordinary, process-heavy, shards]
+    [1368, 177, 6],
+    [1092, 242, 7],
+    [1424, 140, 4],
+    [150, 150, 3],
+  ])(
+    '%i ordinary and %i process-heavy files produce %i shards',
+    (ordinary, heavy, expected) => {
+      const { directory, head } = repository();
+      const name = (group: string, i: number) => `${group}/file-${i}.test.ts`;
+      const selected = {
+        ...planFor(head, []),
+        groups: [
+          {
+            resourceGroup: 'ordinary',
+            files: Array.from({ length: ordinary }, (_, i) => name('a', i)),
+          },
+          {
+            resourceGroup: 'process-heavy',
+            files: Array.from({ length: heavy }, (_, i) => name('h', i)),
+          },
+        ],
+        fileCount: ordinary + heavy,
+      };
+      writeFileSync(
+        join(directory, 'scripts/run-ci-fast.mjs'),
+        'export const fastBase = () => "base-sha";',
+      );
+      writeFileSync(
+        join(directory, 'scripts/run-changed-verification.mjs'),
+        `export const planChangedVerificationShards = async () => (${JSON.stringify(selected)});`,
+      );
+      const output = join(directory, 'github-output');
+      const result = cli(['plan', '--out=plan.json'], {
+        cwd: directory,
+        env: {
+          GITHUB_OUTPUT: output,
+          STATION_FAST_CHECKS_ADAPTIVE_SHARDS: 'true',
+        },
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(
+        JSON.parse(readFileSync(join(directory, 'plan.json'), 'utf8'))
+          .shardCount,
+      ).toBe(expected);
+      expect(readFileSync(output, 'utf8')).toContain(
+        `\nshard-count=${expected}\n`,
+      );
+    },
+  );
+
   test('the old base workflow receives a four-way plan without the adaptive opt-in', () => {
     const { directory, head } = repository();
     const selected = planFor(head, ['a/a.test.ts']);

@@ -1,6 +1,7 @@
-import type {
-  ConversationPullRequestLinkObservation,
-  PullRequestLinkIdentity,
+import {
+  type ConversationPullRequestLinkObservation,
+  type PullRequestLinkIdentity,
+  pullRequestWording,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   pullRequestFeedbackKey as feedbackKeyOf,
@@ -89,7 +90,7 @@ export function ConversationPullRequestLinks({
   /** What removing a branch row does, in this case. */
   const removalMessage = (link: ConversationPullRequestLinkObservation) => {
     const key = feedbackKeyOf(link);
-    const reference = `${link.repository.owner}/${link.repository.name} #${link.ref}`;
+    const reference = `${link.repository.owner}/${link.repository.name} ${pullRequestWording(link).reference}`;
     const view = feedback.viewFor(link);
     // Owned here with a switch on: an owned claim may have every switch off.
     const onHere = !!view?.ownedHere && pullRequestFeedbackSends(view.settings);
@@ -169,7 +170,7 @@ export function ConversationPullRequestLinks({
             const status = link.status;
             // The host is part of the identity: the same number on two
             // hosts is two pull requests.
-            const reference = `${link.host}/${link.repository.owner}/${link.repository.name} #${link.ref}`;
+            const reference = `${link.host}/${link.repository.owner}/${link.repository.name} ${pullRequestWording(link).reference}`;
             const view =
               feedback.available &&
               feedbackRow.has(`${link.source}:${feedbackKeyOf(link)}`)
@@ -272,7 +273,7 @@ export function ConversationPullRequestLinks({
       />
       {feedbackFor && (
         <PullRequestFeedbackDialog
-          reference={`${feedbackFor.repository.owner}/${feedbackFor.repository.name} #${feedbackFor.ref}`}
+          reference={`${feedbackFor.repository.owner}/${feedbackFor.repository.name} ${pullRequestWording(feedbackFor).reference}`}
           headReview={feedback.headReview}
           view={feedback.viewFor(feedbackFor)}
           pending={feedback.pending !== null}

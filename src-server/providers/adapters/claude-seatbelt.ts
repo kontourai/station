@@ -74,7 +74,7 @@ const CREDENTIAL_ENV_KEYS = [
 
 /** The setup step a missing confined credential names. */
 export const CONFINED_CLAUDE_CREDENTIAL_SETUP =
-  "Give confined Claude sessions a credential of their own: set ANTHROPIC_API_KEY, or a CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`, in the Claude connection's environment. Until then a workspace full-access Claude session runs at Auto.";
+  "Give confined Claude sessions a credential of their own: set ANTHROPIC_API_KEY, or a CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`, in the Claude connection's environment.";
 
 /**
  * The Station-owned configuration directory a confined session uses. It is
@@ -278,8 +278,7 @@ export function confinedClaudeCredentialCheck(
 }
 
 /**
- * Why a start that asked for Seatbelt or bubblewrap runs at Auto with
- * nothing engaged instead, derived in order from checks, or the
+ * The refusal reason for a Seatbelt or bubblewrap start, or the
  * configuration directory a confined start uses.
  */
 export function confinedClaudeDecision(
@@ -370,20 +369,23 @@ export async function prepareConfinedClaudeLaunch(input: {
   const configDir = canonicalPath(input.configDir);
   const home = canonicalPath(input.home ?? homedir());
   const git = await discoverSeatbeltGitLayout(input.workspace);
-  const { hidden, readable } = (
-    bubblewrap ? bubblewrapHiddenPaths : seatbeltHiddenPaths
-  )({
+  const hiddenPathOptions = {
     home,
     stationHome: input.stationHome,
     ...(input.stationRoot ? { stationRoot: input.stationRoot } : {}),
-  });
+  };
+  // Only Seatbelt re-opens a link on the way to a readable tree (#4807).
+  const hiddenPaths = bubblewrap
+    ? { ...bubblewrapHiddenPaths(hiddenPathOptions), readableLinks: [] }
+    : seatbeltHiddenPaths(hiddenPathOptions);
   const grants = (bubblewrap ? bubblewrapGrants : seatbeltGrants)({
     workspace: input.workspace,
     stationTempDir: tmpDir,
     stationConfigDir: configDir,
     ...(git ? { git } : {}),
-    hidden,
-    readable,
+    hidden: hiddenPaths.hidden,
+    readable: hiddenPaths.readable,
+    readableLinks: hiddenPaths.readableLinks,
   });
   const bounds: SeatbeltBounds = {
     workspace: input.workspace,

@@ -37,7 +37,7 @@ import {
 } from './current-station-contract';
 import { foregroundMessageReceiptEnvelope } from './execution-receipt';
 import { rejectUnexpectedFixtureRequest } from './fixture-audit';
-import { MODEL_PICKER_NAME } from './model-picker';
+import { modelPicker } from './model-picker';
 import { runSetupControl } from './run-setup';
 import { fulfillStationShellRead } from './station-shell-fixtures';
 import { installVisualViewportFixture } from './visual-viewport';
@@ -95,6 +95,7 @@ export async function mockTaskFirstHome(
     historyRefresh?: HomeHistoryRefresh;
     commands?: Array<Record<string, unknown>>;
     workflowTasks?: Array<Record<string, unknown>>;
+    delegatedConversation?: boolean;
     nativeExecution?: { model: string };
     /**
      * The project's own default Model, a second model the Codex runtime
@@ -117,6 +118,13 @@ export async function mockTaskFirstHome(
     isLoaded: true,
     isPersisted: true,
     eventCount: options.sessionEvents?.length ?? 8,
+    ...(options.delegatedConversation
+      ? {
+          conversationId: 'task-first-home',
+          controlMode: 'station-owned',
+          answerability: { answerable: true },
+        }
+      : {}),
     delegation: {
       taskId: 'task:task-first-home',
       environmentId: 'environment-current',
@@ -195,7 +203,15 @@ export async function mockTaskFirstHome(
    */
   await page.route('**/config/app', (route) => route.fulfill(json(APP_CONFIG)));
   await page.route('**/api/**', async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const requestUrl = new URL(route.request().url());
+    const path = requestUrl.pathname;
+    if (
+      route.request().method() === 'GET' &&
+      path === '/api/projects/creation-requests'
+    ) {
+      await route.fulfill(json({ available: false }));
+      return;
+    }
     if (
       route.request().method() === 'GET' &&
       path === '/api/browser/projects/station/access'
@@ -403,6 +419,30 @@ export async function mockTaskFirstHome(
       });
       return;
     }
+    // The delegation launcher asks whether this person may review a Station
+    // enrollment (useTaskConnectionAccess, #6324). This fixture's person is
+    // not the operator and has the Local task connections preview off, which
+    // the real route answers with its preview-disabled refusal
+    // (peer-credential-routes.ts, feature-preview-refusal.ts).
+    if (
+      path === '/api/environments/peers/enrollments' &&
+      route.request().method() === 'GET'
+    ) {
+      await route.fulfill({
+        status: 404,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          success: false,
+          error:
+            'Enable Local task connections in Settings → Advanced → Feature previews.',
+          code: 'feature_preview_disabled',
+          previewId: 'owner-task-connections',
+          settingsPath:
+            '/settings?view=feature-previews&highlight=feature-previews',
+        }),
+      });
+      return;
+    }
     // The New chat draft reads the skill-experience inventory (#3201). This
     // fixture installs none, which the route answers with an empty inventory.
     if (
@@ -551,6 +591,17 @@ export async function mockTaskFirstHome(
     // terminal runs, and a turn directory derived from the fixture's events.
     if (route.request().method() === 'GET') {
       const url = new URL(route.request().url());
+      if (path === '/api/me/notifications') {
+        await route.fulfill(json([]));
+        return;
+      }
+      if (
+        path ===
+        '/api/orchestration/sessions/task-first-home/worktree-settlement'
+      ) {
+        await route.fulfill(json({ settlement: null, worktree: null }));
+        return;
+      }
       if (path === '/api/orchestration/agent-schedule/task-first-home') {
         await route.fulfill(json({ wakeUps: [], jobProposals: [], jobs: [] }));
         return;
@@ -653,11 +704,16 @@ export async function mockTaskFirstHome(
       })(route);
       return;
     }
+    const historyInventory = path.match(
+      /^\/api\/orchestration\/sessions\/history-(\d+)\/inventory$/,
+    );
     if (
-      path === '/api/orchestration/sessions/task-first-home/inventory' &&
+      (path === '/api/orchestration/sessions/task-first-home/inventory' ||
+        (historyInventory &&
+          Number(historyInventory[1]) < (options.historyCount ?? 0))) &&
       route.request().method() === 'GET' &&
-      new URL(route.request().url()).searchParams.get('scope') ===
-        'whole-session'
+      requestUrl.searchParams.get('scope') === 'whole-session' &&
+      !requestUrl.searchParams.has('turnId')
     ) {
       await route.fulfill({
         status: 503,
@@ -1015,10 +1071,10 @@ export async function openComposerModelPicker(page: Page, composer: Locator) {
   const agents = page.getByRole('dialog', { name: 'Choose agent' });
   await expect(agents).toBeVisible();
   await agents
-    .getByRole('button', { name: /^(?:Model:|Engine & model:) / })
+    .getByRole('button', { name: /^Model: / })
     .first()
     .click();
-  const picker = page.getByRole('dialog', { name: MODEL_PICKER_NAME });
+  const picker = modelPicker(page);
   await expect(picker).toBeVisible();
   return picker;
 }

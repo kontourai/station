@@ -1,0 +1,41 @@
+{
+  "revision": "4664b1d9abd8865fb89fc20366e9758b19e09388",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the composer split and the shared held-send effect. The draft owns its choices, the receiving composer consumes the pending state, and the dock retains conversation placement and send ownership.","inputs":["docs/architecture/module-map.md","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the pending lock, file refusal, dictation stop, earlier-turn ownership, and both mixed and uniform Auto defaults against mounted cases. Updated the documented behavior and kept the worktree receipt requirement.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced a held sign-in start from the account check into the shared staging effect. An unreadable attachment now returns a refusal without dispatching a message. The preview action still has no bound sign-in entry.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked that a start and its reporting stay owned by the pane that opened the chat. Moving the reader during a background start leaves the pending send with its chat.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the dock and fullscreen entry points. The pane owns the start report and the visibility check. Opening the receiving chat uses the existing pane focus path.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Traced pending-start draft ownership through the shared conversation body. The receiving composer preserves a newer draft if the original send is refused. The sidebar and Activity placement use their existing boundaries.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced the held send and delivery observer through the captured Station authority. A replaced authority retires the old wait, and the receiving composer consumes the lock without making a connection decision.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked both render paths through the same StartComposer. The pending controls use existing fieldsets and the described reason, and the phone-width geometry test still measures the existing model controls.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the client admission callbacks and Station response envelope. The first send still uses the established orchestration endpoint and the same receipt fields.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Traced the approval selection for each actual execution Agent. The next draft evaluates the existing inherited modes without writing a config value.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the worktree receipt gate, the open chat state, and the per-chat recovery notice. The feature still opens independent chats under the selected Project.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the read-only draft and receiving chat, voice stop, and permission carry against the mounted evidence. Updated the documented start workflow.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked that the dock still owns chat placement on a Personal Board. Its extracted reporting handles only a pending first send and uses the existing pane focus action.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced the receiving composer and the shared conversation body to the existing send adapter. The pending lock stays in the surface and uses the same request owner.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Viewed the historical phone capture of the idle New chat composer before the layout change. The new pending states do not change what this recorded comparison illustrates.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Viewed the historical phone capture of the redesigned idle New chat composer. The pending lock and permission note appear only during or after a start, outside the captured state.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Viewed the historical phone capture of the Project page before the inline Start composer. The dock start lifecycle does not change what this recorded comparison illustrates.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Viewed the historical phone capture of the idle inline Project composer. The new pending behavior belongs to the dock draft and receiving chat. The image remains evidence of the earlier layout change.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

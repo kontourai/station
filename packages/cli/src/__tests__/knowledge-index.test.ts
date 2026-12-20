@@ -110,7 +110,11 @@ describe('CLI knowledge reindex/migrate over HTTP', () => {
       if (method === 'POST' && url.pathname === '/api/knowledge/index/search') {
         state.searchCalls.push(body ?? {});
         if (state.searchError !== null) {
-          sendJson(400, { success: false, error: state.searchError });
+          sendJson(400, {
+            success: false,
+            code: 'no_embedding_provider',
+            error: state.searchError,
+          });
           return;
         }
         sendJson(200, {
@@ -296,6 +300,70 @@ describe('CLI knowledge reindex/migrate over HTTP', () => {
     );
   });
 
+  test('local search names missing coverage separately from JSON hits', async () => {
+    state.searchIndex = {
+      mode: 'local',
+      skippedRoots: ['root:conversations'],
+      incompleteRoots: ['root:personal'],
+      staleRoots: [],
+      staleRecords: 0,
+      scanLimitReached: true,
+    };
+    const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { runCli } = await import('../cli.js');
+    await runCli([
+      'knowledge',
+      'search',
+      'policy',
+      '--json',
+      `--api-base=${apiBase}`,
+    ]);
+    expect(consoleLog).toHaveBeenCalledWith(
+      JSON.stringify(state.searchResult, null, 2),
+    );
+    expect(errors.mock.calls.map(([message]) => message)).toEqual([
+      'Searched local records by text.',
+      'Skipped sources: root:conversations.',
+      'Some files could not be read in root:personal.',
+      'Search reached its scan limit. Results may be incomplete.',
+    ]);
+  });
+
+  test.each([
+    [{ mode: 'hybrid' }, 'Combined local text and indexed matches.'],
+    [
+      { mode: 'local', emptyIndex: true },
+      'Nothing indexed yet. Searched local records by text.',
+    ],
+    [
+      { mode: 'local', semanticUnavailable: true },
+      'Search model unavailable. Searched local records by text.',
+    ],
+  ] as const)(
+    'reports the actual search path for %j without changing JSON',
+    async (report, notice) => {
+      state.searchIndex = {
+        ...report,
+        staleRoots: [],
+        staleRecords: 0,
+        scanLimitReached: false,
+      };
+      const errors = vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { runCli } = await import('../cli.js');
+      await runCli([
+        'knowledge',
+        'search',
+        'release plan',
+        '--json',
+        `--api-base=${apiBase}`,
+      ]);
+      expect(consoleLog).toHaveBeenCalledWith(
+        JSON.stringify(state.searchResult, null, 2),
+      );
+      expect(errors).toHaveBeenCalledWith(notice);
+    },
+  );
+
   test('knowledge search warns on stderr about stale roots and withheld excerpts, keeping --json stdout unchanged', async () => {
     state.searchIndex = {
       staleRoots: [
@@ -389,16 +457,19 @@ describe('CLI knowledge reindex/migrate over HTTP', () => {
     expect(state.searchCalls).toHaveLength(0);
   });
 
-  test('knowledge search surfaces the NO_EMBEDDER server error as a thrown error (exit 1 path)', async () => {
-    state.searchError =
-      'No embedding provider connection is configured — add one under Connections, then reindex.';
+  test('knowledge search surfaces the no_embedding_provider refusal as a thrown error (exit 1 path)', async () => {
+    // #5915: the refusal is identified by its stable code. The sentence is
+    // the server's to reword, so this test does not pin its words.
+    state.searchError = 'No search model is ready.';
     const { runCli } = await import('../cli.js');
 
     await expect(
       runCli(['knowledge', 'search', 'release plan', `--api-base=${apiBase}`]),
-    ).rejects.toThrow(
-      'No embedding provider connection is configured — add one under Connections, then reindex.',
-    );
+    ).rejects.toMatchObject({
+      status: 400,
+      code: 'no_embedding_provider',
+      message: 'No search model is ready.',
+    });
     expect(state.searchCalls).toHaveLength(1);
   });
 
@@ -423,7 +494,7 @@ describe('CLI knowledge reindex/migrate over HTTP', () => {
     await expect(
       runCli(['knowledge', 'bogus', `--api-base=${apiBase}`]),
     ).rejects.toThrow(
-      "Unknown knowledge action. Use 'reindex', 'migrate', 'status', 'search', 'namespaces', 'docs', or 'documents'.",
+      "Unknown knowledge action. Use 'reindex', 'migrate', 'status', 'search', 'snapshot', 'namespaces', 'docs', or 'documents'.",
     );
     expect(state.rebuildCalls).toHaveLength(0);
     expect(state.migrateCalls).toHaveLength(0);

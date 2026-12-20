@@ -25,6 +25,7 @@ function claimedLabel(actor: ClaimActor | undefined): string {
  * The detail pane of the Tasks section. The section's own heading is the
  * page's, so the record titles inside it are one level down.
  */
+
 export function TaskDetailPane({ children }: { children: ReactNode }) {
   return (
     <DetailPaneContext.Provider value={{ inDetailPane: true }}>

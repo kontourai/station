@@ -50,10 +50,12 @@ test(
       expect(
         await createFfmpegDecoderProvider({ mediaTools: tools }).availability(),
       ).toEqual({ available: true, path: ffmpeg.paths.ffmpeg });
-      const narration = join(home, 'narration.aiff');
+      const narration = join(home, 'narration.wav');
       await runMediaProcess(
         '/usr/bin/say',
         [
+          '--file-format=WAVE',
+          '--data-format=LEI16@16000',
           '-o',
           narration,
           'Look here. This is the Station walkthrough. Open the project, review the task, and check the result. Local speech stays on this computer.',

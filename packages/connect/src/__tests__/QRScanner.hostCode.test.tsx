@@ -165,7 +165,7 @@ describe('scanning the code a Station host shows', () => {
 
   test.each([
     [
-      'the raw payload (Scanner inside Station)',
+      'the raw payload (Scan with → Station app: Scan a QR code)',
       (payload: string) => payload,
       OFFER.endpoint,
     ],

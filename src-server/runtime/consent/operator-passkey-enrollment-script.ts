@@ -99,7 +99,6 @@ export const ENROLLMENT_PAGE_SCRIPT = `(function () {
         }
       });
     }).then(function () {
-      requestId = null;
       show('done');
     }).catch(function (error) {
       problem(error && error.name === 'NotAllowedError'
@@ -109,6 +108,18 @@ export const ENROLLMENT_PAGE_SCRIPT = `(function () {
   }
   $('start').addEventListener('click', start);
   $('make').addEventListener('click', make);
-  $('another').addEventListener('click', function () { $('label').value = ''; show('intro'); });
+  // One host confirmation covers a second passkey made within its window
+  // (D5); after that, or once the request is used up, start a new request.
+  function another() {
+    problem('');
+    $('label').value = '';
+    if (requestId === null) { show('intro'); return; }
+    api(BASE + '/' + encodeURIComponent(requestId), 'GET').then(function (status) {
+      if (status.state === 'confirmed') { show('create'); return; }
+      requestId = null;
+      show('intro');
+    }).catch(function () { requestId = null; show('intro'); });
+  }
+  $('another').addEventListener('click', another);
 })();
 `;

@@ -1,4 +1,8 @@
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import {
+  STATION_ENVELOPE_HEADER,
+  STATION_ENVELOPE_HEADER_VALUE,
+} from '@kontourai/station-contracts/http';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { ChatHttpError as ClientChatHttpError, sentTurnKey } from '../client';
 import {
@@ -140,6 +144,66 @@ describe('client execution', () => {
         message: 'go',
       }),
     ).rejects.toThrow();
+  });
+
+  test('a restricted start never falls back when the dedicated route is missing', async () => {
+    const fetch = vi
+      .fn<typeof globalThis.fetch>()
+      .mockResolvedValue(new Response('Not found', { status: 404 }));
+    vi.stubGlobal('fetch', fetch);
+    const start = {
+      target: {
+        environment: { kind: 'current' as const },
+        agent: agentId('station'),
+      },
+      message: 'Keep private',
+      conversationId: 'draft',
+      initialChatMemoryMode: 'temporary' as const,
+    };
+    await expect(
+      sendExecutionMessage('http://station.test', start),
+    ).rejects.toThrow();
+    expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+      'http://station.test/api/orchestration/chat/with-private-memory',
+    ]);
+    expect(JSON.parse(String(fetch.mock.calls[0][1]?.body))).toMatchObject({
+      initialChatMemoryMode: 'temporary',
+    });
+    for (const unsupported of [
+      { automaticBackground: true },
+      { whenBusy: 'queue' as const },
+      { target: { agent: agentId('station') } },
+    ]) {
+      await expect(
+        sendExecutionMessage('http://station.test', {
+          ...start,
+          ...unsupported,
+        }),
+      ).rejects.toThrow(/private memory/);
+    }
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
+  test('returns the private review notice from the Station without adding it to the request', async () => {
+    const fetch = vi.fn<typeof globalThis.fetch>().mockResolvedValue(
+      Response.json({
+        success: true,
+        data: {
+          conversationId: 'chat',
+          sessionId: 'chat',
+          providerTurnId: 'turn',
+          privateMemory: 'pending-review',
+        },
+      }),
+    );
+    vi.stubGlobal('fetch', fetch);
+    const result = await sendExecutionMessage('http://station.test', {
+      target: { environment: { kind: 'current' }, agent: agentId('station') },
+      message: 'Remember: release day = Friday',
+    });
+    expect(result.privateMemory).toBe('pending-review');
+    expect(
+      JSON.parse(String(fetch.mock.calls[0]?.[1]?.body)),
+    ).not.toHaveProperty('privateMemory');
   });
 
   test('sends the canonical target to the controlling Station', async () => {
@@ -795,6 +859,40 @@ describe('client execution', () => {
     });
     expect(error).toBeInstanceOf(ChatHttpError);
   });
+
+  test.each([true, false])(
+    'a retained-key conflict is a verified Station answer only with its marker (%s)',
+    async (marked) => {
+      vi.stubGlobal(
+        'fetch',
+        vi.fn<typeof fetch>().mockResolvedValue(
+          Response.json(
+            {
+              success: false,
+              code: 'client_turn_in_flight',
+              error: 'An earlier attempt holds the key.',
+            },
+            {
+              status: 409,
+              headers: marked
+                ? { [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE }
+                : {},
+            },
+          ),
+        ),
+      );
+      await expect(
+        continueExecutionMessage('http://station.test', 'conv', {
+          message: 'Keep the original message',
+          clientTurnId: 'held-key',
+        }),
+      ).rejects.toMatchObject({
+        code: 'client_turn_in_flight',
+        status: 409,
+        stationEnvelope: marked,
+      });
+    },
+  );
 
   test('continues through the server-verified conversation binding', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockResolvedValue(

@@ -1,8 +1,8 @@
 /**
  * #2436: the Station's default approval posture applies to every session
  * start, the unattended ones included (owner decision 2026-09-23). Raising it
- * to full access therefore needs the operator in person or a device holding
- * `approval:full-access`, like every other way to start a session there.
+ * to full access requires Station Owner authority. A device holding
+ * `approval:full-access` can use it for a session without changing Station defaults.
  *
  * Real pieces: the Station's security service pairs the devices and stores
  * the grant, the runtime auth boundary stamps principal and scope, the config
@@ -11,6 +11,7 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   PAIRING_SCOPE_APPROVAL_FULL_ACCESS,
   PAIRING_SCOPE_PRESETS,
@@ -20,6 +21,7 @@ import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { configureRuntimeHttp } from '../../../runtime/bootstrap/runtime-http.js';
+import { ChatHostImagesSetting } from '../../../services/orchestration/chat-host-images-setting.js';
 import type { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import {
@@ -160,20 +162,21 @@ async function fixture() {
   });
   app.route('/config', createConfigRoutes(configLoader, logger));
 
-  const setDefault = async (
-    credential: string,
-    defaultApprovalMode: string,
-  ) => {
+  const save = async (credential: string, config: Partial<AppConfig>) => {
     const res = await app.request('/config/app', {
       method: 'PUT',
       headers: {
         Authorization: `Bearer ${credential}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ defaultApprovalMode }),
+      body: JSON.stringify(config),
     });
     return { status: res.status, body: (await res.json()) as any };
   };
+  const setDefault = (
+    credential: string,
+    defaultApprovalMode: NonNullable<AppConfig['defaultApprovalMode']>,
+  ) => save(credential, { defaultApprovalMode });
   const setDefaultInternally = async (
     agent: boolean,
     defaultApprovalMode: string,
@@ -192,26 +195,30 @@ async function fixture() {
     operator,
     pairPhone,
     grant,
+    save,
     setDefault,
     setDefaultInternally,
     stored,
+    storedConfig: () => configLoader.loadAppConfig(),
     lowerConcurrently,
+    configLoader,
   };
 }
 
-test('a device without the grant cannot raise the Station default to full access', async () => {
+test('a Member cannot raise the Station default to full access without the grant', async () => {
   const f = await fixture();
   const phone = f.pairPhone();
   const refused = await f.setDefault(phone.credential, 'never');
   expect(refused.status).toBe(403);
   expect(refused.body.code).toBe('approval-full-access-not-granted');
   expect(await f.stored()).toBeUndefined();
-  // Anything stricter is open.
-  expect((await f.setDefault(phone.credential, 'auto')).status).toBe(200);
-  expect(await f.stored()).toBe('auto');
+  const stricter = await f.setDefault(phone.credential, 'auto');
+  expect(stricter.status).toBe(403);
+  expect(stricter.body.error).toContain('Only this Station’s owner');
+  expect(await f.stored()).toBeUndefined();
 });
 
-test('the operator, or a granted device, may; resending a standing never needs no grant', async () => {
+test('the owner may update Station safety; a session grant does not let a Member change it', async () => {
   const f = await fixture();
   expect((await f.setDefault(f.operator.credential, 'never')).status).toBe(200);
   expect(await f.stored()).toBe('never');
@@ -221,8 +228,91 @@ test('the operator, or a granted device, may; resending a standing never needs n
 
   expect((await f.setDefault(f.operator.credential, 'ask')).status).toBe(200);
   f.grant(phone.device.id);
-  expect((await f.setDefault(phone.credential, 'never')).status).toBe(200);
-  expect(await f.stored()).toBe('never');
+  const refused = await f.setDefault(phone.credential, 'never');
+  expect(refused.status).toBe(403);
+  expect(refused.body.error).toContain('Only this Station’s owner');
+  expect(await f.stored()).toBe('ask');
+});
+
+test('the owner can change the approval guardian and a Member cannot overwrite it', async () => {
+  const f = await fixture();
+  const member = f.pairPhone();
+  expect(
+    (
+      await f.save(f.operator.credential, {
+        approvalGuardian: { enabled: true },
+      })
+    ).status,
+  ).toBe(200);
+  const refused = await f.save(member.credential, {
+    approvalGuardian: { enabled: false },
+  });
+  expect(refused.status).toBe(403);
+  expect(refused.body).toMatchObject({
+    error:
+      'Only this Station’s owner can change its permissions and safety settings.',
+    persisted: false,
+  });
+  expect((await f.storedConfig()).approvalGuardian?.enabled).toBe(true);
+});
+
+test.each([
+  { mcpUiHost: false },
+  { registryTrust: { profiles: [] } },
+  { chatServerLogApproval: true },
+] satisfies Partial<AppConfig>[])(
+  'only an Owner can change Station tool UI, registry trust and chat log request settings (%j)',
+  async (patch) => {
+    const f = await fixture();
+    const member = f.pairPhone();
+    const refused = await f.save(member.credential, patch);
+    expect(refused.status).toBe(403);
+    expect(refused.body.error).toContain('Only this Station’s owner');
+    expect(await f.storedConfig()).not.toMatchObject(patch);
+    expect((await f.save(f.operator.credential, patch)).status).toBe(200);
+    expect(await f.storedConfig()).toMatchObject(patch);
+  },
+);
+
+test('only the owner can turn Chat images from the host off or on, and the setting follows the owner', async () => {
+  const f = await fixture();
+  const member = f.pairPhone();
+  // The runtime's reader over the same home (no saved preview choice).
+  const setting = new ChatHostImagesSetting({
+    readAppConfig: () => f.configLoader.readAppConfigSync(),
+    savedPreviewChoice: () => undefined,
+    forgetSavedPreviewChoice: async () => {},
+    mutateAppConfig: (mutate) => f.configLoader.mutateAppConfig(mutate),
+    logger: { info() {}, warn() {} },
+  });
+  expect(setting.enabled()).toBe(true);
+
+  const refusedOff = await f.save(member.credential, { chatHostImages: false });
+  expect(refusedOff.status).toBe(403);
+  expect(refusedOff.body).toMatchObject({
+    error:
+      'Only this Station’s owner can change its permissions and safety settings.',
+    persisted: false,
+  });
+  expect(setting.enabled()).toBe(true);
+
+  const off = await f.save(f.operator.credential, { chatHostImages: false });
+  expect(off.status).toBe(200);
+  expect((await f.storedConfig()).chatHostImages).toBe(false);
+  expect(setting.enabled()).toBe(false);
+
+  const refusedOn = await f.save(member.credential, { chatHostImages: true });
+  expect(refusedOn.status).toBe(403);
+  expect(setting.enabled()).toBe(false);
+  // Settings round-trips the whole config: the standing value is no change.
+  expect(
+    (await f.save(member.credential, { chatHostImages: false })).status,
+  ).toBe(200);
+
+  expect(
+    (await f.save(f.operator.credential, { chatHostImages: true })).status,
+  ).toBe(200);
+  expect(setting.enabled()).toBe(true);
 });
 
 test("an agent's station-control call, marked or not, cannot raise the Station default to full access", async () => {

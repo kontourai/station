@@ -1,0 +1,7 @@
+{
+  "revision": "0cd698cadf0ea25b1e59e5f7e2a21636b25ce54f",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Verified the documented Work map GET and POST against the mounted router. The new regression test failed on the former wildcard registration and passes with the guard limited to these methods. Preview refusal, owner checks, private caching, body limits and conflict responses remain unchanged.","inputs":["docs/reference/api.md","src-server/routes/orchestration/__tests__/work-follow-up.test.ts","src-server/routes/orchestration/work-follow-up.ts"]}
+  ]
+}

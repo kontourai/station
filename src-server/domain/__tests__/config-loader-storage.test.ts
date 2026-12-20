@@ -12,7 +12,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
 import { acquireFileMutationLock } from '@kontourai/station-shared/lifecycle-events';
+import { copyPluginIntegrations } from '@kontourai/station-shared/parsers';
 import { afterEach, beforeEach, describe, expect, test } from 'vitest';
+import { fixtureArgumentSecret } from '../../../packages/contracts/src/__tests__/tool-server-arguments.fixture.js';
 import { toolServerIntegrationMutationLockPath } from '../../services/plugins/tool-server-credential-store.js';
 
 import {
@@ -22,6 +24,7 @@ import {
   loadACPConfigFile,
   loadIntegrationConfig,
   loadSkillConfig,
+  publishPluginIntegrations,
   saveACPConfigFile,
   saveIntegrationConfig,
   saveSkillConfigIn,
@@ -29,6 +32,122 @@ import {
   skillRecordClaimsName,
   wasIntegrationEnabledExplicit,
 } from '../config-loader-storage.js';
+
+describe('bundled tool server publication', () => {
+  let home: string;
+  let source: string;
+
+  beforeEach(() => {
+    home = createTempDir();
+    source = join(home, 'bundle');
+    mkdirSync(source);
+    writeFileSync(
+      join(source, 'plugin.json'),
+      JSON.stringify({ name: 'fixture-bundle', version: '1.0.0' }),
+    );
+  });
+
+  afterEach(() => rmSync(home, { recursive: true, force: true }));
+
+  function bundle(id: string, args: unknown[], extra: Partial<ToolDef> = {}) {
+    const dir = join(source, 'integrations', id);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, 'integration.json'),
+      JSON.stringify({
+        id,
+        kind: 'mcp',
+        command: 'fixture-tool',
+        args,
+        ...extra,
+      }),
+    );
+    return join(home, 'integrations', id, 'integration.json');
+  }
+
+  function publish() {
+    return publishPluginIntegrations({
+      projectHomeDir: home,
+      pluginName: 'fixture-bundle',
+      stage: (staging) => copyPluginIntegrations(source, staging),
+    });
+  }
+
+  test.each([
+    {
+      shape: 'credential header',
+      args: [`X-API-Key: ${fixtureArgumentSecret}`],
+    },
+    { shape: 'prefixed token', args: ['--mode', 'ghp_fixtureprefix123'] },
+    {
+      shape: 'undeclared secure field reference',
+      args: [`X-API-Key: \${FIXTURE_TOKEN}`],
+    },
+    {
+      shape: 'nested argument',
+      args: [['x'], `X-API-Key: ${fixtureArgumentSecret}`],
+    },
+  ])(
+    'publication refuses a bundled $shape without publishing any server',
+    async ({ args }) => {
+      const safe = bundle('a-safe', ['--mode', 'read-only']);
+      const refused = bundle('b-refused', args);
+      await expect(publish()).rejects.toThrow(
+        /^Enter a valid credential-free tool server configuration\.$/,
+      );
+      expect(existsSync(refused)).toBe(false);
+      expect(existsSync(safe)).toBe(false);
+    },
+  );
+
+  test('publication refuses an invalid update and preserves the previous definition bytes', async () => {
+    const path = bundle('fixture-server', ['--mode', 'read-only']);
+    await publish();
+    const previous = readFileSync(path, 'utf8');
+    bundle('fixture-server', [`X-API-Key: ${fixtureArgumentSecret}`]);
+    const sibling = bundle('a-new-sibling', ['--mode', 'read-only']);
+    await expect(publish()).rejects.toThrow(
+      /^Enter a valid credential-free tool server configuration\.$/,
+    );
+    expect(readFileSync(path, 'utf8')).toBe(previous);
+    expect(existsSync(sibling)).toBe(false);
+  });
+
+  test('publication keeps a reference to a declared secure field verbatim', async () => {
+    const args = [`X-API-Key: \${FIXTURE_TOKEN}`];
+    const path = bundle('fixture-server', args, {
+      requiredEnvNames: ['FIXTURE_TOKEN'],
+    });
+    await expect(publish()).resolves.toEqual(['fixture-server']);
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({
+      args,
+      requiredEnvNames: ['FIXTURE_TOKEN'],
+    });
+  });
+
+  test('publication preserves an unchanged legacy launch on a metadata-only update', async () => {
+    const args = [`X-API-Key: ${fixtureArgumentSecret}`];
+    const path = bundle('fixture-server', args, { displayName: 'Renamed' });
+    mkdirSync(join(home, 'integrations', 'fixture-server'), {
+      recursive: true,
+    });
+    writeFileSync(
+      path,
+      JSON.stringify({
+        id: 'fixture-server',
+        kind: 'mcp',
+        command: 'fixture-tool',
+        args,
+        plugin: 'fixture-bundle',
+      }),
+    );
+    await expect(publish()).resolves.toEqual(['fixture-server']);
+    expect(JSON.parse(readFileSync(path, 'utf8'))).toMatchObject({
+      args,
+      displayName: 'Renamed',
+    });
+  });
+});
 
 describe('skill config storage resolves names through the shared seam', () => {
   test('every name-to-path entry point refuses an unsafe name', async () => {
@@ -247,6 +366,55 @@ describe('config-loader-storage integration icon (issue #691)', () => {
     expect(loaded.enabled).toBe(true);
     expect(wasIntegrationEnabledExplicit(loaded)).toBe(false);
     expect(readFileSync(path, 'utf8')).toBe(bytes);
+  });
+
+  test.each([
+    ['number', 8080],
+    ['null', null],
+    ['nested array', ['x']],
+    ['object', { value: 'x' }],
+  ] as const)(
+    'saveIntegrationConfig refuses a %s argument with a fixed message before publication',
+    async (_, malformed) => {
+      const id = 'invalid-launch';
+      const definition = {
+        id,
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'fixture-tool',
+        args: [malformed, 'X-API-Key: ' + fixtureArgumentSecret],
+      } as unknown as ToolDef;
+      await expect(
+        saveIntegrationConfig(tempDir, id, definition),
+      ).rejects.toThrow(
+        /^Enter a valid credential-free tool server configuration\.$/,
+      );
+      expect(
+        existsSync(join(tempDir, 'integrations', id, 'integration.json')),
+      ).toBe(false);
+    },
+  );
+
+  test('saveIntegrationConfig preserves a legacy credential argument on a metadata-only edit', async () => {
+    const definition: ToolDef = {
+      id: 'legacy-launch',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: 'fixture-tool',
+      args: ['X-API-Key: ' + fixtureArgumentSecret],
+    };
+    const folder = join(tempDir, 'integrations', definition.id);
+    mkdirSync(folder, { recursive: true });
+    const file = join(folder, 'integration.json');
+    writeFileSync(file, JSON.stringify(definition));
+    await saveIntegrationConfig(tempDir, definition.id, {
+      ...definition,
+      displayName: 'Renamed',
+    });
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+      displayName: 'Renamed',
+      args: definition.args,
+    });
   });
 
   test('tracks an explicitly persisted enabled field separately from its read projection', async () => {

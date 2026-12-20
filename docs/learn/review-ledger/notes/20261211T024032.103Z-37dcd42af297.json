@@ -1,0 +1,19 @@
+{
+  "revision": "d7ba8e8b771e682664c5cf7d8207e2e4f94d0833",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the new Chats column width label against the existing settings registry and the dock consumer. The key, default, scope and persisted resize behavior remain the same.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the new Chats column width label against the existing settings registry and the dock consumer. The key, default, scope and persisted resize behavior remain the same.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the new Chats column width label against the existing settings registry and the dock consumer. The key, default, scope and persisted resize behavior remain the same.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the new Chats column width label against the existing settings registry and the dock consumer. The key, default, scope and persisted resize behavior remain the same.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the new Chats column width label against the existing settings registry and the dock consumer. The key, default, scope and persisted resize behavior remain the same.","inputs":["packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Chats toolbar wrapping against the effective saved or dragged width. The same width threshold is applied through the panel state and the divider behavior is preserved.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the saved width, keyboard resize and toolbar layout in the Chats column. The panel derives compact styling from the same bounded width used by the separator.","inputs":["src-ui/src/components/chat-dock/ChatDockInboxPanel.tsx"]}
+  ]
+}

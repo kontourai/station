@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
+import { checkAnchoredMenuDebt } from './anchored-menu-ratchet.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 const ROOT = process.cwd();
@@ -145,6 +146,7 @@ function validateResponsiveSurfaceInventory() {
 }
 
 if (invokedDirectly(import.meta.url)) {
+  checkAnchoredMenuDebt();
   const result = validateResponsiveSurfaceInventory();
   console.log(
     `Responsive surface inventory: ${result.total} modal-like surfaces (${result.covered} covered; ${result.sharedDialogContracts} shared dialog contracts), ${result.actionTotal} action surfaces (${result.actionCovered} covered).`,

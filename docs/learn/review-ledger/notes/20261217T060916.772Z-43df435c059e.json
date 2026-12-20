@@ -1,0 +1,7 @@
+{
+  "revision": "b994e950fe49f6952f27c95fb4ef55b62d5223dc",
+
+  "notes": [
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Reviewed the benchmark change to OrchestrationService against sweepIdleSessions and the engine working set sampling path. Omitting Project context changes only session startup content. The idle timeout, parkability checks and macOS resident memory sampling still apply to the same sessions.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

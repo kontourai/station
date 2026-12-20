@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"scripts/__tests__/fixtures/required-tests-ran/README.md","note":"required-test-profiles.json gains two #4807 Seatbelt must-pass legs and check-required-tests-ran.test.ts raises the pinned seatbelt count from 67 to 69. The fixture files are unchanged, so the 63-test captured report, the frozen captured-seatbelt-profile.json and the live profile rejecting the old capture still hold.","inputs":["scripts/__tests__/fixtures/required-tests-ran/README.md","scripts/__tests__/check-required-tests-ran.test.ts","scripts/required-test-profiles.json"]}
+  ]
+}

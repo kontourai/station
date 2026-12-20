@@ -3,6 +3,7 @@ import {
   PROVIDER_FAILURE_KINDS,
   PROVIDER_FAILURE_RETRYABLE,
   type ProviderFailureKind,
+  sessionFailureClassification,
 } from '../provider-failure.js';
 
 // Independent wire expectations: changing a mapping or its retry semantics is
@@ -12,6 +13,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['async_event_queue_consumer_conflict', 'conflict', false],
     ['foreground_invocation_unavailable', 'conflict', false],
     ['delegation_attempt_capacity', 'busy', true],
+    ['delegation_attempt_indeterminate', 'indeterminate', false],
     ['create_request_capacity', 'busy', true],
     ['create_request_conflict', 'conflict', false],
     ['create_request_indeterminate', 'indeterminate', false],
@@ -53,6 +55,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['peer_conversation_handoff_pairing_required', 'permission_denied', false],
     ['paired_station_required', 'permission_denied', false],
     ['conversation_import_deleted', 'session_gone', false],
+    ['conversation_checkpoint_missing', 'conflict', false],
     ['acp-approval-takeover-failed', 'warning', false],
     ['acp-transport-closed', 'unavailable', true],
     ['acp_approval_governance_refused', 'permission_denied', false],
@@ -123,6 +126,7 @@ const expected: ReadonlyArray<readonly [string, ProviderFailureKind, boolean]> =
     ['mcp_sign_in_required', 'auth', false],
     ['model-override-unsupported', 'input_unsupported', false],
     ['model_not_advertised', 'model_unavailable', false],
+    ['model_provider_ambiguous', 'model_unavailable', false],
     ['muse-approval-decide-failed', 'warning', false],
     ['muse-approval-expired', 'warning', false],
     ['muse-approval-mode-not-applied', 'warning', false],
@@ -194,5 +198,31 @@ describe('provider failure wire contract', () => {
     expect(Object.keys(PROVIDER_FAILURE_KINDS).sort()).toEqual(
       expected.map(([code]) => code).sort(),
     );
+  });
+});
+
+describe('sessionFailureClassification', () => {
+  it('keeps only the known kind and absolute retry instant', () => {
+    const retryAfter = '2026-12-08T00:33:59+02:00';
+    expect(
+      sessionFailureClassification({
+        kind: 'rate_limited',
+        retryAfter,
+        failurePhase: 'failed',
+        retryable: true,
+      }),
+    ).toEqual({ kind: 'rate_limited', retryAfter });
+  });
+
+  it.each([
+    '17',
+    'Jan 1 2027',
+    '2026-12-08T00:33:59',
+    '2026-14-07T00:00:00Z',
+    '2026-02-30T00:00:00Z',
+  ])('omits ambiguous or invalid time %s', (retryAfter) => {
+    expect(
+      sessionFailureClassification({ kind: 'rate_limited', retryAfter }),
+    ).toEqual({ kind: 'rate_limited' });
   });
 });

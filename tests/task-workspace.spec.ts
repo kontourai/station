@@ -588,11 +588,11 @@ test.describe
           exact: true,
         })
         .click();
-      const phoneTaskAction = page
-        .getByRole('dialog', { name: 'Answer details and actions' })
-        .getByRole('button', { name: 'Add to Task: answer', exact: true });
-      await phoneTaskAction.focus();
-      await phoneTaskAction.press('Enter');
+      const mobileAdd = page.getByRole('button', {
+        name: 'Add to Task: answer',
+        exact: true,
+      });
+      await mobileAdd.press('Enter');
       const attachDialog = page.getByRole('dialog', {
         name: 'Add to Task',
         exact: true,
@@ -614,9 +614,8 @@ test.describe
       );
       await search.press('Escape');
       await expect(attachDialog).toHaveCount(0);
-      await expect(phoneTaskAction).toBeFocused();
-
-      await phoneTaskAction.press('Enter');
+      await expect(mobileAdd).toBeFocused();
+      await mobileAdd.press('Enter');
       await expect(attachDialog).toBeVisible();
       await search.focus();
       await expect(search).toBeFocused();
@@ -685,23 +684,28 @@ test.describe
         data: { answers: [{ projection: published }] },
       });
 
-      await page.goto(`${live.ui}/tasks/${encodeURIComponent(taskId)}`);
-      await page.getByRole('tab', { name: 'Details', exact: true }).click();
-      await page
-        .getByRole('tabpanel', { name: 'Details', exact: true })
-        .locator('summary', { hasText: 'Answer details' })
-        .click();
-      await expect(
-        page.getByRole('heading', { name: 'Answer details', exact: true }),
-      ).toBeVisible();
-      await expect(
-        page
-          .locator('.task-workspace__answer-basis')
-          .getByText(answer, { exact: true }),
-      ).toBeVisible();
-      await expect(
-        page.getByText('No supporting claim linked yet.'),
-      ).toBeVisible();
+      const openKeptAnswer = async () => {
+        await page.goto(`${live.ui}/tasks/${encodeURIComponent(taskId)}`);
+        await page.getByRole('tab', { name: 'Details', exact: true }).click();
+        await page
+          .getByRole('tabpanel', { name: 'Details', exact: true })
+          .locator('summary', { hasText: 'Answer details' })
+          .click();
+        const details = page.getByRole('region', {
+          name: 'Answer details',
+          exact: true,
+        });
+        await expect(
+          details.getByRole('heading', { name: 'Answer details', exact: true }),
+        ).toBeVisible();
+        await expect(details.getByText(answer, { exact: true })).toBeVisible({
+          timeout: 30_000,
+        });
+        await expect(
+          details.getByText('No supporting claim linked yet.'),
+        ).toBeVisible();
+      };
+      await openKeptAnswer();
       await expect(page.getByText(/reasoning/i)).toHaveCount(0);
       await expectNoBlockingAccessibilityViolations(
         page,

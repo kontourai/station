@@ -31,6 +31,16 @@ Environment, workspace and current Agent/engine binding. Supported per-turn mode
 overrides remain explicit choices. Two separate read paths show
 what happened: a point-in-time JSON replay and a live SSE feed.
 
+With [Private memory](api.md#private-memory-preview) enabled on a personal
+host, query `GET /api/knowledge/memory/chat-modes` when the picker opens.
+A new chat with a restriction uses `POST /api/orchestration/chat/with-private-memory`.
+Send the same foreground body with `initialChatMemoryMode` set to `read-only`
+or `temporary`. This route requires a person typing on a recognized Station
+client. An older host can refuse the request. Keep the mode and client turn
+ID together through delivery lookup and manual retry. Never retry by dropping
+the restriction. For a recorded conversation, read or update its preference
+with `GET` or `PUT /api/knowledge/memory/chats/:conversationId`.
+
 For a new Session that announces `session.started` before its adapter start
 returns, an accepted start awaits that event’s durable commit. Built-in adapter
 queues report the announcement synchronously at enqueue, so an earlier event
@@ -178,7 +188,11 @@ They do not replace foreground chat or the Task's current-session association.
 
 ## External clients using Station tools
 
-The public setup seam is personal-host, loopback-only tool access. Its
+For a local app that needs conversation history across Sessions or optional
+turn control, see the paired [stdio server preview](cli.md#local-conversation-server).
+The following HTTP recipe grants selected tools for one Session.
+
+The lease is personal-host, loopback-only tool access. Its
 [operator routes](../../src-server/routes/mcp/station-control-external-client-routes.ts)
 compose the existing token registry, server-recorded caller, selected-tool MCP
 server and per-tool authority. They do not create a Session or Environment,
@@ -458,8 +472,10 @@ reported applying at that start (`confined`, `no-mechanism` or
 record also lists the kinds of writes its profile grants (`writeGrants`), and
 says `network: 'restricted'` when the Station's
 [`confinedNetwork`](config.md#optional-fields) policy limited the started
-process to Station's egress broker (#4769); absent, its network was open. A start that asked for confinement
-but ran at Auto with none engaged names why in `fallback`
+process to Station's egress broker (#4769). An absent field means the network
+was open. New starts fail when required confinement is unavailable, including
+when full access comes from a delegating session. Older records can describe a
+downgrade to Auto without a sandbox. In those records `fallback` names the reason
 (`confined-credential-unavailable`, `config-root-pinned`,
 `resume-bound-elsewhere` or `workspace-too-broad`). It
 describes the start: a later per-turn re-tightening or grant revocation does
@@ -748,6 +764,18 @@ Deleting the conversation deletes its held messages. `@kontourai/station-sdk/cli
 exposes these as `queueExecutionMessage`, `listConversationInbox` and
 `cancelConversationInboxEntry`.
 
+An Agent whose provider cannot be selected can refuse a foreground
+`/api/orchestration/chat` or `/api/orchestration/chat/:id/continue` request with
+HTTP 400 and `code: 'model_provider_ambiguous'`, `kind: 'model_unavailable'`,
+`retryable: false`, and `failurePhase: 'refused'`. The per-agent
+`/api/agents/:slug/chat` may answer HTTP 409 with the same diagnostic code.
+Its pre-effect marker is reserved for Station’s own authenticated local relay.
+The catalog and foreground refusal use fixed provider wording. The new
+foreground response omits the internal diagnostic. A response that cannot
+establish custody keeps the caller’s key unresolved. A Station-marked HTTP 409
+`client_turn_in_flight` reports existing custody. Inspect delivery for that key.
+`client_turn_input_conflict` instead reports a different input for the same key.
+
 ### Submit steer, follow-up or display input
 
 Read `GET /api/orchestration/conversations/<conversationId>/inbox` for
@@ -919,8 +947,11 @@ instructions, skills and tool policy must be deliverable; missing delivery is a
 refusal rather than a substituted profile. The optional fingerprint fences the
 loaded authored definition, excluding execution and display provenance. The
 reserved built-in names `Station` and `Station Assistant` have one canonical
-fingerprint; genuine name or prompt edits still change it. It does
-not verify installed tool or skill contents. An older string-only receiver
+fingerprint. Genuine name or prompt edits still change it. The comparison
+includes reviewed tool server names and approval rules. Each Station verifies
+its own installed instances. A session saved with an older fingerprint
+retains its exact installation check on continuation. A fingerprint cannot
+verify installed tool or skill contents. An older string-only receiver
 rejects this object instead of silently ignoring an engine selector.
 
 Accepted execution/handoff receipts and conversation-open projections retain the
@@ -928,6 +959,22 @@ binding and expected fingerprint. Continuation reconstructs them from persisted
 session metadata. Changing the engine on a bound conversation requires an
 explicit handoff; omitting the override on that handoff restores the authored
 binding and model default.
+
+### Change an engine mode during a session
+
+`POST /api/orchestration/sessions/:threadId/engine-mode` accepts
+`{ "modeId": "plan" }` for the exact live session. This request applies an
+advertised mode without sending a message. The route requires a person with
+session control. An unavailable session returns HTTP 404 with the
+`session-unavailable` code. Busy sessions and modes outside the live catalog are
+refused.
+Station checks confinement, the full-access grant and managed policy before
+applying a mode that grants full access.
+
+An applied result includes the engine mode ID and publishes
+`session.engine-mode-observed`. If the result is indeterminate, check the
+observed mode in the chat before trying again. A successful mode change is
+retained across credential recovery for that session.
 
 ### Send a staged Agent change
 
@@ -1199,8 +1246,13 @@ characters). `decline` and `cancel` cannot carry content. Inspection sets
 [MCP host design](../design/mcp-ui-host.md#mcp-client-feature-support) records
 the supported form subset.
 
-`acceptForSession` also grants later calls to the same tool in that Session.
-The grant never covers an escalation beyond the call. In a Claude Session, a
+For a Claude request marked `payload.singleCallApproval: true`, offer a
+decision for this call only. A per-tool `acceptForSession` answer from an older
+client approves this call once.
+
+`acceptForSession` also grants later calls to the same tool in that Session
+when the request offers a tool grant. The grant never covers an escalation
+beyond the call. In a Claude Session, a
 request that suggests a directory, reports a blocked path or matches a user
 ask rule still prompts. Answering one for the session mints no tool grant and
 forwards only the engine's directory suggestions, and the same holds for
@@ -1221,17 +1273,18 @@ this command, and that Station applies the same rule. Where nothing can be
 forwarded, for a file edit in plan mode or under full access, and for
 `ExitPlanMode`, `acceptForSession` counts as `accept` (#2915, #2916). In an
 ACP Session it also counts as `accept` for a plan exit (a `switch_mode` tool
-call or `ExitPlanMode`), which mints no Station session grant (#2933). On an
-OpenCode Session Station governs, `acceptForSession` on a file edit is sent to
-the engine as `accept`, and Station keeps the grant itself, because OpenCode's
-"always" for an edit covers every later edit. Station's grant never covers an
-edit of OpenCode configuration or outside the project (#3924). A
+call or `ExitPlanMode`), which mints no Station session grant (#2933).
+OpenCode approval prompts offer a decision for the current call. The adapter
+still accepts the legacy session decision for a governed edit. OpenCode
+configuration and outside-project edits stay subject to the person-approval
+rules (#3924). A
 `cursor/create_plan` plan review is a form, so `acceptForSession` is refused
 for it like any form.
-The ACP response mapper prefers the agent's `allow_once` option. If the
-agent offers only `allow_always`, it falls back to that option; Station's
-one-call decision therefore does not guarantee one-call behavior in the
-agent. Claude's own plan exit uses its separate response mapping (#2916).
+For interactive ACP tool approvals, Station sends the engine's `allow_once`
+option and holds session grants locally. An explicit Kiro request is for the
+current call. If the engine offers only `allow_always`, Station refuses either
+allow decision and leaves the request open. Claude's plan exit uses its own
+one-call mapping (#2916).
 
 `sessionGrantScope: 'server'` widens an `acceptForSession` answer from the one
 tool to every later call to the built-in `station-browser` server in that
@@ -1273,9 +1326,9 @@ not offered. The inbox offers it as the
 `acceptForSession` answer to every later request in that Session that a
 grant may answer. It is for a Session that cannot run at full access, such
 as a confined, automation-dispatched one, and changes neither its
-confinement nor its approval mode. Claude, Codex, native OpenCode, and ACP
-Sessions offer it when the `request.opened` payload carries
-`sessionGrantAll: true`. Requests addressed to a person (a plan exit,
+confinement nor its approval mode. Claude, Codex and eligible ACP Sessions
+offer it when their adapter supports it for the request and the
+`request.opened` payload carries `sessionGrantAll: true`. Requests addressed to a person (a plan exit,
 a question, a Station authority change) are excluded. ACP requires an
 allow-once option and rejects an `all` answer without one, leaving the request
 open. Orchestration keeps `sessionGrantAll` only for adapters that declare the
@@ -1420,8 +1473,8 @@ aborted. Two aborts count, and they settle different sets
   `turn.completed` with `finishReason: 'cancelled'` an engine publishes to
   confirm a stop. This settles only a request whose `request.opened` names
   that turn in `turnId`. Claude Code stamps it on the main thread's requests,
-  and Muse and Station's own engine on their turn's; a request with no
-  `turnId` (Codex and ACP today, and a subagent's on Claude Code or Muse) is
+  and Muse and Station's own engine on their turn's. A request with no
+  `turnId` (native Codex and ACP prompts, or a subagent's on Claude Code or Muse) is
   left open by this rule, because work that outlives the turn may still be
   waiting on it. Separately, the adapters read for this change (Claude Code,
   Codex, ACP) resolve the requests they hold `cancelled` when they stop a
@@ -1431,9 +1484,17 @@ aborted. Two aborts count, and they settle different sets
   outside any turn, such as an MCP reconnect's consent link, stays open until
   it is answered or the session stops.
 
-A turn that fails without being aborted (`runtime.error` or `session.exited`
-alone) settles nothing, and neither does an ordinary `turn.completed` or a
-request opened before the turn started.
+The shared abort rule leaves requests open on an ordinary `turn.completed`,
+`runtime.error` or `session.exited` alone. Work can outlive the turn.
+
+Codex's [bound dynamic tools](../decisions/browser-agent-actions-and-bound-channel.md)
+require the current turn. When Codex closes a dynamic call or ends its turn,
+the adapter publishes `request.resolved` with status `cancelled` and reason
+`closed-by-engine` for each matching pending approval. An error that Codex
+will retry keeps the approval open. If the channel has been retired when a
+decision arrives, Station refuses the decision and cancels the stale request.
+The [simulated Codex stream tests](../../src-server/providers/__tests__/codex-bound-catalog.test.ts)
+also cover a separate request that remains answerable.
 
 A settled request is refused by Station itself: `respondToRequest` returns
 `409` with code `request_event_changed`, with or without
@@ -1626,6 +1687,34 @@ skipping any record over the line limit (a pasted image can make the first
 prompt megabytes long), to reach the first one that names both the session
 and its working directory. The session's creation time is the earliest
 timestamp among those records, normally when its first prompt was queued.
+Station imports a Claude background task notice as a transcript marker
+followed by a promptless turn with `metadata.trigger: "provider"`. Claude's
+tool calls, reply and usage after the notice belong to that turn. Consecutive
+notices reuse the same provider turn while it is waiting for content. A marker
+immediately before a provider start appears with that start when history is
+paged, even if the marker carries the previous turn ID. A person prompt displaces an empty provider turn without adding a reply row. Replay
+also ignores a late terminal for an older empty provider turn when the history
+window includes the start and its displacement. A late duration record for
+an earlier reply completes that reply in place. If the reply is outside the
+history window, the record adds no row and leaves the following turn open.
+Older
+Station imports that stored a notice as prompt text show the corresponding
+marker when replayed. Stored notice origin takes precedence, including for truncated notices. When
+a truncated notice body is stored out of line, its bounded preview can supply
+the status label. Truncation alone does not establish notice origin. For rows without
+origin or prompt provenance, replay recognizes standalone Claude notices with
+task ID, status, and summary fields, or Monitor notices with task ID, summary,
+and event fields in that order, optionally followed by Claude's notification
+guidance line. Other layouts still appear as prompt text. The stored host observation must also
+predate the first #6120 implementation because older rows carry no writer
+version and the Claude transcript date can be older than its import. An exact
+notice pasted as a prompt before that cutoff is indistinguishable from an
+actual notice. History keeps out-of-line prompts as references. For those
+rows, Station checks for a single final closing tag in SQLite and reads a
+512-character header (at most 2,048 bytes). A spilled notice whose summary
+ends beyond that header still appears as prompt text. Old imports made after
+the cutoff and notices without enough surviving markup can also show as prompt
+text.
 Leading records that name different sessions, an identity past either bound,
 or a sidechain record in a session's place refuse the file. A file's result
 is reused until it is replaced, shrinks, or, for a refusal, changes size.
@@ -2228,6 +2317,9 @@ interface ConversationMessage {
 }
 ```
 
+Approval choices in tool parts reflect the current viewer. Owner-only
+server-log choices appear only when the viewer can answer them in chat.
+
 A message can have several text parts interleaved with tools or other structured
 parts. For a text-only diagnostic, collect every text part in order:
 
@@ -2682,16 +2774,31 @@ completing; the diagnostic deliberately does not answer it for you.
 
 ## Review work in the attention inbox
 
-`GET /api/attention` returns `{success: true, data: {items, pendingCount}}`.
-Acknowledged and actively snoozed items remain in `items`; `pendingCount` is
-exactly `items.filter(isPendingAttentionItem).length`, where pending means
-neither `acknowledgedAt` nor `snoozedUntil` is present. The
-[attention contract](../../packages/contracts/src/attention.ts) also derives
-project counts from that predicate.
+`GET /api/attention` returns `{success: true, data: {items, pendingCount, needsYouCount, needsYouCountByProject}}`.
+Acknowledged and actively snoozed items remain in `items`. The general
+`pendingCount` counts every pending item. `needsYouCount` counts the viewer's
+pending decision kinds and drives the Inbox badge. `needsYouCountByProject`
+uses the same viewer-scoped items and includes only Projects with pending
+decisions. Clients connected to older Stations can apply
+`isNeedsYouAttentionItem` to their scoped items to get missing counts.
 
 `POST /api/attention/:id/ack` acknowledges the server-derived current item
 version. Standing notices such as `setup-incomplete` and decision-resolved
-kinds such as `proposed-change` and `gate-review` still refuse acknowledgement.
+kinds such as `proposed-change` and `gate-review` refuse acknowledgement.
+`POST /api/attention/:id/ack-version?version=<updatedAt>` completes only an
+eligible pending update whose version matches. The response includes
+`data.saved`. A changed, unavailable or ineligible row returns `saved: false`.
+
+When `currentSessionId` identifies a readable current Session, only that
+Session can contribute a `session-failed` item for the conversation. If it
+failed too, `earlierFailureCount` counts the earlier failure rows it replaces
+and `earlierFailureThreadIds` identifies their stored turn notifications by
+thread. The current Session supplies the item's id, version, link and cause.
+A Session without a readable successor keeps its own item.
+
+The optional `failure` carries the terminal error's classified `kind` and any
+provider-supplied ISO `retryAfter` instant. The readable reason stays in
+`body`. Older hosts can omit all three new fields.
 
 With **Attention snooze** (`attention-snooze`) enabled in **Settings → Advanced →
 Feature previews**:
@@ -2757,8 +2864,8 @@ standing to see them.
 Items carry `projectSlug` when the projection could derive one from the item's
 own source. It is absent, never guessed, for a generic notification-backed
 approval or a project-less session. Per-project counts are derived from
-`items` by counting that field under the same pending predicate as
-`pendingCount` (`attentionCountForProject`, `@kontourai/station-contracts/attention`);
+`items` by counting that field under the same Needs you predicate as
+`needsYouCount` (`attentionCountForProject`, `@kontourai/station-contracts/attention`);
 the server publishes no per-project number for a client to trust.
 
 `needs_input` and `review_pending` items carry `environmentKind: 'peer'`, plus
@@ -2958,13 +3065,27 @@ reply**. This display does not enable Stop or Steer for a closed turn.
 Elapsed displays share `src-ui/src/utils/relativeTime.ts` and use `45s`,
 `2m 1s`, and `1h 4m`. Under an hour, live clocks retain seconds.
 
-## Third-party history preview
+## Third-party history
 
-A Station owner can browse the host's provider transcripts through the enabled
-**Third-party history** Feature Preview on a personal Station.
+A Station owner can browse the host's provider transcripts on a personal
+Station while the **Third-party history** setting is on and the provider is
+consented ([Settings](../user/settings.md#third-party-history)). Hosted
+Stations mount none of these routes. Every route needs owner standing: the
+operator at the host or one of the owner's own paired devices.
 
+- `GET /api/orchestration/external-history/settings` returns
+  `ExternalSessionHistorySettings` (`@kontourai/station-contracts/orchestration`):
+  `enabled`, one boolean per provider in `providers` (`claude`, `codex`,
+  `opencode`, `grok`, `acp`) and `acpListing`, which says whether Station
+  started with `STATION_EXTERNAL_ACP_SESSIONS=1`. Everything is `false` by
+  default. `PUT` with `{ enabled?, providers? }` saves a partial change and
+  returns the result. A request that may be an agent's is refused with 403.
+  An unknown field or provider is refused with 400 and saves nothing. The
+  choice is stored in `<home>/config/external-session-history.json`. An
+  unreadable file refuses every history request below.
 - `GET /api/orchestration/external-history?offset=0&search=` returns one bounded
-  recent catalog page. Specify `provider` to page further through that engine.
+  recent catalog page from the consented providers. Specify `provider` to page
+  further through that engine.
   It reports partial results when a scan reaches its budget or cannot complete.
 - `GET /api/orchestration/external-history/:id/transcript` reads a bounded text
   preview without importing it. The response sets `truncated` when it shortens
@@ -2977,7 +3098,35 @@ A Station owner can browse the host's provider transcripts through the enabled
   the saved Session. Repeat with the same operation ID while `more` is true.
   Use `DELETE /api/orchestration/external-history/:id/import/:operationId` to
   cancel independently of the HTTP transport. Canceling stops pending work
-  between writes. Already committed records and progress remain available.
+  between writes. Batches an earlier request committed, and their progress,
+  remain available. A first request that is canceled, refused or fails saves
+  nothing, not even the Session's start record. Turning the setting off,
+  withdrawing the conversation's provider, or losing owner standing refuses
+  the next write.
+
+Each request checks the setting, and the provider it reads, before it reads
+a provider store and again before each write. A refusal answers 404 with
+`code: 'feature_preview_disabled'` and `previewId: 'external-session-history'`,
+the envelope clients of the retired preview read, plus `reason`
+(`history_off` or `provider_not_consented`), the `provider` when known, and a
+`settingsPath` that opens the setting. A listing without `provider` reads only
+consented providers, and is refused when none is. Imported conversations stay
+when the setting or a provider is turned off.
+
+ACP sessions need both their consent and `STATION_EXTERNAL_ACP_SESSIONS=1`:
+the variable also decides whether the capability probe asks agents for their
+session lists at all, which background following uses too.
+
+For clients released before the setting, `GET /api/feature-previews` on a
+personal Station lists `external-session-history` with `graduated: true` and
+`enabled` equal to the setting's master switch. Its switch cannot be
+changed: `PUT /api/feature-previews/external-session-history` answers 404
+with `persisted: false`. At its first start after the upgrade, Station
+carries a saved preview choice over once: on becomes the setting on with
+`claude`, `codex`, `opencode` and `grok` consented, plus `acp` when
+`STATION_EXTERNAL_ACP_SESSIONS=1` is set; off or never saved becomes
+everything off. If the preview file cannot be read, nothing is saved and the
+next start tries again.
 
 The catalog IDs and cursors are opaque and scoped to the serving Station.
 Refresh the catalog if a source or its cursor expires.

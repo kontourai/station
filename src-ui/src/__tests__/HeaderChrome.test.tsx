@@ -22,6 +22,9 @@ vi.mock('../contexts/ProjectsContext', () => ({
 
 let productName = 'Station';
 
+const phone = vi.hoisted(() => ({ value: false }));
+vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => phone.value }));
+
 vi.mock('../platform/PlatformProfileContext', () => ({
   usePlatformProfile: () => ({ productName }),
 }));
@@ -53,6 +56,7 @@ vi.mock('../components/header/useHeaderViewModel', () => ({
 }));
 
 import { Header } from '../components/header/Header';
+import { MOBILE_NAVIGATION_RETURN_KEY } from '../hooks/sectionFocusIntent';
 
 /**
  * Coverage gap closed: nothing asserted the header's
@@ -60,6 +64,27 @@ import { Header } from '../components/header/Header';
  * order (both logo and wordmark are visible at the mobile breakpoint — two
  * tab stops for one destination).
  */
+describe('the menu button is where the phone drawer launchers return focus', () => {
+  test('on a phone it names itself as the return control; on a desktop it does not', () => {
+    breadcrumb = null;
+    phone.value = true;
+    const { unmount } = render(<Header onNavigate={onNavigate} />);
+    expect(
+      document
+        .querySelector('.app-toolbar__sidebar-toggle')
+        ?.getAttribute('data-return-key'),
+    ).toBe(MOBILE_NAVIGATION_RETURN_KEY);
+    unmount();
+    phone.value = false;
+    render(<Header onNavigate={onNavigate} />);
+    expect(
+      document
+        .querySelector('.app-toolbar__sidebar-toggle')
+        ?.hasAttribute('data-return-key'),
+    ).toBe(false);
+  });
+});
+
 describe('Header chrome accessibility', () => {
   test('exactly one home control: the logo is the labelled link, the wordmark is not a tab stop', () => {
     breadcrumb = null;
@@ -108,31 +133,33 @@ describe('Header chrome accessibility', () => {
     },
   );
 
-  test('a section breadcrumb with a route behind it is a keyboard link', () => {
+  test('a section breadcrumb with a route behind it is a keyboard link', async () => {
     breadcrumb = { section: 'Agents', sectionRoot: { type: 'agents' } };
     render(<Header onNavigate={onNavigate} />);
 
-    const crumb = screen.getByText('Agents');
+    const crumb = await screen.findByRole('link', { name: 'Agents' });
     expect(crumb.getAttribute('role')).toBe('link');
 
     fireEvent.keyDown(crumb, { key: 'Enter' });
     expect(onNavigate).toHaveBeenCalledWith({ type: 'agents' });
   });
 
-  test('a section breadcrumb with NO route is plain text — no role, no tab stop', () => {
+  test('a section breadcrumb with NO route is plain text — no role, no tab stop', async () => {
     breadcrumb = { section: 'Settings' };
     render(<Header onNavigate={onNavigate} />);
 
-    const crumb = screen.getByText('Settings');
+    const crumb = await screen.findByText('Settings', {
+      selector: '.app-toolbar__breadcrumb-link',
+    });
     expect(crumb.getAttribute('role')).toBeNull();
     expect(crumb.getAttribute('tabindex')).toBeNull();
   });
 });
 
-test('the header names the Project and opens its Overview by slug', () => {
+test('the header names the Project and opens its Overview by slug', async () => {
   breadcrumb = { projectSlug: 'demo', layoutSlug: 'tasks' };
   render(<Header onNavigate={onNavigate} />);
-  fireEvent.click(screen.getByRole('link', { name: 'Demo Project' }));
+  fireEvent.click(await screen.findByRole('link', { name: 'Demo Project' }));
   expect(onNavigate).toHaveBeenLastCalledWith({
     type: 'project',
     slug: 'demo',

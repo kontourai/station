@@ -88,7 +88,7 @@
 }
 
 .chat-dock-inbox-hover-card__status-word[data-tone="caution"] {
-  color: var(--warning-text);
+  color: var(--k-caution);
 }
 
 .chat-dock-inbox-hover-card__status-word[data-tone="active"] {

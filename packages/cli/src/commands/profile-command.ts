@@ -30,7 +30,7 @@ export interface StationsCommandDependencies {
 const USAGE = `Usage:
   station stations list
   station stations show <name>
-  station stations add <name> <endpoint> [--pair] [--default] [--force]
+  station stations add <name> <endpoint> [--pair [--read-only]] [--default] [--force]
   station stations edit <name> <endpoint> [--pair] [--default] [--force]
   station stations pair <name> [--force]
   station stations use <name>
@@ -156,11 +156,18 @@ export async function runStationsCommand(
         'force',
         'pair',
         'device-name',
+        'read-only',
         'timeout',
       ]);
       const name = required(positionals, 0, '<name>');
       const endpoint = required(positionals, 1, '<endpoint>');
       const shouldPair = pairingBooleanFlag(flags, 'pair');
+      const readOnly = pairingBooleanFlag(flags, 'read-only');
+      if (readOnly && (!shouldPair || action !== 'add' || findProfile(name))) {
+        throw new Error(
+          '--read-only requires add --pair with a new Station name.',
+        );
+      }
       const shouldForce = pairingBooleanFlag(flags, 'force');
       const shouldDefault = pairingBooleanFlag(flags, 'default');
       if (!shouldPair && (flags.has('device-name') || flags.has('timeout'))) {
@@ -181,6 +188,7 @@ export async function runStationsCommand(
           force: shouldForce,
           allowEndpointReplacement: action === 'edit' || shouldForce,
           makeDefault: shouldDefault,
+          ...(readOnly ? { readOnly: true } : {}),
           ...(deviceName !== undefined ? { deviceName } : {}),
           ...(timeout ? { timeoutSeconds: Number(timeout) } : {}),
         });

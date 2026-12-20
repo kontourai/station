@@ -332,71 +332,49 @@ test.describe('Plugin Update Flow', () => {
     await expect(page.getByText('1 update available')).toBeHidden();
   });
 
-  test('executes plugin update and refreshes list', async ({ page }) => {
+  test('a failed plugin update stays actionable and a successful retry refreshes the list', async ({
+    page,
+  }) => {
     await seedRoutes(page);
-
-    // Mock the update POST to return success
-    await page.route('**/api/plugins/test-plugin/update', (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          plugin: { name: 'Test Plugin', version: '2.0.0' },
-        }),
-      }),
-    );
-
+    let attempts = 0;
+    await page.route('**/api/plugins/test-plugin/update', (route) => {
+      attempts++;
+      return route.fulfill({
+        json:
+          attempts === 1
+            ? { success: false, error: 'Build failed: syntax error' }
+            : {
+                success: true,
+                plugin: { name: 'Test Plugin', version: '2.0.0' },
+              },
+      });
+    });
     await page.goto('/plugins');
-    await expect(page.getByText('1 update available')).toBeVisible({
-      timeout: 10000,
-    });
+    const available = page.getByText('1 update available');
+    const update = page.getByRole('button', { name: /Update All/ });
+    await expect(available).toBeVisible();
+    await update.click();
+    await expect(page.getByText(/Build failed/)).toBeVisible();
+    await expect(available).toBeVisible();
+    expect(attempts).toBe(1);
 
-    // After clicking Update All, mock check-updates to return empty (no more updates)
-    await page.route('**/api/plugins/check-updates', (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ updates: [] }),
-      }),
+    await page.route('**/api/plugins', (route) =>
+      attempts < 2
+        ? route.fallback()
+        : route.fulfill({
+            json: { plugins: [{ ...INSTALLED_PLUGINS[0], version: '2.0.0' }] },
+          }),
     );
-
-    await page.getByRole('button', { name: /Update All/ }).click();
-
-    // Success message should appear
-    await expect(page.getByText(/Updated Test Plugin/)).toBeVisible({
-      timeout: 10000,
-    });
-
-    // Banner should disappear after query refresh
-    await expect(page.getByText('1 update available')).not.toBeVisible({
-      timeout: 10000,
-    });
-  });
-
-  test('shows error message on update failure', async ({ page }) => {
-    await seedRoutes(page);
-
-    await page.route('**/api/plugins/test-plugin/update', (r) =>
-      r.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: false,
-          error: 'Build failed: syntax error',
-        }),
-      }),
+    await page.route('**/api/plugins/check-updates', (route) =>
+      attempts < 2
+        ? route.fallback()
+        : route.fulfill({ json: { updates: [] } }),
     );
-
-    await page.goto('/plugins');
-    await expect(page.getByText('1 update available')).toBeVisible({
-      timeout: 10000,
-    });
-    await page.getByRole('button', { name: /Update All/ }).click();
-
-    await expect(page.getByText(/Build failed/)).toBeVisible({
-      timeout: 10000,
-    });
+    await update.click();
+    await expect(page.getByText(/Updated Test Plugin/)).toBeVisible();
+    await expect(available).toBeHidden();
+    await expect(page.getByText('v2.0.0', { exact: true })).toBeVisible();
+    expect(attempts).toBe(2);
   });
 
   test('install denial for active permissions does not report plugin ready', async ({
@@ -481,12 +459,13 @@ test.describe('Plugin Update Flow', () => {
       .click();
     await page.locator('.plugins__install-input').fill('/tmp/network-kit');
     await page.locator('.plugins__install-btn').click();
+    const preview = page.getByRole('dialog', { name: 'Install preview' });
     await expect(
-      page.getByRole('region', {
+      preview.getByRole('region', {
         name: 'Source verification for registry-dependency',
       }),
     ).toContainText('dependency-signing-key');
-    await page.getByRole('button', { name: 'Install', exact: true }).click();
+    await preview.getByRole('button', { name: 'Install', exact: true }).click();
 
     await expect(
       page.getByRole('heading', { name: 'Permission Request' }),
@@ -636,6 +615,7 @@ test.describe('Plugin Update Flow', () => {
     await expect(installDialog).toBeVisible();
     await installDialog.press('Escape');
     await expect(installDialog).toBeHidden();
+    await setVisualViewport(page, 844, 0);
 
     await page.getByRole('button', { name: /Lifecycle Plugin/ }).click();
     const removeTrigger = page.getByRole('button', {
@@ -645,6 +625,7 @@ test.describe('Plugin Update Flow', () => {
     await page.getByRole('menuitem', { name: 'Remove' }).click();
     const confirm = page.getByRole('dialog', { name: 'Remove plugin' });
     await expect(confirm).toBeVisible();
+    await setVisualViewport(page, 480, 12);
     await expect(confirm).toBeFocused();
     for (const name of ['Cancel', 'Remove']) {
       const bounds = await confirm.getByRole('button', { name }).boundingBox();

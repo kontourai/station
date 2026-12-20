@@ -2,6 +2,7 @@ import type {
   LocalAccountAction,
   LocalAccountView,
 } from '@kontourai/station-contracts/local-accounts';
+import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   changeLocalAccount,
@@ -12,37 +13,61 @@ import { useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { PageSection } from '../../components/PageSection';
 import { ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import { settingsRow } from './settings-catalog';
+import {
+  ACCOUNT_SHARING_PREVIEW_ID,
+  AccountSharingSection,
+} from './AccountSharingSection';
+import { AccountSignInMethods } from './AccountSignInMethods';
+import { PreviewRow } from './FeaturePreviewsSection';
 
 export function LocalAccountsSection() {
   const authority = useHostRequestAuthorityScope();
-  const row = settingsRow('local-accounts');
-  return (
-    <div {...row} tabIndex={-1}>
-      <PageSection
-        className="settings__section local-accounts"
-        title={row.title}
-        description="Operators manage account sign-in here."
-      >
-        {authority ? (
-          <AccountControls
-            key={`${authority.apiBase}:${authority.authorityKey}`}
-            authority={authority}
-          />
-        ) : (
-          <p role="status">
-            Connect to this Station to review accounts and sign-in.
-          </p>
-        )}
-      </PageSection>
-    </div>
+  return authority ? (
+    <AccountControls
+      key={`${authority.apiBase}:${authority.authorityKey}`}
+      authority={authority}
+    />
+  ) : (
+    <p role="status">Connect to this Station to review accounts and sign-in.</p>
   );
 }
+
+function SignInSetup() {
+  const previews = useFeaturePreviewsQuery();
+  const preview = previews.data?.find(
+    ({ id }) => id === ACCOUNT_SHARING_PREVIEW_ID,
+  );
+  if (previews.isLoading) return <SkeletonList count={1} />;
+  if (previews.error)
+    return (
+      <ErrorState
+        variant="compact"
+        title="Couldn't load sign-in setup"
+        onRetry={() => void previews.refetch()}
+        retrying={previews.isFetching}
+      />
+    );
+  if (!preview) return <p>Local accounts are off on this Station.</p>;
+  if (preview.enabled) return null;
+  return (
+    <PreviewRow
+      preview={{
+        ...preview,
+        description:
+          'Turn on the setup preview for username and password sign-in.',
+      }}
+      title="Invite people to Projects"
+      enableLabel="Show setup"
+      matches
+      readPreviews={() => previews.refetch()}
+    />
+  );
+}
+
 function AccountControls({
   authority,
 }: {
@@ -98,6 +123,10 @@ function AccountControls({
   }
   return (
     <>
+      <AccountSharingSection />
+      {query.isSuccess && query.data.kind === 'local' && (
+        <AccountSignInMethods authority={authority} />
+      )}
       {query.isPending ? (
         <SkeletonList count={2} />
       ) : query.isError ? (
@@ -112,19 +141,19 @@ function AccountControls({
           <ErrorState
             title="Account administration unavailable"
             description={userFacingErrorMessage(query.error)}
+            onRetry={() => void query.refetch()}
+            retrying={query.isFetching}
           />
         )
       ) : query.data.kind === 'none' ? (
-        <p>Local accounts are not enabled on this Station.</p>
+        <SignInSetup />
       ) : query.data.kind === 'external' ? (
         <p>
           Accounts are managed by {query.data.provider}. Manage their sign-in
           and recovery with that provider.
         </p>
       ) : query.data.accounts.length === 0 ? (
-        <p>
-          No accounts yet. Create a Project invitation link to invite someone.
-        </p>
+        <p>Invite someone from Project settings → People and access.</p>
       ) : (
         query.data.accounts.map((account) => (
           <div className="local-accounts__row" key={account.accountId}>
@@ -191,7 +220,13 @@ function AccountControls({
             Share this privately with the account owner after confirming who
             they are. Resetting the password signs out their existing sessions.
           </p>
-          <Button onClick={() => setRecovery(undefined)}>Dismiss link</Button>
+          <ActionRow
+            className="local-accounts__actions"
+            overflowLabel="Recovery link actions"
+            primary={
+              <Button onClick={() => setRecovery(undefined)}>Dismiss</Button>
+            }
+          />
         </div>
       )}
       {error && <p role="alert">{error}</p>}

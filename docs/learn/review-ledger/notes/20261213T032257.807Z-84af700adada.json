@@ -1,0 +1,7 @@
+{
+  "revision": "6c26b448de2dcd994a1acc2f998ba35a4c26c2fe",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Another Session's Task brief keeps a held automation chat's line and state but not its last request.","inputs":["docs/guides/agent-efficiency.md","src-server/services/projects/task-brief-source.ts"]}
+  ]
+}

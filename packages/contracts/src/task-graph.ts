@@ -1,5 +1,6 @@
 import type { AutomationTaskProjection } from './automation';
 import type { ClientOrigin } from './client-origin.js';
+import type { VerifiedWorkspaceRevision } from './execution-preparation.js';
 import type { HtmlReplyReference } from './html-reply.js';
 import type { EngineId, ProviderSession } from './provider.js';
 import type { TaskPullRequestWatchMode } from './pull-request-watch.js';
@@ -108,10 +109,12 @@ export interface TaskWorktreeView {
   path: string;
   branch: string;
   /**
-   * Set when the Task finished but its worktree was kept: its policy keeps
+   * Set when the Task finished but its worktree or branch was kept: policy keeps
    * it (`policy`), removing it would lose work (`uncommitted`, `unpushed`),
    * a Session in it had a running turn (`session-running`, retried when the
-   * turn ends), the repository's own config names a program git would run
+   * turn ends), another checkout needs its branch (`checked-out-elsewhere`),
+   * its branch was recreated during cleanup (`branch-recreated`),
+   * the repository's own config names a program git would run
    * (`unsafe-config`), or finalization failed (`failed`).
    */
   kept?: {
@@ -119,7 +122,9 @@ export interface TaskWorktreeView {
       | 'policy'
       | 'uncommitted'
       | 'unpushed'
+      | 'branch-recreated'
       | 'session-running'
+      | 'checked-out-elsewhere'
       | 'unsafe-config'
       | 'failed';
     at: string;
@@ -685,9 +690,12 @@ export interface TaskRecord {
    * it are the item's "new comments". Absent until one of those reads.
    */
   workItemObservedAt?: string;
+  /** Immutable provider issue ID pinned by verified Jira or Linear import. */
+  workItemNativeId?: string;
   /**
    * How `workItemRef` entered the Task (#4003 review F4). `project-board`:
-   * the create checked that the Project's board offered exactly this ref
+   * the Project offered this ref through its ready queue or a verified
+   * open issue in the Project repository
    * (Start Task, or `POST /api/tasks` with a `github:` ref). Station reads
    * the tracker for a Task's ref only when this is set; a ref without it is
    * shown, never observed with the host's tracker login.
@@ -750,6 +758,8 @@ export interface TaskPullRequestWatchHold {
 }
 
 export interface TaskCreateInput {
+  /** Recheck this GitHub issue against the Project repository on proposal acceptance. */
+  githubIssueImport?: true;
   /** Explicitly accepted chat proposal; creation atomically retains its source Session. */
   shapingSource?: { sessionId: string; turnId: string };
   /** Accepted markdown for the shared Task document, not its summary. */
@@ -941,7 +951,33 @@ export interface TaskGraph {
   links: RelationGraphLink[];
 }
 
+export interface TaskRemoteDelegation {
+  attemptId: string;
+  environmentId: string;
+  runnerName?: string;
+  evidence:
+    | { state: 'unknown' }
+    | { state: 'refused' }
+    | {
+        state: 'accepted';
+        taskId: string;
+        turnId: string;
+        workspaceRevision?: VerifiedWorkspaceRevision;
+        result?: {
+          outcome: 'completed' | 'aborted' | 'error' | 'exited' | 'interrupted';
+          text: string;
+        };
+      };
+}
+
+export interface TaskRemoteDelegations {
+  attempts: TaskRemoteDelegation[];
+  more: boolean;
+}
+
 export interface SessionRelations {
+  /** Original issue requested in the first shaping prompt, when visible to the operator. */
+  shapingIssueRef?: string;
   sessionId: string;
   links: RelationGraphLink[];
 }
@@ -1368,6 +1404,15 @@ export function createTaskSessionId(
   dispatchIndex: number,
 ): string {
   return `task-${taskId}-${dispatchIndex}`;
+}
+
+/**
+ * Whether a Session id has the shape `createTaskSessionId` gives a Task's
+ * dispatched Session. A client reads it to skip a Task-only read for a chat
+ * that is not one; it grants nothing, and the server decides every action.
+ */
+export function isTaskSessionIdShape(sessionId: string): boolean {
+  return /^task-.+-\d+$/u.test(sessionId);
 }
 
 /** Shared wording for Task controls and server-authored room status lines. */

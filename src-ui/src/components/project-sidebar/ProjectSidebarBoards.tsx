@@ -1,64 +1,34 @@
+import type { LayoutMetadata } from '@kontourai/station-contracts/layout';
 import {
+  useAddProjectLayoutFromPluginMutation,
   useDeletePersonalLayoutMutation,
-  usePersonalLayoutsQuery,
+  usePersonalAppOrderCapability,
+  usePluginsQuery,
   usePromotePersonalLayoutMutation,
+  useReorderPersonalLayoutsMutation,
   useUpdatePersonalLayoutMutation,
 } from '@kontourai/station-sdk';
 import type { PointerEvent, ReactNode, RefObject } from 'react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { boardPath } from '../../app-shell/board-route';
-import { resolveViewFromPath } from '../../app-shell/routing';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { useToast } from '../../contexts/ToastContext';
 import { useMenuFocus } from '../../hooks/useMenuFocus';
-import { useOnline, useOnReconnect } from '../../hooks/useOnline';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { regionLabel } from '../../regions/region-model';
-import { Button } from '../Button';
+import type { DockMode } from '../../types';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { DashboardGlyph } from '../icons/Glyph';
-import { LazyBoundary } from '../LazyBoundary';
-import {
-  HeldReadNote,
-  ReadFailure,
-  SkeletonBlock,
-  SkeletonList,
-  useRetainedReadFailure,
-} from '../state';
-import {
-  offerUndoableAction,
-  usePendingUndoKeys,
-} from '../undo/undoable-actions';
+import { LayoutIcon } from '../icons/LayoutIcon';
+import { offerUndoableAction } from '../undo/undoable-actions';
+import { boardUndoKey } from './ProjectSidebarApps';
 import { useSidebarPillRegions } from './pill-region-open';
 import { sidebarLayoutPaneId } from './pill-region-placement';
-import './ProjectSidebarBoards.css';
 
-const loadAppsLibrary = () =>
-  import('../../views/apps/AppsLibrary').then((module) => ({
-    default: module.AppsLibrary,
-  }));
-
-/**
- * The panel's **Boards** section (#2062; design record D3 in
- * `docs/design/shell-ownership-and-boards.md`).
- *
- * A Board is a Layout owned by a principal rather than a project — the
- * project-less place the workspace map lists after Projects. This is NOT a
- * destination-registry entry, and that is the registry's own rule rather than
- * a shortcut: `sidebar: { order }` registers a fixed PLACE (Activity is the
- * only one), while a list of records the user creates and deletes at runtime
- * is rendered here the way Projects are —
- * a `sidebar__section-label` header with a `+`, then a row per record.
- *
- * D3's section is the viewer's personal Boards first, then instance-shared
- * ones. Only the personal half exists: slice #2061 shipped `/api/me/layouts`
- * and nothing lists instance-owned Layouts — there is a `{kind:'instance'}`
- * owner in the contract and a `layouts/instance/` directory in storage, but
- * no route, no client and no caller. So this section renders the personal
- * list, and "the instance shares none" is true by construction rather than by
- * a check. No placeholder marks a shared Board: a "Shared" label on a list
- * that cannot contain one would be a label nothing derives. When the
- * instance-sharing route lands, the marking lands with it.
- */
 interface ProjectSidebarBoardsProps {
+  rows: LayoutMetadata[];
+  visibleRows: LayoutMetadata[];
+  refetch: () => Promise<unknown>;
   collapsed: boolean;
   isMobile: boolean;
   navigate: (path: string) => void;
@@ -75,19 +45,38 @@ const titleIfClipped =
       label && label.scrollWidth > label.clientWidth ? name : '';
   };
 
-/** Where the Discover row goes: Apps › Discover. */
-const DISCOVER_PATH = '/apps/discover';
-
 /** What a row can be doing instead of resting. */
 type RowMode =
   | { kind: 'rest' }
   | { kind: 'rename'; slug: string }
   | { kind: 'menu'; slug: string }
   | { kind: 'confirm-delete'; slug: string }
-  | { kind: 'pick-project'; slug: string };
+  | { kind: 'pick-project'; slug: string }
+  | { kind: 'pick-view'; slug: string };
 
-/** The General Undo identity of one of the viewer's Boards (#4688). */
-const boardUndoKey = (slug: string) => `personal-board:${slug}`;
+function isRowMenu(mode: RowMode) {
+  return mode.kind !== 'rest' && mode.kind !== 'rename';
+}
+
+// Keep a separate focus target for each menu. Switching from actions to a
+// confirmation must move focus, even though a menu stays open throughout.
+function useRowMenu(
+  kind: Exclude<RowMode['kind'], 'rest' | 'rename'>,
+  mode: RowMode,
+  closeKind: (kind: RowMode['kind']) => void,
+) {
+  const dismiss = useCallback(() => closeKind(kind), [closeKind, kind]);
+  const ref = useMenuFocus<HTMLDivElement>(mode.kind === kind, dismiss);
+  return [ref, dismiss] as const;
+}
+
+/**
+ * #5463: where "Open beside chat" puts an app. The right edge where there is
+ * one, beside the chat in the main area; on a phone the only region offered.
+ */
+function besideChatRegion(regions: readonly DockMode[]): DockMode {
+  return regions.includes('right') ? 'right' : regions[0]!;
+}
 
 /** Where deleting the open Board leaves the viewer (#4458). */
 const HOME_PATH = '/';
@@ -164,36 +153,49 @@ function BoardRowMenu({
   );
 }
 
-export function ProjectSidebarBoards({
+export default function ProjectSidebarBoards({
+  rows,
+  visibleRows,
+  refetch,
   collapsed,
   isMobile,
   navigate,
   activePath,
   onAfterNavigate,
 }: ProjectSidebarBoardsProps) {
-  const {
-    data: boards,
-    isPending,
-    refetch,
-    error,
-    errorUpdatedAt,
-    dataUpdatedAt,
-    fetchStatus,
-  } = usePersonalLayoutsQuery();
-  // A failed read keeps its own state until Station confirms the list: the
-  // "Apps you add…" hint is for a list that answered empty, never for one
-  // that could not be read (SH-04).
-  const failure = useRetainedReadFailure(
-    { data: boards, error, errorUpdatedAt, fetchStatus },
-    { held: true },
-  );
-  // Offline with nothing held is neither empty nor loading: one "Offline" row
-  // that asks again when the connection returns.
-  const online = useOnline();
   const { projects } = useProjects();
   const [mode, setMode] = useState<RowMode>({ kind: 'rest' });
-  const [libraryOpen, setLibraryOpen] = useState(false);
-  const appsEnabled = useSurfaceVisibilityFlags().has('apps-library');
+  const surfaceFlags = useSurfaceVisibilityFlags();
+  /**
+   * #5463: with Plugin apps on, a row's menu is an app's menu (`apps-02`
+   * change 3): Open, Open beside chat, Add to a project as a view…, Move up,
+   * Move down, About and Remove…. Off, it is the Board menu it always was.
+   */
+  const appMenus = surfaceFlags.has('pane-apps');
+  const orderCapability = usePersonalAppOrderCapability(appMenus);
+  const canReorder = appMenus && orderCapability.data === true;
+  const toast = useToast(true);
+  const reorderApps = useReorderPersonalLayoutsMutation({
+    onError: (error) =>
+      toast?.showToast(
+        `Could not move the app: ${describeStationFailure(error).body}`,
+        undefined,
+        undefined,
+        undefined,
+        'error',
+      ),
+  });
+  const addAsView = useAddProjectLayoutFromPluginMutation();
+  // Which installed plugins bring a layout, read only once an app's menu is
+  // open: only those can be added to a project as a view.
+  const menuOpen = isRowMenu(mode);
+  const plugins = usePluginsQuery({ enabled: appMenus && menuOpen });
+  const pluginWithLayout = (name: string | undefined) =>
+    !!name &&
+    (plugins.data ?? []).some(
+      (plugin) =>
+        plugin.name === name && 'layout' in plugin && !!plugin.layout?.slug,
+    );
   /**
    * Where a Board may be opened, on this device (#2158). Read ONCE for the
    * section rather than per row: the answer is the viewport's and the
@@ -201,15 +203,6 @@ export function ProjectSidebarBoards({
    * to a resize and a media query — one subscription for a list of forty.
    */
   const pillRegions = useSidebarPillRegions();
-
-  /**
-   * The menu-bearing half of `RowMode`. Three kinds render a `role="menu"`;
-   * `rest` and `rename` do not.
-   */
-  const menuOpen =
-    mode.kind === 'menu' ||
-    mode.kind === 'confirm-delete' ||
-    mode.kind === 'pick-project';
 
   /**
    * The open row's `⋯` button, so the outside-pointer dismissal below can tell
@@ -226,7 +219,7 @@ export function ProjectSidebarBoards({
   /**
    * Returns to `rest` only from the kind that asked.
    *
-   * Every one of these is handed to `useMenuFocus` as its `onClose`, and its
+   * Each menu passes its own close handler to `useMenuFocus`. Its
    * focusout dismissal fires while the NEXT mode is already set: choosing
    * Rename mounts and focuses an input, choosing Delete mounts the confirm.
    * An unguarded `setMode({kind:'rest'})` there would close the surface the
@@ -248,33 +241,17 @@ export function ProjectSidebarBoards({
   const closeKind = useCallback((kind: RowMode['kind']) => {
     setMode((current) => (current.kind === kind ? { kind: 'rest' } : current));
   }, []);
-  const closeMenu = useCallback(() => closeKind('menu'), [closeKind]);
-  const closeConfirm = useCallback(
-    () => closeKind('confirm-delete'),
-    [closeKind],
+  const [menuRef, closeMenu] = useRowMenu('menu', mode, closeKind);
+  const [confirmRef, closeConfirm] = useRowMenu(
+    'confirm-delete',
+    mode,
+    closeKind,
   );
-  const closePicker = useCallback(() => closeKind('pick-project'), [closeKind]);
-
-  /**
-   * One `useMenuFocus` per menu kind rather than one for "a menu is open".
-   *
-   * The hook keys its effects on the open flag, so a single call shared by all
-   * three would not re-run when the user moves from the actions menu to the
-   * confirm: the flag stays true, focus never enters the surface that just
-   * mounted, and the roving-key listener stays bound to the container React
-   * has already removed. Three flags flip correctly across exactly those
-   * transitions. Only one row can be non-`rest` at a time — `mode` holds a
-   * single slug — so three refs are enough for a list of any length, which is
-   * also why these can be top-level hooks at all rather than one per row.
-   */
-  const menuRef = useMenuFocus<HTMLDivElement>(mode.kind === 'menu', closeMenu);
-  const confirmRef = useMenuFocus<HTMLDivElement>(
-    mode.kind === 'confirm-delete',
-    closeConfirm,
-  );
-  const pickerRef = useMenuFocus<HTMLDivElement>(
-    mode.kind === 'pick-project',
-    closePicker,
+  const [pickerRef, closePicker] = useRowMenu('pick-project', mode, closeKind);
+  const [viewPickerRef, closeViewPicker] = useRowMenu(
+    'pick-view',
+    mode,
+    closeKind,
   );
 
   /**
@@ -298,7 +275,7 @@ export function ProjectSidebarBoards({
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (openTriggerRef.current?.contains(target)) return;
-      for (const ref of [menuRef, confirmRef, pickerRef]) {
+      for (const ref of [menuRef, confirmRef, pickerRef, viewPickerRef]) {
         if (ref.current?.contains(target)) return;
       }
       setMode({ kind: 'rest' });
@@ -306,7 +283,7 @@ export function ProjectSidebarBoards({
     document.addEventListener('pointerdown', onPointerDown, true);
     return () =>
       document.removeEventListener('pointerdown', onPointerDown, true);
-  }, [menuOpen, menuRef, confirmRef, pickerRef]);
+  }, [menuOpen, menuRef, confirmRef, pickerRef, viewPickerRef]);
 
   /**
    * Collapsing the rail closes any open menu (#2083).
@@ -324,13 +301,7 @@ export function ProjectSidebarBoards({
    */
   useEffect(() => {
     if (!collapsed) return;
-    setMode((current) =>
-      current.kind === 'menu' ||
-      current.kind === 'confirm-delete' ||
-      current.kind === 'pick-project'
-        ? { kind: 'rest' }
-        : current,
-    );
+    setMode((current) => (isRowMenu(current) ? { kind: 'rest' } : current));
   }, [collapsed]);
 
   /**
@@ -360,20 +331,6 @@ export function ProjectSidebarBoards({
   const deleteBoard = useDeletePersonalLayoutMutation();
   const promoteBoard = usePromotePersonalLayoutMutation();
 
-  const rows = Array.isArray(boards) ? boards : [];
-  // #4688: a Board deleted or moved with Undo still pending is gone from
-  // here, while the server keeps it until the Undo window closes. Slugs are
-  // still derived from `rows`: the server still holds those addresses.
-  const pendingUndo = usePendingUndoKeys();
-  const visibleRows = rows.filter(
-    (row) => !pendingUndo.has(boardUndoKey(row.slug)),
-  );
-  // An empty list on screen is nothing held, whether it never loaded or the
-  // last answer was `[]`: offline, the section says "Offline", not the online
-  // hint, and asks again when the connection returns.
-  const offlineNothingHeld = !online && visibleRows.length === 0;
-  useOnReconnect(() => void refetch(), offlineNothingHeld);
-
   /**
    * Delete and Move to project are deferred behind Undo. The write runs when
    * the notice closes, so Undo cancels it rather than recreating the Board.
@@ -393,6 +350,16 @@ export function ProjectSidebarBoards({
       if (window.location.pathname === HOME_PATH) navigate(path);
     };
   };
+  /** Moves one app a place up or down and stores the new order (#5463). */
+  const moveApp = (slug: string, by: -1 | 1) => {
+    const order = rows.map((row) => row.slug);
+    const from = order.indexOf(slug);
+    const to = from + by;
+    if (from < 0 || to < 0 || to >= order.length) return;
+    [order[from], order[to]] = [order[to]!, order[from]!];
+    reorderApps.mutate(order);
+  };
+
   const deleteWithUndo = (board: { slug: string; name: string }) => {
     offerUndoableAction({
       key: boardUndoKey(board.slug),
@@ -426,11 +393,6 @@ export function ProjectSidebarBoards({
     });
   };
 
-  const openBoard = (slug: string) => {
-    navigate(boardPath(slug));
-    if (isMobile) onAfterNavigate?.();
-  };
-
   const commitRename = (slug: string, name: string) => {
     setMode({ kind: 'rest' });
     const trimmed = name.trim();
@@ -439,61 +401,9 @@ export function ProjectSidebarBoards({
     renameBoard.mutate({ layoutSlug: slug, update: { name: trimmed } });
   };
 
-  // The Discover row stands for the whole Apps page, Library included.
-  const discoverCurrent = resolveViewFromPath(activePath).type === 'apps';
-
-  const library = appsEnabled && libraryOpen && (
-    <LazyBoundary
-      load={loadAppsLibrary}
-      pending={<SkeletonBlock label="Opening Apps" />}
-      componentProps={{
-        onClose: () => setLibraryOpen(false),
-        onOpen: (slug) => {
-          setLibraryOpen(false);
-          openBoard(slug);
-        },
-      }}
-    />
-  );
-
-  const content = (
+  return (
     <>
-      <div className="sidebar__section-label sidebar__section-label--boards">
-        <span className="sidebar__section-label-text">Apps</span>
-      </div>
-      {/* Discover is how apps are added. The Apps library preview keeps its one
-          entry until the Apps destination replaces it; the rail has no room
-          for a labelled button. */}
-      {appsEnabled && !collapsed && (
-        <Button
-          className="apps-library-entry"
-          onClick={() => setLibraryOpen(true)}
-        >
-          Browse apps
-        </Button>
-      )}
-      {offlineNothingHeld && !collapsed && <HeldReadNote since={0} />}
-      {online && isPending && !failure && (
-        <SkeletonList count={2} iconOnly={collapsed} label="Loading apps" />
-      )}
-      {online && failure && visibleRows.length === 0 && (
-        <ReadFailure
-          thing="apps"
-          mark="glyph"
-          failure={failure}
-          onRetry={() => void refetch()}
-        />
-      )}
-      {!collapsed &&
-        online &&
-        Array.isArray(boards) &&
-        !failure &&
-        visibleRows.length === 0 && (
-          <p className="sidebar__boards-description">
-            Apps you add get their own screen here.
-          </p>
-        )}
-      {visibleRows.map((board) => {
+      {visibleRows.map((board, rowIndex) => {
         const path = boardPath(board.slug);
         const isActive = activePath === path;
         const renaming = mode.kind === 'rename' && mode.slug === board.slug;
@@ -592,7 +502,11 @@ export function ProjectSidebarBoards({
                   }}
                 >
                   <span aria-hidden="true" className="sidebar__board-glyph">
-                    {board.icon ?? <DashboardGlyph />}
+                    {board.plugin || board.icon ? (
+                      <LayoutIcon layout={board} size={20} />
+                    ) : (
+                      <DashboardGlyph />
+                    )}
                   </span>
                   <span className="sidebar__project-name">{board.name}</span>
                 </button>
@@ -622,7 +536,130 @@ export function ProjectSidebarBoards({
                 </button>
               )}
             </div>
-            {open && mode.kind === 'menu' && (
+            {open && mode.kind === 'menu' && appMenus && (
+              <BoardRowMenu
+                containerRef={menuRef}
+                label={`${board.name} actions`}
+                onDismiss={closeMenu}
+              >
+                {/* #5463 (`apps-02` change 3): an app's menu. Turn off is
+                    not here: an app turned off returns from Library's "Off"
+                    list (`apps-11`), which does not exist yet. */}
+                <button
+                  type="button"
+                  className="menu-row"
+                  role="menuitem"
+                  onClick={() => {
+                    setMode({ kind: 'rest' });
+                    navigate(path);
+                    if (isMobile) onAfterNavigate?.();
+                  }}
+                >
+                  Open
+                </button>
+                {paneId !== null && pillRegions.regions.length > 0 && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      pillRegions.openInRegion(
+                        paneId,
+                        besideChatRegion(pillRegions.regions),
+                      );
+                    }}
+                  >
+                    Open beside chat
+                  </button>
+                )}
+                {pluginWithLayout(board.plugin) && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() =>
+                      setMode({ kind: 'pick-view', slug: board.slug })
+                    }
+                  >
+                    Add to a project as a view…
+                  </button>
+                )}
+                {!board.plugin && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() =>
+                      setMode({ kind: 'pick-project', slug: board.slug })
+                    }
+                  >
+                    Move to project…
+                  </button>
+                )}
+                {canReorder && rowIndex > 0 && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      moveApp(board.slug, -1);
+                    }}
+                  >
+                    Move up
+                  </button>
+                )}
+                {canReorder && rowIndex < visibleRows.length - 1 && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      moveApp(board.slug, 1);
+                    }}
+                  >
+                    Move down
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="menu-row"
+                  role="menuitem"
+                  onClick={() => setMode({ kind: 'rename', slug: board.slug })}
+                >
+                  Rename
+                </button>
+                {board.plugin && (
+                  <button
+                    type="button"
+                    className="menu-row"
+                    role="menuitem"
+                    onClick={() => {
+                      setMode({ kind: 'rest' });
+                      navigate(
+                        `/apps/library/${encodeURIComponent(board.plugin!)}`,
+                      );
+                      if (isMobile) onAfterNavigate?.();
+                    }}
+                  >
+                    About
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="menu-row"
+                  role="menuitem"
+                  onClick={() =>
+                    setMode({ kind: 'confirm-delete', slug: board.slug })
+                  }
+                >
+                  Remove…
+                </button>
+              </BoardRowMenu>
+            )}
+            {open && mode.kind === 'menu' && !appMenus && (
               <BoardRowMenu
                 containerRef={menuRef}
                 label={`${board.name} actions`}
@@ -702,10 +739,16 @@ export function ProjectSidebarBoards({
               // it would otherwise load eagerly.
               <BoardRowMenu
                 containerRef={confirmRef}
-                label={`Delete ${board.name}`}
+                label={
+                  appMenus ? `Remove ${board.name}` : `Delete ${board.name}`
+                }
                 onDismiss={closeConfirm}
               >
-                <p className="sidebar__board-confirm">Delete {board.name}?</p>
+                <p className="sidebar__board-confirm">
+                  {appMenus
+                    ? `Remove ${board.name} from your apps?`
+                    : `Delete ${board.name}?`}
+                </p>
                 <button
                   type="button"
                   className="menu-row"
@@ -715,7 +758,7 @@ export function ProjectSidebarBoards({
                     deleteWithUndo(board);
                   }}
                 >
-                  Delete
+                  {appMenus ? 'Remove' : 'Delete'}
                 </button>
                 <button
                   type="button"
@@ -725,6 +768,50 @@ export function ProjectSidebarBoards({
                 >
                   Cancel
                 </button>
+              </BoardRowMenu>
+            )}
+            {open && mode.kind === 'pick-view' && board.plugin && (
+              <BoardRowMenu
+                containerRef={viewPickerRef}
+                label={`Add ${board.name} to a project`}
+                onDismiss={closeViewPicker}
+              >
+                {projects.length === 0 ? (
+                  <p className="sidebar__board-confirm">
+                    Create a project to add this app to one.
+                  </p>
+                ) : (
+                  projects.map((project) => (
+                    <button
+                      key={project.slug}
+                      type="button"
+                      className="menu-row"
+                      role="menuitem"
+                      onClick={() => {
+                        setMode({ kind: 'rest' });
+                        addAsView.mutate(
+                          { projectSlug: project.slug, plugin: board.plugin! },
+                          {
+                            onSuccess: () =>
+                              toast?.showToast(
+                                `Added ${board.name} to ${project.name}`,
+                              ),
+                            onError: (error) =>
+                              toast?.showToast(
+                                `Could not add ${board.name} to ${project.name}: ${describeStationFailure(error as Error).body}`,
+                                undefined,
+                                undefined,
+                                undefined,
+                                'error',
+                              ),
+                          },
+                        );
+                      }}
+                    >
+                      {project.name}
+                    </button>
+                  ))
+                )}
               </BoardRowMenu>
             )}
             {open && mode.kind === 'pick-project' && (
@@ -774,50 +861,6 @@ export function ProjectSidebarBoards({
           </div>
         );
       })}
-      {failure?.held && visibleRows.length > 0 && !collapsed && (
-        <HeldReadNote
-          since={dataUpdatedAt}
-          failed
-          retrying={failure.retrying}
-          onRefresh={failure.retryable ? () => void refetch() : undefined}
-        />
-      )}
-      <button
-        type="button"
-        className={`sidebar__project-btn${
-          discoverCurrent ? ' sidebar__project-btn--active' : ''
-        }`}
-        aria-current={discoverCurrent ? 'page' : undefined}
-        aria-label="Discover"
-        title={collapsed ? 'Discover' : undefined}
-        onClick={() => {
-          navigate(DISCOVER_PATH);
-          if (isMobile) onAfterNavigate?.();
-        }}
-      >
-        <span aria-hidden="true" className="sidebar__board-glyph">
-          <svg
-            width="15"
-            height="15"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <path d="M12 5v14M5 12h14" />
-          </svg>
-        </span>
-        <span className="sidebar__project-name">Discover</span>
-      </button>
-    </>
-  );
-  // The rail shows each app's icon and Discover in place.
-  return (
-    <>
-      {content}
-      {library}
     </>
   );
 }

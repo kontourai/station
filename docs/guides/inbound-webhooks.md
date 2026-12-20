@@ -3,7 +3,8 @@
 An inbound webhook lets another program start a Station turn with a signed
 HTTP request: a CI job, a script or an internal service can ask a named Agent
 to work on a message. Each caller gets its own named token and secret, and each
-token may start only the Agents and Projects it is granted.
+token may start only the Agents and Projects it is granted. A token can
+also be enabled for a specific Orbit routine.
 
 There is no Settings page, API or CLI for creating webhooks. An operator writes
 one private JSON file in the Station home. Station re-reads that file on every
@@ -25,8 +26,8 @@ Code: [the route](../../src-server/routes/webhooks/inbound-webhooks.ts), the
 [authorization and stores](../../src-server/services/webhooks/) that
 Telltale verifies with, and the
 [configuration contract](../../packages/contracts/src/inbound-webhook.ts).
-Automations that react to events from GitHub and other services are a separate
-[proposal](../design/automations.md) and are not built.
+[GitHub event Automations](../design/automations.md) have their own sources
+and grants.
 
 ## Configure a token
 
@@ -58,6 +59,7 @@ user (`chmod 600`):
 | `tokens[].secret` | The HMAC secret, at least 32 characters. It is stored in this file and never returned by any API. |
 | `tokens[].revokedAt` | Present means the token is revoked. |
 | `tokens[].starts[]` | What the token may start. `agentId` must match the request's `agent` exactly. `projectSlug` must match the request's `project`; a grant without `projectSlug` allows only requests that name no Project. An absent or empty list allows nothing. |
+| `tokens[].standingAgentRoutines` | Set to `true` to let the operator select the token when creating an Orbit routine. Omit it to disallow routine wakes. |
 
 If the file is invalid, any secret is shorter than 32 characters, or a token
 id breaks the format above or contains a secret, Station refuses every webhook
@@ -94,8 +96,8 @@ curl -sS -X POST "$STATION/api/webhooks/inbound" \
   --data-binary "$body"
 ```
 
-The body is a JSON object with `agent`, `message` and an optional `project`;
-other fields are ignored.
+To start a new chat, send `agent` and `message` with an optional `project`.
+Station ignores extra fields apart from the reserved `standingAgentRoutine`.
 The message is sent to the Agent as written; there is no templating, except
 that a webhook token's secret appearing in it is replaced with `[redacted]`. The turn
 runs on this Station, in the Project's workspace when `project` is given.
@@ -106,6 +108,33 @@ address. Station does not provide public ingress for webhooks, and the
 [remote-access threat model](../security/remote-access-threat-model.md)
 rejects public tunnels, so callers are normally on the same machine, network or
 tailnet.
+
+## Wake a Standing Agent routine
+
+Enable the **Orbit** preview. Select an agent with a local home chat,
+open **Setup**, add a routine and choose **Signed webhook**. Select a credential
+with `standingAgentRoutines: true`, save the routine, and turn on **Enabled**.
+Copy its **Routine ID** from **Setup**.
+
+Use the same endpoint, headers and signing procedure with this body:
+
+```json
+{"standingAgentRoutine":"<routine ID>"}
+```
+
+The request uses the routine's saved prompt and contains only the routine
+ID. Station requires the exact credential bound to the routine. A disabled
+preview, paused routine, removed routine, or home chat with **Full access**
+refuses the wake. Once the scheduler claims the run, Station responds with
+`202` and `{"success":true,"data":{"outcome":"started","runId":"<run ID>"}}`.
+The routine runs in the existing home conversation. Station rechecks the
+home chat and credential before delivering a queued turn. Disabling the
+credential can stop an accepted run. Follow its progress and final outcome
+in Automations using the run ID.
+
+A fresh signed request for the same routine while its run is active gets
+`409 routine_busy`. Resending the same signed request within the replay
+window gets `403 replay`, even after a restart or a completed run.
 
 ## What the turn is
 
@@ -123,10 +152,12 @@ workspace confinement for the session rather than host access. What
 - **Claude Code** runs without prompts only when the confinement is both set
   up and observed. Station can refuse the confinement before launch, for
   example because the workspace is too broad or no confined credential is
-  available; the start then falls back to automatic approval and records why.
+  available. The session stays stopped and the refusal names the reason.
   Even when the confinement is set up, the session switches to running without
   prompts only after Station has observed the engine process inside the
   sandbox.
+- **Station-governed ACP and OpenCode** cannot start at Full access in a
+  workspace because Station has no process sandbox for them.
 - **Other engines** without an approval setting ignore it.
 
 The setting's own help text describes unattended sessions as running with no
@@ -163,7 +194,7 @@ signature.
 
 | Status | Code | Cause |
 | --- | --- | --- |
-| 202 | | The turn started (body above) |
+| 202 | | The new chat turn started, or the scheduler claimed an Orbit routine run |
 | 403 | `policy_unavailable` | The configuration file is invalid (checked before the token), or the replay ledger cannot be read or written or is full (checked after the signature) |
 | 403 | `disabled` | `enabled` is not `true`; checked before the token, so any token ID gets this |
 | 401 | `unknown_token` | The token header is missing, malformed or names no token |
@@ -172,9 +203,11 @@ signature.
 | 403 | `stale_timestamp` | The timestamp is more than 5 minutes from the server's clock |
 | 403 | `invalid_signature` | Stage 3: the signature header is missing, malformed or does not match |
 | 403 | `replay` | The token, timestamp and nonce were already used |
-| 403 | `forbidden_start` | Stage 4: the token's grants do not allow that Agent and Project |
+| 403 | `forbidden_start` | The token's grants do not allow that Agent and Project, or the Orbit routine could not be authorized |
+| 409 | `routine_busy` | The Orbit routine already has an active run (`retryable: false`) |
 | 429 | `rate_limited` | Too many attempts (`retryable: true`) |
 | 503 | `turn_start_failed` | The request was valid but the turn could not start (`retryable: true`, with a new nonce) |
+| 503 | `routine_wake_failed` | Station could not confirm a scheduler claim for the Orbit routine (`retryable: false`) |
 | 503 | `not_listening` | The webhook intake could not start (`retryable: true`) |
 | 403 | `managed-policy-approval-ceiling` | The Agent's engine could only run above the machine's [managed approval ceiling](managed-policy.md#approval-mode-ceiling); `error` names the reason and the support link (`retryable: false`) |
 

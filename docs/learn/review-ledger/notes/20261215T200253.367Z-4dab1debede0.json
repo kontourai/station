@@ -1,0 +1,25 @@
+{
+  "revision": "63f96b66715415c3df22aeeb34bf584f0b50a7c0",
+
+  "notes": [
+    {"path":"docs/guides/android-build.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/mobile-release.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-releases.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/nightly.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/guides/release-channel-ports.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]},
+
+    {"path":"patches/android-native-keyring-store/README.md","note":"Reviewed the update of JSON and URL parsing, bundled TLS roots, event-listener, rustix and tokio. Cargo resolved the locked graph for all targets and the trial merge preserved the Tauri upgrade. No changes to capabilities, platform selection, trust configuration, data collection, signing or update publication. RustSec still reports crypto-bigint. No physical device or release qualification claimed.","inputs":["src-desktop/Cargo.lock"]}
+  ]
+}

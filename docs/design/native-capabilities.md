@@ -48,7 +48,7 @@ remains separate from these availability states.
 | Pairing deep link | unsupported | enabled | Release schemes are `station-stable` and `station-nightly`; isolated development configuration uses a generated `station-dev-<suffix>` scheme. The pairing route accepts only `pair?linkVersion=1&clientChannel=<channel>&payload=station-pairing:v1:...`, opens Join for explicit confirmation, and never navigates or fetches a supplied URL. |
 | Native relay link delivery | unsupported | iOS source path; other targets unsupported | Separate `station-relay-<channel>` associations deliver public routing metadata and an opaque pending handle. Build enablement and compilation do not qualify installed cold/warm delivery. |
 | Nearby Station discovery | unsupported | iOS and Android 14+; Windows and macOS desktop behind `desktop-nearby` Feature Preview | Fixed `_station._tcp.local.` DNS-SD browsing returns untrusted private host/port hints. Earlier Android versions and Linux desktop retain QR/manual entry. Bounded foreground scans require the existing access review; compilation and physical behavior require separate verification. |
-| Fold geometry | CSS Viewport Segments where the engine has them | iOS 27.1+ (`station-fold`); Android and desktop use the web path | Read-only hinge geometry and posture for foldable displays. Safari has no segments API, so on an iPhone only the native shell reports a crease. See [Fold geometry](#fold-geometry). |
+| Fold geometry | CSS Viewport Segments where the engine has them | iOS 27.1+ (`station-fold`); Android and desktop use the web path | Read-only hinge geometry and posture for foldable displays. Safari 27.1 gates viewport segments and posture behind experimental flags. The iOS shell reads the hinge directly. See [Fold geometry](#fold-geometry). |
 | Compile-target report | unsupported | enabled | Rust reports target and Station-enabled state. |
 | Haptics | unsupported | enabled on mobile compile targets; unsupported on desktop | Official `tauri-plugin-haptics` (#178). Selection/impact/notification kinds only; preference `hapticsEnabled` (default on). |
 | Remote push wakeup | unsupported | build-dependent | Enabled for Android builds carrying all four Firebase values or iOS builds carrying the Live Activity plugin. iOS also checks push signing before offering registration. User opt-in, server registration and provider delivery remain separate. |
@@ -64,14 +64,20 @@ semantics. OS window reveal, startup cover/dialog wiring and physical
 packaged-channel proof remain **NOT_VERIFIED**. Readiness does not depend on a window-state
 plugin; conditional desktop updater registration is a separate owner below.
 
+Only a native shell loads the [saved Station startup code](../../src-ui/src/platform/native/profileBootstrap.ts).
+It restores the device’s selection before the first connection probe. The
+browser skips this step.
+
 Native mobile startup uses a 30-second renderer deadline shared by the
 [platform bootstrap](../../src-ui/src/platform/PlatformProfileContext.tsx) and
 the [pairing controls](../../src-ui/src/components/NativeConnectionStartup.tsx).
-The bootstrap bounds the capability, app identity, and saved-Station waits.
-A stage that stalls shows a fixed explanation and **Reload Station**. A late
-response cannot mount the workspace from that attempt. Reload starts a fresh
-renderer attempt using the existing saved profiles and pairing data. A clean
-unpaired device reaches the welcome screen after the pairing controls load.
+The local app name is optional. If the lookup fails or takes more than one
+second, the shell uses **Station** for that launch. The capability report,
+saved Station list and authorization still share the original deadline.
+If a required stage stalls, Station explains the delay and offers **Reload
+Station**. A late response cannot open the workspace. Reload starts a fresh
+attempt with the existing saved profiles and pairing data. An unpaired device
+reaches the welcome screen after the pairing controls load.
 
 The current host does not emit inbound text share events
 (`station://share-received`) yet. That event name is a future-compatible
@@ -152,6 +158,40 @@ is disabled on native hosts, which receive no shared text, and it never gates
 image intake; the web adapter reports `image-share-intake` unsupported, so
 `takeSharedImages` is `unsupported` there.
 
+### Text-selection Cite
+
+The media-intake plugin also adds a fixed **Cite** item to the system
+text-selection menu: first in Android's floating selection toolbar and first
+in the iOS edit menu. The page owns every decision about what is citable
+through [`cite-menu.ts`](../../src-ui/src/platform/native/cite-menu.ts):
+
+- **Availability.** The page reports whether its current selection is citable
+  with the plugin's `set_cite_available` command. The command is in the
+  plugin's default permission, which the per-platform capability files grant
+  to the bundled app origin only. The native side offers Cite only while the
+  last report is true, the webview is on the app origin and the selection is
+  read-only: the system offers Copy but neither Cut nor Paste. An editable
+  field or a bare caret never shows it, whatever the page reports. A changed
+  report rebuilds an open menu (Android invalidates the action mode; iOS
+  reloads the visible edit menu). Android forgets the report when the WebView
+  detaches.
+- **Tap.** The shell evaluates an origin-guarded script that dispatches
+  `station:native-cite` on `window`. Android finishes its action mode only
+  after that script returns, because Chromium clears the DOM selection when the
+  mode is destroyed; WebKit keeps the selection when its menu closes. The page
+  reads `window.getSelection()` in its listener.
+- **Detection.** The plugin's init script defines a read-only
+  `__STATION_NATIVE_CITE_MENU__` marker so the page can tell synchronously that
+  this shell carries the hook. The marker selects UI and authorizes nothing.
+- **Mechanism.** Android composes the item into the same `startActionMode`
+  wrapper Wry's generated `RustWebView` override already calls for image
+  paste. iOS adds it in `buildMenu(with:)` for the `UIMenuSystem.context`
+  builder, installed on the Tauri webview's own class only.
+
+JVM tests cover the Android placement, availability and dispatch rules. They
+do not prove the rendered toolbar or the iOS edit menu; those need device
+evidence.
+
 ### Nearby Station discovery
 
 The [native adapter](../../src-ui/src/platform/native/connectionDiscovery.ts)
@@ -231,7 +271,11 @@ capability report) names iOS, so desktop and Android are never asked and no
 second report is requested; reads coalesce to one in flight plus one trailing
 read. The native reply then wins whenever the shell answers, and otherwise CSS
 Viewport Segments (with the Device Posture API's `continuous` read as flat)
-decide. The store publishes
+decide. The shell loads the reader at startup. A browser loads it when it
+reports two segments, including after resize, posture change or returning
+to the page. With [Safari 27.1](https://webkit.org/blog/18486/webkit-features-for-safari-27-1/)
+at its default settings, Station uses the window size and touch input.
+The store publishes
 `data-fold-posture` and `data-fold-axis` on `<html>` and the
 `--station-hinge-x|y|width|height` properties; [responsive UI](../guides/responsive-ui.md#foldable-displays)
 owns how layouts use them.
@@ -317,6 +361,36 @@ grant results retain the existing exact-grant retirement/quarantine path.
 Compilation and focused host tests do not establish installed iOS delivery,
 mobile storage behavior or a completed collaborator journey.
 
+## Desktop input activity
+
+The optional `audio-input-activity` report entry advertises `permission-required`
+when the host can query local metadata. Missing entries disable the SDK feature.
+The [desktop activation adapter](../../src-ui/src/platform/native/tauriPluginActivation.ts)
+supplies the ports only to locally installed in-process bundles. Web, mobile,
+remote profiles, frames and drafts receive no activity port. In-process code
+shares the main window's trust domain. The native dialog therefore names Station
+and loaded apps together. An asserted plugin ID cannot isolate that code.
+
+The [native command](../../src-desktop/src/audio_activity.rs) checks the main
+window and requires an affirmative dialog for each new watch. The opaque grant
+expires after 90 seconds without a sample. The [SDK adapter](../../src-ui/src/platform/native/audioActivity.ts)
+requests a snapshot about every two seconds, releases the grant on cancellation
+and forwards only browser and communication input flags. It opens no audio
+stream and sends no device, process, tab or meeting identifiers to the plugin.
+Recording and device notifications require their own choices.
+
+- [macOS](../../src-desktop/src/audio_activity/macos.rs) uses Core Audio process
+  input activity where that property exists.
+- [Windows](../../src-desktop/src/audio_activity/windows.rs) reads active shared
+  capture sessions. Unattributed and shared WebView processes are omitted.
+- [Linux](../../src-desktop/src/audio_activity/linux.rs) checks the user's local
+  [PipeWire graph](../../src-desktop/src/audio_activity/linux/pipewire.rs) with
+  `/usr/bin/pw-dump` or uses `/usr/bin/pactl` with JSON support on PulseAudio.
+  Only running device sources count. Filtered or virtual inputs can be missed.
+
+The flags are hints. App names can be spoofed, unknown apps are ignored and
+muting can interrupt the signal. No access decision may depend on this data.
+
 ## Least privilege and threat boundary
 
 `src-desktop/capabilities/default.json` grants the typed event bridge plus the
@@ -330,8 +404,11 @@ coverage, including plugin permission sets and generated packaging overlays,
 is tracked in #3864.
 Application commands registered by the Rust host remain outside
 the plugin permission surface. The manifest no longer grants `core:default`,
-`shell:allow-open`, or `shell:allow-execute`. The desktop tray opens its validated local Station UI or fixed `/ui` API-docs
-URL from Rust. A separate `open_external_link` command admits user-clicked HTTPS
+`shell:allow-open`, or `shell:allow-execute`. The Rust host opens the
+tray's validated local Station UI or the API docs launcher on the verified
+loopback server. The launcher redeems a single-use sign-in capability, then
+opens authenticated Swagger UI at `/ui` or the OpenAPI document at `/doc` in
+production. A separate `open_external_link` command admits user-clicked HTTPS
 URLs without embedded credentials through the OS opener. The renderer's menu-reveal request carries no URL. The
 plugin's default JavaScript link interception is disabled, and that Rust-owned
 behavior is not a reason to expose generic shell or opener commands to the

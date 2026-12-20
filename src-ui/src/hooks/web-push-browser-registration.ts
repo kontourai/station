@@ -79,7 +79,7 @@ function pushStateError(message: string) {
   return new DOMException(message, 'WebPushBrowserState');
 }
 
-export async function confirmBrowserPushRegistration(
+async function confirmBrowserPushRegistration(
   owner: WebPushOwner,
   subscription: PushSubscription,
 ): Promise<void> {
@@ -111,8 +111,15 @@ class PushRegistrationCleanupError extends DOMException {
   }
 }
 
+function readBrowserSubscription(
+  worker: ServiceWorkerRegistration | undefined,
+) {
+  if (!worker || Notification.permission !== 'granted') return null;
+  return worker.pushManager.getSubscription();
+}
+
 /** Local revocation comes first. Remote cleanup never borrows the next authority. */
-export async function removeBrowserPushSubscription(
+async function removeBrowserPushSubscription(
   subscription: PushSubscription,
   candidate: WebPushOwner,
   owners: Map<string, ConfirmedWebPushOwner>,
@@ -120,7 +127,7 @@ export async function removeBrowserPushSubscription(
 ): Promise<void> {
   if (!(await subscription.unsubscribe())) {
     const worker = await navigator.serviceWorker.getRegistration('/sw.js');
-    const current = await worker?.pushManager.getSubscription();
+    const current = await readBrowserSubscription(worker);
     if (current?.endpoint === subscription.endpoint)
       throw pushStateError('Could not turn off browser push.');
   }
@@ -183,6 +190,36 @@ export async function removeBrowserPushSubscription(
     throw new PushRegistrationCleanupError();
 }
 
+interface BrowserPushContext {
+  owner: WebPushOwner;
+  registration: { current: ServiceWorkerRegistration | null };
+  owners: Map<string, ConfirmedWebPushOwner>;
+  isCurrent: () => boolean;
+}
+
+export async function syncBrowserPushSubscription({
+  owner,
+  registration,
+  owners,
+  isCurrent,
+  mode,
+}: BrowserPushContext & { mode: 'remove' | 'confirm' }): Promise<boolean> {
+  const worker = await navigator.serviceWorker.getRegistration('/sw.js');
+  if (!worker || !isCurrent()) return false;
+  registration.current = worker;
+  const subscription = await readBrowserSubscription(worker);
+  if (!subscription || !isCurrent()) return false;
+  if (mode === 'remove') {
+    await removeBrowserPushSubscription(subscription, owner, owners);
+    return false;
+  }
+  if (owner.requestScope === null) return false;
+  await confirmBrowserPushRegistration(owner, subscription);
+  if (!isCurrent()) return false;
+  owners.set(owner.apiBase, { ...owner, endpoint: subscription.endpoint });
+  return true;
+}
+
 export async function enableBrowserPushSubscription({
   owner,
   registration,
@@ -190,23 +227,22 @@ export async function enableBrowserPushSubscription({
   isCurrent,
   cancelled,
   onPermission,
-}: {
-  owner: WebPushOwner;
-  registration: { current: ServiceWorkerRegistration | null };
-  owners: Map<string, ConfirmedWebPushOwner>;
-  isCurrent: () => boolean;
+}: BrowserPushContext & {
   cancelled: () => boolean;
   onPermission: (permission: NotificationPermission) => void;
 }): Promise<boolean> {
   let subscription: PushSubscription | null = null;
   let created = false;
   let posted = false;
-  try {
-    const permission = await Notification.requestPermission();
-    if (!isCurrent()) return false;
+  function requirePermission(permission = Notification.permission) {
     onPermission(permission);
     if (permission !== 'granted')
       throw pushStateError('Notification permission denied');
+  }
+  try {
+    const permission = await Notification.requestPermission();
+    if (!isCurrent()) return false;
+    requirePermission(permission);
     const { publicKey } = await readWebPushOwner(owner);
     if (!isCurrent()) return false;
     const worker =
@@ -214,7 +250,7 @@ export async function enableBrowserPushSubscription({
       (await navigator.serviceWorker.register('/sw.js'));
     registration.current = worker;
     if (!isCurrent()) return false;
-    subscription = await worker.pushManager.getSubscription();
+    subscription = await readBrowserSubscription(worker);
     if (!isCurrent()) return false;
     if (subscription && !matchesVapidKey(subscription, publicKey)) {
       await removeBrowserPushSubscription(subscription, owner, owners).catch(
@@ -225,6 +261,7 @@ export async function enableBrowserPushSubscription({
       subscription = null;
       if (!isCurrent()) return false;
     }
+    requirePermission();
     if (!subscription) {
       subscription = await worker.pushManager.subscribe({
         userVisibleOnly: true,
@@ -241,6 +278,7 @@ export async function enableBrowserPushSubscription({
         await removeBrowserPushSubscription(subscription, owner, owners);
       return false;
     }
+    requirePermission();
     posted = true;
     await subscribePushNotifications(
       subscription.toJSON(),

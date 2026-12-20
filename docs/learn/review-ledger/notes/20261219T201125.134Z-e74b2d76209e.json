@@ -1,0 +1,7 @@
+{
+  "revision": "6750300631588c52e9d8838791810437a3f72fa8",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Rechecked the Saved answer quotations paragraph after review fixes: read-back wording (access recheck, revision at that moment), 16 per draft, block format, legacy inspection; answer-quotes boundDraftQuotes now prefers anchored citations, which the paragraph does not contradict.","inputs":["docs/reference/sdk.md","src-ui/src/contexts/chat-drafts-store.ts","src-ui/src/hooks/useChatInput.ts","src-ui/src/utils/answer-quotes.ts"]}
+  ]
+}

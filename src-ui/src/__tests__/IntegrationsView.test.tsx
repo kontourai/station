@@ -9,7 +9,9 @@ let integrationsError: Error | null = null;
 const refetchIntegrations = vi.fn();
 let pathname = '/customize/tools';
 let detail: any;
-let trustPreview = false;
+// true: offered and on; false: not offered; 'off': offered and off;
+// 'loading': no preview data yet.
+let trustPreview: boolean | 'off' | 'loading' = false;
 
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   // The REAL save and trust-review hooks, so requests travel the real
@@ -26,11 +28,21 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     error: integrationsError,
     refetch: refetchIntegrations,
   }),
+  useAgentsQuery: () => ({ data: [] }),
   useIntegrationQuery: () => ({ data: detail }),
+  useSaveToolServerEnvironmentMutation: () => ({ reset: vi.fn() }),
   useFeaturePreviewsQuery: () => ({
-    data: trustPreview
-      ? [{ id: 'integration-content-trust', enabled: true }]
-      : [],
+    data:
+      trustPreview === 'loading'
+        ? undefined
+        : trustPreview === false
+          ? []
+          : [
+              {
+                id: 'integration-content-trust',
+                enabled: trustPreview === true,
+              },
+            ],
   }),
   useDeleteIntegrationMutation: () => ({ mutate: vi.fn() }),
   useReconnectIntegrationMutation: () => ({ mutate: vi.fn() }),
@@ -56,26 +68,10 @@ vi.mock('../contexts/NavigationContext', () => {
   };
 });
 
-// The rendered sentence is the same whether the fetcher threw the SDK's
-// StationHttpError or a plain Error carrying the reasons (A-0 made the two
-// agree on purpose), so the copy alone cannot tell a reverted fetcher from a
-// migrated one. What the view hands its curation helper can: the real helper
-// still runs, and the test reads the error it was given.
-vi.mock('../utils/errorText', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('../utils/errorText')>();
-  return {
-    ...actual,
-    userFacingErrorMessage: vi.fn(actual.userFacingErrorMessage),
-  };
-});
-
 vi.mock('../components/LazyBoundary', () => ({
-  LazyBoundary: () => (
-    <section aria-label="Advanced: Secret bindings">Secret bindings</section>
-  ),
+  LazyBoundary: () => null,
 }));
 
-import { userFacingErrorMessage } from '../utils/errorText';
 import { IntegrationsView } from '../views/IntegrationsView';
 
 function renderView() {
@@ -89,50 +85,6 @@ function renderView() {
   );
 }
 
-/**
- * The tool server catalogue left the Registry: until Add tool server offers
- * it in place, the Tools page is its door. Inside the agent editor's tool
- * picker, which has its own catalogue, the page link is left out.
- */
-describe('IntegrationsView tool server catalogue link', () => {
-  beforeEach(() => {
-    integrations = [];
-    integrationsError = null;
-    pathname = '/customize/tools';
-    navigateMock.mockClear();
-  });
-
-  test('the Tools page opens the tool server catalogue', () => {
-    renderView();
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Browse tool servers' }),
-    );
-    expect(navigateMock).toHaveBeenCalledWith('/registry/integrations');
-  });
-
-  test('the agent editor tool picker has no page link', () => {
-    const client = new QueryClient({
-      defaultOptions: { queries: { retry: false } },
-    });
-    render(
-      <QueryClientProvider client={client}>
-        <IntegrationsView
-          selection={{ selectedId: null, select: vi.fn(), deselect: vi.fn() }}
-        />
-      </QueryClientProvider>,
-    );
-    expect(
-      screen.queryByRole('button', { name: 'Browse tool servers' }),
-    ).toBeNull();
-  });
-});
-
-/**
- * archive#771 regression. `IntegrationsView`'s `SplitPaneLayout` only wired
- * `loading={isLoading}`, not `error`/`onRetry` — a settled read failure
- * rendered the same "No tool servers yet" empty state as a host with none
- * configured, with no error and no retry.
- */
 describe('IntegrationsView (#771)', () => {
   beforeEach(() => {
     integrations = [];
@@ -141,16 +93,14 @@ describe('IntegrationsView (#771)', () => {
     detail = undefined;
     trustPreview = false;
     refetchIntegrations.mockReset();
+    navigateMock.mockClear();
   });
 
   afterEach(() => {
     vi.unstubAllGlobals();
   });
 
-  // #2708: the save hook's fetcher throws the SDK's StationHttpError with the
-  // validation `details`, and the view shows the server's reason from them —
-  // not "Validation failed" and not the schema key.
-  test('a refused save shows the server reason, not the field key', async () => {
+  test('refused edits leave the settings available without claiming they were saved', async () => {
     const { _setApiBase } = await vi.importActual<
       typeof import('@kontourai/station-sdk')
     >('@kontourai/station-sdk');
@@ -171,42 +121,24 @@ describe('IntegrationsView (#771)', () => {
       ),
     );
     vi.stubGlobal('fetch', fetchMock);
-    pathname = '/customize/tools/new';
-
+    pathname = '/customize/tools/mail';
+    detail = { id: 'mail', kind: 'mcp', transport: 'stdio', command: 'node' };
+    integrations = [detail];
     renderView();
-    fireEvent.change(screen.getByPlaceholderText('my-tool-server'), {
-      target: { value: 'my-tool-server' },
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    fireEvent.change(screen.getByLabelText('Description'), {
+      target: { value: 'Reads mail' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Create' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
 
-    await waitFor(() =>
-      expect(
-        screen.getByText('Command is required for stdio integrations'),
-      ).toBeTruthy(),
+    expect(await screen.findByText(/Could not confirm the save/)).toBeTruthy();
+    expect(screen.getByLabelText('Description')).toHaveProperty(
+      'value',
+      'Reads mail',
     );
-    expect(screen.queryByText(/Validation failed/)).toBeNull();
-    // #2708 A-1a review gap I8: the view got the fetcher's typed refusal, with
-    // its status and details, not a plain Error with the words only.
-    const { StationHttpError } = await vi.importActual<
-      typeof import('@kontourai/station-sdk/client')
-    >('@kontourai/station-sdk/client');
-    const received = vi
-      .mocked(userFacingErrorMessage)
-      .mock.calls.map(([error]) => error);
-    expect(received).toContainEqual(expect.any(StationHttpError));
-    expect(
-      received.find((error) => error instanceof StationHttpError),
-    ).toMatchObject({
-      status: 400,
-      details: {
-        fieldErrors: {
-          command: ['Command is required for stdio integrations'],
-        },
-      },
-    });
     expect(fetchMock).toHaveBeenCalledWith(
-      'http://localhost/integrations',
-      expect.objectContaining({ method: 'POST' }),
+      'http://localhost/integrations/mail',
+      expect.objectContaining({ method: 'PUT' }),
     );
   });
 
@@ -215,7 +147,7 @@ describe('IntegrationsView (#771)', () => {
 
     renderView();
 
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText("Couldn't load tool servers")).toBeTruthy();
     expect(screen.queryByText('No tool servers yet')).toBeNull();
 
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
@@ -257,6 +189,7 @@ describe('IntegrationsView (#771)', () => {
     };
     integrations = [detail];
     renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
     fireEvent.change(
       await screen.findByLabelText('send_reply after untrusted content'),
       { target: { value: 'deny' } },
@@ -269,6 +202,92 @@ describe('IntegrationsView (#771)', () => {
       untrustedContentPermissions: { tools: { send_reply: 'deny' } },
     });
     expect(JSON.parse(request.body)).not.toHaveProperty('contentTrust');
+  });
+
+  test.each([
+    { preview: false, state: 'not offered' },
+    { preview: 'off', state: 'offered and off' },
+    { preview: 'loading', state: 'still loading' },
+  ] as const)(
+    'hides trust controls and omits trust fields on save when the preview is $state',
+    async ({ preview }) => {
+      const { _setApiBase } = await vi.importActual<
+        typeof import('@kontourai/station-sdk')
+      >('@kontourai/station-sdk');
+      _setApiBase('http://localhost');
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+      );
+      vi.stubGlobal('fetch', fetchMock);
+      pathname = '/customize/tools/mail';
+      trustPreview = preview;
+      detail = {
+        id: 'mail',
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'node',
+        contentTrust: 'untrusted',
+        untrustedContentPermissions: { default: 'deny' },
+        trustReadOnlyHints: true,
+      };
+      integrations = [detail];
+      renderView();
+      fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+      // The rest of Advanced renders, so the absence below is the gate.
+      fireEvent.change(screen.getByLabelText('Description'), {
+        target: { value: 'Reads mail' },
+      });
+      expect(
+        screen.queryByRole('heading', { name: 'Content and tool permissions' }),
+      ).toBeNull();
+      expect(screen.queryByLabelText('Content classification')).toBeNull();
+      expect(
+        screen.queryByLabelText('Default after untrusted content'),
+      ).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: /^Save$/ }));
+      await waitFor(() => expect(fetchMock).toHaveBeenCalled());
+      const [url, request] = fetchMock.mock.calls[0];
+      expect(url).toBe('http://localhost/integrations/mail');
+      const body = JSON.parse(request.body);
+      expect(body).toMatchObject({ description: 'Reads mail' });
+      expect(body).not.toHaveProperty('contentTrust');
+      expect(body).not.toHaveProperty('untrustedContentPermissions');
+      expect(body).not.toHaveProperty('trustReadOnlyHints');
+    },
+  );
+
+  test('shows the saved trust policy in its controls once the preview is on', () => {
+    pathname = '/customize/tools/mail';
+    trustPreview = true;
+    detail = {
+      id: 'mail',
+      kind: 'mcp',
+      transport: 'stdio',
+      command: 'node',
+      contentTrust: 'untrusted',
+      untrustedContentPermissions: { default: 'deny' },
+      trustReadOnlyHints: true,
+    };
+    integrations = [detail];
+    renderView();
+    fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
+    expect(
+      screen.getByRole('heading', { name: 'Content and tool permissions' }),
+    ).toBeTruthy();
+    expect(screen.getByLabelText('Content classification')).toHaveProperty(
+      'value',
+      'untrusted',
+    );
+    expect(
+      screen.getByLabelText('Default after untrusted content'),
+    ).toHaveProperty('value', 'deny');
+    expect(screen.getByLabelText('Trust read-only hints')).toHaveProperty(
+      'checked',
+      true,
+    );
   });
 
   test.each([false, true])(
@@ -305,6 +324,7 @@ describe('IntegrationsView (#771)', () => {
       };
       integrations = [detail];
       renderView();
+      fireEvent.click(screen.getByRole('button', { name: 'Advanced' }));
       expect(await screen.findByText('Needs your review')).toBeTruthy();
       expect(screen.getByText('default allow, send_reply deny')).toBeTruthy();
       expect(screen.getByText('Trusted')).toBeTruthy();
@@ -323,50 +343,20 @@ describe('IntegrationsView (#771)', () => {
     },
   );
 
-  test('renders the tool list before advanced secret bindings and uses user-facing unchecked copy', () => {
+  test('opens the unchecked tool server from its list row', () => {
     integrations = [
       {
-        id: 'station-control',
+        id: 'mail',
         kind: 'mcp',
-        displayName: 'Station Control',
-        description: '',
+        displayName: 'Mail',
         enabled: true,
       },
     ];
 
     renderView();
 
-    const tool = screen.getByRole('button', { name: /Station Control/i });
-    const bindings = screen.getByRole('region', {
-      name: 'Advanced: Secret bindings',
-    });
-    expect(
-      tool.compareDocumentPosition(bindings) & Node.DOCUMENT_POSITION_FOLLOWING,
-      'expected the tools list to render before advanced secret bindings',
-    ).toBeTruthy();
     expect(screen.getByText('Not checked yet')).toBeTruthy();
-    expect(screen.queryByText('Never probed')).toBeNull();
-  });
-
-  test('keeps the editor and Secret bindings in one scrolling stack', () => {
-    integrations = [
-      {
-        id: 'station-control',
-        kind: 'mcp',
-        displayName: 'Station Control',
-        description: '',
-        enabled: true,
-      },
-    ];
-
-    const { container } = renderView();
-
-    const stack = container.querySelector('.integration-editor-stack');
-    expect(stack?.querySelector('.split-pane')).toBeTruthy();
-    expect(
-      stack?.contains(
-        screen.getByRole('region', { name: 'Advanced: Secret bindings' }),
-      ),
-    ).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /^Mail$/ }));
+    expect(navigateMock).toHaveBeenCalledWith('/customize/tools/mail');
   });
 });

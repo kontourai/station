@@ -7,7 +7,6 @@ import {
   useOrchestrationSessionsQuery,
   useTasksQuery,
 } from '@kontourai/station-sdk';
-import { useState } from 'react';
 import { Button } from '../../components/Button';
 import { Count } from '../../components/Count';
 import { PageSection } from '../../components/PageSection';
@@ -20,7 +19,9 @@ import type { useGitStatus } from '../../hooks/useGitStatus';
 import { projectViewPreferences } from '../../lib/project-views';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { sessionRecency, sessionTitle } from '../../utils/sessionDisplay';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { sessionWorkStatuses } from '../sessions/sessions-lane-model';
+import { ProjectDefaultsCard } from './ProjectDefaultsCard';
 import { ProjectFolderCard } from './ProjectFolderCard';
 import { ProjectOverviewComposer } from './ProjectOverviewComposer';
 import { ProjectViewsCard } from './ProjectViewsCard';
@@ -44,9 +45,6 @@ export function ProjectOverviewSection({
   const agents = useAgents();
   const tasksRead = useTasksQuery(slug);
   const sessionsRead = useOrchestrationSessionsQuery();
-  const [defaultsOutlet, setDefaultsOutlet] = useState<HTMLDivElement | null>(
-    null,
-  );
   const tasks = tasksRead.data ?? [];
   const sessions = (sessionsRead.data ?? [])
     .filter((session) => session.projectSlug === slug)
@@ -116,97 +114,105 @@ export function ProjectOverviewSection({
   }
 
   return (
-    <div className="page-columns project-overview">
-      <div className="page-columns__main">
-        <ProjectOverviewComposer
-          project={project}
-          ready={ready}
-          defaultsOutlet={defaultsOutlet}
-        />
-        {tasksRead.isError && (
-          <ErrorState
-            variant="compact"
-            title="Couldn't load Tasks"
-            onRetry={() => void tasksRead.refetch()}
-          />
-        )}
-        {sessionsRead.isError && (
-          <ErrorState
-            variant="compact"
-            title="Couldn't load chats"
-            onRetry={() => void sessionsRead.refetch()}
-          />
-        )}
-        {board.status === 'loading' && !tasksRead.isError && !ready && (
-          <SkeletonList count={2} label="Loading Tasks" />
-        )}
-        {waiting.length > 0 && (
-          <PageSection
-            title="Waiting on you"
-            actions={<Count value={waiting.length} />}
-          >
-            <ul className="project-overview__rows">
-              {waiting.map((id) => taskRow(id, true))}
-            </ul>
-          </PageSection>
-        )}
-        {(progressing.length > 0 || runningChats.length > 0) && (
-          <PageSection title="In progress">
-            <ul className="project-overview__rows">
-              {progressing.map((id) => taskRow(id))}
-              {runningChats.map((chat) => (
-                <li key={chat.threadId} className="project-overview__row">
-                  <button
-                    type="button"
-                    className="project-overview__open"
-                    onClick={() => openChat(chat)}
-                  >
-                    {sessionTitle(chat)}
-                  </button>
-                  <StatusChip tone="active">
-                    {chatStatuses.get(chat.threadId)?.word ?? 'Running'}
-                  </StatusChip>
-                </li>
-              ))}
-            </ul>
-          </PageSection>
-        )}
-        {sessions.length > 0 && (
-          <PageSection title="Recent chats">
-            <ul className="project-overview__rows">
-              {sessions.slice(0, 5).map((chat) => (
-                <li key={chat.threadId} className="project-overview__row">
-                  <button
-                    type="button"
-                    className="project-overview__open"
-                    onClick={() => openChat(chat)}
-                  >
-                    {sessionTitle(chat)}
-                  </button>
-                  {chatStatuses.get(chat.threadId)?.rung === 'failed' && (
-                    <Button variant="ghost" onClick={() => openChat(chat)}>
-                      Why it failed
-                    </Button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </PageSection>
-        )}
-      </div>
-      <aside className="page-columns__aside">
-        <ProjectFolderCard
-          project={project}
-          status={gitStatus}
-          onChange={() => navigate(settings, { section: 'workspace' })}
-        />
-        <div ref={setDefaultsOutlet} />
-        <ProjectViewsCard
-          slug={slug}
-          layouts={layouts}
-          preferences={preferences}
-        />
-      </aside>
-    </div>
+    <ProjectOverviewComposer
+      project={project}
+      ready={ready}
+      renderLayout={(composer, defaults) => (
+        <div className="page-columns project-overview">
+          <div className="page-columns__main">
+            {composer}
+            {tasksRead.isError && (
+              <ErrorState
+                variant="compact"
+                title="Couldn't load Tasks"
+                onRetry={() => void tasksRead.refetch()}
+              />
+            )}
+            {sessionsRead.isError && (
+              <ErrorState
+                variant="compact"
+                title="Couldn't load chats"
+                onRetry={() => void sessionsRead.refetch()}
+              />
+            )}
+            {board.status === 'loading' && !tasksRead.isError && !ready && (
+              <SkeletonList count={2} label="Loading Tasks" />
+            )}
+            {waiting.length > 0 && (
+              <PageSection
+                title="Waiting on you"
+                actions={<Count value={waiting.length} />}
+              >
+                <ul className="project-overview__rows">
+                  {waiting.map((id) => taskRow(id, true))}
+                </ul>
+              </PageSection>
+            )}
+            {(progressing.length > 0 || runningChats.length > 0) && (
+              <PageSection title="In progress">
+                <ul className="project-overview__rows">
+                  {progressing.map((id) => taskRow(id))}
+                  {runningChats.map((chat) => (
+                    <li key={chat.threadId} className="project-overview__row">
+                      <button
+                        type="button"
+                        className="project-overview__open"
+                        onClick={() => openChat(chat)}
+                      >
+                        {sessionTitle(chat)}
+                      </button>
+                      <StatusChip tone="active">
+                        {chatStatuses.get(chat.threadId)?.word ??
+                          WORK_STATUS_WORDS.working}
+                      </StatusChip>
+                    </li>
+                  ))}
+                </ul>
+              </PageSection>
+            )}
+            {sessions.length > 0 && (
+              <PageSection title="Recent chats">
+                <ul className="project-overview__rows">
+                  {sessions.slice(0, 5).map((chat) => (
+                    <li key={chat.threadId} className="project-overview__row">
+                      <button
+                        type="button"
+                        className="project-overview__open"
+                        onClick={() => openChat(chat)}
+                      >
+                        {sessionTitle(chat)}
+                      </button>
+                      {chatStatuses.get(chat.threadId)?.rung === 'failed' && (
+                        <Button variant="ghost" onClick={() => openChat(chat)}>
+                          Why it failed
+                        </Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </PageSection>
+            )}
+          </div>
+          <aside className="page-columns__aside">
+            <ProjectFolderCard
+              project={project}
+              status={gitStatus}
+              onChange={() => navigate(settings, { section: 'workspace' })}
+            />
+            {defaults && (
+              <ProjectDefaultsCard
+                defaults={defaults}
+                onChange={() => navigate(settings, { section: 'new-chat' })}
+              />
+            )}
+            <ProjectViewsCard
+              slug={slug}
+              layouts={layouts}
+              preferences={preferences}
+            />
+          </aside>
+        </div>
+      )}
+    />
   );
 }

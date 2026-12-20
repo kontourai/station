@@ -1,3 +1,4 @@
+import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { applyReturnFocus } from '@kontourai/station-shared/return-focus';
 import {
   type KeyboardEvent,
@@ -372,23 +373,35 @@ function ConnectionRow({
               )}
             </div>
           )}
+        {isLocalServerDown ? (
+          <div role="status" className="station-connect-row__state">
+            {localServerState}
+          </div>
+        ) : (
+          <div className="station-connect-row__url" title={connection.url}>
+            {connection.url}
+          </div>
+        )}
         {detailsOpen && (
           <div className="station-connect-row__details">
-            <button
-              type="button"
-              className="station-connect-btn station-connect-btn--primary"
-              aria-label={`Switch to ${display}`}
-              disabled={
-                busy ||
-                connection.id === activeConnectionId ||
-                isLocalServerDown
-              }
-              onClick={() => onSelect(connection)}
-            >
-              {connection.id === activeConnectionId
-                ? 'Current Station'
-                : 'Switch to this Station'}
-            </button>
+            {/* The page already has a single health-aware row action. */}
+            {!onPage && (
+              <button
+                type="button"
+                className="station-connect-btn station-connect-btn--primary"
+                aria-label={`Switch to ${display}`}
+                disabled={
+                  busy ||
+                  connection.id === activeConnectionId ||
+                  isLocalServerDown
+                }
+                onClick={() => onSelect(connection)}
+              >
+                {connection.id === activeConnectionId
+                  ? 'Current Station'
+                  : 'Switch to this Station'}
+              </button>
+            )}
             <button
               type="button"
               className="station-connect-btn station-connect-btn--secondary"
@@ -404,15 +417,6 @@ function ConnectionRow({
             {/* Station-scoped settings need access this device does not
                 have yet; they return once the request is approved. */}
             {!isPendingApproval && renderConnectionDetails?.(connection)}
-          </div>
-        )}
-        {isLocalServerDown ? (
-          <div role="status" className="station-connect-row__state">
-            {localServerState}
-          </div>
-        ) : (
-          <div className="station-connect-row__url" title={connection.url}>
-            {connection.url}
           </div>
         )}
         {localStationOwnerId && connection.ownerId === localStationOwnerId && (
@@ -861,10 +865,10 @@ export function ConnectionListPanel({
                       : 'Remote access credential'}
                   {connection.credentialState === 'device-session' ? (
                     <span className="station-connect-edit__hint">
-                      This browser keeps its paired-device credential in a
-                      secure, HttpOnly cookie. Use the host's paired-device list
-                      to revoke it. Enter an operator credential below only as
-                      another direct connection method.
+                      This browser keeps its device credential in a secure,
+                      HttpOnly cookie. To end its access, remove it under
+                      Devices with access on the Station. Enter an operator
+                      credential below only as another direct connection method.
                     </span>
                   ) : connection.credentialState !== 'saved' ? (
                     <span className="station-connect-edit__hint">
@@ -1015,7 +1019,7 @@ export function ConnectionListPanel({
                 onClick={onScanQr}
                 className="station-connect-btn station-connect-btn--secondary"
               >
-                Scan a QR code
+                {PAIRING_LABELS.scanQrCode}
               </button>
             )}
             <button
@@ -1024,7 +1028,7 @@ export function ConnectionListPanel({
               onClick={onEnterPairingCode}
               className="station-connect-btn station-connect-btn--secondary"
             >
-              Enter a pairing code
+              {PAIRING_LABELS.enterPairingCode}
             </button>
             {discoveryAvailable && (
               <button

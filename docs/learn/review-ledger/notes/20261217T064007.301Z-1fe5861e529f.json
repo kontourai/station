@@ -1,0 +1,11 @@
+{
+  "revision": "625167d70a330c2c185d3d5b84c38d31be98dc6d",
+
+  "notes": [
+    {"path":"docs/decisions/automations-unify-schedules.md","note":"Reviewed scheduled run admission, replay fencing, settlement and fatigue through the runner, execution and ledger owners. The provider ambiguity code follows the run settlement into admitted pause details. Public scheduler notices use the generic publisher.","inputs":["docs/decisions/automations-unify-schedules.md","src-server/services/scheduling/scheduled-conversation-runs.ts","src-server/services/scheduling/scheduler-ledger.ts","src-server/services/scheduling/builtin-scheduler-execution.ts","src-server/services/scheduling/__tests__/scheduled-conversation-run-dispatch.test.ts","src-server/services/scheduling/__tests__/automation-targets.test.ts"]},
+
+    {"path":"docs/decisions/custom-appearance.md","note":"Traced the tool approval decision registration to MessageContent and the exact request registration to ExactRequestInline. Both use the typed decision-surface owner, which pauses custom CSS while the approval controls are mounted.","inputs":["docs/decisions/custom-appearance.md","src-ui/src/lib/custom-appearance/decision-surfaces.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Reviewed the peer request observation and relay refusal paths against the idle parking and workload sampling owners. The documented macOS resident process sample and idle eligibility checks match the merged implementation.","inputs":["docs/decisions/engine-workload-memory-on-macos.md","src-server/services/orchestration/orchestration-service.ts"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "47cf81cf827933537cd53d61f09148d7699030c5",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Browse older third-party conversations: an engine that is off still says where to turn it on; the wording is now the client's own and names the chosen engine, checked against ExternalSessionHistory.tsx and its test.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat/ExternalSessionHistory.tsx"]}
+  ]
+}

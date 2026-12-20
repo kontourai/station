@@ -1,0 +1,129 @@
+{
+  "path": "docs/architecture/modules/verification-and-evidence.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "The verification and evidence subsystem map describes five sections: RevisionEvidenceModule, ActionOperationModule, ReviewEvidenceModule, VerificationCoordinator and Browser test evidence. Each section's interface names, limits, defaults, rejection names, production callers, failure behavior and named tests were checked against the owning source, its composition points and the test files it links.",
+
+  "limits": "This was source inspection only; no test, build, generator or script was run, so it does not establish that the named tests pass. It does not establish live reviewer or native sandbox behavior, real host scheduling under load, browser profiling output, crash or power-loss recovery, or the roughly 180 B per save and 2.5-3k lifetime-save figures, which no source constant or test pins.",
+
+  "sources": [
+    "src-server/domain/revision-bound-evidence.ts",
+
+    "src-server/domain/__tests__/revision-bound-evidence.test.ts",
+
+    "src-server/services/orchestration/sqlite-revision-evidence-persistence.ts",
+
+    "src-server/services/orchestration/__tests__/revision-evidence-persistence.test.ts",
+
+    "src-server/services/orchestration/project-task-room-revision-evidence-bridge.ts",
+
+    "src-server/services/orchestration/__tests__/project-task-room-revision-evidence-bridge.test.ts",
+
+    "src-server/services/orchestration/project-task-room-working-state-worker.ts",
+
+    "src-server/services/orchestration/project-task-room-runtime.ts",
+
+    "src-server/domain/task-room-document-capacity.ts",
+
+    "src-server/services/projects/task-review-module.ts",
+
+    "src-server/services/operations/action-operation-service.ts",
+
+    "src-server/services/operations/__tests__/action-operation-service.test.ts",
+
+    "src-server/services/operations/action-operation-authority.ts",
+
+    "src-server/services/operations/action-operation-tracker.ts",
+
+    "src-server/services/operations/__tests__/action-operation-tracker.test.ts",
+
+    "src-server/services/operations/fleet-dispatch-action-operation-observer.ts",
+
+    "src-server/services/operations/__tests__/fleet-dispatch-action-operation-observer.test.ts",
+
+    "src-server/routes/operations/action-operations.ts",
+
+    "packages/contracts/src/action-operation.ts",
+
+    "src-server/services/walkthroughs/walkthrough-service.ts",
+
+    "src-ui/src/components/action-operations/ActionOperationsSection.tsx",
+
+    "src-server/services/evidence/review-evidence-module.ts",
+
+    "src-server/services/evidence/__tests__/review-evidence-module.test.ts",
+
+    "src-server/services/evidence/orchestration-review-executor.ts",
+
+    "src-server/services/evidence/__tests__/orchestration-review-executor.test.ts",
+
+    "src-server/services/evidence/git-review-workspace-source.ts",
+
+    "src-server/services/evidence/review-receipt-store.ts",
+
+    "src-server/services/evidence/task-code-review-module.ts",
+
+    "src-server/services/evidence/flow-review-evidence-attachment.ts",
+
+    "src-server/services/projects/git-read-repository.ts",
+
+    "src-server/providers/adapters/codex-approval-mode.ts",
+
+    "src-server/routes/evidence/reviews.ts",
+
+    "src-server/routes/evidence/task-code-reviews.ts",
+
+    "packages/contracts/src/review-evidence.ts",
+
+    "packages/sdk/src/client/reviews.ts",
+
+    "packages/cli/src/commands/surfaces.ts",
+
+    "src-server/tools/station-control-operations-tools.ts",
+
+    "src-ui/src/views/task-workspace/TaskCodeReviewPanel.tsx",
+
+    "scripts/lib/verification-coordinator.mjs",
+
+    "scripts/__tests__/verification-coordinator.test.ts",
+
+    "scripts/__tests__/verification-terminal-receipt.test.ts",
+
+    "scripts/lib/verification-request-identity.mjs",
+
+    "scripts/lib/verification-request-context.mjs",
+
+    "scripts/lib/verification-lease-ownership.mjs",
+
+    "scripts/lib/verification-admission.mjs",
+
+    "scripts/lib/verification-completion-phases.mjs",
+
+    "scripts/lib/verification-ci-fast-diagnostics.mjs",
+
+    "scripts/run-verification.mjs",
+
+    "scripts/test-fixture-policy.mjs",
+
+    "scripts/__tests__/test-fixture-policy.test.ts",
+
+    "scripts/gate-for.mjs",
+
+    "tests/helpers/fixture-audit.ts",
+
+    "tests/helpers/journey-profile.ts",
+
+    "scripts/run-journey-profiles.mjs",
+
+    "scripts/run-test-mutations.mjs",
+
+    "scripts/__tests__/test-mutations.test.ts",
+
+    "tests/helpers/layout-shift-summary.ts"
+  ],
+
+  "checks": []
+}

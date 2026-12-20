@@ -1,0 +1,21 @@
+{
+  "revision": "aeeb5486ce165a5bc2cbb2143ba60c3837273d37",
+
+  "notes": [
+    {"path":"CONTEXT-MAP.md","note":"#319: the post-hoc config-protection runtime.warning now bounds the tool name, quotes and caps the path, and quotes and attributes hook-authored reasons. Checked each citing page: none describes the warning's wording or details fields; the decomposition map's gate < post-hoc < spool ordering is unchanged.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"CONTEXT.md","note":"#319: the post-hoc config-protection runtime.warning now bounds the tool name, quotes and caps the path, and quotes and attributes hook-authored reasons. Checked each citing page: none describes the warning's wording or details fields; the decomposition map's gate < post-hoc < spool ordering is unchanged.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"README.md","note":"#319: the post-hoc config-protection runtime.warning now bounds the tool name, quotes and caps the path, and quotes and attributes hook-authored reasons. Checked each citing page: none describes the warning's wording or details fields; the decomposition map's gate < post-hoc < spool ordering is unchanged.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#319: the post-hoc config-protection runtime.warning now bounds the tool name, quotes and caps the path, and quotes and attributes hook-authored reasons. Checked each citing page: none describes the warning's wording or details fields; the decomposition map's gate < post-hoc < spool ordering is unchanged.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"#319: the post-hoc config-protection runtime.warning now bounds the tool name, quotes and caps the path, and quotes and attributes hook-authored reasons. Checked each citing page: none describes the warning's wording or details fields; the decomposition map's gate < post-hoc < spool ordering is unchanged.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"#319: the post-hoc config-protection runtime.warning now bounds the tool name, quotes and caps the path, and quotes and attributes hook-authored reasons. Checked each citing page: none describes the warning's wording or details fields; the decomposition map's gate < post-hoc < spool ordering is unchanged.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"#319: the post-hoc config-protection runtime.warning now bounds the tool name, quotes and caps the path, and quotes and attributes hook-authored reasons. Checked each citing page: none describes the warning's wording or details fields; the decomposition map's gate < post-hoc < spool ordering is unchanged.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#319: the post-hoc config-protection runtime.warning now bounds the tool name, quotes and caps the path, and quotes and attributes hook-authored reasons. Checked each citing page: none describes the warning's wording or details fields; the decomposition map's gate < post-hoc < spool ordering is unchanged.","inputs":["src-server/services/orchestration/flow-policy-sidecar.ts"]}
+  ]
+}

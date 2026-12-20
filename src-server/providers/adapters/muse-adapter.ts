@@ -8,6 +8,7 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { StringDecoder } from 'node:string_decoder';
 import { engineId } from '@kontourai/station-contracts/agent-identity';
 import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
 import {
@@ -20,6 +21,7 @@ import type {
 } from '@kontourai/station-contracts/engine-commands';
 import {
   type ApprovalMode,
+  ENGINE_APPROVAL_DECISIONS,
   ENGINE_SESSION_BINDING_DEAD_CODE,
   FIRST_TURN_INSTRUCTIONS_COMPOSED_METADATA_KEY,
   MUSE_HELD_TURN_UNFINISHED_CODE,
@@ -52,10 +54,14 @@ import {
 } from '../../security/managed-approval-ceiling.js';
 import {
   assertEngineAllowedByManagedPolicy,
-  managedEngineBinaryPath,
   managedEngineLaunch,
   managedEnginePrerequisites,
 } from '../../security/managed-engine-limits.js';
+import {
+  engineProgramForLaunch,
+  engineProgramPrerequisite,
+  resolveEngineProgram,
+} from '../../services/connections/engine-program.js';
 import { ensureEngineSpawnTmpDir } from '../../services/infra/engine-spawn-tmpdir.js';
 import {
   spawnOwnedChild,
@@ -76,8 +82,9 @@ import {
 import { childProcessEnvironment } from '../../utils/child-process-environment.js';
 import { errorMessage } from '../../utils/error-message.js';
 import type { Logger } from '../../utils/logger.js';
+import { createNdjsonLineSplitter } from '../../utils/ndjson-lines.js';
+import type { BuiltinProviderAdapterMetadata } from '../adapter-shape.js';
 import {
-  type ProviderAdapterMetadata,
   type ProviderAdapterModelCatalog,
   type ProviderAdapterShape,
   type ProviderChildSteerResult,
@@ -107,6 +114,7 @@ import {
   museCredentialState,
   withoutAmbientMuseApiKey,
 } from '../auth/muse-auth.js';
+import { cliInvocation } from '../auth/windows-cli-invocation.js';
 import {
   providerFailure,
   providerFailureForCode,
@@ -132,7 +140,6 @@ import {
   observeMuseToolTask,
   parseMuseLaunchedBackgroundTask,
   parseMuseLine,
-  splitMuseLines,
   translateMuseRecord,
 } from './muse-adapter-events.js';
 import type {
@@ -195,6 +202,7 @@ import { UNRESOLVED_TURN_TOOL_OUTPUT } from './unresolved-tool-output.js';
 type MuseAdapterLogger = Pick<Logger, 'warn' | 'info'>;
 
 export interface MuseAdapterOptions {
+  getConnectionLaunch?: () => Promise<{ binaryPath?: unknown }>;
   /**
    * Spawns one `muse exec --json` child. Injected by tests so no test in this
    * suite has to import `node:child_process` (the Vitest resource manifest
@@ -206,6 +214,7 @@ export interface MuseAdapterOptions {
     tmpDir?: string,
     /** The session's credential-profile home (`getAppHomeEnv`), when one applies. */
     envOverrides?: Record<string, string>,
+    binaryPath?: unknown,
   ) => MuseSpawnResult;
   now?: () => Date;
   /**
@@ -438,13 +447,7 @@ export function resolveMuseTurnBudget(value: number | undefined): {
  */
 export { MUSE_TURN_IDLE_TIMEOUT_CODE, MUSE_TURN_TOTAL_TIMEOUT_CODE };
 
-/**
- * Cap on the unterminated stdout tail carried across chunk boundaries. muse
- * writes one JSON object per line and the largest observed line is its
- * `run_terminal` (the full turn text), so a partial line past this cap is a
- * child writing without newlines rather than a legitimate record — it is
- * dropped instead of growing the turn's memory without limit.
- */
+// One JSON record, including a terminal record carrying the entire turn text.
 export const MUSE_STDOUT_BUFFER_MAX_CHARS = 1_048_576;
 
 /**
@@ -843,15 +846,21 @@ type MuseTurnSettleOutcome =
  * policy's pinned binary, arguments and environment merged in. Pinned
  * arguments follow Station's own, so the subcommand stays first.
  */
-function museLaunch(args: readonly string[], envOverrides: NodeJS.ProcessEnv) {
+function museLaunch(
+  args: readonly string[],
+  envOverrides: NodeJS.ProcessEnv,
+  binaryPath?: unknown,
+) {
   // #4515: `muse exec` and `muse serve` both start here, so an engine the
   // managed policy does not allow is refused before anything is resolved.
   assertEngineAllowedByManagedPolicy('muse');
-  return managedEngineLaunch(
+  const launch = managedEngineLaunch(
     'muse',
     {
-      command:
-        managedEngineBinaryPath('muse') ?? findCliBinary('muse') ?? 'muse',
+      command: engineProgramForLaunch(
+        resolveEngineProgram('muse', { binaryPath }),
+        findCliBinary,
+      ),
       args,
       env: {
         ...process.env,
@@ -861,6 +870,7 @@ function museLaunch(args: readonly string[], envOverrides: NodeJS.ProcessEnv) {
     },
     'station',
   );
+  return { ...launch, ...cliInvocation(launch.command, launch.args) };
 }
 
 /**
@@ -919,9 +929,10 @@ export function createMuseProcess(
   tmpDir?: string,
   /** #1942: the session's credential-profile home env. */
   envOverrides?: Record<string, string>,
+  binaryPath?: unknown,
 ): MuseSpawnResult {
   // #4520: a managed policy's pinned launch fields (`managedEngineLaunch`).
-  const launch = museLaunch(args, { ...envOverrides });
+  const launch = museLaunch(args, { ...envOverrides }, binaryPath);
   // Mirrors the Codex spawn recipe (windowsHide + detached + piped stdio +
   // a Station-owned TMPDIR), routed through `spawnOwnedChild` so a per-turn
   // spawner's children are registered and reapable if Station dies without
@@ -959,11 +970,16 @@ export function createMuseServeHost(
   /** #1942: the session's credential-profile home env. */
   envOverrides?: Record<string, string>,
   sessionId?: string,
+  binaryPath?: unknown,
 ): MuseServeSpawnResult {
-  const launch = museLaunch(buildMuseServeArgs(posture), {
-    ...envOverrides,
-    ...museServeEnvOverrides(dataHome),
-  });
+  const launch = museLaunch(
+    buildMuseServeArgs(posture),
+    {
+      ...envOverrides,
+      ...museServeEnvOverrides(dataHome),
+    },
+    binaryPath,
+  );
   if (dataHome) mkdirSync(dataHome, { recursive: true });
   const env = museChildEnv(launch.env, tmpDir, envOverrides);
   const { proc, release } = spawnOwnedChild(launch.command, [...launch.args], {
@@ -1085,8 +1101,9 @@ async function terminateMuseProcess(
  */
 export class MuseAdapter implements ProviderAdapterShape {
   readonly provider = 'muse' as const;
-  readonly metadata: ProviderAdapterMetadata;
+  readonly metadata: BuiltinProviderAdapterMetadata;
   private static readonly baseMetadata = {
+    approvalDecisions: ENGINE_APPROVAL_DECISIONS.muse,
     displayName: 'Muse Code',
     durability: EXTERNAL_ENGINE_DURABILITY,
     // `resume` is declared per instance (constructor): only a serve adapter
@@ -1111,12 +1128,9 @@ export class MuseAdapter implements ProviderAdapterShape {
 
   private readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
   private readonly sessions = new Map<string, MuseSessionRecord>();
-  private readonly processFactory: (
-    args: string[],
-    cwd?: string,
-    tmpDir?: string,
-    envOverrides?: Record<string, string>,
-  ) => MuseSpawnResult;
+  private readonly processFactory: NonNullable<
+    MuseAdapterOptions['processFactory']
+  >;
   private readonly now: () => Date;
   private readonly newSessionId: () => string;
   private readonly terminateProcess: (
@@ -1260,8 +1274,7 @@ export class MuseAdapter implements ProviderAdapterShape {
     if (options.serve) this.childSteerOutlivesParentTurn = true;
     if (options.serve?.schemaCommandRunner) {
       this.schemaVerifier = new MuseServeSchemaVerifier({
-        resolveCommand: () =>
-          managedEngineBinaryPath('muse') ?? this.findBinary('muse'),
+        resolveCommand: () => this.findMuseProgram(),
         run: options.serve.schemaCommandRunner,
         ...(options.serve.schemaCheckTimeoutMs !== undefined
           ? { timeoutMs: options.serve.schemaCheckTimeoutMs }
@@ -1302,6 +1315,7 @@ export class MuseAdapter implements ProviderAdapterShape {
   private discoveryDeps(
     serve: MuseServeAdapterOptions,
     appHomeEnv?: Record<string, string>,
+    binaryPath?: unknown,
   ): MuseDiscoveryDeps {
     // The posture is irrelevant to a query; the default sandboxed host is
     // what every session starts from.
@@ -1320,10 +1334,12 @@ export class MuseAdapter implements ProviderAdapterShape {
               serve.dataHome,
               undefined,
               appHomeEnv,
+              undefined,
+              binaryPath,
             ),
       terminateHost: serve.terminateHost ?? terminateMuseServeHost,
       timeoutMs: serve.handshakeTimeoutMs ?? MUSE_SERVE_HANDSHAKE_TIMEOUT_MS,
-      ...this.schemaCheckFor(serve, appHomeEnv),
+      ...this.schemaCheckFor(serve, appHomeEnv, binaryPath),
     };
   }
 
@@ -1336,6 +1352,7 @@ export class MuseAdapter implements ProviderAdapterShape {
   private schemaCheckFor(
     serve: MuseServeAdapterOptions,
     appHomeEnv: Record<string, string> | undefined,
+    binaryPath?: unknown,
   ): { checkSchema?: MuseServeSchemaCheck } {
     const verifier = this.schemaVerifier;
     if (!verifier) return {};
@@ -1351,6 +1368,9 @@ export class MuseAdapter implements ProviderAdapterShape {
       checkSchema: (initializeResult) =>
         verifier.check(initializeResult, {
           env,
+          ...(binaryPath === undefined
+            ? {}
+            : { command: this.findMuseProgram(binaryPath) }),
           ...(omitEnv ? { omitEnv } : {}),
         }),
     };
@@ -1376,7 +1396,8 @@ export class MuseAdapter implements ProviderAdapterShape {
     // models muse offers can depend on the signed-in account, and a profile
     // connection may have no global sign-in at all. Cached per account.
     const appHomeEnv = (await this.resolveAppHomeEnv())?.env;
-    const account = appHomeEnv ? JSON.stringify(appHomeEnv) : '';
+    const { binaryPath } = (await this.options.getConnectionLaunch?.()) ?? {};
+    const account = JSON.stringify([appHomeEnv, binaryPath]);
     const cached = this.catalogCache;
     const now = this.now().getTime();
     if (
@@ -1385,7 +1406,7 @@ export class MuseAdapter implements ProviderAdapterShape {
       now - cached.observedAt >= MUSE_MODEL_CATALOG_CACHE_MS
     ) {
       const result = await withMuseDiscoveryHost(
-        this.discoveryDeps(serve, appHomeEnv),
+        this.discoveryDeps(serve, appHomeEnv, binaryPath),
         'model/list',
         {},
         request?.signal,
@@ -1423,9 +1444,10 @@ export class MuseAdapter implements ProviderAdapterShape {
         return { kind: 'unavailable', reason: 'not-reported' };
       }
       const appHomeEnv = account?.env;
+      const { binaryPath } = (await this.options.getConnectionLaunch?.()) ?? {};
       return museQuotaResult(
         await withMuseDiscoveryHost(
-          this.discoveryDeps(serve, appHomeEnv),
+          this.discoveryDeps(serve, appHomeEnv, binaryPath),
           'usage/read',
           {},
           undefined,
@@ -1578,6 +1600,10 @@ export class MuseAdapter implements ProviderAdapterShape {
     // #4515: an engine the managed policy does not allow is never run.
     const managed = managedEnginePrerequisites('muse', 'muse', 'Muse Code');
     if (managed) return managed;
+    const program = resolveEngineProgram(
+      'muse',
+      await this.options.getConnectionLaunch?.(),
+    );
     // The credential store is read as a file and runs nothing, so one reader
     // serves both the full check and a detect-only one.
     const readCredentialStore = async () => {
@@ -1592,6 +1618,7 @@ export class MuseAdapter implements ProviderAdapterShape {
     };
     return buildCliRuntimePrerequisites({
       command: 'muse',
+      ...engineProgramPrerequisite(program),
       displayName: 'Muse Code',
       versionArgs: ['--version'],
       authArgs: ['--version'],
@@ -1709,6 +1736,12 @@ export class MuseAdapter implements ProviderAdapterShape {
       throw new Error(`Muse session already exists: ${input.threadId}`);
     }
     const startedAt = Date.now();
+    const { binaryPath } = (await this.options.getConnectionLaunch?.()) ?? {};
+    if (binaryPath !== undefined)
+      engineProgramForLaunch(
+        resolveEngineProgram('muse', { binaryPath }),
+        this.findBinary,
+      );
     const requestedApprovalMode = readApprovalMode(input.modelOptions);
     const reasoningEffort = readMuseReasoningEffort(input.modelOptions);
     // A resume continues the durable muse session the cursor names, through
@@ -1755,6 +1788,7 @@ export class MuseAdapter implements ProviderAdapterShape {
         input.cwd,
         sessionTmpDir,
         appHomeEnv,
+        binaryPath,
       );
       try {
         serveStarted = await candidate.start({
@@ -1853,6 +1887,7 @@ export class MuseAdapter implements ProviderAdapterShape {
       ...(serve ? { serve } : {}),
       ...(sessionTmpDir ? { tmpDir: sessionTmpDir } : {}),
       ...(appHomeEnv ? { appHomeEnv } : {}),
+      ...(binaryPath === undefined ? {} : { binaryPath }),
     };
     this.sessions.set(input.threadId, record);
     // chat-host-images: the folder prepared at the start is recorded now that
@@ -1982,8 +2017,7 @@ export class MuseAdapter implements ProviderAdapterShape {
     const list = this.options.listMcpServers;
     if (!list) return;
     try {
-      const command =
-        managedEngineBinaryPath('muse') ?? this.findBinary('muse');
+      const command = this.findMuseProgram(record.binaryPath);
       if (!command) return;
       const result = await list({
         command,
@@ -1993,7 +2027,7 @@ export class MuseAdapter implements ProviderAdapterShape {
           ? { omitEnv: [MUSE_API_KEY_ENV] }
           : {}),
       });
-      if (!result || result.code !== 0) return;
+      if (result?.code !== 0) return;
       const servers = museMcpStatusFromList(result.stdout);
       if (!servers) return;
       // The session may have ended, or been replaced, while muse answered.
@@ -2088,11 +2122,21 @@ export class MuseAdapter implements ProviderAdapterShape {
     });
   }
 
+  private findMuseProgram(binaryPath?: unknown): string | null {
+    const program = resolveEngineProgram('muse', { binaryPath });
+    return program.source === 'managed'
+      ? program.command
+      : program.command
+        ? this.findBinary(program.command)
+        : null;
+  }
+
   private createServeSession(
     threadId: string,
     cwd: string | undefined,
     tmpDir: string | undefined,
     appHomeEnv?: Record<string, string>,
+    binaryPath?: unknown,
   ): MuseServeSession {
     const serve = this.options.serve ?? {};
     const spawnHost =
@@ -2110,6 +2154,7 @@ export class MuseAdapter implements ProviderAdapterShape {
           hostTmpDir,
           envOverrides,
           threadId,
+          binaryPath,
         ));
     return new MuseServeSession({
       threadId,
@@ -2130,7 +2175,7 @@ export class MuseAdapter implements ProviderAdapterShape {
         record.session = { ...record.session, model: modelId };
       },
       terminateHost: serve.terminateHost ?? terminateMuseServeHost,
-      ...this.schemaCheckFor(serve, appHomeEnv),
+      ...this.schemaCheckFor(serve, appHomeEnv, binaryPath),
       newCommandId: serve.newCommandId ?? (() => museUuidV7()),
       approvalTimeoutMs: resolveMuseSupervisionBound(
         serve.approvalTimeoutMs,
@@ -2308,14 +2353,23 @@ export class MuseAdapter implements ProviderAdapterShape {
 
     let spawned: MuseSpawnResult;
     try {
-      spawned = record.appHomeEnv
-        ? this.processFactory(
-            args,
-            record.cwd,
-            record.tmpDir,
-            record.appHomeEnv,
-          )
-        : this.processFactory(args, record.cwd, record.tmpDir);
+      spawned =
+        record.binaryPath !== undefined
+          ? this.processFactory(
+              args,
+              record.cwd,
+              record.tmpDir,
+              record.appHomeEnv,
+              record.binaryPath,
+            )
+          : record.appHomeEnv
+            ? this.processFactory(
+                args,
+                record.cwd,
+                record.tmpDir,
+                record.appHomeEnv,
+              )
+            : this.processFactory(args, record.cwd, record.tmpDir);
     } catch (error) {
       cleanupImages();
       throw error;
@@ -2357,10 +2411,8 @@ export class MuseAdapter implements ProviderAdapterShape {
       outputText: '',
       settled: false,
       interrupted: false,
-      stdoutBuffer: '',
       stderrText: '',
       stderrLogged: false,
-      stdoutOverflowed: false,
     };
     record.activeTurn = turn;
     record.modelId = modelId;
@@ -2870,40 +2922,30 @@ export class MuseAdapter implements ProviderAdapterShape {
   }
 
   private attachProcess(record: MuseSessionRecord, turn: MuseActiveTurn): void {
-    turn.process.stdout.on('data', (chunk: Buffer | string) => {
-      const { lines, remainder } = splitMuseLines(
-        turn.stdoutBuffer,
-        chunk.toString(),
-      );
-      // Bounded like stderr: a child writing without newlines would otherwise
-      // grow this buffer for the life of the turn. An over-long partial line
-      // is unparseable JSON anyway, so it is dropped rather than retained.
-      if (remainder.length > MUSE_STDOUT_BUFFER_MAX_CHARS) {
-        turn.stdoutBuffer = '';
-        if (!turn.stdoutOverflowed) {
-          turn.stdoutOverflowed = true;
+    let warned = false;
+    const stdout = createNdjsonLineSplitter(
+      (line) => this.handleStdoutLine(record, turn, line),
+      {
+        maxChars: MUSE_STDOUT_BUFFER_MAX_CHARS,
+        onOverflow: () => {
+          if (warned) return;
+          warned = true;
           this.options.logger?.warn?.(
-            `Muse wrote an unterminated stdout line over ${MUSE_STDOUT_BUFFER_MAX_CHARS} characters; the partial line was discarded.`,
+            'Muse stdout line exceeded the frame cap and was discarded.',
           );
-        }
-      } else {
-        turn.stdoutBuffer = remainder;
-      }
-      for (const line of lines) {
-        this.handleStdoutLine(record, turn, line);
-      }
-    });
+        },
+      },
+    );
+    turn.process.stdout.on('data', stdout.write);
+    const stderr = new StringDecoder('utf8');
     turn.process.stderr.on('data', (chunk: Buffer | string) => {
-      this.handleStderr(turn, chunk.toString());
+      this.handleStderr(
+        turn,
+        typeof chunk === 'string' ? chunk : stderr.write(chunk),
+      );
     });
     turn.process.on('exit', (code) => {
-      // Flush a final unterminated line: muse's last JSON object can arrive
-      // without a trailing newline.
-      const pending = turn.stdoutBuffer;
-      turn.stdoutBuffer = '';
-      if (pending.trim()) {
-        this.handleStdoutLine(record, turn, pending);
-      }
+      stdout.end();
       // A per-turn child exiting is normal; it is NOT a session exit. But the
       // turn must still close, or `hasOpenTurn` stays true forever.
       if (!turn.settled) {

@@ -287,7 +287,12 @@ describe('Seatbelt restricted network (#4769)', () => {
     const profile = seatbeltProfile(linkedGrants());
     expect(seatbeltProfile(linkedGrants(), undefined)).toBe(profile);
     expect(networkRules(profile)).toEqual(['(allow network*)']);
-    expect(seatbeltNetworkRules()).toEqual(['(allow network*)']);
+    expect(profile).toContain('(deny mach-lookup)');
+    expect(profile).toContain('(global-name "com.apple.dnssd.service")');
+    expect(profile).not.toMatch(
+      /securityd|secd|SecurityServer|trustd|appleevents|nsurlsessiond/i,
+    );
+    expect(seatbeltNetworkRules().join('\n')).toContain('(deny mach-lookup)');
     expect(seatbeltProfileNetwork(profile)).toBe('full');
   });
 
@@ -301,15 +306,18 @@ describe('Seatbelt restricted network (#4769)', () => {
       '(deny mach-lookup)',
       '(allow mach-lookup (global-name "com.apple.bsd.dirhelper") (global-name "com.apple.diagnosticd") (global-name "com.apple.logd") (global-name "com.apple.system.notification_center") (global-name "com.apple.system.opendirectoryd.libinfo") (global-name "com.apple.system.opendirectoryd.membership"))',
     ];
-    // Line for line the same profile: the network rule replaced in place,
-    // and the Mach allow-list after it, so it wins over `(allow mach*)`.
+    // Only the socket rule and direct DNS lookup differ.
     const at = open.indexOf('(allow network*)');
     expect(open.indexOf('(allow mach*)')).toBeLessThan(at);
+    expect(open.slice(at + 1, at + 3)).toEqual([
+      mach[0],
+      mach[1]!.replace(/\)$/, ' (global-name "com.apple.dnssd.service"))'),
+    ]);
     expect(restricted).toEqual([
       ...open.slice(0, at),
       '(allow network-outbound (remote tcp4 "localhost:41234"))',
       ...mach,
-      ...open.slice(at + 1),
+      ...open.slice(at + 3),
     ]);
     // No network-capable service is on the list.
     expect(mach[1]).not.toMatch(
@@ -349,10 +357,15 @@ describe('Seatbelt restricted network (#4769)', () => {
     expect(
       seatbeltProfileNetwork('(version 1)\n(deny default)'),
     ).toBeUndefined();
+    // An older full-network profile grants unrestricted credential lookups.
+    expect(
+      seatbeltProfileNetwork('(allow mach*)\n(allow network*)'),
+    ).toBeUndefined();
     // A path that merely names the network is not a network rule.
     expect(
       seatbeltProfileNetwork(
-        '(allow mach*)\n(allow network*)\n(allow file-read* (subpath "/Users/op/network"))',
+        seatbeltProfile(linkedGrants()) +
+          '\n(allow file-read* (subpath "/Users/op/network"))',
       ),
     ).toBe('full');
   });
@@ -675,6 +688,18 @@ describe('Seatbelt posture', () => {
 
   test('confined only when the engine answered from the exact sandboxed spawn, in bounds', () => {
     expect(observeSeatbeltPosture(confined, evidence())).toBe('confined');
+  });
+
+  test('an exact spawn with credential lookup reopened is not confined', () => {
+    const args = [...confined.args];
+    args[1] += '\n(allow mach-lookup (global-name "com.apple.SecurityServer"))';
+    const altered = { ...confined, args };
+    expect(
+      observeSeatbeltPosture(
+        altered,
+        evidence({ spawned: { command: altered.command, args } }),
+      ),
+    ).toBe('configured-but-failed');
   });
 
   test.each([

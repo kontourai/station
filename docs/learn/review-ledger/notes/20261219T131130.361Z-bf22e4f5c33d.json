@@ -1,0 +1,7 @@
+{
+  "revision": "30432a68fa36db32110bf15d4da283ff7fc5ba3e",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed the cold-load notification controller, its immediate switching notice and its on-demand failure view. The refusal and failure messages and their Retry, Manage Stations and Dismiss actions use the same copy and routing. The focused opener and overlay suites exercise normal switching, supersession and the wrong-Station refusal.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationOpenFailure.tsx"]}
+  ]
+}

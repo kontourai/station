@@ -30,12 +30,32 @@ publisher identity or execution qualification.
   plugin declares dependencies or a host `build` command, and it stays a subset
   of `manifest.json` so the two cannot drift apart.
 
-The default catalog includes the
-[Station-curated engineering collection](../matt-pocock-engineering/README.md).
-It is an ordinary Agent Plugin with pinned attributed Skills and visual
-definitions; choosing an agent, project/tracker setup and concrete action
-authority are still required. A catalog listing alone does not qualify its
-installed model journey.
+The [Kontour AI snapshot](kontour.json) ships alongside the six local examples
+in `default.json`. Its six illustrated listings point at versioned external
+packages. Browse them without downloading code. Use **Show examples** in
+**Apps → Discover** to include the local tutorials, or select **Station** to
+see them alone. A configured `registryUrl` replaces both catalogs.
+
+For desktop resources and portable server archives, the
+[package selection](optional-packages.json) pins Project Board for offline
+installation. The [build step](../../scripts/lib/optional-plugin-packages.mjs)
+downloads the package and its Sigstore bundle from the
+[public release](https://github.com/kontourai/station-plugins/releases/tag/project-board-release-v1.0.0).
+It checks the SHA-256 digest, signing workflow and tag, package files,
+identity, capabilities and permissions before pointing the staged listing at
+a local directory. A missing or invalid release fails packaging. Source
+checkouts retain the Git tag.
+
+This selection grants no permissions. Installation still requires review.
+Keep the built-in Board until owner review of the distribution lock and a
+safe migration are in place. High-risk permissions and additional access
+beyond a reviewed lock require separate consent.
+
+The checkout [engineering example](../matt-pocock-engineering/README.md)
+remains in the fuller catalog for development. Releases offer Engineering
+Toolkit from [station-plugins](https://github.com/kontourai/station-plugins)
+under the same package ID. Existing installs require a separate review before
+replacement. See [setup and release checks](../../docs/guides/plugins.md#kontour-ai).
 
 The [starter integrations](integrations/README.md) add public web search,
 library and Microsoft documentation, local Lightpanda browsing and local
@@ -59,8 +79,8 @@ verification.
 ```
 
 Read `plugins[].id` in `manifest.json` for the current fixture entries.
-The CLI's `registry install <id>` submits no preview consent; executable or
-lifecycle-bearing entries are refused by the installer. [#2809](https://github.com/kontourai/station/issues/2809)
-tracks that caller. For now use Apps › Discover's reviewed preview flow, or
-`./station plugin install ./examples/demo-layout` for the supported local
-target. Setting a local CLI catalog does not configure an unrelated remote host.
+`./station registry install <id>` previews the entry first and installs only
+after you approve what it prints (or pass `--yes`), the same decision Apps ›
+Discover and `./station plugin install ./examples/demo-layout` carry
+([#2809](https://github.com/kontourai/station/issues/2809)). Setting a local
+CLI catalog does not configure an unrelated remote host.

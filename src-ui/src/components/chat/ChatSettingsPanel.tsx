@@ -9,6 +9,10 @@ import {
 } from '../../contexts/DeviceSettingsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import {
+  CHAT_RETURN_HINT,
+  CHAT_RETURN_OPTIONS,
+} from '../../lib/composerReturnKey';
+import {
   ANSWER_DELIVERY_OPTIONS,
   type AnswerDeliveryMode,
   answerDeliveryModeOf,
@@ -16,16 +20,19 @@ import {
 } from '../../utils/answerDelivery';
 import { settingsDeepLinkUrl } from '../../views/settings/settings-deep-link';
 import { ActionRow } from '../ActionRow';
-import {
-  ResponsiveDialogSurface,
-  ResponsiveSurfaceActions,
-} from '../ResponsiveDialogSurface';
+import { Button } from '../Button';
+import { Dialog } from '../Dialog';
+import { LazyBoundary } from '../LazyBoundary';
+import { SkeletonBlock } from '../state';
 import { Toggle } from '../Toggle';
-import {
-  ReplayCaptureControls,
-  type ReplayCaptureSource,
-} from './ReplayCaptureControls';
+import type { ReplayCaptureSource } from './ReplayCaptureControls';
 import { SessionGoalControl } from './SessionGoalControl';
+
+// Keep the recorder and replay controller out of the ordinary settings load.
+const loadReplayControls = () =>
+  import('./ReplayCaptureControls').then(({ ReplayCaptureControls }) => ({
+    default: ReplayCaptureControls,
+  }));
 
 interface ChatSettingsPanelProps {
   sessionId?: string;
@@ -92,28 +99,18 @@ export function ChatSettingsPanel({
   if (!isOpen) return null;
 
   return (
-    <ResponsiveDialogSurface
-      layer="dialog"
+    <Dialog
+      title="Chat settings"
       onClose={onClose}
-      overlayClassName="chat-settings-overlay"
-      panelClassName="chat-settings-modal"
-      ariaLabelledBy="chat-settings-title"
-      initialFocusPolicy="panel"
+      overlayClassName="modal-overlay chat-settings-overlay"
+      panelClassName="chat-settings-panel"
+      subtitle="Synced to your account when signed in. Some options apply to this device only."
+      footer={<Button onClick={onClose}>Done</Button>}
     >
-      <h3 id="chat-settings-title" className="chat-settings-modal__title">
-        Chat settings
-      </h3>
-      <p className="chat-settings-modal__caption">
-        Synced to your account when signed in. Some options apply to this device
-        only.
-      </p>
       {sessionId && <SessionGoalControl sessionId={sessionId} />}
 
-      <div className="chat-settings-modal__section">
-        <label
-          className="chat-settings-modal__label"
-          htmlFor={returnBehaviorId}
-        >
+      <div className="chat-settings__section">
+        <label className="chat-settings__label" htmlFor={returnBehaviorId}>
           Return in chat
         </label>
         <select
@@ -127,23 +124,21 @@ export function ChatSettingsPanel({
             )
           }
         >
-          <option value="auto">
-            Automatic (desktop sends, touch adds a line)
-          </option>
-          <option value="send">Return sends</option>
-          <option value="newline">Return inserts a new line</option>
+          {CHAT_RETURN_OPTIONS.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
         </select>
-        <p className="chat-settings-modal__hint">
-          Shift+Return adds a line. Ctrl/Cmd+Return sends.
-        </p>
+        <p className="chat-settings__hint">{CHAT_RETURN_HINT}</p>
       </div>
 
-      <fieldset className="chat-settings-modal__section">
-        <legend className="chat-settings-modal__label">Font size</legend>
-        <div className="chat-settings-modal__control">
+      <fieldset className="chat-settings__section">
+        <legend className="chat-settings__label">Font size</legend>
+        <div className="chat-settings__control">
           <button
             type="button"
-            className="chat-settings-modal__btn"
+            className="chat-settings__btn"
             aria-label="Decrease font size"
             onClick={() => setChatFontSize((prev) => Math.max(10, prev - 1))}
             disabled={chatFontSize <= 10}
@@ -152,7 +147,7 @@ export function ChatSettingsPanel({
           </button>
           <button
             type="button"
-            className={`chat-settings-modal__btn${chatFontSize === defaultFontSize ? ' chat-settings-modal__btn--muted' : ''}`}
+            className={`chat-settings__btn${chatFontSize === defaultFontSize ? ' chat-settings__btn--muted' : ''}`}
             aria-label="Reset font size"
             onClick={() => setChatFontSize(() => defaultFontSize)}
           >
@@ -160,14 +155,14 @@ export function ChatSettingsPanel({
           </button>
           <button
             type="button"
-            className="chat-settings-modal__btn"
+            className="chat-settings__btn"
             aria-label="Increase font size"
             onClick={() => setChatFontSize((prev) => Math.min(24, prev + 1))}
             disabled={chatFontSize >= 24}
           >
             A+
           </button>
-          <span className="chat-settings-modal__value">
+          <span className="chat-settings__value">
             {chatFontSize}px (
             {Math.round((chatFontSize / defaultFontSize) * 100)}%)
           </span>
@@ -176,11 +171,8 @@ export function ChatSettingsPanel({
 
       {/* #585: the same three named options and device-local mapping as the
           Settings Chat row, so the two surfaces cannot drift. */}
-      <div className="chat-settings-modal__section">
-        <label
-          className="chat-settings-modal__label"
-          htmlFor={answerDeliveryId}
-        >
+      <div className="chat-settings__section">
+        <label className="chat-settings__label" htmlFor={answerDeliveryId}>
           Answer delivery
         </label>
         <select
@@ -207,14 +199,14 @@ export function ChatSettingsPanel({
         </select>
         <p
           id="chat-settings-answer-delivery-hint"
-          className="chat-settings-modal__hint"
+          className="chat-settings__hint"
         >
           How replies appear while streaming.
         </p>
       </div>
 
-      <div className="chat-settings-modal__section">
-        <label className="chat-settings-modal__checkbox" htmlFor={reasoningId}>
+      <div className="chat-settings__section">
+        <label className="chat-settings__checkbox" htmlFor={reasoningId}>
           <Toggle
             id={reasoningId}
             checked={showReasoning}
@@ -225,8 +217,8 @@ export function ChatSettingsPanel({
         </label>
       </div>
 
-      <div className="chat-settings-modal__section">
-        <label className="chat-settings-modal__checkbox" htmlFor={toolsId}>
+      <div className="chat-settings__section">
+        <label className="chat-settings__checkbox" htmlFor={toolsId}>
           <Toggle
             id={toolsId}
             checked={showToolDetails}
@@ -237,8 +229,8 @@ export function ChatSettingsPanel({
         </label>
       </div>
 
-      <div className="chat-settings-modal__section">
-        <label className="chat-settings-modal__checkbox" htmlFor={autoHideId}>
+      <div className="chat-settings__section">
+        <label className="chat-settings__checkbox" htmlFor={autoHideId}>
           <Toggle
             id={autoHideId}
             checked={autoHideEnabled}
@@ -248,16 +240,13 @@ export function ChatSettingsPanel({
           />
           <span>Auto-hide dock</span>
         </label>
-        <p
-          id="chat-settings-autohide-hint"
-          className="chat-settings-modal__hint"
-        >
+        <p id="chat-settings-autohide-hint" className="chat-settings__hint">
           Collapse dock after 5 seconds of inactivity
         </p>
       </div>
 
-      <div className="chat-settings-modal__section">
-        <label className="chat-settings-modal__checkbox" htmlFor={autoFloatId}>
+      <div className="chat-settings__section">
+        <label className="chat-settings__checkbox" htmlFor={autoFloatId}>
           <Toggle
             id={autoFloatId}
             checked={featureSettings.autoFloatAgentBrowserSessions !== false}
@@ -272,7 +261,7 @@ export function ChatSettingsPanel({
           />
           <span>Automatically show agent browser sessions</span>
         </label>
-        <p id={autoFloatHintId} className="chat-settings-modal__hint">
+        <p id={autoFloatHintId} className="chat-settings__hint">
           When an agent drives a browser in this chat's Project and no pane
           shows it, float it over the chat. A session you close stays closed in
           that chat.
@@ -280,17 +269,17 @@ export function ChatSettingsPanel({
       </div>
 
       {sessionSummary && (
-        <fieldset className="chat-settings-modal__section">
-          <legend className="chat-settings-modal__label">This chat</legend>
+        <fieldset className="chat-settings__section">
+          <legend className="chat-settings__label">This chat</legend>
           {/* #3045: one labelled action. The two ways of putting a summary
               away fold into the menu, as on the summary card itself. */}
           <ActionRow
-            className="chat-settings-modal__control"
+            className="chat-settings__control"
             overflowLabel="More summary actions"
             primary={
               <button
                 type="button"
-                className="chat-settings-modal__btn"
+                className="chat-settings__btn"
                 disabled={sessionSummary.isGenerating}
                 onClick={() => {
                   sessionSummary.onGenerate();
@@ -327,25 +316,26 @@ export function ChatSettingsPanel({
               },
             ]}
           />
-          <p className="chat-settings-modal__hint">
-            Adds a summary above the chat.
-          </p>
+          <p className="chat-settings__hint">Adds a summary above the chat.</p>
         </fieldset>
       )}
 
       {developerToolsEnabled &&
       (onReplayConversation || replayCaptureSource) ? (
-        <fieldset className="chat-settings-modal__section">
-          <legend className="chat-settings-modal__label">Event replay</legend>
-          <ReplayCaptureControls
-            source={replayCaptureSource}
-            onOpen={onClose}
+        <fieldset className="chat-settings__section">
+          <legend className="chat-settings__label">Event replay</legend>
+          <LazyBoundary
+            load={loadReplayControls}
+            surface={{ id: 'replay-controls', label: 'replay controls' }}
+            componentProps={{ source: replayCaptureSource, onOpen: onClose }}
+            pending={<SkeletonBlock label="Loading replay controls" />}
+            shareAcrossMounts
           />
           {onReplayConversation && (
             <>
               <button
                 type="button"
-                className="chat-settings-modal__btn"
+                className="chat-settings__btn"
                 onClick={() => {
                   onReplayConversation();
                   onClose();
@@ -353,7 +343,7 @@ export function ChatSettingsPanel({
               >
                 Step through this chat
               </button>
-              <p className="chat-settings-modal__hint">
+              <p className="chat-settings__hint">
                 Opens a copy of this chat and plays its recorded events one at a
                 time. The live chat isn't changed.
               </p>
@@ -369,10 +359,10 @@ export function ChatSettingsPanel({
           so this is a link to the rest rather than a second copy of the
           state. It lands on the first row this panel does not offer, so
           "more" is literally where it takes you. */}
-      <div className="chat-settings-modal__section">
+      <div className="chat-settings__section">
         <button
           type="button"
-          className="chat-settings-modal__link"
+          className="chat-settings__link"
           onClick={() => {
             onClose();
             navigate(
@@ -383,16 +373,6 @@ export function ChatSettingsPanel({
           More chat settings
         </button>
       </div>
-
-      <ResponsiveSurfaceActions className="chat-settings-modal__actions">
-        <button
-          type="button"
-          className="chat-settings-modal__done"
-          onClick={onClose}
-        >
-          Done
-        </button>
-      </ResponsiveSurfaceActions>
-    </ResponsiveDialogSurface>
+    </Dialog>
   );
 }

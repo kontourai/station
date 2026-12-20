@@ -35,7 +35,9 @@ read the retained source before selecting a validation procedure.
 
 The [Task brief owner](../../src-server/services/projects/task-brief-source.ts)
 serves new dispatches and `get_task_brief`. With Task answer handoff enabled,
-it also supplies the first turn after an engine handoff. It shares one 16K-character bound
+it also supplies the first turn after an engine handoff. In another Session's brief,
+a chat an automation rule started keeps its line and state but not its last
+request or outcome. It shares one 16K-character bound
 across Task state, reviewed Project rules, guidance and source pointers. Scoped
 repository rules without a known relevant path stay lazy pointers. Omission
 counts and exact reviewed revisions remain visible. A smaller brief alone does
@@ -185,10 +187,11 @@ not a candidate.
 
 ## Review and use a learning
 
-In **Project settings → Sources → Learning review**, choose an exact standing
-record from a done Task, or a rated response whose canonical turn belongs to
-this Project. Edit the candidate's wording and expected effect, inspect its
-supporting and conflicting evidence, then submit an evaluation and decision.
+Choose **Review as learning** on a standing record in a done Task or on a
+rated response whose turn belongs to this Project. Edit the wording and expected
+effect, then [review the source revision and audience](knowledge.md#reviewed-learning-lifecycle)
+before submitting. In **Project settings → Sources → Learning review**, inspect
+the supporting and conflicting evidence, then submit an evaluation and decision.
 Knowledge Kit owns the revisioned lifecycle through its published API. Station
 stores no parallel candidate index or activation state.
 
@@ -258,8 +261,8 @@ summary compaction. Changing the switch affects the next turn.
 ### Inspect context and cache
 
 Enable **Context and cache inspector** on a personal Station and open the
-context meter in a Station Agent chat. The stats panel refreshes while open
-and shows the latest observed model step for the current turn. The token
+Usage tab from the context meter in a Station Agent chat. **Context and cache**
+refreshes while Usage is open and shows the latest observed model step for the current turn. The token
 breakdown estimates prompt parts independently of the provider's token count.
 Delegated work counts delegation tool content included in the prompt. The
 child conversation's own model usage remains in the usage tree.
@@ -322,7 +325,9 @@ or causal cost savings. Those remain separate acceptance observations.
 [Controlled visual captures](../learn/media/agent-efficiency-captures.json) retain
 390/1440 light/dark examples. The learning comparisons show access granted →
 read refused in the same captured component, with synthetic owner data. They do
-not establish a live account, installed app or causal savings result.
+not establish a live account, installed app or causal savings result. They predate
+the formatted source time, shared dialog layout and **Review proposal** step.
+Use them to compare access states. Follow the current review steps above.
 
 ## Run an isolated GitHub repair
 

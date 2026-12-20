@@ -48,7 +48,7 @@ describe('station dev-mode Vite proxy (#3254)', () => {
     );
   });
 
-  test('proxies exactly the paths the production UI listener forwards, to the instance port', () => {
+  test('routes the backend mounts and global invoke to the instance port', () => {
     const proxy = stationDevProxy({ STATION_DEV_API_PORT: '47310' });
     expect(Object.keys(proxy ?? {}).sort()).toEqual(
       [
@@ -58,14 +58,13 @@ describe('station dev-mode Vite proxy (#3254)', () => {
         '/acp',
         '/events',
         '/integrations',
+        '^/invoke(?:[?]|$)',
         '/config',
         '/bedrock',
         '/monitoring',
         '/scheduler',
         '/automations',
         '/notifications',
-        '/tools',
-        '/observability',
       ].sort(),
     );
     for (const entry of Object.values(proxy ?? {})) {
@@ -116,7 +115,7 @@ describe('station dev-mode Vite proxy (#3254)', () => {
     ).toBeUndefined();
   });
 
-  test('outside OAuth and MCP paths never reach the Vite backend proxy, including encoded paths', async () => {
+  test('Vite forwards visual questions and account callbacks while excluding outside OAuth and MCP paths', async () => {
     const hits: string[] = [];
     const backend = createHttpServer((req, res) => {
       hits.push(req.url ?? '');
@@ -150,7 +149,27 @@ describe('station dev-mode Vite proxy (#3254)', () => {
         'backend',
       );
       hits.length = 0;
+      const question = await fetch(`${origin}/invoke`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt: 'What changed?' }),
+      });
+      expect(await question.text()).toBe('backend');
+      expect(hits).toEqual(['/invoke']);
+      hits.length = 0;
+      const callback =
+        '/api/account-auth/callback/example?code=a%2Bb&state=c%3D';
+      const headers = { Accept: 'text/html,application/xhtml+xml' };
+      const response = await fetch(origin + callback, { headers });
+      expect(response.headers.get('x-backend-reached')).toBe('yes');
+      await fetch(`${origin}/api/account-auth/callback-extra/example`, {
+        headers,
+      });
+      expect(hits).toEqual([callback]);
+
+      hits.length = 0;
       for (const path of [
+        '/invoke-extra',
         '/oauth/register',
         '/mcp',
         '/.well-known/oauth-authorization-server',

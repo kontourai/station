@@ -407,7 +407,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
     };
   }
 
-  test('a refused test is recorded, redacted, and read back by the connection view', async () => {
+  test('a refused test returns a fixed reason and records a safe receipt', async () => {
     const { service: providerService } = refusingProviderService({
       apiKey: FIXTURE_CREDENTIAL,
     });
@@ -415,8 +415,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
 
     const result = await service.testConnection('anthropic-1');
     expect(result.healthy).toBe(false);
-    // The provider's own words reach the caller; the key it echoed does not.
-    expect(result.reason).toBe('401 invalid x-api-key: [redacted]');
+    expect(result.reason).toBe('The provider did not accept the key.');
     expect(result.reason).not.toContain(FIXTURE_CREDENTIAL);
     expect(result.checkedAt).toBeTruthy();
     // Review M2: the endpoint must not answer healthy:false beside a stored
@@ -426,14 +425,15 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
     const [view] = await service.listModelConnections();
     expect(view.readinessEvidence?.check).toMatchObject({
       status: 'failed',
-      reason: '401 invalid x-api-key: [redacted]',
+      reason: 'The provider refused these settings.',
+      source: 'catalog-discovery',
     });
     // "Ready" is what this used to say, from a saved string alone.
     expect(view.readinessEvidence?.level).toBe('discovered');
     expect(view.lastCheckedAt).toBeTruthy();
   });
 
-  test('a provider that swallows its own failure still reports the HTTP reason, redacted', async () => {
+  test('a flattened catalogue refusal reports only its category', async () => {
     const { service: providerService } = providerServiceFor(
       'silently-refusing-llm',
       { apiKey: FIXTURE_CREDENTIAL },
@@ -444,9 +444,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
     expect(result.healthy).toBe(false);
     // `listModels` alone answers [], which would have been reported as "no
     // models" — a different claim from "the provider refused".
-    expect(result.reason).toBe(
-      'Model catalog request failed with HTTP 401 for [redacted].',
-    );
+    expect(result.reason).toBe('The provider refused these settings.');
     expect(result.reason).not.toContain(FIXTURE_CREDENTIAL);
   });
 
@@ -479,8 +477,9 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
       status: 'failed',
       source: 'catalog-discovery',
     });
-    // The provider echoed the key into its error; discovery redacts before
-    // recording, exactly like the explicit test does.
+    expect(view.readinessEvidence?.check?.reason).toBe(
+      'The provider refused these settings.',
+    );
     expect(view.readinessEvidence?.check?.reason).not.toContain(
       FIXTURE_CREDENTIAL,
     );
@@ -552,7 +551,9 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
 
     const result = await service.testConnection('anthropic-1');
     expect(result.healthy).toBe(false);
-    expect(result.reason).toContain('chat refused: 401 unauthorized');
+    expect(result.reason).toBe(
+      'Check the address and the key, then try again.',
+    );
     expect(service.checkGatedModelConnectionIds()).toEqual(
       new Map([['anthropic-1', 'failed']]),
     );
@@ -572,8 +573,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
       const result = await service.testConnection('anthropic-1');
 
       expect(result.healthy).toBe(false);
-      expect(result.reason).toContain('refused a minimal chat request');
-      expect(result.reason).toContain('HTTP 401');
+      expect(result.reason).toBe('The provider did not accept the key.');
       expect(service.checkGatedModelConnectionIds().size).toBe(1);
     });
 
@@ -592,7 +592,7 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
       expect(result.reason).not.toContain('refused a minimal chat request');
     });
 
-    test('a failure carrying no status keeps the provider’s own words', async () => {
+    test('a failure carrying no status ignores the status in the message', async () => {
       const { service: providerService } = providerServiceFor(
         'no-catalog-chat-refused-llm',
         { defaultModel: 'gpt-tiny' },
@@ -601,7 +601,9 @@ describe('ConnectionService — provider check evidence (RT-06)', () => {
 
       const result = await service.testConnection('anthropic-1');
 
-      expect(result.reason).toBe('chat refused: 401 unauthorized');
+      expect(result.reason).toBe(
+        'Check the address and the key, then try again.',
+      );
     });
 
     test('a stream that produced nothing to judge is not a failure', async () => {
@@ -3399,7 +3401,7 @@ describe('ConnectionService', () => {
   // the engine is registered, so a failed settings write registers nothing:
   // the engine is never left registered on default (on) settings.
   describe('a native engine saved as turned off', () => {
-    const buildService = (updateAppConfig: any) => {
+    const buildService = (updateAppConfig: any, saveNative?: any) => {
       const providerService = {
         listProviderConnections: vi.fn(() => []),
         saveProviderConnection: vi.fn(),
@@ -3440,7 +3442,12 @@ describe('ConnectionService', () => {
         undefined,
         [],
         undefined,
-        { load: async () => registry, register, unregister: vi.fn() },
+        {
+          load: async () => registry,
+          register,
+          unregister: vi.fn(),
+          saveNative,
+        },
       );
       return { service, register, registry, getPrerequisites };
     };
@@ -3480,28 +3487,60 @@ describe('ConnectionService', () => {
       expect(getPrerequisites).not.toHaveBeenCalled();
     });
 
-    test('has its settings put back when its registration is then refused', async () => {
+    // #5832: the registry refuses inside the same registry state as the
+    // write, before it, so a refused save has nothing to put back.
+    test('writes nothing when its registry refuses it, and never puts settings back', async () => {
       const writes: any[] = [];
       const updateAppConfig = vi.fn(async (updates: any) => {
         writes.push(updates);
         return { defaultModel: 'claude-sonnet', ...updates };
       });
-      const { service, register } = buildService(updateAppConfig);
-      register.mockRejectedValue(
-        new Error('The registry changed while this was being saved.'),
-      );
+      const saveNative = vi.fn(async () => {
+        throw new Error('Engine connection already bound to another runtime.');
+      });
+      const { service, register } = buildService(updateAppConfig, saveNative);
 
       await expect(service.saveConnection(turnedOff as any)).rejects.toThrow(
-        /registry changed/,
+        /already bound/,
       );
 
-      expect(register).toHaveBeenCalledTimes(1);
-      expect(writes).toHaveLength(2);
+      expect(saveNative).toHaveBeenCalledWith('claude', expect.any(Function));
+      expect(writes).toEqual([]);
+      expect(register).not.toHaveBeenCalled();
+    });
+
+    test('writes its settings through the registry, once, before the registry registers it', async () => {
+      const writes: any[] = [];
+      const updateAppConfig = vi.fn(async (updates: any) => {
+        writes.push(updates);
+        return { defaultModel: 'claude-sonnet', ...updates };
+      });
+      const order: string[] = [];
+      const saveNative = vi.fn(
+        async (id: string, writeSettings: () => Promise<void>) => {
+          order.push('check');
+          await writeSettings();
+          order.push(`written:${writes.length}`);
+          built.registry.engineConnections.push({ id: id as never });
+          built.registry.defaultAgents.push({
+            id: agentId(id),
+            kind: 'engine-connection',
+            engineConnectionId: id as never,
+          });
+          order.push('register');
+        },
+      );
+      const built = buildService(updateAppConfig, saveNative);
+      const { service, register } = built;
+
+      await service.saveConnection(turnedOff as any);
+
+      expect(order).toEqual(['check', 'written:1', 'register']);
+      expect(writes).toHaveLength(1);
       expect(writes[0].agentConnections.claude).toMatchObject({
         enabled: false,
       });
-      // The first save had no settings map at all: the rollback leaves none.
-      expect(writes[1]).toEqual({ agentConnections: undefined });
+      expect(register).not.toHaveBeenCalled();
     });
   });
   // #4515 fix round 1: listing the engines (what Connections shows) must not

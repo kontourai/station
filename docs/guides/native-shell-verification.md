@@ -10,7 +10,7 @@ for that public path.
 
 ## WebView inspection by build channel
 
-Tauri 2.12.1 forwards its `devtools` Cargo feature to Wry 0.57. In a release
+Tauri 2.13.1 forwards its `devtools` Cargo feature to Wry 0.58. In a release
 build that makes the default WebView inspectable: Android enables WebView
 remote debugging, iOS enables Safari inspection, and desktop exposes its
 platform inspector. Station's default Cargo dependency no longer enables this
@@ -34,6 +34,37 @@ against a hostile device owner, root access, or a separately modified build.
 Cargo/config checks establish feature selection; verify actual inspector
 absence on installed Stable RC/final release artifacts and availability on an
 installed Nightly or debug artifact before claiming packaged-platform proof.
+
+## Verify native Feature Previews
+
+Start with all three switches off. Confirm that the shared Browser works,
+the tray menu opens and the app requests no extra notification permissions.
+Enable one preview at a time in Settings → Advanced → Feature Previews.
+
+- **Native Project browser** — Open the same HTTPS site twice from your own
+  live session. Confirm that the separate site starts at its origin and the
+  shared browser never receives its cookies. Check a second Project and a
+  second account. Close the window, clear local site data and reopen. On Linux,
+  resize the window, then close and reopen it to check the temporary store.
+  Verify that popups, downloads, cross-origin navigation and Station commands
+  are blocked. Change Stations during confirmation and while the site is open.
+- **Native attention badge** — On iOS with badge permission, compare the icon
+  and the bell while marking an item done, undoing, changing Stations and
+  disabling the preview. Verify a zero count clears the icon.
+- **Linux tray actions** — Verify that left activation opens Station and that
+  the tooltip tracks pending local access requests. Right-click should retain
+  the service menu. Disable the preview and repeat.
+
+To check desktop storage, set `STATION_TAURI_E2E_SITE_ORIGIN` to a disposable
+HTTPS origin that serves a page at `/` without redirecting or clearing storage.
+Run `npm run test:tauri-shell:build -- --lane=native-shell-previews`. The test
+writes short-lived marker cookies and local storage in two isolated profiles,
+then reads them back after close and cleanup. It uses synthetic account IDs.
+Without the variable, the lane checks only window lifecycle and origin rules.
+
+Record the platform, WebView version, build, identity, interaction and outcome.
+The [metadata test](../../src-desktop/src/ipc_contract.rs) checks command
+names and argument keys. It cannot prove device behavior.
 
 ## Build a development iOS simulator app
 
@@ -199,7 +230,7 @@ initialization still takes the lock, and missing initialized metadata refuses
 access instead of recreating the store.
 
 The [WebView adapter](../../src-ui/src/platform/native/authenticatedTransport.ts)
-receives response chunks as raw `ArrayBuffer` payloads on Tauri 2.12.1's channel,
+receives response chunks as raw `ArrayBuffer` payloads on Tauri's channel,
 with JSON control messages and reads of up to 64 KiB. Structured request bodies
 use base64 because the command also carries request metadata; bytes no longer
 cross that command as JSON number arrays. The host retains the 24 MiB decoded
@@ -406,6 +437,20 @@ The Rust suite separately checks delayed foreground and ordinary exchanges.
 
 ## What can run today
 
+The weekly macOS job checks the first step of relay setup. To repeat it
+with an unlocked Keychain, run the following in a disposable worktree.
+
+```sh
+npm run test:tauri-shell -- --build --lane=native-relay-key-prepare
+```
+
+The packaged WebView opens setup info twice with the same generated
+identity and a fresh home each time. Both launches must show the same
+public key and thumbprint while the route still needs confirmation.
+The test checks that its Keychain account was absent before setup,
+present after both launches and absent after cleanup. This covers local
+key storage. Approval and connection require separate checks.
+
 For the native relay-key approval ceremony on macOS, run the explicit shell
 lane from a disposable worktree:
 
@@ -441,6 +486,34 @@ Keychain accounts, plus loopback broker, coturn and Pion fixtures. The adapter
 and supervisor unit tests use injected boundaries. Neither their passing result
 nor the existence of the shell lane establishes a completed native run here.
 Mobile background renewal and packaged-platform acceptance remain separate.
+
+### A Station already running on this computer
+
+To watch the desktop app adopt a local Station over the pinned listener
+([design](../design/local-host-trust.md)), run this manual lane from a
+worktree with a built shell:
+
+```sh
+npm run test:tauri-shell -- --build --lane=native-local-service
+```
+
+The lane starts the production server in an isolated home with the
+`pinned-local-host` preview on, registers it as a service and launches the
+real shell. It checks that the app offers the Station before anything is
+sent, that one click enrolls over TLS pinned to the home's identity key and
+records one device, that the app's own connection probe then settles, that a
+second click mints nothing new, and that the socket bridge refuses a path
+outside its list. It writes `local-service-offer.png`,
+`local-service-connected.png` and `local-service-page.txt` under
+`.kontourai/tauri-shell-e2e/`.
+
+The lane uses the mock credential store, so it proves the app's behavior and
+not keychain custody. The app pauses its connection probe while its window
+is hidden; on a locked or asleep screen the lane records that and reports
+the window visible, as it is for a person using the app. A WebView on a
+locked screen also runs no animation frames, so do not read its screenshots
+as visual evidence unless the screen was unlocked. Terminals, voice and
+uploads are not driven through the running app by this lane.
 
 ### Relay-management source integration
 
@@ -1070,7 +1143,9 @@ NsdManager for `_station._tcp.local.` services with TXT `v=1` and `transport`.
 It returns resolved private host/port hints and optional TXT `appOrigin`, never
 credentials or authenticated Station identity. With the default-off dynamic
 publication preview, the adapter prefers a valid canonical HTTPS DNS app hint
-while retaining private LAN endpoint validation and legacy LAN fallback.
+while retaining private LAN endpoint validation and legacy LAN fallback. A
+`transport=https` advertisement (a loopback-only host) is kept only with a valid
+`appOrigin` and never falls back to its LAN address and port.
 Android requires API 34 for resolver cancellation; earlier
 versions report unavailable. iOS declares the exact Bonjour service and local
 network usage description. A fixed declared service does not require the

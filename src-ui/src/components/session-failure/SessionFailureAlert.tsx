@@ -1,6 +1,10 @@
 import type { ReactNode } from 'react';
 import { describeInternalStreamFailure } from '../../utils/chatErrorTranslation';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
+import {
+  ProviderAmbiguityRecovery,
+  type ProviderRecoveryTarget,
+} from '../ProviderAmbiguityRecovery';
 import './SessionFailureAlert.css';
 
 /**
@@ -19,12 +23,16 @@ import './SessionFailureAlert.css';
  */
 export function SessionFailureAlert({
   failureText,
+  failureCode,
+  target,
   note,
   className,
   testId = 'session-failure',
 }: {
   /** `sessionFailureText(session, events)` — `null` when nothing failed. */
   failureText: string | null;
+  failureCode?: string;
+  target?: ProviderRecoveryTarget;
   /**
    * One surface-specific sentence under the cause, for a surface that can say
    * something true about what happens NEXT. The dock says the session can be
@@ -47,7 +55,11 @@ export function SessionFailureAlert({
    */
   testId?: string;
 }) {
-  if (!failureText) return null;
+  const providerDefault = describeProviderDefaultFailure(
+    failureText ?? '',
+    failureCode,
+  );
+  if (!failureText && !providerDefault) return null;
   // The banner quotes the recorded cause VERBATIM (archive#3213: one fold,
   // one quote, two surfaces that cannot disagree) — with exactly one
   // rewrite: a cause whose entire content is a browser/parser internal
@@ -58,11 +70,12 @@ export function SessionFailureAlert({
   // paths, engine names) are never rewritten — see
   // `describeInternalStreamFailure`'s doc comment for why the full
   // translation table would misattribute them.
-  const displayText = describeInternalStreamFailure(failureText) ?? failureText;
+  const displayText = failureText
+    ? (describeInternalStreamFailure(failureText) ?? failureText)
+    : undefined;
   // A provider-configuration refusal is said in plain words (the summary
   // already opens with "Couldn’t start", so no "Failed:" lead) and the
   // recorded text stays behind Details.
-  const providerDefault = describeProviderDefaultFailure(failureText);
   return (
     <div
       className={className ? `session-failure ${className}` : 'session-failure'}
@@ -71,18 +84,25 @@ export function SessionFailureAlert({
     >
       {providerDefault ? (
         <>
-          <p className="session-failure__cause">{providerDefault.summary}</p>
-          <details className="session-failure__raw">
-            <summary>Details</summary>
-            <p>{failureText}</p>
-          </details>
+          <p className="session-failure__cause">
+            {providerDefault.body}{' '}
+            <ProviderAmbiguityRecovery target={target ?? {}} />
+          </p>
+          {failureText && (
+            <details className="session-failure__raw">
+              <summary>Details</summary>
+              <p>{failureText}</p>
+            </details>
+          )}
         </>
       ) : (
         <p className="session-failure__cause">
           <strong>Failed:</strong> {displayText}
         </p>
       )}
-      {note ? <p className="session-failure__note">{note}</p> : null}
+      {note && !providerDefault ? (
+        <p className="session-failure__note">{note}</p>
+      ) : null}
     </div>
   );
 }

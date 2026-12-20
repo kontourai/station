@@ -1,9 +1,9 @@
 import type { DeploymentAuthenticationConfiguration } from '@kontourai/station-contracts/deployment-authentication';
-import { isProjectKnowledgeRoot } from '@kontourai/station-contracts/knowledge-store';
 import { sessionLifecycleOutcome } from '@kontourai/station-contracts/session-lifecycle';
 import { analyticsHomeExportActivation } from '../../analytics/analytics-activation.js';
 import { ReviewedTariffConfigurationService } from '../../analytics/reviewed-tariff-config.js';
 import { servesCoordinatorSession } from '../../capabilities/station-capability-flags.js';
+import { pluginAgentInstallationBinding } from '../../domain/plugin-agent-ownership.js';
 import { parseProjectPortableIdentity } from '../../domain/project-identity-record.js';
 import {
   getBrandingProvider,
@@ -17,8 +17,12 @@ import { OpenCodeSessionSource } from '../../providers/sessions/opencode-session
 import { createConversationMessageReader } from '../../routes/chat/conversation-message-reader.js';
 import { agentTerminalsFor } from '../../services/acp/acp-session-terminals.js';
 import { engineSignIn } from '../../services/acp/engine-sign-in.js';
+import type { ChatAppCore } from '../../services/chat-apps/chat-app-core.js';
+import type { HostConfiguredChatChannelAdapter } from '../../services/chat-apps/chat-channel-adapter-registry.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { lanListenersFor } from '../../services/connections/lan-listener.js';
 import { NativeSurfaceRegistry } from '../../services/connections/native-surface-registry.js';
+import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
 import type { RelayInvitationOwner } from '../../services/connections/relay-invitation-owner.js';
 import {
   commitAccountSharingAtBoot,
@@ -60,8 +64,16 @@ import {
   pluginActivationCompositionPermit,
   preparePluginActivationComposition,
 } from '../../services/plugins/plugin-activation-composition.js';
+import { PluginBrowserRecovery } from '../../services/plugins/plugin-browser-recovery.js';
 import { createLocalPluginInstallationHost } from '../../services/plugins/plugin-installation-local.js';
 import type { PluginInstallationHost } from '../../services/plugins/plugin-installation-service.js';
+import { PluginOperationalContributions } from '../../services/plugins/plugin-operational-contributions.js';
+import {
+  hasExactPluginGrant,
+  pluginGatewayTools,
+  type ResolvePluginGateways,
+  resolvePluginGateways,
+} from '../../services/plugins/plugin-tool-gateway.js';
 import {
   createLocalRegistryTrustPolicyAuthority,
   type RegistryTrustPolicyAuthority,
@@ -77,7 +89,7 @@ import { ProjectManifestStore } from '../../services/projects/project-manifest-s
 import { createProjectMembershipRuntime } from '../../services/projects/project-membership-runtime.js';
 import { createProjectNativeToolLoader } from '../../services/projects/project-native-tools.js';
 import { hasProjectS3Sources } from '../../services/projects/project-s3-sources.js';
-import { projectMcpServers } from '../../services/projects/project-tools.js';
+import { resolveProjectMcpServers } from '../../services/projects/project-tools.js';
 import { NativeRelayEnrollmentJournal } from '../../services/relay/native-relay-enrollment-journal.js';
 import { ConnectionSigningKeyStore } from '../../services/ssh/connection-signing-key-store.js';
 import {
@@ -97,6 +109,10 @@ import {
   type LearningReviewRuntime,
 } from '../learning-review-runtime.js';
 import { createCanonicalTaskSourceReader } from '../task-source-read-authority.js';
+import {
+  type AutomationChatHoldForBrief,
+  briefWithholds,
+} from './automation-chat-hold-for-brief.js';
 import {
   createNativeDeviceProofRuntime,
   type NativeApplicationConnectorConfiguration,
@@ -120,6 +136,7 @@ import {
   engineConnectionId,
   parseEngineId,
 } from '@kontourai/station-contracts/agent-identity';
+import { CHAT_HOST_IMAGES_PREVIEW_ID } from '@kontourai/station-contracts/chat-host-images';
 import type { AppConfig } from '@kontourai/station-contracts/config';
 import {
   type BuiltinAgentEngineBinding,
@@ -153,8 +170,7 @@ import {
   acquireStationHomeRuntimeLease,
   type StationHomeRuntimeLease,
 } from '@kontourai/station-shared/station-home-lifecycle';
-import { Agent, AgentRegistry, type Tool, VoltAgent } from '@voltagent/core';
-import type { HonoServerConfig } from '@voltagent/server-hono';
+import { Agent, AgentRegistry, VoltAgent } from '@voltagent/core';
 import packageJson from '../../../package.json' with { type: 'json' };
 import { FileMemoryAdapter } from '../../adapters/file/memory-adapter.js';
 import type { UsageAggregator } from '../../analytics/usage-aggregator.js';
@@ -236,6 +252,7 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
+import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -247,8 +264,10 @@ import type { NotificationService } from '../../services/notifications/notificat
 import type { OperationalEventPublisher } from '../../services/operational-events/operational-event-outbox.js';
 import { createRuntimeLifecycleOperationalEvent } from '../../services/operational-events/runtime-lifecycle-operational-event.js';
 import type { AttachedSessionFollowService } from '../../services/orchestration/attached-session-follow-service.js';
+import { ChatHostImagesSetting } from '../../services/orchestration/chat-host-images-setting.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
 import { OrchestrationStreamPresence } from '../../services/orchestration/orchestration-stream-presence.js';
 import type { ProjectTaskRoomRuntime } from '../../services/orchestration/project-task-room-runtime.js';
@@ -268,6 +287,7 @@ import {
   type WorkspacePathResolver,
 } from '../../services/projects/project-workspace-path.js';
 import type { ProposedChangeService } from '../../services/projects/proposed-change-service.js';
+import { RepositoryAcquisitionService } from '../../services/projects/repository-acquisition-service.js';
 import { composeTaskBriefSource } from '../../services/projects/task-brief-source.js';
 import { composeTaskDispatcher } from '../../services/projects/task-dispatch-composition.js';
 import type { TaskDispatcher } from '../../services/projects/task-dispatcher.js';
@@ -354,8 +374,11 @@ import {
   composeProjectWorkingRuntime,
   type ProjectWorkingRuntime,
 } from '../project-working-configuration-runtime.js';
+import { externalMcpWildcardRequiresConsent } from '../tools/tool-approval.js';
 import { isAutoApprovedExternalTool } from '../tools/tool-executor.js';
 import { composeLocalMedia } from './local-media-runtime.js';
+import type { StationHttpApp } from './station-http-app.js';
+import type { StationHttpServer } from './station-http-server.js';
 
 /**
  * The recovery Adapter accepts only Station runtime connection identities.
@@ -506,6 +529,7 @@ import {
 } from '../../routes/chat/chat-title-generation.js';
 import type { AccountSharingRuntimeState } from '../../routes/system/account-sharing-routes.js';
 import { getCachedUser } from '../../routes/system/auth.js';
+import { SecurityAuditLog } from '../../security/security-audit-log.js';
 import { runAsStationServer } from '../../security/station-server-scope.js';
 import type { BrowserService } from '../../services/browser/browser-service.js';
 import type { DeviceSessionService } from '../../services/devices/device-session-service.js';
@@ -581,6 +605,7 @@ import { guardRuntimeGenerationTools } from '../tools/runtime-generation-tools.j
 import type {
   DispatchEvidenceSource,
   DispatchFleetRouting,
+  ITool,
   RuntimeContext,
 } from '../types.js';
 import {
@@ -663,6 +688,8 @@ export interface StationRuntimeOptions {
   authentication?: DeploymentAuthenticationConfiguration;
   localAccounts?: LocalAccountConfiguration;
   pluginInstallationHost?: PluginInstallationHost;
+  /** Trusted host registrations. Package manifests cannot load a transport. */
+  chatChannelAdapters?: readonly HostConfiguredChatChannelAdapter[];
   projectHomeDir?: string;
   port?: number;
   host?: string;
@@ -751,10 +778,15 @@ export class StationRuntime {
   /** One persistent grant store shared by default and persisted managed agents. */
   private readonly unattendedGrantStore: UnattendedGrantStore;
   private readonly discordGatewayService: DiscordGatewayService;
+  readonly chatApps: ChatAppCore;
+  private readonly pluginBrowserRecovery: PluginBrowserRecovery;
+  private readonly pluginOperationalContributions: PluginOperationalContributions;
   private readonly resolveUnattendedGrant: NonNullable<
     AgentHooksDeps['resolveUnattendedGrant']
   >;
   private voltAgent?: VoltAgent;
+  /** #6654: Station's API server; Station, not VoltAgent, stops it. */
+  private httpServer?: StationHttpServer;
   private mcpConfigs: Map<string, MCPConnection> = new Map();
   private readonly mcpCustody = new MCPLocalConnectionCustody();
   private mcpConnectionStatus: Map<
@@ -770,8 +802,8 @@ export class StationRuntime {
   private agentMetadataMap: Map<string, any> = new Map();
   private agentSpecs: Map<string, AgentSpec> = new Map(); // Cache agent specs
   private memoryAdapters: Map<string, FileMemoryAdapter> = new Map();
-  private agentTools: Map<string, Tool<any>[]> = new Map(); // Cache loaded tools per agent
-  private globalToolRegistry: Map<string, Tool<any>> = new Map(); // All unique tools by name
+  private agentTools: Map<string, ITool[]> = new Map(); // Cache loaded tools per agent
+  private globalToolRegistry: Map<string, ITool> = new Map(); // All unique tools by name
   private agentFixedTokens: Map<
     string,
     { systemPromptTokens: number; mcpServerTokens: number }
@@ -1004,6 +1036,7 @@ export class StationRuntime {
         this.orchestrationEventStore.conversationForSession(threadId)
           ?.conversationId ?? threadId,
       ),
+    resolvePluginGateways: (input) => this.resolvePluginGateways(input),
     resolveMcpOAuth: (input) => this.resolveExternalMcpOAuth(input),
     nativeSessionOwnership: {
       assertMutable: (sessionId) =>
@@ -1141,6 +1174,7 @@ export class StationRuntime {
           return this.codexToolDispatch(request);
         },
       }),
+    resolvePluginGateways: (input) => this.resolvePluginGateways(input),
     resolveMcpOAuth: (input) => this.resolveExternalMcpOAuth(input),
     nativeSessionOwnership: {
       assertMutable: (sessionId) =>
@@ -1276,6 +1310,10 @@ export class StationRuntime {
       selectCredentialFromSettings('muse', settings),
   };
   private museAdapter = new MuseAdapter({
+    getConnectionLaunch: async () => ({
+      binaryPath: (await this.configLoader.loadAppConfig()).agentConnections
+        ?.muse?.config?.binaryPath,
+    }),
     // A host on a schema fingerprint nobody verified is checked against its
     // own schema export (`muse-serve-schema.ts`).
     serve: { schemaCommandRunner: runMuseSchemaCommand },
@@ -1308,6 +1346,11 @@ export class StationRuntime {
   // every selection takes the disabled branch.
   private copilotSdkPreview: FeaturePreviewSelector | undefined;
   private copilotSdkAdapter = new CopilotSdkAdapter({
+    getConnectionLaunch: async () => ({
+      binaryPath: (await this.configLoader.loadAppConfig()).agentConnections?.[
+        'copilot-sdk'
+      ]?.config?.binaryPath,
+    }),
     preview: {
       select: (branches) =>
         this.copilotSdkPreview
@@ -1363,6 +1406,7 @@ export class StationRuntime {
   private layoutService!: LayoutService;
   private storageAdapter!: FileStorageAdapter;
   private projectService!: ProjectService;
+  private repositoryAcquisitions!: RepositoryAcquisitionService;
   private providerService!: ProviderService;
   private proposedChangeService!: ProposedChangeService;
   private connectionService!: ConnectionService;
@@ -1383,6 +1427,13 @@ export class StationRuntime {
   private readonly workItemObserver: WorkItemObserver =
     new GitHubWorkItemObserver();
   /** #4508: Task follow-ups; the scheduler's poller writes, briefs read. */
+  /**
+   * #5869: whether a Session is a held automation chat kept from another
+   * Session's Agent. The routes compose the hold after the dispatcher, so
+   * they fill this in; until then every other Session's last turn is
+   * withheld from a dispatch brief (`briefWithholds`).
+   */
+  private readonly automationChatHoldForBrief: AutomationChatHoldForBrief = {};
   private readonly taskFollowUps = new TaskFollowUpStoreHolder(() =>
     taskFollowUpStorePath(this.configLoader.getProjectHomeDir()),
   );
@@ -1397,6 +1448,7 @@ export class StationRuntime {
     {};
   private voiceService!: VoiceSessionService;
   private voiceWsAttached = false;
+  private runtimeVoiceAgentProvisioned = false;
   private acpBridge: ACPManager;
   private feedbackService: FeedbackService;
   private environmentSecurityService: EnvironmentSecurityService;
@@ -1411,6 +1463,66 @@ export class StationRuntime {
   /** archive#1398 — see {@link StationRuntime.fleetProbes}. */
   private fleetProbeService: FleetProbeService | undefined;
   private readonly featurePreviews: FeaturePreviewRegistry;
+  private pluginGatewayPreview?: FeaturePreviewSelector;
+  private readonly pluginGatewayEnabled = () =>
+    this.pluginGatewayPreview?.select({
+      enabled: () => true,
+      disabled: () => false,
+    }) === true;
+  private readonly pluginGatewaySource = async (slug: string, id: string) => {
+    if (
+      !this.pluginGatewayEnabled() ||
+      !/^[a-z0-9][a-z0-9-]*$/.test(slug) ||
+      !/^agent-plugin-[a-f0-9]{24}$/.test(id)
+    )
+      return undefined;
+    const marker = () =>
+      pluginAgentInstallationBinding(
+        join(this.configLoader.getProjectHomeDir(), 'agents', slug),
+      );
+    const owner = marker();
+    if (!owner?.generation) return undefined;
+    const preview = this.featurePreviews.generation('plugin-tool-gateway');
+    const origin = (await this.configLoader.listIntegrations()).find(
+      (t) => t.id === id,
+    )?.origin;
+    if (origin?.kind !== 'plugin' || origin.pluginName !== owner.plugin)
+      return undefined;
+    const generation = JSON.stringify([
+      owner.plugin,
+      owner.generation,
+      preview,
+    ]);
+    const spec = await this.configLoader.loadAgent(slug);
+    const { definition, contributed } =
+      await this.configLoader.loadIntegrationWithOwnership(id);
+    if (
+      !contributed ||
+      definition.id !== id ||
+      marker()?.generation !== owner.generation ||
+      this.featurePreviews.generation('plugin-tool-gateway') !== preview ||
+      !this.pluginGatewayEnabled()
+    )
+      return undefined;
+    const names = pluginGatewayTools(spec, definition);
+    return names.length ? { definition, generation, names } : undefined;
+  };
+  private readonly resolvePluginGateways: ResolvePluginGateways = (input) =>
+    resolvePluginGateways(input, {
+      port: this.port,
+      source: this.pluginGatewaySource,
+      policy: (launch) =>
+        this.resolveExternalPreToolPolicy(launch, 'authentic', true),
+      active: (thread) => this.orchestrationService.hasActiveTurn(thread),
+      mcp: this.mcpService,
+      audit: (server, tool, outcome) =>
+        this.logger.info('Plugin tool gateway', {
+          server,
+          tool,
+          outcome,
+          threadId: input.threadId,
+        }),
+    });
   private localV1GatewayPreview?: FeaturePreviewSelector;
   private lspCodeIntelligence?: {
     preview: FeaturePreviewSelector;
@@ -1450,7 +1562,8 @@ export class StationRuntime {
       enabled: () => true,
       disabled: () => false,
     }) === true;
-  private chatHostImagesPreview!: FeaturePreviewSelector;
+  /** Chat images from the host (`AppConfig.chatHostImages`), graduated. */
+  private chatHostImages!: ChatHostImagesSetting;
   private memberPasskeysPreview!: FeaturePreviewSelector;
   /** #4305: gates the Settings control, not deployment configuration. */
   private accountSharingSettingPreview!: FeaturePreviewSelector;
@@ -1587,6 +1700,7 @@ export class StationRuntime {
   private async resolveExternalPreToolPolicy(
     input: ProviderSessionStartInput,
     toolNameProvenance: 'authentic' | 'self-reported',
+    gateway = false,
   ): Promise<StagedPreToolPolicyEvaluator | undefined> {
     if (!input.agent) return undefined;
     let generation: PreToolPolicyGeneration;
@@ -1614,7 +1728,12 @@ export class StationRuntime {
     // Rebuilt whenever the binding advances, so the approval guardian is
     // never one built from a replaced app configuration.
     const build = () =>
-      this.buildExternalPreToolPolicy(input, toolNameProvenance, generation);
+      this.buildExternalPreToolPolicy(
+        input,
+        toolNameProvenance,
+        generation,
+        gateway,
+      );
     let evaluate = build();
     let builtAt = generation.revision();
     return async (tool, invocation, options) => {
@@ -1778,10 +1897,27 @@ export class StationRuntime {
     input: ProviderSessionStartInput,
     toolNameProvenance: 'authentic' | 'self-reported',
     generation: PreToolPolicyGeneration,
+    gateway: boolean,
   ): StagedPreToolPolicyEvaluator {
     const spec = generation.spec;
+    const requiresSourceConsent = (toolName: string) =>
+      externalMcpWildcardRequiresConsent(
+        toolName,
+        input.agent,
+        toolNameProvenance,
+        spec.tools?.unattendedAutoApprove,
+      );
     return createStagedPreToolPolicyEvaluator({
-      spec,
+      spec: {
+        ...spec,
+        tools: input.agent?.askBeforeUse
+          ? {
+              mcpServers: [],
+              ...spec.tools,
+              askBeforeUse: input.agent.askBeforeUse,
+            }
+          : spec.tools,
+      },
       pullRequestWatchPolicy: this.pullRequestWatchPolicy,
       autopilotActive: (invocation: import('../types.js').InvocationContext) =>
         this.orchestrationService?.isAutopilotActiveFor(
@@ -1791,15 +1927,24 @@ export class StationRuntime {
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
+        const projectSlug = input.metadata?.projectSlug;
+        const project =
+          typeof projectSlug === 'string'
+            ? this.projectService.getProject(projectSlug)
+            : spec.project
+              ? this.projectService.getProject(spec.project)
+              : undefined;
         policy.assertAgent(
           input.agent!.slug,
           spec,
-          typeof input.metadata?.projectSlug === 'string'
-            ? this.projectService.getProject(input.metadata.projectSlug).id
-            : spec.project
-              ? this.projectService.getProject(spec.project).id
-              : undefined,
-          input.agent?.toolServers?.map((server) => server.id) ?? [],
+          project?.id,
+          input.agent?.toolServers
+            ?.filter(
+              (server) =>
+                server.id !== 'station-control' || !server.coordinatorDerived,
+            )
+            .map((server) => server.id) ?? [],
+          project?.name,
         );
       },
       agentPolicyService: getAgentPolicyService(this.logger),
@@ -1822,7 +1967,17 @@ export class StationRuntime {
       },
       resolveUnattendedGrant: this.resolveUnattendedGrant,
       toolNameMapping: this.toolNameMapping,
+      toolApprovalRules: (tool) =>
+        requiresSourceConsent(tool.toolName)
+          ? { mcpServers: [], askBeforeUse: [tool.toolName] }
+          : undefined,
+      // The gateway already matched the exact live unattended grant. Keep
+      // the unattended guardian and hard denies ahead of that grant.
+      isUnattendedGranted: (tool) =>
+        gateway && hasExactPluginGrant(spec, tool.toolName),
       isGranted: (tool) =>
+        !gateway &&
+        !requiresSourceConsent(tool.toolName) &&
         isAutoApprovedExternalTool(
           tool.toolName,
           input.agent?.autoApprove,
@@ -1997,6 +2152,13 @@ export class StationRuntime {
         projectHomeDir,
         watchFiles: true,
         enforceHomeSchema: true,
+        // The runtime opens its EventStore after constructing the loader.
+        sharedComputePublication: {
+          begin: (kind, id) =>
+            this.orchestrationEventStore
+              .sharedComputeGenerations()
+              .begin(kind, id),
+        },
         integrationSources: [agentPluginLoader],
         pluginAgentAdmission: (pluginId, generation, composition) =>
           agentPluginLoader.admitsPluginAgent(
@@ -2009,10 +2171,14 @@ export class StationRuntime {
       if (
         this.managedPolicy &&
         !managedPolicyAllowsRemoteClients(this.managedPolicy.summary)
-      )
+      ) {
         lanDiscoveryFor(this.configLoader).refuseByManagedPolicy(
           managedRemoteClientsDenial(this.managedPolicy.summary),
         );
+        lanListenersFor(this.configLoader).refuseByManagedPolicy(
+          managedRemoteClientsDenial(this.managedPolicy.summary),
+        );
+      }
       // archive#3063: the built-in tool servers' spawn identity (dist path,
       // STATION_API_BASE/STATION_PORT) is THIS instance's property, resolved
       // fresh on every `loadIntegration` — never read from, and never
@@ -2102,10 +2268,33 @@ export class StationRuntime {
         projectHomeDir,
         this.logger,
       );
+      this.featurePreviews.bind({
+        id: 'usage-status-capsule',
+        label: 'Usage status in the header',
+        description:
+          'See reported subscription limits and reset times from the header. Station refreshes the readings while the app is open.',
+      });
+      this.featurePreviews.bind({
+        id: 'settings-overview',
+        label: 'Settings overview',
+        description:
+          'Open Settings to an overview of your account, this device, and the Stations you can reach.',
+      });
       if (
         !isHostedTenantExecutionRequired() &&
         !loadHostedTenantRegistryFromEnvironment()
       ) {
+        if (
+          !this.localAccountConfiguration &&
+          !this.authenticationConfiguration
+        ) {
+          this.pluginGatewayPreview = this.featurePreviews.bind({
+            id: 'plugin-tool-gateway',
+            label: 'Plugin tools for external engines',
+            description:
+              'Let external engines call installed plugin tools approved for unattended use through Station. Calls can run plugin code or contact outside services.',
+          });
+        }
         this.localV1GatewayPreview = this.featurePreviews.bind({
           id: 'local-v1-gateway',
           label: 'Local API gateway',
@@ -2166,13 +2355,10 @@ export class StationRuntime {
             (await this.configLoader.loadAppConfig()).trustedConsentOrigin,
           legacyOrigin: this.consentChannel.trustedOrigin,
         });
-        lanDiscoveryFor(this.configLoader).setAppOriginResolver(async () => {
-          const publication = await this.routePublications!.resolve();
-          return publication.status !== 'disabled' &&
-            publication.appOrigins.length === 1
-            ? publication.appOrigins[0]
-            : undefined;
-        });
+        const routePublications = this.routePublications;
+        lanDiscoveryFor(this.configLoader).setAppOriginResolver(() =>
+          routePublications.nearbyAppOrigin(),
+        );
         // #6048: Connect a device sets up Tailscale Serve for this Station
         // on request. A hosted runtime has no host tailnet to publish on.
         this.hostReachabilityPreview = this.featurePreviews.bind({
@@ -2181,6 +2367,38 @@ export class StationRuntime {
           description:
             'When a phone cannot reach this Station, Connect a device says why and can make it reachable on your tailnet with Tailscale Serve on a free HTTPS port.',
         });
+        // #6048: the listener reads this at every check (every 5 s), so
+        // turning the preview off closes the Wi-Fi listeners within one.
+        const lanListenerPreview = this.featurePreviews.bind({
+          id: 'lan-listener',
+          label: 'Wi-Fi connections',
+          description:
+            'Let a Station that accepts only local connections, such as the desktop app, also accept unencrypted connections from devices on the same Wi-Fi once its operator turns that on.',
+        });
+        lanListenersFor(this.configLoader).setPreview(() =>
+          lanListenerPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        );
+        // #6019: the listener reads this at every check (every 5 s) and on
+        // every request, so turning the preview off closes it within one.
+        const pinnedLocalHostPreview = this.featurePreviews.bind({
+          id: 'pinned-local-host',
+          label: 'Private connection for the Station app',
+          description:
+            'Let the Station app and CLI on this computer connect over an encrypted local listener that proves it is this Station, and sign in by proving access to your Station home.',
+        });
+        const pinnedHostListener = pinnedHostListenerFor(this.configLoader);
+        pinnedHostListener.bindLog((message, detail) =>
+          this.logger.warn(message, detail),
+        );
+        pinnedHostListener.setPreview(() =>
+          pinnedLocalHostPreview.select({
+            enabled: () => true,
+            disabled: () => false,
+          }),
+        );
         this.reviewedTariffsPreview = this.featurePreviews.bind({
           id: 'reviewed-usage-tariffs',
           label: 'Reviewed tariff sources',
@@ -2200,7 +2418,7 @@ export class StationRuntime {
             'Try another Model Connection after an explicit availability refusal. The next connection receives the request and may incur charges.',
         });
       }
-      this.bindChatHostImagesPreview();
+      this.composeChatHostImagesSetting();
       this.bindMemberPasskeysPreview();
       this.bindAccountSharingSettingPreview();
       this.bindCoordinatorSessionPreview();
@@ -2266,7 +2484,30 @@ export class StationRuntime {
           logger: this.logger,
           projectHomeDir,
         });
-      this.unattendedGrantStore = new UnattendedGrantStore(projectHomeDir);
+      this.pluginBrowserRecovery = new PluginBrowserRecovery(
+        projectHomeDir,
+        process.env.STATION_SHELL_SAFE_MODE === '1',
+      );
+      this.pluginOperationalContributions = new PluginOperationalContributions({
+        homeDir: projectHomeDir,
+        journal:
+          this.orchestrationEventStore.createPackageMcpAdmissionJournal(),
+        recovery: this.pluginBrowserRecovery,
+        preview: this.featurePreviews.bind({
+          id: 'plugin-operational-contributions',
+          label: 'Plugin operational contributions',
+          description:
+            'Discover consented Automation triggers and Orbit agent templates, and enable consented Chat-App transports supplied by this host.',
+        }),
+      });
+      this.chatApps = this.pluginOperationalContributions.createChatAppCore(
+        options.chatChannelAdapters,
+      );
+      this.unattendedGrantStore = new UnattendedGrantStore(
+        projectHomeDir,
+        undefined,
+        new SecurityAuditLog(projectHomeDir),
+      );
       // #2377 slice C2b: a bound Discord conversation on a saved Environment
       // forwards through the remote seam, as the routes do. Built once, here;
       // the SSH service is assigned later in startup, so it is read at call
@@ -2283,6 +2524,7 @@ export class StationRuntime {
       this.discordGatewayService = new DiscordGatewayService({
         homeDir: projectHomeDir,
         logger: this.logger,
+        chatApps: this.chatApps,
         // #4519: Discord commands come from off this machine.
         ...(this.managedPolicy &&
         !managedPolicyAllowsRemoteClients(this.managedPolicy.summary)
@@ -2412,6 +2654,10 @@ export class StationRuntime {
         services.secretBindingIntegrationAdministration;
       this.layoutService = services.layoutService;
       this.projectService = services.projectService;
+      this.repositoryAcquisitions = new RepositoryAcquisitionService(
+        this.configLoader.getProjectHomeDir(),
+        () => this.projectService.listProjects(),
+      );
       this.providerService = services.providerService;
       this.proposedChangeService = services.proposedChangeService;
       this.knowledgeService = services.knowledgeService;
@@ -2434,6 +2680,10 @@ export class StationRuntime {
       // same composition seam for the identical reason.
       this.taskGraphService = new TaskGraphService(projectHomeDir, {
         projectService: this.projectService,
+        fleetAssignmentProject: (subject) =>
+          this.orchestrationEventStore
+            .flowAssignmentStore()
+            .activeProject(subject),
         localProjectIdFor: (identity) =>
           localProjectIdFor(this.projectService, identity),
         workflowSidecarReader: new WorkflowSidecarService({
@@ -4261,6 +4511,7 @@ export class StationRuntime {
   }
 
   private applyPersistedNetworkConfiguration(config: AppConfig): void {
+    void lanListenersFor(this.configLoader).configure(config);
     void lanDiscoveryFor(this.configLoader).configure(config);
     this.usageTelemetry?.reconfigure(config, true);
     reconfigureOtelTelemetryDelivery(config);
@@ -4274,6 +4525,14 @@ export class StationRuntime {
         continue;
       // HTTP is already listening: a saved withdrawal must survive late construction.
       const telemetry = new UsageTelemetryService({
+        installationPreview: isHostedTenantExecutionRequired()
+          ? undefined
+          : this.featurePreviews.bind({
+              id: 'installation-analytics',
+              label: 'Installation analytics',
+              description:
+                'Offer optional linked usage reports in Privacy & sharing. Sharing requires a separate choice.',
+            }),
         pluginTelemetry: this.registryTrustPolicyAuthority
           ? {
               homeDir: this.configLoader.getProjectHomeDir(),
@@ -4417,6 +4676,7 @@ export class StationRuntime {
           provenanceGeneration!,
           this.secretBindingAdministration,
           this.mcpCustody,
+          true,
         )),
         // The built-in default bypasses persisted-agent framework loading.
         // Add only the private native tool here, never through MCP/public
@@ -4503,8 +4763,10 @@ export class StationRuntime {
     await bootstrapRuntimeVoiceAgent({
       agentSpecs: this.agentSpecs.values(),
       configLoader: this.configLoader,
-      createVoltAgentInstance: async (slug) =>
-        this.createVoltAgentInstance(slug),
+      createVoltAgentInstance: async (slug) => {
+        this.runtimeVoiceAgentProvisioned = true;
+        return this.createVoltAgentInstance(slug);
+      },
       agentTools: this.agentTools,
       logger: this.logger,
     });
@@ -4790,6 +5052,18 @@ export class StationRuntime {
         },
       );
     }
+    // Chat images from the host graduated while on by default: carry a saved
+    // off choice into the setting before anything reads it for Settings. A
+    // failed write keeps the choice anyway (the setting reads the saved
+    // choice while its key is absent) and is tried again next start.
+    try {
+      await this.chatHostImages.migrateSavedPreviewChoice();
+    } catch (error) {
+      this.logger?.warn?.(
+        'Chat images from the host: the saved choice was not written to Settings',
+        { error },
+      );
+    }
     if (nativeProofEnabled && !this.nativeDeviceProofPilot) {
       this.nativeDeviceProofPilot = createNativeDeviceProofRuntime({
         flag: nativeProofFlag,
@@ -4940,17 +5214,29 @@ export class StationRuntime {
       await this.connectionService.migrateLegacyCredentialApplicationsAtStartup();
       // Compatibility writes are a configuration phase, not part of the
       // revision-fenced agent-construction phase inside initializeRuntime.
+      // Third-party history is an ordinary setting (graduated 2026-12-18);
+      // hosted Stations serve none of it. The retired preview's saved choice
+      // is carried over once, before any route can read the setting.
+      const externalSessionHistorySettings = isHostedTenantExecutionRequired()
+        ? undefined
+        : new ExternalSessionHistorySettingsStore({
+            homeDir: this.configLoader.getProjectHomeDir(),
+            logger: this.logger,
+          });
+      try {
+        await externalSessionHistorySettings?.migrateFromPreview();
+      } catch (error) {
+        // The setting stays unwritten, so it reads as off; the next start
+        // tries again.
+        this.logger.warn(
+          'Third-party history settings could not be carried over',
+          { error: error instanceof Error ? error.message : String(error) },
+        );
+      }
       initialized = await initializeRuntime(
         createRuntimeInitializationDeps({
           stationAgentPromptPolicy: this.stationAgentPromptPolicy,
-          externalSessionHistoryPreview: isHostedTenantExecutionRequired()
-            ? undefined
-            : this.featurePreviews.bind({
-                id: 'external-session-history',
-                label: 'Third-party history',
-                description:
-                  'Browse older conversations in History and import them individually.',
-              }),
+          externalSessionHistorySettings,
           attachedSessionSources: [
             this.claudeTranscriptSource,
             this.codexRolloutSource,
@@ -4971,19 +5257,19 @@ export class StationRuntime {
           timers: this.timers,
           configLoader: this.configLoader,
           storageAdapter: this.storageAdapter,
+          repositoryAcquisitions: this.repositoryAcquisitions,
           validateProjectTools: async (slug, spec, input) => {
             const policy = new ToolLibraryService(
               this.configLoader.getProjectHomeDir(),
             );
-            policy.assertAgent(
-              slug,
-              spec,
-              typeof input.metadata?.projectSlug === 'string'
-                ? this.projectService.getProject(input.metadata.projectSlug).id
+            const projectSlug = input.metadata?.projectSlug;
+            const project =
+              typeof projectSlug === 'string'
+                ? this.projectService.getProject(projectSlug)
                 : spec.project
-                  ? this.projectService.getProject(spec.project).id
-                  : undefined,
-            );
+                  ? this.projectService.getProject(spec.project)
+                  : undefined;
+            policy.assertAgent(slug, spec, project?.id, [], project?.name);
           },
           // #2377 slice D: Station's own engine derives its station-control
           // caller from the same records as in-process Claude.
@@ -4993,6 +5279,8 @@ export class StationRuntime {
                   this.stationControlRecordSources(),
                 )
               : undefined,
+          pluginGatewaySource: this.pluginGatewaySource,
+          resolvePluginGateways: this.resolvePluginGateways,
           codexBoundToolsEnabled: () =>
             this.codexBoundToolsPreview?.select({
               enabled: () => true,
@@ -5006,14 +5294,10 @@ export class StationRuntime {
             const slug = input.metadata?.projectSlug;
             if (typeof slug !== 'string' || !slug) return [];
             const project = this.projectService.getProject(slug);
-            const roots = await this.knowledgeStoreProvider.listRoots();
-            return projectMcpServers(
+            return resolveProjectMcpServers(
               project,
-              roots.some((root) => isProjectKnowledgeRoot(root, project.id)) ||
-                hasProjectS3Sources(
-                  this.configLoader.getProjectHomeDir(),
-                  project.id,
-                ),
+              this.knowledgeStoreProvider,
+              this.configLoader.getProjectHomeDir(),
             );
           },
           skillService: this.skillService,
@@ -5028,7 +5312,7 @@ export class StationRuntime {
           // failed-safe on Station's native engine until another config write.
           onACPConnectionsReady: () => this.reloadDefaultAgent(),
           orchestrationEventStore: this.orchestrationEventStore,
-          hostImagesPreview: this.chatHostImagesPreview,
+          hostImagesEnabled: () => this.chatHostImages.enabled(),
           coordinatorSessionPreview: this.coordinatorSessionPreview,
           chatStationToolsPreview: this.chatStationToolsPreview,
           projectSessionContext: this.projectCoordination?.sessionContext,
@@ -5136,6 +5420,18 @@ export class StationRuntime {
               '../../domain/migration.js'
             );
             await runStartupMigrations(projectHomeDir);
+            // The Server log approvals in chat preview became the
+            // `chatServerLogApproval` setting. An unreadable preview file
+            // leaves the setting off.
+            await liftChatServerLogApprovalChoice(
+              projectHomeDir,
+              this.configLoader,
+            ).catch((error: unknown) => {
+              this.logger.warn(
+                'Could not carry the server log approval preview choice into its setting.',
+                { error },
+              );
+            });
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're
@@ -5199,16 +5495,17 @@ export class StationRuntime {
                   memory: () => this.orchestrationEventStore?.taskMemoryStore(),
                   mayReadProject: (projectId, actorId) =>
                     actorId === LOCAL_OPERATOR_PRINCIPAL_ID ||
-                    Boolean(
-                      this.projectMembership?.service
-                        .admissionsForResolvedPrincipal(actorId)
-                        .some(
-                          (entry) =>
-                            entry.scope.localProjectId === projectId &&
-                            entry.member.status === 'active' &&
-                            entry.member.actions.includes('view'),
-                        ),
-                    ),
+                    (isDeploymentAccountPrincipalId(actorId) &&
+                      Boolean(
+                        this.projectMembership?.service
+                          .admissionsForResolvedPrincipal(actorId)
+                          .some(
+                            (entry) =>
+                              entry.scope.localProjectId === projectId &&
+                              entry.member.status === 'active' &&
+                              entry.member.actions.includes('view'),
+                          ),
+                      )),
                   mayReadTask: (taskId, actorId, shares) =>
                     readLearningTaskSource(taskId, actorId, {
                       operatorInPerson: actorId === LOCAL_OPERATOR_PRINCIPAL_ID,
@@ -5356,6 +5653,12 @@ export class StationRuntime {
                   workItemObserver: this.workItemObserver,
                   followUps: this.taskFollowUps,
                   logger: this.logger,
+                  heldFrom: (target, viewer) =>
+                    briefWithholds(
+                      this.automationChatHoldForBrief,
+                      target,
+                      viewer,
+                    ),
                 }),
                 // #4005: an engine-started Task Session runs as the Task's
                 // Agent, resolved through the foreground `/chat` resolver so
@@ -5447,6 +5750,9 @@ export class StationRuntime {
           },
           onVoltAgentCreated: (voltAgent) => {
             this.voltAgent = voltAgent;
+          },
+          onHttpServerCreated: (server) => {
+            this.httpServer = server;
           },
         }),
       );
@@ -5641,6 +5947,10 @@ export class StationRuntime {
     ) {
       if (this.notificationService === notifications)
         this.notificationService = undefined;
+    }
+    const httpServer = this.httpServer;
+    if (await attempt(httpServer ? () => httpServer.stop() : undefined)) {
+      if (this.httpServer === httpServer) this.httpServer = undefined;
     }
     const voltAgent = this.voltAgent;
     await attempt(voltAgent ? () => voltAgent.shutdown() : undefined);
@@ -5963,7 +6273,7 @@ export class StationRuntime {
    * Extracted from the configureApp callback for readability.
    */
   private configureRoutes(
-    app: Parameters<NonNullable<HonoServerConfig['configureApp']>>[0],
+    app: StationHttpApp,
     externalSessionHistory: Parameters<
       InitializeRuntimeDeps['configureRoutes']
     >[1],
@@ -6075,6 +6385,7 @@ export class StationRuntime {
       providerService: this.providerService,
       proposedChangeService: this.proposedChangeService,
       projectService: this.projectService,
+      repositoryAcquisitions: this.repositoryAcquisitions,
       agentService: this.agentService,
       connectionService: this.connectionService,
       sshEnvironmentService: this.sshEnvironmentService,
@@ -6087,6 +6398,7 @@ export class StationRuntime {
       taskDispatcher: this.taskDispatcher,
       workItemObserver: this.workItemObserver,
       taskFollowUps: this.taskFollowUps,
+      automationChatHoldForBrief: this.automationChatHoldForBrief,
       worktreeOutputSettlements: () => this.worktreeOutputSettlements,
       worktreeProvisioning: this.worktreeProvisioning,
       ptyAdapter: this.ptyAdapter,
@@ -6146,6 +6458,9 @@ export class StationRuntime {
       getMcpUiFrameOrigin: () => this.mcpUiFrameServer?.origin,
       getPluginFrameOrigin: () => this.mcpUiFrameServer?.origin,
       featurePreviews: this.featurePreviews,
+      pluginBrowserRecovery: this.pluginBrowserRecovery,
+      pluginOperationalContributions: this.pluginOperationalContributions,
+      pluginGatewaySource: this.pluginGatewaySource,
       localV1GatewayPreview: this.localV1GatewayPreview,
       providerFailoverEnabled: this.providerFailoverEnabled,
       stationAgentPromptPolicy: this.stationAgentPromptPolicy,
@@ -6193,10 +6508,11 @@ export class StationRuntime {
       validateProjectTools: (slug, spec, project, servers) =>
         new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
-        ).assertAgent(slug, spec, project.id, servers),
+        ).assertAgent(slug, spec, project.id, servers, project.name),
       agentSpecs: this.agentSpecs,
       getProject: (slug) => this.projectService.getProject(slug),
       listRoots: () => this.knowledgeStoreProvider.listRoots(),
+      listAdapters: () => this.knowledgeStoreProvider.listAdapters(),
       hasAdditionalKnowledgeSources: (projectId) =>
         hasProjectS3Sources(this.configLoader.getProjectHomeDir(), projectId),
       loadTools: (slug, spec) =>
@@ -6359,6 +6675,8 @@ export class StationRuntime {
           invocation.sessionId ?? invocation.conversationId ?? '',
         ) === true,
       agentSlug,
+      runtimeOwnedStation:
+        agentSlug === 'station-voice' && this.runtimeVoiceAgentProvisioned,
       validateProjectTools: (
         slug: string,
         spec: AgentSpec,
@@ -6382,7 +6700,7 @@ export class StationRuntime {
         const policy = new ToolLibraryService(
           this.configLoader.getProjectHomeDir(),
         );
-        policy.assertAgent(slug, spec, project?.id, additions);
+        policy.assertAgent(slug, spec, project?.id, additions, project?.name);
       },
       appConfig,
       configLoader: composition
@@ -6597,11 +6915,6 @@ export class StationRuntime {
   }
 
   /**
-   * The chat-host-images preview: one selector for every consumer — turn
-   * capture and the agent instruction (orchestration), and the per-session
-   * engine TMPDIR, decided when an engine starts (`session-tmpdir.ts`).
-   */
-  /**
    * #3628: the person's coordinator chat. Bound here rather than with the
    * routes because the Session tool grant (the agent resolver and the Claude
    * adapter) is composed in this constructor. Hosted Stations have none.
@@ -6711,18 +7024,33 @@ export class StationRuntime {
     return projectCoordination;
   }
 
-  private bindChatHostImagesPreview(): void {
-    this.chatHostImagesPreview = this.featurePreviews.bind({
-      id: 'chat-host-images',
-      label: 'Chat images from the host',
-      defaultEnabled: true,
-      description:
-        "Show images an agent saves on this Station and names in its reply, on any device. Station copies each one (PNG, JPEG, GIF or WebP, up to 512 KiB, from the chat's working folder or its own temporary folder) into the chat's attachment storage when the reply finishes.",
+  /**
+   * Chat images from the host, graduated from the `chat-host-images`
+   * preview: one setting for every consumer — turn capture and the agent
+   * instruction (orchestration), the per-session engine TMPDIR, decided when
+   * an engine starts (`session-tmpdir.ts`), and the catalog entry clients
+   * released before the graduation, and a chat on this Station seen from
+   * another, still read to show stored copies.
+   */
+  private composeChatHostImagesSetting(): void {
+    const setting = new ChatHostImagesSetting({
+      readAppConfig: () => this.configLoader.readAppConfigSync(),
+      savedPreviewChoice: () =>
+        this.featurePreviews.savedChoice(CHAT_HOST_IMAGES_PREVIEW_ID),
+      forgetSavedPreviewChoice: () =>
+        this.featurePreviews.forgetGraduatedChoice(CHAT_HOST_IMAGES_PREVIEW_ID),
+      mutateAppConfig: (mutate) => this.configLoader.mutateAppConfig(mutate),
+      logger: this.logger,
     });
-    const preview = this.chatHostImagesPreview;
-    installSessionTmpDirPolicy(() =>
-      preview.select({ enabled: () => true, disabled: () => false }),
-    );
+    this.chatHostImages = setting;
+    this.featurePreviews.keepGraduated({
+      id: CHAT_HOST_IMAGES_PREVIEW_ID,
+      label: 'Chat images from the host',
+      description:
+        'Now a Station setting in Settings → Agent runs. This switch can no longer be changed.',
+      enabled: () => setting.enabled(),
+    });
+    installSessionTmpDirPolicy(() => setting.enabled());
   }
 
   /**
@@ -6839,6 +7167,24 @@ export class StationRuntime {
    */
   getAgent(slug: string): Agent | undefined {
     return this.activeAgents.get(slug);
+  }
+
+  /**
+   * #6019: where the pinned local listener is and which identity it proves,
+   * for the readiness line a supervising desktop app reads. Absent while the
+   * `pinned-local-host` preview is off or the listener is not up.
+   */
+  pinnedLocalHostEndpoint(): { tlsPort: number; pin: string } | undefined {
+    const listener = pinnedHostListenerFor(this.configLoader);
+    const tlsPort = listener.port();
+    const pin = listener.pin();
+    return tlsPort !== undefined && pin !== undefined
+      ? { tlsPort, pin }
+      : undefined;
+  }
+
+  connectDesktopRestart(drain: () => void): void {
+    if (!this.shutdownPromise) this.serverUpdate?.connectDesktop(drain);
   }
 
   /** Live voice calls; a supervisor drain waits for them to end. */
@@ -7174,6 +7520,7 @@ export class StationRuntime {
         },
         attachedSessionFollowService: this.attachedSessionFollowService,
         consoleBridgeService: this.consoleBridgeService,
+        httpServer: this.httpServer,
         voltAgent: this.voltAgent,
         mcpConfigs: this.mcpConfigs,
         retiredMcpConfigs: this.retiredMcpConfigs,

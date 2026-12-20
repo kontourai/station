@@ -1,4 +1,5 @@
 import { formatDuration } from '../../utils/relativeTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import {
   type WorkStatus,
   type WorkStatusRung,
@@ -6,25 +7,20 @@ import {
 } from '../../views/home/work-status';
 import { ElapsedDuration } from '../ElapsedDuration';
 import {
-  CheckGlyph,
-  CloseGlyph,
   EditGlyph,
-  HandGlyph,
   InboxGlyph,
   InfoGlyph,
   LockGlyph,
   MonitorGlyph,
-  MoonGlyph,
   OutboxGlyph,
   PeopleGlyph,
-  PlayGlyph,
-  QuestionGlyph,
-  ShieldGlyph,
   TargetGlyph,
   TimeGlyph,
   WarningGlyph,
 } from '../icons/Glyph';
+import { LiveStatusGlyph, workStatusGlyph } from '../status/LiveStatusGlyph';
 import type { InboxRowChip, InboxRowChipKind } from './inbox-row-chips';
+import { WorkRunDuration } from './WorkRunDuration';
 
 /**
  * One icon per rung, so a status is never colour-only: the icon and the word
@@ -33,48 +29,61 @@ import type { InboxRowChip, InboxRowChipKind } from './inbox-row-chips';
  */
 const RUNG_GLYPHS: Record<
   WorkStatusRung,
-  (props: { className?: string }) => React.ReactElement
+  ((props: { className?: string }) => React.ReactElement) | string
 > = {
-  approval: ShieldGlyph,
-  answer: QuestionGlyph,
-  waiting: HandGlyph,
+  approval: WORK_STATUS_WORDS.needsYou,
+  answer: WORK_STATUS_WORDS.needsYou,
+  waiting: WORK_STATUS_WORDS.needsYou,
   queued: OutboxGlyph,
   blocked: LockGlyph,
   interrupted: WarningGlyph,
-  failed: CloseGlyph,
-  stopped: CloseGlyph,
+  failed: WORK_STATUS_WORDS.failed,
+  stopped: WORK_STATUS_WORDS.canceled,
   unanswerable: InfoGlyph,
   childWork: PeopleGlyph,
   // A clock, never the play triangle: this run is not visibly progressing.
   quiet: TimeGlyph,
   scheduled: TimeGlyph,
-  running: PlayGlyph,
+  running: WORK_STATUS_WORDS.working,
   draft: EditGlyph,
-  done: CheckGlyph,
-  cutOff: WarningGlyph,
-  idle: MoonGlyph,
+  done: WORK_STATUS_WORDS.idle,
+  cutOff: WORK_STATUS_WORDS.cutOff,
+  idle: WORK_STATUS_WORDS.idle,
   external: MonitorGlyph,
 };
 
 export function InboxRowStatusGlyph({ rung }: { rung: WorkStatusRung }) {
   const Glyph = RUNG_GLYPHS[rung];
-  return <Glyph className="inbox-row__status-glyph" />;
+  if (typeof Glyph !== 'string')
+    return <Glyph className="inbox-row__status-glyph" />;
+  const kind = workStatusGlyph(Glyph);
+  return (
+    kind && (
+      <LiveStatusGlyph
+        kind={kind}
+        animate={kind === 'working'}
+        className="inbox-row__status-glyph"
+      />
+    )
+  );
 }
 
-/**
- * The ladder's `line` as rendered text, with its duration counted off the
- * shared clock instead of frozen at the caller's `now`. Surfaces that print
- * the whole line in one run of text (the Activity row, the hover card) use
- * this, so they show the same number as the inbox row beside them.
- */
 export function WorkStatusLineText({ status }: { status: WorkStatus }) {
-  const text = workStatusText(status);
-  if (status.since === undefined) return <>{text}</>;
+  const quietSince = status.rung === 'quiet' ? status.since : undefined;
+  const duration =
+    status.turnStartedAt !== undefined || quietSince !== undefined ? (
+      <WorkRunDuration
+        startedAt={status.turnStartedAt}
+        quietSince={quietSince}
+      />
+    ) : status.since !== undefined ? (
+      <ElapsedDuration since={status.since} />
+    ) : null;
   return (
     <>
-      {text}
-      {' · '}
-      <ElapsedDuration since={status.since} />
+      {workStatusText(status)}
+      {duration && ' · '}
+      {duration}
     </>
   );
 }
@@ -167,7 +176,7 @@ export function CompactStatusExplanation({
 
 /**
  * The row's single status line: icon, word, then whatever the ladder says
- * the word is about, then a ticking duration while a turn is open.
+ * the word is about, then the wait duration for a request.
  */
 export function InboxRowStatusLine({
   status,
@@ -221,13 +230,15 @@ export function InboxRowStatusLine({
           </span>
         </>
       )}
-      {status.since !== undefined && (
-        <InboxRowDuration
-          since={status.since}
-          now={now}
-          durationId={durationId}
-        />
-      )}
+      {status.since !== undefined &&
+        status.turnStartedAt === undefined &&
+        status.rung !== 'quiet' && (
+          <InboxRowDuration
+            since={status.since}
+            now={now}
+            durationId={durationId}
+          />
+        )}
     </span>
   );
 }

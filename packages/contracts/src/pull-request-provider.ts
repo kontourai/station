@@ -1,4 +1,7 @@
-import type { LinkedPullRequestSnapshot } from './conversation-pull-request-links.js';
+import type {
+  LinkedPullRequestSnapshot,
+  PullRequestLinkIdentity,
+} from './conversation-pull-request-links.js';
 import type {
   PullRequestFeedbackObservationResult,
   PullRequestsByHeadResult,
@@ -199,6 +202,47 @@ export interface PullRequestBranchMergeability {
   sourceOwner?: string;
   mergeability: PullRequest['mergeability'];
 }
+/**
+ * A pull request as a composer `#` menu lists it: its exact identity, so a
+ * choice can be linked to a conversation, plus what a person picks it by.
+ * Nothing a review needs (no body, commits, checks or comments).
+ */
+export interface PullRequestReference extends PullRequestLinkIdentity {
+  title: string;
+  /** The forge's state, normalized like `PullRequest.state` (`OPEN`, `MERGED`, `CLOSED`). */
+  state: string;
+  /** The forge's web page for the pull request; always `http(s)`. */
+  url: string;
+  draft?: boolean;
+  author?: string;
+}
+/**
+ * `GET /api/pull-requests/references`: the recent pull requests of the
+ * repository a chat's checkout resolves to, a search, or one exact number.
+ * `available: false` says why none can be listed (no repository, no
+ * provider, a refused forge read); it is never an empty list standing in
+ * for "unavailable".
+ */
+export type PullRequestReferences =
+  | {
+      available: true;
+      provider: string;
+      providerLabel: string;
+      host: string;
+      repository: { owner: string; name: string };
+      /**
+       * Recent pull requests (no query), search results (`q`), or the one
+       * exact match (`ref`, empty when the forge has no such number).
+       */
+      pullRequests: PullRequestReference[];
+      /** The provider cannot search, so `q` was answered with the recent list. */
+      searchUnsupported?: true;
+    }
+  | {
+      available: false;
+      reason: string;
+      cause?: PullRequestUnavailableCause | 'no-provider';
+    };
 export interface PullRequestListQuery {
   state?: string;
   limit?: number;
@@ -237,8 +281,17 @@ export interface PullRequestResult<T> {
   effectiveMergeMethods: PullRequestMergeMethod[];
   mergeMethodsSource: PullRequestMergeMethodsSource;
 }
+export const PULL_REQUEST_REVIEW_PARTS = [
+  'checks',
+  'conversation',
+  'files',
+] as const;
+export type PullRequestReviewPart = (typeof PULL_REQUEST_REVIEW_PARTS)[number];
 /** A bounded provider observation, not a local checkout diff or gate verdict. */
 export interface PullRequestReviewSnapshot {
+  /** Absent on a complete legacy read. Only the requested section is populated. */
+  part?: PullRequestReviewPart;
+  landing?: LinkedPullRequestSnapshot['landing'];
   pullRequest: PullRequest;
   headSha: string;
   baseSha: string;
@@ -275,11 +328,32 @@ export type PullRequestCheckState =
   | 'skipped'
   | 'cancelled';
 export interface PullRequestCheck {
+  /** Available for an Actions check whose job the server can verify. */
+  jobId?: string;
+  required?: boolean;
+  approvalRequired?: boolean;
+  excerpt?: string;
+  /** Direct job dependencies explicitly reported by the provider. */
+  blockedBy?: string[];
+  superseded?: boolean;
   name: string;
   state: PullRequestCheckState;
   /** The provider's own label for the run (workflow, pipeline). */
   group?: string;
   url?: string;
+}
+export interface PullRequestCheckQuery {
+  jobId: string;
+  headSha: string;
+  /** Zero starts at the end of the log. */
+  page: number;
+}
+export interface PullRequestCheckDetails extends PullRequestCheckQuery {
+  log?: string;
+  earlier: boolean;
+  failedSteps: string[];
+  /** Static, direct dependencies from the workflow definition at the run revision. */
+  needs?: string[];
 }
 export type PullRequestChecksObservation =
   | { state: 'available'; checks: PullRequestCheck[]; partial: boolean }
@@ -325,9 +399,15 @@ export interface PullRequestWriteAdmission {
 export interface IPullRequestProvider {
   readonly id: string;
   readonly displayName: string;
+  getCheckDetails?(
+    context: PullRequestRepositoryContext,
+    ref: string,
+    query: PullRequestCheckQuery,
+  ): Promise<PullRequestResult<PullRequestCheckDetails>>;
   getReviewSnapshot?(
     context: PullRequestRepositoryContext,
     ref: string,
+    part?: PullRequestReviewPart,
   ): Promise<PullRequestResult<PullRequestReviewSnapshot>>;
   submitReview?(
     context: PullRequestRepositoryContext,
@@ -354,10 +434,38 @@ export interface IPullRequestProvider {
     context: PullRequestRepositoryContext,
     ref: string,
   ): Promise<PullRequestResult<PullRequest>>;
+  /**
+   * A narrow read for a reference menu: pull requests in any state, newest
+   * first, at most `limit`, matching `search` (title or body) when given.
+   * Only identity, title, state, draft, author and URL need be populated.
+   * Optional: without it the recent list falls back to `listPullRequests`
+   * and a search answers with that recent list.
+   */
+  listPullRequestReferences?(
+    context: PullRequestRepositoryContext,
+    query: { search?: string; limit: number },
+  ): Promise<PullRequestResult<PullRequest[]>>;
   /** The repository's open pull requests, narrowed to branch mergeability. */
   listOpenPullRequestMergeability?(
     context: PullRequestRepositoryContext,
   ): Promise<PullRequestResult<PullRequestBranchMergeability[]>>;
+  /**
+   * Exact, read-only observation for an opted-in Task. Only an unsupported
+   * host can fall back to a detail read. An unavailable answer is final.
+   */
+  observeMergeByIdentity?(
+    context: PullRequestRepositoryIdentityContext,
+    ref: string,
+  ): Promise<
+    | {
+        state: 'merged';
+        identity: Pick<
+          PullRequest,
+          'provider' | 'host' | 'repository' | 'ref' | 'nativeId'
+        >;
+      }
+    | { state: 'open' | 'closed-without-merge' | 'unavailable' | 'unsupported' }
+  >;
   /** Exact owner read for declared outputs; avoids branch/base derivation. */
   getPullRequestByIdentity?(
     context: PullRequestRepositoryIdentityContext,

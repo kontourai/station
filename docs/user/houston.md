@@ -49,8 +49,9 @@ reported in the snapshot.
 ## Turn Houston off
 
 Turning **Coordinator chat** off keeps which chat is your Houston, and turning
-it back on restores it. While it is off, that chat is an ordinary chat: Station
-records nothing for it, sends it no messages and gives it no Station tools. The
+it back on restores it. While it is off, the chat works like any other chat. Station stops
+recording coordinator wake items, sending wake messages and granting tools
+through the coordinator role. Pending wake messages are dropped. The
 app then shows no Houston controls; to remove your Houston, call
 [`DELETE /api/orchestration/coordinator`](../reference/api.md#a-persons-coordinator-session)
 as yourself, or turn the preview on, choose **Stop using as Houston**, and turn
@@ -96,12 +97,21 @@ still waiting for that chat are withdrawn together.
 
 ## Working picture
 
-Turn on **Coordinator working picture** as well in Settings → Advanced → Feature
-previews to let Houston keep a short picture of work in flight, waiting on you
-and recently finished. Home shows notes for conversations you can still read.
-The picture follows you when you replace Houston; finished notes show for
-seven days and are removed when a later update is saved. Houston maintains the notes, so check the underlying work for its
-current state.
+Houston keeps a short picture of work in flight, waiting on you and recently
+finished: up to 30 notes, one per conversation. It comes with Coordinator chat;
+there is no separate switch. Home shows notes for conversations you can still
+read. Houston maintains the notes, so check the underlying work for its current
+state.
+
+- **Replacing Houston:** the new Houston takes over your notes.
+- **Removing Houston:** your notes are kept but hidden. Neither Home nor the
+  former Houston can read them. Choose a Houston again and they come back.
+- **Turning Coordinator chat off:** no note is read or written; turning it back
+  on shows the same notes.
+- Finished notes show for seven days and are removed when a later update is
+  saved. Deleting a conversation removes its note.
+- A note about work you can no longer read is hidden, and it is the first to go
+  when the picture is full.
 
 ## Limits
 

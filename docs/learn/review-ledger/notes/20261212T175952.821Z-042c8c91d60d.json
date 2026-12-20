@@ -1,0 +1,7 @@
+{
+  "revision": "00a7fcad0179505a143b79ec3df50a06c29c85a6",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked the shared section heading and source query through setup, keyboard navigation, save and direct readback at 320, 390 and 1440 px. The guide still names the single Connect a source link and its destination. The browser test checks placement and the transition to ready sources. No change to index ownership.","inputs":["src-ui/src/views/KnowledgeSearchPanel.tsx"]}
+  ]
+}

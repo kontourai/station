@@ -7,6 +7,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { type Alias, defineConfig, type ProxyOptions } from 'vite';
 import {
+  UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './packages/cli/src/commands/ui-proxy-prefixes';
@@ -252,9 +253,10 @@ export function stationDevProxy(
     changeOrigin: true,
     ws: true,
     bypass(req) {
+      const rawPath = (req.url ?? '/').split('?')[0]!;
       let pathname: string;
       try {
-        pathname = decodeURIComponent((req.url ?? '/').split('?')[0]!);
+        pathname = decodeURIComponent(rawPath);
       } catch {
         return false;
       }
@@ -268,7 +270,10 @@ export function stationDevProxy(
       const accept = String(req.headers.accept ?? '');
       if (
         (method === 'GET' || method === 'HEAD') &&
-        accept.startsWith('text/html')
+        accept.startsWith('text/html') &&
+        !UI_PROXY_BACKEND_NAVIGATION_PREFIXES.some(
+          (prefix) => rawPath === prefix || rawPath.startsWith(`${prefix}/`),
+        )
       ) {
         return req.url;
       }
@@ -298,9 +303,13 @@ export function stationDevProxy(
       );
     },
   };
-  return Object.fromEntries(
-    UI_PROXY_BACKEND_PREFIXES.map((prefix) => [prefix, entry]),
-  );
+  // Production forwards POSTs by default. Vite needs an explicit match for /invoke.
+  return {
+    ...Object.fromEntries(
+      UI_PROXY_BACKEND_PREFIXES.map((prefix) => [prefix, entry]),
+    ),
+    '^/invoke(?:[?]|$)': entry,
+  };
 }
 
 /**
@@ -330,38 +339,8 @@ export default defineConfig(({ command, mode }) => {
   const performanceReferenceBuild =
     process.env.VITE_STATION_INTERACTIVE_WORKSPACE_PERFORMANCE === '1';
 
-  const startupProjections = [
-    '/views/sessions/sessions-lane-model.ts',
-    '/components/chat-dock/dockNewChatDraftPresence.ts',
-    '/components/state/describeReadFailure.ts',
-  ];
   return {
     plugins: [
-      {
-        name: 'station-startup-work-projection',
-        apply: 'build',
-        transform(_code, id) {
-          if (startupProjections.some((source) => id.endsWith(source))) {
-            return { moduleSideEffects: 'no-treeshake' };
-          }
-        },
-        generateBundle(_options, bundle) {
-          const main = Object.values(bundle).find(
-            (item) =>
-              item.type === 'chunk' &&
-              item.moduleIds.some((id) => id.endsWith('/src/main.tsx')),
-          );
-          const modules =
-            main?.type === 'chunk' ? Object.keys(main.modules) : [];
-          const missing = startupProjections.filter(
-            (source) => !modules.some((id) => id.endsWith(source)),
-          );
-          if (missing.length)
-            this.error(
-              `Startup projections missing from main: ${missing.join(', ')}`,
-            );
-        },
-      },
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),
@@ -375,6 +354,8 @@ export default defineConfig(({ command, mode }) => {
                 'src-ui/src/components/chat-dock/ChatDock.tsx',
                 'src-ui/src/components/chat/ChatMessageList.tsx',
                 'src-ui/src/components/chat/ChatInputArea.tsx',
+                'src-ui/src/lib/custom-appearance/controller.ts',
+                'src-ui/src/lib/compatibility.ts',
               ].map((module) => path.resolve(__dirname, module)),
             }),
           ]),

@@ -1,0 +1,7 @@
+{
+  "revision": "10489d4d6b96205f3cd66f72e2ffe7b41e233495",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the engine-move paragraph against AgentModelChip notice/dot and the AgentModelPicker engine note; phone + holds draft actions","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

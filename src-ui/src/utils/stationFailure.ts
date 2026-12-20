@@ -1,3 +1,4 @@
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import { parsePeerChatTargetRefusal } from '@kontourai/station-contracts/peer-chat';
 import { envelopeReasons } from '@kontourai/station-sdk/client';
 import { hostLabel } from '../components/host-action/host-action-copy';
@@ -9,11 +10,12 @@ import {
 import { StationUiError } from './StationUiError';
 import { isStationTransportFailure } from './stationTransportFailure';
 
-/** Shared with `describeReadFailure` so a read and a request say the same thing. */
 export const STATION_FAILURE_UNREADABLE =
   'Station sent a response this app could not read.';
 export const STATION_FAILURE_UNREACHABLE =
   'Could not reach Station. Check the connection, then try again.';
+
+export const READ_FAILURE_FALLBACK = 'Try again in a moment.';
 
 const TERMINAL_RECOVERY_COPY = new Map([
   [
@@ -36,6 +38,16 @@ export interface StationFailure extends ChatErrorTranslation {
   recovery: 'reconnect' | 'check' | 'retry';
 }
 
+/**
+ * What the failed request was trying to do, so a refusal (403) can say so.
+ * A chat send leaves it out and keeps "didn't accept this message"; a read
+ * says the Station refused this device access; a write names what was
+ * refused ("refused to create the board") or, without a phrase, the change.
+ */
+type StationFailureAction =
+  | { kind: 'read' }
+  | { kind: 'write'; refusal?: string };
+
 /** Error text and codes are diagnostics; only verified outcomes prove refusal. */
 export function describeStationFailure(
   error: unknown,
@@ -46,6 +58,7 @@ export function describeStationFailure(
   mutationKey?: string,
   /** The computer an engine runs on, for the sentences that name it. */
   hostName = hostLabel(undefined),
+  action?: StationFailureAction,
 ): StationFailure {
   const value = error instanceof Error ? error : undefined;
   const status =
@@ -72,6 +85,7 @@ export function describeStationFailure(
   const remoteStatus = target?.remoteStatus ?? status;
   const refused = Boolean(
     verified &&
+      code !== MODEL_PROVIDER_AMBIGUOUS_CODE &&
       (target ||
         (status !== undefined &&
           status >= 400 &&
@@ -139,10 +153,14 @@ export function describeStationFailure(
     !applicationCopy &&
     (!domain || domain.title === 'Error')
   ) {
+    const refuser =
+      target || connection?.routeKind !== 'relay'
+        ? station
+        : 'The source Station';
     const body =
       remoteStatus === 401
         ? `Reconnect to ${target || connection?.routeKind !== 'relay' ? station : 'the source Station'}.`
-        : `${target || connection?.routeKind !== 'relay' ? station : 'The source Station'} didn't accept this message.`;
+        : `${refuser} ${refusalPredicate(action)}`;
     return {
       title: refused ? 'Not sent' : 'Access unavailable',
       body,
@@ -194,7 +212,7 @@ export function describeStationFailure(
       : translated.title === 'Error'
         ? {
             title: 'Request failed',
-            body: 'Try again in a moment.',
+            body: READ_FAILURE_FALLBACK,
             disclosureRaw: true,
             unexplained: true,
           }
@@ -205,6 +223,15 @@ export function describeStationFailure(
     delivery: refused ? 'refused' : 'uncertain',
     recovery: refused ? 'retry' : 'check',
   };
+}
+
+function refusalPredicate(action: StationFailureAction | undefined): string {
+  if (action?.kind === 'read') return 'refused this device access.';
+  if (action?.kind === 'write')
+    return action.refusal
+      ? `refused to ${action.refusal}.`
+      : 'refused this change.';
+  return "didn't accept this message.";
 }
 
 /**
@@ -270,4 +297,51 @@ export function describeEngineProbeFailure(
   // the version it read, so it is shown as is.
   if (lastError.code === 'engine-update-required') return lastError.message;
   return describeStationFailure(lastError).body;
+}
+
+/**
+ * What Station can say about a failed read, or `undefined` when it named no
+ * cause. A failed read says "Couldn't load {thing}" and offers Retry; a generic
+ * "try again" line under it only repeats the button, so a surface that can
+ * leave the line out passes this as its description.
+ */
+export function describeReadFailureDetail(
+  error: unknown,
+  connection?: StationConnection,
+): string | undefined {
+  const failure = describeStationFailure(
+    error,
+    connection,
+    undefined,
+    undefined,
+    READ,
+  );
+  return failure.unexplained ? undefined : failure.body;
+}
+
+const READ: StationFailureAction = { kind: 'read' };
+
+/** Shared safe read copy; raw errors belong behind Details. */
+export function describeReadFailure(
+  error: unknown,
+  connection?: StationConnection,
+): string {
+  return describeStationFailure(error, connection, undefined, undefined, READ)
+    .body;
+}
+
+/**
+ * Shared safe copy for a failed change that is not a chat message. `refusal`
+ * completes "Station refused to …" for a refused write ("create the board");
+ * without it the sentence names the change.
+ */
+export function describeWriteFailure(
+  error: unknown,
+  refusal?: string,
+  connection?: StationConnection,
+): string {
+  return describeStationFailure(error, connection, undefined, undefined, {
+    kind: 'write',
+    refusal,
+  }).body;
 }

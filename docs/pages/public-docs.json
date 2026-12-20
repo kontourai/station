@@ -10,6 +10,10 @@
       "section": "Start Here"
     },
     {
+      "source": "user/whats-new.md",
+      "section": "Start Here"
+    },
+    {
       "source": "user/concepts.md",
       "section": "Understand Station"
     },
@@ -35,6 +39,10 @@
     },
     {
       "source": "user/automations.md",
+      "section": "Use Station"
+    },
+    {
+      "source": "user/skills.md",
       "section": "Use Station"
     },
     {

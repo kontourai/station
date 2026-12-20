@@ -9,6 +9,14 @@ import { createCustomAppearanceRoutes } from '../../../src-server/routes/me/cust
 import { CustomAppearanceStore } from '../../../src-server/services/identity/custom-appearance.js';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
+type FixtureWindow = typeof window & {
+  appearanceFixture: {
+    decision(): () => void;
+    studio(value: boolean): void;
+    bar(): { blocked: string | null; x: number; y: number } | null;
+  };
+};
+
 const makeTempDir = trackTempDirs();
 const screenshotDir = resolve('.kontourai/appearance-studio/screenshots');
 
@@ -21,37 +29,28 @@ import { CustomAppearanceSection } from '@/pages/CustomAppearanceSection';
 import { AppearanceProposalCard } from '@/components/chat/AppearanceProposalCard';
 import { ConversationConnectionProvider } from '@/components/conversation/ConversationConnectionContext';
 import { customAppearancePreviewBar } from '@/lib/custom-appearance/preview';
-import { getCustomAppearanceSnapshot, subscribeCustomAppearance, setActiveCustomAppearance } from '@/lib/custom-appearance/controller';
-import { useCustomAppearanceQuery } from '@kontourai/station-sdk';
+import { applyCachedCustomAppearance, getCustomAppearanceSnapshot } from '@/lib/custom-appearance/controller';
+import { CustomAppearanceBridge } from '@/components/CustomAppearanceBridge';
+import { holdDecisionSurface } from '@/lib/custom-appearance/decision-surfaces';
 import '@/index.css';
 import '@/pages/AppearancePage.css';
 const scope = {apiBase:'http://station.test',authorityKey:'appearance-fixture',isCurrent:()=>true};
 setClientCredentialResolver(()=>({origin:scope.apiBase,credential:'fixture',requestAuthority:scope}));
 const client = new QueryClient({defaultOptions:{queries:{retry:false,gcTime:0,staleTime:0}}});
-function Bridge(){const query=useCustomAppearanceQuery(scope);React.useEffect(()=>{if(query.data)setActiveCustomAppearance(query.data.active);},[query.data]);return null;}
 let chooseStudio;
-function App(){const [studio,setStudio]=React.useState(false);chooseStudio=setStudio;const [proposal,setProposal]=React.useState(null);React.useEffect(()=>{fetch('/fixture-proposal').then(r=>r.json()).then(setProposal)},[]);return <QueryClientProvider client={client}><Bridge/><main className="main-content fixture-main"><h1>Appearance</h1><p>Make this Station feel like yours.</p><div className="fixture-layout"><div aria-label="Appearance settings"><CustomAppearanceSection key={studio ? "studio" : "legacy"} studioEnabled={studio}/></div><section aria-label="Conversation" className="fixture-chat"><h2>Design conversation</h2><p data-surface="message" data-message-role="user">A warm paper workspace with an illustrated background.</p>{studio && proposal && <ConversationConnectionProvider value={{apiBase:scope.apiBase,requestScope:scope}}><AppearanceProposalCard proposal={proposal} sessionId="appearance-session"/></ConversationConnectionProvider>}<div data-surface="composer">Message your agent…</div></section></div></main></QueryClientProvider>}
+function App(){const [studio,setStudio]=React.useState(false);chooseStudio=setStudio;const [proposal,setProposal]=React.useState(null);React.useEffect(()=>{fetch('/fixture-proposal').then(r=>r.json()).then(setProposal)},[]);return <QueryClientProvider client={client}><CustomAppearanceBridge/><main className="main-content fixture-main"><h1>Appearance</h1><p>Make this Station feel like yours.</p><div className="fixture-layout"><div aria-label="Appearance settings"><CustomAppearanceSection key={studio ? "studio" : "legacy"} studioEnabled={studio}/></div><section aria-label="Conversation" className="fixture-chat"><h2>Design conversation</h2><p data-surface="message" data-message-role="user">A warm paper workspace with an illustrated background.</p>{studio && proposal && <ConversationConnectionProvider value={{apiBase:scope.apiBase,requestScope:scope}}><AppearanceProposalCard proposal={proposal} sessionId="appearance-session"/></ConversationConnectionProvider>}<div data-surface="composer">Message your agent…</div></section></div></main></QueryClientProvider>}
+applyCachedCustomAppearance();
 createRoot(document.getElementById('root')).render(<App/>);
-window.appearanceFixture={studio:(value)=>chooseStudio(value),snapshot:getCustomAppearanceSnapshot,bar:()=>{const bar=customAppearancePreviewBar();if(!bar)return null;const r=bar.keepRect();return {blocked:bar.keepBlockedReason(),x:r.x+r.width/2,y:r.y+r.height/2};}};
+window.appearanceFixture={decision:()=>holdDecisionSurface('device-pairing-review'),studio:(value)=>chooseStudio(value),snapshot:getCustomAppearanceSnapshot,bar:()=>{const bar=customAppearancePreviewBar();if(!bar)return null;const r=bar.keepRect();return {blocked:bar.keepBlockedReason(),x:r.x+r.width/2,y:r.y+r.height/2};}};
 `;
 
 async function clickKeep(page: Page) {
   await page.waitForFunction(
-    () =>
-      !!(
-        window as unknown as { appearanceFixture: { bar(): unknown } }
-      ).appearanceFixture.bar(),
+    () => !!(window as FixtureWindow).appearanceFixture.bar(),
   );
-  const point = await page.evaluate(() => {
-    const fixture = (
-      window as unknown as {
-        appearanceFixture: {
-          bar(): { blocked: string | null; x: number; y: number } | null;
-        };
-      }
-    ).appearanceFixture;
-    return fixture.bar();
-  });
+  const point = await page.evaluate(() =>
+    (window as FixtureWindow).appearanceFixture.bar(),
+  );
   expect(point).not.toBeNull();
   expect(point!.blocked).toBeNull();
   await page.mouse.click(point!.x, point!.y);
@@ -117,7 +116,7 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
             },
           },
           css: '',
-          visual: { radius: 16, fontSize: 15 },
+          visual: { landscape: 0.55, radius: 16, fontSize: 15 },
         },
       }),
     })
@@ -190,9 +189,27 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     await page.addStyleTag({
       content: `.fixture-main{padding:24px;overflow:auto;display:block}.fixture-layout{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:24px;align-items:start}.fixture-chat{position:sticky;top:0;padding:16px;border:1px solid var(--k-line);border-radius:var(--k-radius-panel);background:var(--k-panel)}@media(max-width:700px){.fixture-main{padding:12px}.fixture-layout{grid-template-columns:minmax(0,1fr)}.fixture-chat{position:static}}`,
     });
+    // The ordinary picker works with Station's default colors, before Studio.
+    const backgrounds = page.getByRole('region', {
+      name: 'Background',
+      exact: true,
+    });
+    const choose = (name: string) =>
+      backgrounds.getByRole('button', { name, exact: true });
+    const layer = (scene: string) =>
+      page.locator(`.workspace-landscape [data-scene="${scene}"]`);
+    await choose('Beacon coast').click();
+    await layer('coast').waitFor();
+    await choose('Moonlit dunes').click();
+    await layer('dunes').waitFor();
+    expect(
+      (await (await api.request('/api/me/appearance')).json()).data.active,
+    ).toBeNull();
+    await page.keyboard.press('Escape');
+    await layer('dunes').waitFor({ state: 'detached' });
     await page.getByRole('button', { name: 'Create', exact: true }).click();
     for (const width of [390, 1440])
-      for (const mode of ['light', 'dark']) {
+      for (const mode of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height: 1000 });
         await page.evaluate(
           (theme) => (document.documentElement.dataset.theme = theme),
@@ -206,11 +223,7 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
         });
       }
     await page.evaluate(() =>
-      (
-        window as unknown as {
-          appearanceFixture: { studio(value: boolean): void };
-        }
-      ).appearanceFixture.studio(true),
+      (window as FixtureWindow).appearanceFixture.studio(true),
     );
     const conversation = page.getByRole('region', { name: 'Conversation' });
     await conversation
@@ -231,15 +244,163 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     await conversation
       .getByRole('button', { name: 'Preview', exact: true })
       .click();
+    const scene = page.locator('.workspace-landscape');
+    await scene.waitFor();
+    expect(await scene.evaluate((el) => getComputedStyle(el).opacity)).toBe(
+      '0.55',
+    );
+    const suspension = await page.evaluate(() => {
+      const fixture = (window as FixtureWindow).appearanceFixture;
+      const layer = document.querySelector('.workspace-landscape')!;
+      const release = fixture.decision();
+      const hidden = getComputedStyle(layer).display === 'none';
+      const blocked = fixture.bar()?.blocked;
+      release();
+      return {
+        hidden,
+        blocked,
+        restored: getComputedStyle(layer).display === 'block',
+      };
+    });
+    expect(suspension).toMatchObject({
+      hidden: true,
+      blocked: expect.stringContaining('approval'),
+      restored: true,
+    });
     await clickKeep(page);
     await conversation.getByText('Kept', { exact: true }).waitFor();
     const kept = await (await api.request('/api/me/appearance')).json();
     expect(kept.data.active.name).toBe('Warm paper');
-    await page
-      .getByRole('button', { name: 'More theme library actions' })
-      .click();
-    await page.getByRole('menuitem', { name: 'Edit current theme' }).click();
+    expect(kept.data.active.visual.landscape).toBe(0.55);
+    await page.emulateMedia({ forcedColors: 'active' });
+    expect(await scene.isVisible()).toBe(false);
+    await page.emulateMedia({ forcedColors: 'none', contrast: 'more' });
+    expect(await scene.isVisible()).toBe(false);
+    await page.emulateMedia({ contrast: 'no-preference' });
+    await scene.waitFor();
+    const editor = page.getByLabel('Appearance settings');
+    const preview = editor.getByRole('button', {
+      name: 'Preview',
+      exact: true,
+    });
+    for (const width of [390, 1440])
+      for (const theme of ['dark', 'light']) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate((mode) => {
+          document.documentElement.dataset.theme = mode;
+        }, theme);
+        expect(
+          await backgrounds.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        const boxes = await backgrounds
+          .locator('button[aria-pressed]')
+          .evaluateAll((buttons) =>
+            buttons.map((button) => {
+              const { x, y, width, height } = button.getBoundingClientRect();
+              return { x, y, width, height };
+            }),
+          );
+        expect(boxes).toHaveLength(4);
+        expect(new Set(boxes.map((box) => box.x)).size).toBe(
+          width === 390 ? 2 : 4,
+        );
+        expect(boxes[0]!.y).toBe(boxes[1]!.y);
+        expect(boxes[2]!.y).toBe(boxes[3]!.y);
+        expect(boxes.every((box) => box.height >= 44 && box.width >= 44)).toBe(
+          true,
+        );
+        expect(
+          (await choose('Choose image').boundingBox())!.height,
+        ).toBeGreaterThanOrEqual(44);
+        await backgrounds.screenshot({
+          path: join(screenshotDir, `backgrounds-${theme}-${width}.png`),
+        });
+      }
+    await choose('Moonlit dunes').click();
+    await layer('dunes').waitFor();
+    const keepBackground = async () => {
+      const response = page.waitForResponse(
+        (res) =>
+          res.url().endsWith('/api/me/appearance') &&
+          res.request().method() === 'PUT',
+      );
+      await clickKeep(page);
+      expect((await response).status()).toBe(200);
+    };
+    await keepBackground();
+    await backgrounds
+      .locator('button[aria-pressed="true"]:enabled')
+      .filter({ hasText: 'Moonlit dunes' })
+      .waitFor();
+    const changed = (await (await api.request('/api/me/appearance')).json())
+      .data.active;
+    expect(changed).toEqual({
+      ...kept.data.active,
+      visual: { ...kept.data.active.visual, scene: 'dunes' },
+    });
+    await choose('River valley').click();
+    await layer('valley').waitFor();
+    await keepBackground();
+    await backgrounds
+      .locator('button[aria-pressed="true"]:enabled')
+      .filter({ hasText: 'River valley' })
+      .waitFor();
+    await page.getByRole('button', { name: 'Edit current theme' }).click();
+    expect(
+      await editor.getByRole('radiogroup', { name: 'Palette mode' }).count(),
+    ).toBe(0);
+    await editor.getByRole('button', { name: 'Edit palette' }).click();
+    await editor.getByRole('radiogroup', { name: 'Palette mode' }).waitFor();
     await page.getByLabel('Name', { exact: true }).fill('Illustrated paper');
+    const plain = editor.getByRole('button', { name: 'Plain', exact: true });
+    const valley = editor.getByRole('button', {
+      name: 'River valley',
+      exact: true,
+    });
+    expect(await valley.getAttribute('aria-pressed')).toBe('true');
+    await plain.click();
+    await preview.click();
+    await scene.waitFor({ state: 'detached' });
+    await page.keyboard.press('Escape');
+    await scene.waitFor();
+    await valley.click();
+    const strength = editor.getByRole('slider', { name: /Landscape strength/ });
+    await strength.press('ArrowRight');
+    expect(await strength.inputValue()).toBe('0.7');
+    await preview.click();
+    await page.waitForFunction(
+      () =>
+        getComputedStyle(document.querySelector('.workspace-landscape')!)
+          .opacity === '0.7',
+    );
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(
+      () =>
+        getComputedStyle(document.querySelector('.workspace-landscape')!)
+          .opacity === '0.55',
+    );
+    for (const width of [390, 1440]) {
+      for (const theme of ['light', 'dark']) {
+        await page.setViewportSize({ width, height: 900 });
+        await page.evaluate((mode) => {
+          document.documentElement.dataset.theme = mode;
+        }, theme);
+        await valley.scrollIntoViewIfNeeded();
+        await valley.click({ trial: true });
+        const gallery = page.locator('.appearance-studio__upload');
+        expect(
+          await gallery.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        await gallery.screenshot({
+          path: join(screenshotDir, `valley-${theme}-${width}.png`),
+        });
+      }
+    }
+    await editor.getByRole('button', { name: 'Beacon coast' }).click();
+    await preview.click();
+    await layer('coast').waitFor();
+    await page.keyboard.press('Escape');
+    await layer('valley').waitFor();
     const png = await page.evaluate(() => {
       const canvas = document.createElement('canvas');
       canvas.width = 640;
@@ -294,6 +455,8 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
       await api.request('/api/me/appearance/library')
     ).json();
     expect(library.data.themes).toHaveLength(1);
+    expect(library.data.themes[0].appearance.visual.landscape).toBeUndefined();
+    expect(library.data.themes[0].appearance.visual.scene).toBeUndefined();
     expect(library.data.themes[0].appearance.visual.background.dataUrl).toBe(
       upload,
     );
@@ -322,12 +485,23 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     await page.getByRole('button', { name: 'More appearance actions' }).click();
     await page.getByRole('menuitem', { name: 'Cancel editing' }).click();
     for (const width of [390, 1440])
-      for (const mode of ['light', 'dark']) {
+      for (const mode of ['light', 'dark'] as const) {
         await page.setViewportSize({ width, height: 1000 });
         await page.evaluate(
           (theme) => (document.documentElement.dataset.theme = theme),
           mode,
         );
+        await page.emulateMedia({ colorScheme: mode });
+        const accent = mode === 'light' ? '#005577' : '#99ddff';
+        await page.waitForFunction((expected) => {
+          const sample = document.querySelector(
+            '.appearance-studio__thumbnail',
+          );
+          return (
+            sample instanceof HTMLElement &&
+            sample.style.getPropertyValue('--k-action') === expected
+          );
+        }, accent);
         await page.getByRole('region', { name: 'Theme library' }).screenshot({
           path: join(screenshotDir, `library-${mode}-${width}.png`),
         });
@@ -356,6 +530,32 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
     expect(
       (await (await api.request('/api/me/appearance')).json()).data.active.name,
     ).toBe('Warm paper');
+    // A transient failure keeps a saved scene. A refusal clears it, including
+    // the copy that would otherwise show up on the next account's first paint.
+    const appearanceUrl = 'http://station.test/api/me/appearance';
+    await page.route(appearanceUrl, (route) =>
+      route.fulfill({ status: 503, json: { success: false } }),
+    );
+    const offline = page.waitForResponse(appearanceUrl);
+    await page.reload();
+    expect((await offline).status()).toBe(503);
+    await scene.waitFor();
+    await page.route(appearanceUrl, (route) =>
+      route.fulfill({ status: 403, json: { success: false } }),
+    );
+    const refusal = page.waitForResponse(appearanceUrl);
+    await page.reload();
+    expect((await refusal).status()).toBe(403);
+    await page.waitForFunction(
+      () => localStorage.getItem('station-custom-appearance-v1') === null,
+    );
+    await scene.waitFor({ state: 'detached' });
+    await page.unroute(appearanceUrl);
+    await page.goto('http://station.test/?appearance=safe');
+    await page.waitForFunction(
+      () => localStorage.getItem('station-custom-appearance-v1') !== null,
+    );
+    expect(await scene.count()).toBe(0);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();

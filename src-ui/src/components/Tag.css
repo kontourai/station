@@ -6,8 +6,9 @@
   border: var(--k-border-thin) solid var(--st-line);
   border-radius: var(--st-radius-control);
   color: var(--st-text-muted);
-  font-size: var(--st-meta);
+  font-size: max(var(--st-meta), var(--st-chip-label-min));
   font-weight: var(--st-w-medium);
   line-height: 1;
+  text-transform: none;
   white-space: nowrap;
 }

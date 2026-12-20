@@ -1,0 +1,7 @@
+{
+  "revision": "5e80faa43a7ad9e4fb5be7c09f3ed3e8066c61c4",
+
+  "notes": [
+    {"path":"docs/design/native-capabilities.md","note":"Added the Text-selection Cite section: set_cite_available availability through the media-intake default permission, read-only/app-origin gating, menu rebuild on change, station:native-cite dispatch ordering (Android finishes after the script returns), the init-script marker and the Android startActionMode / iOS buildMenu mechanisms, checked against cite-menu.ts, SelectionCite.kt, SelectionCite.swift, MediaIntakePlugin.kt and lib.rs. Clipboard and share-target claims are unchanged.","inputs":["docs/design/native-capabilities.md","src-desktop/plugins/media-intake/android/src/main/java/io/kontourai/station/mediaintake/MediaIntakePlugin.kt","src-desktop/plugins/media-intake/src/lib.rs","src-ui/src/platform/native/cite-menu.ts","src-desktop/plugins/media-intake/android/src/main/java/io/kontourai/station/mediaintake/SelectionCite.kt","src-desktop/plugins/media-intake/ios/Sources/SelectionCite.swift"]}
+  ]
+}

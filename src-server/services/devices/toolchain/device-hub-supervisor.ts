@@ -93,6 +93,8 @@ export const HUB_ENV_ALLOWLIST: readonly string[] = [
   'ANDROID_HOME',
   'ANDROID_SDK_ROOT',
   'JAVA_HOME',
+  // Android Emulator publishes its gRPC discovery files here on Linux.
+  'XDG_RUNTIME_DIR',
   'DEVELOPER_DIR',
   'SystemRoot',
   'windir',

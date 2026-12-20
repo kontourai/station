@@ -1,0 +1,7 @@
+{
+  "revision": "47e32826b7ef0b95eaa37c1ec832e28d2eda0479",
+
+  "notes": [
+    {"path":"docs/design/extensibility-audit.md","note":"Checked the catalog and chat admission claims against the route, service and fixture change. The fixture restores the original module source and stored consent record after testing a digest change and invalid grant data. Both focused suites passed, including the catalog refusal and restored delivery assertions.","inputs":["docs/design/extensibility-audit.md","src-server/routes/plugins/__tests__/plugin-operational-contribution-routes.test.ts"]}
+  ]
+}

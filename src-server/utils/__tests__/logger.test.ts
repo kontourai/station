@@ -359,12 +359,20 @@ describe('createLogger — level filtering and the store tee', () => {
       .mockImplementation(() => true);
     try {
       const logger = createLogger({ name: 'test-logger', level: 'info' });
-      logger.info('nested secret', { a: { b: { api_key: 'stdout-secret' } } });
+      logger.info('nested secret', {
+        a: { b: { api_key: 'stdout-secret' } },
+        diagnostic:
+          'vault.internal.example /srv/private/cert.pem transport-only-123',
+      });
       await new Promise((resolve) => setImmediate(resolve));
       const rendered = writeSpy.mock.calls
         .map((call) => String(call[0]))
         .join('');
       expect(rendered).not.toContain('stdout-secret');
+      expect(rendered).toContain('"diagnostic":"[REDACTED]"');
+      expect(rendered).not.toMatch(
+        /vault\.internal|cert\.pem|transport-only-123/,
+      );
       expect(rendered).toContain('[REDACTED]');
     } finally {
       writeSpy.mockRestore();

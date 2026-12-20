@@ -11,7 +11,6 @@ import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailu
 const AUTOMATION_PAGE_RUNS = 16;
 
 /** The next runs the page lists. */
-const NEXT_RUNS_SHOWN = 5;
 
 /** What a run on the page is, in the strip's four shapes plus one in flight. */
 type PageRunOutcome = SchedulerRunOutcome | 'running';
@@ -180,12 +179,13 @@ export function findRunTarget(
 export function pausedReasonLine(
   paused: NonNullable<SchedulerJob['pausedItself']>,
 ): string {
-  if (paused.reason) {
-    const known = describeProviderDefaultFailure(paused.reason);
-    return `All ${paused.failures} ended the same way: ${
-      known ? known.summary : `“${paused.reason}”`
-    }`;
-  }
+  const known = describeProviderDefaultFailure(
+    paused.reason ?? '',
+    paused.reasonCode,
+  );
+  if (known) return `All ${paused.failures} ended the same way. ${known.body}`;
+  if (paused.reason)
+    return `All ${paused.failures} ended the same way: “${paused.reason}”`;
   return paused.reasonsDiffered === true
     ? 'They ended in different ways. Each run below says why.'
     : 'Each run below says what Station recorded.';
@@ -202,33 +202,6 @@ export function automationLimits(job: SchedulerJob): string[] {
       ? [`Skips a run that would start more than ${hours} hours late.`]
       : []),
   ];
-}
-
-/**
- * The next runs of an enabled automation, soonest first. A repeating rule's
- * runs follow its interval from the next one; a rule in cron form is
- * previewed by the server (`preview`), and an empty preview is no runs.
- */
-export function nextRunTimes(
-  job: SchedulerJob,
-  preview: readonly string[] | undefined,
-  now: number,
-): number[] {
-  if (!job.enabled) return [];
-  const schedule = job.schedule;
-  if (schedule?.kind === 'cron' || (!schedule && job.cron))
-    return (preview ?? [])
-      .map((iso) => Date.parse(iso))
-      .filter((time) => Number.isFinite(time) && time >= now)
-      .slice(0, NEXT_RUNS_SHOWN);
-  const next = Date.parse(job.nextRun ?? '');
-  if (!Number.isFinite(next)) return [];
-  if (schedule?.kind === 'every')
-    return Array.from(
-      { length: NEXT_RUNS_SHOWN },
-      (_, index) => next + index * schedule.everyMs,
-    );
-  return [next];
 }
 
 /**

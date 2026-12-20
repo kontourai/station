@@ -232,8 +232,6 @@
 
     "scripts/lib/server-static-imports.mjs",
 
-    "pnpm-lock.yaml#/packages/koffi@3.3.8",
-
     "src-desktop/src/windows_frame.rs",
 
     "src-desktop/src/desktop_companion.rs",
@@ -244,7 +242,67 @@
 
     "src-ui/src/platform/native/WindowsCaption.css",
 
-    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx"
+    "src-ui/src/components/updates/DesktopAppUpdateRow.tsx",
+
+    "src-desktop/tauri.client.conf.json",
+
+    "src-desktop/src/profile_process_identity.rs",
+
+    "scripts/__tests__/desktop-client-package.test.ts",
+
+    "scripts/lib/windows-runtime-installer.mjs",
+
+    "scripts/lib/windows-runtime-check.cjs",
+
+    "src-desktop/nsis-hooks.nsh",
+
+    "scripts/__tests__/desktop-host-installer.test.ts",
+
+    "scripts/build-desktop-host-installer.mjs",
+
+    "scripts/desktop-host/entry.ts",
+
+    "scripts/desktop-host/installer.ts",
+
+    "src-desktop/src/managed_host.rs",
+
+    "src-desktop/tauri.managed.conf.json",
+
+    "config/portable-server-node-runtime.json",
+
+    "src-ui/src/components/first-run/DesktopConnectionStartup.tsx",
+
+    "src-ui/src/components/first-run/DesktopSetup.tsx",
+
+    "src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx",
+
+    "src-ui/src/platform/native/desktopSetup.ts",
+
+    "src-ui/src/views/settings/SettingsOverview.tsx",
+
+    "src-ui/src/components/first-run/DesktopSetupAction.tsx",
+
+    "src-ui/src/__tests__/settings-catalog-completeness.test.tsx",
+
+    "scripts/desktop-host/activation.ts",
+
+    "packages/shared/src/station-home-restore-record.ts",
+
+    "src-desktop/src/managed_update.rs",
+
+    "src-ui/src/platform/native/managedUpdate.ts",
+
+    "src-ui/src/components/updates/ManagedHostUpdate.tsx",
+
+    "src-ui/src/views/settings/ServerUpdateStageApply.tsx",
+
+    "pnpm-lock.yaml#/packages/koffi@3.5.0",
+
+    "src-ui/src/components/updates/UpdateAll.tsx",
+
+    "src-ui/src/components/desktop-update/DesktopUpdateRestartDialog.tsx",
+
+    "src-ui/src/components/desktop-update/__tests__/fakeNativeUpdater.ts"
   ],
 
   "checks": [

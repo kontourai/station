@@ -58,6 +58,8 @@ export interface ToolDef {
   kind: 'mcp' | 'builtin';
   /** Missing on pre-lifecycle records means enabled for read compatibility. */
   enabled?: boolean;
+  /** Station requires a receipt for the saved launch definition. */
+  executionReviewRequired?: true;
   /** Tool names excluded from delivery; updated atomically by the Apply action. */
   disabledTools?: string[];
   probe?: ToolServerProbeResult;
@@ -120,6 +122,8 @@ export interface ToolDef {
    * used for such a turn only when `allowInstanceFallback` is true.
    */
   credentialOwnership?: ToolCredentialOwnership;
+  /** One operator-selected JSON resource for connected apps using a personal account. */
+  appResourceUri?: string;
   /**
    * How Station identifies itself to a remote tool server's OAuth
    * authorization server. Absent means Dynamic Client Registration, as before.
@@ -471,6 +475,8 @@ export interface ToolServerProbeResult {
 export interface ToolMetadata {
   credentialOwnership?: ToolCredentialOwnership;
   id: string;
+  /** Opaque receipt for an action on this saved launch configuration. */
+  executionReview?: string;
   kind: 'mcp' | 'builtin';
   displayName?: string;
   description?: string;
@@ -479,6 +485,9 @@ export interface ToolMetadata {
   /** Same-origin, output-only URL for signature-validated local raster art. */
   iconUrl?: string;
   transport?: string;
+  command?: string;
+  args?: string[];
+  hiddenArgumentIndexes?: number[];
   source?: string;
   origin?: ToolOrigin;
   /**
@@ -566,6 +575,9 @@ export interface ToolAccountStatus {
   project?: { slug: string; connected: boolean };
   shared: { usable: boolean; connected: boolean };
   catalogAvailable?: boolean;
+  /** Renewal facts for the account named by connectedAs. Older hosts omit them. */
+  hasRefreshToken?: boolean;
+  accessTokenExpiresAt?: number;
   /**
    * The scopes this caller chose at their last completed sign-in for the
    * account they would sign in as (empty: the server's own). Absent when
@@ -586,6 +598,8 @@ export interface Prerequisite {
    * `error`); this carries whether it is installed at all.
    */
   found?: boolean;
+  /** The discovered program path, omitted when managed policy supplies it. */
+  programPath?: string;
   category: 'required' | 'optional';
   source?: string;
   installGuide?: {
@@ -1062,6 +1076,8 @@ export interface AgentConnectionView extends ConnectionConfig {
   config: ConnectionConfig['config'] & {
     engineId?: unknown;
     executionClass?: unknown;
+    /** Station-host path selected for this engine's program. */
+    binaryPath?: string;
     /** Saved environment variable names, including empty-string masks. */
     envConfigured?: string[];
   };

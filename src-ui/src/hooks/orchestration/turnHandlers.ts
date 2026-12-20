@@ -1,4 +1,5 @@
 import { isStationCheckBackTurn } from '@kontourai/station-contracts/agent-schedule';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   ACP_AGENT_PROJECTION_UNAPPLIED_CODE,
   ACP_APPROVAL_TAKEOVER_FAILED_CODE,
@@ -831,6 +832,9 @@ export function handleRuntimeErrorEvent(
       kind: 'error',
       providerTurn: isProviderTriggeredTurn(event),
       reason: errorPartPrefix,
+      ...(event.code === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? { failureCode: event.code }
+        : {}),
     });
   }
 }

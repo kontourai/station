@@ -19,6 +19,7 @@ import {
   resolveCssImports,
 } from '../../../../tests/helpers/css-cascade-fixture';
 import { MIN_TOUCH_TARGET_PX } from '../../../../tests/helpers/touch-target';
+import { loadHomeTaskStatus } from '../../views/home/home-task-status-loader';
 import { commitSessionInventorySelection } from '../sessionInventorySelection';
 
 const hooks = vi.hoisted(() => ({
@@ -335,6 +336,13 @@ function configure() {
 const { ConnectedSessionInventory } = await import(
   '../ConnectedSessionInventory'
 );
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe('ConnectedSessionInventory', () => {
   test('selecting an input opens its actual prompt and selecting a tool opens the recorded result', () => {

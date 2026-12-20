@@ -1,8 +1,13 @@
-# Agent Communication Protocol (ACP) Guide
+# Agent Client Protocol (ACP) guide
 
-ACP is a **connection method** for [External agents](../glossary.md) — it lets Station drive an external agent app (like `kiro-cli`) as a subprocess over stdio, the same way it drives Claude Code or Codex over their native SDKs. ACP is not a separate agent type; it is just *how* Station is wired to that Agent app connection.
+Station uses the Agent Client Protocol (ACP) to run external engines such as
+Kiro CLI. Station starts the engine as a subprocess and exchanges messages
+over standard input and output. An [Agent](agent-configuration.md) selects
+the engine through its saved connection.
 
-This guide is for developers who want to connect their own external engine to Station.
+For the built-in choices, see [Supported engines](../user/engines.md).
+This guide explains how to connect an engine and how Station runs a chat
+through it.
 
 ---
 
@@ -100,28 +105,25 @@ command makes it unavailable on the first check.
 
 ## What is ACP?
 
-Station is a UI and session-management layer. It handles conversations, memory, tool approval, and streaming responses. ACP is the protocol that lets an external engine plug into all of that as an Agent app connection.
+An ACP engine runs its own agent loop. Station manages the conversation,
+routes approval requests and streams updates to the UI. Each saved engine
+connection has one [default Agent](#agent-list). Session modes are choices
+on that connection.
 
-When an ACP connection is active, Station:
-- Spawns the external engine process (or connects to one)
-- Translates ACP protocol events into Station's canonical runtime event contract
-- Exposes each connection as one External agent in the agent registry
-- Proxies tool calls, file system access, and terminal execution through the bridge
-- Persists orchestration session/turn events through the same pipeline every
-  other provider uses (see [docs/reference/session-api.md](../reference/session-api.md))
-  — not the retired `.station/agents/` conversation-record path (see
-  [ACP adapter cutover](../adr/0008-drive-acp-through-the-canonical-adapter-seam.md))
+During a chat, Station’s [ACP adapter](../../src-server/providers/adapters/acp-adapter.ts)
+starts an [engine process](../../src-server/services/acp/acp-process.ts) for
+the thread, handles supported file and terminal requests through the bridge,
+and translates engine updates into Station runtime events. The orchestration
+event store keeps the [Session history](../reference/session-api.md).
 
-The external engine only needs to implement the [Agent Client Protocol SDK](https://github.com/agentclientprotocol/sdk). For a chat turn it never talks to Station's HTTP API directly.
+The engine needs to speak ACP v1 over standard input and output. Station uses
+the [TypeScript SDK](https://github.com/agentclientprotocol/typescript-sdk)
+on its side of the connection. The engine can use its own implementation.
 
-One deliberate exception exists, and only for a runtime that opts into it by
-advertising `mcpCapabilities.http` at `initialize`: Station may hand that
-runtime a `type: 'http'` MCP server entry pointing at Station's own
-loopback `station-control` MCP endpoint, which the runtime then connects to
-itself. See
-[Station-control over HTTP MCP](#station-control-over-http-mcp) below — it is
-one named, credentialed, loopback-only endpoint, not general access to
-Station's API.
+ACP messages do not require access to Station’s HTTP API. If the engine
+advertises `mcpCapabilities.http` during `initialize`, Station can also supply
+a credentialed loopback endpoint for [Station Control over HTTP MCP](#station-control-over-http-mcp).
+The engine connects to that endpoint as an MCP client.
 
 ---
 
@@ -172,7 +174,9 @@ process using the ACP SDK. Supported protocol updates become canonical events
 for shared chat rendering. The publication path can reject or coalesce updates;
 persisted history is not a recording of every raw protocol emission.
 
-The connection-management substrate — `ACPProbe`, `ACPProcess`, `createACPBridgeClient`, and `ACPManager`'s probe-backed status/lifecycle tracking — is unchanged from before this cutover and is reused directly by the adapter. It is what backs the Connections Hub (`/acp/status`, `/acp/connections`, `/acp/registry`) and periodic availability probing; it is unrelated to how a chat turn is executed.
+[Availability probes](#connection-lifecycle-connections-hub) use their own
+short-lived `ACPProcess`. A successful probe updates connection status.
+The chat adapter starts its own process for the thread.
 
 ---
 
@@ -255,7 +259,7 @@ When Station resolves a new execution for an ACP-bound Agent, the adapter:
    first turn delivered. Orchestration therefore treats the notice as a new
    start of the engine's context: the next turn carries the Agent's authored
    prompt, Station's instructions, any Task brief, the workload budget and
-   the chat-host-images line again, once
+   the Chat images from the host line again, once
    (`turnStartedSinceEngineContextBegan`). The notice says the instructions
    follow only when the start carries any. The note about work a previous
    engine left running keeps its own rule, since it describes a predecessor
@@ -287,11 +291,11 @@ See `src-server/providers/adapters/acp-adapter.ts` and
 
 Independently of any chat session, each configured connection that is added and turned on, while Station's ACP switch is on, is periodically probed for availability by spawning a short-lived subprocess, completing `initialize` and opening a session to read its modes and config options, then tearing it down. This is what backs the Connections Hub UI and `GET /acp/status`, and is unaffected by chat activity. A connection that is turned off, or saved after a failed first add and so not registered, is not probed at boot, on a registry reload or by the periodic sweep, and the sweep reads the saved ACP switch before every round and starts nothing while it is off. Under a [managed policy](managed-policy.md#engines) that does not allow ACP engines, or that stops agents added from the public ACP registry, `ACPProcess.start()` refuses before anything is spawned, so the probe, a session and sign-in start nothing.
 
-The probe does not leave a new stored session behind on each run (#3411). Agents that persist sessions would otherwise collect one per probe, about 240 a day per connection. If the agent advertises `session/delete`, the probe deletes its session after reading it. Otherwise, if it advertises `session/resume` or `loadSession`, the background sweep reattaches to the session the probe created earlier.
+When the engine supports session deletion or reattachment, Station limits how many probe sessions accumulate in the engine’s store (#3411). Otherwise an engine that persists sessions can collect about 240 a day per connection. If the agent advertises `session/delete`, the probe deletes its session after reading it. Otherwise, if it advertises `session/resume` or `loadSession`, the background sweep reattaches to the session the probe created earlier.
 
 A reattached session can answer from its own stored state rather than the agent's current defaults. Grok Build, for example, reports the model and reasoning effort saved in the session. The probe therefore mints a fresh session, and reattaches to that one from then on, in four cases: every user-initiated probe (Reconnect, a connection edit, a provider change), a change in the agent name or version reported at `initialize`, a retained session six hours old, and a Station restart or connection re-registration. A changed default can therefore show up to six hours late unless the user presses Reconnect.
 
-Stored sessions now grow by a few a day per connection instead of one per probe. Reattaching still writes to the agent's store: Grok appends about 670 bytes to the session's update log per resume, roughly 160 KB a day per connection, compared with about 30 MB a day before. An agent that advertises none of these methods still gets a new session on every probe, and Station logs a warning once per connection. `session/close` is not used, because it frees runtime resources and does not remove the stored session. Station does not delete sessions that leaked before this change; remove them with the agent's own tooling. The owner is `src-server/services/acp/acp-probe-session.ts`.
+With reattachment, a connection typically adds a few stored sessions a day. Reattaching can still write to the engine’s store. Grok appends about 670 bytes to the session's update log per resume, roughly 160 KB a day per connection, compared with about 30 MB a day before. An agent that advertises none of these methods still gets a new session on every probe, and Station logs a warning once per connection. `session/close` is not used, because it frees runtime resources and does not remove the stored session. Station does not delete sessions that leaked before this change; remove them with the agent's own tooling. The owner is `src-server/services/acp/acp-probe-session.ts`.
 
 With `STATION_EXTERNAL_ACP_SESSIONS=1`, a successful probe of an engine that advertises `sessionCapabilities.list` also calls `session/list` on the process it already runs, before tearing it down, so the inbox can list sessions the engine ran outside Station ([AcpSessionListSource](../../src-server/providers/sessions/acp-session-list-source.ts)). The read is bounded (`ACP_SESSION_LISTING_BOUNDS`: four pages, 256 sessions, and the probe's remaining handshake budget; a background probe gives it at least two seconds, while a probe someone is waiting on gives it no extra time). A page with more than 256 entries is refused unread. The read never fails the probe: an agent that refuses it, as signed-out Cursor Agent does with `Authentication required`, records a failed listing. Sessions in the probe's own managed workspace folder are left out, and so are the session ids the probe minted, which it remembers in a private file under Station home so a restart does not turn them into external sessions; as are engines Station reads from their own stores (Grok, OpenCode). Only the id, folder and last-activity time are kept. Station does not call `session/load` to read messages, because loading resumes the session inside the agent; these sessions are list-only and cannot be continued. Captured answers from Antigravity 1.5.8, Factory Droid 0.190.0, Hermes 0.17.0, Cursor Agent and Kiro CLI 3.3.0 (which advertises no listing) are the test fixtures ([frames](../../src-server/services/acp/__tests__/fixtures/acp-session-list-frames.jsonl)). The owner is `src-server/services/acp/acp-session-listing.ts`.
 
@@ -309,7 +313,7 @@ Each configured ACP engine connection owns **one persisted default Agent** in th
 
 This is a deliberate, adapter-inherited scope reduction: per-mode virtual agents (the previous `{connectionId}-{modeId}` slug shape, e.g. `kiro-chat` / `kiro-agent`) could not be routed through the orchestration seam regardless of slug format, so collapsing to one agent per connection is the shape the adapter can serve today.
 
-Advertised session modes are honored on that one agent (station#1945). `ProviderSessionStartInput`/`ProviderSendTurnInput` carry the requested id as `modelOptions.mode`. The adapter prefers `session/set_config_option` when the fresh session advertised a `category: "mode"` config option, and otherwise calls `session/set_mode`. Ids and labels are whatever the agent advertised — Station does not map them onto `ask`/`auto`/`never`. The composer shows that advertised picker, captioned Mode, when the connection has modes, and shows nothing when it advertised none. It sits beside the approval control, not in place of it: OpenCode's `build` and `plan` are agents, a choice separate from how much asks ([which side decides](#which-side-decides-which-calls-ask)). Remaining permission-policy gaps (engines that never advertise modes, ACP v2 dropping `session/set_mode`, `_meta.permission`) are tracked in station#1944.
+Advertised session modes are honored on that one agent (station#1945). `ProviderSessionStartInput`/`ProviderSendTurnInput` carry the requested id as `modelOptions.mode`. The adapter prefers `session/set_config_option` when the fresh session advertised a `category: "mode"` config option, and otherwise calls `session/set_mode`. Ids and labels are whatever the agent advertised — Station does not map them onto `ask`/`auto`/`never`. In replies, **Agent & model** lists the modes the live engine reports. Choosing one on an idle session sends a dedicated mode request and applies it without sending a message. Station checks the same confinement and managed approval limits before applying a full-access mode. OpenCode's `build` and `plan` select a session mode, while the footer's approval control says who decides [which actions ask](#which-side-decides-which-calls-ask). Remaining permission-policy gaps (engines that never advertise modes, ACP v2 dropping `session/set_mode`, `_meta.permission`) are tracked in station#1944.
 
 The current Agent catalog reports `engineId`, `engineDisplayName` and
 `engineConnectionType` for engine grouping and connection-method display. For an
@@ -1267,9 +1271,26 @@ The ACP `kind` the runtime reports (`read`, `edit`, `execute`, `search`, …) ri
 
 ### Tool Approval (Runtime → User)
 
-When the runtime needs permission before running a tool, it calls back via `requestPermission`. Station's staged policy, the Agent's `autoApprove` patterns and a session grant can answer a plain call first; none of them, an approval-guardian allow included, answers a plan exit ([delivery boundary](../conformance/tool-policy-delivery.md)). Otherwise the adapter emits a `request.opened` canonical event (`requestType: 'approval'`, carrying the call's `toolCallId`, `rawInput` and ACP `toolKind`), the UI shows the approval prompt, and the resolved decision is sent back to the runtime via `respondToRequest` on the adapter, mapped to the offered ACP option: `allow_once`, `allow_always` for the session grant, or `reject_once`. When the runtime reports the call's programmatic `name`, the request carries it as `toolName`, Station records its session grant under that name (every later call of that tool is allowed without asking), and the button names it ("Allow all write calls for this session"). Without a name Station records no grant of its own: the decision is the runtime's `allow_always` rule, and the button says only "Allow for this session". The exception is a file edit on an OpenCode session Station governs (#3924): OpenCode's own "always" for an edit covers every later edit, so Station sends allow-once and keeps the grant itself, and the grant never covers an edit that must go to a person ([what the modes cannot govern](#what-ask-and-auto-cannot-govern-on-opencode)).
+When the runtime needs permission, it calls `requestPermission`. Station's
+staged policy and the Agent's `autoApprove` patterns can answer a plain call.
+An explicit Kiro request or plan exit goes to the person each time. The
+adapter publishes `request.opened` with the tool call and the choices
+supported for that request. See [tool policy delivery](../conformance/tool-policy-delivery.md).
 
-A request that is not addressed to a person and has an allow-once option also offers "Allow everything for this session" (`sessionGrantScope: 'all'`, marked `sessionGrantAll: true` on the request). An `all` answer without an allow-once option is rejected and the request stays open. The answered request is sent the agent's allow-once option, never allow-always, and Station keeps no tool grant for it; Station then answers every later request in the session with allow-once (a request offering only allow-always goes to a person), after the staged policy, `autoApprove` and the mode, and never answers a plan exit, a question, an OpenCode configuration edit that must go to a person, or a request in a delegated child that may not grant approvals. It is for a session that cannot run at full access, such as a confined automation task: it changes neither the session's confinement nor its approval mode, and a change of approval mode drops it.
+For a named tool that supports a session answer, Station remembers the grant
+under the programmatic tool name and sends `allow_once` to ACP. Later calls
+that match the grant also receive `allow_once` after Station's policy checks.
+An unnamed tool can qualify for the session-wide choice when ACP offers
+allow-once. A request that offers only allow-always can be denied in Station.
+OpenCode over ACP offers approval for the current call. Older unmarked ACP
+edit requests use the same one-call limit. See
+[what Ask and Auto cannot govern on OpenCode](#what-ask-and-auto-cannot-govern-on-opencode).
+
+**Allow everything for this session** uses `sessionGrantScope: 'all'`. The
+adapter marks eligible requests with `sessionGrantAll: true`. Station holds
+this grant for later eligible requests, with the existing approval posture
+and confinement. The grant ends when the Session ends or its mode changes.
+
 
 #### Which side decides which calls ask
 
@@ -1283,7 +1304,7 @@ engine capability matrix.
 
 When Station applies a mode (a pick, or an Agent or Station default at start), OpenCode runs with `OPENCODE_CONFIG_CONTENT` carrying rules for its agents ([launch configuration](../../src-server/services/acp/opencode-approval-launch.ts)), in one of two floors:
 
-- **Ask, Auto, and full access confined to Auto.** `bash`, `edit`, `webfetch`, `websearch`, `codesearch`, `external_directory` (any path outside the project) and every MCP tool ask before they run. Reads are left to OpenCode's defaults and your own rules; OpenCode asks before reading a `.env` file. `task` is denied, so no subagent starts: OpenCode never forwards a child session's permission request over ACP (a child that asked would wait forever), so a subagent can run only where nothing it does can ask.
+- **Ask and Auto.** `bash`, `edit`, `webfetch`, `websearch`, `codesearch`, `external_directory` (any path outside the project) and every MCP tool ask before they run. Reads are left to OpenCode's defaults and your own rules; OpenCode asks before reading a `.env` file. `task` is denied, so no subagent starts: OpenCode never forwards a child session's permission request over ACP (a child that asked would wait forever), so a subagent can run only where nothing it does can ask.
 - **Full access in a `host` session.** Everything is allowed, so nothing asks. `task` may start OpenCode's built-in `general` and `explore` subagents, whose rules are restated so they cannot ask either: `general` allows everything except `question` (a question asks a person) and any subagent but `explore`, `explore` keeps its read-only limits with each tool it has allowed, and `external_directory` is allowed on the parent because a child inherits that rule. Your own subagents stay denied, because their rules could ask.
 - In both, `plan` keeps edits denied (except a plan file under `.opencode/plans/`), and only the built-in `explore` subagent is open to it under full access, as OpenCode's own `plan` allows.
 - In both, `default_agent` is pinned to `build`, and a governed session runs only `build` or `plan`. Your own primary agents (and a project's `default_agent`) keep their own rules, so the Mode picker offers only `build` and `plan` while Station governs (once OpenCode reports running a Station mode; before that it lists every agent), the server refuses the others, and refuses to take over a chat that is running one, naming the agent. Pick Default to use them on OpenCode's own settings.
@@ -1301,7 +1322,7 @@ Station answers each request that does arrive by the chat's approval mode ([answ
 | Default, before Station takes over | Shows it to a person; your OpenCode rules decided it should ask |
 | Ask | Shows it to a person. Plugins and custom tools send no request ([below](#what-ask-and-auto-cannot-govern-on-opencode)) |
 | Auto | Allows a file edit (ACP kind `edit`) inside the project; shows anything else to a person, including an edit of OpenCode configuration or outside the project ([below](#what-ask-and-auto-cannot-govern-on-opencode)) |
-| Full access | Allows it (on the full-access floor nothing asks). In a session that is not `host`-confined, applies Auto instead: an ACP engine has no process sandbox |
+| Full access | Allows it on a host session. Station refuses a Full access workspace start because ACP has no process sandbox. Revoking host access caps later turns at Auto. |
 | Default, after Station took over | Ask, reported as "Ask — Ask first", as on other engines (`resolveDefaultPick`). For OpenCode this survives the engine exiting (an idle park, a crash): the takeover is read from the engine's own durable report that it ran a Station mode, not only from memory, so a respawned OpenCode is not silently handed back to its own settings. The chip learns the applied mode from the engine's reports, which a reloaded page has not seen yet: until the next turn starts, it reads "Engine default — OpenCode's own settings" there while the server applies Ask |
 
 A pick takes effect from the next turn, like every engine's: it is recorded as a `session.approval-mode-set` decision and reaches the adapter with that turn. Moving between Ask and Auto needs no restart. OpenCode reads its rules only at launch, so Station's first mode on a chat, and every move into or out of full access, relaunches OpenCode and resumes the same ACP session in the new process: `session/resume` when the engine advertises it (OpenCode does; no history is replayed), otherwise `session/load` with its replay dropped. The new process is started and the session resumed in it first, while the old process keeps running (two `opencode acp` processes can hold one session at once); only after the resume succeeds does the new process take over and the old one stop. The session's Mode (`build`/`plan`) and model are then re-applied if the resumed session reports others, so the conversation, Mode and model carry over.
@@ -1343,9 +1364,11 @@ Station reads the binary's `--version` to tell the two apart
 
 - **Approval rules.** Station's confined-mode check reads 1.x's
   `opencode debug agent <name>`. 2.x has no such subcommand; its `debug agents`
-  lists configured rules but not saved approvals. Ask, Auto, and Never ask
-  confined to Auto therefore remain refused over ACP. **Never ask in a host
-  session is supported on 2.x**, on start, takeover, and resume. Station sends
+  lists configured rules but omits saved approvals. Station therefore refuses
+  Ask and Auto over ACP on 2.x. A workspace start with Never ask fails before
+  transport selection because neither ACP nor native OpenCode provides a
+  workspace sandbox. **Never ask in a host session is supported on 2.x** on
+  start, takeover, and resume. Station sends
   no 1.x launch overlay and answers the permission requests OpenCode makes;
   OpenCode's own denies still apply, and rules or saved approvals may let an
   action run without asking. Default keeps OpenCode's own settings.
@@ -1357,8 +1380,8 @@ Station reads the binary's `--version` to tell the two apart
   chats on an OpenCode connection run on the `opencode` engine. It drives 2.x
   over its own `opencode serve`, where Station verified the served API, and
   governs it through the session's permission rules. An edit of OpenCode's
-  own configuration asks you there under Ask and Auto, even after an
-  "allow for this session". Under Ask and Auto, OpenCode's own tool for moving
+  own configuration asks you there under Ask and Auto. OpenCode approval
+  prompts offer a decision for the current call. OpenCode's own tool for moving
   the chat to another folder is turned off, because OpenCode loads the new
   folder's plugins as it moves; a chat moved there anyway, into a folder whose
   OpenCode configuration runs code, is stopped with a warning. A chat started
@@ -1366,8 +1389,8 @@ Station reads the binary's `--version` to tell the two apart
   on each permission OpenCode asks for, as over ACP. That path does not
   need `debug agent`, so it is where #4435 is resolved. 1.x, an unverified 2.x,
   and every chat while the preview is off still run over ACP. A 2.x chat that
-  falls back to ACP supports host Never ask; confined modes retain the refusal
-  above. Without a Station mode, OpenCode's own approvals apply. The design,
+  falls back to ACP supports host Never ask. Station still refuses Ask and
+  Auto over ACP on 2.x. Without a Station mode, OpenCode's own approvals apply. The design,
   fallback rules and limits are in
   [the OpenCode native transport decision](../decisions/opencode-native-transport.md).
   #4435 stays open until this ships.

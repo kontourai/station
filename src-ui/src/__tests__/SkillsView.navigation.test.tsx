@@ -21,7 +21,7 @@ import {
   navigationStore,
   useNavigation,
 } from '../contexts/NavigationContext';
-import { GuidanceView } from '../views/GuidanceView';
+import { SkillsPage } from '../views/SkillsPage';
 import { SkillsView } from '../views/SkillsView';
 import { chooseOverflow } from './helpers/overflow-menu';
 
@@ -61,7 +61,7 @@ function RoutedGuidance() {
   if (route.type !== 'guidance') return <div>Outside Skills</div>;
   return (
     <div key={routeSurfaceIdentity(route)}>
-      <GuidanceView route={route} />
+      <SkillsPage route={route} />
     </div>
   );
 }
@@ -83,7 +83,7 @@ function library() {
     <QueryClientProvider client={queryClient}>
       <NavigationProvider>
         <KeyboardShortcutsProvider>
-          <SkillsView basePath="/guidance" />
+          <SkillsView basePath="/skills" />
         </KeyboardShortcutsProvider>
       </NavigationProvider>
     </QueryClientProvider>
@@ -186,7 +186,7 @@ beforeEach(() => {
   createSkillMock.mockReset().mockImplementation(async (payload) => {
     createdSkill = { ...payload, writable: true, origin: 'user' };
   });
-  navigationStore.navigate('/guidance/skill-a', { tab: 'skills' });
+  navigationStore.navigate('/skills/skill-a', { tab: 'skills' });
   sessionStorage.setItem('station-guidance-tab', 'skills');
 });
 
@@ -203,11 +203,11 @@ test.each(['Cancel', 'Discard'])(
   'opening an imported skill honors %s through the navigation owner',
   async (decision) => {
     mountLibrary();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit skill' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Body'), {
       target: { value: 'Unsaved original instructions' },
     });
-    fireEvent.click(screen.getByRole('button', { name: 'Import .md' }));
+    chooseOverflow('New skill', 'Import a .md file');
     const fileInput = document.querySelector('input[type="file"]');
     expect(fileInput).not.toBeNull();
     fireEvent.change(fileInput!, {
@@ -223,7 +223,7 @@ test.each(['Cancel', 'Discard'])(
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: decision }));
     if (decision === 'Cancel') {
-      expect(navigationStore.getSnapshot().pathname).toBe('/guidance/skill-a');
+      expect(navigationStore.getSnapshot().pathname).toBe('/skills/skill-a');
       expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
         'Unsaved original instructions',
       );
@@ -233,16 +233,16 @@ test.each(['Cancel', 'Discard'])(
         screen.getByRole('dialog', { name: 'Unsaved Changes' }),
       ).toBeTruthy();
       fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-      expect(navigationStore.getSnapshot().pathname).toBe('/guidance/skill-a');
+      expect(navigationStore.getSnapshot().pathname).toBe('/skills/skill-a');
       return;
     }
-    expect(navigationStore.getSnapshot().pathname).toBe('/guidance/skill-b');
+    expect(navigationStore.getSnapshot().pathname).toBe('/skills/skill-b');
     expect(screen.getByRole('region', { name: 'Skill overview' })).toBeTruthy();
     expect(screen.getAllByText('Imported skill').length).toBeGreaterThan(0);
     expect(
       screen.queryByRole('dialog', { name: 'Unsaved Changes' }),
     ).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit skill' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
       'Imported instructions',
     );
@@ -262,7 +262,7 @@ function fillNewSkill() {
 }
 
 test('a persisted Create opens the saved overview after dirty state becomes clean', async () => {
-  navigationStore.navigate('/guidance/new', { tab: 'skills' });
+  navigationStore.navigate('/skills/new', { tab: 'skills' });
   let finishCreate!: () => void;
   const pending = new Promise<void>((resolve) => {
     finishCreate = resolve;
@@ -284,7 +284,7 @@ test('a persisted Create opens the saved overview after dirty state becomes clea
       .getByRole('switch', { name: 'Runnable as a slash command' })
       .matches(':disabled'),
   ).toBe(true);
-  expect(navigationStore.getSnapshot().pathname).toBe('/guidance/new');
+  expect(navigationStore.getSnapshot().pathname).toBe('/skills/new');
   expect(screen.getByText('unsaved')).toBeTruthy();
   expect(screen.queryByRole('region', { name: 'Skill overview' })).toBeNull();
   await act(async () => {
@@ -293,23 +293,21 @@ test('a persisted Create opens the saved overview after dirty state becomes clea
   });
   await waitFor(() =>
     expect(navigationStore.getSnapshot().pathname).toBe(
-      '/guidance/created-skill',
+      '/skills/created-skill',
     ),
   );
   expect(screen.getByRole('region', { name: 'Skill overview' })).toBeTruthy();
-  expect(
-    screen.getByRole('button', { name: 'Use in a new chat' }),
-  ).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Use' })).toBeTruthy();
   expect(screen.queryByText('unsaved')).toBeNull();
   expect(screen.queryByRole('dialog', { name: 'Unsaved Changes' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Edit skill' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
   expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
     'Saved instructions',
   );
 });
 
 test('a failed Create retains the dirty draft and its exit protection', async () => {
-  navigationStore.navigate('/guidance/new', { tab: 'skills' });
+  navigationStore.navigate('/skills/new', { tab: 'skills' });
   createSkillMock.mockRejectedValueOnce(new Error('Create refused'));
   mountLibrary();
   fillNewSkill();
@@ -317,7 +315,7 @@ test('a failed Create retains the dirty draft and its exit protection', async ()
   await waitFor(() =>
     expect(showToastMock).toHaveBeenCalledWith('Try again in a moment.'),
   );
-  expect(navigationStore.getSnapshot().pathname).toBe('/guidance/new');
+  expect(navigationStore.getSnapshot().pathname).toBe('/skills/new');
   expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
     'Saved instructions',
   );
@@ -325,7 +323,7 @@ test('a failed Create retains the dirty draft and its exit protection', async ()
   fireEvent.keyDown(document.body, { key: 'Escape' });
   expect(screen.getByRole('dialog', { name: 'Unsaved Changes' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-  expect(navigationStore.getSnapshot().pathname).toBe('/guidance/new');
+  expect(navigationStore.getSnapshot().pathname).toBe('/skills/new');
   expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
     'Saved instructions',
   );
@@ -335,13 +333,14 @@ test.each(['New skill', '← Back to list', 'Escape'])(
   '%s asks once and preserves the draft until canonical navigation is admitted',
   (action) => {
     mountLibrary();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit skill' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
     fireEvent.change(screen.getByLabelText('Body'), {
       target: { value: 'Unsaved original instructions' },
     });
     const trigger = () => {
       if (action === 'Escape')
         fireEvent.keyDown(document.body, { key: 'Escape' });
+      else if (action === 'New skill') chooseOverflow('New skill', 'Write one');
       else fireEvent.click(screen.getByRole('button', { name: action }));
     };
     trigger();
@@ -349,14 +348,14 @@ test.each(['New skill', '← Back to list', 'Escape'])(
       screen.getByRole('dialog', { name: 'Unsaved Changes' }),
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    expect(navigationStore.getSnapshot().pathname).toBe('/guidance/skill-a');
+    expect(navigationStore.getSnapshot().pathname).toBe('/skills/skill-a');
     expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
       'Unsaved original instructions',
     );
     trigger();
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     expect(navigationStore.getSnapshot().pathname).toBe(
-      action === 'New skill' ? '/guidance/new' : '/guidance',
+      action === 'New skill' ? '/skills/new' : '/skills',
     );
     expect(
       screen.queryByRole('dialog', { name: 'Unsaved Changes' }),
@@ -371,17 +370,17 @@ test.each(['New skill', '← Back to list', 'Escape'])(
 );
 
 test('starting over in the current new-skill draft uses a local discard decision', () => {
-  navigationStore.navigate('/guidance/new', { tab: 'skills' });
+  navigationStore.navigate('/skills/new', { tab: 'skills' });
   mountLibrary();
   fillNewSkill();
-  fireEvent.click(screen.getByRole('button', { name: 'New skill' }));
+  chooseOverflow('New skill', 'Write one');
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
     'Saved instructions',
   );
-  fireEvent.click(screen.getByRole('button', { name: 'New skill' }));
+  chooseOverflow('New skill', 'Write one');
   fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-  expect(navigationStore.getSnapshot().pathname).toBe('/guidance/new');
+  expect(navigationStore.getSnapshot().pathname).toBe('/skills/new');
   expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe('');
   expect(screen.queryByText('unsaved')).toBeNull();
 });
@@ -389,7 +388,7 @@ test('starting over in the current new-skill draft uses a local discard decision
 test.each(['another skill', 'replacement draft'])(
   'a late Create response does not take over %s',
   async (destination) => {
-    navigationStore.navigate('/guidance/new', { tab: 'skills' });
+    navigationStore.navigate('/skills/new', { tab: 'skills' });
     let finishCreate!: () => void;
     const pending = new Promise<void>((resolve) => {
       finishCreate = resolve;
@@ -406,7 +405,7 @@ test.each(['another skill', 'replacement draft'])(
     mounted.rerender(library());
     if (destination === 'another skill')
       fireEvent.keyDown(document.body, { key: 'Escape' });
-    else fireEvent.click(screen.getByRole('button', { name: 'New skill' }));
+    else chooseOverflow('New skill', 'Write one');
     fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
     if (destination === 'another skill')
       fireEvent.click(screen.getByRole('button', { name: 'skill-a' }));
@@ -416,13 +415,13 @@ test.each(['another skill', 'replacement draft'])(
     });
     mounted.rerender(library());
     expect(navigationStore.getSnapshot().pathname).toBe(
-      destination === 'another skill' ? '/guidance/skill-a' : '/guidance/new',
+      destination === 'another skill' ? '/skills/skill-a' : '/skills/new',
     );
     if (destination === 'another skill') {
       expect(
         screen.getByRole('region', { name: 'Skill overview' }),
       ).toBeTruthy();
-      fireEvent.click(screen.getByRole('button', { name: 'Edit skill' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
       expect((screen.getByLabelText('Body') as HTMLTextAreaElement).value).toBe(
         'Original instructions',
       );
@@ -486,7 +485,7 @@ test('removing a filtered skill preserves the query and returns keyboard focus t
   const search = screen.getByPlaceholderText('Search skills…');
   expect.soft((search as HTMLInputElement).value).toBe('skill-a');
   expect.soft(document.activeElement).toBe(search);
-  expect(navigationStore.getSnapshot().pathname).toBe('/guidance');
+  expect(navigationStore.getSnapshot().pathname).toBe('/skills');
   expect(screen.queryByRole('button', { name: 'skill-a' })).toBeNull();
 });
 
@@ -511,7 +510,7 @@ test('a refused removal preserves the filtered selection and its retry trigger',
       }),
   );
 
-  expect(navigationStore.getSnapshot().pathname).toBe('/guidance/skill-a');
+  expect(navigationStore.getSnapshot().pathname).toBe('/skills/skill-a');
   expect(
     (screen.getByPlaceholderText('Search skills…') as HTMLInputElement).value,
   ).toBe('skill-a');
@@ -532,7 +531,7 @@ test.each(['connected control', 'another skill', 'outside Guidance'])(
       screen.getByPlaceholderText('Search skills…').focus();
     } else if (destination === 'another skill') {
       fireEvent.click(screen.getByRole('button', { name: 'skill-b' }));
-      screen.getByRole('button', { name: 'Edit skill' }).focus();
+      screen.getByRole('button', { name: 'Edit' }).focus();
     } else {
       act(() => navigationStore.navigate('/'));
     }
@@ -550,8 +549,8 @@ test.each(['connected control', 'another skill', 'outside Guidance'])(
       destination === 'outside Guidance'
         ? '/'
         : destination === 'another skill'
-          ? '/guidance/skill-b'
-          : '/guidance',
+          ? '/skills/skill-b'
+          : '/skills',
     );
     expect(document.activeElement).toBe(keeper);
   },

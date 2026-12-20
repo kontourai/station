@@ -1,0 +1,9 @@
+{
+  "revision": "fef7b95de97962766b1e270728a222394bcbdaba",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"One entry added: scripts/__tests__/biome-ledger-scope.test.ts joins the bounded single-shot child-process list (it runs git init and Biome once per case in a scratch repository). Checked the citing pages: scripts/AGENTS.md says new child-process tests must be classified in this manifest, which this change does; testing.md's description of the resource groups and how a direct child_process importer is placed is unchanged and holds.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"One entry added: scripts/__tests__/biome-ledger-scope.test.ts joins the bounded single-shot child-process list (it runs git init and Biome once per case in a scratch repository). Checked the citing pages: scripts/AGENTS.md says new child-process tests must be classified in this manifest, which this change does; testing.md's description of the resource groups and how a direct child_process importer is placed is unchanged and holds.","inputs":["scripts/vitest-resource-manifest.mjs"]}
+  ]
+}

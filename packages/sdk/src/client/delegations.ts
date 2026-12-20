@@ -1,5 +1,7 @@
 import type { StagedAttachmentReference } from '@kontourai/station-contracts/attachment-staging';
 import type { AgentProfileCapability } from '@kontourai/station-contracts/enriched-agent';
+import type { VerifiedWorkspaceRevision } from '@kontourai/station-contracts/execution-preparation';
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
 import type { TaskRoomAttachment } from '@kontourai/station-contracts/project-task-room';
 /**
  * Canonical delegation fetchers (archive#977), inside the shared client layer
@@ -175,6 +177,8 @@ export interface DelegatedTaskEnvironment {
 }
 
 export interface DelegateTaskInput {
+  /** Sender-only precondition on the selected saved peer. Never forwarded to the receiver. */
+  expectedPeerUpdatedAt?: number;
   /** Retry key for one create; omission uses attemptId or a fresh key. */
   clientTurnId?: string;
   /**
@@ -206,6 +210,9 @@ function delegationRequestProjection(
 ): DelegateTaskInput {
   return {
     prompt: input.prompt,
+    ...(input.expectedPeerUpdatedAt === undefined
+      ? {}
+      : { expectedPeerUpdatedAt: input.expectedPeerUpdatedAt }),
     clientTurnId: input.clientTurnId,
     ...(input.attachmentRefs ? { attachmentRefs: input.attachmentRefs } : {}),
     target: input.target,
@@ -240,6 +247,8 @@ export type DelegationProjectSlugJoin =
 
 export interface DelegatedTaskHandle {
   clientTurnId?: string;
+  /** Initial provider turn accepted by the receiver, when reported. */
+  turnId?: string;
   /**
    * Durable identity for follow-up turns. `taskId` remains the legacy alias
    * for callers that already persisted it. Both it and every session field
@@ -251,6 +260,8 @@ export interface DelegatedTaskHandle {
   sessionId: string;
   /** Explicit current-child spelling; equal to `sessionId` for 1:1 history. */
   currentSessionId: string;
+  /** Activity thread on the sending Station for a task dispatched to a peer. */
+  activityThreadId?: string;
   status: 'dispatched';
   environment: DelegatedTaskEnvironment;
   project?: {
@@ -392,6 +403,10 @@ export interface DelegatedTaskReferenceInput {
 
 export interface DelegatedTaskPendingRequest {
   id: string;
+  /** The serving Station offers approval for this call only. */
+  singleCallApproval?: true;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   title?: string;
   type?: string;
   /** `delegatedInputAnswers`: the request's `request.opened` event id. */
@@ -872,7 +887,7 @@ export async function listDelegatedTasks(
  * #485 receiver request-claim slice — the bounded closed projection of one
  * durable receiver attempt claim. Declared locally (SDK package boundary):
  * it mirrors the receiver's `GET /api/orchestration/delegations/attempts/:attemptId`
- * response. Never contains a prompt, path, digest, transcript, or provider
+ * response. Never contains a prompt, path, request digest, transcript, or provider
  * output.
  */
 export interface DelegationAttemptView {
@@ -900,6 +915,8 @@ export interface DelegationAttemptView {
   taskId?: string;
   /** Present only when `state === 'accepted'`: the real initial turn id. */
   turnId?: string;
+  /** Present when the accepted attempt carried a verified Git revision. */
+  workspaceRevision?: VerifiedWorkspaceRevision;
   /**
    * Present only when `state === 'refused'` and the refusal carried a closed
    * code, such as `execution_preparation_version_mismatch` (#2875).

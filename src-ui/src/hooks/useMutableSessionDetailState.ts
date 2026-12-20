@@ -42,6 +42,7 @@ import {
 } from '../utils/sessionDisplay';
 import { isFailedSession, sessionFailureText } from '../utils/sessionFailure';
 import { describeStationFailure } from '../utils/stationFailure';
+import { isPeerDelegationRecord } from '../views/home/work-item-open-policy';
 import type { OrchestrationEvent } from './orchestration/types';
 
 /** Flow-agents sidecar statuses excluded from the "Project workflows"
@@ -449,17 +450,18 @@ export function useMutableSessionDetailState({
   // sidecar tasks, unlinked to this session. It stays because the two answer
   // different questions — "which run is this session's?" vs "what else is
   // in flight here?".
-  const workflowProjectSlug =
-    session.delegation?.projectSlug ?? session.projectSlug;
+  // A receiver's Project slug can also name an unrelated local checkout.
+  const local = !isPeerDelegationRecord(session);
+  const workflowProjectSlug = local
+    ? (session.delegation?.projectSlug ?? session.projectSlug)
+    : undefined;
   // Direct/provider chats have no Station task binding, so neither a
   // station-delivery Flow run nor a Builder sidecar can be attached to them.
   // Avoid two expected 404 probes every time a normal resumed conversation
   // opens; a task-bound session still performs both provenance lookups.
   // A paired-Station (peer) record has no local run: its task, and any Flow
   // or Builder run bound to it, live on the peer.
-  const hasTaskBinding =
-    Boolean(session.delegation?.taskId) &&
-    session.delegation?.environmentKind !== 'peer';
+  const hasTaskBinding = local && Boolean(session.delegation?.taskId);
   const { data: workflowTasks = [] } =
     useWorkflowTasksQuery(workflowProjectSlug);
   // A finished (`completed`) session's run bindings no longer move under it:

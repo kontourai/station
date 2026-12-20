@@ -18,6 +18,7 @@ import {
   visibleProjectViews,
 } from '../../lib/project-views';
 import { getInitials } from '../../utils/layout';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { Count } from '../Count';
 import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
@@ -211,10 +212,10 @@ export function ProjectSidebarRow({
   }`;
 
   const rowCount =
-    showChips && chips.some(({ key }) => key === 'tasks')
-      ? 0
-      : Math.max(attentionCount, waitingOnYou);
-  const attentionLabel = rowCount ? `Needs attention: ${rowCount}` : '';
+    showChips && chips.some(({ key }) => key === 'tasks') ? 0 : attentionCount;
+  const attentionLabel = rowCount
+    ? `${WORK_STATUS_WORDS.needsYou}: ${rowCount}`
+    : '';
   const projectViewsLabel = `${project.name} views`;
   const projectIcon = displayableProjectIcon(
     project.icon ?? (project.iconDisabled ? undefined : project.derivedIcon),
@@ -422,6 +423,9 @@ export function ProjectSidebarRow({
       )}
       {showProjectViews && conversations}
       <SidebarPopover
+        className="sidebar__popover"
+        role="dialog"
+        placement="beside"
         open={collapsed && menuOpen}
         anchorRef={triggerRef}
         label={projectViewsLabel}

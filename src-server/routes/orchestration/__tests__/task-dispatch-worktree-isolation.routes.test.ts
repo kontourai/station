@@ -11,11 +11,15 @@
  * reads are answered in the shapes the real routes return.
  */
 import { execFileSync } from 'node:child_process';
+import { once } from 'node:events';
 import {
   existsSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   realpathSync,
+  renameSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -39,6 +43,7 @@ import { AsyncEventQueue } from '../../../providers/sessions/async-event-queue.j
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { EventStore } from '../../../services/orchestration/event-store.js';
+import { captureExecutionWorkspaceBinding } from '../../../services/orchestration/execution-workspace-binding.js';
 import { OrchestrationService } from '../../../services/orchestration/orchestration-service.js';
 import { createSessionAgentResolver } from '../../../services/orchestration/session-agent-resolution.js';
 import { composeTaskDispatcher } from '../../../services/projects/task-dispatch-composition.js';
@@ -47,12 +52,17 @@ import {
   TaskOutputModule,
   TaskOutputNotFoundError,
 } from '../../../services/projects/task-output-module.js';
-import { WorktreeProvisioningService } from '../../../services/projects/worktree-provisioning-service.js';
+import {
+  type GitCommandRunner,
+  SpawnGitCommandRunner,
+  WorktreeProvisioningService,
+} from '../../../services/projects/worktree-provisioning-service.js';
 import {
   assertTaskDispatchAgentExists,
   continueExecutionTargetMessage,
   resolveTaskDispatchAgentStart,
 } from '../../../tools/station-control-delegation.js';
+import { killGitProcessTree, spawnGit } from '../../../utils/git-exec.js';
 import { createTaskRoutes } from '../tasks.js';
 
 /** Finalization opens checked repository snapshots; slow on a loaded host. */
@@ -389,6 +399,491 @@ describe('Task dispatch honours the Project worktree isolation (#4507)', () => {
     if (!start) throw new Error(`No engine start for ${sessionId}`);
     return start;
   }
+
+  test.skipIf(process.platform === 'win32').each([
+    {
+      name: 'Task dispatch recovers from git worktree add interrupted by SIGKILL',
+      signal: 'SIGKILL',
+      mode: 'unrecorded',
+    },
+    {
+      name: 'Task dispatch recovers from git worktree add interrupted by SIGTERM',
+      signal: 'SIGTERM',
+      mode: 'unrecorded',
+    },
+    {
+      name: 'Task dispatch refuses an interrupted replacement of its recorded checkout',
+      signal: 'SIGKILL',
+      mode: 'recorded',
+    },
+    {
+      name: 'A chat cannot continue in an interrupted replacement of its recorded checkout',
+      signal: 'SIGKILL',
+      mode: 'chat',
+    },
+    {
+      name: 'Task dispatch refuses an interrupted checkout whose .git points at an indexed checkout',
+      signal: 'SIGKILL',
+      mode: 'redirected',
+    },
+  ] as const)('$name', async ({ signal, mode }) => {
+    installCurrentStation(workspace, 'worktree');
+    writeFileSync(join(workspace, '.gitattributes'), '*.slow filter=stall\n');
+    writeFileSync(join(workspace, 'unfinished.slow'), 'tracked content\n');
+    git(workspace, 'add', '.gitattributes', 'unfinished.slow');
+    git(workspace, 'commit', '--quiet', '-m', 'filter fixture');
+    const marker = join(home, 'checkout-blocked');
+    const smudge = join(home, 'pause-smudge');
+    writeFileSync(
+      smudge,
+      '#!/bin/sh\n: > "$STATION_TEST_SMUDGE_MARKER"\nexec sleep 10\n',
+      { mode: 0o700 },
+    );
+    const real = new SpawnGitCommandRunner();
+    let armed = mode !== 'recorded' && mode !== 'chat';
+    let interruptedPath: string | undefined;
+    const run: GitCommandRunner['run'] = async (args, options) => {
+      const add = args.findIndex(
+        (arg, i) => arg === 'worktree' && args[i + 1] === 'add',
+      );
+      if (add < 0 || !armed) return real.run(args, options);
+      armed = false;
+      const path = args.at(-2);
+      interruptedPath = path;
+      const command = [
+        ...args.slice(0, add),
+        '-c',
+        `filter.stall.smudge=${smudge}`,
+        '-c',
+        'filter.stall.required=true',
+        ...args.slice(add),
+      ];
+      const env = { ...options?.env, STATION_TEST_SMUDGE_MARKER: marker };
+      if (signal === 'SIGTERM')
+        return real.run(command, { ...options, env, timeoutMs: 2_000 });
+      const child = spawnGit(command, { env, stdio: 'ignore' });
+      const closed = once(child, 'close');
+      try {
+        await vi.waitFor(
+          () => expect(existsSync(marker)).toBe(true),
+          FINALIZED,
+        );
+      } finally {
+        killGitProcessTree(child, 'SIGKILL');
+      }
+      const [, endedBy] = await closed;
+      expect(endedBy).toBe('SIGKILL');
+      throw new Error('Git checkout was interrupted in the test');
+    };
+    const worktrees = new WorktreeProvisioningService({ run });
+    if (mode === 'chat') {
+      const threadId = 'chat-with-interrupted-replacement';
+      const metadata = await worktrees.provision({
+        repoPath: workspace,
+        threadId,
+        providerKind: 'claude',
+        isolation: { mode: 'worktree' },
+      });
+      if (!metadata) throw new Error('Expected the chat to have a worktree');
+      git(workspace, 'worktree', 'remove', metadata.path);
+      armed = true;
+      await expect(
+        run([
+          '-C',
+          workspace,
+          'worktree',
+          'add',
+          metadata.path,
+          metadata.branch,
+        ]),
+      ).rejects.toThrow('Git checkout was interrupted in the test');
+      expect(git(workspace, 'worktree', 'list', '--porcelain')).toContain(
+        'locked initializing',
+      );
+      await expect(
+        captureExecutionWorkspaceBinding({
+          threadId,
+          ownerThreadId: threadId,
+          projectSlug: 'project-alpha',
+          cwd: metadata.path,
+          worktree: metadata,
+        }),
+      ).rejects.toThrow('Git did not finish creating this chat’s worktree.');
+      return;
+    }
+
+    const { app, graph, claude } = compose(worktrees);
+    const taskId = await createTask(app, 'Task with an interrupted worktree');
+    let recordedPath: string | undefined;
+    if (mode === 'recorded') {
+      const session = await dispatch(app, taskId);
+      recordedPath = startOf(claude, session).cwd;
+      if (!recordedPath)
+        throw new Error('Expected the first dispatch to own a worktree');
+      expect(graph.readTaskWorktree(taskId)?.path).toBe(recordedPath);
+      await graph.updateTaskStatus(taskId, 'blocked');
+      rmSync(recordedPath, { recursive: true });
+      claude.startSession.mockClear();
+      armed = true;
+    }
+    const post = () =>
+      app.request(`/${taskId}/dispatch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agentId: 'task-lead',
+          sourceSurface: 'project-page',
+        }),
+      });
+    const firstDispatch = await post();
+    expect(firstDispatch.status).toBe(400);
+    expect(existsSync(marker)).toBe(true);
+    expect(interruptedPath).toEqual(expect.any(String));
+    if (recordedPath) expect(interruptedPath).toBe(recordedPath);
+    expect(claude.startSession).not.toHaveBeenCalled();
+
+    if (signal === 'SIGTERM') {
+      expect(existsSync(interruptedPath!)).toBe(false);
+      expect(git(workspace, 'worktree', 'list', '--porcelain')).not.toContain(
+        interruptedPath,
+      );
+      const started = await dispatch(app, taskId);
+      expect(startOf(claude, started).cwd).toBe(interruptedPath);
+      expect(
+        readFileSync(join(interruptedPath!, 'unfinished.slow'), 'utf8'),
+      ).toBe('tracked content\n');
+      return;
+    }
+
+    const gitDir = git(
+      interruptedPath!,
+      'rev-parse',
+      '--absolute-git-dir',
+    ).trim();
+    const lockPath = join(gitDir, 'locked');
+    const lock = readFileSync(lockPath);
+    const head = readFileSync(join(gitDir, 'HEAD'));
+    expect(lock.toString().trim()).toBe('initializing');
+    expect(existsSync(join(gitDir, 'index'))).toBe(false);
+    if (mode === 'redirected') {
+      const independent = makeTempDir('indexed-checkout-');
+      git(workspace, 'worktree', 'add', '--detach', independent);
+      const indexedGitDir = git(
+        independent,
+        'rev-parse',
+        '--absolute-git-dir',
+      ).trim();
+      expect(existsSync(join(indexedGitDir, 'index'))).toBe(true);
+      writeFileSync(
+        join(interruptedPath!, '.git'),
+        `gitdir: ${indexedGitDir}\n`,
+      );
+    }
+    const recordBytes = () =>
+      readdirSync(gitDir, { recursive: true, withFileTypes: true })
+        .filter((entry) => entry.isFile())
+        .map((entry) => join(entry.parentPath, entry.name))
+        .sort()
+        .map((file) => [file, readFileSync(file)]);
+    const gitRecord = recordBytes();
+    const before = git(workspace, 'worktree', 'list', '--porcelain', '-z');
+    const taskRecord = join(home, 'task-worktrees.json');
+    const priorTaskRecord = recordedPath ? readFileSync(taskRecord) : undefined;
+    const second = await post();
+    expect(second.status).toBe(409);
+    expect(await second.json()).toMatchObject({
+      code: 'task-worktree-create-unfinished',
+      details: { worktreePath: interruptedPath },
+    });
+    expect(claude.startSession).not.toHaveBeenCalled();
+    expect(git(workspace, 'worktree', 'list', '--porcelain', '-z')).toBe(
+      before,
+    );
+    expect(readFileSync(lockPath)).toEqual(lock);
+    expect(readFileSync(join(gitDir, 'HEAD'))).toEqual(head);
+    expect(existsSync(join(gitDir, 'index'))).toBe(false);
+    expect(recordBytes()).toEqual(gitRecord);
+    if (priorTaskRecord)
+      expect(readFileSync(taskRecord)).toEqual(priorTaskRecord);
+  });
+
+  test('a dirty Project refuses Task dispatch and reports three changed paths', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task with a dirty Project');
+    for (const path of ['a.txt', 'b.txt', 'c.txt', 'd.txt', 'e.txt'])
+      writeFileSync(join(workspace, path), 'uncommitted fixture');
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-project-dirty',
+      details: {
+        changedPaths: ['a.txt', 'b.txt', 'c.txt'],
+        remainingChangedPathCount: 2,
+      },
+    });
+    expect(claude.startSession).not.toHaveBeenCalled();
+  });
+
+  test('a Task dispatch reports the old worktree path when Git holds submodule data', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task with previous submodule data');
+    const source = makeTempDir('task-submodule-source-');
+    git(source, 'init', '--quiet');
+    git(source, 'commit', '--quiet', '--allow-empty', '-m', 'submodule');
+    git(
+      workspace,
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      'add',
+      source,
+      'sub',
+    );
+    git(workspace, 'commit', '--quiet', '-m', 'add submodule');
+    const { metadata } =
+      await new WorktreeProvisioningService().provisionForTask({
+        repoPath: workspace,
+        taskId,
+        providerKind: 'claude',
+        isolation: {
+          mode: 'worktree',
+          policy: { worktreeBaseDir: makeTempDir('old-task-worktrees-') },
+        },
+      });
+    git(
+      metadata.path,
+      '-c',
+      'protocol.file.allow=always',
+      'submodule',
+      'update',
+      '--init',
+      '--quiet',
+    );
+    const subGitDir = git(
+      join(metadata.path, 'sub'),
+      'rev-parse',
+      '--absolute-git-dir',
+    ).trim();
+    const previousPath = realpathSync(metadata.path);
+    rmSync(previousPath, { recursive: true });
+
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-has-submodules',
+      error: expect.stringContaining('Git still holds submodule data'),
+      details: { worktreePath: previousPath },
+    });
+    expect(claude.startSession).not.toHaveBeenCalled();
+    expect(existsSync(subGitDir)).toBe(true);
+  });
+
+  test('Task dispatch names the unavailable parent and gives distinct advice for an offline drive', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task on a disconnected drive');
+    const drive = realpathSync(makeTempDir('task-worktree-drive-'));
+    const parent = join(drive, 'worktrees');
+    const { metadata } =
+      await new WorktreeProvisioningService().provisionForTask({
+        repoPath: workspace,
+        taskId,
+        providerKind: 'claude',
+        isolation: { mode: 'worktree', policy: { worktreeBaseDir: parent } },
+      });
+    renameSync(parent, join(drive, 'disconnected'));
+
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-parent-unavailable',
+      error:
+        'If this folder is on a drive or network share, reconnect it. Create it again only if you deleted it, since Station will then forget the previous Task worktree.',
+      details: { worktreeParentPath: parent, worktreePath: metadata.path },
+    });
+    expect(git(workspace, 'worktree', 'list', '--porcelain')).toContain(
+      metadata.path,
+    );
+    expect(claude.startSession).not.toHaveBeenCalled();
+  });
+
+  test('Task dispatch reports a locked previous checkout and never starts the agent', async () => {
+    installCurrentStation(workspace, 'worktree');
+    const { app, claude } = compose();
+    const taskId = await createTask(app, 'Task with a locked checkout');
+    const { metadata } =
+      await new WorktreeProvisioningService().provisionForTask({
+        repoPath: workspace,
+        taskId,
+        providerKind: 'claude',
+        isolation: {
+          mode: 'worktree',
+          policy: { worktreeBaseDir: makeTempDir('locked-task-worktrees-') },
+        },
+      });
+    const previousPath = realpathSync(metadata.path);
+    const gitDir = git(previousPath, 'rev-parse', '--absolute-git-dir').trim();
+    git(
+      workspace,
+      'worktree',
+      'lock',
+      '--reason',
+      'Drive disconnected',
+      previousPath,
+    );
+    rmSync(previousPath, { recursive: true });
+
+    const response = await app.request(`/${taskId}/dispatch`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        agentId: 'task-lead',
+        sourceSurface: 'project-page',
+      }),
+    });
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({
+      code: 'task-worktree-locked',
+      error: expect.stringContaining('Reconnect its drive'),
+      details: { worktreePath: previousPath },
+    });
+    expect(claude.startSession).not.toHaveBeenCalled();
+    expect(existsSync(join(gitDir, 'locked'))).toBe(true);
+  });
+
+  test.each(['external drive', 'initializing'])(
+    'Task dispatch adopts its intact checkout locked for %s',
+    async (reason) => {
+      installCurrentStation(workspace, 'worktree');
+      const { app, claude } = compose();
+      const taskId = await createTask(
+        app,
+        'Task retry using a locked checkout',
+      );
+      const { metadata } =
+        await new WorktreeProvisioningService().provisionForTask({
+          repoPath: workspace,
+          taskId,
+          providerKind: 'claude',
+          isolation: { mode: 'worktree' },
+        });
+      const path = realpathSync(metadata.path);
+      const record = git(path, 'rev-parse', '--absolute-git-dir').trim();
+      git(workspace, 'worktree', 'lock', '--reason', reason, path);
+      const lock = join(record, 'locked');
+      const before = readFileSync(lock);
+
+      const sessionId = await dispatch(app, taskId);
+      expect(startOf(claude, sessionId).cwd).toBe(path);
+      expect(readFileSync(lock)).toEqual(before);
+      expect(git(path, 'status', '--porcelain')).toBe('');
+    },
+  );
+
+  test.each([true, false])(
+    'reviews the Task record at its own derived path before retrying (locked: %s)',
+    async (locked) => {
+      installCurrentStation(workspace, 'worktree');
+      const real = new SpawnGitCommandRunner();
+      const mutations: string[][] = [];
+      const worktrees = new WorktreeProvisioningService({
+        run(args, options) {
+          if (
+            args.includes('worktree') &&
+            (args.includes('remove') || args.includes('add'))
+          )
+            mutations.push(args);
+          return real.run(args, options);
+        },
+      });
+      const { app, claude } = compose(worktrees);
+      const taskId = await createTask(
+        app,
+        'Task retry at its own worktree path',
+      );
+      const { metadata } =
+        await new WorktreeProvisioningService().provisionForTask({
+          repoPath: workspace,
+          taskId,
+          providerKind: 'claude',
+          isolation: { mode: 'worktree' },
+        });
+      const path = realpathSync(metadata.path);
+      const record = git(path, 'rev-parse', '--absolute-git-dir').trim();
+      git(
+        path,
+        'commit',
+        '--allow-empty',
+        '--quiet',
+        '-m',
+        'retained task commit',
+      );
+      const tip = git(path, 'rev-parse', 'HEAD').trim();
+      if (locked)
+        git(workspace, 'worktree', 'lock', '--reason', 'initializing', path);
+      const files = [
+        'HEAD',
+        'index',
+        'logs/HEAD',
+        ...(locked ? ['locked'] : []),
+      ];
+      const before = files.map((file) => readFileSync(join(record, file)));
+      rmSync(path, { recursive: true });
+
+      const response = await app.request(`/${taskId}/dispatch`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agentId: 'task-lead',
+          sourceSurface: 'project-page',
+        }),
+      });
+      if (locked) {
+        expect(response.status).toBe(409);
+        expect(await response.json()).toMatchObject({
+          code: 'task-worktree-locked',
+          details: { worktreePath: path },
+        });
+        expect(mutations).toHaveLength(0);
+        expect(files.map((file) => readFileSync(join(record, file)))).toEqual(
+          before,
+        );
+        expect(claude.startSession).not.toHaveBeenCalled();
+        return;
+      }
+
+      expect(response.status).toBe(200);
+      expect(
+        mutations.map((args) => args[args.indexOf('worktree') + 1]),
+      ).toEqual(['remove', 'add']);
+      expect(mutations.some((args) => args.includes('--force'))).toBe(false);
+      expect(claude.startSession.mock.calls[0]?.[0].cwd).toBe(path);
+      expect(git(path, 'rev-parse', 'HEAD').trim()).toBe(tip);
+    },
+  );
 
   test('two concurrent dispatches of different Tasks get distinct checkouts', async () => {
     installCurrentStation(workspace, 'worktree');

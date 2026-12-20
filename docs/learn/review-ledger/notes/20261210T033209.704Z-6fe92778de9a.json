@@ -1,0 +1,15 @@
+{
+  "revision": "4cdb03360c543c7a229b8e0fb14fea6552e01557",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked after the queries barrel gained one export, useResetAutomationPollStream. No existing query hook or key this page describes changed.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked after the queries barrel gained one export, useResetAutomationPollStream. No existing query hook or key this page describes changed.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked after the queries barrel gained one export, useResetAutomationPollStream. No existing query hook or key this page describes changed.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked after the queries barrel gained one export, useResetAutomationPollStream. No existing query hook or key this page describes changed.","inputs":["packages/sdk/src/queries.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked after the queries barrel gained one export, useResetAutomationPollStream. No existing query hook or key this page describes changed.","inputs":["packages/sdk/src/queries.ts"]}
+  ]
+}

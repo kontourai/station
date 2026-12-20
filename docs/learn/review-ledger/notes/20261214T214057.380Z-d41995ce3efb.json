@@ -1,0 +1,29 @@
+{
+  "revision": "6ac52607bb8d502080c2c54b632b51a9abfce8bd",
+
+  "notes": [
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked GuestReviewSelection against the shared work negotiation. The pending state hides the close control while send refreshes the selected comments. The preview still binds the original Agent, model, Task brief digest and selected text.","inputs":["docs/design/task-room-agent-requests.md","src-ui/src/views/account/GuestReviewSelection.tsx"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the hosted terminal boundary against SharedTaskAgentSetup. Naming the selected Agent in the model-sharing confirmation gives contributors no terminal transport, grant or command execution.","inputs":["docs/design/terminal.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Reviewed setup and model management against the operator instructions. The confirmation names the Agent and distinguishes queued from already started work. Turn off still submits a null allowedModelIds value while preserving the personal model and past answers.","inputs":["docs/guides/agent-configuration.md","src-ui/src/views/account/GuestReviewSelection.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Compared the Project configuration guidance with the setup dialog. Hiding the close control during submission and identifying the Agent in the confirmation leave model loading, shared context and usage reporting unchanged.","inputs":["docs/guides/agent-efficiency.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the preview and Project permission checks before opening model management. The new confirmation description has no effect on default availability or on the separate Task review gate.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the setup dialog against the integration guide’s deployment boundary. Naming the local Agent before turning off shared requests changes neither the hosting model nor the agent update transport.","inputs":["docs/guides/integrating-station.md"]},
+
+    {"path":"docs/plans/agent-identity-supported-surface-inventory.md","note":"The confirmation describes the Agent by display name. The save still targets the saved slug and checks the definition fingerprint. Feedback uses the original Agent ID. No alias or synthetic identity is introduced.","inputs":["docs/plans/agent-identity-supported-surface-inventory.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Connections journey and evidence boundary against the dialog controls. Save and Create retain their trailing primary actions, pending work hides the close control, and the turn-off dialog names the Agent. No physical-device or live acceptance status changes.","inputs":["docs/plans/whole-app-ux-campaign.md"]},
+
+    {"path":"docs/reference/api.md","note":"Checked updateAgentRaw against the sharedTaskModels contract. The confirmation message names the selected Agent and the update still sends the expected execution, definition fingerprint, Project identity and principal with null allowedModelIds for Turn off.","inputs":["docs/reference/api.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the shared agent extension steps with the Project setup and guest review dialogs. Selecting, previewing and sending feedback remain distinct actions. The pending close control does not alter the live pilot prerequisites or qualify the journey.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/account/GuestReviewSelection.tsx","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]},
+
+    {"path":"docs/strategy/kontour-integration-surface.md","note":"Checked the integration reading routes against the change to Station’s local setup and model management dialogs. They continue to use existing Agent update contracts without changing package bindings or adding an integration.","inputs":["docs/strategy/kontour-integration-surface.md"]},
+
+    {"path":"docs/user/settings.md","note":"Compared the Shared Task agents and Task review preview rows with the setup and feedback dialogs. The Create agent and Select feedback, Preview and Send feedback controls keep their labels and the same preview requirements.","inputs":["docs/user/settings.md","src-ui/src/views/project-settings/SharedTaskAgentSetup.tsx"]}
+  ]
+}

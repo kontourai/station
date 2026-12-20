@@ -1,0 +1,9 @@
+{
+  "revision": "4e84f21aef22ba6b3f706047534ad84942e61b44",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"The private handler that accepts the server hello frame was renamed from authenticated to acceptServerHello. The wire type stays authenticated, the ticket mint is unchanged, and this document still describes that protocol rather than the private method name.","inputs":["docs/design/terminal.md","packages/sdk/src/client/terminal-output-session.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The private handler that accepts the server hello frame was renamed from authenticated to acceptServerHello. The wire type stays authenticated, the ticket mint is unchanged, and this document still describes that protocol rather than the private method name.","inputs":["docs/reference/sdk.md","packages/sdk/src/client/terminal-output-session.ts"]}
+  ]
+}

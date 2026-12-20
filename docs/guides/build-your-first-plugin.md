@@ -254,6 +254,27 @@ An explicit API-base flag or saved Station selection requires a Git URL even
 when its URL is local. This is the CLI's source-selection rule, separate from
 the authenticated server API's source and filesystem admission.
 
+### Verify the pane in Station
+
+1. Open the Station menu in the client you plan to use. Check that it selects
+   the Station that received the package. A desktop app can be connected to
+   another machine. Look for your app in **Apps › Library** there.
+2. For a Project pane, open a Project and choose **Add pane**. For a standalone
+   pane, enable **Plugin apps** under **Settings → Advanced → Feature previews**
+   if needed. In **Apps › Library**, open the app and choose **What it adds →
+   Add to my apps**. Open the new sidebar entry.
+3. If extensions are off, choose **Review and enable** in the pane or in
+   **Apps › Discover**. Check the Station and origin together. This choice
+   covers every extension from that Station on this device. Leave the decision
+   to the person using it.
+4. Check a control that only your pane renders. Try a small, synthetic input
+   with a known result and reopen the pane. For a Chat button, check the
+   recipient and the actual message in Chat with a safe sample.
+
+If you see an unsupported tab or a loading error, follow
+[Diagnose a missing plugin screen](plugins.md#diagnose-a-missing-plugin-screen)
+before reinstalling.
+
 If you are working from a Station checkout and want to test the repository's
 registry fixture too, point its source launcher at the bundled local manifest:
 
@@ -261,6 +282,9 @@ registry fixture too, point its source launcher at the bundled local manifest:
 ./station registry ./examples/registry/manifest.json
 ./station registry install demo-layout
 ```
+
+`registry install` previews the entry, prints what it requires and
+contributes, and installs only after you approve it (or pass `--yes`).
 
 Read `plugins[].id` in `examples/registry/manifest.json` for the current fixture entries.
 

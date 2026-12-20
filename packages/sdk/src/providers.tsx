@@ -20,6 +20,7 @@ import type {
   SDKToastContext,
   SDKToolApprovalHandler,
 } from './host-contexts';
+import { WorkLanesContext, type WorkLanesStore } from './work-lanes';
 
 /**
  * SDK Context - Provides access to all core app contexts and hooks
@@ -75,6 +76,7 @@ export const SDKContext = createContext<SDKContextValue | null>(null);
 
 interface SDKProviderProps {
   value: SDKContextValue;
+  workLanesStore?: WorkLanesStore;
   children: ReactNode;
 }
 
@@ -83,8 +85,18 @@ interface SDKProviderProps {
  *
  * The core app uses this to inject contexts into plugins.
  */
-export function SDKProvider({ value, children }: SDKProviderProps) {
-  return <SDKContext.Provider value={value}>{children}</SDKContext.Provider>;
+export function SDKProvider({
+  value,
+  workLanesStore,
+  children,
+}: SDKProviderProps) {
+  return (
+    <SDKContext.Provider value={value}>
+      <WorkLanesContext.Provider value={workLanesStore ?? null}>
+        {children}
+      </WorkLanesContext.Provider>
+    </SDKContext.Provider>
+  );
 }
 
 /**

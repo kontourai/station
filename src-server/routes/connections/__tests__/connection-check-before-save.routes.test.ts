@@ -13,6 +13,29 @@ import { createConnectionServiceForTest } from '../../../services/connections/__
 import { createConnectionRoutes } from '../connections.js';
 import { createProviderRoutes } from '../providers.js';
 
+// The destination policy runs for real. Its transport is the global `fetch`
+// here, so a test can stand in for a provider at a LAN or unreachable address
+// by stubbing it; the address-bound transport itself is proved against real
+// servers in provider-check-destination.test.ts and provider-format-check.test.ts.
+vi.mock(
+  '../../../services/connections/provider-check-destination.js',
+  async (importOriginal) => {
+    const actual =
+      await importOriginal<
+        typeof import('../../../services/connections/provider-check-destination.js')
+      >();
+    return {
+      ...actual,
+      createProviderCheckFetch: (
+        resolve?: Parameters<typeof actual.createProviderCheckFetch>[0],
+      ) =>
+        actual.createProviderCheckFetch(resolve, (input, init) =>
+          globalThis.fetch(input, init),
+        ),
+    };
+  },
+);
+
 const OPERATOR: RuntimeAuthenticatedRequestPrincipal = {
   kind: 'credential',
   credential: 'operator',
@@ -781,6 +804,47 @@ describe('POST /check: a failure is said in fixed sentences, never in its own wo
     expect(body.data.status).toBe('failed');
     expect(body.data.reason).toBe(GENERIC);
     expectNoneOfItsOwnWords(text);
+  });
+
+  test('a saved provider keeps transport details out of discovery, test and receipt', async () => {
+    const { app, providerService, service } = buildApp([
+      {
+        id: 'stored',
+        name: 'Saved provider',
+        type: 'openai-compat',
+        enabled: true,
+        capabilities: ['llm'],
+        config: { baseUrl: LAN, apiKey: GOOD_KEY },
+      },
+    ]);
+    providerService.checkHealth.mockResolvedValue(false);
+    const outbound = vi
+      .spyOn(globalThis, 'fetch')
+      .mockRejectedValue(networkFailure('ENOTFOUND'));
+    const view = await json(await app.request('/stored'));
+    expect(outbound).toHaveBeenCalled();
+    expect(view.data.readinessEvidence.check).toMatchObject({
+      source: 'catalog-discovery',
+      status: 'unreachable',
+    });
+    expectNoneOfItsOwnWords(JSON.stringify(view));
+
+    const response = await app.request('/stored/test', { method: 'POST' });
+    expect(response.status).toBe(200);
+    const text = await response.text();
+    expectNoneOfItsOwnWords(text);
+    const result = JSON.parse(text).data;
+    expect(result.healthy).toBe(false);
+    expect(result.reason).toBe(
+      'The address could not be found. Check the host name in the address.',
+    );
+    const receipt = service.getModelConnectionCheck('stored');
+    expect(receipt).toMatchObject({
+      source: 'explicit-test',
+      status: 'unreachable',
+      reason: result.reason,
+    });
+    expectNoneOfItsOwnWords(JSON.stringify(receipt));
   });
 
   test('only the documented fields leave the route on a failure', async () => {

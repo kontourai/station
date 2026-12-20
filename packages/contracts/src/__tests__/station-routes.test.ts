@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
+  isLoopbackOrUnspecifiedHost,
+  isLoopbackOrUnspecifiedUrl,
   MAX_STATION_ROUTES,
+  parseStationEndpointCheck,
   parseStationReachability,
   parseStationRoutesResponse,
   parseStationTailnetPublication,
@@ -282,5 +285,93 @@ describe('parseStationTailnetPublishFailure', () => {
     ).toEqual({ error: 'serve_unverified' });
     expect(parseStationTailnetPublishFailure({ error: 'nope' })).toBeNull();
     expect(parseStationTailnetPublishFailure('remove_failed')).toBeNull();
+  });
+});
+
+describe('parseStationEndpointCheck', () => {
+  it('keeps each known result for an HTTPS origin', () => {
+    for (const result of [
+      'same-station',
+      'different-station',
+      'unreachable',
+    ] as const) {
+      expect(
+        parseStationEndpointCheck({
+          endpoint: 'https://box.example.com:8443',
+          result,
+        }),
+      ).toEqual({ endpoint: 'https://box.example.com:8443', result });
+    }
+  });
+
+  it('refuses an unknown result, a non-origin or a non-HTTPS endpoint', () => {
+    expect(
+      parseStationEndpointCheck({
+        endpoint: 'https://box.example.com',
+        result: 'maybe',
+      }),
+    ).toBeNull();
+    expect(
+      parseStationEndpointCheck({
+        endpoint: 'https://box.example.com/path',
+        result: 'same-station',
+      }),
+    ).toBeNull();
+    expect(
+      parseStationEndpointCheck({
+        endpoint: 'http://192.168.1.2:3141',
+        result: 'same-station',
+      }),
+    ).toBeNull();
+    expect(parseStationEndpointCheck({ result: 'same-station' })).toBeNull();
+    expect(parseStationEndpointCheck(null)).toBeNull();
+  });
+});
+
+describe('isLoopbackOrUnspecifiedUrl', () => {
+  it.each([
+    'https://localhost',
+    'https://LOCALHOST.:8443',
+    'https://station.localhost',
+    'https://127.0.0.1:3141',
+    'https://127.0.0.2',
+    'https://127.255.255.254',
+    'https://127.1',
+    'https://2130706433',
+    'https://0.0.0.0:3141',
+    'https://0',
+    'https://[::1]',
+    'https://[0:0:0:0:0:0:0:1]',
+    'https://[::]',
+    'https://[::ffff:7f00:1]',
+    'https://[::ffff:127.0.0.1]',
+    'https://[::ffff:127.9.8.7]:8443',
+    'https://[::ffff:0.0.0.0]',
+    'http://127.0.0.2:3141',
+  ])('%s points a device at itself', (address) => {
+    expect(isLoopbackOrUnspecifiedUrl(address)).toBe(true);
+  });
+
+  it.each([
+    'https://station.example.com',
+    'https://anderson.python-smelt.ts.net:8443',
+    'https://100.101.102.103',
+    'https://192.168.1.20:3141',
+    'https://128.0.0.1',
+    'https://0.0.0.1',
+    'https://[fd7a:115c:a1e0::1]',
+    'https://[::2]',
+    'https://[::ffff:c0a8:114]',
+    'https://localhost.example.com',
+    'not an address',
+  ])('%s does not', (address) => {
+    expect(isLoopbackOrUnspecifiedUrl(address)).toBe(false);
+  });
+
+  it('accepts a bare or bracketed IPv6 host name', () => {
+    expect(isLoopbackOrUnspecifiedHost('::1')).toBe(true);
+    expect(isLoopbackOrUnspecifiedHost('[::1]')).toBe(true);
+    expect(isLoopbackOrUnspecifiedHost('::ffff:127.0.0.1')).toBe(true);
+    expect(isLoopbackOrUnspecifiedHost('fe80::1')).toBe(false);
   });
 });

@@ -5,7 +5,10 @@ import {
 } from '@kontourai/station-contracts/conversation-pull-request-links';
 import { pullRequestFeedbackKey } from '@kontourai/station-contracts/pull-request-feedback';
 import type { TaskPullRequestFactsEntry } from '@kontourai/station-contracts/task-lane';
+import { AnchoredMenuActions } from '../../components/AnchoredMenuActions';
+import { Button } from '../../components/Button';
 import { StatusChip } from '../../components/StatusChip';
+import { useTaskPullRequestOpen } from './useTaskPullRequestOpen';
 
 function linkedTaskRequests(entry: TaskPullRequestFactsEntry) {
   const observations = new Map<
@@ -155,5 +158,42 @@ export function ProjectPullRequestRollup({
     <StatusChip tone={tone(counts)}>
       {rollupLabel(counts, requests.length)}
     </StatusChip>
+  );
+}
+
+export function TaskPullRequestRollup({
+  entry,
+  projectId,
+}: {
+  entry?: TaskPullRequestFactsEntry;
+  projectId?: string;
+}) {
+  const openPullRequest = useTaskPullRequestOpen(projectId);
+  if (!entry || entry.linkedPullRequests === undefined) return null;
+  const requests = linkedTaskRequests(entry);
+  if (!requests.length) return null;
+  const counts = tally(requests);
+  const text = rollupLabel(counts, requests.length);
+  const open = ({ identity }: (typeof requests)[number]) =>
+    openPullRequest(identity);
+  const label = <StatusChip tone={tone(counts)}>{text}</StatusChip>;
+  return requests.length === 1 ? (
+    <Button variant="ghost" size="sm" onClick={() => open(requests[0]!)}>
+      {label}
+    </Button>
+  ) : (
+    <AnchoredMenuActions
+      label="Open a Task pull request"
+      triggerClassName="choice-trigger"
+      triggerContent={label}
+      items={requests.map((request) => ({
+        id: pullRequestFeedbackKey(request.identity),
+        label:
+          request.status.state === 'current'
+            ? `#${request.identity.ref} ${request.status.title}`
+            : `${request.identity.repository.name} #${request.identity.ref}`,
+        onSelect: () => open(request),
+      }))}
+    />
   );
 }

@@ -68,6 +68,11 @@ import {
   writeRegistryInstallAliases,
 } from './registry-install-aliases.js';
 
+import {
+  registryItemSchema,
+  registryShowcaseSchema,
+} from './registry-source-configuration.js';
+
 export { RegistryInstallAliasFormatError } from './registry-install-aliases.js';
 
 /**
@@ -82,6 +87,8 @@ export { RegistryInstallAliasFormatError } from './registry-install-aliases.js';
  * become uninstallable by declaring a kind.
  */
 interface ManifestPlugin {
+  tags?: unknown;
+  showcase?: unknown;
   providesTools?: boolean;
   id: string;
   displayName: string;
@@ -401,6 +408,26 @@ export class JsonManifestRegistryProvider
       : managedCapabilityDenial('this marketplace');
   }
 
+  /** Releases carry an optional, separately managed catalog next to the
+   * offline examples. Only the built-in fallback can opt into that lookup.
+   * Its sibling gets no bundled-source exemption from managed policy. */
+  distributionPlugins(): JsonManifestRegistryProvider | undefined {
+    if (
+      !this.origin.bundled ||
+      !this.isLocalManifest() ||
+      basename(this.manifestUrl) !== 'default.json'
+    )
+      return;
+    const path = join(dirname(this.manifestUrl), 'kontour.json');
+    if (!existsSync(path)) return;
+    return new JsonManifestRegistryProvider(
+      path,
+      this.projectHomeDir,
+      this.manifestFetchTimeoutMs,
+      this.logger,
+    );
+  }
+
   get displayName(): string {
     try {
       return new URL(this.manifestUrl).hostname || basename(this.manifestUrl);
@@ -502,6 +529,7 @@ export class JsonManifestRegistryProvider
         .digest('hex'),
       items: entries.map((plugin, index) => {
         const app = facts[index];
+        const tags = registryItemSchema.shape.tags.safeParse(plugin.tags);
         return {
           id: plugin.id,
           ...(plugin.providesTools === undefined
@@ -512,7 +540,11 @@ export class JsonManifestRegistryProvider
           version: plugin.version,
           source: this.listedSourceOf(plugin.id, resolutions[index]!),
           installed: false,
+          ...(tags.success && tags.data ? { tags: tags.data } : {}),
           ...(app === undefined ? {} : { app }),
+          ...(kind === 'plugin' && plugin.showcase !== undefined
+            ? { showcase: registryShowcaseSchema.parse(plugin.showcase) }
+            : {}),
         };
       }),
       packages: entries.map((plugin, index) => ({

@@ -1,0 +1,49 @@
+{
+  "revision": "4dc78f5902ae93125f7170b31910940e7d53b1df",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the new per-rule support declaration against the implementation of isAutoApprovedExternalTool and the native matcher. ACP and OpenCode lack authenticated names for the qualified path and reserved-server cases. The declaration describes delivery limits without changing runtime authorization. The tripwire now checks both callback wiring and matcher outcome.","inputs":["docs/conformance/tool-policy-delivery.md","packages/contracts/src/engine-capability-matrix.ts","src-server/providers/__tests__/tool-policy-delivery-tripwire.test.ts"]},
+
+    {"path":"CONTEXT-MAP.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"CONTEXT.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"README.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/contexts/extension-ecosystem/CONTEXT.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/design/agent-engine-unification.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/design/session-tape-replay.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/glossary.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"The review moves authored auto-approval rule coverage from toolPolicy to the separate tool-rule-support contract and leaves the existing delivery shape intact. The native hook, external permission hooks, and all existing approval decisions retain their documented behavior.","inputs":["packages/contracts/src/engine-capability-matrix.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The added tool-rule-support export is a pure display declaration consumed by lazy Permissions and checked with adapter matcher evidence. Existing contract exports and integration directions remain accurate.","inputs":["packages/contracts/package.json"]}
+  ]
+}

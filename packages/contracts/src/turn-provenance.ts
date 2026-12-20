@@ -3,6 +3,10 @@ import { engineDisplayLabel } from './engine-display.js';
 import type { EngineId } from './provider.js';
 import { isObjectRecord } from './record-guard.js';
 import type { CanonicalRuntimeEvent } from './runtime-events.js';
+import type {
+  ThreadUsageEstimatedCost,
+  ThreadUsageReportedCost,
+} from './thread-usage-tree.js';
 import {
   parseTurnProvenanceContextInjection,
   type TurnProvenanceContextInjection,
@@ -349,6 +353,13 @@ export interface TurnProvenanceSourceRef {
 
 export type TurnProvenanceOutcome = 'completed' | 'aborted';
 
+export interface TurnReplyMetrics {
+  /** The elapsed time between this turn's recorded start and end. */
+  durationMs?: number;
+  reportedCost?: ThreadUsageReportedCost[];
+  estimatedCost?: ThreadUsageEstimatedCost[];
+}
+
 /**
  * One assistant turn's provenance, versioned and secret-free.
  *
@@ -363,6 +374,8 @@ export interface TurnProvenanceEnvelope {
   outcome: TurnProvenanceOutcome;
   /** `createdAt` of the terminal turn event. */
   observedAt: string;
+  /** Derived from the recorded turn and its pricing snapshots. Older envelopes may omit it. */
+  replyMetrics?: TurnReplyMetrics;
   engine: TurnProvenanceSlot<TurnProvenanceEngine>;
   /**
    * The model Station asked for. Never a runtime confirmation — see
@@ -566,6 +579,34 @@ function isContextBoundaryValue(
   );
 }
 
+function isMeasuredAmount(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0;
+}
+
+function isReplyCost(value: unknown): value is Record<string, unknown> {
+  return (
+    isObjectRecord(value) &&
+    isMeasuredAmount(value.amount) &&
+    isNonEmptyString(value.currency)
+  );
+}
+
+function isReplyMetrics(value: unknown): boolean {
+  return (
+    isObjectRecord(value) &&
+    (value.durationMs === undefined || isMeasuredAmount(value.durationMs)) &&
+    (value.reportedCost === undefined ||
+      (Array.isArray(value.reportedCost) &&
+        value.reportedCost.every(isReplyCost))) &&
+    (value.estimatedCost === undefined ||
+      (Array.isArray(value.estimatedCost) &&
+        value.estimatedCost.every(
+          (cost: unknown) =>
+            isReplyCost(cost) && isNonEmptyString(cost.pricingSnapshotId),
+        )))
+  );
+}
+
 /**
  * True when `value` is an envelope this build understands well enough to
  * render field-by-field.
@@ -593,6 +634,7 @@ export function isSupportedTurnProvenanceEnvelope(
     isNonEmptyString(value.turnId) &&
     (value.outcome === 'completed' || value.outcome === 'aborted') &&
     isNonEmptyString(value.observedAt) &&
+    (value.replyMetrics === undefined || isReplyMetrics(value.replyMetrics)) &&
     isValueSlot(value.engine, isEngineValue) &&
     isValueSlot(value.requestedModel, isNonEmptyString) &&
     isValueSlot(value.reportedModel, isNonEmptyString) &&

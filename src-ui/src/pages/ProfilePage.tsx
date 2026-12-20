@@ -21,6 +21,7 @@ import { MyAccessPanel } from '../components/profile/MyAccessPanel';
 import { StationPeoplePanel } from '../components/profile/StationPeoplePanel';
 import {
   describeReadFailure,
+  describeWriteFailure,
   Empty,
   ErrorState,
   SkeletonBlock,
@@ -37,7 +38,9 @@ import { useAnalytics } from '../contexts/AnalyticsContext';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useAuth } from '../contexts/AuthContext';
 import { pluginRegistry } from '../core/PluginRegistry';
+import { useAccountPreview } from '../hooks/useAccountPreview';
 import { StationToolLibraryProvider } from '../views/agent-editor/ToolLibraryContext';
+import { AccountWorkspace } from './AccountWorkspace';
 import './ProfilePage.css';
 import '../views/page-layout.css';
 
@@ -151,6 +154,9 @@ function ProfileDisclosure({
 }
 
 export function ProfilePage() {
+  return useAccountPreview() ? <AccountWorkspace /> : <LegacyProfile />;
+}
+function LegacyProfile() {
   const { usageStats, loading, error, retryUsage, rescan } = useAnalytics();
   const { user, status, provider } = useAuth();
   const authority = useHostRequestAuthorityScope();
@@ -341,7 +347,7 @@ export function ProfilePage() {
                 <ErrorState
                   variant="compact"
                   title="Usage refresh failed"
-                  description={`Showing the last available snapshot. ${describeReadFailure(rebuildError || error)}`}
+                  description={`Showing the last available snapshot. ${rebuildError ? describeWriteFailure(rebuildError, 'rebuild usage') : describeReadFailure(error)}`}
                   action={
                     <Button
                       size="sm"

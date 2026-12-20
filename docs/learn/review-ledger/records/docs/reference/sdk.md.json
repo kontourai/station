@@ -88,7 +88,11 @@
 
     "packages/sdk/src/client/conversations.ts",
 
+    "packages/sdk/src/client/conversationStationHandoff.ts",
+
     "packages/sdk/src/client/execution.ts",
+
+    "packages/sdk/src/client/execution-response.ts",
 
     "packages/sdk/src/client/flow-gate-evaluations.ts",
 
@@ -115,6 +119,10 @@
     "packages/sdk/src/client/projects.ts",
 
     "packages/sdk/src/client/pull-request-review.ts",
+
+    "packages/sdk/src/query-domains/pullRequests.ts",
+
+    "packages/sdk/src/__tests__/pull-request-review-client.test.ts",
 
     "packages/sdk/src/client/quote-source.ts",
 
@@ -230,7 +238,13 @@
 
     "packages/sdk/src/query-domains/taskGraph.ts",
 
+    "packages/sdk/src/query-domains/taskList.ts",
+
+    "packages/sdk/src/query-domains/taskResponse.ts",
+
     "packages/sdk/src/query-domains/taskRoomWork.ts",
+
+    "packages/sdk/src/query-domains/workItems.ts",
 
     "packages/sdk/src/query-domains/workspace.ts",
 
@@ -308,6 +322,8 @@
 
     "src-server/routes/agents/invoke.ts",
 
+    "src-server/routes/knowledge/knowledge-index-routes.ts",
+
     "src-server/routes/knowledge/knowledge-source-routes.ts",
 
     "src-server/routes/operations/feedback.ts",
@@ -342,6 +358,8 @@
 
     "src-server/routes/search.ts",
 
+    "src-server/services/search/linked-pull-request-search.ts",
+
     "src-server/routes/system/application-session-routes.ts",
 
     "src-server/routes/system/local-account-administration-routes.ts",
@@ -353,8 +371,6 @@
     "src-server/runtime/conversation/native-execution-workspace.ts",
 
     "src-server/runtime/conversation/native-foreground-invocation.ts",
-
-    "src-server/runtime/frameworks/voltagent-hono-runtime.ts",
 
     "src-server/runtime/mcp/mcp-apps-metadata.ts",
 
@@ -726,6 +742,8 @@
 
     "src-ui/src/views/project-page/ProjectRoom.tsx",
 
+    "src-ui/src/views/project-page/RoomStandbySetup.tsx",
+
     "packages/sdk/src/client/task-relationships.ts",
 
     "packages/sdk/src/query-domains/taskRelationships.ts",
@@ -824,6 +842,8 @@
 
     "src-ui/src/components/chat/TranscriptTurnBrowser.tsx",
 
+    "src-ui/src/components/chat/TaskProposalCard.tsx",
+
     "packages/sdk/src/query-domains/learningReview.ts",
 
     "src-ui/src/views/learning-review/LearningRecordActions.tsx",
@@ -914,7 +934,63 @@
 
     "packages/sdk/src/monitoring-queries.ts",
 
-    "packages/sdk/src/system-request-helpers.ts"
+    "packages/sdk/src/system-request-helpers.ts",
+
+    "packages/sdk/src/work-lanes.ts",
+
+    "packages/sdk/src/standing-agent-inventory.ts",
+
+    "src-ui/src/views/home/usePluginWorkLanes.ts",
+
+    "src-ui/src/core/PluginWorkLanesHost.tsx",
+
+    "src-ui/src/core/pluginWorkLanesBinding.tsx",
+
+    "src-ui/src/views/account/GuestSharedTaskView.tsx",
+
+    "src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx",
+
+    "packages/sdk/src/__tests__/peerCredentials.test.ts",
+
+    "packages/sdk/src/__tests__/resourcePosture.test.ts",
+
+    "packages/sdk/src/__tests__/task-room-work-recovery.test.ts",
+
+    "packages/sdk/src/client/shared-task-presence.ts",
+
+    "packages/sdk/src/__tests__/shared-task-presence.test.ts",
+
+    "packages/contracts/src/project-shared-task.ts",
+
+    "src-ui/src/views/account/guest-task-presence.ts",
+
+    "packages/sdk/src/client/shared-answer-review.ts",
+
+    "packages/sdk/src/__tests__/shared-answer-review.test.ts",
+
+    "packages/contracts/src/task-review.ts",
+
+    "src-ui/src/views/account/GuestAnswerReview.tsx",
+
+    "packages/sdk/src/query-domains/fleetPlacement.ts",
+
+    "packages/sdk/src/query-domains/projectTaskConnections.ts",
+
+    "packages/sdk/src/query-domains/linkedConversationHistory.ts",
+
+    "packages/sdk/src/query-domains/fileSystemBrowse.ts",
+
+    "packages/sdk/src/query-domains/taskWriteBack.ts",
+
+    "packages/sdk/src/__tests__/taskWriteBack.test.ts",
+
+    "packages/sdk/src/__tests__/knowledge.test.ts",
+
+    "src-server/runtime/bootstrap/station-http-server.ts",
+
+    "packages/sdk/src/audioActivity.ts",
+
+    "src-ui/src/platform/native/tauriPluginActivation.ts"
   ],
 
   "checks": [

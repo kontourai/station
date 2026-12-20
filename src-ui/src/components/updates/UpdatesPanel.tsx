@@ -14,16 +14,16 @@ import { useDeveloperFeatures } from '../../hooks/useDeveloperFeatures';
 import { copyToClipboard } from '../../lib/clipboard';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
 import { releaseVersionLabel } from '../../lib/releaseVersionLabel';
+import { serverIdentityMatchesView } from '../../lib/serverUpdateStatus';
 import {
   type PlatformProfile,
   usePlatformProfile,
 } from '../../platform/PlatformProfileContext';
 import { ConnectedServerUpdates } from '../../views/settings/ConnectedServerUpdates';
-import { serverIdentityMatchesView } from '../../views/settings/coreUpdatePresentation';
 import { settingsDeepLinkUrl } from '../../views/settings/settings-deep-link';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
-import { useDesktopUpdateState } from '../desktop-update/useDesktopUpdateState';
+import type { DesktopUpdateRead } from '../desktop-update/useDesktopUpdateState';
 import { StatusSummary } from '../StatusSummary';
 import { ChangelogPreference } from './ChangelogPreference';
 import { appUpdateTitle, DesktopAppUpdateRow } from './DesktopAppUpdateRow';
@@ -103,6 +103,7 @@ function CopyDiagnostics({ text }: { text: () => string }) {
 }
 
 export function UpdatesPanel({
+  desktopRead,
   open,
   onClose,
   onNavigate,
@@ -110,6 +111,7 @@ export function UpdatesPanel({
   target,
   requestSequence,
 }: {
+  desktopRead: DesktopUpdateRead;
   open: boolean;
   onClose: () => void;
   onNavigate: (path: string) => void;
@@ -122,7 +124,8 @@ export function UpdatesPanel({
   const nativeApp = profile.isDesktop || profile.isMobile;
   const notices = useUpdateNotices();
   const server = useConnectedServerUpdateContext();
-  const builtInServer = server.kind === 'embedded-sidecar';
+  const builtInServer =
+    server.kind === 'embedded-sidecar' && !server.managedHost;
   // An observer of the query the server card (or the developer source
   // disclosure) asks for: it never fetches, so a built-in server's source
   // check still runs only when a developer opens that disclosure.
@@ -134,7 +137,6 @@ export function UpdatesPanel({
       assertCurrent: server.isCurrent,
     },
   );
-  const desktopRead = useDesktopUpdateState(profile.isDesktop);
   const desktop = desktopRead.state;
   const appUpdate = notices.find(
     (notice) =>
@@ -161,10 +163,13 @@ export function UpdatesPanel({
     notices
       // A summary-only notice drives the Updates control status; the
       // section already states the same fact itself.
-      .filter((notice) => notice.target === section && !notice.summaryOnly)
+      .filter(
+        (notice) =>
+          notice.target === section && (!notice.summaryOnly || notice.onHide),
+      )
       .map((notice) => (
         <div key={notice.id} className="updates-panel__notice">
-          <p role="status">{notice.message}</p>
+          {!notice.summaryOnly && <p role="status">{notice.message}</p>}
           {notice.detail && <p>{notice.detail}</p>}
           {notice.href && (
             <a href={notice.href} target="_blank" rel="noopener noreferrer">
@@ -174,6 +179,11 @@ export function UpdatesPanel({
           {!notice.href && notice.onAction && (
             <Button onClick={notice.onAction}>
               {notice.actionLabel ?? 'Retry'}
+            </Button>
+          )}
+          {notice.onHide && (
+            <Button variant="ghost" onClick={notice.onHide}>
+              Hide until it changes
             </Button>
           )}
         </div>
@@ -198,7 +208,7 @@ export function UpdatesPanel({
       availableNotes:
         desktopPhase?.status === 'available' ? desktopPhase.notes : null,
     });
-  if (!builtInServer)
+  if (server.kind !== 'embedded-sidecar')
     releaseSources.push({
       key: 'server',
       label: 'Server',
@@ -218,6 +228,11 @@ export function UpdatesPanel({
   const serverUpdates = (
     <ConnectedServerUpdates
       variant="updates"
+      updateAllApp={
+        open && stationUpdates && profile.isDesktop && !desktopRead.error
+          ? desktop
+          : null
+      }
       active={open}
       headingId={`${id}-server`}
       notices={noticesFor('server')}
@@ -253,6 +268,11 @@ export function UpdatesPanel({
           >
             {profile.isDesktop ? (
               <DesktopAppUpdateRow
+                managed={
+                  stationUpdates &&
+                  server.kind === 'embedded-sidecar' &&
+                  server.managedHost
+                }
                 active={open}
                 headingId={`${id}-desktop`}
                 read={desktopRead}

@@ -39,7 +39,11 @@
   outline: 2px solid var(--k-focus);
   outline-offset: 2px;
 }
-.chat-details-usage__context,
+.chat-details-usage__context {
+  display: grid;
+  gap: var(--k-space-1);
+}
+
 .chat-details-usage__totals {
   display: flex;
   align-items: center;
@@ -47,8 +51,7 @@
 }
 
 .chat-details-usage__context meter {
-  flex: 1;
-  min-width: 0;
+  inline-size: 100%;
 }
 
 .chat-details-usage__totals {

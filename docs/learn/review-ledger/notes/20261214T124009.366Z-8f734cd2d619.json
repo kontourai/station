@@ -1,0 +1,7 @@
+{
+  "revision": "a2b7c126f052c57cde07d490c0dc548b0ea57930",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Getting started inspector instructions after the transcript projection extraction. The Delegated tab still reads child updates and legacy notifications, and a recorded turn patch opens under Changes. Ran the mounted ChatCodingInspectorPanel and transcriptTurnLandmarks suites covering tab navigation, populated and empty delegated work, and patch selection. No guide text change was needed.","inputs":["src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx"]}
+  ]
+}

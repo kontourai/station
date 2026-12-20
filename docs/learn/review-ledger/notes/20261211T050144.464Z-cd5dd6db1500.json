@@ -1,0 +1,7 @@
+{
+  "revision": "6e68da8c52c9d0ed53853a71bfa6810324ba4055",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Reviewed Read Child Conversations against the nested transcript test. The tool activity assertion now follows the inline disclosure in the child transcript and checks that a standalone result is a tool row. The three muted notices and the prose exclusions are still asserted. The guide already describes the shared transcript and tool calls.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/child-transcript-navigation.test.tsx"]}
+  ]
+}

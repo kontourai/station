@@ -1,6 +1,10 @@
+import type { McpAppPreviewReference } from '@kontourai/station-contracts/board';
 import type { ChatHostImageMap } from '@kontourai/station-contracts/chat-host-images';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
-import type { InputRequestRecord } from '@kontourai/station-contracts/input-request';
+import type {
+  AllowedApprovalDecision,
+  InputRequestRecord,
+} from '@kontourai/station-contracts/input-request';
 import type { RuntimeEventContentRef } from '@kontourai/station-contracts/runtime-event-content';
 import type {
   CanonicalRuntimeEvent,
@@ -36,6 +40,7 @@ export interface MessagePart {
   toolCallId?: string;
   /** Durable terminal tool-result event identity, never a tool-call id. */
   sourceEventId?: string;
+  mcpAppPreview?: McpAppPreviewReference;
   toolName?: string;
   /**
    * The engine's own category for the call (ACP `ToolKind`), when it reported
@@ -85,6 +90,8 @@ export interface MessagePart {
   };
   /** When the call's `tool.started` was created (ISO); a running row's elapsed time. */
   startedAt?: string;
+  /** When the call's terminal result was recorded (ISO). */
+  completedAt?: string;
   /** Engine output was deliberately narrowed before publication. */
   outputTruncated?: true;
   /**
@@ -159,6 +166,8 @@ export interface MessagePart {
    * session option and label. Set only next to `approvalEventId`.
    */
   approvalSessionGrant?: ToolRequestSessionGrant;
+  approvalOnceUnavailable?: true;
+  allowedDecisions?: AllowedApprovalDecision[];
   /**
    * Whether that request also offers the server-wide Station browser grant
    * (`toolRequestServerGrantFromPayload`); `'none'` or absent offers nothing.

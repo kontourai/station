@@ -1,0 +1,15 @@
+{
+  "path": "docs/plans/ui-style-consistency.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Style audit against the recorded source snapshot and UI dependency.",
+
+  "limits": "Historical record only. The original journeys and measurements were not repeated for this classification.",
+
+  "sources": [],
+
+  "checks": []
+}

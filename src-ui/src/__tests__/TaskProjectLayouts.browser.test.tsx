@@ -97,11 +97,8 @@ async function taskLayoutPage(width = 390) {
               export const projectAccessRefusal = () => undefined;
             `,
             'project-shared-tasks': `
-              export const getProjectSharedTaskPublication = async () => ({
-                kind: 'unshared',
-                project: { localProjectId: 'fixture-project', localProjectSlug: 'fixture' },
-                task: { id: 'fixture-task', createdAt: '2026-11-01T00:00:00Z' },
-              });
+              import { StationHttpError } from '@kontourai/station-sdk/client';
+              export const getProjectSharedTaskPublication = async () => { throw new StationHttpError(404, 'Task sharing unavailable'); };
               export const shareProjectTask = async () => { throw new Error('Unexpected Share write'); };
               export const unshareProjectTask = shareProjectTask;
             `,
@@ -124,8 +121,14 @@ async function taskLayoutPage(width = 390) {
             (args) => {
               const name = args.path.split('/').at(-1) ?? '';
               if (
-                name === 'project-access' &&
+                (name === 'project-access' ||
+                  name === 'project-shared-tasks') &&
                 !args.importer.endsWith('/ProjectTaskSharingControl.tsx')
+              )
+                return;
+              if (
+                name === 'project-task-rooms' &&
+                !args.importer.endsWith('/TaskRoomPage.tsx')
               )
                 return;
               return { path: name, namespace: 'task-layout-read-fixtures' };

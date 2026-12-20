@@ -287,13 +287,9 @@ describe('ConfirmModal role', () => {
       onCancel: () => {},
     };
     const view = render(<ConfirmModal {...props} />);
-    expect(screen.getByRole('dialog').closest('.responsive-sheet')).toBeNull();
+    expect(screen.getByRole('dialog').closest('.confirm-extra')).toBeNull();
 
-    view.rerender(
-      <ConfirmModal {...props} overlayClassName="responsive-sheet" />,
-    );
-    expect(
-      screen.getByRole('dialog').closest('.responsive-sheet'),
-    ).not.toBeNull();
+    view.rerender(<ConfirmModal {...props} overlayClassName="confirm-extra" />);
+    expect(screen.getByRole('dialog').closest('.confirm-extra')).not.toBeNull();
   });
 });

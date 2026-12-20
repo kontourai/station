@@ -1,0 +1,7 @@
+{
+  "revision": "29d4f8b07f7798d98486b1f0cafddb972d7c45e4",
+
+  "notes": [
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the guest browser test after adding dialog animation waits. The setup, audience and publication controls are measured after entry, including a 44-pixel Review audience target at 390 pixels. Cancellation, keyboard publication, the submitted review and the access checks remain intact.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","tests/project-guest-shared-task-live.spec.ts"]}
+  ]
+}

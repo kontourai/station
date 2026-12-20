@@ -11,7 +11,10 @@ import { FeaturePreviewRegistry } from '../../../services/feature-previews/featu
 import { accountSharingOriginOptions } from '../../../services/identity/account-sharing-origins.js';
 import {
   accountSharingSettingPath,
+  armStagedAccountSharingChange,
+  commitAccountSharingAtBoot,
   resolveAccountSharingAtBoot,
+  stageAccountSharingChange,
 } from '../../../services/identity/account-sharing-setting.js';
 import {
   ACCOUNT_SHARING_PREVIEW_ID,
@@ -107,7 +110,10 @@ async function harness(
         : { body: typeof body === 'string' ? body : JSON.stringify(body) }),
     });
   const file = accountSharingSettingPath(homeDirectory);
-  const approve = async (response: Response) => {
+  const decide = async (
+    response: Response,
+    decision: 'approved' | 'denied' = 'approved',
+  ) => {
     expect(response.status).toBe(202);
     const { data } = await readJson<{ data: { confirmation: { id: string } } }>(
       response,
@@ -122,12 +128,22 @@ async function harness(
     return consentChannel.store.decide(
       consentChannel.tenantId,
       id,
-      'approved',
+      decision,
       review.nonce,
       'consent-session',
     );
   };
-  return { homeDirectory, call, approve, requestHandoff, file, state };
+  const approve = (response: Response) => decide(response);
+  return {
+    homeDirectory,
+    call,
+    approve,
+    decide,
+    requestHandoff,
+    file,
+    state,
+    registry,
+  };
 }
 const enable = { enabled: true, publicOrigin: OFFERED };
 
@@ -324,6 +340,62 @@ describe('Project sharing settings route (#4305)', () => {
         reason: 'commit_refused',
       });
     }
+  });
+
+  test('a denied review stages nothing and restarts nothing, and sharing stays off', async () => {
+    const h = await harness();
+    const decision = await h.decide(await h.call('PUT', enable), 'denied');
+    expect(decision).toMatchObject({ ok: true, status: 'denied' });
+    expect(existsSync(h.file)).toBe(false);
+    expect(h.requestHandoff).not.toHaveBeenCalled();
+    expect(resolveAccountSharingAtBoot(h.homeDirectory).choice).toEqual({
+      enabled: false,
+    });
+  });
+
+  test('turning the Feature Preview off after review was requested refuses approval', async () => {
+    const h = await harness();
+    const response = await h.call('PUT', enable);
+    await h.registry.setEnabled(ACCOUNT_SHARING_PREVIEW_ID, false);
+    expect(await h.approve(response)).toMatchObject({
+      ok: false,
+      reason: 'target_changed',
+    });
+    expect(existsSync(h.file)).toBe(false);
+    expect(h.requestHandoff).not.toHaveBeenCalled();
+  });
+
+  test('the operator explicitly turns committed sharing off through review and the next boot adopts it', async () => {
+    const h = await harness();
+    // Sharing was turned on earlier and committed by a successful boot.
+    stageAccountSharingChange(h.homeDirectory, enable);
+    armStagedAccountSharingChange(h.homeDirectory);
+    expect(resolveAccountSharingAtBoot(h.homeDirectory).choice).toEqual(enable);
+    commitAccountSharingAtBoot(h.homeDirectory);
+    h.state.active = {
+      projectSharing: true,
+      localAccounts: true,
+      externalProvider: false,
+      publicOrigin: OFFERED,
+    };
+
+    const response = await h.call('PUT', { enabled: false });
+    // Nothing changes before the separate decision.
+    expect(resolveAccountSharingAtBoot(h.homeDirectory).choice).toEqual(enable);
+    expect(h.requestHandoff).not.toHaveBeenCalled();
+    expect(await h.approve(response)).toMatchObject({
+      ok: true,
+      status: 'approved',
+    });
+    expect(h.requestHandoff).toHaveBeenCalledTimes(1);
+    expect(resolveAccountSharingAtBoot(h.homeDirectory)).toMatchObject({
+      choice: { enabled: false },
+      applying: true,
+    });
+    commitAccountSharingAtBoot(h.homeDirectory);
+    expect(JSON.parse(readFileSync(h.file, 'utf8')).committed).toEqual({
+      enabled: false,
+    });
   });
 
   test('choosing what is already active changes nothing and restarts nothing', async () => {

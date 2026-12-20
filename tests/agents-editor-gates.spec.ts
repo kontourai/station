@@ -1,4 +1,8 @@
 import type { Server } from 'node:http';
+import {
+  createButton,
+  openAgentCreationEngine,
+} from './helpers/agents-journey';
 import type { AuthenticatedE2ERequest } from './helpers/authenticated-request';
 import { expect, test } from './helpers/authenticated-request';
 import {
@@ -153,13 +157,14 @@ test.describe('agent editor gates', () => {
     });
 
     await page.goto('/agents/new');
+    await openAgentCreationEngine(page, '');
+    await expect(page.getByLabel('Name', { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await page.getByLabel('Name', { exact: true }).fill('Gate Agreement Agent');
     await page
-      .getByRole('button', { name: /Use a provider/i })
-      .first()
-      .click({ timeout: 20_000 });
-    await expect(page.locator('#ae-name')).toBeVisible({ timeout: 20_000 });
-    await page.locator('#ae-name').fill('Gate Agreement Agent');
-    await page.locator('#ae-prompt').fill('You are a gate-agreement agent.');
+      .getByLabel('What should it do?')
+      .fill('You are a gate-agreement agent.');
 
     const picker = page.locator('#ae-model-connection');
     await expect(picker).toBeVisible();
@@ -170,15 +175,13 @@ test.describe('agent editor gates', () => {
 
     // ...and the button agrees. Before the fix this stayed disabled with no
     // banner anywhere on the screen.
-    await expect(
-      page.getByRole('button', { name: 'Create agent' }),
-    ).toBeEnabled({ timeout: 20_000 });
+    await expect(createButton(page)).toBeEnabled({ timeout: 20_000 });
     await expect(page.locator('.agent-editor__capability-banner')).toHaveCount(
       0,
     );
   });
 
-  test('a required system prompt is marked, and gates Create (station#3741)', async ({
+  test('only the name is required when creating a Station agent', async ({
     page,
     authenticatedRequest,
   }) => {
@@ -191,23 +194,18 @@ test.describe('agent editor gates', () => {
       .toEqual([STUB_MODEL_ID]);
 
     await page.goto('/agents/new');
-    await page
-      .getByRole('button', { name: /Use a provider/i })
-      .first()
-      .click({ timeout: 20_000 });
-    await expect(page.locator('#ae-name')).toBeVisible({ timeout: 20_000 });
-    await page.locator('#ae-name').fill('Required Prompt Agent');
-
-    const promptLabel = page.locator('label[for="ae-prompt"]');
-    await expect(promptLabel).toContainText('*');
-    await expect(page.locator('#ae-prompt')).toHaveAttribute(
-      'aria-required',
+    await openAgentCreationEngine(page, '');
+    await expect(page.getByLabel('Name', { exact: true })).toBeVisible({
+      timeout: 20_000,
+    });
+    await createButton(page).click();
+    await expect(page.getByLabel('Name', { exact: true })).toHaveAttribute(
+      'aria-invalid',
       'true',
     );
-    const create = page.getByRole('button', { name: 'Create agent' });
-    await expect(create).toBeDisabled();
-
-    await page.locator('#ae-prompt').fill('You are a required-prompt agent.');
-    await expect(create).toBeEnabled({ timeout: 20_000 });
+    await expect(page.getByText('Give the agent a name.')).toBeVisible();
+    await expect(page.getByLabel('What should it do?')).not.toHaveAttribute(
+      'required',
+    );
   });
 });

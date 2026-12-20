@@ -1,0 +1,7 @@
+{
+  "revision": "a8ae0ddf7f622f6b6fb73e04bf78a369face090d",
+
+  "notes": [
+    {"path":"docs/guides/web-push-notifications.md","note":"after-home-paint.ts only stops exporting afterHomeStartPaint, which has no caller outside the module; afterFirstView, idleAfterFirstView, idleAfterHomeStartPaint and markHomeStartPainted keep their exports and behavior. No claim on this page depends on that symbol being exported. Source inspection only.","inputs":["docs/guides/web-push-notifications.md","src-ui/src/app-shell/after-home-paint.ts"]}
+  ]
+}

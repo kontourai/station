@@ -1,16 +1,30 @@
 import { CHAT_ATTACHMENT_MAX_COUNT } from '@kontourai/station-contracts/chat-attachment';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 
+import { activeChatsStore } from '../contexts/active-chats-store';
+import { conversationOpenPhase } from '../contexts/conversation-open-policy';
+
 export type FileIntakeScope = ApiRequestScope & { isCurrent: () => boolean };
 export interface FileIntakeResult {
   added: number;
   errors: string[];
+  usedTextAlternative?: true;
+}
+/** An artifact owner can keep its description in the draft for image-only engines. */
+interface FileIntakeTextAlternative {
+  files: File[];
+  text: string;
 }
 export interface FileIntakeOperation {
   requestScope: FileIntakeScope;
+  /** After commit, closing the artifact editor must not cancel its saved files. */
+  stagingScope?: FileIntakeScope;
   signal: AbortSignal;
   isCurrent?: () => boolean;
   allOrNothing?: boolean;
+  textAlternative?: FileIntakeTextAlternative;
+  /** Committed atomically with the images by the receiving composer. */
+  draftText?: string;
 }
 type Receiver = {
   apiBase: string;
@@ -22,9 +36,12 @@ type Receiver = {
 };
 type Pending = {
   scope: FileIntakeScope;
+  stagingScope?: FileIntakeScope;
   sessionId: string;
   files: File[];
   allOrNothing: boolean;
+  draftText?: string;
+  textAlternative?: FileIntakeTextAlternative;
   controller: AbortController;
   claimed?: Receiver;
   timer: ReturnType<typeof setTimeout>;
@@ -76,8 +93,11 @@ function drain() {
       .then(() =>
         receiver.receive(request.files, {
           requestScope: request.scope,
+          stagingScope: request.stagingScope,
           signal: request.controller.signal,
           allOrNothing: request.allOrNothing,
+          draftText: request.draftText,
+          textAlternative: request.textAlternative,
         }),
       )
       .then(
@@ -136,7 +156,12 @@ export function requestConversationFileIntake(
   sessionId: string,
   files: File[],
   activate: () => void,
-  options: { allOrNothing?: boolean } = {},
+  options: {
+    allOrNothing?: boolean;
+    draftText?: string;
+    textAlternative?: FileIntakeTextAlternative;
+    stagingScope?: FileIntakeScope;
+  } = {},
 ): Promise<FileIntakeResult> {
   if (!scope.isCurrent())
     return Promise.reject(
@@ -146,6 +171,25 @@ export function requestConversationFileIntake(
     return Promise.reject(
       new Error(`Choose between one and ${CHAT_ATTACHMENT_MAX_COUNT} files.`),
     );
+  const alternative = options.textAlternative;
+  const images = files.filter((file) => file.type.startsWith('image/'));
+  if (
+    alternative &&
+    (!alternative.text.trim() ||
+      !alternative.files.length ||
+      alternative.files.length !== images.length ||
+      !alternative.files.every((file, index) => file === images[index]))
+  )
+    return Promise.reject(new Error('The artifact alternative is incomplete.'));
+  if (
+    options.stagingScope &&
+    (options.stagingScope.apiBase !== scope.apiBase ||
+      options.stagingScope.authorityKey !== scope.authorityKey ||
+      !options.stagingScope.isCurrent())
+  )
+    return Promise.reject(
+      new Error('Station access changed before file intake.'),
+    );
   if (pending.size >= 8)
     return Promise.reject(
       new Error('Finish the pending file drops before adding more.'),
@@ -153,9 +197,15 @@ export function requestConversationFileIntake(
   return new Promise((resolve, reject) => {
     const request: Pending = {
       scope,
+      stagingScope: options.stagingScope,
       sessionId,
       files: [...files],
-      allOrNothing: options.allOrNothing === true,
+      allOrNothing:
+        options.allOrNothing === true ||
+        alternative !== undefined ||
+        options.draftText !== undefined,
+      draftText: options.draftText,
+      textAlternative: alternative,
       controller: new AbortController(),
       resolve,
       reject,
@@ -184,5 +234,58 @@ export function requestConversationFileIntake(
           : new Error('The target chat could not be opened.'),
       );
     }
+  });
+}
+
+interface ComposerOwner {
+  apiBase: string;
+  sessionId: string | null;
+  isChatVisible: boolean;
+  attachmentCapabilities: { images: boolean; files: boolean };
+}
+
+/** A visible chat, rather than the artifact sender, chooses its supported representation. */
+export function registerChatFileReceiver(
+  apiBase: string,
+  sessionId: string,
+  owner: { current: ComposerOwner },
+  select: Receiver['receive'],
+) {
+  return registerConversationFileReceiver({
+    apiBase,
+    sessionId,
+    receive: async (files, operation) => {
+      const target = activeChatsStore.getSnapshot()[sessionId];
+      const capabilities = owner.current.attachmentCapabilities;
+      const alternative =
+        capabilities.images && !capabilities.files
+          ? operation.textAlternative
+          : undefined;
+      if (
+        !target ||
+        conversationOpenPhase(target) !== 'writable' ||
+        !operation.requestScope.isCurrent()
+      )
+        throw new Error('This chat cannot currently accept attachments.');
+      const result = await select(alternative?.files ?? files, {
+        ...operation,
+        draftText: alternative?.text ?? operation.draftText,
+        isCurrent: () =>
+          operation.requestScope.isCurrent() &&
+          owner.current.apiBase === apiBase &&
+          owner.current.sessionId === sessionId &&
+          owner.current.isChatVisible &&
+          owner.current.attachmentCapabilities.images === capabilities.images &&
+          owner.current.attachmentCapabilities.files === capabilities.files &&
+          Boolean(activeChatsStore.getSnapshot()[sessionId]) &&
+          conversationOpenPhase(activeChatsStore.getSnapshot()[sessionId]!) ===
+            'writable',
+      });
+      return alternative &&
+        !result.errors.length &&
+        result.added === alternative.files.length
+        ? { ...result, usedTextAlternative: true }
+        : result;
+    },
   });
 }

@@ -26,6 +26,8 @@ import type {
 } from '../../services/transcription/transcriber.js';
 import { WalkthroughService } from '../../services/walkthroughs/walkthrough-service.js';
 import { createLogger } from '../../utils/logger.js';
+import { createMediaToolsRoutes } from '../media-tools.js';
+import { createTranscriptionRoutes } from '../transcription.js';
 import { createWalkthroughRoutes } from '../walkthroughs.js';
 
 const makeTempDir = trackTempDirs();
@@ -44,6 +46,7 @@ function deferred() {
 }
 let home: string, app: Hono, service: WalkthroughService;
 let previews: FeaturePreviewRegistry;
+let localMediaPreviews: ReturnType<typeof bindLocalMediaPreviews>;
 let resolver: MediaToolsResolver, transcriber: Transcriber;
 let audio: boolean,
   frameGate: ReturnType<typeof deferred> | undefined,
@@ -63,7 +66,8 @@ beforeEach(async () => {
     home,
     createLogger({ name: 'walkthrough-test', level: 'error' }),
   );
-  const { walkthroughsPreview } = bindLocalMediaPreviews(previews);
+  localMediaPreviews = bindLocalMediaPreviews(previews);
+  const { walkthroughsPreview } = localMediaPreviews;
   await previews.setEnabled('walkthroughs', true);
   audio = true;
   videoDuration = undefined;
@@ -536,6 +540,104 @@ test('walkthroughs gates every route including import with no off-state side eff
   await writeFile(join(home, 'config', 'feature-previews.json'), '{broken');
   await refused();
   for (const spy of spies) expect(spy).not.toHaveBeenCalled();
+});
+
+test('each preview drives only its own path through the shared recognizer and neither grants download consent', async () => {
+  // Mirrors the personal-host composition: one registry, one recognizer.
+  const tools = {
+    status: vi.fn(async () => ({ components: [] })),
+    startDownload: vi.fn(async () => ({
+      status: { components: [] },
+      completion: Promise.resolve(),
+    })),
+  };
+  app.route(
+    '/api/media-tools',
+    createMediaToolsRoutes({
+      tools,
+      preview: localMediaPreviews.mediaToolsPreview,
+      authorizeOperator: async () => true,
+      isRequestPrincipalCurrent: () => true,
+    }),
+  );
+  app.route(
+    '/api/transcription',
+    createTranscriptionRoutes({
+      transcriber,
+      preview: localMediaPreviews.localSpeechPreview,
+      isRequestPrincipalCurrent: () => true,
+    }),
+  );
+  const dictate = () =>
+    request('/api/transcription', { method: 'POST', body: 'dictation clip' });
+  const download = (consent: unknown) =>
+    request('/api/media-tools/download', {
+      method: 'POST',
+      body: JSON.stringify({ consent }),
+    });
+  const isOn = (id: string) =>
+    previews.list().find((preview) => preview.id === id)?.enabled;
+  const transcribedPaths = () =>
+    vi
+      .mocked(transcriber.transcribeFile)
+      .mock.calls.map(([input]) => input.inputPath);
+
+  // Walkthroughs on, Local speech off: imports transcribe, dictation does not.
+  expect(isOn('local-speech')).toBe(false);
+  const refusedDictation = await dictate();
+  expect(refusedDictation.status).toBe(404);
+  expect(await refusedDictation.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: 'local-speech',
+  });
+  expect(transcriber.transcribeFile).not.toHaveBeenCalled();
+  const imported = await start();
+  expect(imported.response.status).toBe(202);
+  const outcome = (await settled(imported.id)).outcome;
+  expect(outcome.status).toBe('imported');
+  const walkthrough = await data<Walkthrough>(
+    await request(`${base}/${imported.id}`),
+  );
+  expect(walkthrough.coverage.transcript).toBe('present');
+  expect(walkthrough.events).toContainEqual(
+    expect.objectContaining({ kind: 'transcript', text: 'This' }),
+  );
+  expect(transcriber.transcribeFile).toHaveBeenCalledTimes(1);
+  expect((await download(false)).status).toBe(400);
+  expect((await download('yes')).status).toBe(400);
+  expect(tools.startDownload).not.toHaveBeenCalled();
+  expect(isOn('walkthroughs')).toBe(true);
+  expect(isOn('local-speech')).toBe(false);
+
+  // Local speech on, Walkthroughs off: dictation transcribes, imports refuse.
+  await previews.setEnabled('walkthroughs', false);
+  await previews.setEnabled('local-speech', true);
+  const refusedImport = await start();
+  expect(refusedImport.response.status).toBe(404);
+  expect(await refusedImport.response.json()).toMatchObject({
+    previewId: 'walkthroughs',
+  });
+  expect((await request(`${base}/${imported.id}`)).status).toBe(404);
+  const dictated = await dictate();
+  expect(dictated.status).toBe(200);
+  expect((await data<TranscriptionResult>(dictated)).status).toBe(
+    'transcribed',
+  );
+  expect(transcriber.transcribeFile).toHaveBeenCalledTimes(2);
+  const dictationPath = transcribedPaths()[1]!;
+  expect(dictationPath).not.toContain(join(home, 'projects'));
+  await expect(stat(dictationPath)).rejects.toThrow();
+  expect((await download(false)).status).toBe(400);
+  expect(tools.startDownload).not.toHaveBeenCalled();
+  expect(isOn('walkthroughs')).toBe(false);
+  expect(isOn('local-speech')).toBe(true);
+  await expect(
+    readdir(join(home, 'projects', 'alpha', 'walkthroughs', refusedImport.id)),
+  ).rejects.toThrow();
+
+  // Literal consent is still the only way to start a download.
+  expect((await download(true)).status).toBe(202);
+  expect(tools.startDownload).toHaveBeenCalledTimes(1);
 });
 
 test('disabling an admitted import prevents publication and preserves its failed receipt', async () => {

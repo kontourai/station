@@ -101,4 +101,35 @@ describe('HeldReadNote', () => {
     );
     expect(screen.queryByRole('button', { name: 'Refresh' })).toBeNull();
   });
+
+  test('a held row reads by shape: a clock when held, a different mark when offline', () => {
+    const shape = () => {
+      const slot = screen
+        .getByRole('status')
+        .querySelector('.held-read-note__glyph');
+      expect(slot, 'the note draws no mark').not.toBeNull();
+      expect(slot?.getAttribute('aria-hidden')).toBe('true');
+      return slot?.querySelector('path')?.getAttribute('d');
+    };
+
+    const held = render(<HeldReadNote since={at} failed onRefresh={vi.fn()} />);
+    const clock = shape();
+    expect(clock).toBeTruthy();
+    held.unmount();
+
+    act(() => onlineManager.setOnline(false));
+    render(<HeldReadNote since={at} failed />);
+    const offline = shape();
+    expect(offline).toBeTruthy();
+    expect(offline).not.toBe(clock);
+  });
+
+  test('offline with nothing held still draws the offline mark, and no time', () => {
+    act(() => onlineManager.setOnline(false));
+    render(<HeldReadNote since={0} />);
+    expect(screen.getByRole('status').textContent).toBe('Offline');
+    expect(
+      screen.getByRole('status').querySelector('.held-read-note__glyph svg'),
+    ).not.toBeNull();
+  });
 });

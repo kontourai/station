@@ -23,11 +23,10 @@ import {
   STATION_AGENT_ID,
 } from '@kontourai/station-contracts/agent-identity';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
-import { raceWithSignal } from '../utils/bounded-async.js';
 import type { ConfigLoader } from './config-loader.js';
 import {
   canonicalStationHome,
-  ensureStationHomeSchema,
+  ensureStationHomeSchemaAsync,
   readRegularFileNoFollow,
   type SafeFileReadHooks,
   StationHomeResetRequiredError,
@@ -288,6 +287,51 @@ async function saveRegistry(
   signal?: AbortSignal,
 ): Promise<void> {
   signal?.throwIfAborted();
+  const staged = await stageRegistry(homeDir, registry);
+  try {
+    // Async acquisitions (archive#2646): a contended cross-process lock wait must
+    // not freeze the server's event loop. Both locks are still taken in the
+    // same path-lock → identity-lock order as every other writer, and the
+    // signature recheck below runs after the lock is held, so in-process
+    // interleaving during the awaits is detected exactly like the
+    // cross-process races this code already defends against.
+    const release = await acquireFileMutationLockAsync(
+      `${registryPath(homeDir)}.mutation`,
+      { signal },
+    );
+    try {
+      assertStagedRegistryHome(homeDir, staged);
+      if (registrySignatureSync(homeDir) !== expectedSignature) {
+        throw new AgentRegistryConflictError();
+      }
+      const releaseIdentity = await acquireFileMutationLockAsync(
+        identityMutationLockPath(homeDir),
+        { signal },
+      );
+      try {
+        publishStagedRegistry(homeDir, registry, staged, expectedSignature);
+      } finally {
+        await releaseIdentity();
+      }
+    } finally {
+      await release();
+    }
+  } finally {
+    await rm(staged.temporaryPath, { force: true });
+  }
+}
+
+interface StagedRegistry {
+  temporaryPath: string;
+  directory: string;
+  directoryIdentity: string;
+}
+
+/** Writes and syncs the registry's next bytes beside it; nothing is published. */
+async function stageRegistry(
+  homeDir: string,
+  registry: AgentRegistry,
+): Promise<StagedRegistry> {
   assertRegistry(registry);
   const path = registryPath(homeDir);
   const directory = configDirectory(homeDir, true);
@@ -314,60 +358,70 @@ async function saveRegistry(
     } finally {
       await temporary.close();
     }
-    // Async acquisitions (archive#2646): a contended cross-process lock wait must
-    // not freeze the server's event loop. Both locks are still taken in the
-    // same path-lock → identity-lock order as every other writer, and the
-    // signature recheck below runs after the lock is held, so in-process
-    // interleaving during the awaits is detected exactly like the
-    // cross-process races this code already defends against.
-    const release = await acquireFileMutationLockAsync(`${path}.mutation`, {
-      signal,
-    });
-    try {
-      if (
-        canonicalStationHome(homeDir) !== homeDir ||
-        configDirectory(homeDir) !== directory ||
-        pathIdentity(directory) !== directoryIdentity
-      ) {
-        rejectUnsafeRegistryPath(homeDir);
-      }
-      if (registrySignatureSync(homeDir) !== expectedSignature) {
-        throw new AgentRegistryConflictError();
-      }
-      const releaseIdentity = await acquireFileMutationLockAsync(
-        identityMutationLockPath(homeDir),
-        { signal },
-      );
-      try {
-        // The identity fence, re-checked under the lock. A file for a default
-        // identity is EXPECTED now — that is what materialization writes —
-        // but only when it is bound to that identity's engine connection. An
-        // unrelated Agent squatting the id still loses, and re-checking here
-        // rather than at the caller is what makes the check atomic: the
-        // pre-flight check in `registerEngineConnectionDetailed` happens
-        // before this rename, so a concurrent `createAgent` for the same id
-        // would otherwise land between the two and both would "win".
-        for (const identity of registry.defaultAgents) {
-          if (identity.kind !== 'engine-connection') continue;
-          if (
-            !agentFileBindsConnection(
-              homeDir,
-              String(identity.id),
-              identity.engineConnectionId,
-            )
-          ) {
-            throw new DefaultAgentMutationError(String(identity.id));
-          }
-        }
-        renameSync(temporaryPath, path);
-      } finally {
-        await releaseIdentity();
-      }
-    } finally {
-      await release();
-    }
-  } finally {
+  } catch (error) {
     await rm(temporaryPath, { force: true });
+    throw error;
+  }
+  return { temporaryPath, directory, directoryIdentity };
+}
+
+function assertStagedRegistryHome(
+  homeDir: string,
+  staged: StagedRegistry,
+): void {
+  if (
+    canonicalStationHome(homeDir) !== homeDir ||
+    configDirectory(homeDir) !== staged.directory ||
+    pathIdentity(staged.directory) !== staged.directoryIdentity
+  ) {
+    rejectUnsafeRegistryPath(homeDir);
+  }
+}
+
+/**
+ * Publishes staged registry bytes. The caller holds both registry locks; this
+ * runs synchronously, so nothing interleaves between the rechecks and the
+ * rename.
+ */
+function publishStagedRegistry(
+  homeDir: string,
+  registry: AgentRegistry,
+  staged: StagedRegistry,
+  expectedSignature: string | null,
+): void {
+  assertStagedRegistryHome(homeDir, staged);
+  if (registrySignatureSync(homeDir) !== expectedSignature) {
+    throw new AgentRegistryConflictError();
+  }
+  assertDefaultAgentFilesBound(homeDir, registry);
+  renameSync(staged.temporaryPath, registryPath(homeDir));
+}
+
+/**
+ * The identity fence, checked under the identity lock. A file for a default
+ * identity is EXPECTED now — that is what materialization writes — but only
+ * when it is bound to that identity's engine connection. An unrelated Agent
+ * squatting the id still loses, and checking here rather than at the caller
+ * is what makes the check atomic: the pre-flight check in
+ * `registerEngineConnectionDetailed` happens before the rename, so a
+ * concurrent `createAgent` for the same id would otherwise land between the
+ * two and both would "win".
+ */
+function assertDefaultAgentFilesBound(
+  homeDir: string,
+  registry: AgentRegistry,
+): void {
+  for (const identity of registry.defaultAgents) {
+    if (identity.kind !== 'engine-connection') continue;
+    if (
+      !agentFileBindsConnection(
+        homeDir,
+        String(identity.id),
+        identity.engineConnectionId,
+      )
+    ) {
+      throw new DefaultAgentMutationError(String(identity.id));
+    }
   }
 }
 
@@ -404,9 +458,10 @@ export async function loadOrCreateAgentRegistry(
 ): Promise<AgentRegistry> {
   signal?.throwIfAborted();
   const homeDir = canonicalStationHome(configLoader.getProjectHomeDir());
-  // The recheck read's ceiling cannot bound a synchronous wait on the home
-  // schema lock taken inside this call (#5842).
-  await raceWithSignal(ensureStationHomeSchema(homeDir), signal);
+  // The home schema lock wait yields and honours the request's signal, so a
+  // lock held by another Station process stalls neither the event loop nor
+  // this request past its deadline (#5842).
+  await ensureStationHomeSchemaAsync(homeDir, { signal });
   for (let attempt = 0; attempt < REGISTRY_LOAD_MAX_ATTEMPTS; attempt += 1) {
     signal?.throwIfAborted();
     const signature = await registrySignature(homeDir);
@@ -438,7 +493,7 @@ export async function updateAgentRegistry(
 ): Promise<AgentRegistry> {
   signal?.throwIfAborted();
   const homeDir = canonicalStationHome(configLoader.getProjectHomeDir());
-  await ensureStationHomeSchema(homeDir);
+  await ensureStationHomeSchemaAsync(homeDir, { signal });
   const signature = await registrySignature(homeDir);
   if (signature === null) throw new AgentRegistryConflictError();
   const current = await readRegistry(homeDir);
@@ -525,6 +580,107 @@ export async function assertEngineConnectionRegistrable(
   }
 }
 
+/** The registry with one connection and its same-ID default Agent added. */
+function withEngineConnectionRegistered(
+  value: AgentRegistry,
+  connectionId: EngineConnectionId,
+  source: NonNullable<AgentRegistry['engineConnections'][number]['source']>,
+  existing: boolean,
+): AgentRegistry {
+  return {
+    ...value,
+    engineConnections: existing
+      ? value.engineConnections.map((connection) =>
+          connection.id === connectionId
+            ? { ...connection, source }
+            : connection,
+        )
+      : [...value.engineConnections, { id: connectionId, source }],
+    defaultAgents: existing
+      ? value.defaultAgents
+      : [
+          ...value.defaultAgents,
+          {
+            id: agentId(connectionId),
+            kind: 'engine-connection',
+            engineConnectionId: connectionId,
+          },
+        ],
+    ...(value.declinedEngineConnections?.includes(String(connectionId))
+      ? {
+          declinedEngineConnections: value.declinedEngineConnections.filter(
+            (declined) => declined !== String(connectionId),
+          ),
+        }
+      : {}),
+  };
+}
+
+/**
+ * Saves a native engine's settings and registers the engine in one registry
+ * state (#5832). Both registry locks are held, in the order every registry
+ * writer takes them, from the collision check through `writeSettings` to the
+ * registration, so no peer registration or Agent file lands in between.
+ * Everything that can refuse the registration is checked before
+ * `writeSettings` runs, so a refusal writes nothing and a written save never
+ * needs its settings taken back. The settings still go first: a failed
+ * settings write registers nothing (#5486).
+ *
+ * An id already registered as a native engine has only its settings written;
+ * one registered under another source is refused before any write.
+ */
+export async function saveNativeEngineConnection(
+  configLoader: ConfigLoader,
+  id: EngineConnectionId,
+  writeSettings: () => Promise<void>,
+): Promise<{ registered: boolean }> {
+  // Seeds an absent registry and runs the home schema gate, both of which take
+  // the registry locks themselves, before this holds them.
+  await loadOrCreateAgentRegistry(configLoader);
+  const homeDir = canonicalStationHome(configLoader.getProjectHomeDir());
+  const release = await acquireFileMutationLockAsync(
+    `${registryPath(homeDir)}.mutation`,
+  );
+  try {
+    const releaseIdentity = await acquireFileMutationLockAsync(
+      identityMutationLockPath(homeDir),
+    );
+    try {
+      const signature = registrySignatureSync(homeDir);
+      const current = await readRegistry(homeDir);
+      const existing = current.engineConnections.find((item) => item.id === id);
+      if (existing) {
+        if ((existing.source?.kind ?? 'native') !== 'native')
+          throw new EngineConnectionBindingCollisionError(id);
+        await writeSettings();
+        return { registered: false };
+      }
+      await assertEngineConnectionRegistrable(configLoader, id);
+      const next = withEngineConnectionRegistered(
+        current,
+        id,
+        { kind: 'native' },
+        false,
+      );
+      next.revision = current.revision + 1;
+      assertRegistry(next);
+      assertDefaultAgentFilesBound(homeDir, next);
+      const staged = await stageRegistry(homeDir, next);
+      try {
+        await writeSettings();
+        publishStagedRegistry(homeDir, next, staged, signature);
+      } finally {
+        await rm(staged.temporaryPath, { force: true });
+      }
+      return { registered: true };
+    } finally {
+      await releaseIdentity();
+    }
+  } finally {
+    await release();
+  }
+}
+
 async function registerEngineConnectionDetailed(
   configLoader: ConfigLoader,
   id: EngineConnectionId,
@@ -576,34 +732,13 @@ async function registerEngineConnectionDetailed(
       const registry = await updateAgentRegistry(
         configLoader,
         current.revision,
-        (value) => ({
-          ...value,
-          engineConnections: existing
-            ? value.engineConnections.map((connection) =>
-                connection.id === connectionId
-                  ? { ...connection, source }
-                  : connection,
-              )
-            : [...value.engineConnections, { id: connectionId, source }],
-          defaultAgents: existing
-            ? value.defaultAgents
-            : [
-                ...value.defaultAgents,
-                {
-                  id: agentId(connectionId),
-                  kind: 'engine-connection',
-                  engineConnectionId: connectionId,
-                },
-              ],
-          ...(value.declinedEngineConnections?.includes(String(connectionId))
-            ? {
-                declinedEngineConnections:
-                  value.declinedEngineConnections.filter(
-                    (declined) => declined !== String(connectionId),
-                  ),
-              }
-            : {}),
-        }),
+        (value) =>
+          withEngineConnectionRegistered(
+            value,
+            connectionId,
+            source,
+            Boolean(existing),
+          ),
         options.signal,
       );
       return { registry, created: !existing };

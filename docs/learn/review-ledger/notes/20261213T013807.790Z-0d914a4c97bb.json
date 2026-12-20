@@ -1,0 +1,9 @@
+{
+  "revision": "66eccf8a840543ca96c9aec5b42eda7554f95a6a",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the approval picker, the Codex default shown before chat starts and the moved descriptions. The eager summary and lazy picker use the same Codex default. All per-engine wording and fallbacks, including the reviewer caveats, remain unchanged. The split changes no tool delivery or approval decisions.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ComposerModeSheet.tsx","src-ui/src/utils/approvalMode.ts","src-ui/src/utils/approvalModeDescription.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the account preference controls and their shared approval description lookup. Only the import moved. The engine-specific text, rule precedence, available choices and saved preferences are unchanged.","inputs":["src-ui/src/views/settings/AccountPreferencesSection.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "064650a59bd97195abd319652259cf8f59bab08a",
+
+  "notes": [
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Checked the runtime import repair under the portable transfer resolver. The sender uses the existing server record guard, preserving the checks on stored JSON and the accepted revision projection.","inputs":["docs/guides/delegation-attempt-claims.md","src-server/services/orchestration/peer-delegation-recovery.ts"]}
+  ]
+}

@@ -62,8 +62,8 @@ describe('ConversationStatsModal — measured figures', () => {
     expect(rowValue('In')).toBe('1,200');
     expect(rowValue('Out')).toBe('340');
     expect(rowValue('Total')).toBe('1,540');
-    expect(screen.getByText('Total: $0.0125')).toBeTruthy();
-    expect(screen.getByText('Per Turn: $0.0063')).toBeTruthy();
+    expect(screen.getByText('Total: $0.0125 est.')).toBeTruthy();
+    expect(screen.getByText('Per Turn: $0.0063 est.')).toBeTruthy();
   });
 
   test('a Station-measured session gets no unreported disclosure', () => {
@@ -75,7 +75,7 @@ describe('ConversationStatsModal — measured figures', () => {
   test('a reported zero cost still renders as a cost, not a dash', () => {
     renderModal({ ...MEASURED, estimatedCost: 0 });
 
-    expect(screen.getByText('Total: $0.0000')).toBeTruthy();
+    expect(screen.getByText('Total: $0.0000 est.')).toBeTruthy();
   });
 
   test('keeps per-model missing measurements distinct from measured zeroes', () => {
@@ -104,7 +104,7 @@ describe('ConversationStatsModal — measured figures', () => {
     expect(screen.getByText('In: 0')).toBeTruthy();
     expect(screen.getByText('Out: 0')).toBeTruthy();
     expect(screen.getByText('Total: 0')).toBeTruthy();
-    expect(screen.getByText('Cost: $0.0000')).toBeTruthy();
+    expect(screen.getByText('Cost: $0.0000 est.')).toBeTruthy();
   });
 });
 
@@ -463,7 +463,6 @@ describe('ConversationStatsModal — "Not reported", never a false 0 (#5390)', (
    * What the stats route returns for a Station-agent chat whose model
    * reported no usage, after one turn: Station counted the turn, nothing
    * reported tokens or cost, and the agent's prompt is unknown. The same
-   * response is rendered by `/stats` in `slash-stats-cache-honesty.test.ts`.
    */
   const NO_USAGE: ConversationStatsSnapshot = {
     turns: 1,
@@ -528,8 +527,8 @@ describe('ConversationStatsModal — "Not reported", never a false 0 (#5390)', (
     expect(rowValue('In (uncached)')).toBe('0');
     expect(rowValue('Out')).toBe('0');
     expect(screen.getByText('Total: 0')).toBeTruthy();
-    expect(screen.getByText('Total: $0.0000')).toBeTruthy();
-    expect(screen.getByText('Per Turn: $0.0000')).toBeTruthy();
+    expect(screen.getByText('Total: $0.0000 est.')).toBeTruthy();
+    expect(screen.getByText('Per Turn: $0.0000 est.')).toBeTruthy();
     expect(screen.queryByText(/did not report/)).toBeNull();
   });
 
@@ -541,7 +540,7 @@ describe('ConversationStatsModal — "Not reported", never a false 0 (#5390)', (
     expect(screen.getByText('Per Turn: Not reported')).toBeTruthy();
   });
 
-  test("lists only Station's own estimates that exist, as /stats does", () => {
+  test("lists only Station's own estimates that exist", () => {
     renderModal({ ...NO_USAGE, contextWindowPercentage: 13 });
 
     // The same labels `slash-stats-cache-honesty.test.ts` expects.

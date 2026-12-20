@@ -6,7 +6,7 @@ import { isProjectShared } from '../../lib/project-sharing';
 import { useRoomCoordinatorEnabled } from '../../views/project-page/ProjectRoomCoordinator';
 import { Button } from '../Button';
 import { PlusGlyph } from '../icons/Glyph';
-import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { Empty, ErrorState, SkeletonList } from '../state';
 import {
   type ChannelEntry,
   type ConversationUnread,
@@ -220,8 +220,10 @@ export function ProjectConversationList({
             </button>
           )}
         </div>
+        {/* One row at a row's height: every Project has its default
+            channel, so the list keeps its place when the rows arrive. */}
         {index.channels.isPending ? (
-          <SkeletonBlock count={2} label="Loading channels" />
+          <SkeletonList count={1} compact label="Loading channels" />
         ) : index.channels.projectMissing ? (
           <Empty
             variant="compact"

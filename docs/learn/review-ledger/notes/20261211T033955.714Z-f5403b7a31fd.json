@@ -1,0 +1,11 @@
+{
+  "revision": "77447d645625086ad943cef5743bc56b45a04bac",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked the More menu lookup after expressing the same accessible name match with the Testing Library role-query API. The inspector and Chats toggle scenarios and the published routes remain accurate.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Rechecked the More menu lookup after expressing the same accessible name match with the Testing Library role-query API. The inspector and Chats toggle scenarios and the published routes remain accurate.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Rechecked the More menu lookup after expressing the same accessible name match with the Testing Library role-query API. The inspector and Chats toggle scenarios and the published routes remain accurate.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

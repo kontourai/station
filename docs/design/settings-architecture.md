@@ -71,7 +71,7 @@ retain their normal ownership and upgrade behavior. See
 ## Settings presentation
 
 The current [topic navigation](../../src-ui/src/views/settings/settings-pages.ts)
-keeps General, Appearance, Chat, Notifications & voice, Keyboard shortcuts,
+keeps General, Appearance, Chat and voice, Notifications, Keyboard shortcuts,
 Devices, Privacy & sharing, Your knowledge, and Advanced in one Settings surface.
 Storage scope remains separate from those topics.
 
@@ -97,7 +97,7 @@ and compact switch sit beneath them.
 
 ## Experimental project tools
 
-Advanced → Developer tools reveals independent Flow delivery, Veritas readiness,
+Advanced → Developer tools reveals independent Account and usage, Flow delivery, Veritas readiness,
 Trust, Swipe actions, Station routes, Station updates, and Inbox row actions
 preview switches. Each starts off on this device and needs its own opt-in.
 Disabling Developer tools withdraws previews
@@ -139,20 +139,27 @@ that cache is not a device setting and yields once the account answers or
 the page gets a definite "no person" (signed out, a refused credential; not
 while a session or relay account is still being checked).
 
-**Appearance → Answer width** offers Comfortable, Wide (default)
-and Full width. It changes assistant answers only; phone answers use the
-available width. The shared device-setting key `chatAnswerWidth` supplies the
-legacy/default value and participates in account preferences.
+**Appearance → Layout and motion → Answer width** offers Narrow, Wide (default)
+and Full. Narrow retains the stored value `comfortable`. This preference
+changes assistant answers only. Phone answers use the available width.
+The shared device-setting key `chatAnswerWidth` supplies the legacy/default
+value and participates in account preferences.
 
-**Appearance → Display** offers Density (Comfortable, the 13px
-default, or Compact, a 12.5px body with the 12px meta size and tighter control
-spacing) and Motion (System, the default,
-or Reduced). The device-setting keys `density` and `motion` are account
+**Display** offers Mode. Under **Layout and motion**, Density defaults to
+Comfortable. Compact uses smaller text and tighter spacing. Motion defaults
+to System and also offers Reduced and Expressive, to everyone. Expressive adds
+page and component transitions, and with the Notification inbox preview the
+alert celebration, all only while the device allows motion.
+The device-setting keys `density` and `motion` are account
 preferences like the mode, kept in the account's appearance sibling file and
 cached with it for first paint ([theming](../guides/theming.md#density-and-motion)).
+The API uses `motion: "expressive"`. The appearance file stores this choice as
+`expressiveMotion: true` and omits `motion` so older servers can still read the
+file. An explicit System or Reduced choice from an older server wins.
 
 **Appearance → Text** offers Text size (90%, 100%, 110% or 125%), Interface font
-and Code font. Unlike Density, the device-setting keys `textSize`,
+and Code font. Settings → Appearance offers the same Text size control
+directly, including in search results. Unlike Density, the device-setting keys `textSize`,
 `interfaceFont` and `codeFont` have `scope: 'device'`: they are not account
 preferences, are never written to a Station, and are read at first paint from
 the device envelope itself rather than the appearance cache. A font installed
@@ -389,7 +396,7 @@ template variables when building those prompts. External engines use the
 authored Agent prompt through their own delivery channel.
 
 ### S3. Device — this browser/client
-Theme, accent color, chat font size, voice STT/TTS providers, feature toggles
+Theme, accent color, chat font size, voice STT/TTS providers, system voice and playback speed, feature toggles
 (voice pill, TTS readback, mobile pairing, push), dock/layout geometry, chat
 display prefs (show reasoning, show tool details, auto-hide), known-environments
 registry, saved connections. Today: ~25 ad-hoc localStorage keys. Target: **one
@@ -428,8 +435,8 @@ mid-conversation and links to the section for the rest; every one of these
 surfaces writes the same device-settings key through the same store, so none of
 them holds a copy of another's state.
 
-The Settings rail now contains nine topics: General, Appearance, Chat,
-Notifications & voice, Keyboard shortcuts, Devices, Privacy & sharing,
+The Settings rail now contains nine topics: General, Appearance, Chat and voice,
+Notifications, Keyboard shortcuts, Devices, Privacy & sharing,
 Your knowledge, and Advanced. General is the default. The topic inventory in
 [`settings-pages.ts`](../../src-ui/src/views/settings/settings-pages.ts) groups
 existing sections without changing their row identities or persistence scopes.
@@ -460,9 +467,10 @@ the profile menu, its keyboard shortcut and the command palette. The Appearance 
 default, which follows the device, or Light or Dark), density, motion, the
 color theme, its flavor and its accent, and the signed-in person's own
 [custom appearance](../decisions/custom-appearance.md) (a palette and CSS
-stored per person on the Station, which agents may only propose, plus the
-preview-gated [Appearance studio](../user/appearance.md#appearance-studio)
-visual settings, bundled backgrounds, saved themes and portable theme files); Settings'
+stored per person on the Station, which agents may only propose). The
+[background picker](../user/appearance.md#background) works with standard
+and custom themes. [Appearance studio](../user/appearance.md#appearance-studio)
+adds advanced styling, saved themes and portable files behind a preview. Settings'
 Appearance topic keeps the mode
 toggle, the phone-only haptics row, the terminal screen reader mode row, and
 Theme and Accent color rows that link to the page. The footer replaces its
@@ -737,7 +745,10 @@ focuses the declared safe row/control, not an arbitrary button. It cancels when
 superseded or when the person has intentionally focused elsewhere, so it does
 not compete with palette return focus. Navigating within mounted Settings keeps
 the form and its drafts alive; only a genuine route leave crosses the existing
-unsaved-changes guard, so Back retains the expected Settings intent.
+unsaved-changes guard, so Back retains the expected Settings intent. The
+Settings filter keeps focus while Overview gives way to search results and
+while the Station configuration loads. A section that loads an editor shows
+its loading state inside the results area so typing can continue.
 
 Epic #2144 slice 3 gives every generic registry row a status strip
 (`src-ui/src/views/settings/SettingRowStatus.tsx`): a scope badge naming the

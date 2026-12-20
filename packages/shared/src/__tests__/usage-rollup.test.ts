@@ -16,6 +16,90 @@ const receipt = (overrides: Partial<UsageReceipt> = {}): UsageReceipt => ({
 });
 
 describe('foldUsageReceipts (station#4135)', () => {
+  test.each(['model', 'project', 'conversation', 'task'] as const)(
+    'keeps real %s ids distinct from the missing bucket',
+    (groupBy) => {
+      const receipts = [undefined, 'unattributed', '"unattributed"'].map(
+        (id, i) =>
+          receipt({
+            id: String(i),
+            model: id,
+            projectSlug: id,
+            taskId: id,
+            conversationId: id,
+          }),
+      );
+      const result = foldUsageReceipts({
+        ...window,
+        receipts,
+        groupBy,
+        coverage: [],
+      });
+      expect(result.rows.map((row) => row.receiptCount)).toEqual([1, 1, 1]);
+    },
+  );
+  test('uses UTC instants for replacement, inclusive boundaries, ordering and day grouping', () => {
+    const result = foldUsageReceipts({
+      ...window,
+      groupBy: 'day',
+      coverage: [],
+      receipts: [
+        receipt({ id: 'end', observedAt: '2026-08-30T23:59:59Z' }),
+        receipt({ id: 'start', observedAt: '2026-07-31T22:00:00-02:00' }),
+        receipt({
+          id: 'start',
+          observedAt: '2026-08-01T01:00:00+02:00',
+          inputTokens: 80,
+        }),
+        receipt({ id: 'outside', observedAt: '2026-08-30T23:00:00-02:00' }),
+      ],
+    });
+    expect(result.rows.map((row) => [row.day, row.inputTokens])).toEqual([
+      ['2026-08-01', 10],
+      ['2026-08-30', 10],
+    ]);
+    expect(result.receipts.map((row) => row.id)).toEqual(['start', 'end']);
+  });
+  test('keeps local label sequence out of every public projection', () => {
+    const result = foldUsageReceipts({
+      ...window,
+      coverage: [],
+      receipts: [{ ...receipt(), agentNameSourceSequence: 42 }],
+    });
+    expect(result.receipts).toEqual([receipt()]);
+    expect(result.aggregateReceipts).toEqual([receipt()]);
+  });
+
+  test('agent grouping keeps an Agent called unattributed separate from missing attribution', () => {
+    const rows = foldUsageReceipts({
+      ...window,
+      groupBy: 'agent',
+      receipts: [
+        receipt({ id: 'a', agentId: 'unattributed' }),
+        receipt({ id: 'b', inputTokens: 30 }),
+        receipt({ id: 'c', agentId: 'unattributed', inputTokens: 7 }),
+      ],
+      coverage: [],
+    }).rows;
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          key: 'agent:"unattributed"',
+          agentId: 'unattributed',
+          inputTokens: 17,
+          receiptCount: 2,
+        }),
+        expect.objectContaining({
+          key: 'agent:unattributed',
+          agentName: 'Unattributed',
+          inputTokens: 30,
+          receiptCount: 1,
+        }),
+      ]),
+    );
+  });
+
   test('deduplicates replay and replaces a cumulative correction by observed time', () => {
     const result = foldUsageReceipts({
       ...window,

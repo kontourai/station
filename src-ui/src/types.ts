@@ -14,6 +14,7 @@ import type { BoardReference } from '@kontourai/station-contracts/board';
 import type { ChatHostImageMap } from '@kontourai/station-contracts/chat-host-images';
 import type { ClientOriginSender } from '@kontourai/station-contracts/client-origin';
 import type {
+  AllowedApprovalDecision,
   InputRequestForm,
   InputRequestRecord,
   InputRequestUrl,
@@ -34,6 +35,7 @@ import type {
   ToolRequestServerGrant,
   ToolRequestSessionGrant,
 } from '@kontourai/station-shared/tool-request-preview';
+import type { AgentPageTab } from './app-shell/agent-routes';
 import type { ChatStationBindingV1 } from './connections/station-connection';
 import type {
   ChatActivityHint,
@@ -177,6 +179,8 @@ export interface ChatMessage {
    * `addEphemeralMessage`/`createEphemeralMessageState`, which always sets
    * this; there is no writer that sets it on any other message. */
   ephemeral?: boolean;
+  /** The send was refused or failed, and its optimistic user row may be gone. */
+  sendFailure?: boolean;
   terminalSession?: boolean;
   action?: {
     label: string;
@@ -262,6 +266,7 @@ export interface ChatMessage {
     result?: any;
     output?: any;
     htmlReply?: import('@kontourai/station-contracts/html-reply').HtmlReplyReference;
+    mcpAppPreview?: import('@kontourai/station-contracts/board').McpAppPreviewReference;
     claudeArtifact?: import('@kontourai/station-contracts/claude-artifact').ClaudeArtifactLink;
     stationControlRefusal?: import('@kontourai/station-contracts/station-control-refusal').StationControlRefusalView;
     /** chat-24: see `MessagePart.modelReroute`. */
@@ -287,6 +292,8 @@ export interface ChatMessage {
     approvalToolName?: string;
     /** #2915: see `MessagePart.approvalSessionGrant`. */
     approvalSessionGrant?: ToolRequestSessionGrant;
+    approvalOnceUnavailable?: true;
+    allowedDecisions?: AllowedApprovalDecision[];
     /** See `MessagePart.approvalServerGrant`. */
     approvalServerGrant?: ToolRequestServerGrant;
     /** See `MessagePart.approvalRuleGrant`. */
@@ -316,6 +323,7 @@ export interface ChatMessage {
     activityAt?: string;
     /** When the call started (ISO), from its `tool.started`; see `MessagePart.startedAt`. */
     startedAt?: string;
+    completedAt?: string;
     progressMessage?: string;
     /** archive#3769: the durable projection's own runtime.error marker — see
      * `MessagePart.runtimeError` in `packages/shared/src/conversation-message.ts`. */
@@ -411,6 +419,8 @@ export interface ChatSession {
   peerChat?: PeerChatBinding;
   peerChatInvalid?: boolean;
   taskShaping?: boolean;
+  /** #5463: the app this chat was sent from, named in its header. */
+  sentFromApp?: string;
   skillExperienceDraft?: import('./lib/skill-experience-draft').SkillExperienceDraft;
   skillExperienceDraftInvalid?: boolean;
   skillExperienceActive?: boolean;
@@ -623,23 +633,23 @@ export type StationSection =
   | 'stations'
   | 'saved';
 
+export type SkillFilter = 'written' | 'added' | 'apps' | 'command';
+
 export type NavigationView =
   | { type: 'home' }
-  | { type: 'chats'; chatId?: string }
+  | { type: 'chats'; chatId?: string; usage?: true }
   | { type: 'agents' }
   | { type: 'agent-new' }
   | {
       type: 'agent-edit';
       slug: string;
-      initialTab?: 'basic' | 'tools' | 'commands' | 'skills' | 'connection';
+      tab?: AgentPageTab;
     }
   | {
       type: 'guidance';
-      tab?: 'skills' | 'commands';
-      /** Narrows the Skills list; see `views/guidance-tab.ts`. */
-      filter?: 'commands';
+      tab?: 'skills' | 'browse';
+      filter?: SkillFilter;
       selectedId?: string;
-      redirectFromAlias?: boolean;
     }
   /** The Customize page's landing. Its items keep their own view types. */
   | { type: 'customize' }
@@ -660,7 +670,7 @@ export type NavigationView =
   | { type: 'registry'; tab?: RegistryCatalogTab }
   | { type: 'developer'; tab?: DeveloperTab }
   | { type: 'schedule' }
-  | { type: 'standing-agents' }
+  | { type: 'standing-agents'; orbitId?: string }
   /** One automation's own page: `/automations/<name>`, `name` its slug. */
   | { type: 'automation'; name: string }
   | { type: 'settings' }

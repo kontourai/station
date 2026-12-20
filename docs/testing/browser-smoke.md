@@ -1,14 +1,16 @@
 # Deterministic PR browser smoke
 
 The `fast-checks-statics` job runs `npm run test:e2e:pr-smoke` for
-same-repository source events and merge-group candidates; metadata-only edits
-do not repeat browser verification. With `STATION_PR_HEAVY_CHECKS=when-armed`
+same-repository runtime changes and viable merge-group candidates. Metadata
+edits do not repeat browser verification. On PRs only, the base classifier
+defers changes confined to documentation, changesets and UI or shared test
+sources until the queue. Unknown inputs or a classifier error run the smoke. With `STATION_PR_HEAVY_CHECKS=when-armed`
 an unarmed pull request skips the smoke until it is armed, and the source
 policy keeps that head pending
-([heavy checks when armed](../guides/testing.md#heavy-checks-when-armed)). The required
-`fast-checks` aggregator requires that job and the affected-test plan/shards to
-succeed; it validates exact-plan receipts or the independently checked empty-plan
-case. Fresh browser startup builds the candidate UI and enforces its bundle budget. Fork pull requests
+([heavy checks when armed](../guides/testing.md#heavy-checks-when-armed)). On full runs,
+`fast-checks` requires statics and the affected-test plan to succeed. It
+validates shard receipts against the plan or independently verifies that
+the plan is empty. Fresh browser startup builds the candidate UI and enforces its entry CSS budget. Fork pull requests
 use a separate isolated job. The smoke runner creates its own Station instance,
 temporary home, and dynamically allocated loopback API/UI ports, keeping it
 separate from an always-on dogfood environment on the same host.
@@ -23,11 +25,11 @@ specs cover these journeys:
 | `connect-remote-auth-recovery` | Phone-sized connection access and authentication recovery before protected bootstrap |
 | `csp-shell` | Production-built shell startup, CSP, and connection-recovery navigation |
 | `ui-crud-smoke` | Project and connected-Agent CRUD through the isolated server |
-| `orchestration-chat-flow` | Transcript, tool activity, and approval UI driven by synthetic canonical events |
+| `orchestration-chat-flow` | Canonical events drive transcript, tool activity, and approval UI after a saved Coding link opens Chats or the Project dock. A declared Project view restores Basis by canonical Project ID. |
 | `cross-runtime-chat-switching` | Deterministic provider continuity and mobile layout containment, including the required 320/390/412-pixel Inbox observations |
 | `pr-smoke-live-chat-send` | A real orchestration HTTP dispatch and rendered reply from a local Ollama-compatible fixture server |
 | `chat-inventory-drilldown-mobile` | At 390x844, a real chat started from Home opens the phone dock on its own; the header keeps Chat list (back), Restore chat size and Chat actions in one row of 44px targets at 320 and 390 pixels; Chat inventory opens from the Chat actions sheet and the chat's authored input is drilled into, read back through the exact input read, and measured for overflow, chip width, and 44px targets; the reader carries one "Chat inventory" title, at 390 and 1440, with its header clear of its content (#4176) |
-| `terminal-mobile-keyboard` | In Pixel 7 emulation, the Coding terminal takes a phone soft keyboard's input as Gboard sends it (IME text commits, and Send and Backspace with no key code) into a real shell, which runs the command without the deleted characters; a shell shown again after a second shell's tab redraws its screen; a long touch selects a word without stopping the terminal and its menu offers Add to chat (#3994) |
+| `terminal-mobile-keyboard` | In Pixel 7 emulation, Files → Add a pane → Terminal opens a real shell. It accepts IME text commits and Send and Backspace with no key code, executes the edited command, and redraws when shown again after switching shells. A long touch selects a word and the terminal menu offers Add to chat (#3994). |
 
 The live-chat send journey tests Station's request and rendering path; the fixture returns
 fixed text and does not run a model or contact a provider. A phone-sized browser

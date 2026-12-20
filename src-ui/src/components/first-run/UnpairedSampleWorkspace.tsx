@@ -228,7 +228,6 @@ export function UnpairedSampleWorkspace({
 
       {tourActive ? (
         <Coachmark
-          key={step.id}
           anchor={step.anchor}
           title={step.title}
           body={step.body}

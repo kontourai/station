@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { hasConfigurableEngineProgram } from '@kontourai/station-contracts/connection';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
 import { type Context, Hono } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -25,6 +26,7 @@ import {
   EngineProxyFormatError,
 } from '../../services/connections/engine-proxy-routing.js';
 import { ProviderCheckDestinationError } from '../../services/connections/provider-check-destination.js';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { boundFleetContributionManifest } from '../../services/inference/fleet-inference-service.js';
 import { raceWithSignal, throwIfAborted } from '../../utils/bounded-async.js';
 import {
@@ -41,6 +43,7 @@ import {
   configurationActivationPayload,
   configurationMutationStatus,
 } from '../system/configuration-activation.js';
+import { engineLaunchWriteRefusal } from './engine-launch-write.js';
 import {
   redactConnectionSecrets,
   restoreConnectionSecrets,
@@ -106,6 +109,11 @@ export function createConnectionRoutes(
     maySignIn?: (c: Context) => boolean;
     /** Whether the request's credential is still the one the boundary admitted. */
     requestCurrent?: (request: Request) => boolean;
+    /**
+     * The `engine-launch-settings` Feature Preview. Without it, a change to an
+     * engine's program is refused as the preview being off.
+     */
+    engineLaunchPreview?: FeaturePreviewSelector;
   } = {},
 ) {
   const app = new Hono();
@@ -433,11 +441,35 @@ export function createConnectionRoutes(
           async (beginMutation) => {
             // This read shares the configuration queue with the settings update.
             // Inspecting prerequisites here could start an engine being turned off.
-            const existing = await connectionService.getConnection(id, {
+            const inspection = {
               includePrerequisites: false,
               includeModelCatalog: false,
               includeCommands: false,
-            });
+            };
+            const existing = await connectionService.getConnection(
+              id,
+              inspection,
+            );
+            if (body.kind !== 'model') {
+              const launchSettings =
+                existing?.kind === 'agent'
+                  ? existing
+                  : hasConfigurableEngineProgram(id)
+                    ? (
+                        await connectionService.listRuntimeConnectionCatalog(
+                          inspection,
+                        )
+                      ).find((candidate) => candidate.id === id)
+                    : undefined;
+              const refused = engineLaunchWriteRefusal(
+                c,
+                launchSettings?.type ?? id,
+                body.config,
+                launchSettings?.config,
+                options.engineLaunchPreview,
+              );
+              if (refused) return { refused };
+            }
             const restored = restoreConnectionSecrets(
               { ...body, id },
               existing,

@@ -63,13 +63,15 @@ import {
   type MintedPersonalAccessToken,
   type PersonalAccessToken,
 } from '@kontourai/station-contracts/personal-tokens';
-import {
-  humanPrincipal,
-  isPrincipalRef,
-  type PrincipalRef,
-} from '@kontourai/station-contracts/principal';
+import { isPrincipalRef } from '@kontourai/station-contracts/principal';
 import { renameFileSyncRetrying } from '@kontourai/station-shared/fs-windows-compat';
+import {
+  isHostEnrolledMintKind,
+  pinnedHostScopePin,
+} from '../../security/pinned-host-scope.js';
 import { RelayManagementApproval } from '../../security/relay-management-authority.js';
+import type { CredentialMintKind } from '../../security/runtime-request-security.js';
+import { principalForDeviceBinding } from '../access/device-binding-principal.js';
 import {
   PersonalTokenStore,
   PersonalTokenUnavailableError,
@@ -86,6 +88,26 @@ import {
   type NativePushRegistration,
   NativePushRegistrationStore,
 } from '../notifications/native-push-registration-store.js';
+import {
+  HOST_ENROLLED_DEVICES_FILE,
+  HOST_ENROLLED_IDLE_EXPIRY_MS,
+  type HostEnrollmentBinding,
+  hostEnrolledCredentialDigest,
+  readHostEnrolledDevices,
+  serializeHostEnrolledDevices,
+  writeHostEnrolledDevices,
+} from './host-enrolled-devices.js';
+import {
+  cascadeCredentialAliasRevocation,
+  devicePrincipal,
+  holdsSharedTaskScopes,
+  narrowCredentialAliasesToParent,
+  personalTokenDevice,
+  publicDevice,
+  requesterPrincipal,
+  type StoredCredentialAlias,
+  type StoredDevice,
+} from './paired-device-record.js';
 
 /** Host browser device use grants must not transfer administration or consent. */
 export function isProtectedPairingPromotionScope(token: PairingScope): boolean {
@@ -180,6 +202,7 @@ const DEVICE_RECORD_KEYS = new Set([
   // UNREADABLE at the next boot — the review caught exactly that.
   'mintKind',
   'homeControlGrantRevision',
+  'sharedTaskGrantId',
   'principalBinding',
   'credentialAliases',
   'relayEnrollmentId',
@@ -196,7 +219,10 @@ const DEVICE_RECORD_KEYS = new Set([
 ]);
 const PRE_CREDENTIAL_ALIAS_DEVICE_RECORD_KEYS = new Set(
   [...DEVICE_RECORD_KEYS].filter(
-    (key) => key !== 'credentialAliases' && key !== 'nameSettled',
+    (key) =>
+      key !== 'credentialAliases' &&
+      key !== 'nameSettled' &&
+      key !== 'sharedTaskGrantId',
   ),
 );
 const PRE_ACTIVITY_DEVICE_RECORD_KEYS = new Set([
@@ -228,45 +254,9 @@ const CREDENTIAL_ALIAS_KEYS = new Set([
   'revokedAt',
 ]);
 
-interface StoredDevice extends PairedDevice {
-  credentialHash: string;
-  /** PRIVATE bearer aliases for the same approved Device ID. */
-  credentialAliases?: StoredCredentialAlias[];
-  /** PRIVATE — never surfaced through publicDevice()/PairedDevice. */
-  clientInstanceId?: string;
-  /** PRIVATE — never surfaced through publicDevice()/PairedDevice. */
-  pushSubscription: WebPushSubscription | null;
-  /**
-   * PRIVATE — mint-time proof that issuance presented the local-grant
-   * secret or a direct-loopback UI-bootstrap (no proxy attestation).
-   * Never client-supplied; never copied onto the public PairedDevice wire.
-   */
-  locality?: 'home-possession';
-  /**
-   * PRIVATE — WHICH home-possession mint path issued this credential
-   * (archive#3677 PR 3). `local-grant` means the per-boot owner-only secret
-   * FILE was read and presented — a proof no browser/webview JS context can
-   * produce, which is exactly why the native consent broker keys on it:
-   * `locality` alone also covers the UI-bootstrap mint, whose credential
-   * lives IN browser JS on the host, where same-origin plugin code runs.
-   * Never client-supplied; never copied onto the public PairedDevice wire.
-   */
-  mintKind?: 'local-grant' | 'ui-bootstrap';
-  /** PRIVATE — changes whenever home-control scope membership changes. */
-  homeControlGrantRevision?: number;
-  /** PRIVATE, durable owner of a Device created by relay enrollment. */
-  relayEnrollmentId?: string;
-  /** PRIVATE admission fence cleared only after the signed activation ACK. */
-  pendingEnrollmentId?: string;
-}
-
-interface StoredCredentialAlias {
-  id: string;
-  credentialHash: string;
-  scope: typeof PAIRING_SCOPE_ORCHESTRATION_READ;
-  issuedAt: number;
-  expiresAt: number;
-  revokedAt: number | null;
+interface SharedTaskAccount {
+  readonly principalId: string;
+  readonly authenticatedAt: string;
 }
 
 interface CredentialMatch {
@@ -354,7 +344,12 @@ interface DevicePairingExchangeInput {
   clientInstanceId?: string;
   /** Server-only mint stamps. */
   locality?: 'home-possession';
-  mintKind?: 'local-grant' | 'ui-bootstrap';
+  mintKind?: CredentialMintKind;
+  /**
+   * Server-only, and required with a host-enrolled mint kind (#6019): the
+   * identity pin the client connected under and the key it proved it holds.
+   */
+  hostEnrollment?: { pin: string; deviceKey: string };
 }
 
 interface RelayEnrollmentDeviceReservation {
@@ -664,72 +659,6 @@ function manualCode(): string {
   return manualCodeFromEntropy();
 }
 
-/**
- * The principal a paired DEVICE itself acts as, when no person binding
- * narrows it further. One derivation, read by the personal-conversation
- * family, by {@link DevicePairingService.listKnownPrincipals}, and by nothing
- * that spells it out again — three copies of this expression is how two
- * readers of the same registry end up disagreeing about who a device is.
- */
-function devicePrincipal(device: StoredDevice): PrincipalRef {
-  return humanPrincipal('device', device.id, device.name.trim() || device.id);
-}
-
-/** The person who requested a pairing, when the approval recorded one. */
-function requesterPrincipal(device: StoredDevice): PrincipalRef | null {
-  return device.requester
-    ? humanPrincipal(
-        device.requester.provider,
-        device.requester.login,
-        device.requester.login,
-      )
-    : null;
-}
-
-/** #3557: a personal access token, seen as a headless device of its owner. */
-function personalTokenDevice(token: StoredPersonalToken): PairedDevice {
-  return {
-    id: token.id,
-    name: token.name,
-    scope: token.scope,
-    kind: 'device',
-    credentialKind: 'personal-token',
-    principalBinding: structuredClone(token.binding),
-    createdAt: token.createdAt,
-    issuedAt: token.createdAt,
-    ...(token.lastUsedAt !== null ? { lastUsedAt: token.lastUsedAt } : {}),
-    activityTracking: 'unobserved-before-activity-tracking',
-    lastSeenFrom: null,
-    usageCount: null,
-    lastActiveDay: null,
-    revokedAt: null,
-    revocation: { state: 'not-revoked' },
-  };
-}
-
-function publicDevice(device: StoredDevice): PairedDevice {
-  const {
-    credentialHash: _credentialHash,
-    credentialAliases: _credentialAliases,
-    clientInstanceId: _clientInstanceId,
-    pushSubscription: _pushSubscription,
-    locality: _locality,
-    mintKind: _mintKind,
-    homeControlGrantRevision: _homeControlGrantRevision,
-    relayEnrollmentId: _relayEnrollmentId,
-    pendingEnrollmentId: _pendingEnrollmentId,
-    ...safe
-  } = device;
-  return {
-    ...safe,
-    ...(safe.requester ? { requester: { ...safe.requester } } : {}),
-    revocation: { ...safe.revocation },
-    ...(safe.principalBinding
-      ? { principalBinding: { ...safe.principalBinding } }
-      : {}),
-  };
-}
-
 function isValidAccountCandidate(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Record<string, unknown>;
@@ -1021,21 +950,6 @@ function isValidCredentialAliases(
   });
 }
 
-function cascadeCredentialAliasRevocation(
-  device: StoredDevice,
-  revokedAt: number,
-): void {
-  for (const alias of device.credentialAliases ?? [])
-    alias.revokedAt ??= revokedAt;
-}
-
-function narrowCredentialAliasesToParent(device: StoredDevice, now: number) {
-  for (const alias of device.credentialAliases ?? []) {
-    if (!isPairingScopeSubset(alias.scope, device.scope))
-      alias.revokedAt ??= now;
-  }
-}
-
 function validateRegistry(
   value: unknown,
   environmentId: string,
@@ -1153,6 +1067,10 @@ function validateRegistry(
         (device.locality !== 'home-possession' ||
           (device.mintKind !== 'local-grant' &&
             device.mintKind !== 'ui-bootstrap'))) ||
+      (device.sharedTaskGrantId !== undefined &&
+        (typeof device.sharedTaskGrantId !== 'string' ||
+          !CLIENT_INSTANCE_ID_PATTERN.test(device.sharedTaskGrantId) ||
+          !holdsSharedTaskScopes(device.scope))) ||
       (device.homeControlGrantRevision !== undefined &&
         (!Number.isSafeInteger(device.homeControlGrantRevision) ||
           device.homeControlGrantRevision <= 0 ||
@@ -1337,6 +1255,9 @@ function isSameReplacementDomain(
 
 export class DevicePairingService {
   readonly #registryPath: string;
+  readonly #hostEnrolledPath: string;
+  /** What `host-enrolled-devices.json` holds, so it is written only on change. */
+  #hostEnrolledWritten = serializeHostEnrolledDevices(new Map());
   // Only in-flight sends in this process hold these identities. Legacy
   // subscriptions loaded from disk start without a generation.
   readonly #pushSubscriptionGenerations = new Map<string, symbol>();
@@ -1382,6 +1303,11 @@ export class DevicePairingService {
       ...(options.now ? { now: options.now } : {}),
     });
     this.#registryPath = join(options.homeDir, 'security', REGISTRY_FILE);
+    this.#hostEnrolledPath = join(
+      options.homeDir,
+      'security',
+      HOST_ENROLLED_DEVICES_FILE,
+    );
     this.#nativePush = new NativePushRegistrationStore(options.homeDir);
     this.#nativePushIos = new NativePushIosRegistrationStore(
       options.homeDir,
@@ -1653,7 +1579,8 @@ export class DevicePairingService {
     deviceName: string;
     clientInstanceId?: string;
     locality?: 'home-possession';
-    mintKind?: 'local-grant' | 'ui-bootstrap';
+    mintKind?: CredentialMintKind;
+    hostEnrollment?: { pin: string; deviceKey: string };
   }): DevicePairingExchangeResult {
     const offer = this.#createOffer(
       {
@@ -1683,6 +1610,7 @@ export class DevicePairingService {
         clientInstanceId: input.clientInstanceId,
         locality: input.locality,
         mintKind: input.mintKind,
+        hostEnrollment: input.hostEnrollment,
       });
     } finally {
       this.discardOffer(offer.offerId);
@@ -2266,6 +2194,26 @@ export class DevicePairingService {
     if (input.clientInstanceId !== offer.clientInstanceId) {
       throw new DevicePairingError('invalid_request');
     }
+    // #6019: a host-enrolled mint kind and its binding come together or not
+    // at all, and only with the possession proof.
+    const hostEnrolled = isHostEnrolledMintKind(input.mintKind);
+    if (
+      hostEnrolled !== (input.hostEnrollment !== undefined) ||
+      (hostEnrolled &&
+        (input.locality !== 'home-possession' || !input.clientInstanceId))
+    ) {
+      throw new DevicePairingError('invalid_request');
+    }
+    if (
+      input.hostEnrollment &&
+      input.clientInstanceId &&
+      this.hostEnrollmentKeyConflict(
+        input.clientInstanceId,
+        input.hostEnrollment.deviceKey,
+      )
+    ) {
+      throw new DevicePairingError('invalid_request');
+    }
     const credential = randomBytes(32).toString('base64url');
     const nextRegistry = cloneRegistry(this.#registry);
     const replacement = input.clientInstanceId
@@ -2358,7 +2306,12 @@ export class DevicePairingService {
       lastActiveDay: null,
       revokedAt: null,
       revocation: { state: 'not-revoked' },
-      credentialHash: digest(credential).toString('base64url'),
+      // A host-enrolled credential is hashed under its own domain, so a
+      // Station that does not know the kind can never match it.
+      credentialHash: (input.hostEnrollment
+        ? hostEnrolledCredentialDigest(credential)
+        : digest(credential)
+      ).toString('base64url'),
       issuedAt,
       ...(offer.principalBinding
         ? { principalBinding: { ...offer.principalBinding } }
@@ -2391,6 +2344,15 @@ export class DevicePairingService {
       // derivation behind it.
       ...(input.locality === 'home-possession' && input.mintKind
         ? { mintKind: input.mintKind }
+        : {}),
+      ...(input.hostEnrollment && isHostEnrolledMintKind(input.mintKind)
+        ? {
+            hostEnrollment: Object.freeze({
+              mintKind: input.mintKind,
+              pin: input.hostEnrollment.pin,
+              deviceKey: input.hostEnrollment.deviceKey,
+            }),
+          }
         : {}),
     };
     nextRegistry.devices.push(device);
@@ -2717,6 +2679,86 @@ export class DevicePairingService {
       : null;
   }
 
+  /** A private reference for a server-owned request. This grants no compute. */
+  captureSharedTaskDevice(
+    credential: string,
+    deviceId: string,
+    session: SharedTaskAccount,
+  ) {
+    if (!BASE64URL_32_PATTERN.test(credential)) return undefined;
+    const match = this.#findActiveCredential(this.#registry, credential);
+    if (!match || match.alias || match.device.id !== deviceId) return undefined;
+    const device = match.device;
+    const approval = this.#sharedTaskApproval(device, session);
+    if (!approval) return undefined;
+    // Ordinary pairing never needs this field. Allocate it on first use,
+    // and persist before returning any reference to it.
+    let grantId = device.sharedTaskGrantId;
+    if (!grantId) {
+      const next = cloneRegistry(this.#registry);
+      grantId = randomUUID();
+      next.devices.find((item) => item.id === deviceId)!.sharedTaskGrantId =
+        grantId;
+      this.#persistRegistry(next);
+      this.#registry = next;
+    }
+    return Object.freeze({
+      environmentId: this.#environmentId,
+      deviceId,
+      approvalId: approval.approvalId,
+      approvedAt: approval.approvedAt,
+      grantId,
+    });
+  }
+
+  /** Recheck only an original, server-held reference. Never allocate on recovery. */
+  sharedTaskDeviceCurrent(
+    reference: NonNullable<
+      ReturnType<DevicePairingService['captureSharedTaskDevice']>
+    >,
+    session: SharedTaskAccount,
+  ): boolean {
+    const device = this.#registry.devices.find(
+      (item) => item.id === reference.deviceId,
+    );
+    if (
+      !device ||
+      this.#environmentId !== reference.environmentId ||
+      !device.sharedTaskGrantId ||
+      device.sharedTaskGrantId !== reference.grantId
+    )
+      return false;
+    const approval = this.#sharedTaskApproval(device, session);
+    return (
+      !!approval &&
+      approval.approvalId === reference.approvalId &&
+      approval.approvedAt === reference.approvedAt
+    );
+  }
+
+  #sharedTaskApproval(device: StoredDevice, session: SharedTaskAccount) {
+    const binding = device.principalBinding;
+    const since = Date.parse(session.authenticatedAt);
+    if (
+      device.kind !== 'device' ||
+      device.revokedAt !== null ||
+      device.locality !== undefined ||
+      device.relayEnrollmentId !== undefined ||
+      this.#isPendingRelayDevice(device) ||
+      this.#signedOutByPolicy(device) ||
+      !binding ||
+      !('kind' in binding) ||
+      binding.kind !== 'account' ||
+      principalForDeviceBinding(binding).id !== session.principalId ||
+      !Number.isFinite(since) ||
+      !this.#accountStandingCurrent(binding, since) ||
+      !holdsSharedTaskScopes(device.scope) ||
+      !holdsSharedTaskScopes(this.#capScope(publicDevice(device)))
+    )
+      return undefined;
+    return binding;
+  }
+
   /** #3557: a live device's effective scope, by id (device lists). */
   effectiveScopeOfDevice(deviceId: string): string | undefined {
     const device = this.#registry.devices.find((item) => item.id === deviceId);
@@ -2792,6 +2834,17 @@ export class DevicePairingService {
     return this.#environmentId;
   }
 
+  /** An owner's browser may administer personal devices only. */
+  mayRevokeDelegation(approval: DeviceAccessApproval): boolean {
+    return (
+      approval.kind === 'presented-credential' ||
+      approval.kind === 'operator-passkey' ||
+      (approval.kind === 'device-access' &&
+        this.deviceAccessAdministrator(approval.credential) !== null &&
+        !this.credentialMayManagePairing(approval.credential))
+    );
+  }
+
   revokeDevice(deviceId: string, actor: DeviceRevocationActor): PairedDevice {
     if (
       actor !== 'operator-credential' &&
@@ -2805,8 +2858,8 @@ export class DevicePairingService {
     if (
       actor !== 'operator-credential' &&
       actor !== 'operator-passkey' &&
-      this.credentialMayManagePairing(actor.credential) &&
-      device.kind !== 'device'
+      device.kind !== 'device' &&
+      !this.mayRevokeDelegation(actor)
     )
       throw new DevicePairingError('approval_requires_operator');
     if (device.pendingEnrollmentId !== undefined)
@@ -2860,7 +2913,10 @@ export class DevicePairingService {
       parent.alias ||
       parent.device.id !== expectedDeviceId ||
       parent.device.revokedAt !== null ||
-      this.#isPendingRelayDevice(parent.device)
+      this.#isPendingRelayDevice(parent.device) ||
+      // #6019: a host-enrolled device has no second credential. An alias is
+      // an ordinary bearer, which the plain listener would accept.
+      parent.device.hostEnrollment !== undefined
     )
       throw new DevicePairingError('invalid_request');
     if (
@@ -2989,8 +3045,8 @@ export class DevicePairingService {
     if (
       actor !== 'operator-credential' &&
       actor !== 'operator-passkey' &&
-      this.credentialMayManagePairing(actor.credential) &&
-      device.kind !== 'device'
+      device.kind !== 'device' &&
+      !this.mayRevokeDelegation(actor)
     )
       throw new DevicePairingError('approval_requires_operator');
     if (device.pendingEnrollmentId !== undefined)
@@ -3082,6 +3138,7 @@ export class DevicePairingService {
       const revision = device.homeControlGrantRevision ?? 0;
       device.homeControlGrantRevision = revision + 1;
     }
+    if (!holdsSharedTaskScopes(canonical)) delete device.sharedTaskGrantId;
     device.scope = canonical;
     narrowCredentialAliasesToParent(device, this.#now());
     // Persisted before it is exposed in memory, for the same reason the
@@ -3921,9 +3978,7 @@ export class DevicePairingService {
    * pre-#3677 record has neither field and reads `undefined`, which every
    * consumer must treat as "not local-grant" (fail closed).
    */
-  credentialMintKind(
-    candidate: string,
-  ): 'local-grant' | 'ui-bootstrap' | undefined {
+  credentialMintKind(candidate: string): CredentialMintKind | undefined {
     const match = this.#findActiveCredential(this.#registry, candidate);
     return !match?.alias && match?.device.locality === 'home-possession'
       ? match.device.mintKind
@@ -4013,7 +4068,8 @@ export class DevicePairingService {
    * drift apart (#2228).
    */
   isLocalGrantMintedCredential(candidate: string): boolean {
-    return this.credentialMintKind(candidate) === 'local-grant';
+    const kind = this.credentialMintKind(candidate);
+    return kind === 'local-grant' || kind === 'desktop-host';
   }
 
   /**
@@ -4095,14 +4151,17 @@ export class DevicePairingService {
     candidate: string,
   ): CredentialMatch | undefined {
     const candidateHash = digest(candidate);
+    const hostEnrolledCandidateHash = hostEnrolledCredentialDigest(candidate);
     const now = this.#now();
     let match: CredentialMatch | undefined;
     for (const device of registry.devices) {
       // #4519: compared all the same, so the lookup's timing does not say
       // which devices the limit signed out.
-      const signedOut = this.#signedOutByPolicy(device);
+      const signedOut =
+        this.#signedOutByPolicy(device) ||
+        this.#refusedOffPinnedHost(device, now);
       const parentMatches = timingSafeEqual(
-        candidateHash,
+        device.hostEnrollment ? hostEnrolledCandidateHash : candidateHash,
         Buffer.from(device.credentialHash, 'base64url'),
       );
       const parentActive =
@@ -4116,6 +4175,8 @@ export class DevicePairingService {
         if (
           aliasMatches &&
           parentActive &&
+          // #6019: a host-enrolled device has no second credential.
+          device.hostEnrollment === undefined &&
           // Relay aliases never carry home possession.
           !this.#localClientsOnly &&
           alias.revokedAt === null &&
@@ -4140,6 +4201,45 @@ export class DevicePairingService {
    * offers, and denied/cancelled/already-exchanged offers don't reserve
    * their name.
    */
+  /**
+   * #6019: whether a live host-enrolled device of this client install holds
+   * a different device key. A client id belongs to the key it enrolled
+   * with: replacing that device takes proof of the same key, which host
+   * enrollment checks before it mints. A client that lost its key enrolls
+   * under a new client id and leaves the old device to be revoked.
+   */
+  hostEnrollmentKeyConflict(
+    clientInstanceId: string,
+    deviceKey: string,
+  ): boolean {
+    return this.#registry.devices.some(
+      (device) =>
+        device.revokedAt === null &&
+        device.clientInstanceId === clientInstanceId &&
+        device.hostEnrollment !== undefined &&
+        device.hostEnrollment.deviceKey !== deviceKey,
+    );
+  }
+
+  /**
+   * #6019: a host-enrolled device authenticates only inside the pinned
+   * listener's scope, under the identity pin it was issued for, and only
+   * while it has been used in the last 90 days. Everywhere else it is as if
+   * the credential did not exist.
+   */
+  #refusedOffPinnedHost(device: StoredDevice, now: number): boolean {
+    const binding = device.hostEnrollment;
+    if (!binding) {
+      // A record that claims the kind without its binding has no pin to check.
+      return isHostEnrolledMintKind(device.mintKind);
+    }
+    return (
+      pinnedHostScopePin() !== binding.pin ||
+      now - (device.lastUsedAt ?? device.issuedAt ?? device.createdAt) >
+        HOST_ENROLLED_IDLE_EXPIRY_MS
+    );
+  }
+
   #findActiveDevice(
     registry: DeviceRegistry,
     candidate: string,
@@ -4411,6 +4511,31 @@ export class DevicePairingService {
       readFileSync(this.#registryPath, 'utf8'),
     );
     const registry = validateRegistry(parsed, this.#environmentId);
+    // #6019: host-enrolled devices are ordinary records here; what makes
+    // them host-enrolled is read from the file beside the registry.
+    const bindings = readHostEnrolledDevices(this.#hostEnrolledPath);
+    for (const device of registry.devices) {
+      const binding = bindings.get(device.id);
+      if (
+        !binding ||
+        device.locality !== undefined ||
+        device.mintKind !== undefined
+      ) {
+        continue;
+      }
+      device.locality = 'home-possession';
+      device.mintKind = binding.mintKind;
+      device.hostEnrollment = binding;
+    }
+    this.#hostEnrolledWritten = serializeHostEnrolledDevices(
+      new Map(
+        registry.devices.flatMap((device) =>
+          device.hostEnrollment
+            ? [[device.id, device.hostEnrollment] as const]
+            : [],
+        ),
+      ),
+    );
     const rawDevices = Array.isArray((parsed as { devices?: unknown })?.devices)
       ? ((parsed as { devices: Array<{ scope?: unknown }> }).devices ?? [])
       : [];
@@ -4434,6 +4559,33 @@ export class DevicePairingService {
   }
 
   #persistRegistry(registry: DeviceRegistry = this.#registry): void {
+    // #6019: the registry keeps a host-enrolled device as an ordinary record
+    // an earlier Station can read; its binding goes to the file beside it,
+    // written first so a registry never names a binding that is not there.
+    const bindings = new Map<string, HostEnrollmentBinding>();
+    const stored: DeviceRegistry = {
+      ...registry,
+      devices: registry.devices.map((device) => {
+        if (!device.hostEnrollment) return device;
+        // A revoked device never authenticates again, so its binding is
+        // dropped rather than kept for as long as the record is listed.
+        if (device.revokedAt === null) {
+          bindings.set(device.id, device.hostEnrollment);
+        }
+        const {
+          hostEnrollment: _hostEnrollment,
+          locality: _locality,
+          mintKind: _mintKind,
+          ...ordinary
+        } = device;
+        return ordinary;
+      }),
+    };
+    const serializedBindings = serializeHostEnrolledDevices(bindings);
+    if (serializedBindings !== this.#hostEnrolledWritten) {
+      writeHostEnrolledDevices(this.#hostEnrolledPath, bindings);
+      this.#hostEnrolledWritten = serializedBindings;
+    }
     const temporaryPath = join(
       dirname(this.#registryPath),
       `.${REGISTRY_FILE}.${process.pid}.${randomUUID()}.tmp`,
@@ -4449,7 +4601,7 @@ export class DevicePairingService {
         fchmodSync(descriptor, PRIVATE_FILE_MODE);
       writeFileSync(
         descriptor,
-        `${JSON.stringify(registry)}
+        `${JSON.stringify(stored)}
 `,
         'utf8',
       );

@@ -14,6 +14,7 @@ import {
 import { type ReactNode, Suspense, useEffect } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import App from '../App';
+import { markHomeStartPainted } from '../app-shell/after-home-paint';
 import { ResponsiveDialogSurface } from '../components/ResponsiveDialogSurface';
 import {
   type UpdateNotice,
@@ -412,7 +413,8 @@ vi.mock('../components/chat-dock/ChatDock', () => ({
 // The region host itself is not this route's subject, and its dock chrome
 // reads the registry off a real region model (`surfaces`), which this file's
 // stub does not carry. Reduced to its one contract this file relies on:
-// the host renders Chat's pane through the renderer it is handed.
+// the host renders Chat's pane through the renderer it is handed, with the
+// open dock's chrome that renderer reads.
 vi.mock('../workspace-panes/RegionPaneHost', async () => {
   const { useRegionModelOptional } = await import(
     '../contexts/RegionModelContext'
@@ -424,19 +426,30 @@ vi.mock('../workspace-panes/RegionPaneHost', async () => {
       renderChatPane,
     }: {
       regionId: 'left' | 'right' | 'bottom';
-      renderChatPane: (...args: never[]) => ReactNode;
+      renderChatPane: (
+        instance: undefined,
+        onRequestAuth: undefined,
+        shellChrome: { isDockOpen: boolean; isCollapsedDragPreview: boolean },
+      ) => ReactNode;
     }) => {
       const model = useRegionModelOptional();
       return model?.regions[regionId].panes.includes('chat')
-        ? renderChatPane()
+        ? renderChatPane(undefined, undefined, {
+            isDockOpen: true,
+            isCollapsedDragPreview: false,
+          })
         : null;
     },
   };
 });
-// The palette is a child of the lazily loaded deferred overlays, so its
-// marker shows that chunk rendered rather than failing into its boundary.
-vi.mock('../components/CommandPalette', () => ({
-  CommandPalette: () => <div data-testid="deferred-overlays-mounted" />,
+vi.mock('../components/CommandPaletteHost', () => ({
+  CommandPaletteHost: () => null,
+}));
+// The notification opener is a child of the deferred overlay boundary.
+vi.mock('../components/notifications/NotificationStationOpener', () => ({
+  NotificationStationOpener: () => (
+    <div data-testid="deferred-overlays-mounted" />
+  ),
 }));
 // #928 C2a: the Activity shell is what `main` renders when Activity occupies
 // it. Stubbed: its content (the sessions surface) is not this route's
@@ -600,7 +613,7 @@ function resetHooks() {
   coreUpdateStatus.data = undefined;
   window.history.replaceState({}, '', '/');
   invalidateQueries.mockClear();
-  navigate.mockClear();
+  navigate.mockReset();
   showSurface.mockClear();
   setDockMode.mockClear();
   setLayout.mockClear();
@@ -741,7 +754,7 @@ describe('App home route resolution', () => {
     }
   });
 
-  test('loads the deferred launch update checker and publishes a server review notice', async () => {
+  test('loads the launch update checker once Home has painted and publishes a server review notice', async () => {
     coreUpdateStatus.data = {
       updateAvailable: true,
       installKind: 'source-checkout',
@@ -762,6 +775,14 @@ describe('App home route resolution', () => {
         <UpdatesObserver />
       </>,
     );
+    // The check is startup work Home's first view does not wait for: nothing
+    // loads or publishes before Home's composer paints.
+    await act(async () => {
+      await vi.dynamicImportSettled();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(notices).toEqual([]);
+    act(() => markHomeStartPainted());
     await waitFor(() =>
       expect(notices).toContainEqual(
         expect.objectContaining({
@@ -1240,6 +1261,23 @@ describe('App home route resolution', () => {
     },
   );
 
+  test('an old Coding deep link opens its selected chat in the Project dock with the preview off', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/demo/layouts/coding?chat=conv-1',
+    );
+    hooks.chatWorkspace = false;
+
+    render(<App />);
+
+    expect(navigate).toHaveBeenCalledWith(
+      '/projects/demo',
+      { chat: 'conv-1', dock: 'open', maximize: null },
+      { replace: true },
+    );
+  });
+
   test('scoped Chats cannot redirect out of Projects', async () => {
     window.history.replaceState({}, '', '/chats?project=%2e%2e');
     hooks.chatWorkspace = false;
@@ -1249,6 +1287,23 @@ describe('App home route resolution', () => {
       JSON.stringify({ type: 'not-found', path: '/chats' }),
     );
     expect(navigate).not.toHaveBeenCalled();
+  });
+
+  test('loads a legacy stats deep link on the Usage tab with Chat workspace off', async () => {
+    window.history.replaceState({}, '', '/stats?chat=conv%3Aone#message-1');
+    hooks.chatPreviewLoading = false;
+    hooks.chatWorkspace = false;
+    render(<App />);
+    expect(
+      await screen.findByTestId('fullscreen-chat-controller'),
+    ).toBeTruthy();
+    expect(screen.getByTestId('app-view-content').textContent).toBe(
+      JSON.stringify({ type: 'chats', usage: true, chatId: 'conv:one' }),
+    );
+    expect(window.location.pathname).toBe('/usage');
+    expect(window.location.search).toBe('?chat=conv%3Aone');
+    expect(window.location.hash).toBe('#message-1');
+    expect(screen.queryByTestId('ambient-chat-controller')).toBeNull();
   });
 
   test('mounts one chat event owner for a full-screen chat layout', async () => {
@@ -1990,7 +2045,12 @@ describe('App navigation is urgent, so a slow route reveals its placeholder', ()
     );
 
     // The other real path: a view calls `onNavigate`, which is App's
-    // `navigateToView`.
+    // `navigateToView`. The store commits the URL and announces it, as
+    // `navigationStore.navigate` does.
+    navigate.mockImplementation((path: string) => {
+      window.history.pushState({}, '', path);
+      window.dispatchEvent(new PopStateEvent('popstate'));
+    });
     await act(async () => {
       fireEvent.click(screen.getByRole('button', { name: 'Go to Schedule' }));
     });
@@ -2007,5 +2067,23 @@ describe('App navigation is urgent, so a slow route reveals its placeholder', ()
     expect(settled.textContent).toBe('{"type":"schedule"}');
     expect(hiddenByReact(settled)).toBe(false);
     expect(screen.queryByTestId('route-pending-stub')).toBeNull();
+  });
+
+  test('a navigation the unsaved-changes guard holds leaves the view under its URL', async () => {
+    window.history.replaceState({}, '', '/apps/library');
+    render(<App />);
+    await act(async () => undefined);
+    // The guard is asking: `navigationStore.navigate` returns without
+    // committing or announcing anything.
+    navigate.mockImplementation(() => {});
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Go to Schedule' }));
+    });
+    expect(navigate).toHaveBeenCalledWith('/automations');
+    expect(window.location.pathname).toBe('/apps/library');
+    expect(screen.queryByTestId('route-pending-stub')).toBeNull();
+    const view = screen.getByTestId('app-view-content');
+    expect(view.textContent).toBe('{"type":"apps","tab":"library"}');
+    expect(hiddenByReact(view)).toBe(false);
   });
 });

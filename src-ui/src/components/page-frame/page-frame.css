@@ -17,10 +17,8 @@
   display: flex;
   flex-direction: column;
   font-family: var(--font-sans);
-  /* Same entrance `.page` has always applied, so a route that moved into the
-     frame keeps the motion it had — and the split-pane routes, which were
-     never `.page` descendants, finally get it (SHELL-05). */
-  animation: page-fade-in var(--motion-slow) var(--ease-out);
+  /* No entrance of its own: the route entrance is declared once at the
+     `AppViewContent` seam (app-shell/route-transition.css). */
 }
 
 /* Portal target for a framed mobile detail sheet. It stays in the DOM as a
@@ -114,6 +112,40 @@
 
   .page__title {
     font-size: var(--st-title);
+  }
+
+  .page__actions:has(> .action-overflow__trigger--primary),
+  .page__actions > .action-overflow__trigger--primary {
+    width: 100%;
+  }
+
+  .page-frame--mobile-inline-actions .page__header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    column-gap: var(--k-space-3);
+    row-gap: var(--k-space-1);
+  }
+
+  .page-frame--mobile-inline-actions .page__header-text {
+    display: contents;
+  }
+
+  .page-frame--mobile-inline-actions .page__label {
+    grid-area: 1 / 1 / auto / -1;
+    margin-block-end: 0;
+  }
+
+  .page-frame--mobile-inline-actions .page__title {
+    grid-area: 2 / 1;
+  }
+
+  .page-frame--mobile-inline-actions .page__actions {
+    grid-area: 2 / 2;
+  }
+
+  .page-frame--mobile-inline-actions .page__subtitle {
+    grid-area: 3 / 1 / auto / -1;
   }
 }
 

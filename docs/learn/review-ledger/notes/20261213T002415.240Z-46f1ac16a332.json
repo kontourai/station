@@ -1,0 +1,9 @@
+{
+  "revision": "f4270a098a1b2a19517acb9a46c084ec23759cd2",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the linked phone reader through the registered Close tab shortcut after a URL fragment. Command-W or Ctrl-W returns to the composer without replaying the opening slide. The Cut chord stays available for editing. This test input change leaves the documented dock, attachment, navigation and connection ownership unchanged.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the linked phone reader through the registered Close tab shortcut after a URL fragment. Command-W or Ctrl-W returns to the composer without replaying the opening slide. The Cut chord stays available for editing. This test input change leaves the documented dock, attachment, navigation and connection ownership unchanged.","inputs":["src-ui/src/components/chat-dock/__tests__/ChatWorkspacePaneComposerDraft.test.tsx"]}
+  ]
+}

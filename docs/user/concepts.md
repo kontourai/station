@@ -14,12 +14,30 @@ custom **Agent** when you want reusable instructions and tools. Choose **Run a
 task…** when you want tracked work you can return to. These choices can wait
 until you need them; starting a chat does not require creating each one.
 
+With **Private memory** enabled, choose **Private memory** from **More start
+options** or an existing chat’s **More** menu to decide
+what a chat can use or remember. All modes keep chat history. If Station
+confirms a first message with a restricted setting was never delivered,
+choose **Retry** to resend it with the same setting.
+
 ## Choose a Project, Task, or direct chat
 
 Start a **Project** when several conversations need the same files,
 instructions or tools. Add a **Task** when a particular outcome needs a plan,
 work chats or evidence you can reopen. A **direct chat** is enough for a
 standalone request you can finish in one conversation.
+
+A Task can cover an entire feature. For example, keep **Restore mobile sign-in**
+in one Task room with the reason for the change and the criteria for accepting
+it. Give **Repair iOS session restore** a subtask when it needs a separate owner,
+discussion or result. Keep smaller checks in the plan. Completing a subtask
+leaves the parent open for its own review.
+
+You can use this structure without connecting a tracker. A tracker reference
+lets someone who starts with an issue find the corresponding work. The Task
+room holds the discussion, plan and results across conversations. A PR merge
+records a code change. The reviewer still decides whether the feature meets
+its goal.
 
 | Use a Project when you want to… | What stays together |
 | --- | --- |
@@ -117,6 +135,7 @@ in the panel that reported the error.
 | **Chat link unavailable. Select a chat and try again.** | Select a chat again before retrying the link. |
 | **Couldn't load Task outputs:** | Select **Retry outputs**. |
 | **Couldn't load some activity** | Select **Retry** in **Activity**. |
+| **Couldn't load some results.** | Select **Retry** in **Ready to review**. |
 | **Couldn’t refresh Timeline.** | Select **Retry Timeline**. |
 | **Some Screens are unavailable.** | Select **Retry unavailable Screens**. |
 | **Couldn’t refresh Review.** | Select **Retry Review**. |
@@ -213,13 +232,17 @@ someone marked it blocked or for review),
 conflicts, checks not passing, a draft, a pending review, or an unknown
 state),
 **Ready to merge** (every open pull request clean at its provider) and
-**Idle**. Backlog, Done and Canceled are shelves below. A fact Station could
+**Idle**. Backlog, Done and Canceled are Task shelves below. Run badges on those cards use the Chats vocabulary, including **Working** and **Needs you**. A fact Station could
 not read claims nothing: a run it cannot see reads *Run status unavailable*
 and keeps the Task out of Ready to merge, and so does a pull request it could
 not read. A Task someone marked blocked stays in Needs you whatever its pull
 requests say.
 Each card shows one status line and one next action. The Project page's
-Tasks section switches between this board and a list.
+Tasks section switches between this board and a list. Home and the Chats
+inbox use the board's words and lanes for what a Task's run and the Task
+itself say. They do not read its pull requests, so a Task the board files by
+a pull request (In review, Ready to merge, PR merged) reads differently
+there.
 
 A Task can **watch the pull requests** kept on it, when its Project's
 **Pull requests** setting is on or the Task's own **Watch pull requests** is

@@ -12,6 +12,7 @@ import {
   FilteredEmpty,
   SkeletonBlock,
   SkeletonList,
+  useRetainedReadFailure,
 } from '../../components/state';
 import { activeChatsStore } from '../../contexts/ActiveChatsContext';
 import { navigationStore } from '../../contexts/NavigationContext';
@@ -157,15 +158,30 @@ function FullHistory({
     queryKey: browserPaneKeys.fullHistory(apiBase, session.browserSessionId),
     queryFn: ({ signal }) => api.session(session.browserSessionId, signal),
   });
-  if (full.isPending)
-    return <SkeletonBlock count={1} label="Loading the full history" />;
-  if (full.isError)
+  const fullFailure = useRetainedReadFailure(full);
+  const fullRetrying = full.fetchStatus !== 'idle';
+  if (fullFailure || full.isError)
     return (
       <ErrorState
         title="The full history could not be read"
-        description={describeBrowserFailure(full.error)}
+        description={describeBrowserFailure(fullFailure?.error ?? full.error)}
+        action={
+          <Button
+            size="sm"
+            aria-label="Try again"
+            aria-busy={fullRetrying}
+            aria-disabled={fullRetrying}
+            onClick={() => {
+              if (!fullRetrying) void full.refetch({ cancelRefetch: false });
+            }}
+          >
+            {fullRetrying ? 'Trying again…' : 'Try again'}
+          </Button>
+        }
       />
     );
+  if (full.isPending)
+    return <SkeletonBlock count={1} label="Loading the full history" />;
   // `total` counts every action, including repeats folded into one entry,
   // so what is really no longer kept is total minus what the kept entries
   // stand for.
@@ -231,7 +247,13 @@ export function BrowserSessionList({
     queryFn: ({ signal }) => api.sessions(projectSlug, signal),
     refetchInterval: 5_000,
   });
-  if (hideWhenEmpty && (sessions.isPending || sessions.data?.length === 0))
+  const sessionsFailure = useRetainedReadFailure(sessions);
+  const sessionsRetrying = sessions.fetchStatus !== 'idle';
+  if (
+    hideWhenEmpty &&
+    !sessionsFailure &&
+    (sessions.isPending || sessions.data?.length === 0)
+  )
     return null;
   const currentThread = sessions.data?.find(
     (session) => session.browserSessionId === currentSessionId,
@@ -267,13 +289,29 @@ export function BrowserSessionList({
           From this chat
         </Button>
       )}
-      {sessions.isPending ? (
-        <SkeletonList count={2} label="Loading browser sessions" />
-      ) : sessions.isError ? (
+      {sessionsFailure || sessions.isError ? (
         <ErrorState
           title="Browser sessions could not be listed"
-          description={describeBrowserFailure(sessions.error)}
+          description={describeBrowserFailure(
+            sessionsFailure?.error ?? sessions.error,
+          )}
+          action={
+            <Button
+              size="sm"
+              aria-label="Try again"
+              aria-busy={sessionsRetrying}
+              aria-disabled={sessionsRetrying}
+              onClick={() => {
+                if (!sessionsRetrying)
+                  void sessions.refetch({ cancelRefetch: false });
+              }}
+            >
+              {sessionsRetrying ? 'Trying again…' : 'Try again'}
+            </Button>
+          }
         />
+      ) : sessions.isPending ? (
+        <SkeletonList count={2} label="Loading browser sessions" />
       ) : !displayedSessions?.length ? (
         filtered ? (
           <FilteredEmpty
@@ -322,14 +360,6 @@ export function BrowserSessionList({
                     ? `Last driven by ${describeBrowserActor(driver)}.`
                     : 'Nobody has driven it yet.'}
                 </p>
-                {showFull ? (
-                  <FullHistory apiBase={apiBase} api={api} session={session} />
-                ) : session.history.entries.length > 0 ? (
-                  <ActionList
-                    entries={session.history.entries}
-                    label={`Recent actions in ${session.url}`}
-                  />
-                ) : null}
                 {kept > session.history.entries.length ? (
                   <Button
                     size="sm"
@@ -339,10 +369,16 @@ export function BrowserSessionList({
                       setExpanded(showFull ? null : session.browserSessionId)
                     }
                   >
-                    {showFull
-                      ? 'Show recent actions only'
-                      : `Show all ${kept} kept entries`}
+                    {showFull ? 'Show recent actions' : 'Show full history'}
                   </Button>
+                ) : null}
+                {showFull ? (
+                  <FullHistory apiBase={apiBase} api={api} session={session} />
+                ) : session.history.entries.length > 0 ? (
+                  <ActionList
+                    entries={session.history.entries}
+                    label={`Recent actions in ${session.url}`}
+                  />
                 ) : null}
                 {current ? (
                   <p className="browser-pane__hint">Showing in this pane.</p>

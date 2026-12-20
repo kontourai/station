@@ -1,5 +1,9 @@
 import type { PullRequest } from '@kontourai/station-contracts/pull-request-provider';
-import { derivePullRequestDependencyStacks } from './pull-request-dependency-stacks';
+import { linkKey } from '../pull-requests/useConversationPullRequestLinks';
+import {
+  derivePullRequestDependencyStacks,
+  type PullRequestDependencyStack,
+} from './pull-request-dependency-stacks';
 import './PullRequestDependencyStacks.css';
 
 /**
@@ -13,14 +17,16 @@ export function PullRequestDependencyStacks({
   pullRequests,
   observedAt,
   onOpen,
+  stacks: prepared,
 }: {
   pullRequests: PullRequest[];
   observedAt: string;
+  stacks?: PullRequestDependencyStack[];
   onOpen: (pullRequest: PullRequest) => void;
 }) {
-  const stacks = derivePullRequestDependencyStacks(
-    pullRequests,
-    observedAt,
+  const rows = new Map(pullRequests.map((pr) => [linkKey(pr), pr]));
+  const stacks = (
+    prepared ?? derivePullRequestDependencyStacks(pullRequests, observedAt)
   ).filter((stack) => stack.layers.length > 1 || stack.state !== 'ordered');
   if (stacks.length === 0) return null;
   return (
@@ -29,25 +35,34 @@ export function PullRequestDependencyStacks({
       {stacks.map((stack) => (
         <ol key={stack.id} data-stack-state={stack.state}>
           {stack.state !== 'ordered' && <li role="alert">{stack.reason}</li>}
-          {stack.layers.map(({ pullRequest }) => (
-            <li key={pullRequest.ref}>
-              {/* The list order and the branch arrows already give the merge
+          {stack.layers.map(({ pullRequest: edge }) => {
+            const pullRequest = rows.get(linkKey(edge));
+            if (!pullRequest) return null;
+            return (
+              <li key={pullRequest.ref}>
+                {/* The list order and the branch arrows already give the merge
                   order, so the row carries the pull request number alone. */}
-              <button
-                type="button"
-                className="pull-request-stacks__open"
-                onClick={() => onOpen(pullRequest)}
-              >
-                <span className="pull-request-stacks__title">
-                  #{pullRequest.ref} {pullRequest.title}
-                </span>
-                <span className="pull-request-stacks__branches">
-                  <code>{pullRequest.sourceBranch}</code> →{' '}
-                  <code>{pullRequest.targetBranch}</code>
-                </span>
-              </button>
-            </li>
-          ))}
+                <button
+                  type="button"
+                  className="pull-request-stacks__open"
+                  onClick={() => onOpen(pullRequest)}
+                >
+                  <span className="pull-request-stacks__title">
+                    #{pullRequest.ref} {pullRequest.title}
+                    {pullRequest.snapshot?.checks === 'failing'
+                      ? ' · Checks failed'
+                      : pullRequest.snapshot?.checks === 'pending'
+                        ? ' · Checking'
+                        : ''}
+                  </span>
+                  <span className="pull-request-stacks__branches">
+                    <code>{pullRequest.sourceBranch}</code> →{' '}
+                    <code>{pullRequest.targetBranch}</code>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
         </ol>
       ))}
     </section>

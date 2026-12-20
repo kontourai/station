@@ -1,5 +1,6 @@
 import type { ConnectionReadinessEvidence } from '@kontourai/station-contracts/tool';
 import { expect, type Page, test } from '@playwright/test';
+import { agentConnectionFixture } from './helpers/connection-fixtures';
 import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
@@ -92,6 +93,7 @@ interface Integration {
 const SECTIONS: ReadonlyArray<{
   path: string;
   title: string;
+  navigationLabel?: string;
   /** Left out for a page with nothing to add: Knowledge is a status page. */
   addLabel?: string;
   addPath?: string;
@@ -110,7 +112,8 @@ const SECTIONS: ReadonlyArray<{
   },
   {
     path: '/customize/tools',
-    title: 'Tools',
+    title: 'Tool servers',
+    navigationLabel: 'Tools',
     addLabel: 'Add tool server',
     addPath: '/customize/tools/new',
   },
@@ -129,15 +132,13 @@ const SECTIONS: ReadonlyArray<{
 
 const CUSTOMIZE_ITEMS = [
   ['Agents', '/agents'],
-  // Straight to its tab, so opening Skills is one history entry.
-  ['Skills', '/guidance?tab=skills'],
+  ['Skills', '/skills'],
   ['Engines', '/customize/engines'],
   ['Providers', '/customize/providers'],
   ['Tools', '/customize/tools'],
   ['Knowledge', '/customize/knowledge'],
 ] as const;
 
-/** Where the page is, including the query that tells Skills its tab. */
 function address(url: URL) {
   return `${url.pathname}${url.search}`;
 }
@@ -334,30 +335,35 @@ async function seedRoutes(
   });
   await mockShellRecoveryStatus(page);
 
-  await page.route('**/integrations**', async (route) => {
-    const request = route.request();
-    const path = new URL(request.url()).pathname;
-    const method = request.method();
+  await page.route(
+    /\/(?:api\/)?integrations(?:\/[^/?#]+)?(?:\?.*)?$/,
+    async (route) => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname.replace(/^\/api(?=\/)/, '');
+      const method = request.method();
 
-    if (path === '/integrations' && method === 'GET') {
-      await route.fulfill(json({ success: true, data: state.integrations }));
-      return;
-    }
-    const idMatch = path.match(/^\/integrations\/([^/]+)$/);
-    if (idMatch && method === 'GET') {
-      const found = state.integrations.find(
-        (entry) => entry.id === decodeURIComponent(idMatch[1]),
-      );
-      if (!found) {
-        await route.fulfill(json({ success: false, error: 'Not found' }, 404));
+      if (path === '/integrations' && method === 'GET') {
+        await route.fulfill(json({ success: true, data: state.integrations }));
         return;
       }
-      await route.fulfill(json({ success: true, data: found }));
-      return;
-    }
+      const idMatch = path.match(/^\/integrations\/([^/]+)$/);
+      if (idMatch && method === 'GET') {
+        const found = state.integrations.find(
+          (entry) => entry.id === decodeURIComponent(idMatch[1]),
+        );
+        if (!found) {
+          await route.fulfill(
+            json({ success: false, error: 'Not found' }, 404),
+          );
+          return;
+        }
+        await route.fulfill(json({ success: true, data: found }));
+        return;
+      }
 
-    await route.fulfill(json({ success: true, data: [] }));
-  });
+      await route.fallback();
+    },
+  );
 
   await page.route('**/acp/**', async (route) => {
     await route.fulfill(json({ success: true, data: [] }));
@@ -458,7 +464,7 @@ test.describe('Customize page', () => {
       ['/connections/providers', '/customize/providers', 'Providers'],
       ['/connections/engines', '/customize/engines', 'Engines'],
       ['/connections/acp', '/customize/engines', 'Engines'],
-      ['/connections/tools', '/customize/tools', 'Tools'],
+      ['/connections/tools', '/customize/tools', 'Tool servers'],
       ['/connections/knowledge', '/customize/knowledge', 'Knowledge'],
     ] as const) {
       await page.goto(legacy);
@@ -499,7 +505,11 @@ test.describe('Customize page', () => {
         await expect(
           page
             .getByRole('navigation', { name: 'Customize' })
-            .getByRole('link', { name: new RegExp(`^${section.title}\\b`) }),
+            .getByRole('link', {
+              name: new RegExp(
+                `^${section.navigationLabel ?? section.title}\\b`,
+              ),
+            }),
         ).toHaveAttribute('aria-current', 'page');
       }
 
@@ -559,8 +569,10 @@ test.describe('Customize page', () => {
       .click();
 
     // The check is the first thing sent, and a save follows only its pass.
-    await page.getByLabel('Address').fill('http://127.0.0.1:8317/v1');
-    await page.getByLabel('API key').fill('not-a-real-key');
+    await page
+      .getByRole('textbox', { name: 'Address', exact: true })
+      .fill('http://127.0.0.1:8317/v1');
+    await page.getByLabel('Key', { exact: true }).fill('not-a-real-key');
     expect(served.checks).toHaveLength(0);
     await page.getByRole('button', { name: 'Check and add' }).click();
     await expect(page.getByText(/Connected\. .* answered/)).toBeVisible();
@@ -600,7 +612,7 @@ test.describe('Customize page', () => {
     );
   });
 
-  test('a built-in tool server shows a Built in tag with no Delete; a user tool server keeps Delete', async ({
+  test('a built-in tool server has Turn off and an added tool server has Remove', async ({
     page,
   }) => {
     const builtin: Integration = {
@@ -610,6 +622,7 @@ test.describe('Customize page', () => {
       displayName: 'Station Docs',
       description: 'Built-in Station documentation search.',
       enabled: true,
+      transport: 'stdio',
     };
     const userServer: Integration = {
       id: 'browser-tools',
@@ -625,25 +638,43 @@ test.describe('Customize page', () => {
     await seedRoutes(page, { integrations: [builtin, userServer] });
 
     await page.goto('/customize/tools');
+    const open = async (name: string, slug: string) => {
+      await page.getByRole('button', { name, exact: true }).click();
+      await expect(page).toHaveURL(new RegExp(`/customize/tools/${slug}$`));
+      await expect(page.getByRole('heading', { level: 1 })).toContainText(name);
+    };
+    const moreActions = page.getByRole('button', {
+      name: 'More tool server actions',
+      exact: true,
+    });
+    const actions = page.getByRole('menu', {
+      name: 'More tool server actions',
+      exact: true,
+    });
+    const remove = actions.getByRole('menuitem', {
+      name: 'Remove',
+      exact: true,
+    });
+    const builtInTag = page
+      .getByRole('heading', { level: 1 })
+      .getByText('Built into Station', { exact: true });
 
-    await page.getByRole('button', { name: /Station Docs/ }).click();
-    await expect(page).toHaveURL(/\/customize\/tools\/station-docs$/);
-    const detailPanel = page.locator('.integration-editor-panel');
+    await open('Station Docs', 'station-docs');
+    await expect(builtInTag).toBeVisible();
+    await moreActions.click();
     await expect(
-      detailPanel.getByText('Built in', { exact: true }),
+      actions.getByRole('menuitem', { name: 'Turn off' }),
     ).toBeVisible();
-    await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toHaveCount(0);
+    await expect(remove).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(actions).toBeHidden();
 
-    await page.getByRole('button', { name: /Browser Tools/ }).click();
-    await expect(page).toHaveURL(/\/customize\/tools\/browser-tools$/);
-    await expect(
-      detailPanel.getByText('Built in', { exact: true }),
-    ).toHaveCount(0);
-    await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/\/customize\/tools$/);
+    await open('Browser Tools', 'browser-tools');
+    await expect(builtInTag).toHaveCount(0);
+    await moreActions.click();
+    await expect(remove).toBeVisible();
   });
 });
 
@@ -693,6 +724,10 @@ const RETIRED_HUB_WORDS = [
   'Developer services',
 ];
 
+function installedEngineGroup(page: Page) {
+  return page.getByRole('region', { name: /^Installed, sign-in not checked/ });
+}
+
 test.describe('Customize — Engines item', () => {
   test.beforeEach(async ({ page }) => {
     await seedRoutes(page, { engines: [...ENGINES] });
@@ -706,7 +741,7 @@ test.describe('Customize — Engines item', () => {
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
     ).toBeVisible();
 
-    const rows = page.locator('.split-pane__item');
+    const rows = installedEngineGroup(page).locator('.page-row');
     await expect(rows).toHaveCount(ENGINES.length);
 
     for (const engine of ENGINES) {
@@ -726,7 +761,9 @@ test.describe('Customize — Engines item', () => {
     await expect(
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
     ).toBeVisible();
-    await expect(page.locator('.split-pane__item').first()).toBeVisible();
+    await expect(
+      installedEngineGroup(page).locator('.page-row').first(),
+    ).toBeVisible();
 
     // The item's page only: the Customize list beside it names its siblings
     // (Providers among them), which is the first-release design's word.
@@ -779,10 +816,11 @@ test.describe('Customize items at 390x844', () => {
         .locator('.page__label')
         .getByRole('link', { name: 'Customize', exact: true });
       await expect(back).toBeVisible();
-      const backBox = (await back.boundingBox())!;
-      expect(backBox.height, `${label} way back`).toBeGreaterThanOrEqual(
-        MIN_TOUCH_TARGET_PX - 0.001,
-      );
+      await expect
+        .poll(async () => (await back.boundingBox())?.height ?? 0, {
+          message: `${label} way back`,
+        })
+        .toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX - 0.001);
       await back.tap();
       await expect(page).toHaveURL((url) => address(url) === '/customize');
     }
@@ -905,7 +943,9 @@ test.describe('Customize items at 390x844', () => {
     expect(noHorizontalScroll).toBe(true);
   });
 
-  test('a built-in tool server hides Delete at 390 too', async ({ page }) => {
+  test('a built-in tool server keeps Remove out of the menu at 390 too', async ({
+    page,
+  }) => {
     const builtin: Integration = {
       id: 'station-docs',
       kind: 'mcp',
@@ -916,16 +956,18 @@ test.describe('Customize items at 390x844', () => {
     };
     await seedRoutes(page, { integrations: [builtin] });
 
-    await page.goto('/customize/tools');
-    await page.getByRole('button', { name: /Station Docs/ }).click();
-
-    const detailPanel = page.locator('.integration-editor-panel');
+    await page.goto('/customize/tools/station-docs');
     await expect(
-      detailPanel.getByText('Built in', { exact: true }),
+      page.getByRole('heading', { name: /Station Docs/ }),
     ).toBeVisible();
+
+    await page
+      .getByRole('button', { name: 'More tool server actions' })
+      .click();
     await expect(
-      detailPanel.getByRole('button', { name: 'Delete', exact: true }),
-    ).toHaveCount(0);
+      page.getByRole('menuitem', { name: 'Turn off' }),
+    ).toBeVisible();
+    await expect(page.getByRole('menuitem', { name: 'Remove' })).toHaveCount(0);
   });
 
   test('the Engines rows render at 390 with no horizontal document scroll', async ({
@@ -937,7 +979,7 @@ test.describe('Customize items at 390x844', () => {
       page.getByRole('heading', { name: 'Engines', level: 1, exact: true }),
     ).toBeVisible();
 
-    const rows = page.locator('.split-pane__item');
+    const rows = installedEngineGroup(page).locator('.page-row');
     await expect(rows).toHaveCount(ENGINES.length);
 
     const noHorizontalScroll = await page.evaluate(
@@ -965,7 +1007,7 @@ test.describe('Customize items at 390x844', () => {
  * catalog" was `runtimeCatalogSourceLabel('none')` read out loud.
  */
 test.describe('Engines vocabulary', () => {
-  test('an engine is named, and its catalogue reads as a sentence', async ({
+  test('engine rows name an engine once and report known model counts', async ({
     page,
   }) => {
     await seedRoutes(page);
@@ -975,44 +1017,43 @@ test.describe('Engines vocabulary', () => {
         json({
           success: true,
           data: [
-            {
+            agentConnectionFixture({
               id: 'muse',
-              kind: 'agent',
               type: 'muse',
               name: 'Muse Code',
-              enabled: true,
-              status: 'ready',
-              capabilities: ['agent-runtime'],
-              config: { engineId: 'muse' },
-              prerequisites: [],
-              runtimeCatalog: { source: 'none' },
-            },
-            {
+              runtimeCatalog: { source: 'none', models: [], builtInModels: [] },
+            }),
+            agentConnectionFixture({
               id: 'claude',
-              kind: 'agent',
               type: 'claude',
               name: 'Claude Code',
-              enabled: true,
-              status: 'ready',
-              capabilities: ['agent-runtime'],
-              config: { engineId: 'claude' },
-              prerequisites: [],
-              runtimeCatalog: { source: 'live' },
-            },
+              runtimeCatalog: {
+                source: 'live',
+                models: [
+                  { id: 'opus', name: 'Opus', originalId: 'opus' },
+                  { id: 'sonnet', name: 'Sonnet', originalId: 'sonnet' },
+                ],
+                builtInModels: [],
+              },
+            }),
           ],
         }),
       );
     });
 
     await page.goto('/customize/engines');
-    const list = page.locator('.split-pane__list');
-    await expect(list.getByText('Muse Code').first()).toBeVisible({
-      timeout: 15_000,
-    });
+    const list = installedEngineGroup(page);
+    const muse = list.locator('.page-row').filter({ hasText: 'Muse Code' });
+    const claude = list.locator('.page-row').filter({ hasText: 'Claude Code' });
+    await expect(
+      muse.getByRole('link', { name: 'Muse Code', exact: true }),
+    ).toBeVisible({ timeout: 15_000 });
+    await expect(claude).toContainText('2 models');
+    await expect(muse).not.toContainText(/\d+ models?/);
     const listing = await list.innerText();
-    expect(listing).toContain('No model catalog');
-    expect(listing).toContain('Live model catalog');
     expect(listing).not.toContain('muse');
+    expect(listing).not.toContain('No model catalog');
+    expect(listing).not.toContain('Live model catalog');
     expect(listing).not.toContain('None catalog');
     // The row is already named; the subtitle must not repeat it.
     expect(listing.match(/Claude Code/g)?.length).toBe(1);

@@ -5,6 +5,8 @@ import type { EngineConnectionId, EngineId } from './agent-identity.js';
 export interface HostResourceSnapshot {
   sampledAt: number;
   memory: { totalBytes: number; freeBytes: number };
+  /** Station home volume, available to the process. Omitted when unknown. */
+  storage?: { totalBytes: number; availableBytes: number };
   process: {
     pid: number;
     uptimeSeconds: number;
@@ -341,7 +343,11 @@ export interface ServerUpdateRunningTurns {
 
 /** Disclosure from this home, not a certificate of transferred execution authority. */
 export type HomeRecoveryDisclosure =
-  | { kind: 'not-restored' | 'unavailable' }
+  | { kind: 'not-restored' }
+  | {
+      kind: 'unavailable';
+      reason?: 'unsafe-record' | 'invalid-record' | 'read-failed';
+    }
   | {
       kind: 'recovered-from-copy';
       recoveryId: string;

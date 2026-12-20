@@ -9,6 +9,7 @@
  * Only `send_to_session` has a row so far, and nothing here names a tool this
  * lane does not render.
  */
+import { AUTOMATIC_DELEGATION_TOOL_NAME } from '@kontourai/station-contracts/client-origin';
 import { toolDisplayView } from '../tool-display-view';
 
 /** The Station Control tools that have a bespoke transcript row. */
@@ -36,6 +37,8 @@ export interface SendToSessionCall {
   /** What the agent sent, as its call carried it. */
   text: string | undefined;
   requestKey: string | undefined;
+  automatic: boolean;
+  recipientAnchor: boolean;
   outcome: SendToSessionOutcome;
   /** Why a refused send was refused, in a few words. */
   reason: string | undefined;
@@ -65,6 +68,7 @@ function stationControlToolId(
 ): StationControlToolId | undefined {
   const display = toolDisplayView(part);
   const name = String(display.toolName ?? '');
+  if (name === AUTOMATIC_DELEGATION_TOOL_NAME) return 'send_to_session';
   for (const id of Object.keys(
     STATION_CONTROL_TOOL_LABELS,
   ) as StationControlToolId[]) {
@@ -169,6 +173,8 @@ function sendToSession(part: CallPart): SendToSessionCall {
   const text = typeof args?.text === 'string' ? args.text : undefined;
   const base = {
     tool: 'send_to_session' as const,
+    automatic: display.toolName === AUTOMATIC_DELEGATION_TOOL_NAME,
+    recipientAnchor: args?.recipientAnchor !== false,
     mode: typeof args?.mode === 'string' ? args.mode : undefined,
     text,
     requestKey:

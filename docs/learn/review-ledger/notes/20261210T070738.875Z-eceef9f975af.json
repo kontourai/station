@@ -1,0 +1,29 @@
+{
+  "revision": "9e923973f4d1ea78048a1f8486d6c62f56bdf038",
+
+  "notes": [
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the linked Settings preview catalog against the new hidden-warnings entry. The entry controls a browser warning preference and uses the existing preview scope. Provider access still comes from the engine account reader.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/code-hygiene.md","note":"Checked the TypeScript JSX scan, owner path and per-file signatures. The counter includes actionless literal alerts and reports 468 against the recorded baseline. The seeded CLI test rejected a new alert. The shared base already exceeds its native-select signature in SettingsView.","inputs":["docs/guides/code-hygiene.md","scripts/component-style-hygiene-baseline.json","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the engine account approval check, account-usage route, retained observations and account card. The card labels older readings and only uses retained values when the account's private provider choice permits reuse. Reviewed the browser fixtures and the limits of controlled provider responses.","inputs":["docs/guides/connections.md","src-ui/src/__tests__/EngineAccountOverview.test.tsx","src-ui/src/views/EngineAccountOverview.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the pane failure renderer and host recovery callbacks. The failure alert offers the host's back action when present and Retry otherwise. Technical details still use the existing redacted copy path. This review used shell source and focused component evidence.","inputs":["docs/guides/desktop-build.md","src-ui/src/workspace-panes/WorkspacePaneFailure.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Traced the default-off warning preview from the existing catalog route binding to the client visibility flags, account actions and Notifications list. The preview stores hides in the browser's verified Station and person scope. The catalog consistency check covers the entry.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/routes/system/__tests__/feature-previews.routes.test.ts","src-server/routes/system/feature-previews.ts","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the connections guide's allowance paragraph against the active account, credential-management check and account-to-Station scope. Retained allowance is a labeled presentation of prior observations. The documented provider and account authorization boundaries still apply to those observations.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the edited UI scope's style gate guidance against the shipped scanner and state primitives. The gate adds literal alert signatures and still reports the existing advisory stylesheet declarations. The warning note uses the shared warning, spacing and control roles.","inputs":["docs/guides/theming.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/guides/ui-copy.md","note":"Checked the component-style gate's alert count and remedies. Failed reads use ReadFailure. Other errors use ErrorState. The existing token, action, callout and button checks continue to report independent signatures.","inputs":["docs/guides/ui-copy.md","scripts/component-style-hygiene.mjs"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the changed UI scope instruction against the JSX scan and the existing Empty, ErrorState and ReadFailure owners. Partial allowance notes preserve available values beside a warning with an independent status announcement.","inputs":["docs/patterns/frontend.md","src-ui/AGENTS.md"]},
+
+    {"path":"docs/user/settings.md","note":"Traced the offered warning preview to the allowance warning actions and existing Notifications section. The saved warning fingerprint and owner namespace are local to the device. The focused account fixture exercised hiding, remounting, a changed cause and Show again.","inputs":["docs/user/settings.md","src-server/routes/system/feature-previews.ts","src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the revised style command description against the literal style advisory and literal alert ratchet. The app re-exports the SDK error owner and uses ReadFailure for failed reads.","inputs":["src-ui/AGENTS.md"]},
+
+    {"path":"src-ui/CLAUDE.md","note":"Checked the imported UI scope's wording against the alert and literal style scans. The imported instruction points to the shared state owners.","inputs":["src-ui/CLAUDE.md","src-ui/AGENTS.md"]}
+  ]
+}

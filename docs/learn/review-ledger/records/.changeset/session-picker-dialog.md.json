@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/session-picker-dialog.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for keeping the highlighted picker result visible across refreshes and letting AutoSelectModal accept an optional error element.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. Highlight tracking across refreshes was not traced in the component.",
+
+  "sources": [],
+
+  "checks": []
+}

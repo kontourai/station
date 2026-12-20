@@ -3,7 +3,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { describe, expect, test, vi } from 'vitest';
-import { LazyBoundary } from '../components/LazyBoundary';
+import {
+  LazyBoundary,
+  LazyBoundaryPlacementProvider,
+} from '../components/LazyBoundary';
 
 describe('LazyBoundary', () => {
   test('keeps component props coupled to the loaded component type', () => {
@@ -240,6 +243,135 @@ describe('LazyBoundary', () => {
     );
     expect(await screen.findByText('Loaded on retry')).toBeTruthy();
     expect(load).toHaveBeenCalledTimes(2);
+    consoleError.mockRestore();
+  });
+});
+
+describe('LazyBoundary inside the sidebar', () => {
+  const failing = () =>
+    vi.fn().mockRejectedValueOnce(new Error('chunk unavailable'));
+  const surface = { id: 'sidebar-apps', label: 'apps' };
+
+  test("a row placement is the compact row: Couldn't load apps, one Retry, Reload under the overflow", async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const load = failing().mockResolvedValueOnce({
+      default: () => <div>Apps loaded</div>,
+    });
+    render(
+      <LazyBoundaryPlacementProvider value="row">
+        <LazyBoundary
+          load={load}
+          componentProps={{}}
+          pending={null}
+          surface={surface}
+        />
+      </LazyBoundaryPlacementProvider>,
+    );
+
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toContain("Couldn't load apps");
+    // Not the bordered card, and no second visible button.
+    expect(document.querySelector('.lazy-boundary__error')).toBeNull();
+    expect(alert.querySelector('.error-state')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reload' })).toBeNull();
+    expect(screen.getAllByRole('button', { name: 'Retry' })).toHaveLength(1);
+
+    // Reload lives behind the row's overflow.
+    fireEvent.click(
+      screen.getByRole('button', { name: 'More options for apps' }),
+    );
+    expect(
+      await screen.findByRole('menuitem', { name: 'Reload Station' }),
+    ).toBeTruthy();
+
+    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByText('Apps loaded')).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(2);
+    consoleError.mockRestore();
+  });
+
+  test("the overflow's Reload reloads the page", async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const reload = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, 'location', {
+      configurable: true,
+      value: { ...original, reload },
+    });
+    try {
+      render(
+        <LazyBoundaryPlacementProvider value="row">
+          <LazyBoundary
+            load={failing()}
+            componentProps={{}}
+            pending={null}
+            surface={surface}
+          />
+        </LazyBoundaryPlacementProvider>,
+      );
+      await screen.findByRole('alert');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'More options for apps' }),
+      );
+      fireEvent.click(
+        await screen.findByRole('menuitem', { name: 'Reload Station' }),
+      );
+      expect(reload).toHaveBeenCalledOnce();
+    } finally {
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: original,
+      });
+      consoleError.mockRestore();
+    }
+  });
+
+  test('the icon rail draws one mark that retries, with no words', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    const load = failing().mockResolvedValueOnce({
+      default: () => <div>Apps loaded</div>,
+    });
+    render(
+      <LazyBoundaryPlacementProvider value="rail">
+        <LazyBoundary
+          load={load}
+          componentProps={{}}
+          pending={null}
+          surface={surface}
+        />
+      </LazyBoundaryPlacementProvider>,
+    );
+    const mark = await screen.findByRole('button', {
+      name: "Couldn't load apps. Retry",
+    });
+    expect(mark.textContent).toBe('');
+    fireEvent.click(mark);
+    expect(await screen.findByText('Apps loaded')).toBeTruthy();
+    consoleError.mockRestore();
+  });
+
+  test('outside the sidebar the page card is unchanged', async () => {
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => {});
+    render(
+      <LazyBoundary
+        load={failing()}
+        componentProps={{}}
+        pending={null}
+        surface={surface}
+      />,
+    );
+    await screen.findByRole('alert');
+    expect(document.querySelector('.lazy-boundary__error')).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Reload' })).toBeTruthy();
     consoleError.mockRestore();
   });
 });

@@ -11,6 +11,7 @@ import type { Options } from 'react-markdown';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { quoteFromHref } from '../../utils/answer-quotes';
+import { sentCitationIdFromHref } from '../../utils/citations';
 import { ChatMarkdownAnchor } from './ChatMarkdownAnchor';
 import { markdownCodeComponents } from './HighlightedCodeBlock';
 import { useMarkdownLinkContext } from './MarkdownLinkContext';
@@ -26,6 +27,7 @@ import {
   remarkPathMentions,
 } from './remarkPathMentions';
 import { remarkSoftBreaks } from './remarkSoftBreaks';
+import { SentCitationLink } from './SentCitationLink';
 import { workspaceVisualPath } from './WorkspaceFileReply';
 
 export type MarkdownRenderProbe = {
@@ -94,6 +96,9 @@ const sourceAwareComponents: NonNullable<Options['components']> = {
   // below): a caller overriding `a` alone would silently lose code
   // highlighting and the quote links.
   a: ({ href, children, node: _node, ...props }) => {
+    const citationId = sentCitationIdFromHref(href);
+    if (citationId !== null)
+      return <SentCitationLink id={citationId}>{children}</SentCitationLink>;
     const quote = quoteFromHref(href);
     return quote ? (
       <QuoteSourceLink quote={quote}>{children}</QuoteSourceLink>
@@ -269,7 +274,7 @@ function MarkdownRendererComponent({
   try {
     blocks = splitBlocks(children);
   } catch (error) {
-    // Deterministic splitter failures recur every ~80ms flush; warn once so
+    // Deterministic splitter failures recur on every flush. Warn once so
     // the fallback is observable without flooding the console.
     if (!warnedSplitterFallback) {
       warnedSplitterFallback = true;

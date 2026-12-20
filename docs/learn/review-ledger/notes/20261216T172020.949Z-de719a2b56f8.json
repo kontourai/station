@@ -1,0 +1,7 @@
+{
+  "revision": "af8083540228c1a6838bd9e7d4e2ab1cfabfea20",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Updated phone composer single-row squircle bar, whisper status and Queue/Steer+Stop strip, desktop split-button flat seam and inactive contrast, phone Autopilot Run Settings hosting, streamlined + menu, and Project chat header Coding/Terminal jump against implementation.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/ComposerChoice.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockMobileHeader.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/components/icons/ModelIcon.tsx"]}
+  ]
+}

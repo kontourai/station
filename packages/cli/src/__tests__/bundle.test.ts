@@ -265,7 +265,7 @@ describe('published CLI bundle', () => {
     // it cannot be bundled; it is loaded only on Windows.
     expect(manifest.dependencies ?? {}).toEqual({
       '@napi-rs/keyring': '2.1.2',
-      koffi: '3.3.8',
+      koffi: '3.5.0',
       qrcode: '^1.5.4',
     });
     expect(optionalPeers).toContain('esbuild');
@@ -350,7 +350,14 @@ describe('published CLI bundle', () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain('Station CLI (@kontourai/station-cli)');
     expect(result.stdout).toContain('Not available in the packaged client');
-    expect(result.stdout).toContain(CONTRIBUTOR_COMMANDS.join(', '));
+    expect(result.stdout).toContain(
+      CONTRIBUTOR_COMMANDS.filter((command) => command !== 'service').join(
+        ', ',
+      ),
+    );
+    expect(result.stdout).not.toContain(CONTRIBUTOR_COMMANDS.join(', '));
+    expect(result.stdout).toContain('run station service in a terminal');
+    expect(result.stdout).toContain('Install and uninstall need a checkout');
   });
 
   it('keeps guided-triage help available from the packed client', () => {

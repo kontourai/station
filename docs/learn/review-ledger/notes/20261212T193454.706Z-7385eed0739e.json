@@ -1,0 +1,143 @@
+{
+  "revision": "f392c6067f71828de34d4a8b3258412c5ccd59e0",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced the presence dialog, status layout, human reply callback, account checks and independent typing and visit timers. Only edits in a focused human reply can start a signal. No browser run claimed.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/projects/shared-task-presence.ts","src-ui/src/views/account/GuestTaskPresence.tsx","src-ui/src/views/account/guest-task-presence.ts","src-ui/src/views/account/GuestTaskReply.tsx","src-ui/src/views/account/guest-account-authority.ts","src-ui/src/views/account/GuestTaskPresence.css"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Traced typing only, from Here now through separate consent and the focused reply callback to the account-bound visit, participation and discuss checks. The mounted guest test exercises a shared opening check and revalidation after account replacement. No live run claimed.","inputs":["docs/guides/deployment-authentication.md","src-server/routes/projects/shared-task-presence.ts","src-server/services/projects/shared-task-presence.ts","src-ui/src/views/account/GuestSharedTaskView.tsx","src-ui/src/views/account/GuestTaskPresence.tsx","src-ui/src/views/account/GuestTaskReply.tsx","src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx","src-ui/src/views/account/guest-account-authority.ts","src-ui/src/views/account/guest-task-presence.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the existing shared-task-presence setting, disabled response, opt-in typing header and original roster fallback against the route and membership tests. The preview does not confer Project or Device permission.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md","src-server/routes/projects/__tests__/shared-task-presence.test.ts","src-server/routes/projects/shared-task-presence.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the guest dialog and per-visit timing against the service. A participant on two browsers appears once, each visit has a separate choice, and current account checks apply even when simultaneous checks share one request.","inputs":["docs/guides/machine-relationships.md","src-server/services/projects/shared-task-presence.ts","src-ui/src/views/account/guest-account-authority.ts","src-ui/src/views/account/GuestTaskPresence.tsx","src-ui/src/views/account/guest-task-presence.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Matched the six-field typing command, optional header and true-only fields, strict ordering, lease response and independent expiry to the v1 contract, route, service and mounted membership assertions. No history schema change.","inputs":["docs/reference/api.md","packages/contracts/src/project-shared-task.ts","src-server/routes/projects/__tests__/shared-task-presence.test.ts","src-server/routes/projects/shared-task-presence.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts","src-server/services/projects/shared-task-presence.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked guest consent and timing disclosure against the dialog, current account checks, route and service. A visible lease, participation and discussion permission are required. The header negotiates the response and the server holds activity in memory.","inputs":["docs/security/remote-access-threat-model.md","src-server/routes/projects/__tests__/shared-task-presence.test.ts","src-server/routes/projects/shared-task-presence.ts","src-server/services/projects/shared-task-presence.ts","src-ui/src/views/account/guest-account-authority.ts","src-ui/src/views/account/GuestTaskPresence.tsx","src-ui/src/views/account/guest-task-presence.ts"]},
+
+    {"path":"README.md","note":"Checked the guest visibility table against the setup links and authentication adapter guidance. The separate typing choice changes neither initial setup nor the account provider contract.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the guest visibility table against the setup links and authentication adapter guidance. The separate typing choice changes neither initial setup nor the account provider contract.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the guest visibility table against the setup links and authentication adapter guidance. The separate typing choice changes neither initial setup nor the account provider contract.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Only the optional guest presence HTTP extension changed. Checked integration guidance and terminal references. No terminal transport or integration entry point changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Only the optional guest presence HTTP extension changed. Checked integration guidance and terminal references. No terminal transport or integration entry point changed.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/glossary.md","note":"Checked the v1 guest presence additions against the glossary, integration guidance and contracts scope. No new domain, package path or change to Project Room terminology.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the v1 guest presence additions against the glossary, integration guidance and contracts scope. No new domain, package path or change to Project Room terminology.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"Checked the v1 guest presence additions against the glossary, integration guidance and contracts scope. No new domain, package path or change to Project Room terminology.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the integration map and SDK scope against the optional activity fields and existing change method. No new export, plugin dependency or authentication mode.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked the integration map and SDK scope against the optional activity fields and existing change method. No new export, plugin dependency or authentication mode.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/design/automations.md","note":"Checked the automation authority reference. Optional guest reply activity grants no automation or remote execution authority.","inputs":["docs/security/remote-access-threat-model.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"The existing presence preview now explains the separate guest typing choice. The preview guide and agent efficiency guidance still correctly separate availability from permission.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"The existing presence preview now explains the separate guest typing choice. The preview guide and agent efficiency guidance still correctly separate availability from permission.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"The UX campaign still points to the preview owner. Typing uses the existing guest presence preview with separate consent and adds no release or campaign milestone.","inputs":["docs/guides/feature-previews.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the mounted presence assertions for observer activity, a stop and a stale start. They add no durable Task history, Agent request, membership action, new preview or module. Inspection only.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Reviewed the mounted presence assertions for observer activity, a stop and a stale start. They add no durable Task history, Agent request, membership action, new preview or module. Inspection only.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Reviewed the mounted presence assertions for observer activity, a stop and a stale start. They add no durable Task history, Agent request, membership action, new preview or module. Inspection only.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the mounted presence assertions for observer activity, a stop and a stale start. They add no durable Task history, Agent request, membership action, new preview or module. Inspection only.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the mounted presence assertions for observer activity, a stop and a stale start. They add no durable Task history, Agent request, membership action, new preview or module. Inspection only.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the mounted presence assertions for observer activity, a stop and a stale start. They add no durable Task history, Agent request, membership action, new preview or module. Inspection only.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed the mounted presence assertions for observer activity, a stop and a stale start. They add no durable Task history, Agent request, membership action, new preview or module. Inspection only.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the human reply activity case. Guest Agent prompts, answer comments and restored drafts do not trigger the callback. This changes no Agent request or preview setting and is separate from the live acceptance procedure.","inputs":["src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the human reply activity case. Guest Agent prompts, answer comments and restored drafts do not trigger the callback. This changes no Agent request or preview setting and is separate from the live acceptance procedure.","inputs":["src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the human reply activity case. Guest Agent prompts, answer comments and restored drafts do not trigger the callback. This changes no Agent request or preview setting and is separate from the live acceptance procedure.","inputs":["src-ui/src/views/account/__tests__/GuestTaskAgent.test.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked pre-dispatch grouping for the same host and principal. A later read cannot reuse a pending or completed session check. No lab identity setup or browser approval change.","inputs":["src-ui/src/views/account/guest-account-authority.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked pre-dispatch grouping for the same host and principal. A later read cannot reuse a pending or completed session check. No lab identity setup or browser approval change.","inputs":["src-ui/src/views/account/guest-account-authority.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Checked pre-dispatch grouping for the same host and principal. A later read cannot reuse a pending or completed session check. No lab identity setup or browser approval change.","inputs":["src-ui/src/views/account/guest-account-authority.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked pre-dispatch grouping for the same host and principal. A later read cannot reuse a pending or completed session check. No lab identity setup or browser approval change.","inputs":["src-ui/src/views/account/guest-account-authority.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked pre-dispatch grouping for the same host and principal. A later read cannot reuse a pending or completed session check. No lab identity setup or browser approval change.","inputs":["src-ui/src/views/account/guest-account-authority.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Verified regeneration and the 141-topic bundle check after updating the workspace surfaces description of voluntary reply activity. The static manual still cannot read a live roster.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional v1 canType and typing fields and sequenced boolean command against the API and client. Unnegotiated snapshots retain their old shape.","inputs":["packages/contracts/src/project-shared-task.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the optional v1 canType and typing fields and sequenced boolean command against the API and client. Unnegotiated snapshots retain their old shape.","inputs":["packages/contracts/src/project-shared-task.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the optional v1 canType and typing fields and sequenced boolean command against the API and client. Unnegotiated snapshots retain their old shape.","inputs":["packages/contracts/src/project-shared-task.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the optional typing projection, current lease, discuss requirement and sequence checks. Activity expires after five seconds without renewing a visit or changing membership.","inputs":["src-server/services/projects/shared-task-presence.ts"]},
+
+    {"path":"docs/design/project-membership.md","note":"Checked the optional typing projection, current lease, discuss requirement and sequence checks. Activity expires after five seconds without renewing a visit or changing membership.","inputs":["src-server/services/projects/shared-task-presence.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the optional typing projection, current lease, discuss requirement and sequence checks. Activity expires after five seconds without renewing a visit or changing membership.","inputs":["src-server/services/projects/shared-task-presence.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the optional typing projection, current lease, discuss requirement and sequence checks. Activity expires after five seconds without renewing a visit or changing membership.","inputs":["src-server/services/projects/shared-task-presence.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the optional typing projection, current lease, discuss requirement and sequence checks. Activity expires after five seconds without renewing a visit or changing membership.","inputs":["src-server/services/projects/shared-task-presence.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the optional typing projection, current lease, discuss requirement and sequence checks. Activity expires after five seconds without renewing a visit or changing membership.","inputs":["src-server/services/projects/shared-task-presence.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the separate unchecked choice, capability guard and anonymous activity status. The choice is local to a visible visit and does not grant a browser or Project role.","inputs":["src-ui/src/views/account/GuestTaskPresence.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the separate unchecked choice, capability guard and anonymous activity status. The choice is local to a visible visit and does not grant a browser or Project role.","inputs":["src-ui/src/views/account/GuestTaskPresence.tsx"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the separate unchecked choice, capability guard and anonymous activity status. The choice is local to a visible visit and does not grant a browser or Project role.","inputs":["src-ui/src/views/account/GuestTaskPresence.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the separate unchecked choice, capability guard and anonymous activity status. The choice is local to a visible visit and does not grant a browser or Project role.","inputs":["src-ui/src/views/account/GuestTaskPresence.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the separate unchecked choice, capability guard and anonymous activity status. The choice is local to a visible visit and does not grant a browser or Project role.","inputs":["src-ui/src/views/account/GuestTaskPresence.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked timing and permission handling in the guest client. A confirmed visible visit and explicit consent are required before sending reply activity. Clearing activity leaves the visit independent.","inputs":["src-ui/src/views/account/guest-task-presence.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked timing and permission handling in the guest client. A confirmed visible visit and explicit consent are required before sending reply activity. Clearing activity leaves the visit independent.","inputs":["src-ui/src/views/account/guest-task-presence.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked timing and permission handling in the guest client. A confirmed visible visit and explicit consent are required before sending reply activity. Clearing activity leaves the visit independent.","inputs":["src-ui/src/views/account/guest-task-presence.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked timing and permission handling in the guest client. A confirmed visible visit and explicit consent are required before sending reply activity. Clearing activity leaves the visit independent.","inputs":["src-ui/src/views/account/guest-task-presence.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked timing and permission handling in the guest client. A confirmed visible visit and explicit consent are required before sending reply activity. Clearing activity leaves the visit independent.","inputs":["src-ui/src/views/account/guest-task-presence.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked timing and permission handling in the guest client. A confirmed visible visit and explicit consent are required before sending reply activity. Clearing activity leaves the visit independent.","inputs":["src-ui/src/views/account/guest-task-presence.ts"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the shared guest presence status and callback placement by the human reply composer. No typing callback passes a draft or enters the Agent request path.","inputs":["src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the shared guest presence status and callback placement by the human reply composer. No typing callback passes a draft or enters the Agent request path.","inputs":["src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the shared guest presence status and callback placement by the human reply composer. No typing callback passes a draft or enters the Agent request path.","inputs":["src-ui/src/views/account/GuestSharedTaskView.tsx"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Reviewed the mounted guest view test for optional typing, independent history reads and checking the signed account again after response. This is separate from live browser evidence.","inputs":["src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the mounted guest view test for optional typing, independent history reads and checking the signed account again after response. This is separate from live browser evidence.","inputs":["src-ui/src/views/account/__tests__/GuestSharedTaskView.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Reviewed controlled activity, idle, retry and opt-out cases as unit evidence distinct from the two-account browser procedure.","inputs":["src-ui/src/views/account/__tests__/GuestTaskPresence.test.tsx"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Read the two-account pilot helper for initial consent, a six-field activity request, viewer status and draft preservation on blur and disable. This review does not claim the run passed.","inputs":["tests/helpers/guest-task-presence.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the legacy roster, ordering and expiry cases against the typing extension. Controlled clock tests do not by themselves validate two live computers.","inputs":["src-server/routes/projects/__tests__/shared-task-presence.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the legacy roster, ordering and expiry cases against the typing extension. Controlled clock tests do not by themselves validate two live computers.","inputs":["src-server/routes/projects/__tests__/shared-task-presence.test.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the legacy roster, ordering and expiry cases against the typing extension. Controlled clock tests do not by themselves validate two live computers.","inputs":["src-server/routes/projects/__tests__/shared-task-presence.test.ts"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"Checked the legacy roster, ordering and expiry cases against the typing extension. Controlled clock tests do not by themselves validate two live computers.","inputs":["src-server/routes/projects/__tests__/shared-task-presence.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Verified opt-in header negotiation, strict action shape, lease matching and optional response fields in the guest presence client.","inputs":["packages/sdk/src/client/shared-task-presence.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the SDK typing assertions against the v1 negotiated client. They do not constitute a live consent or expiry check.","inputs":["packages/sdk/src/__tests__/shared-task-presence.test.ts"]}
+  ]
+}

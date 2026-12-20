@@ -169,6 +169,7 @@ import {
   AuthorityPersistenceContext,
   type AuthorityPersistenceContextValue,
   ClientBootstrapContext,
+  type ClientBootstrapReadiness,
 } from './AuthorityPersistenceContext';
 import { activeChatsStore } from './active-chats-store';
 
@@ -675,6 +676,35 @@ export function AuthorityQueryProvider({
     requestScope?.authorityKey ?? null,
   ]);
 
+  // The verified branch's context values, kept stable: nearly every reader
+  // of the app sits under them, and a value rebuilt on each render
+  // re-rendered every one of those readers whenever this provider did.
+  const verifiedPersistence = useMemo<AuthorityPersistenceContextValue>(
+    () => ({
+      status: 'verified',
+      namespace: verifiedNamespace ?? null,
+      observation: liveObservation,
+    }),
+    [verifiedNamespace, liveObservation],
+  );
+  const bootSettled =
+    bootCapability !== null &&
+    bootCapability.scope === boundScope &&
+    bootCapability.client === active?.queryClient;
+  const bootSharedRealtime = bootCapability?.sharedRealtime ?? false;
+  const bootAuthorityKey = boundScope?.authorityKey;
+  const clientBootstrap = useMemo<ClientBootstrapReadiness>(
+    () =>
+      bootSettled
+        ? {
+            status: 'settled',
+            sharedRealtime: bootSharedRealtime,
+            authorityKey: bootAuthorityKey,
+          }
+        : { status: 'pending', sharedRealtime: false },
+    [bootSettled, bootSharedRealtime, bootAuthorityKey],
+  );
+
   // No active connection, or native binding unavailable: nothing to verify
   // against. Children run on their OWN fresh ephemeral client — never the
   // shared observation bootstrap client, whose cache is observation-only —
@@ -709,13 +739,7 @@ export function AuthorityQueryProvider({
       );
     }
     return (
-      <AuthorityPersistenceContext.Provider
-        value={{
-          status: 'verified',
-          namespace: verifiedNamespace,
-          observation: liveObservation,
-        }}
-      >
+      <AuthorityPersistenceContext.Provider value={verifiedPersistence}>
         <PersistQueryClientProvider
           key={verifiedNamespace}
           client={active.queryClient}
@@ -723,19 +747,7 @@ export function AuthorityQueryProvider({
         >
           <AuthoritySwitchInvalidator />
           <OfflineSessionIndex requestScope={requestScope ?? undefined} />
-          <ClientBootstrapContext.Provider
-            value={
-              bootCapability !== null &&
-              bootCapability.scope === boundScope &&
-              bootCapability.client === active.queryClient
-                ? {
-                    status: 'settled',
-                    sharedRealtime: bootCapability.sharedRealtime,
-                    authorityKey: boundScope?.authorityKey,
-                  }
-                : { status: 'pending', sharedRealtime: false }
-            }
-          >
+          <ClientBootstrapContext.Provider value={clientBootstrap}>
             <SessionReadModelProvider>{children}</SessionReadModelProvider>
           </ClientBootstrapContext.Provider>
         </PersistQueryClientProvider>

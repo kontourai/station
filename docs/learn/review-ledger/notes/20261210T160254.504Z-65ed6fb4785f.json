@@ -1,0 +1,7 @@
+{
+  "revision": "7da387036386e6bff0ec7015285c94e2b9a50f6d",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the linked shell design against the theming guide's New Chat sheet variant. The picker continues to use the shell's overlay surface and shared theming boundary, with a directional shadow for its docked edge.","inputs":["docs/guides/theming.md"]}
+  ]
+}

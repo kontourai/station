@@ -228,3 +228,89 @@ export interface DeviceHostSummary {
   kind: 'local' | 'ssh';
   hub?: DeviceSshHubState;
 }
+
+/** A Lab slot is either a disposable local template or a single provider allocation. */
+export type DeviceLabProvider =
+  | 'local'
+  | 'physical'
+  | 'expo'
+  | 'simlock'
+  | 'browserstack'
+  | 'sauce'
+  | 'aws'
+  | 'firebase';
+
+export interface DeviceLabAccount {
+  provider: DeviceLabProvider;
+  platform: MobileDevicePlatform;
+  label: string;
+  model: string;
+  app: string;
+  username: string;
+  secret: string;
+  dailyMinutes: number;
+}
+
+export type DeviceLabCommand =
+  | {
+      kind: 'policy';
+      provider: DeviceLabProvider;
+      enabled: boolean;
+      gateway: string;
+    }
+  | {
+      kind: 'connect';
+      account: DeviceLabAccount;
+      storage?: 'file' | 'keyring';
+      owner: 'operator' | 'project';
+    }
+  | {
+      kind: 'grant';
+      slot: string;
+      enabled: boolean;
+      confirmPersistent?: boolean;
+    }
+  | {
+      kind: 'reserve';
+      slot: string;
+      minutes: number;
+      confirmCharge: boolean;
+      confirmPersistent?: boolean;
+    }
+  | {
+      kind: 'return' | 'retry' | 'reconcile';
+      slot: string;
+      reservation: string;
+    }
+  | { kind: 'protect' | 'disconnect' | 'leave' | 'queue'; slot: string };
+
+export interface DeviceLabView {
+  operator: boolean;
+  projects: string[];
+  enabled: DeviceLabProvider[];
+  slots: Array<{
+    id: string;
+    label: string;
+    provider: DeviceLabProvider;
+    platform: MobileDevicePlatform;
+    owner: 'operator' | 'project';
+    storage?: 'file' | 'keyring';
+    granted: boolean;
+    allowReconcile: boolean;
+    remainingMinutes: number;
+    /** Today's requested minutes. Project views omit other Projects' rows. */
+    usage?: {
+      dailyMinutes: number;
+      projects: Array<{ slug: string; minutes: number }>;
+    };
+    state: 'available' | 'starting' | 'active' | 'cleaning' | 'blocked';
+    waiting: number;
+    position: number;
+    reservation?: {
+      id: string;
+      expiresAt: number;
+      deviceName?: string;
+      status?: string;
+    };
+  }>;
+}

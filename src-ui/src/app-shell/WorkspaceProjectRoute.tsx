@@ -7,7 +7,10 @@ import { useScopedProjectPageViewQuery } from '../contexts/ProjectsContext';
 import type { NavigationView } from '../types';
 import { MemberProjectPage } from '../views/project-page/MemberProjectPage';
 import { ProjectFrame } from '../views/project-page/ProjectFrame';
-import { ProjectLoadState } from '../views/project-page/ProjectLoadState';
+import {
+  ProjectLoadState,
+  useSelectedNativeRelay,
+} from '../views/project-page/ProjectLoadState';
 import { WorkspacePaneHostActionsFrame } from '../workspace-panes/WorkspacePaneHostActions';
 import '../views/ProjectPage.css';
 
@@ -71,7 +74,7 @@ export function WorkspaceProjectRoute({
   onReturnToOutlet?: () => void;
 }) {
   if (route.type === 'chats')
-    return <ChatsRoute chatId={route.chatId ?? null} />;
+    return <ChatsRoute chatId={route.chatId ?? null} usage={route.usage} />;
   if (route.type === 'project' || route.type === 'project-files') {
     return (
       <ProjectPage
@@ -95,6 +98,7 @@ function ProjectSubpage({
 }) {
   const slug = 'slug' in route ? route.slug : route.projectSlug;
   const query = useScopedProjectPageViewQuery(slug);
+  const selectedNativeRelay = useSelectedNativeRelay();
   const { setProject } = useNavigationActions();
   if (
     !query.requestScope?.isCurrent() ||
@@ -109,6 +113,7 @@ function ProjectSubpage({
       <MemberProjectPage
         project={query.data as MemberProjectView}
         requestScope={query.requestScope}
+        supportsPublishedLessons={!selectedNativeRelay}
       />
     );
   }
@@ -161,6 +166,7 @@ function ProjectSubpage({
         content = (
           <ProjectLayoutRenderer
             projectSlug={slug}
+            projectName={query.data.name}
             layoutSlug={route.layoutSlug}
           />
         );
@@ -171,6 +177,7 @@ function ProjectSubpage({
       content = (
         <WorkspacePaneRouteView
           projectSlug={slug}
+          projectName={query.data.name}
           layoutSlug={route.layoutSlug}
           descriptorId={route.descriptorId}
           instanceId={route.instanceId}

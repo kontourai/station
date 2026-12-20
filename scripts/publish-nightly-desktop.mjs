@@ -11,6 +11,7 @@ const published = publishNightlyDesktop({
   receipts: [
     json('macos-stage-receipt.json'),
     json('windows-stage-receipt.json'),
+    json('linux-stage-receipt.json'),
   ],
 });
 writeFileSync(observation, `${JSON.stringify(published, null, 2)}\n`);

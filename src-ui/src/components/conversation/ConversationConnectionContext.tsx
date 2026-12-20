@@ -1,3 +1,5 @@
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import { useQuery } from '@tanstack/react-query';
 import { createContext, type ReactNode, useContext } from 'react';
 import type { StationConnection } from '../../connections/station-connection';
 import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -20,6 +22,16 @@ export interface ConversationConnection {
       message: ChatMessage,
     ) => { state: MessageDeliveryState; port: DeliveryPort } | undefined;
   };
+}
+
+/** Records and paired chats must not hand answer IDs or text to host services. */
+export function supportsHostAnswerActions(
+  connection: ConversationConnection | null,
+) {
+  return (
+    !connection?.record &&
+    (!connection?.station || connection.station.routeKind === 'host')
+  );
 }
 
 export const ConversationConnectionContext =
@@ -71,4 +83,57 @@ export function ConversationManagedPolicyProvider({
   ) : (
     children
   );
+}
+
+/**
+ * #5869: whether the chat's own Station holds one of its Sessions: no fork,
+ * side chat, edit and resend, new chat, New Task, Add to Task, share,
+ * another Agent, another engine or a reset. Asked for every Session, whatever
+ * its id: a continuation or a delegate of a rule's chat has an ordinary id.
+ * The server refuses the same actions whatever any preview says; this read
+ * only keeps the menus to what it allows. Until it answers, or if it fails,
+ * nothing is withheld and the server's refusal explains itself.
+ */
+export function useAutomationChatHold(
+  sessionId: string | undefined,
+  connection: {
+    apiBase?: string;
+    requestScope?: ApiRequestScope;
+  },
+): string | undefined {
+  const { apiBase, requestScope } = connection;
+  const hold = useQuery({
+    queryKey: [
+      'automation-chat-hold',
+      apiBase ?? 'default',
+      requestScope?.authorityKey ?? null,
+      sessionId,
+    ],
+    enabled: sessionId !== undefined,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      const { readAutomationChatHeldReason } = await import(
+        '../automationChatHold'
+      );
+      return readAutomationChatHeldReason(
+        sessionId!,
+        apiBase,
+        requestScope,
+        signal,
+      );
+    },
+  });
+  return sessionId === undefined ? undefined : (hold.data ?? undefined);
+}
+
+/**
+ * #5869: whether the chat on screen holds its content. A message's own
+ * actions (Add to Task, Share) read it, so the chat decides once.
+ */
+export const AutomationChatHeldContext = createContext<string | undefined>(
+  undefined,
+);
+
+export function useAutomationChatHeld(): boolean {
+  return Boolean(useContext(AutomationChatHeldContext));
 }

@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"README.md","note":"Checked after deployment-authentication.md gained typing, Past answers and discussion link guidance. README's guest View, Reply, Ask an agent and Review together bullets still match; Check access and the separate typing opt-in are detailed only in the linked guide.","inputs":["README.md","docs/guides/deployment-authentication.md"]}
+  ]
+}

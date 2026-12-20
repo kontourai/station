@@ -7,6 +7,7 @@ import { expect } from '@playwright/test';
 import { build } from 'esbuild';
 import { foregroundMessageReceiptEnvelope } from './helpers/execution-receipt';
 import { test } from './helpers/fixture-audit';
+import { workspaceConnectSource } from './helpers/workspace-connect-source';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 let script = '';
@@ -41,9 +42,13 @@ test.beforeAll(async () => {
     jsx: 'automatic',
     write: false,
     platform: 'browser',
-    define: { 'process.env.NODE_ENV': '"production"' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'import.meta.env': '{"DEV":false}',
+    },
     loader: { '.css': 'empty' },
     plugins: [
+      workspaceConnectSource,
       {
         name: 'model-observation',
         setup(builder) {
@@ -63,7 +68,7 @@ test.beforeAll(async () => {
   const styles = await build({
     stdin: {
       contents:
-        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/attention/AttentionCard.css";@import "./src-ui/src/components/attention/NeedsInputReply.css";@import "./src-ui/src/components/chat/chat.css";',
+        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/attention/AttentionCard.css";@import "./src-ui/src/components/attention/NeedsInputReply.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/control-surfaces.css";@import "./src-ui/src/components/ActionOverflowMenu.css";',
       resolveDir: ROOT,
       loader: 'css',
     },
@@ -209,12 +214,25 @@ async function mount(
   await page.addStyleTag({ content: stylesheet });
   await page.addScriptTag({ content: script });
   await page.evaluate(() => document.fonts.ready);
+  // Desktop shows Attach; a phone folds it into the bar's `+` (#6559).
   await expect(
     page
       .getByRole('region', { name: 'First request' })
-      .getByRole('button', { name: 'Attach files' }),
+      .getByRole('button', { name: /^(Attach files|Composer actions)$/ }),
   ).toBeEnabled();
   return { sent };
+}
+
+/** Opens the phone bar's `+` and chooses Attach files. */
+async function attachOnPhone(region: import('@playwright/test').Locator) {
+  await region
+    .getByRole('button', { name: 'Composer actions', exact: true })
+    .click();
+  await region
+    .page()
+    .getByRole('menu', { name: 'Composer actions' })
+    .getByRole('menuitem', { name: /^Attach files/ })
+    .click();
 }
 
 test('file-only answers retain upload failure and retry one immutable send without touching another draft', async ({
@@ -226,9 +244,7 @@ test('file-only answers retain upload failure and retry one immutable send witho
   const second = page.getByRole('region', { name: 'Second request' });
   await second.getByRole('textbox').fill('Separate answer');
   const firstFileChooser = page.waitForEvent('filechooser');
-  await first
-    .getByRole('button', { name: 'Attach files', exact: true })
-    .click();
+  await attachOnPhone(first);
   await (await firstFileChooser).setFiles({
     name: 'answer.txt',
     mimeType: 'text/plain',
@@ -245,7 +261,7 @@ test('file-only answers retain upload failure and retry one immutable send witho
   ).toBeEnabled();
   await first.getByRole('button', { name: 'Send answer', exact: true }).click();
   await expect(first.getByRole('alert')).toContainText(
-    'Retry sends the same answer',
+    "Retrying won't send it twice.",
   );
   await first
     .getByRole('button', { name: 'Retry same answer', exact: true })

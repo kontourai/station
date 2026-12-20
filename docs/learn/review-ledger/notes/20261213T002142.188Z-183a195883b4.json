@@ -1,0 +1,9 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"The hold contract keeps one field, held, and adds the send message and the one shared reason; contracts.md lists them.","inputs":["packages/contracts/src/automation.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The hold contract keeps one field, held, and adds the send message and the one shared reason; contracts.md lists them.","inputs":["packages/contracts/src/automation.ts"]}
+  ]
+}

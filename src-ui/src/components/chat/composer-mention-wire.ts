@@ -1,13 +1,25 @@
+import { citationLabel } from '../../utils/citation-model';
+import { StationUiError } from '../../utils/StationUiError';
 import {
   canonicalSessionReferenceUrl,
+  citationAnchorDisplayEnd,
+  composerDisplayValue,
+  hasComposerTokens,
+  insertComposerCitationAnchor,
+  MAX_COMPOSER_CITATIONS,
+  MAX_PULL_REQUEST_REFERENCES,
+  parseComposerCitationAnchors,
   parseComposerMentions,
+  parseComposerPullRequestReferences,
   parseComposerSessionReferences,
+  pullRequestReferenceMarkdown,
   safeSessionReferenceLabel,
   sessionReferenceReadInstruction,
 } from './composer-mentions';
 
 const TOKEN_PREFIX = '@[m:';
 const REFERENCE_TOKEN_PREFIX = '@[r:';
+const PULL_REQUEST_TOKEN_PREFIX = '@[p:';
 const MAX_MENTIONS = 64;
 
 export function expandComposerMentions(
@@ -15,8 +27,7 @@ export function expandComposerMentions(
   workspace?: string | null,
   authority?: string | null,
 ): { text?: string; error?: string } {
-  if (!value.includes(TOKEN_PREFIX) && !value.includes(REFERENCE_TOKEN_PREFIX))
-    return { text: value };
+  if (!hasComposerTokens(value)) return { text: value };
   const encodedCount = value.split(TOKEN_PREFIX).length - 1;
   if (encodedCount > MAX_MENTIONS)
     return {
@@ -57,6 +68,18 @@ export function expandComposerMentions(
       error:
         'A conversation reference belongs to a different Station access scope. Remove it or return to that scope before sending.',
     };
+  const encodedPullRequestCount =
+    value.split(PULL_REQUEST_TOKEN_PREFIX).length - 1;
+  if (encodedPullRequestCount > MAX_PULL_REQUEST_REFERENCES)
+    return {
+      error: `A message can reference at most ${MAX_PULL_REQUEST_REFERENCES} pull requests.`,
+    };
+  const pullRequests = parseComposerPullRequestReferences(value);
+  if (encodedPullRequestCount !== pullRequests.length)
+    return {
+      error:
+        'A saved pull request reference is damaged. Remove its visible token and choose the pull request again.',
+    };
   const resolvedWorkspace = workspace as string;
   let cursor = 0;
   let text = '';
@@ -69,8 +92,19 @@ export function expandComposerMentions(
       kind: 'reference' as const,
       token: reference,
     })),
+    ...pullRequests.map((pullRequest) => ({
+      kind: 'pull-request' as const,
+      token: pullRequest,
+    })),
   ].sort((a, b) => a.token.canonicalStart - b.token.canonicalStart);
   for (const item of tokens) {
+    if (item.kind === 'pull-request') {
+      // A forge link is public identity; it needs no Station scope check.
+      text += value.slice(cursor, item.token.canonicalStart);
+      text += pullRequestReferenceMarkdown(item.token);
+      cursor = item.token.canonicalEnd;
+      continue;
+    }
     if (item.kind === 'reference') {
       const reference = item.token;
       text += value.slice(cursor, reference.canonicalStart);
@@ -102,5 +136,33 @@ export function expandComposerMentions(
       sessionReferenceReadInstruction(
         references.map((reference) => reference.conversationId),
       ),
+  };
+}
+
+/**
+ * The draft with a citation's anchor at the composer's caret, and the
+ * display offset just after it. The caret counts only while the textarea
+ * shows this draft (`shown`); otherwise the anchor goes at the end. Loaded
+ * with the rest of the send-time token code, not at startup.
+ */
+export function insertCitationAnchor(
+  value: string,
+  composer: { shown: string; caret: number } | null,
+  citation: { id: string; text: string },
+): { value: string; caretAfter: number | null } {
+  const anchors = parseComposerCitationAnchors(value);
+  if (anchors.length >= MAX_COMPOSER_CITATIONS)
+    throw new StationUiError(
+      `A reply can cite at most ${MAX_COMPOSER_CITATIONS} passages. Remove one to add another.`,
+    );
+  const display = composerDisplayValue(value);
+  const caret = composer?.shown === display ? composer.caret : display.length;
+  const next = insertComposerCitationAnchor(value, caret, {
+    label: citationLabel(citation.text, new Set(anchors.map((a) => a.label))),
+    citationId: citation.id,
+  });
+  return {
+    value: next,
+    caretAfter: citationAnchorDisplayEnd(next, citation.id),
   };
 }

@@ -644,7 +644,9 @@ describe('portable archive workflow paths filter', () => {
       'pnpm-workspace.yaml',
       'schemas/app.schema.json',
       'examples/registry/default.json',
-      'examples/matt-pocock-engineering/plugin.json',
+      'examples/minimal-layout/plugin.json',
+      'examples/registry/kontour.json',
+      'examples/registry/optional-packages.json',
       ...STATION_DOCS_INPUT_PATHS,
     ];
     expect(required.filter((file) => !covered(file))).toEqual([]);

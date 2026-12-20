@@ -38,7 +38,10 @@ export interface ConversationReaderProps {
   apiBase?: string;
   session: Pick<OrchestrationSessionSummary, 'threadId' | 'conversationId'> &
     Partial<
-      Pick<OrchestrationSessionSummary, 'lifecycleState' | 'assignedAgentSlug'>
+      Pick<
+        OrchestrationSessionSummary,
+        'lifecycleState' | 'assignedAgentSlug' | 'conversationActivity'
+      >
     >;
   agentLabel: string;
   agents?: ReturnType<typeof useAgents>;

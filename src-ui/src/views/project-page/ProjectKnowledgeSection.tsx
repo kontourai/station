@@ -19,7 +19,11 @@ import {
   TimeGlyph,
 } from '../../components/icons/Glyph';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
-import { describeReadFailure, ErrorState } from '../../components/state';
+import {
+  describeReadFailure,
+  describeWriteFailure,
+  ErrorState,
+} from '../../components/state';
 import { plural } from '../../utils/plural';
 import {
   type KnowledgeScanResult,
@@ -466,7 +470,7 @@ export function ProjectKnowledgeSection({
               description={uploadFailures
                 .map(
                   ({ filename, error }) =>
-                    `${filename}: ${describeReadFailure(error)}`,
+                    `${filename}: ${describeWriteFailure(error, 'upload this file')}`,
                 )
                 .join(' ')}
             />

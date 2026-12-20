@@ -4,6 +4,7 @@ import {
   navigationStore,
   TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY,
 } from '../contexts/navigation-store';
+import { pushStationHistoryEntry } from '../contexts/station-history-bridge';
 import {
   dropReturnIntent,
   dropReturnIntentUnlessAt,
@@ -81,6 +82,7 @@ export function useSectionNavigation(
   fallbackSection = allowedSections[0] ?? '',
   options: SectionNavigationOptions = {},
 ) {
+  const pathname = window.location.pathname;
   const queryKey = options.queryKey ?? 'section';
   const legacyQueryKey = options.legacyQueryKey;
   const aliasesKey = JSON.stringify(options.sectionAliases ?? {});
@@ -109,6 +111,12 @@ export function useSectionNavigation(
     (event?: Event) => {
       // Back or Forward to anywhere but the announced return ends its intent.
       if (event?.type === 'popstate') dropReturnIntentUnlessAt(window.location);
+      // Navigation dispatches popstate before the outgoing page unmounts.
+      // Only the destination can validate its own section names.
+      if (window.location.pathname !== pathname) {
+        cancelFocusRef.current?.();
+        return;
+      }
       const params = new URLSearchParams(window.location.search);
       const requested =
         params.get(queryKey) ??
@@ -160,6 +168,7 @@ export function useSectionNavigation(
       allowed,
       fallbackSection,
       legacyQueryKey,
+      pathname,
       queryKey,
       scrollOnNavigate,
     ],
@@ -211,7 +220,7 @@ export function useSectionNavigation(
           [TRANSCRIPT_CHAT_FRAGMENT_SOURCE_INDEX_KEY]: _readerSourceIndex,
           ...state
         } = source ?? {};
-        window.history.pushState(source == null ? source : state, '', url);
+        pushStationHistoryEntry(source == null ? null : state, url.toString());
         setActiveSection(section);
         cancelFocusRef.current?.();
         cancelFocusRef.current = focusSection(section, scrollOnNavigate);

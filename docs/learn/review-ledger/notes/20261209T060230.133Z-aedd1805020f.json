@@ -1,0 +1,19 @@
+{
+  "revision": "2f49d75f327677ff49a540fc7187fcd59839b978",
+
+  "notes": [
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Inbox and archived request-inspection walkthrough against terminal approval records. The current Station reports a settled link as unavailable across tabs and unrelated read gaps. Live approvals retain their existing exact inspection and review path.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Reviewed the Inbox and archived request-inspection walkthrough against terminal approval records. The current Station reports a settled link as unavailable across tabs and unrelated read gaps. Live approvals retain their existing exact inspection and review path.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Reviewed the Inbox and archived request-inspection walkthrough against terminal approval records. The current Station reports a settled link as unavailable across tabs and unrelated read gaps. Live approvals retain their existing exact inspection and review path.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the Inbox and archived request-inspection walkthrough against terminal approval records. The current Station reports a settled link as unavailable across tabs and unrelated read gaps. Live approvals retain their existing exact inspection and review path.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the Inbox and archived request-inspection walkthrough against terminal approval records. The current Station reports a settled link as unavailable across tabs and unrelated read gaps. Live approvals retain their existing exact inspection and review path.","inputs":["src-ui/src/pages/NotificationsPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the notification wire status contract and SDK and shared integration references. The existing five wire values and payload shape are unchanged. The runtime status inventory derives the same public union and lets the UI test every terminal value against the SDK live-status list.","inputs":["packages/contracts/src/notification.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Reviewed the notification wire status contract and SDK and shared integration references. The existing five wire values and payload shape are unchanged. The runtime status inventory derives the same public union and lets the UI test every terminal value against the SDK live-status list.","inputs":["packages/contracts/src/notification.ts"]}
+  ]
+}

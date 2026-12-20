@@ -60,6 +60,7 @@ function setup() {
     listAgents: vi
       .fn()
       .mockResolvedValue([{ slug: 'station', name: 'Default' }]),
+    getAgent: vi.fn(),
     loadAgentSpec: vi.fn().mockResolvedValue({ name: 'Default' }),
     createAgent: vi
       .fn()
@@ -577,22 +578,30 @@ describe('Agent Routes', () => {
 
   test('PUT /:slug with project: null clears ownership; omitting project preserves it (station#1004 §4)', async () => {
     const { app, agentService } = setup();
-    await app.request('/station', {
+    agentService.getAgent.mockResolvedValueOnce({
+      name: 'Default',
+      project: 'sample',
+    });
+
+    const cleared = await app.request('/station', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'Updated', project: null }),
     });
-    expect(agentService.updateAgent).toHaveBeenCalledWith('station', {
+    expect(cleared.status).toBe(200);
+    expect(agentService.getAgent).toHaveBeenCalledWith('station');
+    expect(agentService.updateAgent).toHaveBeenNthCalledWith(1, 'station', {
       name: 'Updated',
       project: null,
     });
 
-    await app.request('/station', {
+    const omitted = await app.request('/station', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'Updated Again' }),
     });
-    expect(agentService.updateAgent).toHaveBeenLastCalledWith('station', {
+    expect(omitted.status).toBe(200);
+    expect(agentService.updateAgent).toHaveBeenNthCalledWith(2, 'station', {
       name: 'Updated Again',
     });
   });

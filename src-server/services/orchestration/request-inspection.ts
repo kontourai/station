@@ -1,13 +1,24 @@
 import {
+  ATTENTION_DECISION_BODY_MAX_CHARS,
   ATTENTION_REQUEST_ID_MAX_CHARS,
   type AttentionRequestInspection,
   type AttentionRequestReference,
 } from '@kontourai/station-contracts/attention';
-import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
+import { approvalChoicesOutsideOwnerChat } from '@kontourai/station-contracts/input-request';
 import {
-  inputRequestFromRequestEvent,
+  hasRuntimeEventContentRefs,
+  isRuntimeEventContentRef,
+  requestBoundCallIds,
+} from '@kontourai/station-contracts/runtime-event-content';
+import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
+import { displayMultilineText } from '@kontourai/station-shared/display-text';
+import {
   inputRequestUrlFromRequestEvent,
+  isCardAnsweredRequestEvent,
 } from '@kontourai/station-shared/input-request';
+import { redactSecrets } from '@kontourai/station-shared/redaction';
+import { toolRequestFromPayload } from '@kontourai/station-shared/tool-request-preview';
+import { approvalContentBinding } from './event-content-spill.js';
 import type { EventStore } from './event-store.js';
 import { presentOpenRequest } from './request-presentation.js';
 
@@ -59,8 +70,83 @@ type InspectedRequestFact =
     >
   | Exclude<AttentionRequestInspection, { state: 'open' }>;
 
+/** Only structured, complete call arguments can support a decision in a row. */
+function inlineDecisionBody(
+  event: RequestOpenedEvent,
+  store?: Pick<EventStore, 'boundToolStartedEvents'>,
+): string | undefined {
+  const payload = event.payload;
+  if (
+    !payload ||
+    event.spilledContent ||
+    hasRuntimeEventContentRefs(payload) ||
+    payload.inputRequest !== undefined ||
+    payload.mcpElicitation !== undefined ||
+    payload.questionnaire !== undefined ||
+    payload.networkApprovalContext != null ||
+    payload.grantRoot != null
+  )
+    return undefined;
+
+  const boundIds = requestBoundCallIds(event);
+  if (boundIds.length > 1) return undefined;
+  if (boundIds.length) {
+    try {
+      const bound = store?.boundToolStartedEvents(event.threadId, boundIds);
+      if (
+        !bound?.length ||
+        bound.some(
+          (tool) => tool.spilledContent || hasRuntimeEventContentRefs(tool),
+        )
+      )
+        return undefined;
+    } catch {
+      return undefined;
+    }
+  }
+  const { toolName, toolInput } = toolRequestFromPayload(payload);
+  let body: string | undefined;
+  if (
+    event.provider === 'codex' &&
+    typeof payload.command === 'string' &&
+    (payload.kind === undefined || payload.kind === 'command') &&
+    payload.command.trim()
+  ) {
+    body =
+      typeof payload.cwd === 'string' && payload.cwd.trim()
+        ? `${payload.command}
+
+Working directory: ${payload.cwd}`
+        : payload.command;
+  } else if (toolName && toolInput && typeof toolInput === 'object') {
+    body = `${toolName}
+${JSON.stringify(toolInput, null, 2)}`;
+  }
+  if (
+    !body?.trim() ||
+    body.length > ATTENTION_DECISION_BODY_MAX_CHARS ||
+    redactSecrets(body) !== body
+  )
+    return undefined;
+  // Check that safe display changes only ASCII padding. Preserve it in the
+  // approved text, where whitespace can matter to a command or argument.
+  const withoutPadding = body
+    .split('\n')
+    .map((line) => line.replace(/^ +| +$/g, '').replace(/ +/g, ' '))
+    .filter(Boolean)
+    .join('\n');
+  return displayMultilineText(body) === withoutPadding ? body : undefined;
+}
+
 export function inspectRequestEvent(
-  store: Pick<EventStore, 'readCurrentRequestEvent'> | undefined,
+  store:
+    | Pick<
+        EventStore,
+        | 'readCurrentRequestEvent'
+        | 'boundToolStartedEvents'
+        | 'resolveCanonicalEventContent'
+      >
+    | undefined,
   reference: AttentionRequestReference,
   expectedProvider?: string,
 ): InspectedRequestFact {
@@ -117,22 +203,72 @@ export function inspectRequestEvent(
     !Number.isFinite(Date.parse(event.createdAt)) ||
     typeof event.title !== 'string' ||
     (event.description !== undefined &&
-      typeof event.description !== 'string') ||
+      typeof event.description !== 'string' &&
+      !isRuntimeEventContentRef(event.description)) ||
     (event.payload !== undefined &&
       (!event.payload ||
         typeof event.payload !== 'object' ||
         Array.isArray(event.payload)))
   )
     return unavailable();
+  const decisionBody = inlineDecisionBody(
+    event,
+    store?.boundToolStartedEvents
+      ? { boundToolStartedEvents: store.boundToolStartedEvents.bind(store) }
+      : undefined,
+  );
+  const withoutOwnerOnlyChoices = approvalChoicesOutsideOwnerChat(
+    event.allowedDecisions,
+  );
+  const canLoadAllow =
+    withoutOwnerOnlyChoices === undefined ||
+    withoutOwnerOnlyChoices.some((choice) => choice.decision === 'accept');
+  let allowedDecisions = withoutOwnerOnlyChoices;
+  let approvalContentDigest: string | undefined;
+  if (canLoadAllow) {
+    try {
+      const binding = approvalContentBinding(event, (callIds) =>
+        store.boundToolStartedEvents(reference.threadId, callIds),
+      );
+      if (binding.required) {
+        approvalContentDigest = binding.viewedContentDigest;
+        allowedDecisions ??= approvalChoicesOutsideOwnerChat(
+          store.resolveCanonicalEventContent(event).allowedDecisions,
+        );
+      }
+    } catch {
+      return unavailable();
+    }
+  }
   return {
     state: 'open',
     reference,
+    ...(approvalContentDigest ? { approvalContentDigest } : {}),
     provider: event.provider,
     requestType: event.requestType as 'approval' | 'permission',
     ...presentOpenRequest(event),
+    ...(decisionBody ? { decisionBody } : {}),
     ...(event.guardianReason ? { guardianReason: event.guardianReason } : {}),
     openedAt: event.createdAt,
-    ...(inputRequestFromRequestEvent(event) ? { requiresAnswers: true } : {}),
+    ...(allowedDecisions
+      ? {
+          allowedDecisions: allowedDecisions
+            .filter(
+              (choice) =>
+                choice.decision === 'accept' || choice.decision === 'decline',
+            )
+            .map((choice) =>
+              choice.decision === 'accept'
+                ? { ...choice, label: 'Approve once' }
+                : choice,
+            ),
+        }
+      : {}),
+    ...(allowedDecisions &&
+    !allowedDecisions.some((choice) => choice.decision === 'accept')
+      ? { approvalOnceUnavailable: true as const }
+      : {}),
+    ...(isCardAnsweredRequestEvent(event) ? { requiresAnswers: true } : {}),
   };
 }
 

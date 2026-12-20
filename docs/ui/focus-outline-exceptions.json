@@ -2,9 +2,24 @@
   "policy": "Legacy outline suppressions remain keyboard-visible through the global :focus-visible floor. New suppressions require explicit review and inventory.",
   "exceptions": [
     {
+      "path": "src-ui/src/views/agent-editor/AgentPage.css",
+      "selector": ".agent-page__panel:focus, .agent-page__panel [tabindex=\"-1\"]:focus, .agent-page__mobile-actions:focus, .agent-page__mobile-actions [tabindex=\"-1\"]:focus",
+      "reason": "Agent panels and the phone action bar take programmatic transition focus. Controls retain their focus treatment. first-release-s1.browser.test.tsx checks the focused containers at desktop and phone widths."
+    },
+    {
       "path": "src-ui/src/components/acp-connections/ACPConnections.css",
       "selector": ".engine-setup:focus",
       "reason": "Programmatic section focus is not a visible control; the panel keeps its keyboard ring."
+    },
+    {
+      "path": "src-ui/src/components/chat-dock/MobileInboxPanel.css",
+      "selector": ".mobile-inbox:focus, .mobile-inbox:focus-visible",
+      "reason": "The phone dock sheet's panel takes programmatic focus (tabIndex -1) so the sheet is announced; it is a container, not a control, so it paints no ring. Every control inside keeps the global keyboard ring (phone-shell-polish.chromium.test.tsx checks both)."
+    },
+    {
+      "path": "src-ui/src/components/chat-dock/ChatDockInboxPanel.css",
+      "selector": ".chat-dock-inbox:focus, .chat-dock-inbox:focus-visible",
+      "reason": "The desktop dock chats panel takes programmatic focus (tabIndex -1) so it is announced; it is a container, not a control, so it paints no ring. Every control inside keeps the global keyboard ring (phone-shell-polish.chromium.test.tsx checks both)."
     },
     {
       "path": "src-ui/src/components/chat-start/StartComposer.css",
@@ -15,11 +30,6 @@
       "path": "src-ui/src/components/CommandPalette.css",
       "selector": ".command-palette__search-field .command-palette__input:focus-visible",
       "reason": "The search row around the icon and input is the visible field and draws the 2px focus ring, as chat-input__capsule does, whenever its input matches :focus-visible. field-focus-ring.browser.test.tsx verifies the input has no inner outline and the row is ringed."
-    },
-    {
-      "path": "src-ui/src/components/session/ChatModelPopover.css",
-      "selector": ".chat-model-popover__search input:focus",
-      "reason": "The search field wraps the icon and input and draws the full focus ring with :focus-within. The input suppresses its duplicate inner ring for keyboard and pointer focus."
     },
     {
       "path": "packages/connect/src/react/ConnectionManagerModal.css",
@@ -74,21 +84,6 @@
     {
       "path": "src-ui/src/components/editor-controls.css",
       "selector": ".editor-input, .editor-textarea, .editor-select",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/components/modals/ImportSkillsModal.css",
-      "selector": ".import-modal__desc-input",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/components/modals/ImportSkillsModal.css",
-      "selector": ".import-modal__name-input",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/components/modals/PromptModal.css",
-      "selector": ".prompt-modal__input",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },
     {
@@ -159,11 +154,6 @@
     {
       "path": "src-ui/src/views/ScheduleView.css",
       "selector": ".schedule__field input, .schedule__field textarea, .schedule__field select",
-      "reason": "Legacy suppression covered by the global keyboard-focus floor."
-    },
-    {
-      "path": "src-ui/src/views/SettingsView.css",
-      "selector": ".settings__field input:focus, .settings__field textarea:focus, .settings__field select:focus, .voice-provider-section__select:focus",
       "reason": "Legacy suppression covered by the global keyboard-focus floor."
     },
     {

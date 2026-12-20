@@ -28,6 +28,7 @@ async function openBundledPluginInDiscover(
   if (await decideLater.isVisible().catch(() => false)) {
     await decideLater.click();
   }
+  await page.getByRole('checkbox', { name: 'Show examples' }).check();
   const card = page.getByRole('listitem', { name: PLUGIN_NAME });
   await expect(card).toBeVisible();
   return card;
@@ -44,6 +45,7 @@ async function openMinimalWorkspacePane(
   slug: string,
 ): Promise<string> {
   await page.goto(`/projects/${slug}`);
+  await page.getByText('Open workspace', { exact: true }).click();
   await page.getByRole('button', { name: '+ Add pane', exact: true }).click();
   await page
     .getByRole('dialog', { name: 'Add workspace pane' })
@@ -145,6 +147,7 @@ test.describe('Bundled plugin registry lifecycle', () => {
       // A reload must project the persisted registry alias as installed, not
       // merely preserve optimistic client mutation state.
       await page.reload();
+      await page.getByRole('checkbox', { name: 'Show examples' }).check();
       await expect(
         page
           .getByRole('listitem', { name: PLUGIN_NAME })

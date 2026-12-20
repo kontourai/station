@@ -1,4 +1,5 @@
 /** @vitest-environment jsdom */
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, test } from 'vitest';
@@ -152,18 +153,22 @@ describe('what the result says', () => {
 });
 
 describe('a send waiting on a grant keeps its approval row', () => {
-  test('so Allow and Deny are still there, and "Sent to" is not claimed yet', () => {
+  test('so Allow and Deny are still there, and "Sent to" is not claimed yet', async () => {
     render(
       <ToolCallDisplay
         toolCall={call({
           needsApproval: true,
           approvalId: 'approval-1',
+          allowedDecisions: approvalDecisions(),
           state: 'awaiting-approval',
         })}
         onApprove={() => undefined}
       />,
     );
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    // The approval controls load on demand (#5869).
+    expect(
+      await screen.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
     expect(document.querySelector('.agent-outgoing')).toBeNull();
   });
 });

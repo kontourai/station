@@ -213,7 +213,7 @@ export type HomeTransferDecisionAdvanceObservation = {
   executionAuthorityTransferred: false;
   executionResumeAvailable: false;
 } & (
-  | { outcome: 'decision-committed' }
+  | { outcome: 'decision-committed'; roomActivated?: true }
   | {
       outcome: 'pending';
       reason:

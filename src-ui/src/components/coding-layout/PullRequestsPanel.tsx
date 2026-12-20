@@ -2,6 +2,7 @@ import type {
   ConversationPullRequestLinkObservation,
   PullRequestLinkIdentity,
 } from '@kontourai/station-contracts/conversation-pull-request-links';
+import { pullRequestWording } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { PullRequest } from '@kontourai/station-contracts/pull-request-provider';
 import {
   useCheckoutPullRequestPages,
@@ -9,7 +10,7 @@ import {
   usePullRequestsQuery,
 } from '@kontourai/station-sdk';
 import { Input, Select } from '@kontourai/ui/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
@@ -35,8 +36,10 @@ import {
   linkKey,
   useConversationPullRequestLinks,
 } from '../pull-requests/useConversationPullRequestLinks';
+import { SplitPaneCompanion } from '../SplitPaneCompanion';
 import { Empty, FilteredEmpty, SkeletonBlock, SkeletonList } from '../state';
 import { PullRequestDependencyStacks } from './PullRequestDependencyStacks';
+import { createStackSelector } from './pull-request-dependency-stacks';
 import './PullRequestsPanel.css';
 
 const loadReview = () =>
@@ -203,7 +206,10 @@ export function PullRequestsPanel({
 }) {
   const activeChat = useNavigation((state) => state.activeChat);
   const compact = useSurfaceVisibilityFlags().has('pull-request-workspace');
+  const selectionGuard = useRef<((next: () => void) => void) | null>(null);
+  const rail = useRef<HTMLElement>(null);
   const [search, setSearch] = useState('');
+  const [inCheckout, setInCheckout] = useState(!!initialSelected);
   const [selected, setSelected] = useState<PullRequestLinkIdentity | null>(
     initialSelected,
   );
@@ -286,9 +292,72 @@ export function PullRequestsPanel({
     !pageResults.at(-1)?.available;
   const chatLinks = useConversationPullRequestLinks(activeChat ?? '');
 
-  if (context.isLoading || (context.isPending && !context.data))
+  const listed = [
+    ...new Map(
+      [
+        ...(result?.data ?? []),
+        ...pageResults.flatMap((page) =>
+          page?.available ? (page.data ?? []) : [],
+        ),
+      ].map((pullRequest) => [pullRequest.ref, pullRequest] as const),
+    ).values(),
+  ];
+
+  const selectStacks = useMemo(createStackSelector, []);
+  const stacks = selectStacks(
+    listed,
+    new Date(pullRequests.dataUpdatedAt || Date.now()).toISOString(),
+  );
+  const layer =
+    selected && !lastKnown
+      ? stacks.find(
+          (stack) =>
+            stack.layers.length > 1 &&
+            stack.layers.some(
+              (item) => linkKey(item.pullRequest) === linkKey(selected),
+            ),
+        )
+      : undefined;
+  const position = layer?.layers.findIndex(
+    (item) => linkKey(item.pullRequest) === linkKey(selected!),
+  );
+  const active = selected
+    ? listed.find((item) => linkKey(item) === linkKey(selected))
+    : undefined;
+  const parent =
+    layer?.state === 'ordered'
+      ? layer.layers.find(
+          (item) => item.pullRequest.sourceBranch === active?.targetBranch,
+        )?.pullRequest
+      : undefined;
+  const open = (link: PullRequestLinkIdentity) => {
+    if (selected && linkKey(selected) === linkKey(link)) return;
+    const select = () => {
+      setFocusReviewTitle(compact);
+      setInCheckout(!!identity && sameRepository(link, identity));
+      setSelected(link);
+    };
+    if (selectionGuard.current) selectionGuard.current(select);
+    else select();
+  };
+  const stackContext =
+    layer && position !== undefined ? (
+      <>
+        {layer.reason ?? `Stack · ${position + 1} of ${layer.layers.length}`}
+        {parent && (
+          <Button onClick={() => open(parent)}>
+            Based on {pullRequestWording(parent).reference}
+          </Button>
+        )}
+      </>
+    ) : undefined;
+  const keepReview = compact && !!selected;
+  if (
+    !keepReview &&
+    (context.isLoading || (context.isPending && !context.data))
+  )
     return <ListSkeleton compact={compact} />;
-  if (context.error && !context.data) {
+  if (!keepReview && context.error && !context.data) {
     return (
       <Note
         tone="error"
@@ -297,7 +366,7 @@ export function PullRequestsPanel({
       />
     );
   }
-  if (!context.data?.available) {
+  if (!keepReview && !context.data?.available) {
     // #1536 G5: a checkout with no remote is the ordinary local repository —
     // nothing is broken and nothing the operator asked for is missing. The
     // cause comes from the server (`PullRequestUnavailableCause`), never
@@ -315,48 +384,54 @@ export function PullRequestsPanel({
       />
     );
   }
-  if (selected) {
-    return (
-      <LazyBoundary
-        load={loadReview}
-        componentProps={{
-          target: {
-            provider: selected.provider,
-            host: selected.host,
-            owner: selected.repository.owner,
-            repository: selected.repository.name,
-            ref: selected.ref,
-            project: projectSlug,
-            ...(identity && sameRepository(selected, identity)
-              ? { repositoryRootHint: activeRepoRoot ?? undefined }
-              : {}),
-          },
-          onBack: () => {
-            setReturnFocusTo(linkKey(selected));
-            setSelected(null);
-          },
-          focusTitleOnOpen: focusReviewTitle,
-          linkedGroups: activeChat
-            ? [
-                ...new Set(
-                  (chatLinks.links.data?.links ?? [])
-                    .filter((link) => linkKey(link) === linkKey(selected))
-                    .flatMap((link) =>
-                      link.source === 'explicit' ||
-                      link.source === 'task-declared'
-                        ? [rowGroup(link.source)]
-                        : [],
-                    ),
-                ),
-              ]
-            : undefined,
-        }}
-        pending={<SkeletonBlock label="Opening pull request review" />}
-      />
-    );
-  }
-  if (pullRequests.isLoading) return <ListSkeleton compact={compact} />;
-  if (pullRequests.error && !lastKnown) {
+  const review = selected ? (
+    <LazyBoundary
+      load={loadReview}
+      componentProps={{
+        selectionGuard,
+        stackContext,
+        initialChecks:
+          compact &&
+          !!active?.snapshot?.checks &&
+          active.snapshot.checks !== 'passing',
+        target: {
+          provider: selected.provider,
+          host: selected.host,
+          owner: selected.repository.owner,
+          repository: selected.repository.name,
+          ref: selected.ref,
+          project: projectSlug,
+          ...(inCheckout
+            ? { repositoryRootHint: activeRepoRoot ?? undefined }
+            : {}),
+        },
+        onBack: () => {
+          setReturnFocusTo(linkKey(selected));
+          setSelected(null);
+        },
+        focusTitleOnOpen: focusReviewTitle,
+        linkedGroups: activeChat
+          ? [
+              ...new Set(
+                (chatLinks.links.data?.links ?? [])
+                  .filter((link) => linkKey(link) === linkKey(selected))
+                  .flatMap((link) =>
+                    link.source === 'explicit' ||
+                    link.source === 'task-declared'
+                      ? [rowGroup(link.source)]
+                      : [],
+                  ),
+              ),
+            ]
+          : undefined,
+      }}
+      pending={<SkeletonBlock label="Opening pull request review" />}
+    />
+  ) : null;
+  if (review && !compact) return review;
+  if (!review && pullRequests.isLoading)
+    return <ListSkeleton compact={compact} />;
+  if (!review && pullRequests.error && !lastKnown) {
     return (
       <Note
         tone="error"
@@ -366,7 +441,7 @@ export function PullRequestsPanel({
     );
   }
 
-  if (!result?.available) {
+  if (!review && !result?.available) {
     return (
       <Note
         tone="error"
@@ -375,16 +450,6 @@ export function PullRequestsPanel({
       />
     );
   }
-  const listed = [
-    ...new Map(
-      [
-        ...(result.data ?? []),
-        ...pageResults.flatMap((page) =>
-          page?.available ? (page.data ?? []) : [],
-        ),
-      ].map((pullRequest) => [pullRequest.ref, pullRequest] as const),
-    ).values(),
-  ];
   const query = compact ? search.trim().toLowerCase() : '';
   const visible = listed.filter(
     (pullRequest) =>
@@ -392,7 +457,7 @@ export function PullRequestsPanel({
       (!query ||
         [
           pullRequest.title,
-          `#${pullRequest.ref}`,
+          pullRequestWording(pullRequest).reference,
           pullRequest.author.login,
           pullRequest.sourceBranch,
           pullRequest.targetBranch,
@@ -421,10 +486,6 @@ export function PullRequestsPanel({
       .filter((link) => link.source === 'explicit')
       .map((link) => [linkKey(link), link] as const),
   );
-  const open = (link: PullRequestLinkIdentity) => {
-    setFocusReviewTitle(false);
-    setSelected(link);
-  };
   const openLinked = (link: ConversationPullRequestLinkObservation) => {
     if (onOpenLinkedAsPane?.(link) === true) return;
     open(link);
@@ -451,7 +512,8 @@ export function PullRequestsPanel({
     const status = link.status;
     // A link elsewhere names its host: two hosts may hold the
     // same owner/name/number, and they are two pull requests.
-    const reference = `${link.host}/${link.repository.owner}/${link.repository.name} #${link.ref}`;
+    const number = pullRequestWording(link).reference;
+    const reference = `${link.host}/${link.repository.owner}/${link.repository.name} ${number}`;
     const title = status.state === 'current' ? status.title : reference;
     if (
       query &&
@@ -493,7 +555,7 @@ export function PullRequestsPanel({
             overflow={unlinkAction(
               link.source === 'explicit' ? link : undefined,
             )}
-            overflowLabel={`More actions for #${link.ref}`}
+            overflowLabel={`More actions for ${number}`}
           />
         ),
       },
@@ -512,6 +574,7 @@ export function PullRequestsPanel({
       : links.find((link) => linkKey(link) === key)?.source;
     const { additions, deletions, changedFiles, updatedAt } =
       pullRequest.snapshot ?? {};
+    const number = pullRequestWording(pullRequest).reference;
     const stats =
       additions !== undefined &&
       deletions !== undefined &&
@@ -524,7 +587,7 @@ export function PullRequestsPanel({
         <PullRequestRow
           key={pullRequest.ref}
           title={pullRequest.title}
-          reference={`#${pullRequest.ref}`}
+          reference={number}
           compactState={compact ? displayedState(pullRequest) : undefined}
           chips={rowChips(pullRequest, compact).slice(compact ? 1 : 0)}
           meta={
@@ -555,6 +618,7 @@ export function PullRequestsPanel({
             )
           }
           current={!compact && current}
+          selected={compact && !!selected && key === linkKey(selected)}
           openRef={rowRef(key)}
           onOpen={() => open(pullRequest)}
           overflow={[
@@ -565,12 +629,12 @@ export function PullRequestsPanel({
             },
             ...unlinkAction(explicitByKey.get(key)),
           ]}
-          overflowLabel={`More actions for #${pullRequest.ref}`}
+          overflowLabel={`More actions for ${number}`}
         />
       ),
     };
   });
-  return (
+  const list = (
     <section
       className={`pull-requests-panel${compact ? ' pull-requests-panel--preview' : ''}`}
       aria-label="Pull requests"
@@ -734,11 +798,75 @@ export function PullRequestsPanel({
       {!lastKnown && (
         <PullRequestDependencyStacks
           pullRequests={listed}
+          stacks={stacks}
           observedAt={observedAt}
           onOpen={open}
         />
       )}
     </section>
+  );
+  if (!compact) return list;
+  return (
+    <SplitPaneCompanion
+      className="pull-requests-workspace"
+      inspection={{ containerFit: true }}
+      companion={
+        review && (
+          <section
+            className="pull-requests-workspace__review"
+            data-companion-content=""
+          >
+            {review}
+          </section>
+        )
+      }
+    >
+      <nav
+        ref={rail}
+        aria-label="Pull request navigation"
+        className="pull-requests-workspace__list"
+        onKeyDown={(event) => {
+          if (
+            event.altKey ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            !['ArrowDown', 'ArrowUp'].includes(event.key) ||
+            !(event.target instanceof HTMLButtonElement)
+          )
+            return;
+          const buttons = [...rowButtons.current.values()]
+            .filter((button) => rail.current?.contains(button))
+            .sort((a, b) =>
+              a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING
+                ? -1
+                : 1,
+            );
+          const index = buttons.indexOf(event.target);
+          if (index < 0) return;
+          event.preventDefault();
+          buttons[index + (event.key === 'ArrowDown' ? 1 : -1)]?.focus();
+        }}
+      >
+        {context.isLoading || pullRequests.isLoading ? (
+          <ListSkeleton compact />
+        ) : !identity ? (
+          <Note
+            tone="error"
+            text="Repository context is unavailable"
+            onRetry={() => void context.refetch()}
+          />
+        ) : !result?.available || (pullRequests.error && !lastKnown) ? (
+          <Note
+            tone="error"
+            text={result?.reason ?? 'Pull requests could not be read'}
+            onRetry={() => void pullRequests.refetch()}
+          />
+        ) : (
+          list
+        )}
+      </nav>
+    </SplitPaneCompanion>
   );
 }
 
@@ -837,15 +965,16 @@ export function CurrentBranchPullRequestLine({
         )
       : undefined;
   if (!pullRequest) return null;
+  const wording = pullRequestWording(pullRequest);
   return (
     <button
       type="button"
       className="pull-requests-panel__branch-line"
-      aria-label={`Open pull request #${pullRequest.ref}: ${pullRequest.title}`}
+      aria-label={`Open ${wording.noun} ${wording.reference}: ${pullRequest.title}`}
       onClick={() => onOpen(pullRequest)}
     >
       <span className="pull-requests-panel__branch-line-reference">
-        PR #{pullRequest.ref}
+        {wording.abbreviation} {wording.reference}
       </span>
       <span className="pull-requests-panel__branch-line-title">
         {pullRequest.title}

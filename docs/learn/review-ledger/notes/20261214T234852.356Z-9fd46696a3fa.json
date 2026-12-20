@@ -1,0 +1,65 @@
+{
+  "revision": "d2619ea12bd90bbe42dd57435cb6ff5f1e3431a7",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked saved and pre-save provider checks, catalogue discovery and chat fallback. Both saved surfaces use fixed messages, and only a debug diagnostic carries redacted transport details.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/reference/api.md","note":"Traced POST /api/connections/:id/test through testConnection, probeModelConnection, and checkEvidenceFor. Route tests exercise a DNS failure with an unknown host, path and token, and assert the discovery response and explicit receipt exclude all three.","inputs":["docs/reference/api.md","src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the logger tee and ServerLogReader. Local reads retain the diagnostic, while stdout and redacted searches suppress the field. The separate process log can still include third-party text.","inputs":["docs/reference/config.md","src-server/services/infra/server-log-reader.ts","src-server/utils/logger.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked DiagnosticsService.generateBundle, the log size cap, and both UI download actions. Bundles with log text have a sharing warning. The process log remains best-effort redacted.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked machine relationship guidance. Provider failure wording does not change Station addresses, device grants or authentication.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked terminal and integration callers. Provider check reasons changed, with no change to route fields, scopes, terminal or integration contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked terminal and integration callers. Provider check reasons changed, with no change to route fields, scopes, terminal or integration contracts.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked settings architecture and abstraction references. The diagnostic rendering change adds no setting or secret storage mode.","inputs":["docs/reference/config.md"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked settings architecture and abstraction references. The diagnostic rendering change adds no setting or secret storage mode.","inputs":["docs/reference/config.md"]},
+
+    {"path":"README.md","note":"Checked entry points, integration and triage references. The optional bundle warning does not change the CLI syntax, doctor schema or installation instructions.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked entry points, integration and triage references. The optional bundle warning does not change the CLI syntax, doctor schema or installation instructions.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked entry points, integration and triage references. The optional bundle warning does not change the CLI syntax, doctor schema or installation instructions.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked entry points, integration and triage references. The optional bundle warning does not change the CLI syntax, doctor schema or installation instructions.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"packages/cli/README.md","note":"Checked entry points, integration and triage references. The optional bundle warning does not change the CLI syntax, doctor schema or installation instructions.","inputs":["docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the connection service callers, catalogue receipts, readiness and smoke boundaries against the module map, API and E2E references. The fixed public messages leave health classification, smoke evidence, and routing unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the connection service callers, catalogue receipts, readiness and smoke boundaries against the module map, API and E2E references. The fixed public messages leave health classification, smoke evidence, and routing unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the connection service callers, catalogue receipts, readiness and smoke boundaries against the module map, API and E2E references. The fixed public messages leave health classification, smoke evidence, and routing unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the connection service callers, catalogue receipts, readiness and smoke boundaries against the module map, API and E2E references. The fixed public messages leave health classification, smoke evidence, and routing unchanged.","inputs":["src-server/services/connections/connection-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the Diagnostics row and download action against Settings architecture, deep links, browser, telemetry and module references. Only the warning copy changed. Section identifiers and controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the Diagnostics row and download action against Settings architecture, deep links, browser, telemetry and module references. Only the warning copy changed. Section identifiers and controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Checked the Diagnostics row and download action against Settings architecture, deep links, browser, telemetry and module references. Only the warning copy changed. Section identifiers and controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the Diagnostics row and download action against Settings architecture, deep links, browser, telemetry and module references. Only the warning copy changed. Section identifiers and controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Diagnostics row and download action against Settings architecture, deep links, browser, telemetry and module references. Only the warning copy changed. Section identifiers and controls are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Verified the default query redacts diagnostic fields before matching and local reads still return stored fields. Bound owner and consent checks are unchanged.","inputs":["src-server/services/infra/server-log-reader.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the message-first logging contract, caller context, durable tee and redacted stdout against the config, backend, frontend, responsive, theme and telemetry guidance. Diagnostic masking preserves the logging API, levels and opt-outs.","inputs":["src-server/utils/logger.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the message-first logging contract, caller context, durable tee and redacted stdout against the config, backend, frontend, responsive, theme and telemetry guidance. Diagnostic masking preserves the logging API, levels and opt-outs.","inputs":["src-server/utils/logger.ts"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the message-first logging contract, caller context, durable tee and redacted stdout against the config, backend, frontend, responsive, theme and telemetry guidance. Diagnostic masking preserves the logging API, levels and opt-outs.","inputs":["src-server/utils/logger.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the message-first logging contract, caller context, durable tee and redacted stdout against the config, backend, frontend, responsive, theme and telemetry guidance. Diagnostic masking preserves the logging API, levels and opt-outs.","inputs":["src-server/utils/logger.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the message-first logging contract, caller context, durable tee and redacted stdout against the config, backend, frontend, responsive, theme and telemetry guidance. Diagnostic masking preserves the logging API, levels and opt-outs.","inputs":["src-server/utils/logger.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the message-first logging contract, caller context, durable tee and redacted stdout against the config, backend, frontend, responsive, theme and telemetry guidance. Diagnostic masking preserves the logging API, levels and opt-outs.","inputs":["src-server/utils/logger.ts"]}
+  ]
+}

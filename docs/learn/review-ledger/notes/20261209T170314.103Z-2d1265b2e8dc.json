@@ -1,0 +1,7 @@
+{
+  "revision": "d588791d553397a64e6e82ccc46b8bd49b260c0c",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"#5463: regenerated topic bundle from the reviewed canonical docs (api, sdk, plugins, glossary, personal-boards); the station-docs tool and its contract are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

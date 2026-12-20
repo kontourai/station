@@ -43,11 +43,11 @@
     "access": "public"
   },
   "dependencies": {
-    "@modelcontextprotocol/ext-apps": "^2.0.4",
+    "@modelcontextprotocol/ext-apps": "^2.1.0",
     "@kontourai/station-contracts": "^0.15.0",
     "@kontourai/station-sdk": "^0.15.0",
     "@kontourai/surface": "^6.3.0",
-    "@kontourai/ui": "^1.19.0"
+    "@kontourai/ui": "^1.21.0"
   },
   "peerDependencies": {
     "react": "^18.0.0 || ^19.0.0"

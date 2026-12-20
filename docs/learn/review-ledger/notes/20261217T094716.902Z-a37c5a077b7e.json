@@ -1,0 +1,7 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the palette keycap assertion: palette keycaps now accept the shared Keycap rule's two class spellings (keycap, command-palette__key). Palette behavior and the cited claims are unchanged.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]}
+  ]
+}

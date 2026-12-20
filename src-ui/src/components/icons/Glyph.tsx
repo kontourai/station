@@ -188,6 +188,10 @@ export const MoneyGlyph = /* @__PURE__ */ glyph(
 export const NewChatGlyph = /* @__PURE__ */ glyph(
   'M2.5 3.5h11v8h-6L4 14v-2.5H2.5v-8ZM8 5.5v4M6 7.5h4',
 );
+/** A broken signal: a wifi fan crossed by a slash. The connection is down. */
+export const OfflineGlyph = /* @__PURE__ */ glyph(
+  'M2.5 2.5l11 11M1.8 6a9 9 0 0 1 3-1.8M14.2 6a9 9 0 0 0-4.6-2.3M4.4 9a5.5 5.5 0 0 1 1.9-1.2M11.6 9a5.5 5.5 0 0 0-2.3-1.4M8 12.2h.01',
+);
 export const OutboxGlyph = /* @__PURE__ */ glyph(
   'M3 3h10v10H3V3Zm0 6h3l1 1.5h2L10 9h3M8 8V2m-2 2 2-2 2 2',
 );

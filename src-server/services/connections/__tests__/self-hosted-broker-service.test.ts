@@ -41,6 +41,7 @@ import {
 } from '../self-hosted-broker-client.js';
 import {
   assertSelfHostedBrokerPlatform,
+  inspectBrokerLease,
   SelfHostedBrokerService,
   serializeNativeBrokerRedemptionPayload,
 } from '../self-hosted-broker-service.js';
@@ -626,6 +627,197 @@ describe.runIf(process.platform !== 'win32')(
         JSON.stringify(claims),
       );
     });
+    test('v7 inspection reports missed registration without migrating or renewing and v8 preserves expiry', () => {
+      const path = join(
+        makeWithdrawalTempDir('station-broker-inspect-'),
+        'state.sqlite',
+      );
+      const original = new SelfHostedBrokerService(path, () => 1_000);
+      const { routing, connector } = original.provision(scope);
+      original.close();
+      const db = new DatabaseSync(path);
+      try {
+        db.exec('DROP TABLE broker_pauses;PRAGMA user_version=7');
+        expect(inspectBrokerLease(path, scope, routing)).toEqual({
+          state: 'initial_lease_expired',
+          routingGeneration: 1,
+          revision: 0,
+          lastSeenAt: null,
+          expiresAt: 61_000,
+        });
+        expect(() => inspectBrokerLease(path, scope, connector)).toThrow(
+          'broker_credential_refused',
+        );
+        expect(db.prepare('PRAGMA user_version').get()?.user_version).toBe(7);
+      } finally {
+        db.close();
+      }
+      const migrated = new SelfHostedBrokerService(path);
+      try {
+        expect(() => migrated.register(scope, connector)).toThrow(
+          'broker_credential_refused',
+        );
+        expect(inspectBrokerLease(path, scope, routing).state).toBe(
+          'initial_lease_expired',
+        );
+      } finally {
+        migrated.close();
+      }
+    });
+    test('pause preserves grant boundaries and replay records across restart without extending any lease', () => {
+      const path = join(
+        makeWithdrawalTempDir('station-broker-pause-'),
+        'state.sqlite',
+      );
+      let now = Date.now();
+      let service = new SelfHostedBrokerService(path, () => now);
+      try {
+        const { routing, connector } = service.provision(scope);
+        expect(() => service.pause(scope, connector, 0)).toThrow(
+          'lease_conflict',
+        );
+        const lease = service.register(scope, connector);
+        const issue = () =>
+          service.issueInvitation({
+            scope,
+            routingCredential: routing,
+            brokerOrigin: 'https://broker.example',
+            clientOrigin: scope.browserOrigin,
+            stationSigningKeyId: 'K'.repeat(43),
+            stationSigningGeneration: 2,
+          });
+        const grant = service.redeemInvitation(issue(), scope.browserOrigin);
+        const revoked = service.redeemInvitation(issue(), scope.browserOrigin);
+        service.revokeClientGrant(scope, routing, revoked.credential.id);
+        const pending = issue();
+        const offer = {
+          clientId: 'client-12345678',
+          nonce: 'nonce-12345678',
+          offerSdp: 'offer',
+        };
+        service.open(scope, grant.credential, offer);
+        expect(service.offers(scope, connector)).toHaveLength(1);
+        expect(() => service.pause(scope, routing, 0)).toThrow(
+          'broker_credential_refused',
+        );
+        expect(() => service.pause(scope, connector, 1)).toThrow(
+          'lease_conflict',
+        );
+        service.pause(scope, connector, 0);
+        expect(inspectBrokerLease(path, scope, routing)).toMatchObject({
+          state: 'paused',
+          expiresAt: lease.expiresAt,
+          revision: 1,
+        });
+        service.close();
+        service = new SelfHostedBrokerService(path, () => now);
+        expect(service.isOriginAllowed(scope.browserOrigin)).toBe(false);
+        expect(() => service.renew(scope, connector, 1)).toThrow(
+          'broker_credential_refused',
+        );
+        expect(() =>
+          service.redeemInvitation(pending, scope.browserOrigin),
+        ).toThrow();
+        expect(() => service.register(scope, routing)).toThrow(
+          'broker_credential_refused',
+        );
+        now += 10_000;
+        expect(service.register(scope, connector)).toMatchObject({
+          expiresAt: lease.expiresAt,
+          revision: 1,
+        });
+        expect(service.offers(scope, connector)).toHaveLength(0);
+        expect(() => service.open(scope, grant.credential, offer)).toThrow(
+          'connection_replayed',
+        );
+        expect(service.status(scope, grant.credential).state).toBe('online');
+        expect(() => service.status(scope, revoked.credential)).toThrow(
+          'broker_credential_refused',
+        );
+        expect(
+          service.redeemInvitation(pending, scope.browserOrigin).credential.id,
+        ).toBeTruthy();
+        service.pause(scope, connector, 1);
+        now = lease.expiresAt;
+        expect(() => service.register(scope, connector)).toThrow(
+          'broker_credential_refused',
+        );
+        service.withdraw(scope, connector);
+        expect(inspectBrokerLease(path, scope, routing).state).toBe(
+          'withdrawn',
+        );
+      } finally {
+        service.close();
+      }
+    });
+    test('pause retires native offers, preserves their nonce, and cannot outlive generation replacement', async () => {
+      const path = join(
+        makeWithdrawalTempDir('station-broker-native-pause-'),
+        'broker.sqlite',
+      );
+      const service = new SelfHostedBrokerService(path);
+      try {
+        const { connector, routing } = service.provision(scope);
+        service.register(scope, connector);
+        const client = await createNativeClient();
+        const invitation = service.issueNativeInvitation({
+          scope,
+          routingCredential: routing,
+          brokerOrigin: 'https://broker.example',
+          surface: client.surface,
+          stationSigningKeyId: 'K'.repeat(43),
+          stationSigningGeneration: 1,
+        });
+        const grant = await service.redeemNativeInvitation(
+          invitation,
+          await createNativeProof(invitation, client),
+        );
+        const open = (nonce: string) =>
+          service.openNativeConnection(
+            nativeScope,
+            grant.credential,
+            client.surface,
+            {
+              version: 'station-broker-native-connection-open/v2',
+              nonce,
+              offerSdp: 'offer',
+            },
+          );
+        open('native-before-pause');
+        expect(
+          service.nativeOffers(scope, connector, client.surface),
+        ).toHaveLength(1);
+        service.pause(scope, connector, 0);
+        expect(() => open('native-during-pause')).toThrow(
+          'broker_credential_refused',
+        );
+        service.register(scope, connector);
+        expect(
+          service.nativeOffers(scope, connector, client.surface),
+        ).toHaveLength(0);
+        expect(() => open('native-before-pause')).toThrow(
+          'connection_replayed',
+        );
+        open('native-after-pause');
+        expect(
+          service.nativeOffers(scope, connector, client.surface),
+        ).toHaveLength(1);
+        service.pause(scope, connector, 1);
+        const nextScope = { ...scope, routingGeneration: 2 };
+        const next = service.provision(nextScope);
+        expect(() => service.register(scope, connector)).toThrow(
+          'broker_credential_refused',
+        );
+        service.register(nextScope, next.connector);
+        service.pause(nextScope, next.connector, 0);
+        service.withdraw(nextScope, next.connector);
+        expect(() => service.register(nextScope, next.connector)).toThrow(
+          'broker_credential_refused',
+        );
+      } finally {
+        service.close();
+      }
+    });
     test('persists exact routing, refuses replay and invalidates pending work on withdrawal', async () => {
       const path = join(
         mkdtempSync(join(tmpdir(), 'station-broker-')),
@@ -985,7 +1177,7 @@ describe.runIf(process.platform !== 'win32')(
         'broker.sqlite',
       );
       const database = new DatabaseSync(path);
-      database.exec('PRAGMA user_version=8');
+      database.exec('PRAGMA user_version=9');
       database.close();
       chmodSync(path, 0o600);
       expect(() => new SelfHostedBrokerService(path)).toThrow(
@@ -1248,6 +1440,7 @@ describe.runIf(process.platform !== 'win32')(
           DROP TABLE broker_native_connections;
           DROP TABLE broker_native_request_proofs;
           DROP TABLE broker_native_grant_renewals;
+          DROP TABLE broker_pauses;
           DROP TABLE broker_native_invitation_request_proofs;
           DROP TABLE broker_native_client_grants;
           DROP TABLE broker_native_route_invitations;
@@ -1271,7 +1464,7 @@ describe.runIf(process.platform !== 'win32')(
               user_version: number;
             }
           ).user_version,
-        ).toBe(7);
+        ).toBe(8);
         expect(
           (
             upgraded
@@ -1311,6 +1504,7 @@ describe.runIf(process.platform !== 'win32')(
         const old = new DatabaseSync(path);
         old.exec(`DROP TABLE broker_native_connections;
           DROP TABLE broker_native_grant_renewals;
+          DROP TABLE broker_pauses;
           DROP TABLE broker_native_invitation_request_proofs;
           DROP TABLE broker_native_request_proofs;
           DROP TABLE broker_native_client_grants;
@@ -1332,14 +1526,14 @@ describe.runIf(process.platform !== 'win32')(
               user_version: number;
             }
           ).user_version,
-        ).toBe(7);
+        ).toBe(8);
         migrated.close();
       } finally {
         service?.close();
         rmSync(root, { recursive: true, force: true });
       }
     });
-    test('v4 to v7 PoP, renewal and invitation replay migration rolls back atomically and resumes on restart', () => {
+    test('v4 to v8 PoP, renewal and invitation replay migration rolls back atomically and resumes on restart', () => {
       const root = mkdtempSync(join(tmpdir(), 'station-broker-upgrade-v6-'));
       const path = join(root, 'broker.sqlite');
       let service: SelfHostedBrokerService | undefined;
@@ -1350,6 +1544,7 @@ describe.runIf(process.platform !== 'win32')(
         service = undefined;
         const legacy = new DatabaseSync(path);
         legacy.exec(`DROP TABLE broker_native_grant_renewals;
+          DROP TABLE broker_pauses;
           DROP TABLE broker_native_invitation_request_proofs;
           DROP TABLE broker_native_request_proofs;
           PRAGMA user_version=4;
@@ -1390,14 +1585,14 @@ describe.runIf(process.platform !== 'win32')(
               user_version: number;
             }
           ).user_version,
-        ).toBe(7);
+        ).toBe(8);
         migrated.close();
       } finally {
         service?.close();
         rmSync(root, { recursive: true, force: true });
       }
     });
-    test('v5 to v7 migration preserves PoP grants and JTI rows across restart', async () => {
+    test('v5 to v8 migration preserves PoP grants and JTI rows across restart', async () => {
       const root = mkdtempSync(
         join(tmpdir(), 'station-broker-upgrade-v5-renewal-'),
       );
@@ -1439,6 +1634,7 @@ describe.runIf(process.platform !== 'win32')(
 
         const v5 = new DatabaseSync(path);
         v5.exec(`DROP TABLE broker_native_grant_renewals;
+          DROP TABLE broker_pauses;
           DROP TABLE broker_native_invitation_request_proofs;
           PRAGMA user_version=5;`);
         expect(
@@ -1465,7 +1661,7 @@ describe.runIf(process.platform !== 'win32')(
               user_version: number;
             }
           ).user_version,
-        ).toBe(7);
+        ).toBe(8);
         expect(
           (
             migrated
@@ -1545,6 +1741,7 @@ describe.runIf(process.platform !== 'win32')(
         const old = new DatabaseSync(path);
         old.exec(`DROP TABLE broker_native_connections;
           DROP TABLE broker_native_grant_renewals;
+          DROP TABLE broker_pauses;
           DROP TABLE broker_native_invitation_request_proofs;
           DROP TABLE broker_native_request_proofs;
           PRAGMA user_version=3;`);
@@ -1582,7 +1779,7 @@ describe.runIf(process.platform !== 'win32')(
               user_version: number;
             }
           ).user_version,
-        ).toBe(7);
+        ).toBe(8);
         migrated.close();
       } finally {
         service?.close();

@@ -11,8 +11,9 @@
  */
 
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 vi.mock('../contexts/AgentsContext', () => ({
@@ -128,6 +129,7 @@ function boundRowRequest() {
       method: 'request.opened',
       requestId: 'req-row',
       requestType: 'approval',
+      allowedDecisions: approvalDecisions(),
       title: 'Allow Bash',
       payload: {
         toolName: 'Bash',
@@ -146,6 +148,7 @@ function unboundRequest() {
       method: 'request.opened',
       requestId: 'req-sheet',
       requestType: 'approval',
+      allowedDecisions: approvalDecisions(),
       title: 'Allow Bash',
       payload: { toolName: 'Bash', toolCallId: 'sub-call', agentId: 'a1' },
     }),
@@ -206,6 +209,9 @@ describe('approvals on a cached paint', () => {
     windowEvents.current = boundRowRequest();
     const view = renderList(chatSession(), true);
     await screen.findAllByText(/ls plugins/);
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(screen.queryByRole('button', ALLOW)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Deny' })).toBeNull();
     view.release();
@@ -233,6 +239,7 @@ describe('approvals on a cached paint', () => {
             state: 'running',
             needsApproval: true,
             approvalId: 'req-live',
+            allowedDecisions: approvalDecisions(),
             approvalThreadId: 'held-child',
             approvalEventId: 'evt-live',
           },
@@ -244,6 +251,9 @@ describe('approvals on a cached paint', () => {
       true,
     );
     await screen.findAllByText(/rm -r build/);
+    await act(async () => {
+      await vi.dynamicImportSettled();
+    });
     expect(screen.queryByRole('button', ALLOW)).toBeNull();
     view.release();
     expect(await screen.findByRole('button', ALLOW)).toBeTruthy();
@@ -260,7 +270,7 @@ describe('approvals on a cached paint', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByRole('button', ALLOW)).toBeNull();
     view.release();
-    await waitFor(() => expect(screen.getByRole('dialog')).toBeTruthy());
-    expect(screen.getAllByRole('button', ALLOW).length).toBeGreaterThan(0);
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByRole('button', ALLOW)).toBeTruthy();
   });
 });

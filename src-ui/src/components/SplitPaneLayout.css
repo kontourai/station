@@ -327,7 +327,15 @@
   }
 }
 
+/* The person's own Reduced choice (tokens.css) is the same contract. */
+:root[data-motion="reduce"] .entrance-stagger > * {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+
 .split-pane__item {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 0.55rem;
@@ -337,11 +345,10 @@
   padding: 0.3rem 0.55rem 0.3rem 0.75rem;
   margin: 0 0.35rem 1px;
   cursor: pointer;
-  border: 1px solid transparent;
   border-radius: 6px;
   transition:
     background var(--motion-fast),
-    border-color var(--motion-fast),
+    box-shadow var(--motion-fast),
     color var(--motion-fast);
   background: transparent;
   font: inherit;
@@ -380,8 +387,9 @@
 .split-pane__item--selected {
   --text-muted: var(--text-secondary);
   background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
-  border-color: color-mix(in srgb, var(--accent-primary) 45%, transparent);
-  box-shadow: inset 3px 0 0 var(--accent-primary);
+  box-shadow:
+    inset 3px 0 0 var(--accent-primary),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 45%, transparent);
   color: var(--text-primary);
 }
 
@@ -445,11 +453,27 @@
   line-height: 1.15;
 }
 
-.split-pane__item-name-text {
+/* Only the title labels the button. Its hit area spans
+   the row, including the separately described badge and subtitle. */
+.split-pane__item-name-text,
+.split-pane__item-name-text:hover {
+  position: static;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  white-space: inherit;
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.split-pane__item-name-text::after {
+  content: "";
+  position: absolute;
+  inset: 0;
 }
 
 /*

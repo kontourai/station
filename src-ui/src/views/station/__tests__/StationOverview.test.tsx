@@ -1,6 +1,13 @@
 // @vitest-environment jsdom
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  renderHook,
+  screen,
+  within,
+} from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -19,6 +26,7 @@ const state = vi.hoisted(() => {
     provenanceReadable: true,
     devices: [] as unknown[],
     statusError: false,
+    pending: false,
     active: 0,
     thisDeviceId: undefined as string | undefined,
     version: '0.2.0' as string | undefined,
@@ -57,6 +65,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useUpdateConfigMutation: () => ({ mutate: vi.fn(), isPending: false }),
   useSystemStatusForApiBaseQuery: () => ({
     isError: state.statusError,
+    isSuccess: !state.statusError && !state.pending,
     dataUpdatedAt: Date.now() - 4 * 60_000,
     data: { build: { shortSha: 'abc1234', channel: 'stable' } },
   }),
@@ -103,10 +112,16 @@ vi.mock('../../settings/StationNameControl', () => ({
 
 import { OPEN_STATION_DETAILS_EVENT } from '../../../components/notifications/stationDetailsEvents';
 import {
+  openUpdates,
+  takeOpenUpdatesRequest,
+  useOpenUpdatesRequest,
+} from '../../../components/updates/updatesEvents';
+import {
   BANNER_IDS,
   BANNER_PRIORITY,
   bannerStore,
 } from '../../../contexts/banner-store';
+import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationIdentityLine } from '../StationIdentityLine';
 import { StationOverview } from '../StationOverview';
 
@@ -127,6 +142,7 @@ function Page({ phone }: { phone: boolean }) {
       </p>
       <StationOverview
         phone={phone}
+        onOpenUpdates={openUpdates}
         renaming={renaming}
         onRenameDone={() => setRenaming(false)}
       />
@@ -151,6 +167,7 @@ beforeEach(() => {
   state.nameProvenance = undefined;
   state.provenanceReadable = true;
   state.statusError = false;
+  state.pending = false;
   state.active = 0;
   state.thisDeviceId = undefined;
   state.version = '0.2.0';
@@ -158,6 +175,30 @@ beforeEach(() => {
 });
 
 describe('the Station page overview', () => {
+  it.each([true, false])(
+    'opens pairing and targets server updates (phone %s)',
+    (phone) => {
+      renderOverview(phone);
+      const controls = within(
+        screen.getByRole('group', { name: 'Server controls' }),
+      );
+      const updates = renderHook(useOpenUpdatesRequest);
+      consumePendingConnectionsModal();
+      fireEvent.click(
+        controls.getByRole('button', { name: 'Connect a device' }),
+      );
+      expect(consumePendingConnectionsModal()).toEqual({ mode: 'pair-host' });
+      fireEvent.click(controls.getByRole('button', { name: 'Server updates' }));
+      expect(updates.result.current).toMatchObject({
+        target: 'server',
+        pending: true,
+      });
+      act(() => {
+        takeOpenUpdatesRequest(updates.result.current.sequence);
+      });
+    },
+  );
+
   it('keeps the Station’s scope and this browser’s scope under their own headings and notes', () => {
     renderOverview();
     const station = screen.getByRole('region', { name: /^This Station/ });
@@ -288,6 +329,15 @@ describe('the Station page overview', () => {
   it('offers no Review Station while the Station has no notices', () => {
     renderOverview();
     expect(screen.queryByRole('button', { name: 'Review Station' })).toBeNull();
+  });
+
+  it('does not announce a connection after skipping setup with no active Station', () => {
+    state.active = -1;
+    state.pending = true;
+    renderOverview();
+    expect(screen.getByTestId('subtitle').textContent).toBe(
+      'No Station connected',
+    );
   });
 
   it('says the Station answered, or that it did not', () => {
@@ -423,7 +473,7 @@ describe('the Station page overview', () => {
       ),
     ).toBeTruthy();
     expect(
-      within(station).getByText('A separate consent from opening a Station.'),
+      within(station).getByText('Connect another Station to run tasks.'),
     ).toBeTruthy();
     expect(within(device).getByText('3 saved on this device.')).toBeTruthy();
   });

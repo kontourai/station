@@ -1,0 +1,87 @@
+{
+  "path": "docs/user/automations.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Scheduled work and Project runs, run history, GitHub rule budgets, team responsibility and stepped answers.",
+
+  "limits": "Fixtures do not establish live GitHub delivery, paid model behavior or the timing of a deployed scheduler.",
+
+  "sources": [
+    "src-server/tools/station-control-automation-proposal-tools.ts",
+
+    "src-server/tools/__tests__/station-control-policy-routes.test.ts",
+
+    "src-ui/src/views/schedule/nextSevenDays.ts",
+
+    "src-server/routes/operations/automations.ts",
+
+    "packages/contracts/src/automation.ts",
+
+    "src-server/services/automation/automation-config-validation.ts",
+
+    "src-server/services/automation/stepped-engine.ts",
+
+    "src-server/providers/adapters/bedrock-adapter.ts",
+
+    "src-server/providers/adapters/ollama-adapter.ts",
+
+    "packages/cli/src/commands/surfaces.ts",
+
+    "src-server/services/automation/__tests__/automation-actions-runtime.test.ts",
+
+    "scripts/__tests__/documentation-foundations.test.ts",
+
+    "src-ui/src/views/settings/AutomationsSection.tsx",
+
+    "src-server/services/automation/automation-store.ts",
+
+    "src-ui/src/components/AutomationStepList.tsx",
+
+    "src-ui/src/views/schedule/AutomationPage.tsx",
+
+    "src-ui/src/views/schedule/ScheduleAutomationList.tsx",
+
+    "src-ui/src/views/settings/settings-pages.ts",
+
+    "src-server/routes/operations/scheduler.ts",
+
+    "src-server/services/scheduling/scheduled-project-runs.ts",
+
+    "src-server/runtime/automation-actions-runtime.ts",
+
+    "src-ui/src/__tests__/AutomationPage.test.tsx",
+
+    "src-ui/src/views/settings/__tests__/AutomationsSection.test.tsx",
+
+    "src-server/routes/operations/__tests__/scheduler.routes.test.ts",
+
+    "src-server/services/scheduling/__tests__/project-schedules.test.ts",
+
+    "src-server/routes/operations/__tests__/automations.routes.test.ts",
+
+    "src-server/services/automation/github-poll.ts",
+
+    "src-server/services/automation/automation-proposals.ts",
+
+    "src-ui/src/components/chat-dock/AgentScheduleNotes.tsx",
+
+    "src-server/security/__tests__/automation-proposal-authority.routes.test.ts",
+
+    "src-server/services/automation/__tests__/github-poll.test.ts",
+
+    "src-server/services/automation/__tests__/automation-store.test.ts",
+
+    "src-ui/src/components/chat-dock/ScheduleCardActions.tsx",
+
+    "src-ui/src/__tests__/AgentSchedule.test.tsx"
+  ],
+
+  "checks": [
+    "Ran the forecast, automation routes and runtime suites. Checked the example with isAutomationAction and inspected CLI payload handling.",
+
+    "Checked the schedule views, scheduler routes and Project runs. Traced GitHub rule creation through validation, assignment and dispatch. Tested the documented action with its team assignment and verified the settings location against the page catalog."
+  ]
+}

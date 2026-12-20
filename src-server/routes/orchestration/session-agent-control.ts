@@ -46,6 +46,12 @@ import {
 import { clientOriginSender } from '@kontourai/station-contracts/client-origin';
 import type { PrincipalRef } from '@kontourai/station-contracts/principal';
 import {
+  PR_WAIT_EVENTS,
+  PR_WAIT_GOALS,
+  type PullRequestWaitOptions,
+  type PullRequestWaitResult,
+} from '@kontourai/station-contracts/pull-request-watch';
+import {
   type HostedTenantRegistry,
   sessionReadAuthorityFromRequest,
 } from '@kontourai/station-contracts/tenancy';
@@ -60,6 +66,7 @@ import type { StationControlDispatchScope } from '../../runtime/mcp/station-cont
 import type { FullAccessGrant } from '../../security/coding-authority.js';
 import { resolveClientOriginForRequest } from '../../security/runtime-request-security.js';
 import { stationControlRequestAuthority } from '../../security/station-control-request-authority.js';
+import type { AutomationChatHoldReader } from '../../services/automation/automation-chat-hold.js';
 import type { DelegationResultDelivery } from '../../services/orchestration/delegation-result-delivery.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -77,6 +84,11 @@ import {
   stationControlRefusalBody,
 } from '../../tools/station-control-policy.js';
 import type { StationControlCaller } from '../../tools/station-control-shared.js';
+import { clipSerialized } from '../../utils/serialized-clip.js';
+import {
+  automationChatHeldReadRefusal,
+  automationChatHeldSendRefusal,
+} from '../automation-chat-held-refusal.js';
 import { errorMessage, getBody, validate } from '../schemas/schemas.js';
 import { refuseOutOfScopeDispatch } from './dispatch-scope.js';
 import {
@@ -115,6 +127,11 @@ const sendToSessionBodySchema = z
 
 const watchPullRequestBodySchema = z
   .object({
+    until: z.enum(PR_WAIT_GOALS).optional(),
+    notifyOn: z
+      .array(z.enum(PR_WAIT_EVENTS))
+      .max(PR_WAIT_EVENTS.length)
+      .optional(),
     sessionId: sessionIdSchema,
     ref: z
       .string()
@@ -212,9 +229,8 @@ export interface SessionAgentControlDeps {
       Parameters<DelegationResultDelivery['watchPullRequest']>[0],
       'taskId' | 'childConversationId'
     >,
-  ) =>
-    | { id: string; status: 'armed' | 'already-armed' | 'capacity' }
-    | undefined;
+    options?: PullRequestWaitOptions,
+  ) => Promise<PullRequestWaitResult | undefined> | undefined;
   orchestrationService: Pick<
     OrchestrationService,
     | 'canUserReadSession'
@@ -233,6 +249,7 @@ export interface SessionAgentControlDeps {
     | 'sessionAgentPresentation'
     | 'sessionControlRequestKeys'
   > &
+    Partial<Pick<EventStore, 'listUnresolvedRequestEvents'>> &
     Partial<
       Pick<
         EventStore,
@@ -254,6 +271,15 @@ export interface SessionAgentControlDeps {
     typeof resolveDispatchActor
   >[0]['resolveAgentDispatchActor'];
   hostedTenantRegistry?: HostedTenantRegistry;
+  /**
+   * #5869: another chat's Agent sends no work to a held chat, whose answers
+   * would come back to it; and a held chat's own Agent sends work only within
+   * its chat and delegates. Absent (a narrow composition), no chat is held.
+   */
+  automationChatHold?: Pick<
+    AutomationChatHoldReader,
+    'heldFrom' | 'sendsOutside'
+  >;
   /**
    * Starts a turn on an existing conversation: the same entry the
    * conversation continue route uses (server scope included). It is handed
@@ -593,6 +619,12 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
       const target = actingSession(body.sessionId);
       const refused = authorizeTarget(c, target);
       if (refused) return refused;
+      // Decided after the target is admitted, so it says nothing more.
+      if (deps.automationChatHold?.heldFrom(target.conversationId, caller))
+        return automationChatHeldReadRefusal(c);
+      // A held chat's own Agent sends work only within its chat and delegates.
+      if (deps.automationChatHold?.sendsOutside(caller, target.conversationId))
+        return automationChatHeldSendRefusal(c);
 
       const id = {
         callerSessionId: caller.sessionId,
@@ -861,7 +893,7 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
     validate(watchPullRequestBodySchema, {
       maxBodyBytes: SMALL_BODY_MAX_BYTES,
     }),
-    (c) => {
+    async (c) => {
       const caller = callerOf(c);
       if (caller instanceof Response) return caller;
       const body = getBody(c) as z.infer<typeof watchPullRequestBodySchema>;
@@ -884,7 +916,7 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
         return notFound(c);
       const actor = resolveDispatchActor(deps, c);
       if (!actor.ownerAttribution) return notFound(c);
-      const watch = deps.watchPullRequest?.(
+      const watch = await deps.watchPullRequest?.(
         target.conversationId,
         scope.id,
         body.ref,
@@ -896,7 +928,14 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
             ...(actor.principal ? { principal: actor.principal } : {}),
           },
         },
+        { until: body.until, notifyOn: body.notifyOn },
       );
+      const latest = actingSession(body.sessionId);
+      if (
+        latest.conversationId !== target.conversationId ||
+        authorizeTarget(c, latest)
+      )
+        return notFound(c);
       return watch ? c.json({ success: true, data: watch }) : notFound(c);
     },
   );
@@ -913,6 +952,12 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
       const target = actingSession(body.sessionId);
       const refused = authorizeTarget(c, target);
       if (refused) return refused;
+      // #5869: as `/send`: another chat's Agent stops no held chat's turn,
+      // and a held chat's Agent stops none outside its chat and delegates.
+      if (deps.automationChatHold?.heldFrom(target.conversationId, caller))
+        return automationChatHeldReadRefusal(c);
+      if (deps.automationChatHold?.sendsOutside(caller, target.conversationId))
+        return automationChatHeldSendRefusal(c);
       const id = {
         callerSessionId: caller.sessionId,
         tool: 'interrupt_session',
@@ -1002,6 +1047,14 @@ export function createSessionAgentControlRoutes(deps: SessionAgentControlDeps) {
       waiterKey: caller.sessionId,
       capacityMessage:
         'This session already has the most waits Station allows at once. Let one finish, then wait again.',
+      // #5869: another chat's Agent does not wait on a held chat (the wait
+      // answers its open requests' titles); its own and its delegates' do.
+      ...(deps.automationChatHold
+        ? {
+            heldFromWaiter: (sessionId: string) =>
+              deps.automationChatHold!.heldFrom(sessionId, caller),
+          }
+        : {}),
     });
   });
 
@@ -1038,6 +1091,59 @@ function currentSessionOf(
  * Session to the owner's read, wait, and answer. `reportInterrupted` adds the
  * turn a restart cut off (the person's leaf only).
  */
+const WAITING_REQUESTS_SHOWN = 3;
+const WAITING_REQUEST_TITLE_MAX_BYTES = 160;
+
+/**
+ * #6292: what a running Session is blocked on, when it is a person: its
+ * unresolved approval or input requests, newest first. A waiter otherwise
+ * reads only \`running\` and cannot tell a turn at work from one that will
+ * not move until someone answers. Titles are the engine's recorded text, so
+ * each is bounded like any other relayed field.
+ */
+function waitingOnPersonOf(
+  eventStore: SessionAgentControlDeps['eventStore'],
+  sessionId: string,
+):
+  | {
+      count: number;
+      requests: Array<{ requestId: string; type?: string; title?: string }>;
+    }
+  | undefined {
+  const open = eventStore.listUnresolvedRequestEvents?.(sessionId) ?? [];
+  if (open.length === 0) return undefined;
+  return {
+    count: open.length,
+    requests: open
+      .slice(-WAITING_REQUESTS_SHOWN)
+      .reverse()
+      .map(({ payload }) => {
+        const request = payload as {
+          requestId?: unknown;
+          requestType?: unknown;
+          title?: unknown;
+        };
+        return {
+          requestId: String(request.requestId),
+          ...(typeof request.requestType === 'string'
+            ? { type: request.requestType }
+            : {}),
+          ...(typeof request.title === 'string'
+            ? {
+                title: clipSerialized(
+                  request.title
+                    .replace(/[\p{Cc}\p{Cf}]+/gu, ' ')
+                    .replace(/\s+/gu, ' ')
+                    .trim(),
+                  WAITING_REQUEST_TITLE_MAX_BYTES,
+                ),
+              }
+            : {}),
+        };
+      }),
+  };
+}
+
 async function answerWait(
   c: Context,
   input: {
@@ -1050,6 +1156,11 @@ async function answerWait(
     capacityMessage: string;
     /** A further scope rule; a Session it refuses reads as absent. */
     admits?: (sessionId: string) => boolean;
+    /**
+     * #5869: whether the Session is a held chat kept from this waiter. Asked
+     * once the owner's read admitted it; a held one is refused, typed.
+     */
+    heldFromWaiter?: (sessionId: string) => boolean;
     reportInterrupted?: boolean;
   },
 ): Promise<Response> {
@@ -1077,6 +1188,8 @@ async function answerWait(
     (input.admits !== undefined && !input.admits(sessionId))
   )
     return notFound(c);
+  if (input.heldFromWaiter?.(sessionId))
+    return automationChatHeldReadRefusal(c);
   const result = await input.waiter.wait({
     callerSessionId: input.waiterKey,
     threadId: sessionId,
@@ -1113,6 +1226,10 @@ async function answerWait(
   // The wait watched exactly the Session named. When a successor now serves
   // the conversation, say so: the named Session will not see its turns.
   const current = currentSessionOf(input, sessionId);
+  const waitingOnPerson =
+    state.state === 'running'
+      ? waitingOnPersonOf(input.eventStore, sessionId)
+      : undefined;
   return c.json({
     success: true,
     data: {
@@ -1123,6 +1240,7 @@ async function answerWait(
         ? { superseded: true, currentSessionId: current }
         : {}),
       ...state,
+      ...(waitingOnPerson ? { waitingOnPerson } : {}),
       // Its turn id and the sequence that closed it; the event id stays in.
       ...(interruptedTurn
         ? {

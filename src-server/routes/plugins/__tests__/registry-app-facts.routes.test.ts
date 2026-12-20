@@ -72,7 +72,28 @@ describe('GET /plugins carries app facts', () => {
       opensAs: ['screen', 'project-view'],
     });
     expect(byItem.get('smart-routing')).toEqual({ kind: 'none' });
-    expect(byItem.get('matt-pocock-engineering')).toEqual({ kind: 'none' });
+    const examples = data.filter((item) => item.tags?.includes('example'));
+    expect(examples).toHaveLength(6);
+    expect(examples.every((item) => item.catalogSourceName === 'Station')).toBe(
+      true,
+    );
+    const official = data.filter(
+      (item) => item.catalogSourceName === 'Kontour AI',
+    );
+    expect(official.map((item) => item.catalog?.itemId).sort()).toEqual([
+      'drops',
+      'knowledge-library',
+      'matt-pocock-engineering',
+      'meeting-notes',
+      'product-workshop',
+      'project-board',
+    ]);
+    for (const item of official) {
+      expect(item.showcase?.steps).toHaveLength(3);
+      expect(item.app).toBeUndefined();
+      expect(item.source).toMatch(/^https:\/\/github.com\/kontourai\//);
+    }
+    expect(data).toHaveLength(byItem.size);
 
     // The offline snapshot written for this catalog keeps the facts.
     const stored = JSON.parse(
@@ -81,6 +102,9 @@ describe('GET /plugins carries app facts', () => {
     const storedItems = Object.values(stored.snapshots).flatMap(
       (snapshot) => snapshot.data,
     );
+    expect(
+      storedItems.filter((item) => item.tags?.includes('example')),
+    ).toHaveLength(6);
     expect(
       storedItems.find(
         (item) => item.catalog?.itemId === 'knowledge-docs-starter',

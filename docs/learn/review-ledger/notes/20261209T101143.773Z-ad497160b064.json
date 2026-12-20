@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Fixed the People path to Settings → Pairing → Open the Station page (PairingSection's station-page row).","inputs":["docs/user/settings.md"]}
+  ]
+}

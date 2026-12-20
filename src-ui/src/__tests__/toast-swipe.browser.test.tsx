@@ -5,6 +5,17 @@ import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
 
+declare global {
+  interface Window {
+    toastFixture: {
+      mount: (preview?: boolean) => void;
+      raise: (message: string, tone: string) => void;
+      raiseAction: () => void;
+      clearToasts: () => void;
+    };
+  }
+}
+
 const fixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
@@ -13,16 +24,20 @@ const fixture = `
   import {ToastProvider, toastStore} from './src-ui/src/contexts/ToastContext';
   import {NotificationContainer} from './src-ui/src/components/notifications/NotificationContainer';
   let root;
-  window.mount = () => {
+  const api=window.toastFixture={};
+  api.mount = (enabled) => {
+    const preview=enabled?{mode:'all',projects:[],perProject:{}}:undefined;
     root?.unmount();
     document.body.dataset.theme = document.documentElement.dataset.theme;
     root = createRoot(document.getElementById('root'));
     root.render(<QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
-      <NotificationContainer/>
+      <NotificationContainer preview={preview}/>
     </ToastProvider></NavigationProvider></QueryClientProvider>);
   };
-  window.raise = (message, tone) => toastStore.show(message, undefined, 0, undefined, undefined, tone);
-  window.clearToasts = () => toastStore.dismissAll?.();
+  api.raise = (message, tone) => toastStore.show(message, undefined, 0, undefined, undefined, tone);
+  api.raiseAction = () => toastStore.upsert({message:'Build finished',tone:'success',duration:0,
+    actions:[{label:'View build',opensDestination:true,onClick:()=>document.body.dataset.opened='yes'}]});
+  api.clearToasts = () => toastStore.dismissAll();
 `;
 
 async function touchDrag(
@@ -69,10 +84,7 @@ test('a touch swipe dismisses a toast, a short drag springs back, and the stack 
     await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(() => {
-      const w = window as unknown as {
-        mount: () => void;
-        raise: (message: string, tone: string) => void;
-      };
+      const w = window.toastFixture;
       w.mount();
       // A phone shows one toast, the newest; the older one waits beneath it.
       w.raise('Couldn’t reach the engine', 'error');
@@ -134,3 +146,128 @@ test('a touch swipe dismisses a toast, a short drag springs back, and the stack 
     await browser.close();
   }
 }, 60_000);
+
+test('alerts follow Appearance and device motion preferences, and swiping never opens a destination', async () => {
+  const { page, browser, errors } = await scrollBrowserFixture(fixture, [], {
+    hasTouch: true,
+  });
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+    const artifacts = resolve('.surface/toast-swipe');
+    await mkdir(artifacts, { recursive: true });
+    const card = page.getByTestId('toast-card');
+    for (const [motion, reduceDevice, expected] of [
+      ['system', false, ['toast-arrive', 'toast-check', 'none']],
+      ['system', true, ['none', 'none', 'none']],
+      ['reduce', false, ['none', 'none', 'none']],
+      ['expressive', true, ['none', 'none', 'none']],
+      ['expressive', false, ['toast-spring', 'toast-pop', 'toast-ripple']],
+    ] as const) {
+      await page.emulateMedia({
+        reducedMotion: reduceDevice ? 'reduce' : 'no-preference',
+      });
+      await page.evaluate((motion) => {
+        const root = document.documentElement;
+        if (motion === 'system') delete root.dataset.motion;
+        else root.dataset.motion = motion;
+        const w = window.toastFixture;
+        w.clearToasts();
+        w.mount(true);
+        w.raiseAction();
+      }, motion);
+      await card.waitFor();
+      const animations = await card.evaluate((el) => {
+        const icon = el.querySelector('.toast-card__icon')!;
+        return [
+          getComputedStyle(el.parentElement!).animationName,
+          getComputedStyle(icon).animationName,
+          getComputedStyle(icon, '::after').animationName,
+        ];
+      });
+      expect(animations, motion).toEqual(expected);
+    }
+    const body = card.getByRole('button', { name: 'Open Build finished' });
+    await body.focus();
+    expect(
+      await body.evaluate((el) =>
+        Number.parseFloat(getComputedStyle(el).outlineOffset),
+      ),
+    ).toBeLessThan(0);
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
+      for (const theme of ['dark', 'light']) {
+        await page.evaluate((theme) => {
+          document.documentElement.dataset.theme = theme;
+          document.body.dataset.theme = theme;
+        }, theme);
+        await page.screenshot({
+          path: resolve(artifacts, `preview-${width}-${theme}.png`),
+          animations: 'disabled',
+        });
+        expect(
+          await card.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+        for (const button of await card.getByRole('button').all()) {
+          expect(
+            await button.evaluate((el) => {
+              const box = el.getBoundingClientRect();
+              return el.contains(
+                document.elementFromPoint(
+                  box.x +
+                    (el.classList.contains('toast-card__body')
+                      ? 20
+                      : box.width / 2),
+                  box.y + box.height / 2,
+                ),
+              );
+            }),
+            await button.evaluate((el) => el.outerHTML),
+          ).toBe(true);
+        }
+      }
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const swipe = await touchDrag(cdp, page, 'Build finished', -210);
+    await swipe.end();
+    await card.waitFor({ state: 'detached', timeout: 3000 });
+    expect(await page.locator('body').getAttribute('data-opened')).toBeNull();
+    await page.evaluate(() => window.toastFixture.raiseAction());
+    await body.press('Enter');
+    expect(await page.locator('body').getAttribute('data-opened')).toBe('yes');
+    await card.waitFor({ state: 'detached' });
+    await page.evaluate(() => {
+      const { raise } = window.toastFixture;
+      raise('Couldn’t sync the release notes', 'error');
+      for (let i = 1; i <= 8; i++) raise(`Build ${i} finished`, 'success');
+    });
+    const summary = page.getByRole('button', { name: 'Review 8 updates' });
+    await summary.waitFor();
+    expect(await card.textContent()).toContain('Couldn’t sync');
+    await page.screenshot({
+      path: resolve(artifacts, 'group-phone.png'),
+      animations: 'disabled',
+    });
+    await summary.tap();
+    const review = page.getByRole('dialog');
+    await review.waitFor();
+    expect(await review.getByTestId('toast-card').count()).toBe(8);
+    expect(
+      await review.evaluate((el) => el.scrollWidth <= el.clientWidth),
+    ).toBe(true);
+    await page.screenshot({
+      path: resolve(artifacts, 'review-phone.png'),
+      animations: 'disabled',
+    });
+    await review.getByRole('button', { name: 'Close updates' }).tap();
+    await review.waitFor({ state: 'detached' });
+    await page.getByRole('button', { name: 'Dismiss updates' }).tap();
+    expect(await summary.count()).toBe(0);
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+}, 60000);

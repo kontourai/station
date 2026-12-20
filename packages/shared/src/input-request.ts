@@ -1,4 +1,9 @@
+import { actionsFromApprovalDecisions } from '@kontourai/station-contracts/notification';
+
+export { APPROVAL_NOTIFICATION_SCOPE_ACTIONS } from '@kontourai/station-contracts/notification';
+
 import type {
+  AllowedApprovalDecision,
   InputRequestBody,
   InputRequestContent,
   InputRequestCustomAnswer,
@@ -33,6 +38,7 @@ import type { ApprovalStatus } from '@kontourai/station-contracts/runtime-events
  * asked for would return content the source did not get to ask about.
  */
 export const INPUT_REQUEST_MAX_FIELDS = 32;
+export const HARNESS_QUESTION_MESSAGE = 'The agent has questions for you';
 export const INPUT_REQUEST_MAX_OPTIONS = 64;
 export const INPUT_REQUEST_MAX_MESSAGE_CHARS = 8000;
 export const INPUT_REQUEST_MAX_TEXT_CHARS = 12000;
@@ -650,7 +656,7 @@ export function inputRequestFromRequestEvent(
     message:
       typeof event.title === 'string' && event.title.trim()
         ? event.title
-        : 'The agent has questions for you',
+        : HARNESS_QUESTION_MESSAGE,
     body: { kind: 'form', fields: legacy.map(harnessQuestionField) },
   });
 }
@@ -1041,73 +1047,124 @@ export function inputRequestAnswerTexts(
 
 // --- Decisions -----------------------------------------------------------
 
-/**
- * #3390: the decision body for a tool approval, derived from the approval
- * request by Station — never read from a payload. `sessionGrantLabel` is
- * what a session answer would grant for this request
- * (`toolRequestGrantLabel`), or undefined where none is offered. The optional
- * server label is supplied only after the adapter authenticated a Station browser call.
- * The optional rule label (`toolRequestRuleGrant`) offers the narrower
- * command-prefix choice, placed before the whole-tool one. The optional
- * all label (`toolRequestAllGrantFromPayload`) offers the widest choice,
- * every later ask in the session, placed last of the session choices.
- */
+export interface ApprovalDecisionRequest {
+  onceLabel?: string;
+  sessionGrantLabel?: string;
+  serverGrantLabel?: string;
+  ruleGrantLabel?: string;
+  allGrantLabel?: string;
+  singleCallApproval?: boolean;
+  includeCancel?: boolean;
+  canAllow?: boolean;
+}
+
+/** Decisions the given approval can offer, after the request and caller's capabilities are resolved. */
+export function approvalDecisions({
+  onceLabel = 'Allow once',
+  sessionGrantLabel,
+  serverGrantLabel,
+  ruleGrantLabel,
+  allGrantLabel,
+  singleCallApproval,
+  includeCancel,
+  canAllow = true,
+}: ApprovalDecisionRequest = {}): AllowedApprovalDecision[] {
+  const choices: AllowedApprovalDecision[] = [];
+  if (canAllow) {
+    choices.push({
+      id: 'allow-once',
+      label: onceLabel,
+      effect: 'allow',
+      scope: 'once',
+      decision: 'accept',
+    });
+    if (!singleCallApproval) {
+      const grants = [
+        {
+          id: 'allow-rule-session',
+          label: ruleGrantLabel,
+          sessionGrantScope: 'rule',
+        },
+        { id: 'allow-session', label: sessionGrantLabel },
+        {
+          id: 'allow-server-session',
+          label: serverGrantLabel,
+          sessionGrantScope: 'server',
+        },
+        {
+          id: 'allow-all-session',
+          label: allGrantLabel,
+          sessionGrantScope: 'all',
+        },
+      ] as const;
+      for (const grant of grants) {
+        if (grant.label)
+          choices.push({
+            ...grant,
+            label: grant.label,
+            effect: 'allow',
+            scope: 'session',
+            decision: 'acceptForSession',
+          });
+      }
+    }
+  }
+  choices.push({
+    id: 'deny',
+    label: 'Deny',
+    effect: 'deny',
+    scope: 'once',
+    decision: 'decline',
+  });
+  if (includeCancel) choices.push({ decision: 'cancel' });
+  return choices;
+}
+
+/** The decision body rendered by the inline card, approval sheet and toast. */
+export function publishedApprovalDecisionBody(
+  choices: readonly AllowedApprovalDecision[] | undefined,
+  canAllow = true,
+): InputRequestDecisionBody {
+  return {
+    kind: 'decision',
+    options: (choices ?? []).flatMap((choice) => {
+      if (
+        choice.decision === 'cancel' ||
+        (!canAllow && choice.decision !== 'decline')
+      )
+        return [];
+      const { decision: _decision, ...option } = choice;
+      return [option];
+    }),
+  };
+}
+
 export function approvalDecisionBody(
   sessionGrantLabel: string | undefined,
   serverGrantLabel?: string,
   ruleGrantLabel?: string,
   allGrantLabel?: string,
+  canAllow?: boolean,
 ): InputRequestDecisionBody {
   return {
     kind: 'decision',
-    options: [
-      { id: 'allow-once', label: 'Allow once', effect: 'allow', scope: 'once' },
-      ...(ruleGrantLabel
-        ? [
-            {
-              id: 'allow-rule-session',
-              label: ruleGrantLabel,
-              effect: 'allow' as const,
-              scope: 'session' as const,
-              sessionGrantScope: 'rule' as const,
-            },
-          ]
-        : []),
-      ...(sessionGrantLabel
-        ? [
-            {
-              id: 'allow-session',
-              label: sessionGrantLabel,
-              effect: 'allow' as const,
-              scope: 'session' as const,
-            },
-          ]
-        : []),
-      ...(serverGrantLabel
-        ? [
-            {
-              id: 'allow-server-session',
-              label: serverGrantLabel,
-              effect: 'allow' as const,
-              scope: 'session' as const,
-              sessionGrantScope: 'server' as const,
-            },
-          ]
-        : []),
-      ...(allGrantLabel
-        ? [
-            {
-              id: 'allow-all-session',
-              label: allGrantLabel,
-              effect: 'allow' as const,
-              scope: 'session' as const,
-              sessionGrantScope: 'all' as const,
-            },
-          ]
-        : []),
-      { id: 'deny', label: 'Deny', effect: 'deny', scope: 'once' },
-    ],
+    options: approvalDecisions({
+      sessionGrantLabel,
+      serverGrantLabel,
+      ruleGrantLabel,
+      allGrantLabel,
+      canAllow,
+    })
+      .filter((option) => option.decision !== 'cancel')
+      .map(({ decision: _decision, ...option }) => option),
   };
+}
+
+/** The published actions consumed by the approval inbox and notification bell. */
+export function approvalNotificationActions(
+  request: ApprovalDecisionRequest = {},
+) {
+  return actionsFromApprovalDecisions(approvalDecisions(request));
 }
 
 /**

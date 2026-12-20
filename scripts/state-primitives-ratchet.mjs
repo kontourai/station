@@ -74,6 +74,7 @@ import {
   UI_SCAN_EXTENSIONS,
   UI_SCAN_ROOTS,
 } from './lib/gate-scope.mjs';
+import { checkLiteralDialogs } from './lib/literal-dialog-ratchet.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
 // ---------------------------------------------------------------------------
@@ -1284,6 +1285,7 @@ function main() {
     );
   }
 
+  failed = !checkLiteralDialogs() || failed;
   process.exit(failed ? 1 : 0);
 }
 

@@ -10,13 +10,25 @@ import {
   usePatchNotificationPreferencesMutation,
   useUpdateNotificationPreferencesMutation,
 } from '@kontourai/station-sdk';
+import { Input, Select } from '@kontourai/ui/react';
+import { useId } from 'react';
 import { Button } from '../../components/Button';
-import { ErrorState, SkeletonBlock } from '../../components/state';
+import { Checkbox } from '../../components/Checkbox';
+import { ToastSettings } from '../../components/notifications/ToastSettings';
+import {
+  ErrorState,
+  ReadFailure,
+  SkeletonBlock,
+  useRetainedReadFailure,
+} from '../../components/state';
+import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { HiddenWarnings } from './HiddenWarnings';
 
 const LEVELS: Array<{ value: AgentNotificationLevel; label: string }> = [
   { value: 'all', label: 'All' },
-  { value: 'attention-only', label: 'Only requests and failures' },
+  { value: 'attention-only', label: 'Requests and failures' },
   { value: 'off', label: 'Off (inbox only)' },
 ];
 
@@ -48,10 +60,24 @@ function browserTimeZone(): string | undefined {
  * that one field; there is no draft state to lose.
  */
 export default function NotificationDeliverySettings() {
+  const { namespace } = useAuthorityPersistence();
+  const inbox = useSurfaceVisibilityFlags().has('notification-inbox');
+  return (
+    <>
+      {inbox && <ToastSettings />}
+      <NotificationDeliveryPreferences />
+      {namespace && <HiddenWarnings />}
+    </>
+  );
+}
+
+function NotificationDeliveryPreferences() {
+  const id = useId();
   const preferences = useNotificationPreferencesQuery();
   const update = useUpdateNotificationPreferencesMutation();
   const patch = usePatchNotificationPreferencesMutation();
   const devices = usePairedDevicesQuery();
+  const deviceFailure = useRetainedReadFailure(devices);
 
   if (preferences.isLoading) {
     return <SkeletonBlock count={1} label="Loading notification delivery" />;
@@ -104,14 +130,16 @@ export default function NotificationDeliverySettings() {
     >
       <legend>Notification delivery</legend>
       <p className="settings__notification-sounds-help">
-        Choose which alerts can interrupt you. All notifications stay in the
-        inbox.
+        All notifications stay in your inbox.
       </p>
-      <div className="settings__notification-sounds-grid">
-        <label className="settings__notification-sound">
+      <div className="settings__notification-delivery">
+        <label
+          htmlFor={`${id}-agents`}
+          className="settings__notification-field"
+        >
           <span>Agent notifications</span>
-          <select
-            aria-label="Agent notifications"
+          <Select
+            id={`${id}-agents`}
             value={current.agentNotifications}
             disabled={disabled}
             onChange={(event) =>
@@ -126,83 +154,82 @@ export default function NotificationDeliverySettings() {
                 {level.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
-        <label className="settings__notification-sound">
-          <span>Quiet hours</span>
-          <input
-            type="checkbox"
-            aria-label="Quiet hours"
-            checked={quiet !== undefined}
-            disabled={disabled}
-            onChange={(event) => {
-              if (event.currentTarget.checked)
-                save({
-                  quietHours: {
-                    ...DEFAULT_QUIET_HOURS,
-                    timeZone: browserTimeZone(),
-                  },
-                });
-              else {
-                save({ quietHours: null });
-              }
-            }}
-          />
-        </label>
+        <Checkbox
+          checked={quiet !== undefined}
+          disabled={disabled}
+          onChange={(enabled) =>
+            save({
+              quietHours: enabled
+                ? { ...DEFAULT_QUIET_HOURS, timeZone: browserTimeZone() }
+                : null,
+            })
+          }
+        >
+          Quiet hours
+        </Checkbox>
         {quiet && (
           <>
-            <label className="settings__notification-sound">
-              <span>From</span>
-              <input
-                type="time"
-                aria-label="Quiet hours start"
-                value={quiet.start}
-                disabled={disabled}
-                onChange={(event) => {
-                  const start = event.currentTarget.value;
-                  if (start && start !== quiet.end)
-                    save({ quietHours: { ...quiet, start } });
-                }}
-              />
-            </label>
-            <label className="settings__notification-sound">
-              <span>Until</span>
-              <input
-                type="time"
-                aria-label="Quiet hours end"
-                value={quiet.end}
-                disabled={disabled}
-                onChange={(event) => {
-                  const end = event.currentTarget.value;
-                  if (end && end !== quiet.start)
-                    save({ quietHours: { ...quiet, end } });
-                }}
-              />
-            </label>
-            <label className="settings__notification-sound">
-              <span>Let urgent requests through</span>
-              <input
-                type="checkbox"
-                aria-label="Let urgent requests through during quiet hours"
-                checked={quiet.allowAttention}
-                disabled={disabled}
-                onChange={(event) =>
-                  save({
-                    quietHours: {
-                      ...quiet,
-                      allowAttention: event.currentTarget.checked,
-                    },
-                  })
-                }
-              />
-            </label>
+            <div className="settings__notification-sounds-grid">
+              <label
+                htmlFor={`${id}-start`}
+                className="settings__notification-field"
+              >
+                <span>Quiet hours start</span>
+                <Input
+                  id={`${id}-start`}
+                  type="time"
+                  value={quiet.start}
+                  disabled={disabled}
+                  onChange={(event) => {
+                    const start = event.currentTarget.value;
+                    if (start && start !== quiet.end)
+                      save({ quietHours: { ...quiet, start } });
+                  }}
+                />
+              </label>
+              <label
+                htmlFor={`${id}-end`}
+                className="settings__notification-field"
+              >
+                <span>Quiet hours end</span>
+                <Input
+                  id={`${id}-end`}
+                  type="time"
+                  value={quiet.end}
+                  disabled={disabled}
+                  onChange={(event) => {
+                    const end = event.currentTarget.value;
+                    if (end && end !== quiet.start)
+                      save({ quietHours: { ...quiet, end } });
+                  }}
+                />
+              </label>
+            </div>
+            <Checkbox
+              checked={quiet.allowAttention}
+              disabled={disabled}
+              onChange={(allowAttention) =>
+                save({ quietHours: { ...quiet, allowAttention } })
+              }
+            >
+              Let urgent requests through during quiet hours
+            </Checkbox>
           </>
         )}
       </div>
+      {deviceFailure && (
+        <ReadFailure
+          failure={deviceFailure}
+          thing="paired devices"
+          onRetry={() => void devices.refetch()}
+        />
+      )}
       {activeDevices.length > 0 && (
         <>
           <p className="settings__notification-sounds-help">
-            Choose alerts and lock-screen content for each device.
+            Alerts and lock-screen content by device
           </p>
           <div className="settings__notification-sounds-grid">
             {activeDevices.map((device) => {
@@ -214,9 +241,9 @@ export default function NotificationDeliverySettings() {
               const setSurface = (next: typeof surfacePrefs) =>
                 save({ perSurface: { [surface]: next } });
               return (
-                <div key={device.id} className="settings__notification-sound">
+                <div key={device.id} className="settings__notification-field">
                   <span>{device.name}</span>
-                  <select
+                  <Select
                     aria-label={`${device.name}: interrupt for`}
                     value={surfacePrefs.minUrgency}
                     disabled={disabled}
@@ -233,21 +260,16 @@ export default function NotificationDeliverySettings() {
                         {urgency.label}
                       </option>
                     ))}
-                  </select>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={surfacePrefs.hideContent}
-                      disabled={disabled}
-                      onChange={(event) =>
-                        setSurface({
-                          ...surfacePrefs,
-                          hideContent: event.currentTarget.checked,
-                        })
-                      }
-                    />{' '}
-                    Hide content
-                  </label>
+                  </Select>
+                  <Checkbox
+                    checked={surfacePrefs.hideContent}
+                    disabled={disabled}
+                    onChange={(hideContent) =>
+                      setSurface({ ...surfacePrefs, hideContent })
+                    }
+                  >
+                    Hide content on {device.name}
+                  </Checkbox>
                 </div>
               );
             })}

@@ -77,6 +77,15 @@ export const PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_STARTUP_PROOF_PATH =
 export const PUBLIC_DEVICE_PAIRING_LOCAL_GRANT_ELIGIBILITY_PATH =
   '/.well-known/station/v1/pairing/local-grant-eligibility' as const;
 /**
+ * Host enrollment (#6019): how the Station app or CLI on this computer is
+ * issued a credential. `POST` here reserves a request the client placed in
+ * the owner-only Station home; `POST <path>/<id>/complete` finishes it.
+ * Served only on the pinned TLS listener, to a caller with no credential.
+ * See `docs/design/local-host-trust.md`.
+ */
+export const PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH =
+  '/.well-known/station/v1/host-enrollment/requests' as const;
+/**
  * A launcher-issued, single-use capability carried in a local Station UI URL
  * fragment. The browser exchanges it for the ordinary HttpOnly device-session
  * cookie; the capability itself is never sent as an Authorization header and
@@ -95,15 +104,12 @@ export const PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_MINT_PATH =
   '/.well-known/station/v1/pairing/mint-ui-bootstrap' as const;
 
 /**
- * A Station-owned launcher page for the framework-served API docs (#934).
+ * Launcher for Station's authenticated API docs (#934).
  *
- * The tray's "Open API docs" opens the system browser, which has no credential
- * and cannot set an `Authorization` header on a top-level navigation, so `/ui`
- * and `/doc` answer 401. This page is the only thing on that path that Station
- * controls: it redeems a single-use bootstrap capability carried in its own URL
- * fragment for the ordinary HttpOnly device-session cookie, then navigates to
- * the docs. Swagger UI's own HTML is served before any script of ours could
- * run, which is why the redemption needs a page of its own.
+ * The tray opens a system browser that may have no Station session. A top-level
+ * navigation cannot supply an Authorization header. This public page redeems
+ * a single-use capability from its URL fragment for the ordinary HttpOnly
+ * device-session cookie before navigating to the protected docs.
  *
  * It carries no credential itself and its redirect target is fixed, never
  * taken from the request.
@@ -223,8 +229,9 @@ export const PAIRING_SCOPE_CONSENT_DECIDE = 'consent:decide' as const;
  * pairing/device access. It is deliberately absent from
  * {@link DEFAULT_GRANT_PAIRING_SCOPE}; it must be granted explicitly. The dedicated
  * `home-transfer` preset supplies exactly this permission. The current runtime
- * exposes identity/checkpoint observations and authorized metadata-decision
- * participation. It still grants no execution, target activation, or home move.
+ * exposes identity and checkpoint observations and transfer decisions.
+ * Room replication additionally requires explicit operator authorization.
+ * This scope alone cannot activate a target, move a home or start execution.
  */
 export const PAIRING_SCOPE_HOME_TRANSFER = 'home:transfer' as const;
 /**
@@ -1146,6 +1153,8 @@ export interface PairedDevice {
    * Optional because an older Station does not send it: read it as `false`.
    */
   viewerCanRename?: boolean;
+  /** Incoming delegation grants only. Listing hint, never authorization to revoke. */
+  viewerCanRevoke?: boolean;
   /**
    * #4519: device lists only. Present while a managed policy that allows no
    * remote clients keeps this unrevoked device from authenticating. It is
@@ -1323,10 +1332,22 @@ export interface StationCapabilityFlags {
    */
   pluginPaneApps?: boolean;
   /**
+   * #6086: `GET /api/me/layouts/from-plugin-pane/boards` names the caller's
+   * apps made from a plugin's panes, and
+   * `POST /api/me/layouts/from-plugin-pane/remove` removes the unchanged ones
+   * once the plugin is removed.
+   */
+  pluginPaneAppRemoval?: boolean;
+  /**
    * #5462: `POST /api/me/layouts/from-plugin-layout` adds an installed
    * plugin's layout that needs no project as the caller's own app.
    */
   pluginLayoutApps?: boolean;
+  /**
+   * #5463: `POST /api/me/layouts/reorder` stores the order of the caller's
+   * apps, which `GET /api/me/layouts` then lists in.
+   */
+  personalAppOrder?: boolean;
   peerChatTunnelV1?: boolean;
   delegationLocalConversationV1?: boolean;
   /**
@@ -1336,6 +1357,8 @@ export interface StationCapabilityFlags {
    * Stations must advertise it.
    */
   conversationStationHandoff?: boolean;
+  /** Paired Station chats can carry an explicitly reviewed turn patch as context. */
+  conversationStationCheckpoint?: boolean;
   /** Child steering and its separately paged instruction history. */
   childWorkSteering?: boolean;
   /** The personal Station supports the Session groups preview API. The operator controls whether it is enabled. */
@@ -1514,6 +1537,8 @@ export interface StationCapabilityFlags {
    * fact about this build, never a statement that any claim is held.
    */
   delegationAttemptClaims?: boolean;
+  /** Supports reading the accepted turn's result using its delegation attempt ID. */
+  delegationAttemptSettlement?: boolean;
   /**
    * #2875 slice 1: this build understands the `project-portable-prepared`
    * workspace variant and refuses to start it unless its admitted checkout
@@ -1706,6 +1731,12 @@ export type StationReadinessStatus =
 
 /** A paired peer Station's readiness as this Station last probed it. */
 export interface PeerStationReadiness {
+  /** Only from the complete, identity-matched public handshake. No grant or offer is implied. */
+  software?: {
+    version: string;
+    portableExecutionOffers?: boolean;
+    delegationAttemptClaims?: boolean;
+  };
   status: StationReadinessStatus;
   /**
    * `identity-mismatch`: the handshake answered `online` for a different
@@ -1881,14 +1912,17 @@ export interface FullAccessRevocationReport {
   };
 }
 
-/** Operator-only enrollment status. Exchange proofs and credentials stay on the server. */
+/** Exchange proofs, approval cookies and credentials stay out of the response body. */
 export interface PeerEnrollment {
   id: string;
   apiBase: string;
   environmentId: string;
   label: string | null;
   matchNumber?: string;
+  /** Null URL means review in the sending desktop app’s native dialog. */
+  ownerReview?: { id: string; reviewUrl: string | null };
   status:
+    | 'awaiting-owner'
     | 'pending'
     | 'connected'
     | 'denied'
@@ -1909,4 +1943,35 @@ export interface PeerEnrollmentInput {
   apiBase: string;
   environmentId: string;
   label?: string;
+}
+
+/** A consent receipt names both identities. It never substitutes for either proof. */
+export interface ConversationHistoryLinkDecision {
+  environmentId: string;
+  deviceId: string;
+  account: string;
+  revision: string | null;
+  action: 'link' | 'unlink';
+}
+
+export type ConversationHistoryLink =
+  | { state: 'unavailable' | 'direct' | 'conflict' }
+  | {
+      state: 'available' | 'linked';
+      stationName: string;
+      deviceName: string;
+      via: 'direct' | 'tailscale';
+      decision: ConversationHistoryLinkDecision;
+    };
+
+export interface LinkedConversationPage {
+  conversations: { id: string; title: string; updatedAt: string }[];
+  next?: string;
+}
+
+export interface LinkedConversationText {
+  messages: { role: 'user' | 'assistant'; text: string }[];
+  previous?: number;
+  next?: number;
+  truncated: boolean;
 }

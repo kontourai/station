@@ -1,0 +1,21 @@
+{
+  "revision": "2719b6ac9dbe44e6b120ee5cf43a7b3001fe576a",
+
+  "notes": [
+    {"path":"docs/design/terminal.md","note":"Reviewed the terminal socket credit reference. The separate Device lab POST stream carries binary video and leaves the terminal protocol unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/verified-action-replay.md","note":"The guide now covers physical test phones and provider viewers. Taps there do not create verified replay evidence. The design still points to the main Device pane.","inputs":["docs/design/verified-action-replay.md","docs/guides/mobile-device-workspace.md"]},
+
+    {"path":"docs/glossary.md","note":"Verified the Device guide still owns ordinary simulator setup and the contracts link for milestones still points to the same model. A lab reservation grants no ordinary agent drive rights.","inputs":["docs/glossary.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API and contracts links against the existing personal preview endpoint. It remains person-only. No new SDK or CLI entry point is implied.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md","docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Checked the account form, operator-only USB grants, persistent-data consent, reservation controls, and Close screen against the service and route. Chromium rendered generated H.264 in the dialog. Appium readiness and a temporary macOS Keychain round trip passed. Physical phones and paid cloud endpoints remain unverified.","inputs":["docs/guides/mobile-device-workspace.md","src-server/routes/device-lab.ts","src-server/services/devices/device-lab-providers.ts","src-server/services/devices/device-lab.ts","src-ui/src/workspace-panes/device/DeviceLab.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Traced the strict POST schemas, storage migration, operator grant and Project checks, reservation cancellation, PNG and binary video responses. No new provider token is projected to the viewer.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared DeviceLabAccount, DeviceLabCommand and DeviceLabView with the route and client for physical and Expo setup, storage choice, key migration and persistent-data confirmations.","inputs":["docs/reference/contracts.md","packages/contracts/src/mobile-device.ts"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The mobile-device entry adds provider and storage discriminants and data fields only. Keychain access, WebSocket input, Appium and GraphQL remain server-side.","inputs":["packages/contracts/AGENTS.md","docs/reference/contracts.md"]}
+  ]
+}

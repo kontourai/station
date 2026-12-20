@@ -6,7 +6,11 @@ import {
 } from 'node:crypto';
 import { join } from 'node:path';
 import type { AgentDelegationContext } from '@kontourai/station-contracts/agent';
-import type { ExecutionPreparationReceipt } from '@kontourai/station-contracts/execution-preparation';
+import {
+  type ExecutionPreparationReceipt,
+  type VerifiedWorkspaceRevision,
+  verifiedWorkspaceRevisionFromReceipt,
+} from '@kontourai/station-contracts/execution-preparation';
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import {
   publishJsonFileWithOwnedLock,
@@ -104,9 +108,9 @@ export type DelegationAttemptClaimState =
    */
   | 'accepted'
   /**
-   * A CLEAN pre-effect refusal was recorded (resolution/admission refused
-   * before any adapter invocation). Terminal tombstone: the key is still
-  ﻿ * retained, and a refused key never re-executes under changed intent.
+   * The initial turn was definitively refused. The receiver may have
+   * opened a Session before the turn's capacity check. This terminal
+   * tombstone keeps the task reference and never authorizes replay.
    */
   | 'refused'
   /**
@@ -209,6 +213,16 @@ const EMPTY_LEDGER: DelegationAttemptClaimLedger = Object.freeze({
 });
 
 const CLOSED_REFUSAL_CODE = /^[a-z][a-z0-9_]{0,63}$/;
+
+function recordRefusal(record: DelegationAttemptClaimRecord, code?: string) {
+  record.state = 'refused';
+  if (code !== undefined) record.refusalCode = code;
+  // A matched checkout is not evidence that a refused turn ran.
+  if (record.admitted?.preparation) {
+    const { preparation: _dropped, ...admitted } = record.admitted;
+    record.admitted = admitted;
+  }
+}
 
 function isWellFormedVersion(value: unknown): boolean {
   if (!value || typeof value !== 'object') return false;
@@ -475,6 +489,20 @@ export type OwnerTransitionOutcome =
   | { readonly kind: 'not-owner' }
   | { readonly kind: 'stale' };
 
+/** Only receiver admission can issue these codes before the provider runs. */
+export function isRunnerAdmissionRefusal(
+  code: unknown,
+): code is
+  | 'receiver_capacity_exhausted'
+  | 'receiver_capacity_unavailable'
+  | 'receiver_draining' {
+  return (
+    code === 'receiver_capacity_exhausted' ||
+    code === 'receiver_capacity_unavailable' ||
+    code === 'receiver_draining'
+  );
+}
+
 export interface DelegationAttemptClaimStore {
   readonly createRequests?: CreateRequestClaims;
   read(key: string): Promise<DelegationAttemptClaimRecord | undefined>;
@@ -503,6 +531,11 @@ export interface DelegationAttemptClaimStore {
     key: string,
     ownerToken: string,
     refusalCode?: string,
+  ): Promise<OwnerTransitionOutcome>;
+  settleTurnFailure(
+    key: string,
+    ownerToken: string,
+    failure: unknown,
   ): Promise<OwnerTransitionOutcome>;
   markUnresolved(
     key: string,
@@ -790,16 +823,40 @@ export class FileDelegationAttemptClaimStore
       ownerToken,
       ['reserved', 'admitted'],
       (record) => {
-        record.state = 'refused';
-        if (code !== undefined) record.refusalCode = code;
-        // #2875: a refused attempt never ran, so it keeps no "version
-        // matched" receipt — the pre-start recheck may be what refused it.
-        if (record.admitted?.preparation) {
-          const { preparation: _dropped, ...admitted } = record.admitted;
-          record.admitted = admitted;
-        }
+        recordRefusal(record, code);
       },
     );
+  }
+
+  /** A Session alone proves nothing about its first turn. Only a persisted
+   * capacity rejection of that exact turn can close a started claim. */
+  async settleTurnFailure(
+    key: string,
+    ownerToken: string,
+    failure: unknown,
+  ): Promise<OwnerTransitionOutcome> {
+    const { OrchestrationCommandDispatchError } = await import(
+      './orchestration-service.js'
+    );
+    if (!(failure instanceof OrchestrationCommandDispatchError))
+      return this.markUnresolved(key, ownerToken);
+    const { receipt, code } = failure;
+    if (
+      failure.receiptStatus !== 'persisted' ||
+      failure.outcome === 'indeterminate' ||
+      receipt.commandType !== 'sendTurn' ||
+      receipt.status !== 'rejected' ||
+      !receipt.threadId ||
+      !isRunnerAdmissionRefusal(code)
+    )
+      return this.markUnresolved(key, ownerToken);
+    return this.#transition(key, ownerToken, ['session-started'], (record) => {
+      if (record.taskId !== receipt.threadId) {
+        record.state = 'unresolved';
+        return;
+      }
+      recordRefusal(record, code);
+    });
   }
 
   async markUnresolved(
@@ -823,7 +880,7 @@ export class FileDelegationAttemptClaimStore
 
 /**
  * The bounded closed lookup projection: never a raw provider output,
- * transcript, error, prompt, path, digest, owner verifier, or client-turn
+ * transcript, error, prompt, path, request digest, owner verifier, or client-turn
  * identity — only the claim state, the reserved receiver task reference
  * (every known claim, for honest inspection and reconciliation against
  * session/turn evidence), and, when evidenced, the real initial turn id.
@@ -842,6 +899,8 @@ export interface DelegationAttemptProjection {
   readonly taskId?: string;
   /** Present only when `state === 'accepted'`: the real initial turn id. */
   readonly turnId?: string;
+  /** A prepared accepted attempt's receiver-verified Git revision. */
+  readonly workspaceRevision?: VerifiedWorkspaceRevision;
   /** Present only when `state === 'refused'` and the refusal had a closed code. */
   readonly refusalCode?: string;
 }
@@ -861,15 +920,22 @@ export function projectDelegationAttemptClaim(
       // authorization. The reserved task reference is preserved so the
       // unknown outcome stays reconcilable.
       return { attemptId, state: 'preparing', taskId: record.taskId };
-    case 'accepted':
+    case 'accepted': {
       // The one real execution, resolved to exactly this task AND this
       // initial turn: a lost acknowledgement settles here without re-POST.
+      const revision = verifiedWorkspaceRevisionFromReceipt(
+        record.admitted?.preparation,
+      );
       return {
         attemptId,
         state: 'accepted',
         taskId: record.taskId,
         turnId: record.initialTurnId,
+        ...(revision && revision.resourceId === record.admitted?.resourceId
+          ? { workspaceRevision: revision }
+          : {}),
       };
+    }
     case 'refused':
       return {
         attemptId,

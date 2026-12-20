@@ -1,10 +1,8 @@
-import { AssertionError, ok as assertContract } from 'node:assert/strict';
 import { mkdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
-  afterAll,
   afterEach,
   beforeAll,
   beforeEach,
@@ -52,92 +50,6 @@ const concurrent = {
   bedrock: 'supersede',
   ollama: 'supersede',
 } as const;
-const attachmentGaps = new Set([
-  'codex',
-  'muse',
-  'station-agent',
-  'bedrock',
-  'ollama',
-]);
-
-interface GapObservation {
-  satisfied: boolean;
-  healthy(): void;
-}
-
-/** Only this exact assertion may be inverted; setup/other failures must stay red. */
-function knownGap(
-  category: 'DEFECT' | 'HARDENING',
-  issue: '#3837',
-  name: string,
-  failure: string,
-  observe: () => Promise<GapObservation>,
-) {
-  describe(`${category} ${issue}: ${name}`, () => {
-    let observation: GapObservation | undefined;
-    let preparationError: unknown;
-    const unexpectedSignatures: unknown[] = [];
-    afterAll(() => {
-      expect(
-        unexpectedSignatures,
-        `Only the pinned gap assertion may fail: ${failure}`,
-      ).toEqual([]);
-    });
-    beforeAll(() => {
-      process.stdout.write(
-        `[adapter-conformance] ${category} ${issue}: ${name}; pinned failure: ${failure}\n`,
-      );
-    });
-    beforeEach(async () => {
-      observation = undefined;
-      preparationError = undefined;
-      try {
-        observation = await observe();
-      } catch (error) {
-        preparationError = error;
-      }
-    });
-    it('passing prerequisites remain normal assertions', () => {
-      if (preparationError) throw preparationError;
-      expect(observation).toBeDefined();
-      observation!.healthy();
-    });
-    it.fails(`known gap ${issue}: ${failure}`, async ({
-      annotate,
-      onTestFinished,
-    }) => {
-      // Vitest also inverts teardown errors. Audit the complete raw error list
-      // after teardown, then assert it outside the it.fails inversion.
-      onTestFinished(({ task }) => {
-        const errors = task.result?.errors ?? [];
-        if (
-          errors.length !== 1 ||
-          errors[0].name !== 'AssertionError' ||
-          errors[0].message !== failure
-        ) {
-          unexpectedSignatures.push(
-            errors.map(({ name, message }) => ({ name, message })),
-          );
-        }
-      });
-      if (preparationError || !observation) {
-        await annotate(
-          `Unexpected preparation failure: ${String(preparationError)}`,
-        );
-        return; // Unexpected success makes it.fails RED, never masks the error.
-      }
-      try {
-        assertContract(observation.satisfied, failure);
-      } catch (error) {
-        if (error instanceof AssertionError && error.message === failure)
-          throw error;
-        await annotate(`Unexpected gap failure: ${String(error)}`);
-        // A different error must also become an unexpected success (RED).
-      }
-    });
-  });
-}
-
 function exempt(adapter: string, reason: string) {
   // The focused/default reporter hides skipped names. Emit every reason even there.
   beforeAll(() => {
@@ -626,58 +538,15 @@ for (const { name, label, transport } of registrations) {
             attachment.kind === 'image' ? 'image-input' : 'file-input',
         };
       };
-      if (attachmentGaps.has(name)) {
-        knownGap(
-          'DEFECT',
-          '#3837',
-          `${label} unsupported attachment refusal`,
-          `${label} must refuse undeclared attachments pre-effect with attachment_input_unsupported`,
-          async () => {
-            const { refused, capability } = await observeAttachment();
-            const code =
-              refused.error &&
-              typeof refused.error === 'object' &&
-              'code' in refused.error
-                ? refused.error.code
-                : undefined;
-            return {
-              satisfied:
-                code === 'attachment_input_unsupported' &&
-                engine.inputs().length === 0 &&
-                started().length === 0,
-              healthy: () => {
-                expect(engine.adapter.metadata.capabilities).not.toContain(
-                  capability,
-                );
-                if (name === 'codex' || name === 'muse') {
-                  expect(refused.error).toBeInstanceOf(Error);
-                  expect((refused.error as Error).message).toBe(
-                    `${name === 'codex' ? 'Codex' : 'Muse Code'} cannot take non-image files. Paste the file's text into the message instead.`,
-                  );
-                  expect(engine.inputs()).toHaveLength(0);
-                  expect(started()).toHaveLength(0);
-                } else {
-                  expect(refused.error).toBeUndefined();
-                  expect(engine.inputs()).toHaveLength(1);
-                  expect(started()).toHaveLength(1);
-                }
-              },
-            };
-          },
-        );
-      } else {
-        it('capability refusal — AttachmentInputUnsupportedError is pre-effect and carries attachment_input_unsupported', async () => {
-          const { refused, capability } = await observeAttachment();
-          expect(engine.adapter.metadata.capabilities).not.toContain(
-            capability,
-          );
-          expect(refused.error).toMatchObject({
-            code: 'attachment_input_unsupported',
-          });
-          expect(engine.inputs()).toHaveLength(0);
-          expect(started()).toHaveLength(0);
+      it('capability refusal — AttachmentInputUnsupportedError is pre-effect and carries attachment_input_unsupported', async () => {
+        const { refused, capability } = await observeAttachment();
+        expect(engine.adapter.metadata.capabilities).not.toContain(capability);
+        expect(refused.error).toMatchObject({
+          code: 'attachment_input_unsupported',
         });
-      }
+        expect(engine.inputs()).toHaveLength(0);
+        expect(started()).toHaveLength(0);
+      });
     }
 
     if (name === 'acp') {

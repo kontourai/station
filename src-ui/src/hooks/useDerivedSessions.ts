@@ -211,7 +211,7 @@ function relevantChatStateFieldsEqual(
  * title, and for an orchestration chat a low-content title reads as untitled
  * so the server's title can take its place.
  */
-export function deriveSessionTitle(
+function deriveSessionTitle(
   chatState: Pick<ChatUIState, 'title' | 'orchestrationSessionStarted'>,
   conversationMeta: { title?: string } | undefined,
   messages: readonly { role?: string; content?: unknown }[],
@@ -268,7 +268,7 @@ function deriveSession(
   const latestPlanArtifact =
     chatState.planArtifact ||
     deriveLatestPlanArtifactFromMessages(
-      allMessages.filter((message) => !message.ephemeral) as any,
+      allMessages.filter((message) => !message.ephemeral),
     );
 
   // Compute isThinking: sending but not actively processing a step
@@ -287,6 +287,7 @@ function deriveSession(
     skillExperienceActive: chatState.skillExperienceActive,
     skillExperienceMode: chatState.skillExperienceMode,
     taskShaping: chatState.taskShaping,
+    sentFromApp: chatState.sentFromApp,
     conversationOpenState: chatState.conversationOpenState,
     conversationOpenPending: chatState.conversationOpenPending,
     conversationOpenFailed: chatState.conversationOpenFailed,
@@ -389,7 +390,7 @@ type SessionCacheEntry = {
 };
 
 /** Session metadata subscription; composer drafts and live text have their own readers. */
-export function useSessionChats() {
+function useSessionChats() {
   const selection = useRef<{
     raw: ReturnType<typeof activeChatsStore.getSnapshot>;
     value: ReturnType<typeof activeChatsStore.getSnapshot>;

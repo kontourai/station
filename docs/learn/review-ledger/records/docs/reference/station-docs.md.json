@@ -138,7 +138,13 @@
 
     "src-server/tools/station-docs-tools.ts",
 
-    "src-server/tools/__tests__/station-docs-bundle.test.ts"
+    "src-server/tools/__tests__/station-docs-bundle.test.ts",
+
+    "src-ui/src/views/plugin-management/plugin-authoring-primer.ts",
+
+    "src-ui/src/views/plugin-management/__tests__/NewPluginModal.test.tsx",
+
+    "src-ui/src/components/registry/StationExtensionsAccess.tsx"
   ],
 
   "checks": [

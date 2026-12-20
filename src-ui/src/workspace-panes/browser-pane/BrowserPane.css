@@ -46,7 +46,8 @@
   gap: var(--space-2, 8px);
 }
 
-.browser-pane__control {
+.browser-pane__control,
+.browser-pane .empty__action .browser-pane__control {
   min-height: 44px;
   min-width: 44px;
 }
@@ -399,9 +400,14 @@
   opacity: 1;
 }
 
-/* Phone widths: the host needs the lock's room more than the lock does. */
-.browser-pane[data-narrow] .browser-pane__omni-lock {
+/* Show the host until the person focuses the full address. */
+.browser-pane[data-narrow] .browser-pane__omni-lock,
+.browser-pane[data-narrow] .browser-pane__omni-path {
   display: none;
+}
+
+.browser-pane[data-narrow] .browser-pane__omni-input {
+  font-size: max(var(--st-field-floor), var(--k-text-sm));
 }
 
 .browser-pane[data-narrow] .browser-pane__omni {

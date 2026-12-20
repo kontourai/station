@@ -12,6 +12,10 @@ import {
 } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  ChatWorkspacePreviewContext,
+  DEFAULT_CHAT_WORKSPACE_PREVIEW,
+} from '../../../app-shell/chat-workspace-preview';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import type { NewChatModelChoice } from '../../../utils/modelCapabilities';
 import { StartModelPicker } from '../StartMenus';
@@ -87,7 +91,7 @@ describe('StartModelPicker', () => {
     const onSelect = vi.fn();
     render(<Harness onSelect={onSelect} />);
     const choices = within(
-      await screen.findByRole('group', { name: /^Models$/ }),
+      await screen.findByRole('region', { name: /^Models$/ }),
     );
     fireEvent.click(choices.getByRole('button', { name: /^Fast model/ }));
     expect(onSelect).toHaveBeenCalledWith(
@@ -107,7 +111,7 @@ describe('StartModelPicker', () => {
       />,
     );
     // An effort change is not a finished choice: the picker stays.
-    await screen.findByRole('group', { name: 'Thinking effort' });
+    await screen.findByRole('group', { name: 'Effort' });
     fireEvent.click(await screen.findByRole('radio', { name: 'Low' }));
     expect(onRuntimeOptionChange).toHaveBeenCalledWith('effort', 'low');
     expect(screen.queryByText('picker closed')).toBeNull();
@@ -122,6 +126,51 @@ describe('StartModelPicker', () => {
     await waitFor(() => expect(screen.getByText('picker closed')).toBeTruthy());
   });
 });
+
+test.each([false, true])(
+  'the Station-scoped start picker keeps execution overrides with either preview setting (%s)',
+  async (enabled) => {
+    const onSelect = vi.fn();
+    const external = {
+      id: 'external',
+      name: 'External model',
+      engineName: 'Codex',
+      executionAgentId: 'codex',
+    };
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ChatWorkspacePreviewContext.Provider
+          value={{ ...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled }}
+        >
+          <StartModelPicker
+            anchor={null}
+            layer="dialog"
+            models={[...models, external]}
+            loading={false}
+            modelConnections={[]}
+            profile={{ slug: agentId('reviewer'), name: 'Reviewer' }}
+            onEnvironmentChange={vi.fn()}
+            onSelect={onSelect}
+            onReset={vi.fn()}
+            onRuntimeOptionChange={vi.fn()}
+            onClose={vi.fn()}
+          />
+        </ChatWorkspacePreviewContext.Provider>
+      </QueryClientProvider>,
+    );
+    const picker = within(
+      screen.getByRole('dialog', {
+        name: 'Agent & model',
+      }),
+    );
+    await picker.findByRole('searchbox');
+    const override = within(picker.getByRole('region', { name: 'Codex' }));
+    fireEvent.click(override.getByRole('button', { name: /^External model/ }));
+    expect(onSelect).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: external.id, executionAgentId: 'codex' }),
+    );
+  },
+);
 
 test('the Station control remains inside the picker dismissal and focus boundary', async () => {
   const onClose = vi.fn();
@@ -148,7 +197,7 @@ test('the Station control remains inside the picker dismissal and focus boundary
   fireEvent.pointerDown(station);
   expect(onClose).not.toHaveBeenCalled();
   expect(
-    screen.getByRole('dialog', { name: 'Engine & model' }).contains(station),
+    screen.getByRole('dialog', { name: 'Agent & model' }).contains(station),
   ).toBe(true);
   // #4403: one dialog, named by its visible title, not a dialog in a dialog.
   expect(screen.getAllByRole('dialog')).toHaveLength(1);
@@ -179,4 +228,54 @@ test('the Station-scoped reset never reads a bare "Use" when the default source 
     await screen.findByRole('button', { name: 'Use Agent defaults' }),
   );
   expect(onReset).toHaveBeenCalledTimes(1);
+});
+
+test('the Station model picker keeps a chosen model open for effort and the footer action', async () => {
+  const onSelect = vi.fn();
+  const onClose = vi.fn();
+  function StationModelChoice() {
+    const [choice, setChoice] = useState<NewChatModelChoice>();
+    return (
+      <StartModelPicker
+        anchor={null}
+        layer="dialog"
+        models={models}
+        loading={false}
+        modelConnections={[]}
+        profile={{ slug: agentId('reviewer'), name: 'Reviewer' }}
+        onEnvironmentChange={vi.fn()}
+        choice={choice}
+        onSelect={(model) => {
+          onSelect(model);
+          setChoice({ modelId: model.id, providerOptions: {} });
+        }}
+        onRuntimeOptionChange={(key, value) =>
+          setChoice(
+            (current) =>
+              current && {
+                ...current,
+                providerOptions: { ...current.providerOptions, [key]: value },
+              },
+          )
+        }
+        keepOpenOnSelect={(model) => model.id === 'fast-model'}
+        footer={choice && <button type="button">Apply model</button>}
+        onClose={onClose}
+      />
+    );
+  }
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <StationModelChoice />
+    </QueryClientProvider>,
+  );
+  fireEvent.click(await screen.findByRole('button', { name: /^Fast model$/ }));
+  expect(onSelect).toHaveBeenCalledOnce();
+  expect(onClose).not.toHaveBeenCalled();
+  const effort = (await screen.findByRole('radio', {
+    name: 'Low',
+  })) as HTMLInputElement;
+  fireEvent.click(effort);
+  expect(effort.checked).toBe(true);
+  expect(screen.getByRole('button', { name: 'Apply model' })).toBeTruthy();
 });

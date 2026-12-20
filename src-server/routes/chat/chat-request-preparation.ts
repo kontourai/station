@@ -2,12 +2,14 @@ import { resolve } from 'node:path';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
 import type { ProviderConnectionConfig } from '@kontourai/station-contracts/tool';
 import type { TurnProvenanceContextInjection } from '@kontourai/station-contracts/turn-provenance-context';
+import type { MemoryBrief } from '../../knowledge-store/memory-brief-provider.js';
 import { currentNativeMemoryHistory } from '../../runtime/conversation/authorized-turn-correlation.js';
 import type { RuntimeContext } from '../../runtime/types.js';
 import {
   type AgentPolicyService,
   getAgentPolicyService,
 } from '../../services/agents/agent-policy-service.js';
+import type { ModelProviderAmbiguousError } from '../../services/connections/model-provider-ambiguous-error.js';
 import { stationWorkflowActorKey } from '../../services/evidence/orchestration-workflow-sidecar.js';
 import { expandTilde } from '../../utils/paths.js';
 import { errorMessage } from '../schemas/schemas.js';
@@ -67,6 +69,7 @@ interface PrepareChatRequestContext {
    * caller cannot name a connection the Agent is not bound to.
    */
   agentModelConnectionId?: string;
+  onAmbiguousSelection?: (error: ModelProviderAmbiguousError) => void;
 }
 
 export async function prepareChatRequest(
@@ -84,15 +87,15 @@ export async function prepareChatRequest(
    */
   contextInjection: TurnProvenanceContextInjection;
   /**
-   * Set when a memory brief was added. The caller must report how the turn ended:
+   * Reserved until the stream can recheck the brief before delivery. The caller must report how the turn ended:
    * `delivered` once the agent is invoked with it, `abandoned` otherwise.
    */
-  memoryBriefDelivery?: { delivered(): void; abandoned(): void };
+  memoryBriefDelivery?: MemoryBrief;
 }> {
   const options = { ...context.options };
   let resolvedProviderConn: ProviderConnectionConfig | null = null;
   const contextInjection: TurnProvenanceContextInjection = {};
-  let memoryBriefDelivery: { delivered(): void; abandoned(): void } | undefined;
+  let memoryBriefDelivery: MemoryBrief | undefined;
 
   // Resolve provider-managed bindings even for an already-active Station
   // agent. The route passes the resolved connection and model into
@@ -122,6 +125,9 @@ export async function prepareChatRequest(
         // guard's "must be supplied together" rejection.
         allowModelOnlyFallback: true,
         agentModelConnectionId: context.agentModelConnectionId,
+        ...(context.onAmbiguousSelection
+          ? { onAmbiguousSelection: context.onAmbiguousSelection }
+          : {}),
       });
       if (resolved.model) {
         options.model = resolved.model;
@@ -281,14 +287,7 @@ export async function prepareChatRequest(
             }
           : context.memoryBriefSession,
       );
-      if (brief?.text) {
-        ragContext = ragContext ? `${ragContext}\n\n${brief.text}` : brief.text;
-        contextInjection.memoryBrief = {
-          entries: brief.entries,
-          approxTokens: approxInjectedTokens(brief.text),
-        };
-        memoryBriefDelivery = brief;
-      }
+      if (brief?.text) memoryBriefDelivery = brief;
     } catch (err: unknown) {
       context.ctx.logger.debug('Memory brief skipped', {
         error: errorMessage(err),

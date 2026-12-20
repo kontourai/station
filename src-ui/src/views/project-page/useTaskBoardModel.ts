@@ -16,10 +16,12 @@ import {
   useTaskPullRequestFactsQuery,
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
 import { chatBelongsToStation } from '../../connections/station-state';
-import { useOpenChatStatus } from '../../contexts/open-chats-store';
+import { useOpenChatStatus } from '../../contexts/open-chat-status';
 import type { AgentSummary } from '../../types';
 import { taskSessionDeliveryTurns, type WorkFacts } from '../home/work-facts';
+import { currentExecution } from './task-run-session';
 import {
   type TaskStatusPresentation,
   taskStatusPresentation,
@@ -90,6 +92,8 @@ export function useTaskBoardModel({
   taskId?: string;
 }): TaskBoardModel {
   const sessionsQuery = useOrchestrationSessionsQuery();
+  // #5869: a Task an automation rule started is never started again here.
+  const automationNewItems = useAutomationNewItemsEnabled();
   const factsQuery = useTaskPullRequestFactsQuery(projectSlug, {
     enabled: tasksSettled && readPullRequests,
     taskId,
@@ -148,10 +152,31 @@ export function useTaskBoardModel({
       } else if (factsFailed) {
         pullRequests = 'unavailable';
       }
-      byId.set(task.id, deriveTaskLane({ task, session, pullRequests }));
+      const derivation = deriveTaskLane({ task, session, pullRequests });
+      byId.set(
+        task.id,
+        automationNewItems &&
+          task.createdBy === 'automation-rule' &&
+          derivation.nextAction.kind === 'dispatch'
+          ? {
+              ...derivation,
+              detail:
+                'An automation rule started this Task, so its work stays in the rule’s chat.',
+              nextAction: { kind: 'open-task', label: 'Open Task' },
+            }
+          : derivation,
+      );
     }
     return byId;
-  }, [tasks, sessionsById, sessionsKnown, sessionsFailed, facts, factsFailed]);
+  }, [
+    tasks,
+    sessionsById,
+    sessionsKnown,
+    sessionsFailed,
+    facts,
+    factsFailed,
+    automationNewItems,
+  ]);
 
   const queryClient = useQueryClient();
   const boundSessions = useMemo(() => {
@@ -272,24 +297,4 @@ export function useTaskBoardModel({
       refetch: () => void factsQuery.refetch(),
     },
   };
-}
-
-/**
- * The run a Task's session stands for now. `TaskRecord.sessionId` names the
- * first execution of the Task's conversation; a continued conversation
- * (after a failure, a restart, a follow-up) runs in a later execution child,
- * which every summary of that conversation names as `currentSessionId`. The
- * Task's state is that child's, never the first one's stale outcome. A named
- * current child the list does not hold is unread. Without `currentSessionId`
- * (an older host), the named session is the run.
- */
-export function currentExecution(
-  sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>,
-  sessionId: string,
-): OrchestrationSessionSummary | 'unreadable' {
-  const named = sessionsById.get(sessionId);
-  if (!named) return 'unreadable';
-  const current = named.currentSessionId?.trim();
-  if (!current || current === sessionId) return named;
-  return sessionsById.get(current) ?? 'unreadable';
 }

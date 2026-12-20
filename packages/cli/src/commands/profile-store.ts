@@ -1177,18 +1177,6 @@ export function selectPairedProfileAsDefault(
   return current;
 }
 
-/** Pairing deliberately clears an existing default until its new binding verifies. */
-export function clearDefaultProfile(
-  name: string,
-  home: string = resolveStationRoot(),
-): boolean {
-  const store = readProfileStore(home);
-  if (store.defaultProfile?.toLowerCase() !== name.toLowerCase()) return false;
-  store.defaultProfile = null;
-  writeProfileStore(store, home);
-  return true;
-}
-
 export function removeProfile(
   name: string,
   home: string = resolveStationRoot(),
@@ -1245,22 +1233,6 @@ export function suggestProfileName(
   }
   throw new Error(
     'Could not derive an unused Station name. Choose one with --station=<name>.',
-  );
-}
-
-export function findProfileByEndpoint(
-  endpoint: string,
-  environmentId?: string,
-  home: string = resolveStationRoot(),
-): StationProfile | undefined {
-  const normalized = normalizeProfileEndpoint(endpoint);
-  const candidates = readProfileStore(home).profiles.filter(
-    (profile) => profile.endpoint === normalized,
-  );
-  return (
-    (environmentId
-      ? candidates.find((profile) => profile.environmentId === environmentId)
-      : undefined) ?? candidates[0]
   );
 }
 

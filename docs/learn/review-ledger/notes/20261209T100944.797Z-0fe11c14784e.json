@@ -1,0 +1,7 @@
+{
+  "revision": "f5c56c7051bf599a695764e6101c1a4bf702c6e2",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Noun gate now enforces Connect a phone or computer, Scan pairing QR code/Scan code, Enter manually and square code; the guide lists them and names PAIRING_LABELS. Paired devices deliberately not listed (prose use).","inputs":["docs/guides/ui-copy.md","scripts/noun-consistency-gate.mjs"]}
+  ]
+}

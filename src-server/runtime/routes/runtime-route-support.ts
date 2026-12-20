@@ -368,7 +368,7 @@ function createRuntimeSystemRouteDepsWithoutDiscovery(
             servedOrigins: () =>
               context.consentChannel.publication
                 ? Promise.resolve(context.consentChannel.publication.appOrigins)
-                : publicIngressOriginResolver(context.port).resolve(),
+                : publicIngressOriginResolver(context.port).resolveOwned(),
             magicDnsHost: () =>
               publicIngressOriginResolver(context.port).magicDnsHost(),
             environmentId: async () =>
@@ -665,6 +665,10 @@ export function configureRuntimeSupportServices(
      * Pull request agent feedback: its tick, shutdown, #4508 overlap, its
      * Needs-you items, and the notification service its notices go to.
      */
+    workFollowUp?: Pick<
+      import('../../services/projects/work-follow-up.js').WorkFollowUp,
+      'tick'
+    >;
     pullRequestFeedback?: Pick<
       PullRequestFeedbackRuntime,
       'tick' | 'close' | 'owns' | 'attentionSources' | 'bindNotifier'
@@ -907,6 +911,7 @@ export function configureRuntimeSupportServices(
           hosted: false,
           featurePreviews: context.featurePreviews,
           newItemsPreview: options.automationNewItemsPreview,
+          projectMembership: context.projectMembership,
           untrustedMarks: () => sharedUntrustedContentLedger.durableMarks,
           store: automationStore,
           projects: context.projectService,
@@ -994,6 +999,9 @@ export function configureRuntimeSupportServices(
           // observation, actions and repairs below.
           taskFollowUpPoller?.tick(input);
           options.pullRequestFeedback?.tick(input);
+          void options.workFollowUp
+            ?.tick(input.now, input.signal, notificationService)
+            .catch(() => context.logger.warn('Work map notification failed'));
           await automationObservation.poller?.poll(input);
           if (!input.signal.aborted) await automationActions?.tick();
           if (!input.signal.aborted) await isolatedRepairs?.tick();

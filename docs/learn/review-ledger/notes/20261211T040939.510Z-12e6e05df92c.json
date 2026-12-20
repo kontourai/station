@@ -1,0 +1,7 @@
+{
+  "revision": "a0e23151778911dc8eed22e59f09baa2ebf4e66d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked the picker title against the shared frame in both preview modes. The provider selection, effort and reset assertions still exercise the real modal.","inputs":["src-ui/src/__tests__/NewChatModalEngineChips.test.tsx"]}
+  ]
+}

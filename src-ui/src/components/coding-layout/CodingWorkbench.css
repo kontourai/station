@@ -246,6 +246,10 @@
   margin: 0;
   opacity: 1;
   visibility: visible;
+  /* The kit (1.21) offsets a hidden bubble toward its trigger and eases it
+     out from there on hover; this tip is shown while it exists, so it
+     rests where its own style places it. */
+  translate: none;
   pointer-events: none;
 }
 
@@ -1060,4 +1064,27 @@
 }
 .coding-workbench__bar-leading .child-chat-trail [aria-current] {
   padding-inline-start: var(--k-space-2);
+}
+
+/* Book replaces the draggable separator with the display's division. */
+.coding-workbench__pages[data-book] .coding-workbench__row[data-side="open"] {
+  > .coding-workbench__page--chat {
+    flex: 0 0 var(--fold-split-start);
+    min-width: 0;
+    margin-right: var(--fold-split-gap);
+  }
+  > .coding-workbench__page--drill-in {
+    width: var(--fold-split-end);
+    max-width: none;
+  }
+}
+
+/* The Chat header already names the conversation. Leave the breadcrumb
+   accessible and reclaim its row unless a tool contributes controls. */
+.coding-workbench[data-fold-aware]
+  .coding-workbench__bar:has(> nav.sr-only):not(:focus-within):not(
+    :has(button:not(.coding-workbench__skip), a)
+  ) {
+  min-height: 0;
+  border-bottom: 0;
 }

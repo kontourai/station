@@ -1,6 +1,9 @@
 import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
 import { ownedWorkUnknownReasons } from '@kontourai/station-contracts/session-attention';
-import { taskAwaitsAnswer } from '@kontourai/station-contracts/task-memory';
+import {
+  type TaskMemoryRecord,
+  taskAwaitsAnswer,
+} from '@kontourai/station-contracts/task-memory';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
@@ -78,9 +81,30 @@ export interface WorkActivity {
   childWorkCount?: number;
 }
 
+export function taskQuestionTarget(
+  createdAt: string,
+  record: TaskMemoryRecord,
+) {
+  return JSON.stringify([createdAt, record.key, record.version]);
+}
+
 export interface WorkFacts {
   taskOpenQuestionCount?: number;
+  taskQuestionsUnavailable?: true;
+  taskAttention?:
+    | { kind: 'question'; createdAt: string; waits?: readonly string[] }
+    | { kind: 'review' | 'verification' | 'blocked'; createdAt: string }
+    | {
+        kind: 'failed-checks';
+        version: string;
+        pullRequest: string;
+        checks: string[];
+      };
   pullRequests?: ConversationListItem['pullRequests'];
+  /** A search row leads with the PR that matched the current query. */
+  matchedPullRequest?: NonNullable<
+    ConversationListItem['pullRequests']
+  >[number];
   observedWorkspace?: ConversationListItem['observedWorkspace'];
   chatBinding?: ChatStationBindingV1;
   /** Host-only detail reads and controls must not borrow a bound receiver ID. */
@@ -254,15 +278,7 @@ export function buildWorkFacts({
       ),
     ),
   );
-  const blockedTaskIds = new Set(
-    tasks.filter((task) => task.status === 'blocked').map((task) => task.id),
-  );
-  // #4003: a Task with an open Task-memory question owes a person an answer.
-  const openTaskQuestions = new Map(
-    tasks
-      .filter(taskAwaitsAnswer)
-      .map((task) => [task.id, task.openQuestionCount]),
-  );
+  const taskById = new Map(tasks.map((task) => [task.id, task]));
   // #5398: every chat on this device that holds an unconfirmed message, by
   // the row identity `buildActiveChatTaskItems` gives it. Two chats can hold
   // one conversation (a reopen mints a new chat key); the merged row shows
@@ -305,7 +321,10 @@ export function buildWorkFacts({
     const entry: WorkFacts = {
       chatBinding: chat?.stationBinding,
       hostDetails:
-        item.kind !== 'remote-session' && (!chat || chatBelongsToStation(chat)),
+        item.kind !== 'remote-session' &&
+        item.delegationEnvironmentKind !== 'peer' &&
+        session?.delegation?.environmentKind !== 'peer' &&
+        (!chat || chatBelongsToStation(chat)),
     };
     if (
       entry.hostDetails &&
@@ -357,7 +376,32 @@ export function buildWorkFacts({
     }
     if (item.lifecycleLabel === 'Completed' && session?.lastTurnCutOff)
       entry.cutOff = true;
+    const task = item.kind === 'task' ? taskById.get(item.id) : undefined;
+    if (task?.openQuestionCountUnavailable)
+      entry.taskQuestionsUnavailable = true;
     if (item.lifecycleLabel === 'Needs attention') {
+      if (task && taskAwaitsAnswer(task)) {
+        entry.taskOpenQuestionCount = task.openQuestionCount;
+        entry.taskAttention = {
+          kind: 'question',
+          createdAt: task.createdAt,
+          waits: task.openAutomationWaitIds,
+        };
+      } else if (task?.status === 'blocked' && task.pullRequestWatchHold) {
+        const { pullRequest, checks, at } = task.pullRequestWatchHold;
+        entry.taskAttention = {
+          kind: 'failed-checks',
+          version: JSON.stringify([task.createdAt, pullRequest, at, checks]),
+          pullRequest,
+          checks,
+        };
+      } else if (
+        task?.status === 'review' ||
+        task?.status === 'verification' ||
+        task?.status === 'blocked'
+      ) {
+        entry.taskAttention = { kind: task.status, createdAt: task.createdAt };
+      }
       if (
         session?.lifecycleState === 'needs_input' &&
         session.lifecycleChangedAt
@@ -374,12 +418,8 @@ export function buildWorkFacts({
         ),
         moreUrgentAttention(
           moreUrgentAttention(
-            item.kind === 'task' && openTaskQuestions.has(item.id)
-              ? 'answer'
-              : undefined,
-            item.kind === 'task' && blockedTaskIds.has(item.id)
-              ? 'blocked'
-              : undefined,
+            entry.taskOpenQuestionCount ? 'answer' : undefined,
+            task?.status === 'blocked' ? 'blocked' : undefined,
           ),
           item.kind !== 'remote-session' &&
             (queuedRows.has(item.id) ||
@@ -390,10 +430,6 @@ export function buildWorkFacts({
         ),
       );
       if (attention) entry.attention = attention;
-      const questionCount =
-        item.kind === 'task' ? openTaskQuestions.get(item.id) : undefined;
-      if (questionCount !== undefined)
-        entry.taskOpenQuestionCount = questionCount;
     }
     if (item.lifecycleLabel === 'Running') {
       if (session?.ownedWork) {
@@ -452,7 +488,6 @@ export function buildWorkFacts({
   }
   const taskItems = items.filter((item) => item.kind === 'task');
   if (taskItems.length === 0) return facts;
-  const taskById = new Map(tasks.map((task) => [task.id, task]));
   for (const item of items) {
     if (item.kind === 'task' || item.kind === 'remote-session') continue;
     const identities = new Set([

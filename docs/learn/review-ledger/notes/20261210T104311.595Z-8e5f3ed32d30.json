@@ -1,0 +1,7 @@
+{
+  "revision": "0de7f5444a8b058a64accaba3a87a20b2b7dab8b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed both Related panes test entry points and the SDK frame boundary. The frame prepares its isolated Station build before starting. The direct case waits for the actual restored report after reload while testing the same opener migration and Up route.","inputs":["docs/reference/sdk.md","tests/related-panes.spec.ts"]}
+  ]
+}

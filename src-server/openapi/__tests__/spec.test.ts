@@ -66,7 +66,97 @@ describe('buildOpenApiSpec', () => {
     }
   });
 
-  test('includes the first-pass portability route set', () => {
+  test('introduces the target and covers every topic with a description', () => {
+    const spec = buildOpenApiSpec();
+    expect(spec.info.description).toContain('GET /api/system/identity');
+    expect(spec.info.description).toContain('Authorization: Bearer');
+    expect(spec.tags[0].name).toBe('server');
+    const topics = new Set(spec.tags.map((tag) => tag.name));
+    for (const item of Object.values(spec.paths)) {
+      for (const op of [item.get, item.post, item.put, item.delete]) {
+        if (op) expect(topics.has(op.tags[0])).toBe(true);
+      }
+    }
+    expect(spec.components.schemas.AgentCatalogResponse).toMatchObject({
+      properties: {
+        data: { items: { properties: { unavailableFix: { type: 'object' } } } },
+      },
+    });
+    for (const path of ['/agents', '/api/skills/local', '/api/skills/import']) {
+      const responses = spec.paths[path].post!.responses;
+      expect(responses).toHaveProperty('201');
+      expect(responses).not.toHaveProperty('200');
+    }
+  });
+
+  test('omits browser protocols, privileged recovery and server control mutations', () => {
+    const { paths, components } = buildOpenApiSpec();
+    expect(
+      Object.keys(paths).filter((path) =>
+        /command-effects|pairing|bootstrap/.test(path),
+      ),
+    ).toEqual([]);
+    expect(paths['/api/system/core-update']).toBeUndefined();
+    expect(components.schemas.ServerUpdateState).toMatchObject({
+      required: expect.arrayContaining(['supported', 'progress']),
+    });
+  });
+
+  test.each(['/api/tasks', '/api/orchestration/delegations'])(
+    'documents the bounded list size for %s',
+    (path) => {
+      expect(buildOpenApiSpec().paths[path].get?.parameters).toContainEqual({
+        name: 'limit',
+        in: 'query',
+        schema: { type: 'integer', minimum: 1, maximum: 100 },
+      });
+    },
+  );
+
+  test('a Fleet check requires a saved connection and distinguishes reachability from permission', () => {
+    const spec = buildOpenApiSpec();
+    const check = spec.paths['/api/environments/peers/readiness'].get!;
+    expect(
+      check.parameters?.map(({ name, required }) => [name, required]),
+    ).toEqual([
+      ['environmentId', true],
+      ['updatedAt', true],
+    ]);
+    expect(check.responses).toMatchObject({
+      200: {
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/PeerReadinessResponse' },
+          },
+        },
+      },
+      403: { description: expect.stringContaining('access:manage') },
+      404: { description: expect.stringContaining('Station Fleet') },
+      409: { description: expect.stringContaining('changed') },
+      429: { description: expect.stringContaining('Retry-After') },
+    });
+    expect(spec.components.schemas.PeerReadinessResponse).toMatchObject({
+      properties: {
+        data: {
+          properties: {
+            readiness: {
+              properties: {
+                status: {
+                  enum: expect.arrayContaining([
+                    'online',
+                    'unconfirmed',
+                    'unreachable',
+                  ]),
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+  });
+
+  test('includes the reviewed portability route set', () => {
     const spec = buildOpenApiSpec();
 
     expect(spec.openapi).toBe('3.1.0');
@@ -78,13 +168,17 @@ describe('buildOpenApiSpec', () => {
     expect(spec.paths['/api/plugins']).toBeDefined();
   });
 
-  test('documents engine provenance and configured environment names', () => {
+  test('documents engine provenance, the program setting and configured environment names', () => {
     const spec = buildOpenApiSpec();
-    expect(
-      spec.paths['/api/connections/agents'].get?.responses['200'].content?.[
-        'application/json'
-      ].schema.$ref,
-    ).toBe('#/components/schemas/EngineInventoryResponse');
+    expect(spec.paths['/api/connections/agents'].get?.responses).toMatchObject({
+      200: {
+        content: {
+          'application/json': {
+            schema: { $ref: '#/components/schemas/EngineInventoryResponse' },
+          },
+        },
+      },
+    });
     expect(spec.components.schemas.EngineInventoryResponse).toMatchObject({
       properties: {
         data: {
@@ -94,6 +188,7 @@ describe('buildOpenApiSpec', () => {
               config: {
                 properties: {
                   envConfigured: { type: 'array', items: { type: 'string' } },
+                  binaryPath: { type: 'string' },
                 },
               },
             },

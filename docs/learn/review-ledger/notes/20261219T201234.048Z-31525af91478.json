@@ -1,0 +1,19 @@
+{
+  "revision": "6750300631588c52e9d8838791810437a3f72fa8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Review fixes since the last record (caret-based chip reconciliation, preview-gated phone offers, anchored-first citation eviction, token-safe draft cap, reveal expiry, editor actions, plain-text copy and history, own-reply-only cards, static highlight outline, CitationPill only with the preview). Checked this page's claims about this source; none describe these behaviors and they remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Review fixes since the last record (caret-based chip reconciliation, preview-gated phone offers, anchored-first citation eviction, token-safe draft cap, reveal expiry, editor actions, plain-text copy and history, own-reply-only cards, static highlight outline, CitationPill only with the preview). Checked this page's claims about this source; none describe these behaviors and they remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Review fixes since the last record (caret-based chip reconciliation, preview-gated phone offers, anchored-first citation eviction, token-safe draft cap, reveal expiry, editor actions, plain-text copy and history, own-reply-only cards, static highlight outline, CitationPill only with the preview). Checked this page's claims about this source; none describe these behaviors and they remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/visual-assistance.md","note":"Review fixes since the last record (caret-based chip reconciliation, preview-gated phone offers, anchored-first citation eviction, token-safe draft cap, reveal expiry, editor actions, plain-text copy and history, own-reply-only cards, static highlight outline, CitationPill only with the preview). Checked this page's claims about this source; none describe these behaviors and they remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Review fixes since the last record (caret-based chip reconciliation, preview-gated phone offers, anchored-first citation eviction, token-safe draft cap, reveal expiry, editor actions, plain-text copy and history, own-reply-only cards, static highlight outline, CitationPill only with the preview). Checked this page's claims about this source; none describe these behaviors and they remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Review fixes since the last record (caret-based chip reconciliation, preview-gated phone offers, anchored-first citation eviction, token-safe draft cap, reveal expiry, editor actions, plain-text copy and history, own-reply-only cards, static highlight outline, CitationPill only with the preview). Checked this page's claims about this source; none describe these behaviors and they remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Review fixes since the last record (caret-based chip reconciliation, preview-gated phone offers, anchored-first citation eviction, token-safe draft cap, reveal expiry, editor actions, plain-text copy and history, own-reply-only cards, static highlight outline, CitationPill only with the preview). Checked this page's claims about this source; none describe these behaviors and they remain accurate.","inputs":["src-ui/src/hooks/useChatInput.ts"]}
+  ]
+}

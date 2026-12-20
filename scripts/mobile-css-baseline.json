@@ -1,6 +1,10 @@
 {
-  "pageLocalMediaQueryCeiling": 97,
+  "pageLocalMediaQueryCeiling": 94,
   "pageLocal": {
+    "src-ui/src/app-shell/view-transitions.css": {
+      "count": 1,
+      "reason": "prefers-reduced-motion: no-preference. The opt-in page transitions name the route outlet only while the device allows motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
+    },
     "src-ui/src/components/Checkbox.css": {
       "count": 1,
       "reason": "The shared checkbox control's own 44px touch floor. Nothing above it owns this control's box."
@@ -21,10 +25,6 @@
       "count": 2,
       "reason": "Two blocks. The shared toggle's 44px pseudo-element hit box on touch \u2014 deliberately larger than the switch it wraps. And #2441's `@media (forced-colors: active)`, a CAPABILITY query rather than responsive layout (the same shape as the `(hover: hover)` block recorded for ChatInputArea): forced colors drop the track's box-shadow ring and repaint its fill as Canvas, so off and on rendered identically until this block repainted them in system colours. It belongs to the one component whose state it keeps readable; no layout primitive owns forced colors."
     },
-    "src-ui/src/components/attention/AttentionCard.css": {
-      "count": 1,
-      "reason": "Left-aligns the card's action row on small screens."
-    },
     "src-ui/src/components/chat-dock/BackgroundTasksSheet.css": {
       "count": 1,
       "reason": "FORK: hand-rolled bottom sheet, including the entrance direction that has to follow the docking edge (station#3309). Retire with the sheet primitive."
@@ -38,8 +38,8 @@
       "reason": "First-run Home on a phone: a found-engine row's step wraps under its text, and the card under the composer moves its action under the text. One shared rule for both blocks."
     },
     "src-ui/src/components/control-surfaces.css": {
-      "count": 6,
-      "reason": "Shared shell, composer and transcript-action control families keep their base, variants and six responsive conditions together in original source order. These move from chat.css without increasing the existing aggregate responsive-rule ceiling."
+      "count": 5,
+      "reason": "Shared shell, composer and transcript-action control families keep their base, variants and five responsive conditions together in original source order. These move from chat.css without increasing the existing aggregate responsive-rule ceiling."
     },
     "src-ui/src/components/modals/TaskChatStart.css": {
       "count": 1,
@@ -94,12 +94,8 @@
       "reason": "The insights tab and pill strips become horizontal scrollers and its grids single-column, so nothing forces a horizontal page scroll."
     },
     "src-ui/src/components/notifications/NotificationContainer.css": {
-      "count": 2,
-      "reason": "The toast stack's small-screen box (safe-area gutters, a viewport-bounded height) and its dismiss touch target."
-    },
-    "src-ui/src/components/notifications/NotificationHistory.css": {
       "count": 1,
-      "reason": "prefers-reduced-motion. Keeps `animation: none` because the dismiss-collapse animation is `forwards`: under the motion primitive alone the row would snap to `opacity: 0.35` instead of staying legible."
+      "reason": "The toast stack's small-screen box (safe-area gutters, a viewport-bounded height). The dismiss touch target is no longer a block of its own."
     },
     "src-ui/src/components/project-sidebar/ProjectSidebar.css": {
       "count": 3,
@@ -145,21 +141,17 @@
       "count": 12,
       "reason": "The app-shell stylesheet, and the largest remaining concentration (10 blocks, down from 12 \u2014 #1636 folded the maximized-bar mobile-agent-avatar and mobile-project-name breakpoints into the unconditional `.chat-dock__mobile-project`/`.chat-dock__mobile-identity` flex layout, removing two `@media` blocks outright; corrected here because the ratchet never reports an over-recorded file, same as #1160). It is deliberately NOT a primitive entry: it mixes genuine shell primitives (the responsive dialog surface, the toolbar, the chat dock, the global touch-target net) with page-ish rules (the command/delegation launchers, the new-chat modal), and exempting the file would let any page hide a responsive rule by moving it here. Two blocks are reduced-motion END STATES the motion primitive cannot express; one is a `prefers-color-scheme` fork that should be reading theme tokens; the rest are the shell's own mobile and desktop-only geometry. Three same-condition folds were REFUSED because a `chat-input`/`chat-dock` property is decided again in between. The twelfth is a `(hover: hover) and (pointer: fine)` capability query on `.chat-scroll-to-bottom`, so a tap cannot leave the button scaled. It is not a layout breakpoint, and no other query in this file has that condition."
     },
-    "src-ui/src/pages/NotificationsPage.css": {
-      "count": 1,
-      "reason": "Stacked filter and card-footer rows on a phone. The dock clearance that used to live here is gone \u2014 the shell reserves it once (station#3902)."
-    },
     "src-ui/src/pages/ProfilePage.css": {
       "count": 1,
       "reason": "The profile hero and stats grid stack and centre at 700px."
     },
+    "src-ui/src/styles/component-motion.css": {
+      "count": 1,
+      "reason": "prefers-reduced-motion: no-preference. The opt-in component transitions sheet (fetched only after someone turns transitions on) gates every rule on the device allowing motion, so the device's Reduced setting always wins over the opt-in. A motion capability query, not responsive layout."
+    },
     "src-ui/src/views/HomeView.css": {
       "count": 1,
       "reason": "Single-column action cards, a taller card floor and stacked task rows on the page's own bottom gutter. The second block this entry recorded \u2014 the 1024px hide of the desktop-only top-actions row \u2014 went away with #992's shell-chrome move; corrected here because the ratchet never reports an over-recorded file (#1160)."
-    },
-    "src-ui/src/views/IntegrationsView.css": {
-      "count": 1,
-      "reason": "The Form / Raw JSON toggle becomes full-width equal halves; desktop keeps the compact pill."
     },
     "src-ui/src/views/MonitoringWidgets.css": {
       "count": 1,
@@ -209,10 +201,6 @@
       "count": 1,
       "reason": "Task-workspace sections and callouts stack at 640px."
     },
-    "src-ui/src/views/commands-view.css": {
-      "count": 1,
-      "reason": "One page gutter at 640px."
-    },
     "src-ui/src/views/developer/SystemTab.css": {
       "count": 1,
       "reason": "The only min-width query in the set: the system grid opts UP to two columns at 48rem rather than overriding a wider default down."
@@ -228,10 +216,6 @@
     "src-ui/src/views/settings/KeyboardShortcutsSection.css": {
       "count": 1,
       "reason": "Shortcut rows go single-column on touch and the capture control takes a 44px box."
-    },
-    "src-ui/src/views/settings/KnowledgeStoreSection.css": {
-      "count": 1,
-      "reason": "The Obsidian action row stretches and wraps, with touch floors on its controls."
     },
     "src-ui/src/views/skills-view.css": {
       "count": 2,

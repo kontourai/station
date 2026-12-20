@@ -1,0 +1,19 @@
+{
+  "revision": "f485903b95bc276b34771817f15abc7b6fcbc209",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the inline tool card, request sheet and exact Inbox decision row. All share the decision renderer from the transcript module. The renderer still sends the selected grant through the owning approval flow and pauses custom CSS while the decision is shown.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/chat/InputRequestDecision.tsx","src-ui/src/components/chat/ToolCallDisplay.tsx","src-ui/src/components/chat/message-bubble/MessageContent.tsx","src-ui/src/components/attention/ExactRequestInline.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"Reviewed the transcript message owner after the existing tool-decision renderer moved there. The tool renderer, provider request, reply routes and bridge preview continue through the same signed-in scopes.","inputs":["docs/design/ai-ui-bridge-expansion.md","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the message renderer's approval actions and the chat row's unconfirmed-delivery flag. The transcript keeps the same action layout and authority. The row still reports unconfirmed delivery promptly and checks the same recent messages without resending.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/chat-dock/useChatDockActiveChatSync.ts","src-ui/src/components/chat/message-bubble/MessageContent.tsx"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Reviewed ToolCallDisplay's imports and branches. Moving the tool approval buttons to the transcript owner leaves the MCP preview host, approval transport, and existing decision actions intact.","inputs":["docs/design/mcp-ui-host.md","src-ui/src/components/chat/ToolCallDisplay.tsx"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Reviewed cold open parsing, desktop and worker intake, cross-Station selection, and explicit versus foreground notification reads. The app still captures the record and Station before opening. It loads the selection action on demand and starts foreground marking on actual input while retaining the captured notification authority.","inputs":["docs/design/notification-delivery.md","src-ui/src/components/notifications/NotificationStationOpener.tsx","src-ui/src/lib/notificationStationOpen.ts","src-ui/src/lib/notification-open-runtime.ts","src-ui/src/hooks/useTurnNotificationReads.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed chat row status and the mobile Inbox toast. The shared delivery flag keeps its existing accessible Check and narrow layout. The toast leaves the Inbox heading and settings reachable above it on phone widths.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the shell's modified-link behavior and the row's unconfirmed-delivery action. Ordinary modified clicks keep their browser behavior, and the row looks up the same captured message keys without resending.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/contexts/NavigationContext.tsx","src-ui/src/lib/project-onboarding-recovery.ts"]}
+  ]
+}

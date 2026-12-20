@@ -1,22 +1,26 @@
-import { lazy } from 'react';
+import { lazy, type ReactNode, useState } from 'react';
 // Deep import, not the barrel: this file is in the eager shell chunk, and
 // the barrel also reaches `PageEyebrowTrail`, which only lazy route views use.
 import { LazyBoundary } from '../components/LazyBoundary';
 import { PageFrame } from '../components/page-frame/PageFrame';
 import { ErrorState, SkeletonList } from '../components/state';
+import { openUpdates } from '../components/updates/updatesEvents';
 import type { AgentSummary, NavigationView } from '../types';
 import { resolvePageFrame } from './page-frame-registry';
 import { RoutePendingSkeleton } from './RoutePendingSkeleton';
 import { routeIdentity, routeSurfaceIdentity } from './route-identity';
 import { isCataloguePageTab } from './routing';
 import './route-transition.css';
-import { CustomizeShell } from './CustomizeShell';
+import { loadBuiltinHome } from './builtinViewLoaders';
+import { CustomizeShell, loadCustomizeNav } from './CustomizeShell';
 import {
   APP_DESTINATION_REGISTRY,
   customizeItemForView,
 } from './destination-registry';
+import { preloadableLazy } from './preloadable-lazy';
 import { RouteViewBoundary } from './RouteViewBoundary';
-import { loadBuiltinHome } from './shellBootAdmission';
+import { isApplyingRouteTransition } from './route-view-transition';
+import './view-transitions.css';
 
 // A pinned item's page carries "Unpin from sidebar" in its header. The chunk
 // loads on a Customize item's own page and draws nothing unless the item is
@@ -45,7 +49,7 @@ const AgentsView = lazy(() =>
     default: module.AgentsView,
   })),
 );
-const CustomizeLanding = lazy(() =>
+const CustomizeLanding = preloadableLazy(() =>
   import('../views/customize/CustomizeLanding').then((module) => ({
     default: module.CustomizeLanding,
   })),
@@ -100,9 +104,9 @@ const NotificationsPage = lazy(() =>
     default: module.NotificationsPage,
   })),
 );
-const GuidanceView = lazy(() =>
-  import('../views/GuidanceView').then((module) => ({
-    default: module.GuidanceView,
+const SkillsPage = lazy(() =>
+  import('../views/SkillsPage').then((module) => ({
+    default: module.SkillsPage,
   })),
 );
 const AppsView = lazy(() =>
@@ -135,7 +139,7 @@ const StandingAgentsView = lazy(() =>
     default: module.StandingAgentsView,
   })),
 );
-const ScheduleView = lazy(() =>
+const ScheduleView = preloadableLazy(() =>
   import('../views/ScheduleView').then((module) => ({
     default: module.ScheduleView,
   })),
@@ -145,7 +149,7 @@ const AutomationPage = lazy(() =>
     default: module.AutomationPage,
   })),
 );
-const SettingsView = lazy(() =>
+const SettingsView = preloadableLazy(() =>
   import('../views/SettingsView').then((module) => ({
     default: module.SettingsView,
   })),
@@ -168,6 +172,19 @@ const PersonalBoardView = lazy(() =>
     default: module.PersonalBoardView,
   })),
 );
+
+/**
+ * What `route-preload` warms for each sidebar destination, by view type: the
+ * lazies the outlet renders (so a warmed page's first render does not
+ * suspend), and for Customize the list the shell loads beside its landing.
+ */
+export const ROUTE_PRELOADS: Partial<
+  Record<NavigationView['type'], (() => Promise<unknown>)[]>
+> = {
+  schedule: [ScheduleView.preload],
+  customize: [CustomizeLanding.preload, loadCustomizeNav],
+  settings: [SettingsView.preload],
+};
 
 interface AppViewContentProps {
   currentView: NavigationView;
@@ -265,12 +282,16 @@ export function AppViewContent(props: AppViewContentProps) {
             entrance remount TOGETHER here — `route-enter` already IS the
             item-4 fade for every route this seam covers. Removed; do not
             re-add without re-deriving the actual composed opacity curve. */}
-        <div
-          className={`route-transition${props.currentView.type === 'layout' || props.currentView.type === 'workspace-pane' || props.currentView.type === 'chats' ? ' route-transition--fill' : ''}`}
+        <RouteSurface
+          fill={
+            props.currentView.type === 'layout' ||
+            props.currentView.type === 'workspace-pane' ||
+            props.currentView.type === 'chats'
+          }
           key={surfaceKey}
         >
           <AppViewContentBody {...props} />
-        </div>
+        </RouteSurface>
       </RouteViewBoundary>
     </PageFrame>
   );
@@ -289,6 +310,33 @@ export function AppViewContent(props: AppViewContentProps) {
     >
       {page}
     </CustomizeShell>
+  );
+}
+
+/**
+ * The route entrance's element. A page that mounts inside an Expressive page
+ * transition (`route-view-transition.ts`) is already animated by it, so it
+ * skips `route-enter`; that is decided once, at mount, because removing the
+ * modifier later would start the entrance after the transition. A page that
+ * was still loading when the transition ran mounts afterwards, from its
+ * skeleton, and enters as it always has.
+ */
+function RouteSurface({
+  fill,
+  children,
+}: {
+  fill: boolean;
+  children: ReactNode;
+}) {
+  const [inViewTransition] = useState(isApplyingRouteTransition);
+  return (
+    <div
+      className={`route-transition${fill ? ' route-transition--fill' : ''}${
+        inViewTransition ? ' route-transition--view-transition' : ''
+      }`}
+    >
+      {children}
+    </div>
   );
 }
 
@@ -320,6 +368,7 @@ function AppViewContentBody({
   ) {
     return (
       <AgentsView
+        route={currentView}
         agents={agents}
         apiBase={apiBase}
         availableModels={availableModels}
@@ -330,7 +379,7 @@ function AppViewContentBody({
   }
 
   if (currentView.type === 'guidance') {
-    return <GuidanceView route={currentView} />;
+    return <SkillsPage route={currentView} />;
   }
   if (currentView.type === 'registry') {
     // Only a catalogue page renders a catalogue; any other registry view
@@ -413,7 +462,7 @@ function AppViewContentBody({
     currentView.type === 'connections-tool-edit'
   ) {
     return (
-      <CustomizeSectionFrame sectionId="tools">
+      <CustomizeSectionFrame sectionId="tools" phoneAdd="inline">
         <IntegrationsView />
       </CustomizeSectionFrame>
     );
@@ -429,7 +478,11 @@ function AppViewContentBody({
     return <ComputersPage />;
   }
   if (currentView.type === 'station') {
-    return <StationPage section={currentView.section} />;
+    // The shell owns the Updates panel. Pass its action across the lazy
+    // route boundary so the update store needs no separate startup request.
+    return (
+      <StationPage section={currentView.section} onOpenUpdates={openUpdates} />
+    );
   }
   if (currentView.type === 'project-new') {
     // On a cold load the root path resolves to 'project-new' (the no-lastProject
@@ -505,7 +558,7 @@ function AppViewContentBody({
     return <DeveloperView tab={currentView.tab} apiBase={apiBase} />;
   }
   if (currentView.type === 'standing-agents') {
-    return <StandingAgentsView agents={agents} />;
+    return <StandingAgentsView agents={agents} orbitId={currentView.orbitId} />;
   }
   if (currentView.type === 'schedule') {
     return <ScheduleView />;

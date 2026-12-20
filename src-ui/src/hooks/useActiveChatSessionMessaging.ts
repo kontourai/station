@@ -5,6 +5,7 @@ import {
   type ExpectedCredentialSelection,
   type ResolvedExecutionEngine,
 } from '@kontourai/station-contracts/execution-target';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE,
   type InterruptTurnResult,
@@ -62,11 +63,14 @@ import {
 } from '../contexts/active-chats-store';
 import { conversationOpenPhase } from '../contexts/conversation-open-policy';
 import { useManagedApprovalCeiling } from '../contexts/ManagedPolicyContext';
+import { useNavigationOptional } from '../contexts/NavigationContext';
+import { useToast } from '../contexts/ToastContext';
 import { personalApprovalMode } from '../lib/account-preference-values';
 import {
   type ObservedAgentCatalog,
   observedEngine,
 } from '../lib/expectedEngine';
+import { stationIdentityKey } from '../lib/newChatIntent';
 import type {
   LiveOutboundDispatch,
   OutboundDispatchClaim,
@@ -371,6 +375,8 @@ export function useSendMessage(
   } = useActiveChatActions();
   const { clearStreamingMessage: clearStreamingState } = useStreamingMessage();
   const invalidate = useInvalidateQuery();
+  const showToast = useToast(true)?.showToast;
+  const navigate = useNavigationOptional()?.navigate;
   const queryClient = useQueryClient();
   const accountPreferences = useAccountPreferences();
   const managedCeiling = useManagedApprovalCeiling().ceiling;
@@ -441,12 +447,12 @@ export function useSendMessage(
         /** The person's original text when this caller already prepared the send. */
         restoreDraft?: string;
         /** Form ownership observes admission without inferring delivery from the legacy return value. */
-        onAdmission?: (status: SendAdmission) => void;
+        onAdmission?: (status: SendAdmission, error?: unknown) => void;
         onAccepted?: (receipt: ForegroundMessageReceipt) => void;
         /** A foreground request was explicitly refused by Station. */
-        onStationRefusal?: () => void;
+        onStationRefusal?: (error: unknown) => void;
         onAuthError?: () => void;
-        onForegroundRequest?: () => void;
+        onForegroundRequest?: (clientTurnId: string) => void;
         /**
          * Called once this send's text is durable in the outbox, before its
          * request is made: the composer's saved draft may be let go then.
@@ -471,6 +477,7 @@ export function useSendMessage(
           /** What the replayed first send was shown, from its outbox row. */
           expectedEngine?: ResolvedExecutionEngine;
           expectedCredential?: ExpectedCredentialSelection;
+          initialChatMemoryMode?: import('@kontourai/station-contracts/knowledge-memory').InitialChatMemoryMode;
           requestedModel?: string | null;
           requestedProviderOptions?: Record<string, unknown>;
           model?: string;
@@ -581,13 +588,13 @@ export function useSendMessage(
         !currentState?.conversationId &&
         !currentState?.orchestrationSessionStarted &&
         !options?.dispatch;
-      // A preference save still going when Start is pressed is waited for, not
-      // refused: the prompt starts the chat once the save has settled, and
-      // stays in the composer if it does not settle.
+      // The selected model already travels on this send. Pending picker
+      // history alone need not delay Start for the saved account settings.
       const preferencesSaving =
         accountPreferences.status !== 'loading' &&
         accountPreferences.status !== 'error' &&
-        accountPreferences.saving;
+        (accountPreferences.savingNonPickerPreferences ??
+          accountPreferences.saving);
       let savedInTime = true;
       // What this send starts from: the closure's own, unless it waited. After
       // a wait the settled preferences and the authority as they are now decide
@@ -719,6 +726,35 @@ export function useSendMessage(
           !!currentState &&
           conversationOpenPhase(currentState) === 'busy');
 
+      const initialChatMemoryMode = options?.dispatch
+        ? options.executionSnapshot?.initialChatMemoryMode
+        : currentState?.initialChatMemoryMode;
+      if (
+        initialChatMemoryMode &&
+        (turnBusy ||
+          (options?.dispatch && !options.dispatch.manualMemoryRetry) ||
+          station.host !== true ||
+          currentState?.orchestrationSessionStarted ||
+          currentState?.currentSessionId ||
+          currentState?.conversationId ||
+          (!options?.dispatch && conversationId !== undefined) ||
+          currentState?.taskShaping ||
+          sourceStart ||
+          /^\/[^\s:]+:[^\s]+/.test(content) ||
+          currentState?.executionOnCurrentStation === false ||
+          (requestScope && !requestScope.isCurrent()))
+      ) {
+        const reason =
+          'Start a new chat on this Station to use this private memory choice.';
+        if (options?.dispatch) return { kind: 'refused' as const, reason };
+        addEphemeralMessage(sessionId, {
+          role: 'system',
+          endsWhen: 'next-send',
+          content: reason,
+        });
+        options?.onAdmission?.('not-invoked');
+        return false;
+      }
       if (turnBusy && currentState) {
         if (/^\/[^\s:]+:[^\s]+/.test(content)) {
           addEphemeralMessage(sessionId, {
@@ -1074,6 +1110,7 @@ export function useSendMessage(
       const latestBeforeSend = activeChatsStore.getSnapshot()[sessionId];
       if (!queueBusyFollowUp && isTurnInFlight(latestBeforeSend)) {
         if (
+          initialChatMemoryMode ||
           sourceStart ||
           mcpPromptOrigin ||
           interruptedContinuation ||
@@ -1093,6 +1130,20 @@ export function useSendMessage(
         queueBusyFollowUp = true;
       }
       currentState = latestBeforeSend;
+      const startAutopilot = currentState?.startAutopilot;
+      const startWorkspaceMode = currentState?.startWorkspaceMode;
+      if (startWorkspaceMode && options?.dispatch) {
+        return {
+          kind: 'not-invoked',
+          reason: 'Send the first turn with a workspace choice from the chat.',
+        } satisfies OutboundDispatchTransportResult;
+      }
+      if (startAutopilot && options?.dispatch) {
+        return {
+          kind: 'not-invoked',
+          reason: 'Send the first Autopilot turn from the chat.',
+        } satisfies OutboundDispatchTransportResult;
+      }
       const transaction = prepareSendTransaction({
         state: currentState,
         submittedDraft,
@@ -1188,6 +1239,8 @@ export function useSendMessage(
       let live: LiveOutboundDispatch | undefined;
       if (
         !options?.dispatch &&
+        !startAutopilot &&
+        !(isFirstSend && startWorkspaceMode) &&
         !sourceStart &&
         !mcpPromptOrigin &&
         !attachments?.length &&
@@ -1204,6 +1257,7 @@ export function useSendMessage(
             executionOnCurrentStation: currentState?.executionOnCurrentStation,
             expectedDefinitionFingerprint:
               currentState?.expectedDefinitionFingerprint,
+            ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
             ...(firstSendEngine ? { expectedEngine: firstSendEngine } : {}),
             ...(firstSendCredential
               ? { expectedCredential: firstSendCredential }
@@ -1342,6 +1396,7 @@ export function useSendMessage(
           dispatchPossiblyQueuedForeground,
           dispatchQueuedForeground,
           publishConversationInboxReceipt,
+          refreshPatchReviews,
         } = await import('../lib/composerForegroundDispatch');
         // #2436: the server applies the conversation's recorded posture to
         // this turn. The only posture this send carries is a pick the server
@@ -1399,6 +1454,7 @@ export function useSendMessage(
             : currentState?.projectSlug,
           setApprovalMode: carriedAsHint ? undefined : carriedApprovalPick,
           setApprovalModeBasedOn: currentState?.approvalPostureSequence ?? null,
+          startWorkspaceMode: isFirstSend ? startWorkspaceMode : undefined,
           requestedModel: options?.executionSnapshot
             ? options.executionSnapshot.requestedModel
             : currentState?.requestedModel,
@@ -1422,10 +1478,14 @@ export function useSendMessage(
             : currentState?.attachmentStages,
           ambientContext,
           clientTurnId: resolvedTurnId,
-          automaticBackground: Boolean(options?.dispatch),
+          ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
+          // The outbox admits this restricted row only after the person chose Retry.
+          automaticBackground: Boolean(
+            options?.dispatch && !initialChatMemoryMode,
+          ),
           onRequest: () => {
             requestMade = true;
-            options?.onForegroundRequest?.();
+            options?.onForegroundRequest?.(resolvedTurnId);
           },
           signal: abortController.signal,
           skillExperience: sourceStart,
@@ -1443,10 +1503,12 @@ export function useSendMessage(
         };
         const offerInbox = Boolean(
           !queueBusyFollowUp &&
+            !initialChatMemoryMode &&
             currentState?.conversationId &&
             (!preserveComposer ||
               (options?.queueOnBusy && !interruptedContinuation)) &&
             !dispatchInput.setApprovalMode &&
+            !dispatchInput.startWorkspaceMode &&
             !dispatchInput.expectedDefinitionFingerprint &&
             !dispatchInput.attachments?.length &&
             !dispatchInput.attachmentStages?.length &&
@@ -1454,6 +1516,37 @@ export function useSendMessage(
             !dispatchInput.skillExperience &&
             dispatchInput.executionOnCurrentStation !== false,
         );
+        if (startAutopilot) {
+          if (
+            !requestScope?.isCurrent() ||
+            stationIdentityKey({
+              apiBase,
+              authorityKey: requestScope.authorityKey,
+            }) !== startAutopilot.stationKey ||
+            station.host !== true ||
+            !isFirstSend ||
+            queueBusyFollowUp ||
+            sourceStart ||
+            mcpPromptOrigin
+          ) {
+            throw new Error(
+              'Start Autopilot from the original Station in a new chat.',
+            );
+          }
+          const { armStartAutopilot } = await import('../lib/startAutopilot');
+          await armStartAutopilot(
+            apiBase,
+            sentConversationId,
+            startAutopilot.seconds,
+            {
+              requestScope,
+              signal: abortController.signal,
+            },
+          );
+          if (!requestScope.isCurrent())
+            throw new Error('The Station connection changed.');
+          updateChat(sessionId, { startAutopilot: undefined });
+        }
         if (queueBusyFollowUp && requestScope && !requestScope.isCurrent())
           throw new Error('The Station connection changed.');
         const queuedResult = queueBusyFollowUp
@@ -1461,7 +1554,19 @@ export function useSendMessage(
           : offerInbox
             ? await dispatchPossiblyQueuedForeground(dispatchInput)
             : undefined;
+        const refreshPatchComments = (executionSessionId: string) =>
+          refreshPatchReviews(
+            queryClient,
+            requestScope,
+            apiBase,
+            content,
+            executionSessionId,
+            currentState?.messages,
+          );
         if (queuedResult?.outcome === 'queued') {
+          refreshPatchComments(
+            currentState?.currentSessionId ?? sentConversationId,
+          );
           stopDeliveryWatch?.();
           publishConversationInboxReceipt(
             queryClient,
@@ -1524,6 +1629,7 @@ export function useSendMessage(
           : await dispatchForeground(dispatchInput);
 
         stopDeliveryWatch?.();
+        refreshPatchComments(receipt.sessionId);
         // Station answered with the turn: the transcript holds it now.
         await live?.accepted();
         if (connection && !connection.isCurrent())
@@ -1563,6 +1669,9 @@ export function useSendMessage(
           // durable tab keyed by its conversation while routing subsequent
           // live controls/events to the server-receipted child identity.
           currentSessionId: receipt.sessionId,
+          ...(initialChatMemoryMode
+            ? { initialChatMemoryMode: undefined }
+            : {}),
           executionAgentId: receipt.resolution.executionAgentId,
           // #4162: only a send that started its Session says which engine
           // connection that Session runs on; a turn sent to a running Session
@@ -1575,6 +1684,9 @@ export function useSendMessage(
                     : undefined,
                 agentConnectionObservedFor: receipt.sessionId,
               }
+            : {}),
+          ...(isFirstSend && startWorkspaceMode
+            ? { startWorkspaceMode: undefined }
             : {}),
           // #2436: the carried pick is settled only by what the server
           // reports became of it, never by the send's success alone. A
@@ -1635,6 +1747,43 @@ export function useSendMessage(
         ) {
           invalidate(['orchestration-sessions']);
           invalidate(conversationQueries.inventory().queryKey);
+        }
+        if (
+          receipt.privateMemory === 'pending-review' &&
+          station.host &&
+          requestScope?.apiBase === hostApiBase &&
+          requestScope.isCurrent()
+        ) {
+          // A notice is local to the initiating Station and owner. An observer
+          // failure must never turn an accepted chat into a request to resend.
+          try {
+            for (const resource of ['queue', 'recall', 'proposals'])
+              void invalidate([
+                'memory',
+                resource,
+                hostApiBase,
+                requestScope.authorityKey,
+              ]);
+            showToast?.(
+              'Ready for review in Your knowledge.',
+              undefined,
+              8000,
+              navigate
+                ? [
+                    {
+                      label: 'Review',
+                      variant: 'primary',
+                      onClick: () => {
+                        if (requestScope.isCurrent())
+                          navigate('/settings', { view: 'knowledge' });
+                      },
+                    },
+                  ]
+                : undefined,
+            );
+          } catch {
+            // The review remains available in Settings.
+          }
         }
         options?.onAdmission?.('accepted');
         options?.onAccepted?.(receipt);
@@ -1764,6 +1913,7 @@ export function useSendMessage(
         // card, not the generic "Retrying may help" error, and the only way
         // on is an explicit send at the mode the chat already has.
         if (isFullAccessRefusal(error) && !options?.dispatch) {
+          if (stationAnswered(error)) options?.onStationRefusal?.(error);
           const refusedState = activeChatsStore.getSnapshot()[sessionId];
           const rollback = rejectedSendRollback(transaction, refusedState);
           updateChat(sessionId, {
@@ -1908,11 +2058,16 @@ export function useSendMessage(
           return false;
         }
 
-        if (undeliverableCause && mcpPromptOrigin && !options?.dispatch) {
+        if (
+          undeliverableCause &&
+          (mcpPromptOrigin || (isFirstSend && startWorkspaceMode)) &&
+          !options?.dispatch
+        ) {
           updateChat(sessionId, {
             status: 'error',
-            error:
-              'The prompt send was not confirmed. Inspect the conversation before running it again.',
+            error: mcpPromptOrigin
+              ? 'The prompt send was not confirmed. Inspect the conversation before running it again.'
+              : 'The chat start was not confirmed. Check the conversation before sending again.',
             abortController: undefined,
             pendingClientTurnId: undefined,
             sendAwaitingTurnStart: undefined,
@@ -1941,6 +2096,7 @@ export function useSendMessage(
                     currentState?.executionOnCurrentStation,
                   expectedDefinitionFingerprint:
                     currentState?.expectedDefinitionFingerprint,
+                  ...(initialChatMemoryMode ? { initialChatMemoryMode } : {}),
                   ...(firstSendEngine
                     ? { expectedEngine: firstSendEngine }
                     : {}),
@@ -2090,7 +2246,22 @@ export function useSendMessage(
         }
 
         const foreground = queueModule?.readForeground(err);
-        const foregroundIndeterminate = !!foreground;
+        const providerAmbiguityRefused =
+          queueModule?.isVerifiedProviderAmbiguityRefusal(err) === true;
+        const foregroundIndeterminate =
+          !!foreground ||
+          (err.code === MODEL_PROVIDER_AMBIGUOUS_CODE &&
+            !providerAmbiguityRefused);
+        if (foregroundIndeterminate && !options?.dispatch && !live) {
+          updateChat(
+            sessionId,
+            withDeliveryCheck(
+              activeChatsStore.getSnapshot()[sessionId],
+              resolvedTurnId,
+              'indeterminate',
+            ),
+          );
+        }
         const observedSessionId = foreground?.sessionId;
         const rollbackComposer = foregroundIndeterminate
           ? {}
@@ -2128,7 +2299,7 @@ export function useSendMessage(
             err.code === TURN_START_BUSY_CODE ||
             err.code === CONVERSATION_PREDECESSOR_ENGINE_LIVE_CODE);
         const dispatchClaim = options?.dispatch;
-        if (dispatchClaim) {
+        if (dispatchClaim && !providerAmbiguityRefused) {
           // Once the foreground call has begun, neither an abort, a network
           // error, nor an HTTP/receipt error proves the provider did nothing.
           // Latch durable evidence before any observer or return path can
@@ -2157,10 +2328,15 @@ export function useSendMessage(
           // refusal itself is carried by the ephemeral notice below, which
           // already suppresses Retry for exactly this case.
           status:
-            foregroundIndeterminate || terminalSession || turnStartBlocked
+            foregroundIndeterminate ||
+            terminalSession ||
+            turnStartBlocked ||
+            providerAmbiguityRefused
               ? 'idle'
               : 'error',
-          error: userFacingErrorMessage(err),
+          error: providerAmbiguityRefused
+            ? translated.body
+            : userFacingErrorMessage(err),
           abortController: undefined,
           ...(foregroundIndeterminate
             ? {
@@ -2205,14 +2381,22 @@ export function useSendMessage(
           sendFailure: true,
           ...(!foregroundIndeterminate &&
           !terminalSession &&
+          !(providerAmbiguityRefused && dispatchClaim) &&
           stationAnswered(err) &&
-          (translated.title === 'Not sent' ||
+          (providerAmbiguityRefused ||
+            translated.title === 'Not sent' ||
             translated.title === 'Request failed')
             ? {
                 deliveryNotice: {
                   clientTurnId: resolvedTurnId,
                   text: content,
                   description: translated.body,
+                  ...(providerAmbiguityRefused
+                    ? {
+                        code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+                        environmentId: station.environmentId,
+                      }
+                    : {}),
                   diagnostic: [err.code, err.message]
                     .filter(Boolean)
                     .join(': '),
@@ -2272,7 +2456,8 @@ export function useSendMessage(
                   err.code === EXECUTION_CREDENTIAL_CHANGED_CODE ||
                   // Refused for the same model every time; the user has to
                   // choose another, so a blind Retry only repeats the refusal.
-                  err.code === MODEL_NOT_ADVERTISED_CODE
+                  err.code === MODEL_NOT_ADVERTISED_CODE ||
+                  providerAmbiguityRefused
                 ? undefined
                 : {
                     label: 'Retry',
@@ -2325,7 +2510,7 @@ export function useSendMessage(
               },
             ],
           });
-        } else {
+        } else if (!(providerAmbiguityRefused && dispatchClaim)) {
           addEphemeralMessage(sessionId, failureMessage);
         }
         // The engine just answered the image question for itself; the
@@ -2363,7 +2548,18 @@ export function useSendMessage(
           onActiveSessionChange?.(sessionId);
         }
         clearStreamingMessage(sessionId);
-        if (foregroundIndeterminate || dispatchClaim) throw err;
+        if (
+          foregroundIndeterminate ||
+          (dispatchClaim && !providerAmbiguityRefused)
+        )
+          throw err;
+        if (options?.dispatch && providerAmbiguityRefused) {
+          return {
+            kind: 'refused',
+            reason: translated.body,
+            code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+          } satisfies OutboundDispatchTransportResult;
+        }
         if (options?.dispatch) {
           return {
             kind: 'not-invoked',
@@ -2374,13 +2570,12 @@ export function useSendMessage(
           options?.onStationRefusal &&
           stationAnswered(err) &&
           err.status !== undefined &&
-          err.status >= 400 &&
-          err.status < 500
+          err.status >= 400
         )
-          options.onStationRefusal();
-        options?.onAdmission?.(
-          isProvablyNotSent(err) ? 'not-invoked' : 'indeterminate',
-        );
+          options.onStationRefusal(err);
+        if (providerAmbiguityRefused || isProvablyNotSent(err))
+          options?.onAdmission?.('not-invoked', err);
+        else options?.onAdmission?.('indeterminate');
         return false;
       }
     },
@@ -2389,6 +2584,7 @@ export function useSendMessage(
       accountPreferences.requestScope,
       accountPreferences.status,
       accountPreferences.saving,
+      accountPreferences.savingNonPickerPreferences,
       accountPreferences.whenSaved,
       managedCeiling,
       experienceNamespace,
@@ -2400,6 +2596,8 @@ export function useSendMessage(
       clearStreamingState,
       handleSlashCommand,
       invalidate,
+      showToast,
+      navigate,
       queryClient,
       onActiveSessionChange,
       onError,

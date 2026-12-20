@@ -18,7 +18,23 @@
 
     "src-ui/src/components/icons/BrandMarks.tsx",
 
-    "src-ui/src/components/icons/AgentIcon.tsx"
+    "src-ui/src/components/icons/AgentIcon.tsx",
+
+    "src-ui/src/components/icons/TrackerBrand.tsx",
+
+    "src-ui/src/components/icons/TrackerBrand.css",
+
+    "src-ui/public/provider-icons/github.svg",
+
+    "src-ui/public/provider-icons/linear.svg",
+
+    "src-ui/public/provider-icons/jira.svg",
+
+    "src-ui/public/provider-icons/tailscale.svg",
+
+    "src-ui/public/provider-icons/caddy.svg",
+
+    "src-ui/public/provider-icons/cloudflare.svg"
   ],
 
   "checks": [

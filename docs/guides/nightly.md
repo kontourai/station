@@ -1,6 +1,6 @@
 # Station Nightly
 
-Station Nightly is the main-edge dogfood channel. Its macOS, Windows, Android
+Station Nightly is the main-edge dogfood channel. Its macOS, Windows, Linux, Android
 and iOS builds consume one SHA from the shared Nightly test gate and use separate
 platform delivery authorities while sharing one channel identifier:
 
@@ -8,6 +8,7 @@ platform delivery authorities while sharing one channel identifier:
 | --- | --- | --- | --- | --- |
 | macOS | notarized app, DMG, updater archive | `io.kontourai.station.nightly` | `.github/workflows/nightly-native-stage.yml#stage-macos` | rolling GitHub prerelease and shared signed Tauri feed |
 | Windows | NSIS installer and Tauri updater signature | `io.kontourai.station.nightly` | `.github/workflows/nightly-native-stage.yml#stage-windows` | shared rolling GitHub prerelease and signed Tauri feed |
+| Linux x64 | Ubuntu/Debian DEB, RPM, AppImage | `io.kontourai.station.nightly` | `.github/workflows/nightly-native-stage.yml#stage-linux` | shared rolling GitHub prerelease and signed AppImage updater |
 | Android | signed arm64 AAB/APK | `io.kontourai.station.nightly` | `.github/workflows/nightly-native-stage.yml#stage-android` | Play internal testing track |
 | iOS | signed App Store IPA | `io.kontourai.station.nightly` | reusable TestFlight delivery in build mode | TestFlight delivery in upload mode |
 
@@ -409,13 +410,19 @@ live manifest with the admitted cohort before choosing a recovery action;
 the failed promotion remains `NOT_VERIFIED`. Creating the missing changelog
 alone does not complete or rewrite that cohort's recovery receipt.
 
-An established built-in (embedded sidecar) server never runs the ordinary
+A server packaged with the desktop app never runs the ordinary
 source check at all; its update path is the desktop app itself, including the
 built-in server in that app update and its restart confirmation. The server
 section says so and keeps the advanced source disclosure reachable. An
 installed local service or remote server updates separately. Opening the panel
 never applies an update; there is no shared "Update both" operation, and app
 and server versions need not be equal.
+
+In the [app-only preview](desktop-build.md#app-only-host-download-preview),
+the desktop downloads the server separately. This server has its own row
+and an optional signed update check. It also skips the ordinary source
+check. The app-only build has no desktop update feed, so an app-first
+hold requires installing a compatible app.
 
 For a staged service update, **Download server update** leaves the running
 version in place. **Restart server** opens a confirmation that lists the
@@ -615,9 +622,12 @@ Node. See [packaged runtime](desktop-build.md#packaged-runtime) for staging and
 macOS signing requirements.
 
 `nightly-native-stage.yml` builds Windows from the same source SHA and reserved
-version as macOS and Android. `scripts/build-windows-nightly.ps1` uses
+version as Linux, macOS and Android. `scripts/build-windows-nightly.ps1` uses
 `npm run build:desktop`, including the Windows resource staging adapter, and
-extracts the installer with 7-Zip to verify packaged build provenance.
+extracts the installer with 7-Zip to verify packaged build provenance and
+the dependency digest. In-app updates still download the full installer.
+When the previous runtime digest matches, the new private Node verifies
+the files so the installer can reuse an unchanged dependency tree.
 The pre-release desktop workflow also builds an unsigned NSIS package.
 
 For local packaging in a clean Windows worktree with Node 24 and 7-Zip:
@@ -659,15 +669,15 @@ Tauri updater are verified with the updater key. Publisher signing is
 [#3591](https://github.com/kontourai/station/issues/3591). Existing macOS
 signing remains required.
 
-One publisher owns `nightly-desktop/latest.json`. It waits for both desktop
-builds, verifies their updater signatures, and creates a manifest containing
-only that cohort; each signature must name the cohort version (#3851). It uploads the five version-specific desktop downloads and
-checks their GitHub sizes and digests. Then it replaces three more assets:
-the two installers again under fixed names,
-`station-nightly-macos-aarch64.dmg` and
-`station-nightly-windows-x86_64-setup.exe` (so
-`releases/download/nightly-desktop/<name>` normally serves the newest build), and
-`SHA256SUMS`, which lists this build's seven downloads under both names. It
+One publisher owns `nightly-desktop/latest.json`. It waits for all three
+desktop builds, verifies each updater signature and its cohort version,
+and publishes nine versioned assets. These include the Linux x86_64
+AppImage, its updater signature and the DEB and RPM packages. After
+checking sizes and digests on GitHub, it replaces the fixed download names
+`station-nightly-macos-aarch64.dmg`, `station-nightly-windows-x86_64-setup.exe`
+and `station-nightly-linux-x86_64` with the `.deb`, `.rpm` and `.AppImage`
+extensions. `SHA256SUMS` covers the fourteen versioned and fixed names.
+Install a newer package to update DEB or RPM installations. The publisher
 replaces `latest.json` last and reads every asset back. It refuses version
 regression. Previous versioned downloads are not overwritten, so an upload
 failure before the manifest write leaves the previous feed usable, although
@@ -680,7 +690,7 @@ come from builds before versioned names, and are not updated. Nothing current
 reads them: `latest.json` names the versioned downloads.
 
 GitHub refuses uploads to a release that holds 1,000 assets, and each cohort
-adds five. After the publication is read back and the provider claims are
+adds nine. After the publication is read back and the provider claims are
 recorded, a retention step in the same job
 ([`scripts/retain-nightly-desktop-assets.mjs`](../../scripts/retain-nightly-desktop-assets.mjs),
 planning in [`scripts/lib/publish-nightly-desktop.mjs`](../../scripts/lib/publish-nightly-desktop.mjs))
@@ -689,17 +699,17 @@ Nightly version. Thirty cohorts is a floor, not a time span: about two weeks
 at two cohorts a day, but every publishing run, including a manual dispatch
 or a re-run, can remove up to 25 more assets. It always keeps the cohort just
 published, every cohort the live `latest.json` names as its version or in a
-download URL, and every asset whose name is not exactly one of the five
+download URL, and every asset whose name is not exactly one of the nine
 versioned shapes with a canonical version: the fixed names, `SHA256SUMS`,
 `latest.json` and the legacy assets. A cohort with any upload that is not
 complete is kept whole, indefinitely, because it may be an upload in
 progress; this includes two stale `starter` uploads from 2026-09-17
 (`0.1.11-nightly.2451.1` and `.2451.2`), which GitHub's asset listing shows
 but the release object hides. Older cohorts are removed whole, oldest first,
-at most 25 assets (five cohorts) per run; a larger backlog is worked off over
+at most 25 assets per run; a larger backlog is worked off over
 later runs. It plans nothing from a listing that is truncated, duplicated,
 longer than 1,000 assets or changed between its reads; when the live
-`latest.json` names a version older than this cohort or this cohort's five
+`latest.json` names a version older than this cohort or this cohort's nine
 downloads are not all uploaded; or when a `latest.json` download URL is not
 exactly one versioned asset of this release (a query, fragment, encoded or
 dot segment, or other name refuses the plan). Each asset is re-read by ID
@@ -723,7 +733,7 @@ installer above, stop being downloadable; the citations remain as records.
 A failure is a `::warning` and does not change the job's outcome or the
 published cohort; a cohort left partly deleted is finished by the next run.
 
-The final receipt records separate macOS and Windows claims for this shared
+The final receipt records separate macOS, Windows and Linux claims for this shared
 publication. Android retains its separate provider outcome. A build or release
 receipt does not prove installation. Use
 `scripts/verify-windows-installer-upgrade.ps1` on a host without an existing

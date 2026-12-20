@@ -1,20 +1,19 @@
-import type {
-  AgentDelegationPolicy,
-  AgentSpec,
-  AgentTools,
+import {
+  type AgentDelegationPolicy,
+  type AgentSpec,
+  type AgentTools,
+  BUILTIN_STATION_AGENT_MCP_SERVER_IDS,
 } from '@kontourai/station-contracts/agent';
 import {
   agentId,
   engineConnectionId,
   isStationAgentIdentity,
 } from '@kontourai/station-contracts/agent-identity';
-import {
-  requiresAgentPromptForRuntime,
-  requiresAuthoredAgentPrompt,
-} from '@kontourai/station-contracts/agent-validation';
 import { classifyManagedModelBinding } from '@kontourai/station-contracts/managed-model-binding';
 import { isApprovalMode } from '@kontourai/station-contracts/provider';
 import type { ConnectionConfig } from '@kontourai/station-contracts/tool';
+import { StationHttpError } from '@kontourai/station-sdk/client';
+import { mcpToolApprovalKey } from '@kontourai/station-shared/mcp-tool-selection';
 import type { Tool } from '../../types';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import { connectionStatusLabel } from '../../utils/execution';
@@ -26,6 +25,7 @@ type AgentLike = {
   name?: string;
   description?: string;
   prompt?: string;
+  engineId?: string;
   model?:
     | string
     | {
@@ -43,6 +43,7 @@ type AgentLike = {
   toolsConfig?: Partial<AgentTools>;
   delegation?: AgentDelegationPolicy;
   execution?: {
+    sharedTurns?: AgentFormData['execution']['sharedTurns'];
     agentConnectionId?: string;
     /** `null` is how the catalog projection spells "explicitly none". */
     modelConnectionId?: string | null;
@@ -125,6 +126,20 @@ export function createEmptyAgentForm(
   };
 }
 
+function authoredModelForForm(agent: AgentLike): string {
+  const execution = agent.execution;
+  if (typeof execution?.modelId === 'string') return execution.modelId;
+  if (
+    execution?.agentConnectionId &&
+    execution.agentConnectionId !== 'station' &&
+    agent.engineId !== 'station'
+  )
+    return '';
+  return typeof agent.model === 'string'
+    ? agent.model
+    : (agent.model?.modelId ?? '');
+}
+
 /**
  * archive#3662: an absent `agentConnectionId` is carried into
  * the form AS ABSENT (`''`), which is how the form spells "runs on Station's
@@ -141,12 +156,7 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
     name: agent.name || '',
     description: agent.description || '',
     prompt: agent.prompt || '',
-    modelId:
-      typeof agent.execution?.modelId === 'string'
-        ? agent.execution.modelId
-        : typeof agent.model === 'string'
-          ? agent.model
-          : agent.model?.modelId || '',
+    modelId: authoredModelForForm(agent),
     region: agent.region || '',
     guardrails:
       typeof agent.guardrails === 'object' && agent.guardrails
@@ -167,6 +177,14 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
     toolsOriginal: agent.toolsConfig,
     ...(agent.delegation ? { delegation: agent.delegation } : {}),
     execution: {
+      ...(agent.execution?.sharedTurns && {
+        sharedTurns: structuredClone(agent.execution.sharedTurns),
+        // A legacy display fallback is not an authored execution model.
+        savedModelBinding: {
+          modelId: agent.execution.modelId,
+          modelConnectionId: agent.execution.modelConnectionId,
+        },
+      }),
       agentConnectionId: agent.execution?.agentConnectionId || '',
       modelConnectionId: agent.execution?.modelConnectionId || '',
       runtimeOptions: agent.execution?.runtimeOptions || {},
@@ -188,21 +206,22 @@ export function formFromAgent(agent: AgentLike): AgentFormData {
 
 /**
  * The one safe copy projection. It intentionally omits identity, ownership,
- * provenance, delegation, commands, UI metadata, credentials, tool
+ * provenance, delegation, shared model consent, commands, UI metadata, credentials, tool
  * environment values, and the unattended tool opt-in; a copied Agent starts
  * with its own defaults for those.
  */
 export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
+  const reserved: readonly string[] = isStationAgentIdentity(agent.slug)
+    ? BUILTIN_STATION_AGENT_MCP_SERVER_IDS
+    : ['station-control'];
+  const mcpServers = (agent.toolsConfig?.mcpServers ?? []).filter(
+    (server) => !reserved.includes(server),
+  );
   return {
     name: agent.name || '',
     description: agent.description || '',
     prompt: agent.prompt || '',
-    modelId:
-      typeof agent.execution?.modelId === 'string'
-        ? agent.execution.modelId
-        : typeof agent.model === 'string'
-          ? agent.model
-          : agent.model?.modelId || '',
+    modelId: authoredModelForForm(agent),
     region: agent.region || '',
     guardrails:
       typeof agent.guardrails === 'object' && agent.guardrails
@@ -210,14 +229,18 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
         : null,
     maxSteps: agent.maxSteps?.toString() || '',
     tools: {
-      mcpServers: [...(agent.toolsConfig?.mcpServers || [])],
+      mcpServers,
       mcpMode: agent.toolsConfig?.mcpMode,
       mcpLoading: agent.toolsConfig?.mcpLoading,
       stationInstructions: agent.toolsConfig?.stationInstructions,
       available: [...(agent.toolsConfig?.available || [])],
-      autoApprove: [...(agent.toolsConfig?.autoApprove || [])],
-      askBeforeUse: [...(agent.toolsConfig?.askBeforeUse || [])],
-      // A copy needs its own opt-in to use tools with nobody present.
+      autoApprove: [],
+      askBeforeUse: [
+        ...new Set([
+          ...(agent.toolsConfig?.askBeforeUse ?? []),
+          ...mcpServers.map((server) => mcpToolApprovalKey(server)),
+        ]),
+      ],
       unattendedAutoApprove: [],
       browser: agent.toolsConfig?.browser !== false,
     },
@@ -226,6 +249,7 @@ export function cloneableAgentFields(agent: AgentLike): Partial<AgentFormData> {
       modelConnectionId: agent.execution?.modelConnectionId || '',
       runtimeOptions: { ...(agent.execution?.runtimeOptions || {}) },
       modelOptions: { ...(agent.execution?.modelOptions || {}) },
+      approvalMode: 'ask',
     },
     icon: agent.icon || '',
     skills: [...(agent.skills || [])],
@@ -248,39 +272,20 @@ export function isAgentFormDirty(
   return JSON.stringify(form) !== JSON.stringify(saved);
 }
 
-/**
- * archive#1003 (unification): the caller passes the already-
- * computed matrix-derived `requiresPrompt` (the engine's `systemPrompt.state
- * === 'native'`, `useAgentsViewModel.ts`) — no `agentType` classification
- * left here. Falls back to resolving it from `agentConnectionId` directly
- * when the caller omits it (existing test-double/legacy call sites).
- */
 export function validateAgentForm(
   form: AgentFormData,
   isCreating: boolean,
-  options?: { requiresPrompt?: boolean },
 ): Record<string, string> {
   const errors: Record<string, string> = {};
-  if (!form.name.trim()) errors.name = 'Name is required';
-  // archive#3662: the reserved `station` Agent is the one Station-engine
-  // Agent whose instance the runtime builds, not this record — so an empty
-  // prompt on it is Station's own prompt, not a missing one. Same predicate
-  // the persistence validator applies, so the form and the save agree.
-  const requiresPrompt = requiresAuthoredAgentPrompt(
-    form.slug,
-    options?.requiresPrompt ??
-      requiresAgentPromptForRuntime(form.execution.agentConnectionId),
-  );
-  if (requiresPrompt && !form.prompt.trim()) {
-    errors.prompt = 'System prompt is required';
-  }
+  if (!form.name.trim()) errors.name = 'Give the agent a name.';
   if (form.maxSteps) {
     const steps = Number(form.maxSteps);
     if (!Number.isInteger(steps) || steps < 1 || steps > 100)
       errors.maxSteps = 'Enter a whole number from 1 to 100.';
   }
-  if (isCreating) {
-    if (!form.slug.trim()) errors.slug = 'Slug is required';
+  if (isCreating && form.name.trim()) {
+    if (!form.slug.trim())
+      errors.slug = 'Give the agent a name with a letter or number.';
     else if (!/^[a-z0-9-]+$/.test(form.slug))
       errors.slug = 'Lowercase letters, numbers, hyphens only';
   }
@@ -367,7 +372,7 @@ function buildToolsPayload(
  * update filters undefined values), which is wrong for a deliberate switch to
  * Station: the binding would survive a save that visibly said otherwise.
  */
-function buildExecutionPayload(form: AgentFormData) {
+function buildExecutionPayload(form: AgentFormData, creating = false) {
   const runtimeOptions =
     Object.keys(form.execution.runtimeOptions).length > 0
       ? form.execution.runtimeOptions
@@ -377,6 +382,10 @@ function buildExecutionPayload(form: AgentFormData) {
       ? form.execution.modelOptions
       : undefined;
   const execution = {
+    ...(!creating &&
+      form.execution.sharedTurns && {
+        sharedTurns: form.execution.sharedTurns,
+      }),
     // The detail read projects the built-in Agent's live Station setting so
     // the Engine row can state what will run. That projection is display
     // state, not an Agent field: never submit it back through the write seam.
@@ -387,8 +396,14 @@ function buildExecutionPayload(form: AgentFormData) {
           ),
         }
       : {}),
-    modelConnectionId: form.execution.modelConnectionId || undefined,
-    modelId: form.modelId || undefined,
+    ...(!creating &&
+    form.execution.sharedTurns &&
+    form.execution.savedModelBinding
+      ? form.execution.savedModelBinding
+      : {
+          modelConnectionId: form.execution.modelConnectionId || undefined,
+          modelId: form.modelId || undefined,
+        }),
     runtimeOptions,
     modelOptions,
     // archive#3530: nothing in this editor sets this, but this object is an
@@ -416,6 +431,12 @@ export function agentSaveErrorMessage(error: unknown): string {
   ) {
     return STATION_ENGINE_SETTING_SAVE_MESSAGE;
   }
+  if (
+    error instanceof StationHttpError &&
+    error.persisted === false &&
+    error.code === 'AGENT_TOOL_SETTINGS_REFUSED'
+  )
+    return error.message;
   return error instanceof Error
     ? userFacingErrorMessage(error)
     : 'Could not save this Agent.';
@@ -451,7 +472,7 @@ export function buildAgentPayload(
     // `project` uses below — so switching an Agent from an external engine TO
     // Station actually removes the binding instead of leaving the server's
     // merge to keep it.
-    execution: buildExecutionPayload(form),
+    execution: buildExecutionPayload(form, options.isCreating),
     icon: form.icon || undefined,
     skills: form.skills.length > 0 ? form.skills : undefined,
     ...(form.project
@@ -460,6 +481,56 @@ export function buildAgentPayload(
         ? {}
         : { project: null }),
   };
+}
+
+/** Only the fields edited during this visit belong in the update. */
+export function buildAgentUpdatePayload(
+  form: AgentFormData,
+  saved: AgentFormData,
+) {
+  const previous = buildAgentPayload(saved);
+  const next = buildAgentPayload(form, { previousMaxSteps: saved.maxSteps });
+  const { slug: _slug, ...fields } = next;
+  const patch = Object.fromEntries(
+    Object.entries(fields)
+      .filter(
+        ([key, value]) =>
+          JSON.stringify(previous[key as keyof typeof previous]) !==
+          JSON.stringify(value),
+      )
+      .map(([key, value]) => [
+        key,
+        value ??
+          (key === 'skills'
+            ? []
+            : key === 'tools'
+              ? {}
+              : value === null
+                ? null
+                : ''),
+      ]),
+  );
+  if (
+    Object.keys(form.toolSourceReview ?? {}).length > 0 ||
+    Object.keys(form.toolSourceConsent ?? {}).length > 0
+  )
+    patch.tools = next.tools ?? {};
+  const editingExecution = Object.hasOwn(patch, 'execution');
+  const review = {
+    ...(Object.hasOwn(patch, 'tools') && {
+      expectedTools: saved.toolsOriginal ?? null,
+      sourceReview: form.toolSourceReview,
+      sourceConsent: form.toolSourceConsent,
+    }),
+    ...(editingExecution &&
+      saved.execution.sharedTurns && {
+        expectedSharedTurns: saved.execution.sharedTurns,
+      }),
+  };
+  // An empty intent means this editor saw no policy. A raw API edit has no intent.
+  return editingExecution || Object.hasOwn(patch, 'tools')
+    ? { ...patch, editorSave: review }
+    : patch;
 }
 
 export function groupAgentToolsByServer(agentTools: Tool[]) {
@@ -602,25 +673,4 @@ export function createEngineIsReady(input: {
   return input.engineKind === 'model'
     ? input.stationEngineSelectable
     : input.namedCliEngineSelectable;
-}
-
-/**
- * DESIGN.md §4, second half (archive#3741): Create is also disabled while a
- * required field is empty.
- *
- * Create used to be pressable into `Can't save yet — please fix: System
- * prompt is required`, for a field carrying no required marker, rendered on a
- * section the person was not looking at. The errors read here are
- * `validateAgentForm`'s own, so the button and the refusal cannot disagree
- * about what is missing — and the fields say which they are.
- */
-export function createIsBlocked(input: {
-  isCreating: boolean;
-  engineReady: boolean;
-  formErrors: Record<string, string>;
-}): boolean {
-  return (
-    input.isCreating &&
-    (!input.engineReady || Object.keys(input.formErrors).length > 0)
-  );
 }

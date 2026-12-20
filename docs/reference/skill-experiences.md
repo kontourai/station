@@ -1,8 +1,7 @@
 # Visual skill experience authoring contract
 
 The v1 contract covers author validation, admitted installed inventory and
-explicit foreground use in canonical Sessions. While the `visual-skills`
-[Feature Preview](../user/settings.md#feature-previews) is on, New Chat presents installed
+explicit foreground use in canonical Sessions. New Chat presents installed
 experiences through the ordinary selected Agent, model, Project and composer.
 Guided, alongside and chat views share the same Session, question controls and
 outputs. An experience declaration supplies no execution authority by itself.
@@ -123,6 +122,16 @@ must come from canonical harness input requests when the engine supplies them. E
 that bridge ask in chat and receive ordinary composer replies. The renderer uses
 their exact request/thread/event identities and answers; model prose alone
 cannot create an authorized input request.
+
+The optional **Adaptive skill questions** preview uses the recorded
+`interaction.questionRounds` in Guided and Alongside chat. For an available
+local stage with canonical delivery, the open request must match the stage's
+thread and turn. Every field must fit the declared answer kinds and the
+group must fit `maxQuestionsPerRound`. Unsupported forms stay intact in the
+ordinary request card, including private fields, plan reviews and tool
+server forms. A new request supplies its own prompts and choices. Navigation
+within a group is local and the final response uses the existing request
+and event IDs. The preview adds no plugin callback or permission.
 
 ## Read installed experiences
 

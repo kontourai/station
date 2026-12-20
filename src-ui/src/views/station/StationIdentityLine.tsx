@@ -43,14 +43,24 @@ export function StationIdentityLine({
   // Every notice the header chip counts opens in the Station details dialog;
   // this is the way in from the page, whatever the notice.
   const hasNotices = useStationConditions().length > 0;
+  if (!status.isSuccess && !status.isError) {
+    return (
+      <StatusChip tone="neutral">
+        {activeConnection ? 'Checking connection' : 'No Station connected'}
+      </StatusChip>
+    );
+  }
+  const reach = reachPhrase(activeConnection);
   return (
     <span className="station-identity__line">
       <StatusChip tone={status.isError ? 'negative' : 'positive'}>
         {status.isError ? 'Can’t connect' : 'Connected'}
       </StatusChip>{' '}
-      <span className="station-identity__reach">
-        The Station you are using now. Reached {reachPhrase(activeConnection)}.
-      </span>{' '}
+      {status.isSuccess && reach && (
+        <span className="station-identity__reach">
+          The Station you are using now. Reached {reach}.
+        </span>
+      )}{' '}
       {canRename && !renaming ? (
         <Button variant="ghost" tone="link" onClick={onRename}>
           Rename

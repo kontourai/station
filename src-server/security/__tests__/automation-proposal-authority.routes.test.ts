@@ -16,6 +16,7 @@
 import { randomUUID } from 'node:crypto';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { serve } from '@hono/node-server';
 import { Hono } from 'hono';
 import {
@@ -90,7 +91,8 @@ import { __resetStationServerSelfAttestationForTests } from '../station-server-s
 const OPERATOR_CREDENTIAL =
   'test-only-operator-credential-automation-proposals';
 const OPERATOR = principalForRecordedSessionOwner(LOCAL_OPERATOR_PRINCIPAL_ID);
-const makeTempDir = trackTempDirs();
+// The server and its SQLite database are shared from beforeAll until close.
+const makeTempDir = trackTempDirs({ lifetime: 'file' });
 
 const resolveRecord: StationControlCallerRecordResolver = (sessionId) => ({
   ...(sessionId.startsWith('anon-')
@@ -583,6 +585,22 @@ const rule = (source: Record<string, string>, overrides = {}) => ({
 
 const configured = () => automations.read();
 
+// Simulate a host upgrade with an open card written by the workflow-only renderer.
+function storeLegacyDescription(id: string, description: unknown) {
+  const db = new DatabaseSync(eventStore.databasePath);
+  try {
+    expect(
+      db
+        .prepare(
+          'UPDATE automation_proposals SET description_json = ? WHERE id = ?',
+        )
+        .run(JSON.stringify(description), id).changes,
+    ).toBe(1);
+  } finally {
+    db.close();
+  }
+}
+
 describe('an agent proposes; nothing exists until a person confirms', () => {
   test('a proposal with no confirmation creates no source and no rule', async () => {
     const sessionId = nextSession();
@@ -592,7 +610,9 @@ describe('an agent proposes; nothing exists until a person confirms', () => {
     expect(proposed.body.message).toBe(AUTOMATION_PROPOSAL_COPY.waiting);
     // What the person reads, rendered by Station.
     expect(proposed.body.data.description).toMatchObject({
-      watches: expect.stringContaining('acme/widgets'),
+      watches: expect.stringMatching(
+        /acme\/widgets.*workflow runs.*issues.*pull requests.*15 minutes/,
+      ),
       wakes: 'Agent writer in Project A (local-project-a)',
       startsAs: expect.stringContaining('disabled'),
     });
@@ -604,7 +624,18 @@ describe('an agent proposes; nothing exists until a person confirms', () => {
       rule({ sourceProposalId: proposed.body.data.id }),
     );
     expect(ruleProposal.status).toBe(200);
+    expect(ruleProposal.body.data.description).toMatchObject({
+      title: 'Open a Task when a matching GitHub run arrives',
+      watches: expect.stringContaining(
+        'Completed GitHub Actions runs in acme/widgets, from the source proposed in this chat',
+      ),
+    });
     expect(configured()).toMatchObject({ sources: [], rules: [] });
+    storeLegacyDescription(proposed.body.data.id, {
+      ...proposed.body.data.description,
+      watches:
+        'Completed GitHub Actions workflow runs in acme/widgets, checked every 5 minutes with no stored credential.',
+    });
     // The person sees both in the chat, still waiting.
     const listed = await person('GET', schedule(`conv-${sessionId}`));
     expect(
@@ -615,6 +646,12 @@ describe('an agent proposes; nothing exists until a person confirms', () => {
       ['source', 'open'],
       ['rule', 'open'],
     ]);
+    expect(listed.body.data.automationProposals[0].description).toEqual(
+      proposed.body.data.description,
+    );
+    expect(listed.body.data.automationProposals[1].description).toEqual(
+      ruleProposal.body.data.description,
+    );
     // Declining creates nothing either.
     expect(
       (
@@ -1654,7 +1691,7 @@ describe('the turn making the call decides, never an earlier one (#4830 fix roun
   }
 });
 
-describe('a proposed rule may run in steps only behind the Automation steps preview (#5869)', () => {
+describe('proposed rules respect the new item and Automation steps previews', () => {
   const STEPS = [
     {
       id: 'look',
@@ -1693,6 +1730,86 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     };
   }
 
+  test.each([
+    ['github.issue.opened', 'issue.author_association', 'issue', 'New issues'],
+    [
+      'github.pull_request.opened',
+      'pull_request.author_association',
+      'pull request',
+      'New pull requests',
+    ],
+  ] as const)(
+    '%s names the event on proposal, both lists and older pending cards',
+    async (type, field, item, watches) => {
+      const { sessionId, sourceId, conversationId } = await confirmedSource();
+      facts.newItemsEnabled = true;
+      const match = { type, where: { [field]: ['OWNER', 'NONE'] } };
+      const proposed = await agent(
+        'bound',
+        sessionId,
+        'POST',
+        RULES,
+        rule({ sourceId }, { match }),
+      );
+      expect(proposed.status).toBe(200);
+      const { id, description } = proposed.body.data;
+      expect(description).toMatchObject({
+        title: `Open a Task when a matching ${item} is opened`,
+        watches: expect.stringContaining(
+          `${watches} in acme/widgets, from an existing source`,
+        ),
+        opens: `A Task in Project A (local-project-a) for each matching ${item}, at most 2 per hour.`,
+        startsAs: expect.stringContaining(`each matching ${item}`),
+        ifEnabled: expect.stringContaining(`matching ${item}s`),
+        outsideAuthors: expect.stringContaining(
+          'people with no tie to the repository',
+        ),
+      });
+      expect(JSON.stringify(description)).not.toMatch(
+        /workflow|matching run|OWNER|NONE|Diagnose/,
+      );
+      const legacyActivation = {
+        startsAs:
+          'Created observing: it records what it would have done for each matching run but never starts a Task.',
+        ifEnabled:
+          'Live now: matching runs open Tasks once its source is enabled and GitHub automation Tasks are on in Feature previews.',
+      };
+      const { outsideAuthors: _warning, ...legacy } = description;
+      storeLegacyDescription(id, {
+        ...legacy,
+        title: 'Open a Task when a matching GitHub run arrives',
+        watches:
+          'Completed GitHub Actions runs in acme/widgets, from an existing source, when every condition the agent wrote below matches.',
+        opens:
+          'A Task in Project A (local-project-a) for a matching run, at most 2 per hour.',
+        ...legacyActivation,
+      });
+      facts.newItemsEnabled = false;
+      facts.stepsEnabled = true;
+      const card = (await person('GET', schedule(conversationId))).body.data
+        .automationProposals[0];
+      expect(card).toMatchObject({ id, description, rule: { match } });
+      expect(await stored(sessionId, id)).toMatchObject({
+        id,
+        description,
+        rule: { match },
+      });
+      // Cards saved after item titles shipped still described activation as runs.
+      storeLegacyDescription(id, {
+        ...description,
+        ...legacyActivation,
+      });
+      facts.stepsEnabled = false;
+      expect((await stored(sessionId, id)).description).toEqual(description);
+      const before = configured().rules;
+      expect(
+        (await person('POST', answer(conversationId, id, 'decline'))).body.data
+          .declined,
+      ).toBe(true);
+      expect(configured().rules).toEqual(before);
+    },
+  );
+
   test('item rule proposal and confirmation both require the new items preview', async () => {
     const { sessionId, sourceId, conversationId } = await confirmedSource();
     const existing = configured().rules;
@@ -1730,6 +1847,152 @@ describe('a proposed rule may run in steps only behind the Automation steps prev
     expect(
       configured().rules.filter((rule) => rule.sourceId === sourceId),
     ).toEqual([expect.objectContaining({ match: input.match })]);
+  });
+
+  test('an item rule proposal must say whose items may start it, takes no episode, and its card says when outside authors can', async () => {
+    const { sessionId, sourceId } = await confirmedSource();
+    facts.newItemsEnabled = true;
+    const item = (where: Record<string, unknown>, extra = {}) =>
+      rule(
+        { sourceId },
+        { match: { type: 'github.issue.opened', where }, ...extra },
+      );
+
+    const unnamed = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item({ repository: 'kontourai/station' }),
+    );
+    expect(unnamed.status).toBeGreaterThanOrEqual(400);
+    expect(unnamed.body.code).toBe('automation_proposal_invalid');
+    // The refusal names the field to add and what other values mean.
+    expect(unnamed.body.error).toContain(
+      'match.where["issue.author_association"]',
+    );
+    expect(unnamed.body.error).toContain('["OWNER","MEMBER","COLLABORATOR"]');
+    expect(unnamed.body.error).toContain('ask before every tool call');
+
+    const episodic = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item(
+        { 'issue.author_association': 'OWNER' },
+        {
+          episode: { keyFields: ['issue.number'], maxAttempts: 1 },
+        },
+      ),
+    );
+    expect(episodic.body.code).toBe('automation_proposal_invalid');
+    expect(episodic.body.error).toContain('takes no episode');
+
+    const members = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item({ 'issue.author_association': ['OWNER', 'MEMBER'] }),
+    );
+    expect(members.status).toBe(200);
+    const memberCard = (await stored(sessionId, members.body.data.id))
+      .description;
+    expect(memberCard.title).toBe(
+      'Open a Task when a matching issue is opened',
+    );
+    expect(memberCard.watches).toMatch(/^New issues in acme\/widgets, /);
+    expect(memberCard.authority).not.toContain('outside the repository');
+    expect(memberCard).not.toHaveProperty('outsideAuthors');
+
+    const anyone = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item({ 'issue.author_association': ['OWNER', 'NONE'] }),
+    );
+    expect(anyone.status).toBe(200);
+    const proposal = await stored(sessionId, anyone.body.data.id);
+    expect(proposal.description.authority).toContain(
+      'Asks before acting (approval mode ask)',
+    );
+    // Its own warning, with the associations in words, not inside the
+    // authority sentence a rule in steps replaces.
+    expect(proposal.description.outsideAuthors).toBe(
+      'People outside the repository can start this, up to its limit of 2 runs an hour: people with no tie to the repository. The Agent will read what they wrote, in a chat other chats’ Agents can’t read, and that can’t be forked or shared.',
+    );
+    expect(proposal.description.authority).not.toContain(
+      'outside the repository',
+    );
+    // Proposed rules never state a mode, so they run as ask.
+    expect(proposal.rule.action.approvalMode).toBeUndefined();
+
+    // A rule in steps that outside authors can start keeps the warning: it
+    // is not part of the authority sentence its steps replace.
+    facts.stepsEnabled = true;
+    const stepped = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item(
+        {
+          'issue.author_association': ['CONTRIBUTOR', 'FIRST_TIME_CONTRIBUTOR'],
+        },
+        { name: 'Outside issues in steps', action: action({ steps: STEPS }) },
+      ),
+    );
+    expect(stepped.status, JSON.stringify(stepped.body)).toBe(200);
+    expect(stepped.body.data.description.authoritySteps).toBeDefined();
+    expect(stepped.body.data.description.outsideAuthors).toBe(
+      'People outside the repository can start this, up to its limit of 2 runs an hour: past contributors and first-time contributors. The Agent will read what they wrote, in a chat other chats’ Agents can’t read, and that can’t be forked or shared.',
+    );
+
+    // A value GitHub does not define is named as an unknown association,
+    // never echoed back; one that is not a string is refused outright.
+    facts.stepsEnabled = false;
+    const notString = await agent(
+      'bound',
+      sessionId,
+      'POST',
+      RULES,
+      item(
+        { 'issue.author_association': ['OWNER', 7] },
+        { name: 'A number as an association' },
+      ),
+    );
+    expect(notString.status).toBe(400);
+    expect(notString.body.code).toBe('automation_proposal_invalid');
+    // A fresh chat, since this one already has as many proposals waiting as
+    // a chat may.
+    const fresh = await confirmedSource();
+    const unknown = await agent(
+      'bound',
+      fresh.sessionId,
+      'POST',
+      RULES,
+      rule(
+        { sourceId: fresh.sourceId },
+        {
+          name: 'Unknown associations',
+          match: {
+            type: 'github.issue.opened',
+            where: {
+              'issue.author_association': ['OWNER', 'SUPERUSER<b>', 'NOBODY?'],
+            },
+          },
+        },
+      ),
+    );
+    expect(unknown.status, JSON.stringify(unknown.body)).toBe(200);
+    const card = (await stored(fresh.sessionId, unknown.body.data.id))
+      .description;
+    expect(card.outsideAuthors).toBe(
+      'People outside the repository can start this, up to its limit of 2 runs an hour: Unknown association. The Agent will read what they wrote, in a chat other chats’ Agents can’t read, and that can’t be forked or shared.',
+    );
+    expect(JSON.stringify(card)).not.toContain('SUPERUSER');
   });
 
   test('with the preview off, steps are refused exactly as an unknown action field is, and the same rule without them is proposed', async () => {

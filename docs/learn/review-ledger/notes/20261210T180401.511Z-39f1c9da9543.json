@@ -1,0 +1,17 @@
+{
+  "revision": "f543665452519fedf3fcc8fe6577b8bc87b37dbf",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the model label import ordering against the already-reviewed New Chat changes. It leaves the preview title, provider route, launch and historical comparison captures as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the model label import ordering against the already-reviewed New Chat changes. It leaves the preview title, provider route, launch and historical comparison captures as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Checked the model label import ordering against the already-reviewed New Chat changes. It leaves the preview title, provider route, launch and historical comparison captures as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the model label import ordering against the already-reviewed New Chat changes. It leaves the preview title, provider route, launch and historical comparison captures as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Checked the model label import ordering against the already-reviewed New Chat changes. It leaves the preview title, provider route, launch and historical comparison captures as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the model label import ordering against the already-reviewed New Chat changes. It leaves the preview title, provider route, launch and historical comparison captures as reviewed.","inputs":["src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

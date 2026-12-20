@@ -1,0 +1,29 @@
+{
+  "path": "docs/plans/integration-completion-program.md",
+
+  "kind": "design",
+
+  "state": "source-reviewed",
+
+  "summary": "Delivery scope for the integration completion program under open issue #4358: shared capability contracts, the Session Goals first slice, a workstream table with acceptance owners, and custody rules. The one implemented-state claim, the first Codex Goals slice, was checked against the Goal contract, the Codex adapter, the Session Goal module and its route.",
+
+  "limits": "Source inspection only; no test or provider request was run. The workstream table is proposed scope and is not treated as shipped. Provider, browser, device, release and deployment qualification are outside this record, as the plan itself says.",
+
+  "sources": [
+    "packages/contracts/src/session-goal.ts",
+
+    "src-server/providers/adapters/codex-goals.ts",
+
+    "src-server/providers/__tests__/codex-goals.test.ts",
+
+    "src-server/services/orchestration/session-goal-module.ts",
+
+    "src-server/routes/orchestration/session-goals.ts",
+
+    "src-server/routes/orchestration/__tests__/session-goals.test.ts",
+
+    "config/feature-previews/session-goals.json"
+  ],
+
+  "checks": []
+}

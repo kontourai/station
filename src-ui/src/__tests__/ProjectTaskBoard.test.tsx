@@ -18,6 +18,8 @@ import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const sdk = vi.hoisted(() => ({
+  // The board model reads the previews (#5869); none is on here.
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useOrchestrationSessionActivityQuery: vi.fn(),
   useOrchestrationSessionsQuery: vi.fn(),
   useTaskPullRequestFactsQuery: vi.fn(),
@@ -281,7 +283,7 @@ describe('ProjectTaskBoard', () => {
     expect(
       within(card).getByRole('button', { name: /Check delivery/ }),
     ).toBeTruthy();
-    expect(within(card).getByText(/^Running/)).toBeTruthy();
+    expect(within(card).getByText('Working')).toBeTruthy();
     expect(card.textContent).not.toContain('private fixture message');
     view.unmount();
     activeChatsStore.removeChat('delivery-chat');
@@ -300,7 +302,7 @@ describe('ProjectTaskBoard', () => {
       ],
     });
     render(<Harness tasks={tasks} />);
-    expect(within(lane('In progress')).getByText(/^Running/)).toBeTruthy();
+    expect(within(lane('In progress')).getByText('Working')).toBeTruthy();
     expect(screen.queryByText('Failed')).toBeNull();
   });
 

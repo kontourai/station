@@ -1,3 +1,5 @@
+@import "./task-workspace/TaskOverview.css";
+
 .task-workspace {
   min-width: 0;
 }
@@ -854,6 +856,24 @@
     min-height: calc(var(--k-space-6) + var(--k-space-3));
   }
 
+  .page-frame--workspace .page__header:has(.task-room-title) {
+    gap: var(--k-space-1);
+  }
+  .page__actions:has(.task-room-status) {
+    width: 100%;
+  }
+  .page__actions .task-room-avatars {
+    margin-inline: 0 auto;
+  }
+  .task-room-tabs.page__tabs {
+    gap: 0;
+  }
+  .task-room-tabs .button.page__tab {
+    flex-grow: 1;
+    justify-content: center;
+    padding-inline: clamp(2px, 5vw - 14px, var(--k-space-1));
+  }
+
   .task-room-composer .task-room-brief-long {
     display: none;
   }
@@ -1270,20 +1290,35 @@
   margin: 0;
 }
 
-.task-learning__input {
-  box-sizing: border-box;
-  width: 100%;
-  padding: var(--k-space-2) var(--k-space-3);
-  border: var(--k-border-thin) solid var(--k-line);
-  border-radius: var(--k-radius-sm);
-  background: var(--k-panel);
-  color: var(--k-text);
-  font: inherit;
+.task-learning {
+  overflow-wrap: anywhere;
 }
 
-.task-learning__input:focus-visible {
-  outline: 2px solid var(--k-focus);
-  outline-offset: 2px;
+.task-learning__store {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2);
+  min-height: 44px;
+  padding-inline: var(--k-space-3);
+  border: var(--k-border-thin) solid var(--k-line);
+  border-radius: var(--k-radius-sm);
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+.task-learning__store:has(input:checked) {
+  border-color: var(--st-accent);
+  background: var(--k-panel-raised);
+}
+
+.task-learning__store input {
+  flex: none;
+  accent-color: var(--k-action);
+}
+
+.task-learning .task-memory__history > summary {
+  min-height: 44px;
+  align-content: center;
 }
 
 /* The Task is the conversation; secondary tools remain in Details. */
@@ -1302,12 +1337,15 @@
   color: var(--k-text);
   background: var(--k-panel);
 }
+.page__actions:has(.task-room-status) {
+  align-self: center;
+}
 .task-room-title > span > button {
   color: inherit;
   background: transparent;
   border: 0;
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--st-w-strong);
   text-align: start;
   cursor: text;
   overflow-wrap: anywhere;
@@ -1344,7 +1382,8 @@
   display: flex;
   flex-shrink: 0;
   gap: var(--k-space-1);
-  padding: 0 var(--k-space-3);
+  /* Include the focus ring at both ends of the scrollable strip. */
+  padding: 0 var(--k-space-1);
   border-bottom: 1px solid var(--k-line);
 }
 .task-room-tabs .button {
@@ -1357,6 +1396,49 @@
   min-height: 44px;
   min-width: 44px;
   font-size: var(--k-text-sm);
+}
+/* Give the first message the same focus as a new chat. The real room
+   composer stays mounted when the first row arrives or history reloads. */
+.project-task-room-conversation .task-room-messages:has(.task-room-welcome) {
+  flex: 0 1 auto;
+  margin-block-start: auto;
+}
+.task-room-messages:has(.task-room-welcome) ~ .task-room-composer {
+  width: min(100%, 48rem);
+  margin-inline: auto;
+  margin-block-end: auto;
+}
+.task-room-messages:has(.task-room-welcome)
+  ~ .task-room-composer
+  .room-composer__frame {
+  background: var(--k-panel-raised);
+  border-radius: var(--k-radius-md);
+}
+.task-room-messages:has(.task-room-welcome)
+  ~ .task-room-composer
+  textarea.room-composer__field {
+  min-height: clamp(44px, 24dvh - 108px, calc(var(--k-space-6) * 3));
+}
+.task-room-welcome.empty--prominent {
+  padding-block: clamp(0px, 5dvh - 32px, var(--k-space-2));
+  gap: clamp(var(--k-space-1), 5dvh - 24px, var(--k-space-3));
+}
+.task-room-welcome.empty--prominent > .empty__label {
+  font-size: var(--k-text-xl);
+  text-wrap: balance;
+}
+.task-room-welcome.empty--prominent > .empty__icon {
+  width: clamp(0px, 25dvh - 156px, calc(var(--k-space-6) + var(--k-space-3)));
+  aspect-ratio: 1;
+  height: auto;
+  overflow: hidden;
+  font-size: var(--k-text-xl);
+  background: var(--k-panel-raised);
+  color: var(--st-accent);
+}
+.task-room-welcome.empty--prominent > .empty__description {
+  max-width: 36ch;
+  text-wrap: balance;
 }
 .task-room-tabs [aria-selected="true"] {
   color: var(--k-text);
@@ -1422,6 +1504,8 @@
   margin-bottom: var(--k-space-2);
 }
 .task-room-avatars {
+  /* Keep the status menu in place while the first participant loads. */
+  min-inline-size: var(--room-avatar-size, var(--k-space-6));
   margin-left: auto;
 }
 .task-room-avatars ul {
@@ -1487,13 +1571,6 @@
   display: flex;
   gap: var(--k-space-2);
   flex-wrap: wrap;
-}
-.task-room-agent-badge {
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-  border: 1px solid var(--k-line);
-  padding: 0 var(--k-space-1);
-  border-radius: var(--k-radius-control);
 }
 .task-room-system {
   text-align: center;
@@ -1604,8 +1681,8 @@
   vertical-align: middle;
 }
 .task-room-status-pill {
-  min-height: calc(var(--k-space-6) + var(--k-space-3));
-  border-radius: var(--k-radius-md);
+  min-height: max(var(--touch-target-min, 0px), var(--k-space-6));
+  border-radius: var(--k-radius-control);
   font-size: var(--k-text-sm);
 }
 
@@ -1636,30 +1713,6 @@
 }
 .task-room-panel .task-room-editor > aside:has(p:only-child) {
   display: none;
-}
-.task-room-results > ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--k-space-3);
-}
-.task-room-results > ul > li {
-  padding: var(--k-space-4);
-  border-bottom: 1px solid var(--k-line);
-  display: flex;
-  align-items: start;
-  gap: var(--k-space-3);
-  flex-wrap: wrap;
-  overflow-wrap: anywhere;
-}
-.task-room-results .task-outputs__summary {
-  min-width: 0;
-}
-.task-room-result-kind {
-  color: var(--k-text-faint);
-  font-size: var(--k-text-sm);
-  min-width: calc(var(--k-space-6) * 2);
 }
 .task-workspace :is(button, select, input, textarea):focus-visible {
   outline: 2px solid var(--k-focus);
@@ -1877,9 +1930,6 @@
   min-width: var(--touch-target-min, auto);
   min-height: var(--touch-target-min, var(--k-space-6));
 }
-.task-room-status .button {
-  border-radius: var(--k-radius-md);
-}
 .task-workspace__answer-content :is(p, ul, ol) {
   margin-block: var(--k-space-3);
 }
@@ -1898,10 +1948,10 @@
   padding-inline: var(--k-space-1);
   font-weight: 600;
 }
-.task-room-message-text:has(.task-room-mention) > div {
+.task-room-message-text[data-leading-mention] > div {
   display: inline;
 }
-.task-room-message-text:has(.task-room-mention) > div > p:first-child {
+.task-room-message-text[data-leading-mention] > div > p:first-child {
   display: inline;
 }
 .task-room-status .action-overflow__trigger {
@@ -2074,6 +2124,14 @@
 /* Controls under a collapsed answer's fold are not targets until Show more. */
 .task-room-answer--clamped .code-block-actions .button {
   visibility: hidden;
+}
+.task-workspace__remote-delegations dd,
+.task-workspace__remote-delegations blockquote {
+  overflow-wrap: anywhere;
+}
+
+.task-workspace__remote-delegations blockquote {
+  white-space: pre-wrap;
 }
 
 .task-room-header-controls,

@@ -2,6 +2,7 @@ import type {
   AppConfig,
   FirstRunState,
   FirstRunTransitionRequest,
+  LanListenerStatus,
   NewChatDefault,
 } from '@kontourai/station-contracts/config';
 import type { AgentMcpPromptListing } from '@kontourai/station-contracts/mcp-prompts';
@@ -10,6 +11,7 @@ import type { SettingProvenanceEntry } from '@kontourai/station-contracts/settin
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { _getApiBase } from '../api';
 import { hasCapability } from '../capability';
+import type { ApiRequestScope } from '../client/http';
 import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
 import {
   captureConnectionReadTarget,
@@ -93,9 +95,10 @@ export async function materializeEngineAgent(
 export async function updateAgent(
   slug: string,
   agent: Record<string, unknown>,
+  requestScope?: ApiRequestScope,
 ): Promise<unknown> {
-  const apiBase = await _getApiBase();
-  return updateAgentRaw(apiBase, slug, agent);
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
+  return updateAgentRaw(apiBase, slug, agent, { requestScope });
 }
 
 export async function deleteAgent(slug: string): Promise<unknown> {
@@ -275,7 +278,11 @@ export function useConnectAndMaterializeEngineMutation(
 export function useUpdateAgentMutation(
   options?: MutationOptions<
     unknown,
-    { slug: string; agent: Record<string, unknown> }
+    {
+      slug: string;
+      agent: Record<string, unknown>;
+      requestScope?: ApiRequestScope;
+    }
   >,
 ) {
   const queryClient = useQueryClient();
@@ -283,10 +290,12 @@ export function useUpdateAgentMutation(
     mutationFn: async ({
       slug,
       agent,
+      requestScope,
     }: {
       slug: string;
       agent: Record<string, unknown>;
-    }) => updateAgent(slug, agent),
+      requestScope?: ApiRequestScope;
+    }) => updateAgent(slug, agent, requestScope),
     onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['agents'] });
       queryClient.invalidateQueries({ queryKey: ['agent', variables.slug] });
@@ -660,6 +669,44 @@ export async function recordFirstRunDecision(
     throw new Error(result.error);
   }
   return result.data as FirstRunState;
+}
+
+/**
+ * "Use this network" for the Wi-Fi listener (#6048): `POST
+ * /config/lan-listener/network` records the network this Station's computer
+ * is on now, so a `paused` listener opens there. Only the local operator may;
+ * any other caller is refused (403, as is a managed policy without remote
+ * clients); 404 is the preview being off and 409 a listener that is off or a
+ * network that cannot be used. Resolves the listener's status.
+ */
+export async function confirmLanListenerNetwork(): Promise<LanListenerStatus> {
+  const apiBase = await _getApiBase();
+  const response = await authenticatedFetch(
+    `${apiBase}/config/lan-listener/network`,
+    { method: 'POST' },
+  );
+  const result = await response.json();
+  // The route's refusals are sentences for the person; `status` tells a
+  // caller it may show them.
+  if (!result.success)
+    throw Object.assign(new Error(result.error), {
+      code: result.code,
+      status: response.status,
+    });
+  return result.data as LanListenerStatus;
+}
+
+export function useConfirmLanListenerNetworkMutation(
+  options?: MutationOptions<LanListenerStatus, void>,
+) {
+  return useApiMutation<LanListenerStatus, void>(
+    () => confirmLanListenerNetwork(),
+    {
+      invalidateKeys: [['config']],
+      onSuccess: options?.onSuccess,
+      onError: options?.onError,
+    },
+  );
 }
 
 export function useRecordFirstRunDecisionMutation(

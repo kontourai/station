@@ -721,6 +721,10 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
+      "file": "src-ui/src/components/chat-dock/useInboxPanelController.ts",
+      "reason": "Desktop and mobile Inbox use the shared translator for work-item open failures."
+    },
+    {
       "file": "src-ui/src/components/chat/ChildWorkInstructionPanel.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
@@ -733,7 +737,7 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/components/chat/QuoteSelectionToolbar.tsx",
+      "file": "src-ui/src/components/chat/CitationSelectionToolbar.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
@@ -753,7 +757,7 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/components/chat/ToolCallDisplay.tsx",
+      "file": "src-ui/src/components/chat/ToolApprovalControls.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
@@ -849,19 +853,11 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/components/registry/RegistryCatalogItems.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
       "file": "src-ui/src/components/session-detail/OwnedWorkCleanup.tsx",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
       "file": "src-ui/src/components/session-detail/SessionDetailErrors.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
-      "file": "src-ui/src/components/state/describeReadFailure.ts",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
@@ -906,10 +902,6 @@
     },
     {
       "file": "src-ui/src/hooks/useOutboundQueueFlush.ts",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
-    },
-    {
-      "file": "src-ui/src/hooks/useProjectCreationRecovery.ts",
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
@@ -1041,8 +1033,8 @@
       "reason": "Safe visible request failures and durable error publishers consume the shared translator."
     },
     {
-      "file": "src-ui/src/views/plugin-management/WorkspaceHomeRoleSection.tsx",
-      "reason": "Safe visible request failures and durable error publishers consume the shared translator."
+      "file": "src-ui/src/views/plugin-management/useWorkspaceHomeRoleGrantRequest.ts",
+      "reason": "The Home role review request that the plugin's Home role section and Home's re-grant notice share reports its failure through the shared translator."
     },
     {
       "file": "src-ui/src/views/plugin-management/usePluginCatalogInstall.tsx",

@@ -45,14 +45,43 @@ MCP calls cannot mount: summarizeClaudeToolResult stringifies output and raw
 unqualified. The definition-only demo and seeded transcript establish browser
 resource behavior, not real-provider execution.
 
-The initial slice is preview-only. It sends the recorded tool input/result and
-follows the host theme; it refuses app tool calls, resource reads, messages and
-links. No transcript frame can post a turn or supply model context. The visible
-unavailable state applies independently of whether the engine is running.
+The iframe sends no Session messages or model context. Station supplies the
+recorded input and result and follows the host theme. The bridge refuses App
+tool calls, resource reads, messages and links, even while an engine is running.
 Native-shell containment restrictions remain in force.
 
-This builds on ADR 0007 without broadening its bridge authority. A later slice
-must bind each app occurrence to the authenticated owning session, integration
-and resource before enabling actions, per-message approvals or context delivery.
+## Trusted preview actions
+
+The default-off **Visual reply actions** Feature Preview offers **Open beside**
+and **Pin to Board** in Station chrome beneath an eligible rendered App.
+The inline preview keeps its ordinary read-only behavior when the switch is off.
+Only clicks on the Station controls reach the pane and Board owners. Its iframe
+and bridge receive no action callbacks, write credentials or mutation APIs.
+
+**Open beside** places a read-only tab in the right region when available on the
+current Station. Its in-memory placement carries the original execution Session
+and completion event reference and is bound to the viewer's Station authority.
+The pane reads the occurrence again. A restored tab needs to be reopened from
+its original conversation. **Pin to Board** stores the same reference with
+provenance from the recorded tool call. The default destination is the bound
+Task Board when one resolves and the Session Board otherwise.
+
+Station rechecks the live preview, current in-person operator, Session read
+access, Board write scope, and destination binding before writing. The pin
+route resolves the exact Station-stamped completion in the source Session.
+Board responses omit these widgets for callers who lack access to that Session,
+and the read-only preview route checks access again before serving recorded
+data. Existing pins stay readable after the preview is turned off. Both saved
+placements require the original resource declaration to agree with the current
+open catalog, and the hardened renderer still checks the current render grant.
+The result is replayed from the bounded history record. Input is available when
+the matching start can be recovered from the preceding bounded event window.
+
+The `mcp-app-preview:` widget name prefix is reserved. A downgrade to an older
+Board parser can make Boards containing the new `mcpAppPreview` field unreadable.
+Remove those pins before downgrading if the older build needs those Boards.
+
+This builds on ADR 0007. Per-message approvals and delivery of App context
+remain future work and require their own authenticated occurrence binding.
 The [host design](../design/mcp-ui-host.md#transcript-previews) records supported
 metadata paths and the remaining capabilities.

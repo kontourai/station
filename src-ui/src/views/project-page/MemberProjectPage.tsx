@@ -15,6 +15,7 @@ import type { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { ToolLibraryClientContext } from '../agent-editor/ToolLibraryContext';
+import { MemberProjectLessons } from '../learning-review/PublishedLessons';
 import { AccessSection } from '../project-settings/AccessSection';
 import { ProjectAgentsPanel } from '../project-settings/ProjectAgentsPanel';
 import { ProjectFrame } from './ProjectFrame';
@@ -42,10 +43,12 @@ export function MemberProjectPage({
   project,
   requestScope,
   accessWriteDisabledReason,
+  supportsPublishedLessons = false,
 }: {
   project: MemberProjectView;
   requestScope: NonNullable<RequestScope>;
   accessWriteDisabledReason?: string;
+  supportsPublishedLessons?: boolean;
 }) {
   const { destination, room, openRoom, openThread, leaveRoom } =
     useProjectDestination(project.slug);
@@ -253,6 +256,7 @@ export function MemberProjectPage({
                     <SharedWorkDetails
                       project={project}
                       sharedTask={selectedWork}
+                      supportsPublishedLessons={supportsPublishedLessons}
                       requestScope={requestScope}
                     />
                   ) : null}
@@ -270,9 +274,11 @@ function SharedWorkDetails({
   project,
   sharedTask,
   requestScope,
+  supportsPublishedLessons,
 }: {
   project: MemberProjectView;
   sharedTask: ProjectSharedTaskSummary;
+  supportsPublishedLessons: boolean;
   requestScope: NonNullable<RequestScope>;
 }) {
   const { publication, publicationIsCurrent, history, document } =
@@ -315,6 +321,19 @@ function SharedWorkDetails({
           <p role="status">This shared item is no longer published.</p>
         )}
       </section>
+      {canDisplaySharedDetails && supportsPublishedLessons && (
+        <MemberProjectLessons
+          key={JSON.stringify([
+            requestScope.apiBase,
+            requestScope.authorityKey,
+            project.id,
+            sharedTask.shareId,
+          ])}
+          slug={project.slug}
+          projectId={project.id}
+          authority={requestScope}
+        />
+      )}
       <section aria-label="Shared history">
         <h4>History</h4>
         <SharedTaskHistoryList

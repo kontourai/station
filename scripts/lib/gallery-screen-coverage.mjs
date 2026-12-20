@@ -11,12 +11,16 @@ import {
 import { createUiModuleGraph } from './ui-module-graph.mjs';
 
 const UI_SOURCE =
-  /^(?:src-ui\/src|packages\/[^/]+-pane\/src)\/.+\.(?:tsx|css)$/;
-const TEST_SOURCE = /(?:^|\/)__tests__\/|\.(?:test|spec)\.tsx$/;
+  /^(?:src-ui\/src|packages\/[^/]+-pane\/src)\/.+\.(?:tsx?|css)$/;
+const TEST_SOURCE = /(?:^|\/)__tests__\/|\.(?:test|spec)\.tsx?$|\.d\.ts$/;
 
 /** Rendered UI source: `.tsx`/`.css` under src-ui/src or a pane package's src. */
-export function isGalleryUiPath(path) {
-  return UI_SOURCE.test(path) && !TEST_SOURCE.test(path);
+export function isGalleryUiPath(path, { includeHelpers = false } = {}) {
+  return (
+    UI_SOURCE.test(path) &&
+    !TEST_SOURCE.test(path) &&
+    (includeHelpers || !path.endsWith('.ts'))
+  );
 }
 
 const GALLERY_EVIDENCE_REMINDER =
@@ -38,10 +42,19 @@ function captureCommands(screens) {
  *   commands: string[],
  * }}
  */
-export function galleryCoverage({ changedPaths, rootDir = process.cwd() }) {
-  const uiPaths = [...new Set(changedPaths)].filter(isGalleryUiPath).sort();
+export function galleryCoverage({
+  changedPaths,
+  rootDir = process.cwd(),
+  moduleGraph = undefined,
+  includeHelpers = false,
+}) {
+  // Gate hints stay limited to rendered source. The PR selector can also
+  // prove coverage for a runtime helper in the same UI roots.
+  const uiPaths = [...new Set(changedPaths)]
+    .filter((path) => isGalleryUiPath(path, { includeHelpers }))
+    .sort();
   if (uiPaths.length === 0) return null;
-  const graph = createUiModuleGraph(rootDir);
+  const graph = moduleGraph ?? createUiModuleGraph(rootDir);
   const shell = graph.closure(GALLERY_SHELL_ENTRIES, { followDynamic: false });
   const closures = Object.entries(GALLERY_SCREEN_ENTRIES).map(
     ([screen, entries]) => [
@@ -91,6 +104,10 @@ export function formatGalleryCoverage(coverage) {
         : 'Render, diff, and check just those screens:',
       ...coverage.commands.map((command) => `  ${command}`),
     );
-  lines.push(GALLERY_EVIDENCE_REMINDER);
+  lines.push(
+    GALLERY_EVIDENCE_REMINDER,
+    '  gh pr edit --attach before.png --attach after.png',
+    '  See docs/guides/testing.md#attach-pr-screenshots for alt text and placement.',
+  );
   return lines;
 }

@@ -27,6 +27,11 @@ Run:
 npm run docs:pages:build
 ```
 
+When admitting [What’s new](../user/whats-new.md), the builder compares
+the page with a fresh render of the deploy ledger. If the two differ, follow
+the [regeneration instructions](../guides/documentation.md#edit-for-clear-language)
+before publishing.
+
 The build copies the hand-authored assets, renders only manifest-listed
 Markdown, and checks every emitted HTML file for broken or escaping relative
 links. It writes disposable output to `dist-pages/`; do not edit that directory
@@ -96,13 +101,9 @@ renders no page for it and this builder never publishes it. The manifest's
   parentheses.
 - `docs/user/workspace-checkpoints.md` and `docs/user/houston.md`: the
   unadmitted user guides.
-- `docs/reviews/personal-boards-20261016/README.md`,
-  `docs/reviews/sidebar-focus-20261107/README.md`,
-  `docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md`,
-  `docs/reviews/task-code-review-4656/README.md`,
-  `docs/reviews/workspace-map-20261015/README.md`,
-  `docs/ui/reviews/mobile-pickers-20261003/README.md`, and
-  `docs/ui/reviews/station-connections-20261105/README.md`: dated review evidence,
-  each listed by exact path.
+- For internal reviews under `docs/reviews/` or `docs/ui/reviews/`, add each
+  Markdown file’s exact path to `exclude` in [the Corpus manifest](../../corpus.json).
+  Include the README for each new screenshot review. The Docs kit reachability
+  check flags unclassified reviews.
 
 Admitting or withdrawing a document changes both files.

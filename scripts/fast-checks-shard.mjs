@@ -29,7 +29,7 @@ import {
   FAST_CHECKS_RECEIPT_KIND,
   FAST_CHECKS_SHARD_BUDGET_MS,
   FAST_CHECKS_SHARD_COUNT,
-  fastChecksShardCount,
+  fastChecksPlanShardCount,
   isPassingFastChecksStatus,
   parseFastChecksShard,
   sliceFastChecksPlan,
@@ -39,12 +39,14 @@ import {
 } from './lib/fast-checks-shards.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
 
-// These fixtures execute real zsh on the Linux shard runner. The dogfood
-// LaunchAgent and installer-output fixtures that use it only on Darwin
-// do not require it on this runner.
+// Only fixtures that execute real zsh on the Linux shard runner need provisioning.
 const LINUX_ZSH_FIXTURE_SUITES = new Set([
   'ops/nightly/macos-build-only-cleanup.test.mjs',
   'scripts/__tests__/nightly-android-install.test.ts',
+  'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-0.test.ts',
+  'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-1.test.ts',
+  'scripts/__tests__/station-dogfood-reconcile.cutover-matrix-2.test.ts',
+  'scripts/__tests__/station-dogfood-reconcile.installer-static-launchd-rollback.test.ts',
 ]);
 
 const USAGE = `usage:
@@ -300,7 +302,7 @@ async function planCommand({ out }, { cwd, env, report, planShards, now }) {
     // An old fixed matrix must still receive its four-way plan (#3101).
     shardCount:
       env.STATION_FAST_CHECKS_ADAPTIVE_SHARDS === 'true'
-        ? fastChecksShardCount(selected.fileCount)
+        ? fastChecksPlanShardCount(selected)
         : FAST_CHECKS_SHARD_COUNT,
   };
   const errors = validateFastChecksPlan(plan);

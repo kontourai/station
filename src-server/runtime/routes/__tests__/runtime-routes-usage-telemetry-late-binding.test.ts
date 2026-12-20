@@ -26,6 +26,7 @@ import { bindOperatorPrincipal } from '../../../__test-utils__/operator-principa
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { assertRuntimeHttpRouteCoverage } from '../../../security/pairing-route-scopes.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { EventBus } from '../../../services/orchestration/event-bus.js';
 import { FileSecretBindingAdministration } from '../../../services/secrets/secret-binding-administration.js';
 import { TelemetryLocalState } from '../../../services/telemetry-local-state.js';
@@ -40,7 +41,7 @@ import {
   checkOtelTelemetryConnection,
   getOtelTelemetryDeliveryStatus,
 } from '../../../telemetry-delivery-state.js';
-import type { Logger } from '../../../utils/logger.js';
+import { createLogger, type Logger } from '../../../utils/logger.js';
 import { StationRuntime } from '../../bootstrap/station-runtime.js';
 import type { AgentConfigurationMutationRunner } from '../../types.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
@@ -173,6 +174,11 @@ function writableConfig(config: AppConfig) {
   return settings;
 }
 
+const previewLogger = createLogger({
+  name: 'telemetry-preview-test',
+  level: 'error',
+});
+
 function configurationRuntime(
   loader: ConfigLoader,
   logger: Pick<Logger, 'debug' | 'info' | 'warn' | 'error'>,
@@ -181,6 +187,10 @@ function configurationRuntime(
   const runtime = Object.create(StationRuntime.prototype);
   Object.assign(runtime, {
     configLoader: loader,
+    featurePreviews: new FeaturePreviewRegistry(
+      loader.getProjectHomeDir(),
+      previewLogger,
+    ),
     logger,
     appConfig,
     agentConfigurationRevision: 0,

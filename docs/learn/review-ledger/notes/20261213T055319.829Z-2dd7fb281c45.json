@@ -1,0 +1,7 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Starting a review refuses a held chat's Agent; the API reference says so. The evidence governance context's claims are unchanged.","inputs":["src-server/routes/evidence/reviews.ts"]}
+  ]
+}

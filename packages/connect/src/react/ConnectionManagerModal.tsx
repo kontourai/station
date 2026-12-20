@@ -92,11 +92,6 @@ export interface ConnectionManagerModalProps {
   allowManualCredentials?: boolean;
   /** Host-owned request transport for native management routes. */
   authenticatedRequest?: typeof fetch;
-  renderPairingEndpointSuggestions?: (input: {
-    apiBase: string;
-    request: typeof fetch;
-    onSuggest: (endpoint: string) => void;
-  }) => ReactNode;
   /**
    * Restart the supervising desktop's bundled server. Passed only by a
    * supervising desktop host; when omitted the not-running local-server row
@@ -137,72 +132,12 @@ export interface ConnectionManagerModalProps {
 
 export function ConnectionManagerModal({
   isOpen,
-  onClose,
-  checkHealth,
-  activeHealth,
-  guardConnectionChange,
-  checkCompatibility,
-  initialPanel,
-  focusRequestId,
-  listFooterContent,
-  renderConnectionDetails,
-  onConnectStation,
-  initialPairingPayload,
-  pairingLinkError,
-  onPairingReviewDismissed,
-  originIsStation,
-  hasLocalStation,
-  hostAppName,
-  pairingClientChannel,
-  allowManualCredentials,
-  authenticatedRequest,
-  renderPairingEndpointSuggestions,
-  onRestartInjectedConnection,
-  localStationOwnerId,
-  onReconnectLocalService,
-  returnFocusTarget,
-  onPairingSucceeded,
-  onApprovalPending,
-  onApprovalCancelled,
-  mismatchedRequestId,
-  pairingRefusal,
-  connectionLabel,
+  ...props
 }: ConnectionManagerModalProps) {
   if (!isOpen) return null;
   return (
     <Suspense fallback={null}>
-      <ConnectionManagerModalContent
-        onClose={onClose}
-        checkHealth={checkHealth}
-        activeHealth={activeHealth}
-        guardConnectionChange={guardConnectionChange}
-        checkCompatibility={checkCompatibility}
-        initialPanel={initialPanel}
-        focusRequestId={focusRequestId}
-        listFooterContent={listFooterContent}
-        renderConnectionDetails={renderConnectionDetails}
-        onConnectStation={onConnectStation}
-        initialPairingPayload={initialPairingPayload}
-        pairingLinkError={pairingLinkError}
-        onPairingReviewDismissed={onPairingReviewDismissed}
-        originIsStation={originIsStation}
-        hasLocalStation={hasLocalStation}
-        hostAppName={hostAppName}
-        pairingClientChannel={pairingClientChannel}
-        allowManualCredentials={allowManualCredentials}
-        authenticatedRequest={authenticatedRequest}
-        renderPairingEndpointSuggestions={renderPairingEndpointSuggestions}
-        onRestartInjectedConnection={onRestartInjectedConnection}
-        localStationOwnerId={localStationOwnerId}
-        onReconnectLocalService={onReconnectLocalService}
-        returnFocusTarget={returnFocusTarget}
-        onPairingSucceeded={onPairingSucceeded}
-        onApprovalPending={onApprovalPending}
-        onApprovalCancelled={onApprovalCancelled}
-        mismatchedRequestId={mismatchedRequestId}
-        pairingRefusal={pairingRefusal}
-        connectionLabel={connectionLabel}
-      />
+      <ConnectionManagerModalContent {...props} presentation="dialog" />
     </Suspense>
   );
 }

@@ -32,7 +32,12 @@ vi.mock('../contexts/useShowSurface', () => ({
   useShowSurface: () => showSurface,
 }));
 
+vi.mock('../hooks/useAccountPreview', () => ({
+  useAccountPreview: vi.fn(() => false),
+}));
+
 import { useHeaderViewModel } from '../components/header/useHeaderViewModel';
+import { useAccountPreview } from '../hooks/useAccountPreview';
 
 /**
  * #1523: the header holds both meanings of "go to `/`". `goHome` is Home BY
@@ -45,6 +50,22 @@ describe('useHeaderViewModel home producers', () => {
   beforeEach(() => {
     navigate.mockClear();
     showSurface.mockClear();
+  });
+
+  test('the Profile breadcrumb follows the account preview and keeps its destination', () => {
+    const { result, rerender } = renderHook(() =>
+      useHeaderViewModel({
+        currentView: { type: 'profile' },
+        onNavigate: vi.fn(),
+      }),
+    );
+    expect(result.current.breadcrumb?.section).toBe('Profile');
+    vi.mocked(useAccountPreview).mockReturnValueOnce(true);
+    rerender();
+    expect(result.current.breadcrumb).toEqual({
+      section: 'My account',
+      sectionRoot: { type: 'profile' },
+    });
   });
 
   test('goHome reveals the Home surface and does not navigate itself', () => {

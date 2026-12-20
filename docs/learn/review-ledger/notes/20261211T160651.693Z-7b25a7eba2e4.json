@@ -1,0 +1,7 @@
+{
+  "revision": "9a564fc916b546e3d1490e0306abd81d84250ab3",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed Chat workspace preview inspector tab destinations, device-local overview section customization, and the engine-reported Codex goal meter against ChatDock, ChatCodingInspectorPanel, ChatInspectorCustomization, ChatInspectorSetup and SessionGoalControl. Provider behavior and visual evidence require a running build.","inputs":["docs/user/settings.md","src-ui/src/components/chat/SessionGoalControl.tsx"]}
+  ]
+}

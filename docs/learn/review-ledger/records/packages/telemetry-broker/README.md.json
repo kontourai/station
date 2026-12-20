@@ -70,7 +70,9 @@
 
     "packages/telemetry-broker/src/lite-core.ts",
 
-    "packages/telemetry-broker/src/__tests__/lite-core.test.ts"
+    "packages/telemetry-broker/src/__tests__/lite-core.test.ts",
+
+    "packages/telemetry-broker/src/dashboard-layout.ts"
   ],
 
   "checks": [

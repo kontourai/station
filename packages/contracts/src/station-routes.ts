@@ -380,3 +380,104 @@ export function parseStationTailnetPublication(
   if (typeof configured !== 'boolean') return null;
   return { origin, configured };
 }
+
+/**
+ * Asks whether a typed address answers as this Station before Connect a
+ * device puts it in a pairing code (#6048). A POST with `{ endpoint }`: the
+ * host reads `<endpoint>/.well-known/station/v1` itself, so a browser's
+ * cross-origin rules cannot hide the answer, and compares the environment id
+ * with its own. A host that answers anything but a valid
+ * {@link StationEndpointCheck} (an older Station's 404) has no check to give;
+ * the panel then makes the code as it did before.
+ */
+export const STATION_ENDPOINT_CHECK_PATH =
+  '/api/pairing/endpoint-check' as const;
+
+/** An IPv4 dotted quad that is loopback (127/8) or unspecified (0.0.0.0). */
+function isSelfIPv4(value: string): boolean {
+  const match = /^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.exec(value);
+  if (!match) return false;
+  const octets = match.slice(1).map(Number);
+  if (octets.some((octet) => octet > 255)) return false;
+  return octets[0] === 127 || octets.every((octet) => octet === 0);
+}
+
+/**
+ * Whether a host name points a device back at itself: `localhost` and any
+ * `*.localhost`, loopback (127/8, `::1`), unspecified (`0.0.0.0`, `::`), and
+ * the IPv4-mapped IPv6 forms of those (`::ffff:127.0.0.1`, `::ffff:0.0.0.0`).
+ * A pairing code with such an address would open the phone against itself,
+ * and a host checking it would probe itself, so Connect a device refuses it
+ * and `POST /api/pairing/endpoint-check` answers `400`. Takes a URL
+ * `hostname`, bracketed or not; WHATWG URL parsing has already normalized
+ * forms such as `127.1`, `2130706433` and `[0:0::1]`.
+ */
+export function isLoopbackOrUnspecifiedHost(hostname: string): boolean {
+  let host = hostname.toLowerCase();
+  if (host.endsWith('.')) host = host.slice(0, -1);
+  if (host === 'localhost' || host.endsWith('.localhost')) return true;
+  if (isSelfIPv4(host)) return true;
+  if (host.startsWith('[') && host.endsWith(']')) host = host.slice(1, -1);
+  if (host === '::' || host === '::1') return true;
+  const mapped = /^::ffff:(.+)$/.exec(host)?.[1];
+  if (!mapped) return false;
+  if (isSelfIPv4(mapped)) return true;
+  // The URL parser writes a mapped address as two hex groups.
+  const groups = /^([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(mapped);
+  if (!groups) return false;
+  const high = Number.parseInt(groups[1], 16);
+  const low = Number.parseInt(groups[2], 16);
+  return high >> 8 === 127 || (high === 0 && low === 0);
+}
+
+/** {@link isLoopbackOrUnspecifiedHost} for a whole address; `false` for a non-URL. */
+export function isLoopbackOrUnspecifiedUrl(value: string): boolean {
+  try {
+    return isLoopbackOrUnspecifiedHost(new URL(value).hostname);
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * - `same-station`: the address answers with this Station's environment id.
+ * - `different-station`: something answers there, but not this Station.
+ * - `unreachable`: nothing answered from this computer in time, or the answer
+ *   was not a Station's (wrong status, not JSON, a certificate error).
+ */
+export type StationEndpointCheckResult =
+  | 'same-station'
+  | 'different-station'
+  | 'unreachable';
+
+export interface StationEndpointCheck {
+  /** The HTTPS origin that was checked. */
+  endpoint: string;
+  result: StationEndpointCheckResult;
+}
+
+const ENDPOINT_CHECK_RESULTS: ReadonlySet<string> =
+  new Set<StationEndpointCheckResult>([
+    'same-station',
+    'different-station',
+    'unreachable',
+  ]);
+
+/** Validates a `POST /api/pairing/endpoint-check` answer, or `null`. */
+export function parseStationEndpointCheck(
+  value: unknown,
+): StationEndpointCheck | null {
+  if (!value || typeof value !== 'object') return null;
+  const { endpoint, result } = value as Record<string, unknown>;
+  if (typeof result !== 'string' || !ENDPOINT_CHECK_RESULTS.has(result))
+    return null;
+  if (typeof endpoint !== 'string') return null;
+  let url: URL;
+  try {
+    url = new URL(endpoint);
+  } catch {
+    return null;
+  }
+  if (url.protocol !== 'https:' || url.origin !== endpoint) return null;
+  return { endpoint, result: result as StationEndpointCheckResult };
+}

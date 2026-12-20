@@ -1,0 +1,7 @@
+{
+  "revision": "3b25d06903e9bd646a6ec3e2d89937dbfd49d884",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Checked current Profile tabs, diagnostics disclosures, Usage region reachability, and the mounted shell inventory. The browser fixture provides the typed empty SSH sessions response. The review does not add any evidence of live SSH or Usage telemetry.","inputs":["tests/profile.spec.ts"]}
+  ]
+}

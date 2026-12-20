@@ -137,6 +137,62 @@ function runIosRelevanceShell(
 const makeTempDir = trackTempDirs();
 
 describe('exact CI change classification', () => {
+  test.each([
+    ['ci.yml', 'fast-checks-statics', true],
+    ['windows-pr-verification.yml', 'windows-pr-portable', false],
+  ] as const)(
+    '%s defers only safe PR inputs with the base classifier',
+    (file, job, runtimeUi) => {
+      const shell = parse(
+        readFileSync(
+          resolve(import.meta.dirname, '../../.github/workflows', file),
+          'utf8',
+        ),
+      ).jobs[job].steps.find(
+        (step: { id?: string }) => step.id === 'feedback',
+      ).run;
+      const root = makeTempDir('station-feedback-');
+      git(root, ['init', '--initial-branch=main']);
+      git(root, ['config', 'user.email', 'fixture@example.test']);
+      git(root, ['config', 'user.name', 'Fixture']);
+      const base = commitFile(
+        root,
+        'scripts/classify-ci-change.mjs',
+        readFileSync(
+          resolve(import.meta.dirname, '../classify-ci-change.mjs'),
+          'utf8',
+        ),
+        'base',
+      );
+      const decision = (head: string) =>
+        runIosRelevanceShell(root, 'pull_request_target', base, head, shell);
+      const docs = commitFile(root, 'docs/page.md', 'docs', 'docs');
+      expect(decision(docs)).toBe('relevant=false');
+      const ui = commitFile(
+        root,
+        'src-ui/src/components/Pane.tsx',
+        'export {};',
+        'ui',
+      );
+      expect(decision(ui)).toBe(runtimeUi ? '' : 'relevant=false');
+      const mixed = commitFile(
+        root,
+        'src-ui/src/platform/native.ts',
+        'export {};',
+        'native',
+      );
+      expect(decision(mixed)).toBe('');
+      expect(decision('a'.repeat(40))).toBe('');
+      const rewritten = commitFile(
+        root,
+        'scripts/classify-ci-change.mjs',
+        "console.log('relevant=false')",
+        'untrusted',
+      );
+      expect(decision(rewritten)).toBe('');
+    },
+  );
+
   test('separates candidate-only iOS changes from base-only divergence and direct pushes', () => {
     const root = mkdtempSync(join(tmpdir(), 'station-ios-change-range-'));
     withFixtureCleanup(root, () => {
@@ -1310,6 +1366,10 @@ describe('gallery relevance for the PR gallery check (#2428)', () => {
     'tests/helpers/screenshot-capture-sequence.ts',
     'tests/screenshots.baseline.json',
     'tests/screenshots.baseline/plugins.png',
+    'scripts/gallery-pr-selection.mjs',
+    'scripts/classify-ci-change.mjs',
+    'scripts/local-grant-inventory.mjs',
+    'scripts/unknown-policy-gate.mjs',
     'scripts/run-e2e-suite.mjs',
     'scripts/screenshot-diff.mjs',
     'src-desktop/tauri.conf.json',
@@ -1341,6 +1401,8 @@ describe('gallery relevance for the PR gallery check (#2428)', () => {
     'src-ui/src/lib/format.test.ts',
     'src-server/routes/plugins.test.ts',
     'scripts/__tests__/screenshot-diff.test.ts',
+    'scripts/verification-policy-gate.mjs',
+    'scripts/pr-ci-supersession.mjs',
     'tests/some-journey.spec.ts',
   ])('skips the capture for %s', (changedPath) => {
     expect(classifyGalleryChangedPaths([changedPath]).relevant).toBe(false);

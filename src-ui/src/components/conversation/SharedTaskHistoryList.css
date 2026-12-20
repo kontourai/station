@@ -35,19 +35,13 @@
   overflow-x: auto;
 }
 .shared-task-history > .button {
+  display: flex;
+  margin-inline-start: auto;
   min-height: 44px;
 }
 
 .task-room-messages > .shared-task-history {
   margin-top: auto;
-}
-
-.task-room-agent-badge {
-  font-size: var(--k-text-sm);
-  color: var(--k-text-muted);
-  border: 1px solid var(--k-line);
-  padding: 0 var(--k-space-1);
-  border-radius: var(--k-radius-control);
 }
 
 .task-room-mention {

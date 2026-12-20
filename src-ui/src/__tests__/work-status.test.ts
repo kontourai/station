@@ -1,9 +1,10 @@
+import { deriveTaskLane } from '@kontourai/station-contracts/task-lane';
 import type {
   OrchestrationSessionSummary,
   TaskListRecord,
   TaskRecord,
 } from '@kontourai/station-sdk';
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
 import {
   FOLD_FIRST_EVENT_AT,
   FOLD_FIXTURES,
@@ -15,6 +16,7 @@ import {
 } from '../contexts/active-chats-state';
 import { formatDuration } from '../utils/relativeTime';
 import { partitionHomeWorkItems } from '../views/home/home-lane-model';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import {
   buildHomeWorkItems,
   buildOrchestrationItems,
@@ -22,6 +24,7 @@ import {
 } from '../views/home/home-view-model';
 import { buildWorkFacts, type WorkFacts } from '../views/home/work-facts';
 import { type WorkLane, workStatus } from '../views/home/work-status';
+import { currentExecution } from '../views/project-page/task-run-session';
 import { sessionWorkStatus } from '../views/sessions/sessions-lane-model';
 
 /**
@@ -101,6 +104,13 @@ function statusOf(summary: OrchestrationSessionSummary) {
   return { line, lane, rung };
 }
 
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
+
 it('keeps an armed check-back in Working after its turn settles, without hiding running work or attention', () => {
   const nextWakeUpAt = '2026-09-30T10:10:00.000Z';
   const waiting = rowFor({ ...TURN_COMPLETED, nextWakeUpAt });
@@ -125,7 +135,7 @@ describe('the status ladder, from real server summaries', () => {
       lane: 'finished',
       line: 'Cut off',
     });
-    expect(statusOf(TURN_COMPLETED).line).toBe('Done');
+    expect(statusOf(TURN_COMPLETED).line).toBe('Idle');
   });
 
   it('a read, cut-off result of a resumable delegation returns to open work, as Done does', () => {
@@ -149,7 +159,7 @@ describe('the status ladder, from real server summaries', () => {
     expect(statusOf(APPROVAL_IN_OPEN_TURN)).toEqual({
       rung: 'approval',
       lane: 'needsYou',
-      line: 'Needs approval',
+      line: 'Needs you',
     });
   });
 
@@ -157,7 +167,7 @@ describe('the status ladder, from real server summaries', () => {
     expect(statusOf(QUESTION_IN_OPEN_TURN)).toEqual({
       rung: 'answer',
       lane: 'needsYou',
-      line: 'Needs input',
+      line: 'Needs you',
     });
   });
 
@@ -182,7 +192,7 @@ describe('the status ladder, from real server summaries', () => {
     expect(statusOf(RUNNING_TOOL)).toEqual({
       rung: 'running',
       lane: 'running',
-      line: 'Running · Bash · 1m 12s',
+      line: 'Working · Bash · 1m 12s',
     });
   });
 
@@ -247,8 +257,8 @@ describe('the status ladder, from real server summaries', () => {
     // The Activity list reads the SAME ladder call for the same summary.
     expect(sessionWorkStatus(summary, [], NOW).word).toBe('2 sub-agents');
     // Without the children the same ending is simply done.
-    expect(statusOf(TURN_COMPLETED).line).toBe('Done');
-    expect(sessionWorkStatus(TURN_COMPLETED, [], NOW).word).toBe('Done');
+    expect(statusOf(TURN_COMPLETED).line).toBe('Idle');
+    expect(sessionWorkStatus(TURN_COMPLETED, [], NOW).word).toBe('Idle');
   });
 
   it('a session nothing was sent to is a Draft', () => {
@@ -309,7 +319,7 @@ describe('the status ladder, from real server summaries', () => {
     expect(statusOf(TURN_COMPLETED)).toEqual({
       rung: 'done',
       lane: 'finished',
-      line: 'Done',
+      line: 'Idle',
     });
   });
 
@@ -324,7 +334,7 @@ describe('the status ladder, from real server summaries', () => {
         threadId: 'earlier-child',
         conversationActivity: RUNNING_TOOL.conversationActivity,
       }),
-    ).toEqual({ rung: 'running', lane: 'running', line: 'Running' });
+    ).toEqual({ rung: 'running', lane: 'running', line: 'Working' });
   });
 
   it('a stuck earlier execution child does not borrow the current child’s sub-agents', () => {
@@ -340,7 +350,7 @@ describe('the status ladder, from real server summaries', () => {
     expect(statusOf({ ...current, threadId: 'earlier-child' })).toEqual({
       rung: 'running',
       lane: 'running',
-      line: 'Running',
+      line: 'Working',
     });
   });
 
@@ -367,7 +377,7 @@ describe('the status ladder, from real server summaries', () => {
       ],
     });
     expect(workStatus(items[0], NOW, facts.get(items[0].id)).line).toBe(
-      'Needs approval',
+      'Needs you',
     );
   });
 });
@@ -413,7 +423,7 @@ const TABLE: ReadonlyArray<
     'needs approval',
     { lifecycleLabel: 'Needs attention' },
     { attention: 'approval' },
-    'Needs approval',
+    'Needs you',
     'needsYou',
     'needsYou',
   ],
@@ -421,7 +431,7 @@ const TABLE: ReadonlyArray<
     'needs answer',
     { lifecycleLabel: 'Needs attention' },
     { attention: 'answer' },
-    'Needs input',
+    'Needs you',
     'needsYou',
     'needsYou',
   ],
@@ -429,7 +439,7 @@ const TABLE: ReadonlyArray<
     'waiting on you',
     { lifecycleLabel: 'Needs attention' },
     { attention: 'waiting' },
-    'Waiting on you',
+    'Needs you',
     'needsYou',
     'needsYou',
   ],
@@ -437,7 +447,7 @@ const TABLE: ReadonlyArray<
     'needs attention with no recorded kind',
     { lifecycleLabel: 'Needs attention' },
     undefined,
-    'Waiting on you',
+    'Needs you',
     'needsYou',
     'needsYou',
   ],
@@ -489,7 +499,7 @@ const TABLE: ReadonlyArray<
     'stopped',
     { lifecycleLabel: 'Stopped', terminalAt: NOW - 60_000 },
     undefined,
-    'Stopped',
+    'Canceled',
     'finished',
     'recentlyFinished',
   ],
@@ -521,7 +531,7 @@ const TABLE: ReadonlyArray<
     'running a tool',
     { lifecycleLabel: 'Running', activeReason: 'turn' },
     { activity: ACTIVITY },
-    'Running · Bash · 1m 12s',
+    'Working · Bash · 1m 12s',
     'running',
     'running',
   ],
@@ -537,7 +547,7 @@ const TABLE: ReadonlyArray<
     'running with no facts',
     { lifecycleLabel: 'Running', activeReason: 'turn' },
     undefined,
-    'Running',
+    'Working',
     'running',
     'running',
   ],
@@ -545,7 +555,7 @@ const TABLE: ReadonlyArray<
     'background work with no count',
     { lifecycleLabel: 'Running', activeReason: 'background' },
     undefined,
-    'Running',
+    'Working',
     'running',
     'running',
   ],
@@ -577,7 +587,7 @@ const TABLE: ReadonlyArray<
     'done and opened',
     { lifecycleLabel: 'Completed', ...OPENED },
     undefined,
-    'Done',
+    'Idle',
     'finished',
     'settled',
   ],
@@ -589,7 +599,7 @@ const TABLE: ReadonlyArray<
       acknowledgedAt: NOW - 30 * 60_000,
     },
     undefined,
-    'Done',
+    'Idle',
     'finished',
     'recentlyFinished',
   ],
@@ -670,7 +680,7 @@ describe('the status ladder, state by state', () => {
         }),
         NOW,
       ),
-    ).toMatchObject({ line: 'Stopped', reason: 'Stopped by request.' });
+    ).toMatchObject({ line: 'Canceled', reason: 'Stopped by request.' });
     expect(
       workStatus(
         item({ lifecycleLabel: 'Running', controlMode: 'read-only-attached' }),
@@ -734,7 +744,7 @@ describe('status facts for chat, task and merged rows', () => {
 
   it('a chat holding a pending approval reads as needs-approval', () => {
     expect(build({ pendingApprovals: ['r1'], status: 'sending' }).line).toBe(
-      'Needs approval',
+      'Needs you',
     );
   });
 
@@ -773,12 +783,13 @@ describe('status facts for chat, task and merged rows', () => {
 
   it.each([
     ['todo', 'Task · To do', 'idle', 'idle'],
-    ['ready', 'Task · To do', 'idle', 'idle'],
+    ['ready', 'Task · Not started', 'idle', 'idle'],
     ['triage', 'Task · To do', 'idle', 'idle'],
-    ['in_progress', 'Task · In progress', 'idle', 'idle'],
-    ['review', 'Task · In review', 'needsYou', 'waiting'],
-    ['verification', 'Task · In review', 'needsYou', 'waiting'],
-    ['blocked', 'Task · Blocked', 'needsYou', 'blocked'],
+    // A stored "in progress" with no run is not started (#5057).
+    ['in_progress', 'Task · Not started', 'idle', 'idle'],
+    ['review', 'Task · Marked for review', 'needsYou', 'waiting'],
+    ['verification', 'Task · Marked for review', 'needsYou', 'waiting'],
+    ['blocked', 'Task · Marked blocked', 'needsYou', 'blocked'],
     ['done', 'Task · Done', 'finished', 'done'],
     ['canceled', 'Task · Canceled', 'finished', 'stopped'],
   ] as const)(
@@ -817,7 +828,7 @@ describe('status facts for chat, task and merged rows', () => {
     ['todo', 2, 'Task · Needs input', 'needsYou', 'answer'],
     // The answer is what a person can act on, ahead of the lock.
     ['blocked', 1, 'Task · Needs input', 'needsYou', 'answer'],
-    ['in_progress', 0, 'Task · In progress', 'idle', 'idle'],
+    ['in_progress', 0, 'Task · Not started', 'idle', 'idle'],
     // A finished Task's leftover question asks nobody.
     ['done', 3, 'Task · Done', 'finished', 'done'],
     ['canceled', 1, 'Task · Canceled', 'finished', 'stopped'],
@@ -861,6 +872,176 @@ describe('status facts for chat, task and merged rows', () => {
     },
   );
 
+  // #5057: Home used to file a Task by its stored status while the Tasks
+  // board derived it from the run; one Task read differently on each.
+  describe('Home and the Tasks board agree on a Task', () => {
+    const run = (
+      overrides: Partial<OrchestrationSessionSummary>,
+    ): OrchestrationSessionSummary => ({
+      threadId: 'run-a',
+      provider: 'claude',
+      status: 'ready',
+      controlMode: 'station-owned',
+      answerability: { answerable: true },
+      isLoaded: true,
+      isPersisted: true,
+      eventCount: 4,
+      createdAt: '2026-09-30T09:00:00.000Z',
+      updatedAt: '2026-09-30T10:00:00.000Z',
+      ...overrides,
+    });
+    const taskWith = (
+      status: TaskRecord['status'],
+      sessionId?: string,
+    ): TaskListRecord => ({
+      id: 'task-1',
+      projectId: 'project-alpha',
+      title: 'Plan the release',
+      status,
+      priority: 'normal',
+      description: '',
+      createdBy: 'user',
+      createdAt: '2026-09-30T09:00:00.000Z',
+      updatedAt: '2026-09-30T10:00:00.000Z',
+      ...(sessionId ? { sessionId } : {}),
+    });
+
+    it.each([
+      // A stored "in progress" whose run failed: the board says Failed.
+      [
+        'in_progress',
+        [run({ lifecycleState: 'failed', status: 'error' })],
+        'run-a',
+        'Task · Failed',
+        'needsYou',
+        'failed',
+      ],
+      // A stored "in progress" whose run finished is not Running.
+      [
+        'in_progress',
+        [run({ lifecycleState: 'completed' })],
+        'run-a',
+        'Task · Agent finished',
+        'idle',
+        'idle',
+      ],
+      // A stored "to do" whose run is in flight is Running, not backlog.
+      [
+        'todo',
+        [run({ lifecycleState: 'running', hasActiveTurn: true })],
+        'run-a',
+        'Task · Running',
+        'running',
+        'running',
+      ],
+      // The conversation moved on to a later execution: that run decides.
+      [
+        'in_progress',
+        [
+          run({ lifecycleState: 'failed', currentSessionId: 'run-b' }),
+          run({
+            threadId: 'run-b',
+            lifecycleState: 'running',
+            hasActiveTurn: true,
+          }),
+        ],
+        'run-a',
+        'Task · Running',
+        'running',
+        'running',
+      ],
+      // A run the list does not hold is unread, never Running.
+      [
+        'in_progress',
+        [],
+        'run-missing',
+        'Task · Run status unavailable',
+        'idle',
+        'idle',
+      ],
+      // A run that is blocked wears the lock, as a marked Task does.
+      [
+        'todo',
+        [run({ lifecycleState: 'blocked' })],
+        'run-a',
+        'Task · Blocked',
+        'needsYou',
+        'blocked',
+      ],
+      // A stored "blocked" Task whose run asks for an answer asks for it.
+      [
+        'blocked',
+        [run({ lifecycleState: 'needs_input' })],
+        'run-a',
+        'Task · Waiting on you',
+        'needsYou',
+        'waiting',
+      ],
+    ] as const)(
+      'a %s Task with its run reads as the board does',
+      (status, sessions, sessionId, line, lane, rung) => {
+        const task = taskWith(status, sessionId);
+        const sessionsById = new Map(
+          sessions.map((session) => [session.threadId, session]),
+        );
+        // The board's own derivation, exactly as `useTaskBoardModel` reads it.
+        const board = deriveTaskLane({
+          task,
+          session: currentExecution(sessionsById, sessionId),
+          pullRequests: undefined,
+        });
+        expect(line).toBe(`Task · ${board.word}`);
+        const items = buildHomeWorkItems({
+          chats: {},
+          sessions: [...sessions],
+          tasks: [task],
+          agents: [],
+        });
+        const item = items.find((candidate) => candidate.kind === 'task');
+        if (!item) throw new Error('Home dropped the Task');
+        const facts = buildWorkFacts({
+          items,
+          chats: {},
+          sessions: [...sessions],
+          tasks: [task],
+        }).get(item.id);
+        expect(workStatus(item, NOW)).toMatchObject({ line, lane, rung });
+        expect(workStatus(item, NOW, facts)).toMatchObject({
+          line,
+          lane,
+          rung,
+        });
+      },
+    );
+
+    it('a Task out of fix attempts wears the lock under the board’s word', () => {
+      const task: TaskListRecord = {
+        ...taskWith('blocked'),
+        pullRequestWatchHold: {
+          checks: ['build'],
+          pullRequest: 'kontourai/alpha#42',
+          at: '2026-09-30T10:00:00.000Z',
+        },
+      };
+      const board = deriveTaskLane({
+        task,
+        session: undefined,
+        pullRequests: undefined,
+      });
+      const [item] = buildHomeWorkItems({
+        chats: {},
+        sessions: [],
+        tasks: [task],
+        agents: [],
+      });
+      expect(workStatus(item!, NOW)).toMatchObject({
+        line: `Task · ${board.word}`,
+        lane: 'needsYou',
+        rung: 'blocked',
+      });
+    });
+  });
+
   it('a merged chat+session row reads the more urgent kind, only under the label that won', () => {
     // The chat only knows "waiting"; the session knows it is an approval.
     expect(
@@ -868,13 +1049,13 @@ describe('status facts for chat, task and merged rows', () => {
         { conversationId: 'conv', orchestrationStatus: 'awaiting-approval' },
         [asConversation(APPROVAL_IN_OPEN_TURN)],
       ),
-    ).toMatchObject({ line: 'Needs approval' });
+    ).toMatchObject({ line: 'Needs you' });
     // The chat holds the approval first-hand; the session summary is stale.
     expect(
       build({ conversationId: 'conv', pendingApprovals: ['r1'] }, [
         asConversation(TURN_COMPLETED),
       ]),
-    ).toMatchObject({ line: 'Needs approval' });
+    ).toMatchObject({ line: 'Needs you' });
     // Nothing is owed: no kind is recorded under a label that is not
     // Needs attention.
     const settled = build({ conversationId: 'conv' }, [
@@ -888,7 +1069,7 @@ describe('status facts for chat, task and merged rows', () => {
 
 describe('blocking forms from server summaries across work surfaces', () => {
   it.each([false, true])(
-    'uses Needs input with a real session and chat=%s',
+    'shows Needs you and retains request precedence with chat=%s',
     (withChat) => {
       // Shaped like the real writer: forms stay a pending review on the server.
       const summary = folded('approvalInOpenTurn', {
@@ -917,9 +1098,12 @@ describe('blocking forms from server summaries across work surfaces', () => {
       const facts = buildWorkFacts({ items, chats, sessions: [summary] });
       expect(items).toHaveLength(1);
       expect(workStatus(items[0], NOW, facts.get(items[0].id)).word).toBe(
-        'Needs input',
+        'Needs you',
       );
-      expect(sessionWorkStatus(summary, [], NOW).word).toBe('Needs input');
+      expect(sessionWorkStatus(summary, [], NOW)).toMatchObject({
+        rung: 'answer',
+        word: 'Needs you',
+      });
       const mixed = {
         ...summary,
         blockingOpenRequestIds: ['form', 'permission'],
@@ -928,14 +1112,31 @@ describe('blocking forms from server summaries across work surfaces', () => {
           permission: 'approval' as const,
         },
       };
-      expect(sessionWorkStatus(mixed, [], NOW).word).toBe('Needs approval');
+      expect(sessionWorkStatus(mixed, [], NOW)).toMatchObject({
+        rung: 'approval',
+        word: 'Needs you',
+      });
       const mixedFacts = buildWorkFacts({ items, chats, sessions: [mixed] });
       expect(workStatus(items[0], NOW, mixedFacts.get(items[0].id)).word).toBe(
-        'Needs approval',
+        'Needs you',
       );
       expect(
-        sessionWorkStatus({ ...summary, openRequestKinds: {} }, [], NOW).word,
-      ).toBe('Needs approval');
+        sessionWorkStatus({ ...summary, openRequestKinds: {} }, [], NOW),
+      ).toMatchObject({ rung: 'approval', word: 'Needs you' });
+      expect(
+        sessionWorkStatus(
+          {
+            ...summary,
+            lifecycleState: 'needs_input',
+            pendingReview: false,
+            transitionReason: undefined,
+            openRequestKinds: {},
+            blockingOpenRequestIds: [],
+          },
+          [],
+          NOW,
+        ),
+      ).toMatchObject({ rung: 'waiting', word: 'Needs you' });
     },
   );
 });

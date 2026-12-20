@@ -1,3 +1,4 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { expect } from '@playwright/test';
 import { monitorBrowserHealth } from './helpers/browser-health';
 import { contrastRatio } from './helpers/color-contrast';
@@ -284,17 +285,37 @@ test.describe('MCP prompt in the slash menu (#3284)', () => {
         sessionId: 'session-1',
         conversationId: 'conv-1',
         agentSlug: 'dev-agent',
-        agentConnectionId: 'station-runtime',
         orchestrationSessionStarted: true,
         ephemeralMessages: [],
         inputHistory: [],
       },
     ]);
     await installMockOrchestrationSse(page);
-    await seedOrchestrationRoutes(page);
+    await seedOrchestrationRoutes(page, {
+      executionBySession: {
+        'session-1': {
+          sessionId: 'session-1',
+          agentId: agentId('dev-agent'),
+          provider: 'station-agent',
+          model: 'fixture-model',
+        },
+      },
+    });
     await installMockOrchestrationConversationEventWindow(
       page,
       (conversationId) => (conversationId === 'conv-1' ? ['session-1'] : []),
+    );
+    await page.route(
+      '**/api/orchestration/sessions/conv-1/worktree-settlement',
+      (route) =>
+        route.request().method() === 'GET'
+          ? route.fulfill({
+              json: {
+                success: true,
+                data: { settlement: null, worktree: null },
+              },
+            })
+          : rejectUnexpectedFixtureRequest(route),
     );
     // Registered after the shared routes, so these answers win.
     await page.route('**/api/agents', (route) =>
@@ -307,7 +328,6 @@ test.describe('MCP prompt in the slash menu (#3284)', () => {
               name: 'Dev Agent',
               description: 'Test agent',
               updatedAt: '2026-01-01T00:00:00Z',
-              execution: { agentConnectionId: 'station-runtime' },
               toolsConfig: { mcpServers: ['fixture'], autoApprove: [] },
             },
           ],
@@ -320,7 +340,7 @@ test.describe('MCP prompt in the slash menu (#3284)', () => {
           success: true,
           data: [
             agentConnectionFixture({
-              id: 'station-runtime',
+              id: 'station',
               type: 'station',
               name: 'Station',
               config: { engineId: 'station' },

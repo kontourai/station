@@ -1,0 +1,7 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Rewrote the held-chat API section: which routes refuse, the send refusal, what is not held, and the one-field hold read.","inputs":["docs/reference/api.md","src-server/routes/orchestration/tasks.ts","src-server/routes/chat/conversations.ts","src-server/routes/orchestration/orchestration.ts","src-server/runtime/routes/runtime-routes.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

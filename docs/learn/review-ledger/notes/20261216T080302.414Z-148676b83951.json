@@ -1,0 +1,7 @@
+{
+  "revision": "e8a5213749176fde5ea3547ad0b5206e55f1832c",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"The registry and settings describe the active Station Needs you count. Native preview tests distinguish it from all pending items and clear stale Station data. No physical device run.","inputs":["docs/user/settings.md","src-server/services/feature-previews/feature-preview-registry.ts"]}
+  ]
+}

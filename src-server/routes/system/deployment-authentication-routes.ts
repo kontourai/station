@@ -38,6 +38,14 @@ export function createDeploymentAuthenticationRoutes(
 ) {
   const app = new Hono();
   const attempts = new RuntimeAuthFailureLimiter({ maxFailures: 120 });
+  // Live guests verify both sides of a protected read. Allow two such
+  // operations per second on average, charged only after authentication.
+  // Pending, failed and excess checks retain the smaller shared peer limit.
+  const sessionReads = new RuntimeAuthFailureLimiter({ maxFailures: 240 });
+  const sessionReservations = new WeakMap<
+    Request,
+    { peer: string; release(): void }
+  >();
   const browserBodyLimit = bodyLimit({ maxSize: 32 * 1024 });
   const nativeAdmissions = new WeakMap<Request, string>();
   app.use('*', async (c, next) => {
@@ -141,7 +149,17 @@ export function createDeploymentAuthenticationRoutes(
       return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
     }
     // Reserve before the asynchronous adapter so concurrent attempts are bounded.
-    attempts.recordFailure(peer);
+    if (
+      c.req.method === 'GET' &&
+      c.req.path === `${DEPLOYMENT_AUTHENTICATION_BASE_PATH}/session`
+    ) {
+      sessionReservations.set(c.req.raw, {
+        peer,
+        release: attempts.reserveAttempt(peer),
+      });
+    } else {
+      attempts.recordFailure(peer);
+    }
     await next();
   });
   app.get('/', (c) => c.json({ data: authentication!.service.describe() }));
@@ -159,6 +177,20 @@ export function createDeploymentAuthenticationRoutes(
         },
         result.kind === 'unavailable' ? 503 : 401,
       );
+    // Live collaboration verifies the account around every protected read.
+    // Charge a verified read to that person. Failed and pending checks still
+    // consume the same peer allowance as before, including across accounts.
+    const reservation = sessionReservations.get(c.req.raw);
+    if (reservation) {
+      const key = JSON.stringify([reservation.peer, result.principal.id]);
+      const retryAfter = sessionReads.retryAfterSeconds(key);
+      if (retryAfter !== undefined) {
+        c.header('Retry-After', String(retryAfter));
+        return c.json({ error: { code: AUTH_RATE_LIMITED_ERROR_CODE } }, 429);
+      }
+      sessionReads.recordFailure(key);
+      reservation.release();
+    }
     return c.json({
       data: {
         principal: result.principal,

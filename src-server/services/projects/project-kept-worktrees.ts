@@ -33,16 +33,38 @@ type Project = { id: string; slug: string; repositoryDirectory?: string };
 type ReadInput = {
   project: Project;
   authority: SessionReadAuthority;
+  purpose: 'list' | 'sizes';
   includeUnrecorded: boolean;
   mayDiscard: boolean;
 };
 type Listing = Awaited<ReturnType<typeof readVerifiedWorktrees>>;
 type RepositoryRead =
-  | { state: 'read'; root: string; commonDir: string; listing: Listing }
+  | {
+      state: 'read';
+      root: string;
+      commonDir: string;
+      listing: Listing;
+      reused?: true;
+    }
   | { state: 'unread'; root: string; commonDir?: string }
   | { state: 'absent'; root: string };
+type ReusableListing = {
+  folder: string;
+  repository: Repository;
+  scanRepository: Repository;
+  listing: Listing;
+};
+type RecentScan = {
+  work: string;
+  expiresAt: number;
+  listings: ReadonlyMap<string, ReusableListing>;
+};
 const READ_TIMEOUT_MS = 5_000;
 const SCAN_TIMEOUT_MS = 8_000;
+const SCAN_REUSE_MS = 5_000;
+const MAX_RECENT_SCANS = 8;
+const MAX_REUSABLE_LISTINGS = 8;
+const MAX_TASK_CHECKOUT_DIRECTORIES = 4096;
 type PathProbes = ReturnType<typeof createWorktreePathProbes>;
 
 async function readListing(
@@ -76,11 +98,34 @@ function repositoryReads(
   signal: AbortSignal,
 ) {
   const folders = new Map<string, Promise<RepositoryRead>>();
-  const listings = new Map<string, Promise<Listing>>();
-  const read = async (folder: string): Promise<RepositoryRead> => {
+  const listings = new Map<
+    string,
+    { repository: Repository; result: Promise<Listing> }
+  >();
+  const reusable = new Map<string, ReusableListing>();
+  const read = async (
+    folder: string,
+    previous: ReusableListing | undefined,
+  ): Promise<RepositoryRead> => {
     const root = await existingPath(folder);
     signal.throwIfAborted();
     if (!root) return { state: 'absent', root: folder };
+    if (
+      previous?.folder === root &&
+      (await previous.repository.unchanged()) &&
+      (previous.scanRepository === previous.repository ||
+        (await previous.scanRepository.unchanged()))
+    ) {
+      const { top, commonDir } = previous.repository;
+      return {
+        state: 'read',
+        root: top,
+        commonDir,
+        listing: previous.listing,
+        reused: true,
+      };
+    }
+    signal.throwIfAborted();
     const repository = await resolveProjectRepositoryForRead(root, root, {
       timeoutMs: READ_TIMEOUT_MS,
     });
@@ -91,15 +136,27 @@ function repositoryReads(
       };
     let listing = listings.get(repository.commonDir);
     if (!listing) {
-      listing = readListing(repository, probes, signal);
+      listing = { repository, result: readListing(repository, probes, signal) };
       listings.set(repository.commonDir, listing);
     }
     try {
+      const result = await listing.result;
+      if (
+        reusable.size < MAX_REUSABLE_LISTINGS &&
+        !result.truncated &&
+        !result.unverified.size
+      )
+        reusable.set(folder, {
+          folder: root,
+          repository,
+          scanRepository: listing.repository,
+          listing: result,
+        });
       return {
         state: 'read',
         root: repository.top,
         commonDir: repository.commonDir,
-        listing: await listing,
+        listing: result,
       };
     } catch {
       return {
@@ -109,14 +166,21 @@ function repositoryReads(
       };
     }
   };
-  return (folder: string) => {
+  const get = (
+    folder: string,
+    previous?: ReadonlyMap<string, ReusableListing>,
+  ) => {
     let result = folders.get(folder);
     if (!result) {
-      result = read(folder).catch(() => ({ state: 'unread', root: folder }));
+      result = read(folder, previous?.get(folder)).catch(() => ({
+        state: 'unread',
+        root: folder,
+      }));
       folders.set(folder, result);
     }
     return result;
   };
+  return { get, reusable };
 }
 
 const UNSAFE_COMMAND_CHARACTER = /[^\p{L}\p{M}\p{Nd} ._+@,=~:/-]/u;
@@ -159,6 +223,23 @@ function folderState(
   return read.listing.truncated ? 'not-checked' : 'missing';
 }
 
+async function checkFolder(
+  recordedPath: string,
+  path: string | null | undefined,
+  read: RepositoryRead | undefined,
+  probes: PathProbes,
+): Promise<ProjectWorktreesRead['kept'][number]['folderState']> {
+  if (path === null) return 'unread';
+  const state = folderState(recordedPath, path, read);
+  if (state !== 'present' || !path || read?.state !== 'read' || !read.reused)
+    return state;
+  const check = await probes.verify(path, read.commonDir, true);
+  if (check.state === 'unreadable') return 'unread';
+  return check.state === 'leads-back' && check.path === path
+    ? 'present'
+    : 'missing';
+}
+
 export function createProjectKeptWorktreeReader(deps: {
   filesystemBudget: WorktreeFilesystemBudget;
   orchestrationService: Pick<
@@ -169,13 +250,17 @@ export function createProjectKeptWorktreeReader(deps: {
     | 'canUserReadSession'
     | 'canUserMutateSession'
   >;
+  taskCheckoutDirectories: () => readonly string[];
   eventStore: Pick<
     EventStore,
     | 'conversationTitle'
     | 'listWorktreeStartRecords'
     | 'listWorktreeCheckoutDirectories'
   >;
-  settlements: Pick<WorktreeOutputSettlementService, 'read'>;
+  settlements: Pick<
+    WorktreeOutputSettlementService,
+    'read' | 'readCleanupPreservation'
+  >;
   otherProjectDirectories: (projectId: string) => readonly string[];
   stationDirectories: readonly string[];
   reviewWorkspaceDirectory: string;
@@ -190,6 +275,7 @@ export function createProjectKeptWorktreeReader(deps: {
   const snapshot = (project: Project, signal: AbortSignal) => ({
     starts: deps.eventStore.listWorktreeStartRecords(project.id),
     listings: repositoryReads(existingPath, probes, signal),
+    expiresAt: performance.now() + SCAN_REUSE_MS,
     signal,
     exclusions: undefined as
       | Promise<
@@ -207,6 +293,8 @@ export function createProjectKeptWorktreeReader(deps: {
     const catalog = deps.eventStore.listWorktreeStartRecords();
     const directories = deps.eventStore.listWorktreeCheckoutDirectories();
     if (catalog.truncated || !directories) return undefined;
+    const taskDirectories = new Set(deps.taskCheckoutDirectories());
+    if (taskDirectories.size > MAX_TASK_CHECKOUT_DIRECTORIES) return undefined;
     const paths = [...new Set(catalog.records.flatMap((row) => row.paths))];
     const resolvePaths = async (values: readonly string[]) =>
       (await mapWithConcurrency(values, 16, existingPath, signal)).filter(
@@ -220,7 +308,13 @@ export function createProjectKeptWorktreeReader(deps: {
       resolvePaths(projectFolders),
       existingPath(deps.reviewWorkspaceDirectory),
       mapWithConcurrency(
-        [...new Set([...directories, ...deps.stationDirectories])],
+        [
+          ...new Set([
+            ...directories,
+            ...taskDirectories,
+            ...deps.stationDirectories,
+          ]),
+        ],
         16,
         async (path) =>
           (await existingPath(path)) ??
@@ -239,6 +333,8 @@ export function createProjectKeptWorktreeReader(deps: {
   const read = async (
     input: ReadInput,
     shared: ReturnType<typeof snapshot>,
+    previous: RecentScan | undefined,
+    remember: (scan: RecentScan) => void,
   ) => {
     const { project, authority, includeUnrecorded, mayDiscard } = input;
     const orchestration = deps.orchestrationService;
@@ -261,10 +357,40 @@ export function createProjectKeptWorktreeReader(deps: {
         ? []
         : [{ ...row, discardPending: settlement?.state === 'pending' }];
     });
+    // Keep the handoff tied to the work the caller can read now. Access,
+    // settlements and active turns are checked independently for each request.
+    const work = JSON.stringify(
+      open.map(
+        ({
+          conversationId,
+          path,
+          repoPath,
+          branch,
+          lastActivityAt,
+          turnRunning,
+          discardPending,
+        }) => [
+          conversationId,
+          path,
+          repoPath,
+          branch,
+          lastActivityAt,
+          turnRunning,
+          discardPending,
+        ],
+      ),
+    );
+    const previousListings =
+      previous?.work === work && previous.expiresAt > performance.now()
+        ? previous.listings
+        : undefined;
     const current =
       project.repositoryDirectory &&
       (includeUnrecorded || open.some((row) => !row.repoPath))
-        ? await shared.listings(project.repositoryDirectory)
+        ? await shared.listings.get(
+            project.repositoryDirectory,
+            previousListings,
+          )
         : undefined;
     const repositories = new Map<
       string,
@@ -286,16 +412,20 @@ export function createProjectKeptWorktreeReader(deps: {
       open,
       8,
       async ({ repoPath, ...row }) => {
-        const read = repoPath ? await shared.listings(repoPath) : current;
+        const read = repoPath
+          ? await shared.listings.get(repoPath, previousListings)
+          : current;
         recordListing(read);
         shared.signal.throwIfAborted();
         const path = await existingPath(row.path).catch(() => null);
-        const state =
-          path === null ? 'unread' : folderState(row.path, path, read);
+        const state = await checkFolder(row.path, path, read, probes);
         return {
           canonicalPath: state === 'present' ? path : undefined,
           row: {
             ...row,
+            cleanupPreservedReason: deps.settlements.readCleanupPreservation(
+              row.conversationId,
+            ),
             folderState: state,
             canDiscard:
               mayDiscard &&
@@ -304,7 +434,7 @@ export function createProjectKeptWorktreeReader(deps: {
                 authority.userId,
                 authority.tenantExecutionContext,
               ),
-          },
+          } satisfies ProjectWorktreesRead['kept'][number],
         };
       },
       shared.signal,
@@ -351,6 +481,22 @@ export function createProjectKeptWorktreeReader(deps: {
         );
       }
     }
+    shared.signal.throwIfAborted();
+    // Negative observations can recover between requests. Share a complete
+    // positive scan with the next size request, whose folder probes are fresh.
+    if (
+      input.purpose === 'list' &&
+      checked.length > 0 &&
+      checked.every(({ canonicalPath }) => canonicalPath !== undefined) &&
+      shared.listings.reusable.size > 0 &&
+      shared.expiresAt > performance.now()
+    ) {
+      remember({
+        work,
+        expiresAt: shared.expiresAt,
+        listings: shared.listings.reusable,
+      });
+    }
     const inventory: ProjectWorktreesRead = {
       kept: checked.map(({ row }) => row),
       unrecorded,
@@ -384,6 +530,7 @@ export function createProjectKeptWorktreeReader(deps: {
     expired: () => boolean;
   };
   const queued = new Map<string, Waiter[]>();
+  const recent = new Map<string, RecentScan>();
   const serial = createKeyedSerialQueue();
 
   return (input: ReadInput, timeoutMs = SCAN_TIMEOUT_MS) => {
@@ -416,12 +563,22 @@ export function createProjectKeptWorktreeReader(deps: {
         queued.delete(key);
         const live = batch.filter((entry) => !entry.expired());
         if (!live.length) return;
+        const sizesOnly = live.every(({ input }) => input.purpose === 'sizes');
+        const previous = sizesOnly ? recent.get(key) : undefined;
+        recent.delete(key);
+        const remember = (scan: RecentScan) => {
+          recent.set(key, scan);
+          if (recent.size > MAX_RECENT_SCANS) {
+            const oldest = recent.keys().next().value;
+            if (oldest !== undefined) recent.delete(oldest);
+          }
+        };
         const shared = Promise.resolve().then(() =>
           snapshot(input.project, controller.signal),
         );
         for (const entry of live) {
           void shared
-            .then((value) => read(entry.input, value))
+            .then((value) => read(entry.input, value, previous, remember))
             .then(entry.resolve, entry.reject);
         }
         await Promise.allSettled(live.map((entry) => entry.answer));

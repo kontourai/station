@@ -27,12 +27,14 @@ import {
   getSchedulerStats,
   getSchedulerStatus,
   listSchedulerProviders,
+  observeRehearsal,
   previewSchedule,
   runJob,
   runJobWithReceipt,
   SchedulerRunFailedError,
   SchedulerRunIndeterminateError,
   SchedulerRunRefusedError,
+  scheduleRehearsal,
   updateJob,
 } from '../client/scheduler';
 import {
@@ -521,5 +523,72 @@ describe('previewSchedule keeps request options in their published position', ()
     expect(String(url)).toContain('timezone=Australia%2FBrisbane');
     // …without costing the request its signal.
     expect(init?.signal).toBe(controller.signal);
+  });
+});
+
+describe('scheduled rehearsals', () => {
+  it('creates a distinct one-time agent run, re-reads the stored identity and requires independent evidence', async () => {
+    const attempt = 'abc-123456789';
+    const name = `rehearsal-${attempt}`;
+    const probe = {
+      attempt,
+      prompt: 'Probe only',
+      agent: 'shop',
+      displayName: 'Test',
+      timeMs: Date.now() + 10000,
+      dedicated: true,
+    };
+    const reply = (data: unknown) => Response.json({ success: true, data });
+    const job = {
+      ...probe,
+      provider: 'built-in',
+      name,
+      target: { kind: 'dedicated', agent: 'shop' },
+      schedule: { kind: 'at', timeMs: probe.timeMs },
+      unattendedPrincipal: { jobId: 'one' },
+    };
+    const run = {
+      jobId: 'one',
+      success: true,
+      state: 'completed',
+      completedAt: new Date().toISOString(),
+    };
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        reply({ providers: { 'built-in': { running: true } } }),
+      )
+      .mockResolvedValueOnce(reply({ name }))
+      .mockResolvedValueOnce(reply([job]));
+    vi.stubGlobal('fetch', fetcher);
+    try {
+      const base = 'http://example.test';
+      const handle = await scheduleRehearsal(base, probe);
+      expect(handle).toEqual({ name, jobId: 'one' });
+      expect(JSON.parse(fetcher.mock.calls[1]![1].body)).toMatchObject({
+        name,
+        requestKey: name,
+        target: job.target,
+        schedule: { ...job.schedule, deleteAfterRun: true },
+      });
+      const verify = vi.fn(async () => false);
+      for (const receipt of [
+        { ...run, jobId: 'replacement' },
+        { ...run, manual: true },
+        { ...run, state: 'indeterminate' },
+      ]) {
+        fetcher.mockResolvedValueOnce(reply([receipt]));
+        expect(await observeRehearsal(base, handle, verify)).toBe('unverified');
+      }
+      expect(verify).not.toHaveBeenCalled();
+      fetcher
+        .mockResolvedValueOnce(reply([run]))
+        .mockResolvedValueOnce(reply([run]));
+      expect(await observeRehearsal(base, handle, verify)).toBe('unverified');
+      verify.mockResolvedValueOnce(true);
+      expect(await observeRehearsal(base, handle, verify)).toBe('verified');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

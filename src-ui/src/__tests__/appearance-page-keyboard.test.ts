@@ -44,8 +44,10 @@ import { KeyboardShortcutsProvider } from './src-ui/src/contexts/KeyboardShortcu
 import { bindColorThemeToSettings } from './src-ui/src/lib/color-theme-apply';
 import { deviceSettingsStore } from './src-ui/src/lib/device-settings-store';
 import { AppearancePage } from './src-ui/src/pages/AppearancePage';
+import { prefersExpressiveMotion } from './src-ui/src/lib/reduced-motion';
 bindColorThemeToSettings(document.documentElement, deviceSettingsStore);
 window.store = deviceSettingsStore;
+window.prefersExpressiveMotion = prefersExpressiveMotion;
 createRoot(document.getElementById('root')).render(
   createElement(QueryClientProvider, { client: new QueryClient() },
     createElement(ConnectionsProvider, { seedDefault: false },
@@ -635,6 +637,39 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
     await page.close();
   });
 
+  test('Expressive motion turns on page and component transitions unless the device reduces motion', async () => {
+    const page = await open();
+    const motion = page.getByRole('radiogroup', { name: 'Motion' });
+    const expressive = () =>
+      page.evaluate(() =>
+        (
+          window as unknown as { prefersExpressiveMotion: () => boolean }
+        ).prefersExpressiveMotion(),
+      );
+    // System is the default: nothing on the root, and script-driven motion
+    // agrees that transitions are off.
+    expect(
+      await motion.getByRole('radio', { name: 'System' }).isChecked(),
+    ).toBe(true);
+    expect(await expressive()).toBe(false);
+    // Offered to everyone, not only with an alerts preview.
+    await motion.getByRole('radio', { name: 'Expressive' }).check();
+    expect(await rootAttribute(page, 'data-motion')).toBe('expressive');
+    expect(await expressive()).toBe(true);
+    // The device's reduced-motion request wins, live, and the row says so.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect.poll(expressive).toBe(false);
+    await expect
+      .poll(() => page.locator('#appearance-motion').textContent())
+      .toContain('Your device reduces motion');
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await expect.poll(expressive).toBe(true);
+    // Reduced is never Expressive.
+    await motion.getByRole('radio', { name: 'Reduced' }).check();
+    expect(await expressive()).toBe(false);
+    await page.close();
+  });
+
   test('each Density and Motion option takes a 44px hit area at 390px (#4692)', async () => {
     const page = await open();
     await page.setViewportSize({ width: 390, height: 844 });
@@ -668,7 +703,9 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
           };
         }),
       );
-      expect(hits).toHaveLength(4);
+      // Two Density options and three Motion options (System, Reduced,
+      // Expressive): Expressive is offered to everyone.
+      expect(hits).toHaveLength(5);
       for (const hit of hits)
         expect(hit, `${density} ${hit.name}`).toMatchObject({ ok: true });
     }

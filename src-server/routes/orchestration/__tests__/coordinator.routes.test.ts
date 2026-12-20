@@ -2,6 +2,7 @@
  * #3628: the person's coordinator designation routes over the real store.
  */
 import { join } from 'node:path';
+import { COORDINATOR_PICTURE_MAX_ITEMS } from '@kontourai/station-contracts/coordinator';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -223,7 +224,6 @@ describe('coordinator working picture', () => {
       now: 1,
     });
     const denied = new Set<string>();
-    let preview = true;
     let callerConversation = 'coordinator';
     let callerCurrent = true;
     let observedCaller: (() => void) | undefined;
@@ -240,9 +240,6 @@ describe('coordinator working picture', () => {
         mayMutate: () => true,
       }),
       dispatchActor: () => ({ userId: 'owner' }),
-      picturePreview: {
-        select: ({ enabled, disabled }) => (preview ? enabled() : disabled()),
-      },
       isInternalRequest: () => true,
       resolvePictureCaller: (request) => {
         const authority = stationControlRequestAuthority(request);
@@ -296,24 +293,8 @@ describe('coordinator working picture', () => {
       404,
     );
     callerConversation = 'coordinator';
-    preview = false;
-    expect(await (await send('coordinator/picture')).json()).toMatchObject({
-      success: false,
-      code: 'feature_preview_disabled',
-      previewId: 'coordinator-picture',
-    });
-    expect(
-      (
-        await send('station-control/coordinator-picture', 'POST', {
-          conversationId: 'work-b',
-          status: 'waiting',
-          summary: 'No write while disabled',
-        })
-      ).status,
-    ).toBe(404);
-    expect(coordinator.pictureItems('owner')).toHaveLength(1);
-    preview = true;
-    // The picture also needs the coordinator preview, and names that one.
+    // Coordinator chat off: no note is read or written, and the refusal
+    // names Coordinator chat. There is no separate notes switch.
     sessionPreview = false;
     for (const response of [
       await send('coordinator/picture'),
@@ -405,6 +386,255 @@ describe('coordinator working picture', () => {
     expect(await (await send('coordinator/picture')).json()).toMatchObject({
       data: { items: [{ summary: 'Needs review' }] },
     });
+  });
+
+  test('a removed or replaced coordinator loses the picture at once, the person keeps it, and unreadable notes cannot fill it for good', async () => {
+    const store = new EventStore(
+      join(makeTempDir('coordinator-picture-revoke-'), 'store.sqlite'),
+    );
+    stores.push(store);
+    const coordinator = store.coordinatorStore();
+    const designate = (conversationId: string) =>
+      coordinator.designate({
+        conversationId,
+        actor: { userId: 'owner' },
+        replace: true,
+        now: 1,
+      });
+    designate('coordinator');
+    const denied = new Set<string>();
+    // Sources only the coordinator's narrower scope cannot read.
+    const agentDenied = new Set<string>();
+    let callerConversation = 'coordinator';
+    const routes = createCoordinatorRoutes({
+      store: coordinator,
+      preview: ENABLED,
+      person: () => ({
+        userId: 'owner',
+        mayRead: (id) => !denied.has(id),
+        mayMutate: () => true,
+      }),
+      dispatchActor: () => ({ userId: 'owner' }),
+      isInternalRequest: () => true,
+      resolvePictureCaller: (request) => {
+        const authority = stationControlRequestAuthority(request);
+        return authority?.kind === 'caller' ? authority.caller : null;
+      },
+      agentMayRead: (_caller, id) => !denied.has(id) && !agentDenied.has(id),
+      now: () => 1_000,
+    });
+    const hono = new Hono();
+    hono.use('*', async (c, next) => {
+      if (c.req.path.includes('/station-control/'))
+        bindStationControlRequestAuthority(c.req.raw, {
+          kind: 'caller',
+          boundOperator: true,
+          caller: {
+            sessionId: callerConversation,
+            conversationId: callerConversation,
+            assurance: 'bound',
+            principal: {
+              id: 'owner',
+              source: 'session-owner',
+              elevationEligible: true,
+            },
+          },
+        });
+      await next();
+    });
+    hono.route('/api/orchestration', routes);
+    const send = (path: string, method = 'GET', body?: unknown) =>
+      hono.request(`/api/orchestration/${path}`, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    const write = (conversationId: string, summary = 'In progress') =>
+      send('station-control/coordinator-picture', 'POST', {
+        conversationId,
+        status: 'in-flight',
+        summary,
+      });
+    expect((await write('work-a', 'First note')).status).toBe(200);
+
+    // Removed: the former coordinator can neither read nor write.
+    expect(coordinator.undesignate('owner')).toBe(true);
+    expect((await send('station-control/coordinator-picture')).status).toBe(
+      404,
+    );
+    expect((await write('work-b')).status).toBe(404);
+    expect(coordinator.pictureItems('owner')).toHaveLength(1);
+    // Replaced: only the new coordinator is admitted, and it finds the
+    // person's picture where the old one left it.
+    designate('replacement');
+    expect((await send('station-control/coordinator-picture')).status).toBe(
+      404,
+    );
+    callerConversation = 'replacement';
+    expect(
+      await (await send('station-control/coordinator-picture')).json(),
+    ).toMatchObject({ data: { items: [{ summary: 'First note' }] } });
+    expect(await (await send('coordinator/picture')).json()).toMatchObject({
+      data: { items: [{ summary: 'First note' }] },
+    });
+
+    // Fill the picture, then lose access to two of its sources.
+    for (let i = 1; i < COORDINATOR_PICTURE_MAX_ITEMS; i++)
+      coordinator.setPictureItem({
+        userId: 'owner',
+        conversationId: `work-${i}`,
+        status: 'in-flight',
+        summary: 'In progress',
+        now: 500 + i,
+      });
+    expect(coordinator.pictureItems('owner')).toHaveLength(
+      COORDINATOR_PICTURE_MAX_ITEMS,
+    );
+    denied.add('work-a');
+    denied.add('work-2');
+    // Neither reader sees them, and the coordinator cannot remove them.
+    for (const response of [
+      await send('coordinator/picture'),
+      await send('station-control/coordinator-picture'),
+    ]) {
+      const { data } = (await response.json()) as {
+        data: { items: Array<{ conversationId: string }> };
+      };
+      expect(data.items).toHaveLength(COORDINATOR_PICTURE_MAX_ITEMS - 2);
+    }
+    expect(
+      (
+        await send('station-control/coordinator-picture', 'POST', {
+          conversationId: 'work-a',
+          status: 'remove',
+        })
+      ).status,
+    ).toBe(404);
+    // A new note still lands, in place of the oldest unreadable one
+    // (work-2 at 502; work-a was written at 1,000).
+    expect((await write('work-new')).status).toBe(200);
+    const stored = new Set(
+      coordinator.pictureItems('owner').map((item) => item.conversationId),
+    );
+    expect(stored.has('work-2')).toBe(false);
+    expect(stored.has('work-a')).toBe(true);
+    expect(stored.has('work-new')).toBe(true);
+    expect(stored.size).toBe(COORDINATOR_PICTURE_MAX_ITEMS);
+
+    // A note the person still sees on Home is never dropped, even when the
+    // coordinator's scope cannot read it: the full picture refuses instead.
+    denied.delete('work-a');
+    agentDenied.add('work-a');
+    expect((await write('work-newer')).status).toBe(400);
+    const kept = new Set(
+      coordinator.pictureItems('owner').map((item) => item.conversationId),
+    );
+    expect(kept.has('work-a')).toBe(true);
+    expect(kept.has('work-newer')).toBe(false);
+    const home = (await (await send('coordinator/picture')).json()) as {
+      data: { items: Array<{ conversationId: string }> };
+    };
+    expect(home.data.items.map((item) => item.conversationId)).toContain(
+      'work-a',
+    );
+  });
+
+  test('removing the coordinator keeps the person’s notes hidden until the next designation brings them back', async () => {
+    const store = new EventStore(
+      join(makeTempDir('coordinator-picture-redesignate-'), 'store.sqlite'),
+    );
+    stores.push(store);
+    const coordinator = store.coordinatorStore();
+    const revoked: string[] = [];
+    const routes = createCoordinatorRoutes({
+      store: coordinator,
+      preview: ENABLED,
+      person: () => ({
+        userId: 'owner',
+        mayRead: () => true,
+        mayMutate: () => true,
+      }),
+      dispatchActor: () => ({ userId: 'owner' }),
+      revokeCoordinatorCredentials: (id) => void revoked.push(id),
+      isInternalRequest: () => true,
+      resolvePictureCaller: (request) => {
+        const authority = stationControlRequestAuthority(request);
+        return authority?.kind === 'caller' ? authority.caller : null;
+      },
+      agentMayRead: () => true,
+      now: () => 1_000,
+    });
+    const hono = new Hono();
+    hono.use('*', async (c, next) => {
+      if (c.req.path.includes('/station-control/'))
+        bindStationControlRequestAuthority(c.req.raw, {
+          kind: 'caller',
+          boundOperator: true,
+          caller: {
+            sessionId: 'coordinator',
+            conversationId: 'coordinator',
+            assurance: 'bound',
+            principal: {
+              id: 'owner',
+              source: 'session-owner',
+              elevationEligible: true,
+            },
+          },
+        });
+      await next();
+    });
+    hono.route('/api/orchestration', routes);
+    const send = (path: string, method = 'GET', body?: unknown) =>
+      hono.request(`/api/orchestration/${path}`, {
+        method,
+        headers: { 'content-type': 'application/json' },
+        ...(body ? { body: JSON.stringify(body) } : {}),
+      });
+    const homeNotes = async () =>
+      (
+        (await (await send('coordinator/picture')).json()) as {
+          data: { items: Array<{ summary: string }> };
+        }
+      ).data.items.map((item) => item.summary);
+
+    expect(
+      (await send('coordinator', 'PUT', { conversationId: 'coordinator' }))
+        .status,
+    ).toBe(200);
+    expect(
+      (
+        await send('station-control/coordinator-picture', 'POST', {
+          conversationId: 'work-a',
+          status: 'waiting',
+          summary: 'Needs review',
+        })
+      ).status,
+    ).toBe(200);
+    expect(await homeNotes()).toEqual(['Needs review']);
+
+    // Removed through the person's own route: nothing is shown, the
+    // former coordinator is shut out, and the note stays stored.
+    expect(await (await send('coordinator', 'DELETE')).json()).toEqual({
+      success: true,
+      data: { undesignated: true },
+    });
+    expect(revoked).toContain('coordinator');
+    expect(await homeNotes()).toEqual([]);
+    expect((await send('station-control/coordinator-picture')).status).toBe(
+      404,
+    );
+    expect(coordinator.pictureItems('owner')).toHaveLength(1);
+
+    // Designated again: the same note is back for the person and the
+    // coordinator.
+    expect(
+      (await send('coordinator', 'PUT', { conversationId: 'coordinator' }))
+        .status,
+    ).toBe(200);
+    expect(await homeNotes()).toEqual(['Needs review']);
+    expect(
+      await (await send('station-control/coordinator-picture')).json(),
+    ).toMatchObject({ data: { items: [{ summary: 'Needs review' }] } });
   });
 });
 

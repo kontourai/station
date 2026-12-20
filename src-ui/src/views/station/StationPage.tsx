@@ -29,16 +29,14 @@ const loadStationFleet = () => import('./StationFleet');
 const FLEET_SURFACE = { id: 'station-fleet', label: 'Station Fleet' };
 
 /** What each section says it is, under its title. */
-function sectionSubtitle(section: StationSection, name: string): string {
+function sectionSubtitle(section: StationSection): string {
   switch (section) {
     case 'fleet':
-      return 'See where work runs and how each Station is doing.';
-    case 'devices':
-      return `Phones, browsers and the station CLI that can use ${name}. Kept on ${name}, so every device sees the same list.`;
+      return 'Check task access, connections and activity across your Stations.';
     case 'people':
       return 'Who can sign in to this Station, and the role that caps what their devices can do.';
     case 'stations':
-      return 'Other Stations this Station can send work to. A separate consent from opening one.';
+      return 'For Project tasks, the other Station also needs to share the folder and have an Agent available.';
     case 'saved':
       return 'Saved in this browser only. Forgetting one removes it from this device; the Station itself is not changed.';
     default:
@@ -52,7 +50,13 @@ function sectionSubtitle(section: StationSection, name: string): string {
  * the two scopes apart; on a phone the overview holds the section list and
  * each section is its own screen with a way back.
  */
-export function StationPage({ section }: { section: StationSection }) {
+export function StationPage({
+  section,
+  onOpenUpdates,
+}: {
+  section: StationSection;
+  onOpenUpdates: (target: 'server') => void;
+}) {
   const { navigate } = useNavigation();
   const fleetRequested = section === 'fleet';
   const previews = useFeaturePreviewsQuery(undefined, {
@@ -75,10 +79,13 @@ export function StationPage({ section }: { section: StationSection }) {
         <PageEyebrowTrail
           segments={[
             { label: 'Station', onClick: () => navigate(STATION_PATH) },
+            ...(section === 'devices' && name !== 'Station'
+              ? [{ label: name }]
+              : []),
           ]}
         />
       ),
-    [section, navigate],
+    [section, navigate, name],
   );
   // The overview's subtitle is the identity line (state, how it is reached,
   // Rename), like every other page's subtitle; the editor Rename opens is in
@@ -95,8 +102,7 @@ export function StationPage({ section }: { section: StationSection }) {
   usePageHeader({
     eyebrow,
     title: section === 'overview' ? name : stationSectionLabel(section),
-    subtitle:
-      section === 'overview' ? identity : sectionSubtitle(section, name),
+    subtitle: section === 'overview' ? identity : sectionSubtitle(section),
   });
   return (
     <PageHeaderScope>
@@ -104,6 +110,7 @@ export function StationPage({ section }: { section: StationSection }) {
         {section === 'overview' ? (
           <StationOverview
             phone={isMobile}
+            onOpenUpdates={onOpenUpdates}
             renaming={renaming}
             onRenameDone={() => setRenaming(false)}
           />

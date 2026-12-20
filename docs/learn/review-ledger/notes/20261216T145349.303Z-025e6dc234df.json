@@ -1,0 +1,9 @@
+{
+  "revision": "6d8d6edd4656620475f6e82feec38298adf17581",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the extracted badge selection. Account and device labels use the existing shared badge, preserving loading, error and reset behavior.","inputs":["src-ui/src/views/settings/SettingsPageRow.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Verified the shared subscription read checks current permission for confirm, enable and unsubscribe verification. No change to worker activation, registration ownership or cleanup.","inputs":["src-ui/src/hooks/web-push-browser-registration.ts"]}
+  ]
+}

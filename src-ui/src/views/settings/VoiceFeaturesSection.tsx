@@ -1,3 +1,6 @@
+import { INBOX_PATH } from '@kontourai/station-contracts/surface-deep-link';
+import type { STTProvider, TTSProvider } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { MicGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { useMessageContextContext } from '../../contexts/MessageContextContext';
@@ -11,6 +14,7 @@ import { FeatureToggle, SettingsToggle } from './feature-toggle';
 import { NotificationSoundSettings } from './NotificationSoundSettings';
 import { SettingsSection } from './SettingsSection';
 import { settingsRow } from './settings-catalog';
+import { VoicePreferences } from './VoicePreferences';
 
 // #2586: Station-wide delivery preferences; its SDK queries load with it.
 const loadNotificationDeliverySettings = () =>
@@ -35,11 +39,69 @@ const FEATURE_META: Array<{
   {
     catalogId: 'tts-readback',
     key: 'ttsReadbackEnabled',
-    description: 'Read each reply with the selected speech service.',
+    description:
+      'Read replies from this Station’s chats with the selected speech service.',
   },
 ];
 
-export function VoiceFeaturesSection() {
+function VoiceService({
+  kind,
+  providers,
+  selected,
+  onSelect,
+}: {
+  kind: 'stt' | 'tts';
+  providers: (STTProvider | TTSProvider)[];
+  selected: string | undefined;
+  onSelect: (id: string) => void;
+}) {
+  const row =
+    kind === 'stt'
+      ? settingsRow('speech-to-text')
+      : settingsRow('text-to-speech');
+  const id = `${kind}-provider`;
+  return (
+    <div className="voice-provider-section" {...row} tabIndex={-1}>
+      <label className="voice-provider-section__label" htmlFor={id}>
+        {row.title}
+      </label>
+      <Select
+        id={id}
+        data-testid={`${id}-select`}
+        disabled={!providers.some((provider) => provider.isSupported)}
+        value={selected ?? ''}
+        onChange={(event) => onSelect(event.currentTarget.value)}
+      >
+        {!selected && (
+          <option value="" disabled>
+            {providers.length ? 'Choose a service' : 'No services available'}
+          </option>
+        )}
+        {providers.map((provider) => (
+          <option
+            key={provider.id}
+            value={provider.id}
+            disabled={!provider.isSupported}
+          >
+            {provider.name}
+            {provider.isSupported ? '' : ' (not available)'}
+          </option>
+        ))}
+      </Select>
+      {kind === 'stt' && (
+        <div className="voice-provider-section__hint">
+          Using a dictation app? Focus the chat input and use its shortcut.
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function VoiceFeaturesSection({
+  stationVoice = false,
+}: {
+  stationVoice?: boolean;
+} = {}) {
   const { settings, toggle } = useFeatureSettings();
   const {
     availableSTT,
@@ -54,63 +116,20 @@ export function VoiceFeaturesSection() {
 
   return (
     <SettingsSection icon={<MicGlyph />} title="Voice" id="section-voice">
-      <div
-        className="voice-provider-section"
-        {...settingsRow('speech-to-text')}
-        tabIndex={-1}
-      >
-        <label className="voice-provider-section__label" htmlFor="stt-provider">
-          {settingsRow('speech-to-text').title}
-        </label>
-        <select
-          id="stt-provider"
-          className="voice-provider-section__select"
-          data-testid="stt-provider-select"
-          value={activeSTT?.id ?? ''}
-          onChange={(event) => setSTTProvider(event.target.value)}
-        >
-          {availableSTT.map((provider) => (
-            <option key={provider.id} value={provider.id}>
-              {provider.name}
-              {provider.isSupported ? '' : ' (not available)'}
-            </option>
-          ))}
-          {availableSTT.length === 0 && (
-            <option value="">No speech-to-text services registered</option>
-          )}
-        </select>
-        <div className="voice-provider-section__hint">
-          Using a dictation app? Focus the chat input and use its shortcut.
-        </div>
-      </div>
+      <VoiceService
+        kind="stt"
+        providers={availableSTT}
+        selected={activeSTT?.id}
+        onSelect={setSTTProvider}
+      />
+      <VoiceService
+        kind="tts"
+        providers={availableTTS}
+        selected={activeTTS?.id}
+        onSelect={setTTSProvider}
+      />
 
-      <div
-        className="voice-provider-section"
-        {...settingsRow('text-to-speech')}
-        tabIndex={-1}
-      >
-        <label className="voice-provider-section__label" htmlFor="tts-provider">
-          {settingsRow('text-to-speech').title}
-        </label>
-        <select
-          id="tts-provider"
-          className="voice-provider-section__select"
-          data-testid="tts-provider-select"
-          value={activeTTS?.id ?? ''}
-          onChange={(event) => setTTSProvider(event.target.value)}
-        >
-          {availableTTS.map((provider) => (
-            <option key={provider.id} value={provider.id}>
-              {provider.name}
-              {provider.isSupported ? '' : ' (not available)'}
-            </option>
-          ))}
-          {availableTTS.length === 0 && (
-            <option value="">No text-to-speech services registered</option>
-          )}
-        </select>
-      </div>
-
+      {stationVoice && <VoicePreferences />}
       <div
         className="context-provider-section"
         {...settingsRow('message-context')}
@@ -190,7 +209,7 @@ export function NotificationsSection() {
               {settingsRow('push-notifications').title}
             </div>
             <div className="settings__toggle-desc" id="notif-desc">
-              Turn off to unsubscribe this browser from Web Push.
+              Receive alerts from this Station in this browser.
             </div>
           </div>
         </SettingsToggle>
@@ -207,7 +226,7 @@ export function NotificationsSection() {
         <button
           type="button"
           className="button button--link settings__notifications-inbox-link"
-          onClick={() => navigate('/notifications')}
+          onClick={() => navigate(INBOX_PATH)}
         >
           View the notifications inbox
         </button>

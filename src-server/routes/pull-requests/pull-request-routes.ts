@@ -1,16 +1,32 @@
+import type { PullRequestLinkIdentity } from '@kontourai/station-contracts/conversation-pull-request-links';
 import {
   type IPullRequestProvider,
   narrowMergeMethods,
   narrowToOffered,
+  PULL_REQUEST_REVIEW_PARTS,
   type PullRequestResult,
 } from '@kontourai/station-contracts/pull-request-provider';
 import { Hono } from 'hono';
 import { z } from 'zod/v3';
+import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  PULL_REQUEST_REFERENCE_SEARCH_MAX,
+  type PullRequestReferenceReads,
+} from '../../services/pull-requests/pull-request-reference-reads.js';
 import type { PullRequestReviewGuideService } from '../../services/pull-requests/pull-request-review-guide.js';
 import { reviewGuideFailureDetail } from '../../services/pull-requests/pull-request-review-guide-errors.js';
 import { pullRequestOps } from '../../telemetry/metrics.js';
 import { boundedIntQuery } from '../../utils/bounded-int-query.js';
 import { getBody, param, validate } from '../schemas/schemas.js';
+
+const openInputSchema = z
+  .object({
+    title: z.string().trim().min(1),
+    body: z.string().optional(),
+    base: z.string().min(1).optional(),
+    head: z.string().min(1).optional(),
+  })
+  .strict();
 
 const mergeInputSchema = z
   .object({
@@ -53,7 +69,22 @@ export function createPullRequestRoutes(
     guideWriterIdentityForRequest?: Identity;
     guides?: PullRequestReviewGuideService;
     operatorIdentityForRequest: Identity;
+    workspaceEnabled?: () => boolean;
+    linkOpened?: (
+      request: Request,
+      thread: string,
+      identity: PullRequestLinkIdentity,
+      actor: string,
+    ) => Promise<void>;
     isRequestPrincipalCurrent?: (request: Request) => boolean;
+    /**
+     * The composer's `#` menu (Pull request references preview). Absent:
+     * the route is not offered.
+     */
+    references?: {
+      preview: FeaturePreviewSelector;
+      reads: PullRequestReferenceReads;
+    };
   },
 ) {
   const app = new Hono();
@@ -239,6 +270,104 @@ export function createPullRequestRoutes(
       },
     });
   });
+  const references = options.references;
+  if (references)
+    app.get('/references', async (c) => {
+      const enabled = references.preview.select({
+        enabled: () => true,
+        disabled: () => false,
+      });
+      if (!enabled)
+        return c.json(
+          {
+            success: false,
+            error:
+              'Enable Pull request references in Settings → Advanced → Feature previews.',
+            code: 'feature_preview_disabled',
+            previewId: 'pull-request-references',
+            settingsPath:
+              '/settings?view=feature-previews&highlight=feature-previews',
+          },
+          404,
+        );
+      if (!current(c))
+        return c.json({ success: false, error: 'Station access changed' }, 403);
+      const ref = c.req.query('ref');
+      const search = c.req.query('q')?.trim();
+      if (ref !== undefined && !/^[1-9]\d{0,9}$/.test(ref))
+        return c.json(
+          { success: false, error: 'Invalid pull request number' },
+          400,
+        );
+      if (
+        search !== undefined &&
+        (!search || search.length > PULL_REQUEST_REFERENCE_SEARCH_MAX)
+      )
+        return c.json({ success: false, error: 'Invalid search' }, 400);
+      if (ref !== undefined && search !== undefined)
+        return c.json(
+          { success: false, error: 'Search by number or by text, not both' },
+          400,
+        );
+      const resolution = await context(c, { requireBranchState: false });
+      if (!resolution?.available)
+        return c.json({
+          success: true,
+          data: {
+            available: false,
+            reason: resolution?.reason ?? 'Pull request context is unavailable',
+            ...(resolution?.cause ? { cause: resolution.cause } : {}),
+          },
+        });
+      const provider = providers().find((candidate) =>
+        candidate.canServeHost(candidate.getHost(resolution.context)),
+      );
+      if (!provider)
+        return c.json({
+          success: true,
+          data: {
+            available: false,
+            reason: 'No pull request provider serves this repository',
+            cause: 'no-provider',
+          },
+        });
+      pullRequestOps.add(1, {
+        operation: 'references',
+        repo: `${resolution.context.repository.owner}/${resolution.context.repository.name}`,
+      });
+      const searched =
+        search === undefined
+          ? undefined
+          : references.reads.search(provider, resolution.context, search);
+      const read = await (ref !== undefined
+        ? references.reads.exact(provider, resolution.context, ref)
+        : (searched ?? references.reads.recent(provider, resolution.context)));
+      // Access may have changed while the forge answered.
+      if (!current(c))
+        return c.json({ success: false, error: 'Station access changed' }, 403);
+      if (!read.available)
+        return c.json({
+          success: true,
+          data: { available: false, reason: read.reason },
+        });
+      return c.json({
+        success: true,
+        data: {
+          available: true,
+          provider: provider.id,
+          providerLabel: provider.displayName,
+          host: provider.getHost(resolution.context).toLowerCase(),
+          repository: {
+            owner: resolution.context.repository.owner,
+            name: resolution.context.repository.name,
+          },
+          pullRequests: read.pullRequests,
+          ...(search !== undefined && !searched
+            ? { searchUnsupported: true }
+            : {}),
+        },
+      });
+    });
   app.get('/:provider/:host/:owner/:repo', async (c) => {
     const x = await resolve(c, false);
     if ('refused' in x)
@@ -305,6 +434,51 @@ export function createPullRequestRoutes(
         400,
       );
     c.header('Cache-Control', 'private, no-store');
+    if (c.req.query('job') !== undefined) {
+      const actor = operator(c);
+      const allowed = () =>
+        !!actor &&
+        current(c) &&
+        operator(c) === actor &&
+        options.workspaceEnabled?.();
+      if (!allowed())
+        return c.json(
+          {
+            success: false,
+            error: 'Job details require the workspace operator',
+          },
+          403,
+        );
+      const query = z
+        .object({
+          jobId: z.string().regex(/^[1-9]\d{0,19}$/),
+          headSha: z.string().regex(/^[a-f0-9]{40,64}$/i),
+          page: z.coerce.number().int().min(0).max(700).default(0),
+        })
+        .safeParse({
+          jobId: c.req.query('job'),
+          headSha: c.req.query('head'),
+          page: c.req.query('page'),
+        });
+      if (!query.success || c.req.query('part') !== 'checks')
+        return c.json(
+          { success: false, error: 'An exact check and commit are required' },
+          400,
+        );
+      if (!x.provider.getCheckDetails)
+        return c.json(
+          { success: false, error: 'Job details unavailable' },
+          409,
+        );
+      const details = await x.provider.getCheckDetails(
+        x.context,
+        param(c, 'ref'),
+        query.data,
+      );
+      if (!allowed())
+        return c.json({ success: false, error: 'Station access changed' }, 403);
+      return c.json({ success: true, data: narrow(x.provider, details) });
+    }
     if (!x.provider.getReviewSnapshot) {
       const availability = await x.provider.getAvailability(x.context);
       return c.json({
@@ -316,12 +490,43 @@ export function createPullRequestRoutes(
         }),
       });
     }
-    const result = await x.provider.getReviewSnapshot(
-      x.context,
-      param(c, 'ref'),
-    );
+    const part = z
+      .enum(PULL_REQUEST_REVIEW_PARTS)
+      .optional()
+      .safeParse(c.req.query('part'));
+    if (!part.success)
+      return c.json({ success: false, error: 'Unknown review section' }, 400);
+    const canReadLogs = () => !!operator(c) && !!options.workspaceEnabled?.();
+    const result = part.data
+      ? await x.provider.getReviewSnapshot(
+          x.context,
+          param(c, 'ref'),
+          part.data,
+        )
+      : await x.provider.getReviewSnapshot(x.context, param(c, 'ref'));
     if (!current(c))
       return c.json({ success: false, error: 'Station access changed' }, 403);
+    const checks = result.data?.checks;
+    if (
+      result.data &&
+      checks?.state === 'available' &&
+      checks.checks.some((check) => check.jobId) &&
+      !canReadLogs()
+    ) {
+      return c.json({
+        success: true,
+        data: narrow(x.provider, {
+          ...result,
+          data: {
+            ...result.data,
+            checks: {
+              ...checks,
+              checks: checks.checks.map(({ jobId, ...check }) => check),
+            },
+          },
+        }),
+      });
+    }
     return c.json({ success: true, data: narrow(x.provider, result) });
   });
   const guidePath = '/:provider/:host/:owner/:repo/:ref/guide';
@@ -482,27 +687,80 @@ export function createPullRequestRoutes(
       });
     },
   );
-  app.post('/:provider/:host/:owner/:repo/open', async (c) => {
-    if (!operator(c))
-      return c.json(
-        { success: false, error: 'Operator authentication required' },
-        403,
-      );
-    const x = await resolve(c, true);
-    if ('refused' in x)
-      return c.json({ success: false, error: x.refused }, 404);
-    pullRequestOps.add(1, {
-      operation: 'open',
-      repo: `${x.context.repository.owner}/${x.context.repository.name}`,
-    });
-    return c.json({
-      success: true,
-      data: narrow(
+  app.post(
+    '/:provider/:host/:owner/:repo/open',
+    async (c, next) => {
+      if (!operator(c) || !current(c))
+        return c.json(
+          { success: false, error: 'Operator authentication required' },
+          403,
+        );
+      await next();
+    },
+    validate(openInputSchema, { maxBodyBytes: 128 * 1024 }),
+    async (c) => {
+      const actor = operator(c);
+      const x = await resolve(c, true);
+      if ('refused' in x)
+        return c.json({ success: false, error: x.refused }, 404);
+      if (!actor || operator(c) !== actor || !current(c))
+        return c.json(
+          { success: false, error: 'Operator authentication changed' },
+          403,
+        );
+      const thread = c.req.query('thread');
+      const link = thread && options.workspaceEnabled?.() && options.linkOpened;
+      pullRequestOps.add(1, {
+        operation: 'open',
+        repo: `${x.context.repository.owner}/${x.context.repository.name}`,
+      });
+      const result = narrow(
         x.provider,
-        await x.provider.openPullRequest(x.context, getBody(c) as any),
-      ),
-    });
-  });
+        await x.provider.openPullRequest(x.context, getBody(c)),
+      );
+      // Creation already happened. An unavailable read-back or link must never
+      // make a caller think it should submit the same create again.
+      if (!thread || !link || !result.available)
+        return c.json({ success: true, data: result });
+      const pr = result.data;
+      const { owner, name } = x.context.repository;
+      if (
+        pr &&
+        pr.provider === x.provider.id &&
+        pr.host === x.provider.getHost(x.context) &&
+        pr.repository.owner === owner &&
+        pr.repository.name === name &&
+        /^[1-9]\d*$/.test(pr.ref) &&
+        current(c) &&
+        operator(c) === actor &&
+        options.workspaceEnabled?.()
+      ) {
+        try {
+          await link(
+            c.req.raw,
+            thread,
+            {
+              provider: pr.provider,
+              host: pr.host,
+              repository: { owner, name },
+              ref: pr.ref,
+            },
+            actor,
+          );
+          return c.json({
+            success: true,
+            data: { ...result, linkStatus: 'linked' },
+          });
+        } catch {
+          // The link store rechecks authority under its write lock.
+        }
+      }
+      return c.json({
+        success: true,
+        data: { ...result, linkStatus: 'unlinked' },
+      });
+    },
+  );
   app.post('/:provider/:host/:owner/:repo/:ref/comments', async (c) => {
     if (!operator(c))
       return c.json(

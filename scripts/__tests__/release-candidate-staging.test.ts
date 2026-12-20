@@ -460,6 +460,8 @@ function nativeProducers(
     write(artifact, `station-${TAG}-${stem}.${primary}`);
     write(artifact, `station-${TAG}-${stem}.${updater}`, true);
   }
+  write('station-desktop-linux-x86_64', `station-${TAG}-linux-x86_64.deb`);
+  write('station-desktop-linux-x86_64', `station-${TAG}-linux-x86_64.rpm`);
   // Native files and their OS observations are fixtures; the inventory owner
   // must still validate the receipt against the candidate MSI's actual bytes.
   const installer = `station-${TAG}-windows-x86_64.msi`;

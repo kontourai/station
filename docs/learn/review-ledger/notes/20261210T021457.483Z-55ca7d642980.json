@@ -1,0 +1,9 @@
+{
+  "revision": "25323327eac237a9a446c66be940b689aab9fe07",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Checked live qualification and testing coverage. The same delegated relay journeys use the current named Queue dialog and still cover ordered release, send, resync and error handling.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked live qualification and testing coverage. The same delegated relay journeys use the current named Queue dialog and still cover ordered release, send, resync and error handling.","inputs":["tests/station-connection-chat.spec.ts"]}
+  ]
+}

@@ -7,11 +7,7 @@ import {
   sessionReadAuthorityFromRequest,
   tenantId,
 } from '@kontourai/station-contracts/tenancy';
-import {
-  AgentRegistry,
-  TriggerRegistry,
-  WorkflowRegistry,
-} from '@voltagent/core';
+import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { continuityRegistry } from '../../../__test-utils__/scripted-continuity-adapter.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
@@ -709,15 +705,7 @@ describe('native fork SQLite effect and publication ownership', () => {
         name: 'native-stored-route-owner',
         level: 'error',
       });
-      const { createVoltAgentApp } = await import('@voltagent/server-hono');
-      const { app } = await createVoltAgentApp(
-        {
-          agentRegistry: AgentRegistry.getInstance(),
-          workflowRegistry: WorkflowRegistry.getInstance(),
-          triggerRegistry: TriggerRegistry.getInstance(),
-        },
-        { configureFullApp: () => {} },
-      );
+      const app = new Hono();
       configureRuntimeHttp({
         app,
         logger,
@@ -838,6 +826,17 @@ describe('native fork SQLite effect and publication ownership', () => {
       expect(append).not.toHaveBeenCalled();
     },
   );
+
+  test('commit verification reads only the sealed events without materializing a transcript', () => {
+    const f = fixture();
+    const effect = f.reserve();
+    effect.sessionStart.beginInvocation(NOW);
+    f.observe(effect);
+    const fullHistory = vi.spyOn(f.store, 'listEvents');
+    effect.commit(f.commit);
+    expect(f.store.hasEventId(f.commit.forkEvent.eventId)).toBe(true);
+    expect(fullHistory).not.toHaveBeenCalled();
+  });
 
   test('committed observation preserves later current state/cursor/history and performs zero writes or claim acquisition', () => {
     const f = fixture();

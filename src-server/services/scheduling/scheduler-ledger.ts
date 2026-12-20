@@ -30,6 +30,8 @@ import type {
   ExternalMonitorConfig,
   ExternalMonitorState,
 } from '@kontourai/station-contracts/external-monitor';
+import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import {
   AUTOMATION_RUN_POLICY,
   SCHEDULER_RECENT_OUTCOMES_LIMIT,
@@ -83,9 +85,11 @@ export interface StoredSchedulerJob {
   displayName?: string;
   cron?: string;
   schedule?: Schedule;
+  eventTrigger?: SchedulerJob['eventTrigger'];
   prompt: string;
   agent?: string;
   enabled: boolean;
+  // Old starter rows wrote false. Their stored definition still validates.
   notifyStart?: boolean;
   retryCount?: number;
   retryDelaySecs?: number;
@@ -122,9 +126,14 @@ const PAUSE_REASON_MAX_CHARS = 300;
 function failureReasons(
   runs: readonly SchedulerLogEntry[],
   count: number,
-): { shared?: string; differed: boolean } {
+): {
+  shared?: string;
+  code?: SchedulerLogEntry['failureCode'];
+  differed: boolean;
+} {
   const decided = new Set<string>();
   const reasons = new Set<string>();
+  const codes = new Set<SchedulerLogEntry['failureCode']>();
   let missing = false;
   for (let index = runs.length - 1; index >= 0; index -= 1) {
     if (decided.size === count) break;
@@ -134,10 +143,16 @@ function failureReasons(
     if (decided.has(occurrence)) continue;
     decided.add(occurrence);
     const reason = run.error?.trim() ?? '';
+    codes.add(run.failureCode);
     if (reason) reasons.add(reason);
     else missing = true;
   }
-  if (missing || decided.size < count) return { differed: false };
+  if (decided.size < count) return { differed: false };
+  const [code] = codes;
+  if (codes.size === 1 && code === MODEL_PROVIDER_AMBIGUOUS_CODE)
+    return { code, differed: false };
+  if (missing || codes.size > 1)
+    return { differed: reasons.size > 1 && !missing };
   const [only] = reasons;
   if (reasons.size === 1 && only)
     return { shared: only.slice(0, PAUSE_REASON_MAX_CHARS), differed: false };
@@ -235,6 +250,7 @@ export interface SchedulerDispatchReceipt {
   recordNotInvoked(input: {
     completedAt: string;
     error: string;
+    failureCode?: SchedulerLogEntry['failureCode'];
   }): SchedulerNotInvokedOutcome;
   settle(outcome: SchedulerDispatchSettlement): SchedulerSettlementOutcome;
 }
@@ -246,6 +262,7 @@ export type SchedulerDispatchSettlement = Readonly<{
   durationSecs: number;
   output?: string;
   error?: string;
+  failureCode?: SchedulerLogEntry['failureCode'];
   /** Legacy callers may pass `true`; all generic settlements are terminal. */
   terminal?: true;
 }>;
@@ -322,6 +339,9 @@ export interface SchedulerRequestKey {
   readonly scope: string;
   /** A digest of the normalized request, so another intent cannot reuse it. */
   readonly fingerprint: string;
+  readonly compatibleFingerprints?: readonly string[];
+  readonly allowLegacyFingerprint?: boolean;
+  readonly proposal?: { id: string; replayOnly: boolean };
 }
 
 /** The newest manual runs one job remembers keys for. */
@@ -356,6 +376,11 @@ export type SchedulerClaimOutcome =
   | { kind: 'busy' }
   | SchedulerUnavailable;
 
+export type SchedulerWebhookAdmission = {
+  tokenId: string;
+  allows(job: StoredSchedulerJob): boolean;
+};
+
 export const SCHEDULER_STARTER_MANUAL_INTENT_CAPACITY = 100;
 export const SCHEDULER_STARTER_CHECK_JOB_NAME = 'station-starter-check';
 export const SCHEDULER_STARTER_CHECK_EVERY_MS = 86_400_000;
@@ -377,9 +402,9 @@ export type SchedulerStarterManualClaimOutcome =
   | SchedulerUnavailable;
 
 export type SchedulerCreateOutcome =
-  | { kind: 'created' }
+  | { kind: 'created'; jobId?: string }
   /** The key already created this job (same intent): answer it again. */
-  | { kind: 'replayed'; name: string }
+  | { kind: 'replayed'; name: string; jobId?: string }
   /** The key was used for a different request. */
   | { kind: 'key-reused' }
   | { kind: 'exists' }
@@ -703,6 +728,19 @@ export interface SchedulerLedger {
   ): SchedulerUpdateOutcome;
   remove(name: string, expectedJobId?: string): SchedulerRemoveOutcome;
   list(): SchedulerReadOutcome<StoredSchedulerJob[]>;
+  readProposalReceipt(
+    proposalId: string,
+    personId: string,
+    key: string,
+  ): SchedulerReadOutcome<{ name: string; jobId: string } | undefined>;
+  /** Inbox placement rechecks the exact invocation and its successful-run checkpoint. */
+  claimedConversationRun(runId: string): SchedulerReadOutcome<
+    | {
+        job: StoredSchedulerJob;
+        lastSuccessAt: string | undefined;
+      }
+    | undefined
+  >;
   listViews(now?: number): SchedulerReadOutcome<SchedulerJob[]>;
   rowIssues(): SchedulerReadOutcome<SchedulerRowIssue[]>;
   /**
@@ -719,6 +757,7 @@ export interface SchedulerLedger {
     now: number,
     expectedJobId?: string,
     requestKey?: string,
+    webhook?: SchedulerWebhookAdmission,
   ): SchedulerClaimOutcome;
   claimStarterManualIntent(
     operationId: string,
@@ -1333,21 +1372,53 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         // so two requests cannot both pass it, and the primary key refuses
         // a second binding whatever process makes it.
         if (request) {
+          const approved = this.db
+            .prepare(
+              `SELECT proposal_id, scope, request_key, fingerprint, job_name, job_id
+               FROM scheduler_proposal_creates
+              WHERE proposal_id = ? OR (scope = ? AND request_key = ?)`,
+            )
+            .get(request.proposal?.id ?? null, request.scope, request.key) as
+            | {
+                proposal_id: string;
+                scope: string;
+                request_key: string;
+                fingerprint: string;
+                job_name: string;
+                job_id: string;
+              }
+            | undefined;
+          if (approved) {
+            return request.proposal?.id === approved.proposal_id &&
+              request.scope === approved.scope &&
+              request.key === approved.request_key &&
+              request.fingerprint === approved.fingerprint
+              ? {
+                  kind: 'replayed',
+                  name: approved.job_name,
+                  jobId: approved.job_id,
+                }
+              : { kind: 'key-reused' };
+          }
+          if (request.proposal?.replayOnly) return { kind: 'key-reused' };
           const bound = this.db
             .prepare(
-              `SELECT k.fingerprint AS fingerprint, j.name AS name
+              `SELECT k.fingerprint AS fingerprint, j.name AS name, j.job_id AS jobId
                  FROM scheduler_request_keys k
                  JOIN scheduler_jobs j ON j.job_id = k.job_id
                 WHERE k.kind = 'create' AND k.scope = ? AND k.request_key = ?`,
             )
             .get(request.scope, request.key) as
-            | { fingerprint: string; name: string }
+            | { fingerprint: string; name: string; jobId: string }
             | undefined;
           if (bound)
-            return bound.fingerprint === request.fingerprint ||
-              bound.fingerprint === LEGACY_REQUEST_FINGERPRINT
-              ? ({ kind: 'replayed', name: bound.name } as const)
-              : ({ kind: 'key-reused' } as const);
+            return !request.proposal &&
+              (bound.fingerprint === request.fingerprint ||
+                request.compatibleFingerprints?.includes(bound.fingerprint) ||
+                (request.allowLegacyFingerprint &&
+                  bound.fingerprint === LEGACY_REQUEST_FINGERPRINT))
+              ? { kind: 'replayed', name: bound.name }
+              : { kind: 'key-reused' };
         }
         const existing = this.rowForJob(job.name);
         if (existing) return { kind: 'exists' };
@@ -1364,7 +1435,24 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             job.createdAt,
             job.lastRunMs ?? null,
           );
-        if (request)
+        if (request?.proposal) {
+          // This identity outlives the job. Deleting a job cannot make a
+          // late approval recreate it or hand back a recycled name.
+          this.db
+            .prepare(
+              `INSERT INTO scheduler_proposal_creates
+               (proposal_id, scope, request_key, fingerprint, job_name, job_id)
+             VALUES (?, ?, ?, ?, ?, ?)`,
+            )
+            .run(
+              request.proposal.id,
+              request.scope,
+              request.key,
+              request.fingerprint,
+              job.name,
+              jobId,
+            );
+        } else if (request)
           this.db
             .prepare(
               `INSERT INTO scheduler_request_keys(
@@ -1378,7 +1466,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
               request.fingerprint,
               Date.now(),
             );
-        return { kind: 'created' };
+        return { kind: 'created', ...(request?.proposal ? { jobId } : {}) };
       });
     } catch (error) {
       return unavailableFrom(error);
@@ -1565,6 +1653,22 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.read(() => this.listUnsafe());
   }
 
+  claimedConversationRun(runId: string) {
+    return this.read(() => {
+      const row = this.db
+        .prepare(
+          `SELECT job_id, job_data FROM scheduler_claims JOIN scheduler_jobs USING (job_id)
+            WHERE run_id = ? AND invocation_started = 1 AND job_name = name`,
+        )
+        .get(runId) as { job_id: string; job_data: string } | undefined;
+      if (!row?.job_data) return;
+      return {
+        job: parseStoredJob(row.job_data),
+        lastSuccessAt: this.lastSuccessUnsafe(row.job_id),
+      };
+    });
+  }
+
   private readJobRows() {
     const rows = this.db
       .prepare(
@@ -1621,13 +1725,33 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     return this.readJobRows().jobs.map(({ job }) => job);
   }
 
+  readProposalReceipt(proposalId: string, personId: string, key: string) {
+    return this.read(
+      () =>
+        this.db
+          .prepare(
+            `SELECT job_name AS name, job_id AS jobId
+           FROM scheduler_proposal_creates
+           WHERE proposal_id = ? AND scope = ? AND request_key = ?`,
+          )
+          .get(proposalId, personId, key) as
+          | { name: string; jobId: string }
+          | undefined,
+    );
+  }
+
   listViews(now = Date.now()): SchedulerReadOutcome<SchedulerJob[]> {
     return this.read(() =>
       this.readJobRows().jobs.map(({ jobId, job }) => {
         const last = this.logsUnsafe(job.name, 1).at(-1);
         const scheduled = job.enabled ? toScheduledJob(job) : null;
         const next = scheduled ? nextOccurrence(scheduled.schedule, now) : null;
-        const { createdBy, failureCountResetAt, ...rest } = job;
+        const {
+          createdBy,
+          failureCountResetAt,
+          notifyStart: _notifyStart,
+          ...rest
+        } = job;
         const lastSuccessAt = this.lastSuccessUnsafe(jobId);
         const pausedItself = job.enabled
           ? undefined
@@ -1760,6 +1884,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     now: number,
     expectedJobId?: string,
     requestKey?: string,
+    webhook?: SchedulerWebhookAdmission,
   ): SchedulerClaimOutcome {
     const refused = this.refuseIfCorrupt();
     if (refused) return refused;
@@ -1769,6 +1894,14 @@ class SqliteSchedulerLedger implements SchedulerLedger {
         if (
           !row ||
           (expectedJobId !== undefined && row.job_id !== expectedJobId)
+        )
+          return { kind: 'not-found' };
+        const job = parseStoredJob(row.data);
+        if (
+          webhook &&
+          (!job.enabled ||
+            job.eventTrigger?.tokenId !== webhook.tokenId ||
+            !webhook.allows(job))
         )
           return { kind: 'not-found' };
         // A key that already started a run is answered with that run, and
@@ -1823,12 +1956,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           return { kind: 'claimed', receipt: recovered };
         }
         if (this.claimRow(row.job_id)) return { kind: 'busy' };
-        const receipt = this.insertClaim(
-          parseStoredJob(row.data),
-          row.revision,
-          now,
-          true,
-        );
+        const receipt = this.insertClaim(job, row.revision, now, true);
         bind(receipt.id);
         return { kind: 'claimed', receipt };
       });
@@ -2122,8 +2250,8 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             .prepare(
               `INSERT OR IGNORE INTO scheduler_fatigue_announcements(
                  id, job_id, job_name, failures, created_at, reason,
-                 reasons_differed
-               ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+                 reasons_differed, reason_code
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
             )
             .run(
               announcement.id,
@@ -2133,6 +2261,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
               new Date().toISOString(),
               reasons.shared ?? null,
               reasons.differed ? 1 : 0,
+              reasons.code ?? null,
             ) as { changes?: number };
           if (owed.changes === 1) created.push(announcement);
         }
@@ -2409,7 +2538,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
   ): SchedulerJob['pausedItself'] {
     const row = this.db
       .prepare(
-        `SELECT failures, created_at, reason, reasons_differed
+        `SELECT failures, created_at, reason, reasons_differed, reason_code
            FROM scheduler_fatigue_announcements
           WHERE job_id = ? ORDER BY created_at DESC LIMIT 1`,
       )
@@ -2419,6 +2548,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           created_at: string;
           reason: string | null;
           reasons_differed: number | null;
+          reason_code: string | null;
         }
       | undefined;
     if (!row) return undefined;
@@ -2429,6 +2559,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       failures: row.failures,
       at: row.created_at,
       ...(row.reason ? { reason: row.reason } : {}),
+      ...(row.reason_code === MODEL_PROVIDER_AMBIGUOUS_CODE
+        ? { reasonCode: row.reason_code }
+        : {}),
       // Null on a pause stored before this was recorded: unknown, so absent.
       ...(row.reasons_differed === null
         ? {}
@@ -3824,10 +3957,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       outputPath: () => this.outputPath(row.run_id, attempt),
       releaseDeferred: () => this.releaseDeferred(row, attempt),
       beginInvocation: () => this.beginInvocation(row, attempt),
-      recordNotInvoked: (input: {
-        completedAt: string;
-        error: string;
-      }): SchedulerNotInvokedOutcome => {
+      recordNotInvoked: (
+        input: Parameters<SchedulerDispatchReceipt['recordNotInvoked']>[0],
+      ): SchedulerNotInvokedOutcome => {
         if (settlementIntent !== undefined) return { kind: 'stale' };
         const intent = JSON.stringify(input);
         if (notInvokedIntent !== undefined && notInvokedIntent !== intent) {
@@ -3892,6 +4024,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
           manual: Boolean(claim.manual),
           output: settlement.output,
           error: settlement.error,
+          failureCode: settlement.failureCode,
           attempt,
           maxAttempts: claim.max_attempts,
           state: settlement.state,
@@ -3966,6 +4099,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
             manual: Boolean(claim.manual),
             output: settlement.output,
             error: settlement.error,
+            failureCode: settlement.failureCode,
             attempt,
             maxAttempts: claim.max_attempts,
             state: settlement.state,
@@ -4075,7 +4209,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     claim: ClaimRow,
     job: StoredSchedulerJob,
     attempt: number,
-    input: { completedAt: string; error: string },
+    input: Parameters<SchedulerDispatchReceipt['recordNotInvoked']>[0],
   ): SchedulerNotInvokedOutcome {
     const terminal = attempt >= claim.max_attempts;
     const entry: SchedulerLogEntry = {
@@ -4094,6 +4228,7 @@ class SqliteSchedulerLedger implements SchedulerLedger {
       missedCount: claim.missed_count,
       manual: Boolean(claim.manual),
       error: input.error,
+      failureCode: input.failureCode,
       attempt,
       maxAttempts: claim.max_attempts,
       state: 'failed',
@@ -4666,6 +4801,9 @@ class SqliteSchedulerLedger implements SchedulerLedger {
     // Pauses stored before the reason was kept have none.
     add('ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reason TEXT');
     add(
+      'ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reason_code TEXT',
+    );
+    add(
       'ALTER TABLE scheduler_fatigue_announcements ADD COLUMN reasons_differed INTEGER',
     );
     add('ALTER TABLE external_monitor_triggers ADD COLUMN task_id TEXT');
@@ -4890,7 +5028,12 @@ function parseStoredJob(value: string): StoredSchedulerJob {
   if (
     !parsed ||
     typeof parsed.name !== 'string' ||
-    typeof parsed.prompt !== 'string'
+    typeof parsed.prompt !== 'string' ||
+    (parsed.eventTrigger !== undefined &&
+      (parsed.eventTrigger?.kind !== 'inbound-webhook' ||
+        !isInboundWebhookTokenId(parsed.eventTrigger.tokenId) ||
+        parsed.cron !== undefined ||
+        parsed.schedule !== undefined))
   )
     throw new MalformedSchedulerJob('invalid-job');
   return parsed;
@@ -4914,7 +5057,7 @@ function validStarterManualJob(job: StoredSchedulerJob): boolean {
     job.prompt === SCHEDULER_STARTER_CHECK_PROMPT &&
     job.agent === 'station' &&
     job.enabled === false &&
-    job.notifyStart === false &&
+    job.notifyStart !== true &&
     job.retryCount === 0 &&
     job.cron === undefined &&
     job.lastRunMs === undefined &&
@@ -4935,7 +5078,6 @@ function starterJobDefinitionMatches(
     name: job.name,
     prompt: job.prompt,
     agent: job.agent,
-    notifyStart: job.notifyStart,
     retryCount: job.retryCount,
     retryDelaySecs: job.retryDelaySecs,
     cron: job.cron,
@@ -5052,7 +5194,8 @@ const SCHEDULER_LEDGER_SCHEMA = `
     lease_until_ms INTEGER,
     lease_token TEXT,
     reason TEXT,
-    reasons_differed INTEGER
+    reasons_differed INTEGER,
+    reason_code TEXT
   );
   CREATE TABLE IF NOT EXISTS scheduler_ledger_meta (
     key TEXT PRIMARY KEY,
@@ -5100,6 +5243,15 @@ const SCHEDULER_LEDGER_SCHEMA = `
   ${requestKeysTableSql('scheduler_request_keys')}
   CREATE INDEX IF NOT EXISTS scheduler_request_keys_job
     ON scheduler_request_keys(job_id);
+  CREATE TABLE IF NOT EXISTS scheduler_proposal_creates (
+    proposal_id TEXT PRIMARY KEY,
+    scope TEXT NOT NULL,
+    request_key TEXT NOT NULL,
+    fingerprint TEXT NOT NULL,
+    job_name TEXT NOT NULL,
+    job_id TEXT NOT NULL,
+    UNIQUE(scope, request_key)
+  );
   CREATE TABLE IF NOT EXISTS scheduler_starter_manual_intents (
     operation_id TEXT PRIMARY KEY,
     job_id TEXT NOT NULL,

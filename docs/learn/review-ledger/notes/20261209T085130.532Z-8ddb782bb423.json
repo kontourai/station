@@ -1,0 +1,7 @@
+{
+  "revision": "9733d2ac865e8b618baf484a3c93a08f38b44ae3",
+
+  "notes": [
+    {"path":"docs/design/station-routes.md","note":"#6048 slice 6: appended the endpoint check contract (path, result union, parser); existing routes and reachability shapes unchanged.","inputs":["packages/contracts/src/station-routes.ts"]}
+  ]
+}

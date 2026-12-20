@@ -53,6 +53,7 @@ import {
   writePluginAgentEngineOverride,
 } from '../../domain/plugin-agent-operator-overrides.js';
 import type { IStorageAdapter } from '../../domain/storage-adapter.js';
+import { validator } from '../../domain/validator.js';
 import { isExternalEngineBoundAgent } from '../../runtime/agents/agent-engine-classification.js';
 import { agentOps } from '../../telemetry/metrics.js';
 
@@ -257,7 +258,15 @@ function projectStationEngineBinding<
   if (!isStationAgentIdentity(slug)) return record;
   const runtimeExecution = runtimeStationEngineExecution(agentMetadataMap);
   const projected = runtimeExecution
-    ? { ...record, execution: runtimeExecution }
+    ? {
+        ...record,
+        execution: record.execution?.sharedTurns
+          ? {
+              ...runtimeExecution,
+              sharedTurns: record.execution.sharedTurns,
+            }
+          : runtimeExecution,
+      }
     : withoutReservedStationBinding(record);
   return withStationAgentDisplayName(projected);
 }
@@ -685,6 +694,11 @@ export class AgentService {
   async updateAgent(
     slug: string,
     updates: Record<string, any>,
+    options?: {
+      reviewedToolSources?: true;
+      checkStoredExecution?: (current: AgentSpec['execution']) => void;
+      changeSharedModels?: (stored: AgentSpec) => Promise<AgentExecutionConfig>;
+    },
   ): Promise<AgentSpec> {
     await this.assertMutableAgent(slug);
     assertStationBindingNotSubmitted(slug, updates);
@@ -718,6 +732,10 @@ export class AgentService {
     try {
       await this.configLoader.loadAgent(slug);
     } catch {
+      // A policy edit can only target an existing authored Agent.
+      if (options?.changeSharedModels)
+        throw new Error('Reload the agent before changing shared models.');
+      options?.checkStoredExecution?.(undefined);
       // A from-scratch record has nothing to clear, and a persisted `null`
       // would be a second spelling of "absent" — the create path takes the
       // shape without the clear signals.
@@ -738,13 +756,59 @@ export class AgentService {
       typeof this.configLoader.getProjectHomeDir === 'function'
         ? this.configLoader.getProjectHomeDir()
         : undefined;
-    if (homeDir)
+    const recordChoices = async () => {
+      if (!homeDir) return;
+      if (
+        filtered.tools &&
+        typeof filtered.tools === 'object' &&
+        !Array.isArray(filtered.tools)
+      ) {
+        // Validate before writing any sidecar. In particular, plugin grant
+        // fields are removed from this patch before agent.json is validated.
+        const tools = { ...filtered.tools };
+        for (const field of ['autoApprove', 'unattendedAutoApprove'] as const) {
+          if (tools[field] === null) tools[field] = [];
+        }
+        validator.validateAgentTools(tools);
+      }
       await this.recordPluginAgentEngineChoice(homeDir, slug, filtered);
-    if (homeDir)
       await this.recordPluginAgentApprovalChoice(homeDir, slug, filtered);
-    if (homeDir)
       await this.recordPluginToolApprovalChoice(homeDir, slug, filtered);
-    const result = await this.configLoader.updateAgent(slug, filtered);
+    };
+    const check = options?.checkStoredExecution;
+    const changeModels = options?.changeSharedModels;
+    // A plugin's operator choices are separate writes. Review the effective
+    // selection inside the persistence lock before recording any of them.
+    const prepareUpdate = async (stored: AgentSpec) => {
+      if (changeModels) return { execution: await changeModels(stored) };
+      const current = homeDir
+        ? withPluginAgentOperatorOverrides(homeDir, slug, stored)
+        : stored;
+      if (
+        isStationAgentIdentity(slug) &&
+        runtimeStationEngineExecution(this.agentMetadataMap) &&
+        stored.execution?.sharedTurns
+      ) {
+        // Settings hides the stored model and account. Keep them private
+        // and unchanged when the editor changes the approval default.
+        check?.({ sharedTurns: stored.execution.sharedTurns });
+        filtered.execution = {
+          ...stored.execution,
+          approvalMode: filtered.execution?.approvalMode,
+        };
+      } else {
+        check?.(current.execution);
+      }
+      await recordChoices();
+      return filtered;
+    };
+    if (!check && !changeModels) await recordChoices();
+    const result = options
+      ? await this.configLoader.updateAgent(slug, filtered, {
+          ...(options.reviewedToolSources && { reviewedToolSources: true }),
+          ...((check || changeModels) && { prepareUpdate }),
+        })
+      : await this.configLoader.updateAgent(slug, filtered);
     agentOps.add(1, { operation: 'update', agent: slug });
     // The save response is a READ too: the editor loads it straight back into
     // its form and `agents.ts` validates capabilities against it, so it goes

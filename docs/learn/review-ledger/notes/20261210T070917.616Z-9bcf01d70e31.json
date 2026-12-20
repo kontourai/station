@@ -1,0 +1,7 @@
+{
+  "revision": "d61ca14c1c69e91c4f68a42c75615e1021b2e344",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked backdrop handling against the context-menu gesture. A secondary pointer release leaves the menu in place. A primary press and release or a click on the backdrop still dismisses it.","inputs":["src-ui/src/components/AnchoredMenu.tsx"]}
+  ]
+}

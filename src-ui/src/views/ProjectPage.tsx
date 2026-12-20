@@ -18,7 +18,9 @@ import {
 import { useForegroundProject } from '../hooks/projectForeground';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { errorText } from '../utils/errorText';
+import { describeStationFailure } from '../utils/stationFailure';
 import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
 import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
 import type { WorkspacePaneAvailabilityCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
@@ -39,6 +41,7 @@ import { useProjectDestination } from './project-page/ProjectNavigation';
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
 import { ProjectRoom } from './project-page/ProjectRoom';
 import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
+import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
 
@@ -66,6 +69,7 @@ export function ProjectPage({
       <MemberProjectPage
         project={projectQuery.data as MemberProjectView}
         requestScope={requestScope}
+        supportsPublishedLessons={!selectedNativeRelay}
       />
     );
   }
@@ -112,6 +116,7 @@ function ProjectOperatorPage({
     useProjectDestination(slug);
   const roomScreen = useIsMobile() && destination === 'room';
   const overview = page === 'overview' && destination !== 'room';
+  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
   const extensionAccess = useStationExtensionsAccess();
   // #801: the page renders as soon as the *project* query settles, so a
   // layouts fetch still in flight used to reach the section as an empty array
@@ -232,6 +237,7 @@ function ProjectOperatorPage({
             <ProjectHeldBanner slug={slug} lifecycle={project.lifecycle} />
           )}
           <section className="project-page__content">
+            {overview && workMap && <LazyWorkMap slug={slug} />}
             {overview && (
               <ProjectOverviewSection
                 project={project}
@@ -322,6 +328,14 @@ function ProjectOperatorPage({
             entries={paneCatalog.entries}
             loading={paneCatalog.isLoading}
             error={paneCatalog.isError}
+            projectSlug={slug}
+            projectName={project.name}
+            retainedAt={paneCatalog.dataUpdatedAt}
+            failure={
+              paneCatalog.error
+                ? describeStationFailure(paneCatalog.error).title
+                : undefined
+            }
             hasData={paneCatalog.data !== undefined}
             retrying={paneCatalog.isFetching}
             onRetry={() => void paneCatalog.refetch()}

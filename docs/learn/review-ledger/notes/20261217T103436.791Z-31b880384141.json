@@ -1,0 +1,13 @@
+{
+  "revision": "12fde6c82252a6092cdb5b68998082dd31d28865",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Re-checked the phone Inbox claims after the review fixes: the held-read note keeps its age, Refresh and offline wording; its hidden choice is keyed on the failed reads alone and kept while reads are pending or retrying. Layout and pull to refresh are unchanged.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Re-checked the phone Inbox claims after the review fixes: the held-read note keeps its age, Refresh and offline wording; its hidden choice is keyed on the failed reads alone and kept while reads are pending or retrying. Layout and pull to refresh are unchanged.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Re-checked the phone Inbox claims after the review fixes: the held-read note keeps its age, Refresh and offline wording; its hidden choice is keyed on the failed reads alone and kept while reads are pending or retrying. Layout and pull to refresh are unchanged.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Re-checked the phone Inbox claims after the review fixes: the held-read note keeps its age, Refresh and offline wording; its hidden choice is keyed on the failed reads alone and kept while reads are pending or retrying. Layout and pull to refresh are unchanged.","inputs":["src-ui/src/components/chat-dock/MobileInboxPanel.tsx"]}
+  ]
+}

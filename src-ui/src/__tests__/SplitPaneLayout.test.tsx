@@ -829,6 +829,39 @@ describe('SplitPaneLayout', () => {
     await waitFor(() => expect(document.activeElement).toBe(row));
   });
 
+  test('narrowing under an open modal dialog leaves focus in the dialog (#6597)', () => {
+    function ModalHarness() {
+      return (
+        <>
+          <div role="dialog" aria-modal="true" aria-label="Import skills">
+            <button type="button">Choose file</button>
+          </div>
+          <SplitPaneLayout
+            label="skills"
+            title="Skills"
+            items={[{ id: 'alpha', name: 'Alpha' }]}
+            selectedId="alpha"
+            onSelect={vi.fn()}
+            onDeselect={vi.fn()}
+            onSearch={vi.fn()}
+          >
+            <div>Alpha detail</div>
+          </SplitPaneLayout>
+        </>
+      );
+    }
+
+    const { rerender } = render(<ModalHarness />);
+    const inDialog = screen.getByRole('button', { name: 'Choose file' });
+    inDialog.focus();
+
+    isMobileMock.mockReturnValue(true);
+    rerender(<ModalHarness />);
+
+    expect(screen.getByRole('button', { name: '← Back to list' })).toBeTruthy();
+    expect(document.activeElement).toBe(inDialog);
+  });
+
   test('closing the preserved detail on desktop abandons its chain before a later mobile direct open', async () => {
     isMobileMock.mockReturnValue(true);
     function BreakpointCloseHarness() {
@@ -1575,7 +1608,9 @@ describe('SplitPaneLayout', () => {
         view.container.querySelector<HTMLElement>('.split-pane__list');
       if (!list) throw new Error('the list did not render');
       const rows = () =>
-        Array.from(list.querySelectorAll<HTMLElement>('.split-pane__item'));
+        Array.from(
+          list.querySelectorAll<HTMLElement>('[data-split-pane-nav^="item:"]'),
+        );
       const tabStops = () =>
         Array.from(
           list.querySelectorAll<HTMLElement>('button, a[href]'),
@@ -1614,7 +1649,7 @@ describe('SplitPaneLayout', () => {
         name: 'SLOW refactor the chart module',
         description: 'Conflict Delegated task · Running · 1m ago',
       });
-      expect(row.getAttribute('aria-labelledby')).toBeTruthy();
+      expect(row.textContent).toBe('SLOW refactor the chart module');
     });
 
     test('exactly one row is a Tab stop: the selected one, else the first', () => {

@@ -9,7 +9,7 @@ import type {
   OrchestrationSessionSummary,
   TaskListRecord,
 } from '@kontourai/station-sdk';
-import { currentExecution } from './useTaskBoardModel';
+import { currentExecution } from './task-run-session';
 
 /**
  * The Project Overview's groups (#5064) from the Tasks board's own read

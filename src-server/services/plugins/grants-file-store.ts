@@ -236,7 +236,11 @@ export class GrantsFileStore<T extends Record<string, unknown>> {
   async mutate(
     mutatedKey: string,
     update: (current: T) => T,
-    options?: { skipUnchanged?: boolean },
+    options?: {
+      skipUnchanged?: boolean;
+      /** Report a durable write before releasing the lock. Must not reenter this store. */
+      afterCommit?: () => Promise<void>;
+    },
   ): Promise<T> {
     if (isReservedObjectKey(mutatedKey)) {
       throw new GrantsStoreReservedKeyError(mutatedKey);
@@ -280,6 +284,21 @@ export class GrantsFileStore<T extends Record<string, unknown>> {
           `write failed (${(error as NodeJS.ErrnoException).code ?? 'unknown errno'})`,
           error,
         );
+      }
+      if (options?.afterCommit) {
+        try {
+          await options.afterCommit();
+        } catch (error) {
+          // A reporting failure cannot undo the write or change its result.
+          try {
+            logger.warn('Grant completion reporting failed', {
+              store: this.options.storeLabel,
+              error,
+            });
+          } catch {
+            // The committed mutation must survive a failing logger too.
+          }
+        }
       }
       return next;
     } finally {

@@ -157,9 +157,32 @@ export interface DeviceToolchainStatus {
 export const DEVICE_SETUP_SETTINGS_PATH =
   '/settings?view=advanced&highlight=device-setup';
 
+/**
+ * How the agent-device install behind an approval is going, read from the
+ * toolchain each time the proposal is read (so a later retry shows here).
+ * It never carries failure detail text: the proposal also reaches the agent,
+ * and the detail can name host paths. Device setup shows the detail and the
+ * retry.
+ */
+export type DeviceAccessProposalInstall =
+  | { state: 'installing' }
+  | { state: 'installed'; version: string }
+  | { state: 'failed'; reason: DeviceToolFailure; retryable: boolean };
+
 export interface DeviceAccessProposal {
   id: string;
+  /**
+   * The operator's decision. An approval stays `approved` whatever the
+   * install does: agent access is on either way, and clients that predate
+   * `install` keep reading a plain approval.
+   */
   state: 'pending' | 'approved' | 'declined' | 'expired';
   version: string;
   expiresAt: number;
+  /**
+   * Approved proposals only, and only while the toolchain reports one of
+   * these states. Absent from older hosts. A client that meets a value it
+   * does not know reads a plain approval.
+   */
+  install?: DeviceAccessProposalInstall;
 }

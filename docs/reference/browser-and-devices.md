@@ -25,6 +25,24 @@ current [host resolver](../../src-server/services/browser/browser-host.ts)
 accepts only `local`, meaning the selected Station host, even when the viewer
 is on another machine.
 
+### Separate native site windows
+
+The [native site action](../../src-ui/src/workspace-panes/browser-pane/NativeProjectBrowser.tsx)
+checks the live session, Project, profile and drive access again after
+confirmation. Only the HTTPS origin and non-secret partition fields cross
+the [native command boundary](../../src-desktop/src/project_browser.rs).
+The native shell derives the profile identifier. A distinct iOS modal uses
+a [dedicated WebKit store](../../src-desktop/plugins/project-browser/ios/Sources/ProjectBrowser.swift).
+Linux uses an ephemeral child WebView. These views have no shared target,
+Agent input, Station IPC or session replay. The existing loopback preview
+still requires its own single-use grant.
+
+The [CEF evaluation](https://github.com/kontourai/station/issues/3527)
+requires a sandboxed renderer and simultaneous local and remote views of
+one target. The [Tauri CEF alpha.8 sandbox implementation](https://github.com/tauri-apps/tauri/blob/tauri-runtime-cef-v3.0.0-alpha.8/crates/tauri-runtime-cef/src/sandbox.rs)
+cannot enforce a required sandbox on Windows. Keep Chromium on the Station
+host while that requirement and shared-target verification remain open.
+
 ### Open and use a session
 
 Use a personal Station deployment and a Project. Hosted tenant runtimes do not
@@ -37,8 +55,9 @@ replace those checks.
 Open a Browser pane for the Project and choose a session or open a URL. The
 [pane](../../src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx) provides
 tabs, back/forward/reload, the address bar and the driver chip; viewport
-presets, the session list and Browser settings are in **⋯**. Shared local
-servers and the Agent JavaScript permission are in **Settings → Advanced →
+presets, the session list and Browser settings are in **⋯**. Screenshots,
+annotation and recording are in **Capture** beside the address bar. Shared
+local servers and the Agent JavaScript permission are in **Settings → Advanced →
 Browser & devices**. A phone viewport preset
 emulates a browser viewport; it is not an iOS/Android device or app test.
 The viewport, page zoom and appearance belong to the session, so a change
@@ -215,7 +234,7 @@ cursor is an unauthenticated position marker, not a capability: any
 well-formed one is accepted and only sets where listing resumes, while what a
 page may contain is still limited to the caller's own Project profile.
 `browser_close` closes a session through the same registry effect as
-the pane's **Close session**, recorded with the Agent as actor, and only when an
+the pane's **End for everyone**, recorded with the Agent as actor, and only when an
 Agent opened the session, it is bound to the caller's own conversation, and no
 person or other Agent Session holds control. Otherwise it is refused
 `opened-by-person`, `other-thread`, `human-controlling` or `held-by-other`; a
@@ -458,25 +477,34 @@ pointer. Changing zoom during capture refuses the annotation. Opening annotation
 can be made. Select is refused if the page scrolls away from the captured viewport. Attach sends an image and a JSON description to the active chat's
 composer. A selected element supplies its target PNG crop; marks also include
 the viewport screenshot captured on opening. Marks are described in JSON, not
-burned into the image. The files must be supported by the conversation's engine. The
-description and image can expose page content; attaching is an explicit share.
+burned into the image. The conversation must accept images. File-capable engines
+receive the JSON attachment. For image-only engines, the same parsed JSON is
+indented as labeled, untrusted data in the current draft, with reserved event
+markers escaped as JSON data. The combined draft must fit its 20,000-character
+saved-draft limit; refusal adds neither images nor text. Intake commits against
+current chat, authority and capabilities, preserving intervening typing. It never
+sends the draft. Cancelling before commit adds nothing; after commit, uploads
+belong to the draft under the original Station authority. A failed upload retains
+the draft and attachment for explicit retry. The description and image can
+expose page content; attaching is an explicit share.
 The picker redacts URL credentials, queries and fragments in URL-bearing attributes and known secret patterns in `data-*` values. This is a
 bounded heuristic, not a guarantee that an image or excerpt contains no secrets.
 
-**Screenshot** (in **⋯**) captures the page's viewport as PNG (JPEG over
+**Capture → Screenshot** captures the page's viewport as PNG (JPEG over
 16 MiB, refused beyond that) with view standing, one capture at a time per
 session (a second request joins the one in flight), and offers **Save image**
 and, where the viewer's clipboard accepts PNGs, **Copy image**. With Browser
-artifacts enabled, **Attach to chat** adds it to the active composer.
+artifacts enabled, **Attach to chat** adds it and its provenance through the same
+intake path.
 
-With **Browser artifacts** enabled, **⋯ → Capture → Record** starts a
+With **Browser artifacts** enabled, **Capture → Record** starts a
 silent Browser clip. The indicator stays visible while capturing; **Stop
 recording** finishes it, and **Save clip** downloads a WebM. Capture also stops
 at 30 seconds, 300 frames or 64 MiB of raw JPEGs and encodes the frames captured so far. A first frame over the byte limit is refused. The encoded
 clip is limited to 16 MiB. Human and Task Browser recording share a limit of four active recordings, with at most two for one owner; completed clips do not occupy those slots. FFmpeg must already be available through Station's
 media-tools resolver. A missing tool refuses the recording; downloading one
 requires the operator's separate consent. The clip may contain sensitive page
-content. **Attach frames to chat** stages four time-sampled JPEGs and a provenance JSON file in the active conversation. The files are bounded to 5 MiB combined; if sampled frames cannot be prepared, save the full clip instead. If the active conversation is the lead Session of a Task, the Task is accessible and its workspace is clean at recording start, **Add to Task clips** publishes the clip after rechecking the Task, Browser and workspace. A dirty or inaccessible Task shows a reason instead.
+content. **Attach frames to chat** stages four time-sampled JPEGs with provenance through the same intake path. The files are bounded to 5 MiB combined; if sampled frames cannot be prepared, save the full clip instead. If the active conversation is the lead Session of a Task, the Task is accessible and its workspace is clean at recording start, **Add to Task clips** publishes the clip after rechecking the Task, Browser and workspace. A dirty or inaccessible Task shows a reason instead.
 
 The server rechecks Browser view authority, preview state and session generation
 periodically while capturing, on stop and before returning a clip. Navigation can continue while the Browser generation remains the same. Closing the Browser surface or
@@ -492,7 +520,7 @@ and Alt+Left/Right reorders them. **New tab** opens a blank session. Closing a
 tab closes that server session; **Reopen tab** creates a new session from its
 last recorded, redacted URL. It does not restore POST data, secrets removed from
 the recorded URL, page history or the closed session's authority. The last tab
-can be ended through **Close session**.
+can be ended through **End for everyone**.
 
 A `target=_blank` link or `window.open` is admitted as its actual Chromium
 target, with a separate session in the opener's Project/profile and an opener
@@ -520,7 +548,7 @@ before the chrome moved into the grouped **⋯** menu; the
 [guide](../guides/browser-workspace.md) describes the current layout. The pane's chrome was one row: the address field (host and path, with back,
 forward and reload inside it), the driver chip, **Console** (with a count of
 errors not yet seen), and **⋯**, which holds Screenshot (Mod+Shift+S),
-Viewport, Sessions, Agent access, Local servers and, last, Close session. On
+Viewport, Sessions, Agent access, Local servers and, last, End for everyone. On
 a coarse pointer or a window up to 768px wide every control is at least 44px
 and the row does not wrap; the path gives way first, then the host. The 390px
 check below found no control under 44px.
@@ -600,6 +628,18 @@ behavior and platform receipts exist.
 
 ### Browser experience preview
 
+The preview also enables Device commands and visible agent action feedback.
+Accepted taps and swipes use the same shown-pixel viewport as device input,
+including rotation. Keyboard and app actions use brief status messages with no
+typed text, key values, app IDs or URLs. Neither an accepted input packet nor a
+status message proves the target app applied it. Geometry expires after 700 ms;
+status messages expire after 2.5 seconds and do not replay after reconnection.
+The frame query `agentActions=2` requests both bounded streams (twelve events
+each). Version 1 remains geometry-only for older viewers. New viewers fall back
+to version 1 on a typed refusal of the newer action query; other failures keep
+their normal denied, unavailable or reconnecting behavior. Turning the preview
+off suppresses both streams. Reduced motion disables the tap animation.
+
 Enable **Browser experience** in Feature Previews to try per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with the preview off or focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
 
 A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. With Browser artifacts enabled, viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
@@ -617,6 +657,65 @@ This guide describes current code, replacing the earlier capture-only slice of
 [#1967](https://github.com/kontourai/station/issues/1967). Physical device/app,
 remote-host and release qualification require their own receipts. A visible
 screen alone does not identify the foreground application or its build.
+
+### Device lab preview
+
+[Reserve a fresh device](../guides/mobile-device-workspace.md#reserve-a-fresh-device)
+from the local Device pane on a personal Station. Each pool or account
+accepts one reservation at a time. A regular device share stays independent.
+
+| Provider | Setup | What Station offers |
+| --- | --- | --- |
+| Local | Managed hub, Xcode simulator or Android SDK with latest command-line tools and a matching system image | Fresh simulator or AVD, normal pane and chat controls. Local pool creation is for the operator on macOS or Linux, with iOS on macOS only. |
+| USB phone | Operator only, dedicated phone, UDID or serial and loopback Appium | Auto-refresh screenshots and taps. No reset or power off. |
+| Expo | Expo access token with EAS Simulator access and EAS project ID (`extra.eas.projectId`) | Automatic model, iOS video where available, Android screenshots and taps |
+| Simlock | Operator-approved HTTPS gateway, agent token, virtual model | Lease request, status, H.264 video and taps |
+| BrowserStack | App Automate username, key, model and existing `bs://` app | Auto-refresh Appium screenshots and taps |
+| Sauce Labs | US West username, access key, model and existing `storage:` app | Auto-refresh Appium screenshots and taps |
+| AWS Device Farm | US West (Oregon) project and device ARNs, access key ID and secret | Open a running remote access session in the provider viewer |
+| Firebase Test Lab | Project ID, OAuth access token, Android model ID/API level and APK at `gs://` | One Android Robo matrix, status and cancellation. Results go under `station-results` beside the APK. |
+
+Accounts belong to the operator or a canonical Project. Project admins and
+owners may use their own account or an explicitly shared operator account.
+The account selected at reservation time pays. New connections in the
+dialog default to the Station host's OS credential store (Keychain,
+Credential Manager or Linux Secret Service). An unavailable keychain
+blocks access. Station never silently switches storage. Existing file
+accounts and explicit private-file connections store secrets under
+`devices/lab/security`. The same OS user can read that file. Choose **Move to
+keychain** on an idle account to preserve its grants and usage. Use a trusted Station and
+narrow provider permissions. No automatic key renewal is provided.
+
+**View screen** uses H.264 WebCodecs for Simlock and supported Expo iOS
+sessions. Expo can fall back to screenshots. The screenshot viewer waits
+for each response before requesting the next image. Hiding the tab pauses
+viewing. A closed viewer leaves the reservation active. The lab supports
+taps, not the complete simulator gesture and agent controls. The operator
+selects a Project to use its viewer.
+
+The daily allowance is a per-connection limit on requested minutes, reset at
+UTC midnight. It includes early returns and attempted starts. It cannot cap
+a provider invoice. **Usage** shows the balance and requests for each saved
+connection. Station records today's minutes by Project ID with the reservation
+and displays current slugs. Only the operator in **This Station** can see
+other Projects by name. **Other usage** includes minutes from outside the
+selected Project, removed Projects and requests made before tracking began.
+Removing the connection also removes its counters.
+
+A reservation lasts 5–60 minutes. The queue expires
+after an hour. Local pool copies start with empty storage. Cleanup
+deletes only the generated device. USB phone access goes through
+`127.0.0.1:4723`. Other local processes can also reach that Appium server.
+The phone keeps its data across reservations. Appium can install automation
+helpers, so use a dedicated test phone and keep the host trusted.
+
+The host checks for expired or idle reservations every 15 seconds. A return
+withdraws temporary access before cleanup. Revoking a grant, disabling a
+provider or turning off the preview ends affected reservations. Restart
+attempts cleanup without starting replacements. An unreachable provider
+can keep billing. Verify the session in its console before the operator
+confirms manual cleanup of a blocked remote reservation. Re-enable the
+preview to inspect blocked entries or remove saved accounts.
 
 ### Configure a device host
 
@@ -652,6 +751,14 @@ Later use can start an already-enabled helper on demand. The current pins and
 integrity records live in the toolchain source; a setup response is not proof
 that every platform prerequisite is ready. Disabling the managed helper stops
 it and withdraws that choice while retaining its installed files.
+
+The [setup wizard](../../src-ui/src/workspace-panes/device/DeviceSetupWizard.tsx)
+compares platform prerequisites with the local helper’s inventory. On the
+simulator step, **Check again** requests `GET /api/mobile-devices/toolchain?recheck=1`
+and refreshes the inventory. Only the operator can request a fresh check.
+Ordinary status reads reuse platform checks for up to 30 seconds. Concurrent
+checks with the same configuration share a pending probe. Partial discovery
+does not establish that a platform has no devices.
 
 **Android SDK location** (`androidSdkPath`) names the Android SDK folder for
 the readiness check, `adb` lookups and the managed helper's launch
@@ -795,7 +902,18 @@ personal hosts with the **Device access requests in chat** preview enabled,
 a bound Session can use that tool to create an operator decision in its
 chat. Approval enables access and starts installing the displayed
 `agent-device` version from npm. Use the proposal ID to check for
-`approved`, `declined`, or `expired`. Requests expire after ten minutes
+`approved`, `declined`, or `expired`. An approved proposal can also carry
+`install`, read from the toolchain on each read: `installing`, `installed`
+with its `version`, or `failed` with the toolchain `reason` and whether a
+retry can succeed (`retryable`). It never carries the failure detail; Device
+setup shows that. A failed install leaves the approval and Agent access in
+place, because device control runs through the device hub. The chat card
+says the install failed and offers **Retry**, which uses Device setup's
+update path (`POST /api/mobile-devices/toolchain/update`): it reinstalls
+only while Agent access is still on and never turns access on. A later
+install, from the card or from Device setup, shows on the card. Clients that
+predate `install`, or meet a value they do not know, show a plain approval.
+Requests expire after ten minutes
 and are cleared on Station restart. An already-enabled Station returns
 `already-enabled` without creating a request. A Session with a restricted
 network can submit or check the proposal. Device control still requires an
@@ -920,8 +1038,9 @@ selected app's bounded log sample, screenshot, device identity, available instal
 receipt and session history. If the app has stopped, the bundle records that state instead of refusing the capture. Log samples pass through secret redaction, but the screenshot and logs may still contain private data.
 If publication cannot be confirmed, check the Task before retrying.
 
-With the preview on and a chat floater available, closing the Device stage,
-closing its tab, or hiding its visible region requests a host-qualified float.
+With the preview on and a chat floater available, closing the Device tab or
+hiding its visible region requests a host-qualified float. Choosing **Close**
+in the Device menu explicitly dismisses the view.
 The floater still checks current access and session availability.
 
 ### Capture a device Screen to a Task
@@ -959,7 +1078,7 @@ The gate reference must name the same capture and commit. Thumbnail bytes come
 through the Task-authorized capture-content route.
 
 With **Device developer loop** and **Walkthroughs** enabled, use **Record to
-Task** (**⋯ → Record**) in the Device pane to select a Task and start a clip.
+Task** (**Capture → Record to Task**) in the Device pane to select a Task and start a clip.
 Stop it with the recording control; Station also stops at 30 seconds. The clip is saved in Task
 Review with the host and device and the app observed at the start. A rotated
 frame currently refuses the recording. If no fresh image arrives, the clip uses
@@ -1133,6 +1252,14 @@ Station cancels an in-progress capture or encoding. The recorder releases its
 viewer, stops and waits for FFmpeg, and removes staging before cancellation
 finishes. A cancelled recording is not published. Station bounds its cleanup
 waits and reports a shutdown failure if cleanup cannot finish.
+
+Turning Walkthroughs off stops a Browser or Device Task recording at its next
+frame, or when a still surface's capture ends, before FFmpeg encodes anything.
+Staging is removed and the recording is refused with `feature_preview_disabled`.
+Turning it off during publication refuses the clip and removes its staging. A
+person's **Add to Task clips** is refused while off, and the same recording can
+be added after Walkthroughs is turned back on. Local speech does not substitute
+for Walkthroughs on any Task clip path.
 
 Task clips live under the Project's private `walkthroughs/.task-clips/` tree,
 scoped to Project, Task and Task creation time. They do not appear in the
@@ -1326,7 +1453,16 @@ use real in-process registration, policy, authorization and read storage.
 The [video integration test](../../src-server/services/walkthroughs/__tests__/walkthrough-video.integration.test.ts)
 skips loudly without host tools; set `STATION_WALKTHROUGH_TEST_FFMPEG_DIR` to
 explicit test binaries to run the real FFmpeg pipeline with a timestamped fake
-transcriber. Its fake transcript does not qualify recognition quality. A real narrated
+transcriber. The same directory must contain both `ffmpeg` and `ffprobe`.
+The [media regression suite](../../src-server/services/walkthroughs/__tests__/walkthrough-media-regressions.integration.test.ts)
+also needs the `libaom-av1` encoder to create the AV1 sample. Check the
+selected binary with `ffmpeg -hide_banner -encoders` before running it.
+A different AV1 encoder alone will not create that fixture. Use the
+[pinned media tools](../../src-server/services/media-tools/media-tools-pins.ts)
+when comparing scene detection under a deadline. Other builds can differ
+in when they flush partial results.
+
+The fake transcript does not qualify recognition quality. A real narrated
 Station recording and the shared recognizer are exercised separately during integration;
 unsynthesized human accuracy and released-package behavior remain unverified.
 

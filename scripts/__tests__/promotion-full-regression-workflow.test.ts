@@ -255,6 +255,7 @@ describe('promotion full-regression workflow', () => {
       'paths-ignore': [
         'docs/reference/deploy-ledger.json',
         'docs/reference/deploy-ledger.md',
+        'docs/user/whats-new.md',
       ],
     });
     expect(main.on?.push?.['paths-ignore']).toEqual([...DEPLOY_LEDGER_PATHS]);
@@ -576,7 +577,13 @@ describe('promotion full-regression workflow', () => {
       'container',
     ]) {
       const producer = release.jobs?.[id] ?? {};
-      expect(producer.needs, id).toEqual(['preflight', 'full-regression']);
+      expect(producer.needs, id).toEqual([
+        'preflight',
+        'full-regression',
+        ...(id.startsWith('desktop-') || ['android', 'container'].includes(id)
+          ? ['advisory']
+          : []),
+      ]);
       expect(producer.if, id).toContain(
         "needs['full-regression'].result == 'success'",
       );

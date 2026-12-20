@@ -1,0 +1,19 @@
+{
+  "revision": "b4926d4c6fe83b571b850a72698500ac6dbcb75f",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"#6642: added the station.framework_routes.hits counter (group, method, registered route pattern). Existing instruments are unchanged; the new instrument follows the same exporter gating in telemetry.ts (operator collector only, none under limits.telemetry false). Checked this document: its instrument and export claims remain accurate.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6642: added the station.framework_routes.hits counter (group, method, registered route pattern). Existing instruments are unchanged; the new instrument follows the same exporter gating in telemetry.ts (operator collector only, none under limits.telemetry false). Checked this document: its instrument and export claims remain accurate.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"#6642: added the station.framework_routes.hits counter (group, method, registered route pattern). Existing instruments are unchanged; the new instrument follows the same exporter gating in telemetry.ts (operator collector only, none under limits.telemetry false). Checked this document: its instrument and export claims remain accurate.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6642: added the station.framework_routes.hits counter (group, method, registered route pattern). Existing instruments are unchanged; the new instrument follows the same exporter gating in telemetry.ts (operator collector only, none under limits.telemetry false). Checked this document: its instrument and export claims remain accurate.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"#6642: added the station.framework_routes.hits counter (group, method, registered route pattern). Existing instruments are unchanged; the new instrument follows the same exporter gating in telemetry.ts (operator collector only, none under limits.telemetry false). Checked this document: its instrument and export claims remain accurate.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"#6642: added the station.framework_routes.hits counter (group, method, registered route pattern). Existing instruments are unchanged; the new instrument follows the same exporter gating in telemetry.ts (operator collector only, none under limits.telemetry false). Checked this document: its instrument and export claims remain accurate.","inputs":["src-server/telemetry/metrics.ts"]},
+
+    {"path":"docs/reference/metrics.md","note":"#6642: added the station.framework_routes.hits counter (group, method, registered route pattern). Existing instruments are unchanged; the new instrument follows the same exporter gating in telemetry.ts (operator collector only, none under limits.telemetry false). Checked this document: its instrument and export claims remain accurate.","inputs":["src-server/telemetry/metrics.ts"]}
+  ]
+}

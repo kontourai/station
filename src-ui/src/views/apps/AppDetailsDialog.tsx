@@ -7,18 +7,19 @@ import { useId, useState } from 'react';
 import { boardSlugFromName, nextBoardSlug } from '../../app-shell/board-slug';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { ErrorState } from '../../components/state';
+import { describeWriteFailure, ErrorState } from '../../components/state';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
-import { describeStationFailure } from '../../utils/stationFailure';
 
 export function AppDetailsDialog({
   board,
   takenSlugs,
+  returnFocusTarget,
   onClose,
   onSaved,
 }: {
   board?: LayoutMetadata;
   takenSlugs: readonly string[];
+  returnFocusTarget: HTMLElement | null;
   onClose: () => void;
   onSaved: (slug: string, created: boolean) => void;
 }) {
@@ -60,6 +61,7 @@ export function AppDetailsDialog({
         onClose={close}
         dismissible={!pending}
         historyMode="none"
+        returnFocusTarget={returnFocusTarget}
         footer={
           <>
             <Button disabled={pending} onClick={close}>
@@ -137,7 +139,7 @@ export function AppDetailsDialog({
             <ErrorState
               variant="compact"
               title="Could not save app details"
-              description={`${describeStationFailure(mutationError).body} Refresh the library before retrying an interrupted create.`}
+              description={`${describeWriteFailure(mutationError, create.error ? 'create the board' : 'save the app details')} Refresh the library before retrying an interrupted create.`}
             />
           )}
         </form>

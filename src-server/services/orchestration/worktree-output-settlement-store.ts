@@ -1,8 +1,10 @@
 import { type OwnerIdentity, parseOwnerIdentity } from '@kontourai/monument';
 import type {
+  WorktreeCleanupPreservedReason,
   WorktreeOutputSettlement,
   WorktreeOutputSettlementEvidence,
 } from '@kontourai/station-contracts/workspace-isolation';
+import { ensureWorktreeCleanupPreservationReasons } from '../../domain/migrations/029-worktree-output-settlements.js';
 import type { SqliteDatabase } from './sqlite-database.js';
 
 /** A record as stored: the public shape plus its request's digest. */
@@ -32,10 +34,23 @@ export type WorktreeOutputSettlementInsert =
  */
 export interface WorktreeOutputSettlementStore {
   read(sessionId: string): StoredWorktreeOutputSettlement | undefined;
+  readCleanupPreservation(
+    sessionId: string,
+  ): WorktreeCleanupPreservedReason | undefined;
+  recordCleanupPreservation(
+    sessionId: string,
+    reason: WorktreeCleanupPreservedReason,
+  ): void;
   /** Inserts `stored` unless the Session already has a row. */
   insert(
     stored: StoredWorktreeOutputSettlement,
   ): WorktreeOutputSettlementInsert;
+  /** Claims an older pending discard and durably records the newer choice. */
+  choosePendingLeaveFolder(
+    previous: StoredWorktreeOutputSettlement,
+    actor: WorktreeOutputSettlement['actor'],
+    owner: OwnerIdentity,
+  ): StoredWorktreeOutputSettlement | undefined;
   /** Settles the Session's pending row made with `requestKey`. */
   settlePending(input: {
     sessionId: string;
@@ -112,6 +127,7 @@ function fromRow(row: Row): StoredWorktreeOutputSettlement {
 export function createSqliteWorktreeOutputSettlementStore(
   db: SqliteDatabase,
 ): WorktreeOutputSettlementStore {
+  ensureWorktreeCleanupPreservationReasons(db);
   const transaction = <T>(run: () => T): T => {
     db.exec('BEGIN IMMEDIATE');
     try {
@@ -131,6 +147,24 @@ export function createSqliteWorktreeOutputSettlementStore(
   };
   return {
     read,
+    readCleanupPreservation: (sessionId) => {
+      const row = db
+        .prepare(
+          'SELECT reason FROM worktree_cleanup_preservations WHERE session_id = ?',
+        )
+        .get(sessionId) as { reason: unknown } | undefined;
+      const reason = row?.reason;
+      return reason === 'submodules' ||
+        reason === 'unsafe-config' ||
+        reason === 'status-unavailable'
+        ? reason
+        : undefined;
+    },
+    recordCleanupPreservation: (sessionId, reason) => {
+      db.prepare(
+        'INSERT INTO worktree_cleanup_preservations (session_id, reason) VALUES (?, ?) ON CONFLICT (session_id) DO UPDATE SET reason = excluded.reason',
+      ).run(sessionId, reason);
+    },
     insert: (stored) =>
       transaction(() => {
         const existing = read(stored.record.sessionId);
@@ -163,6 +197,32 @@ export function createSqliteWorktreeOutputSettlementStore(
         if (!inserted)
           throw new Error('Worktree output settlement was not recorded.');
         return { kind: 'inserted', stored: inserted };
+      }),
+    choosePendingLeaveFolder: (
+      { record, owner: previousOwner },
+      actor,
+      owner,
+    ) =>
+      transaction(() => {
+        const updated = db
+          .prepare(`UPDATE worktree_output_settlements
+            SET evidence_json = ?, owner_json = ?
+            WHERE session_id = ? AND request_key = ? AND state = 'pending'
+              AND owner_json IS ?`)
+          .run(
+            JSON.stringify({
+              ...record.evidence,
+              leftFolder: true,
+              leftFolderBy: actor,
+            }),
+            JSON.stringify(owner),
+            record.sessionId,
+            record.requestKey,
+            previousOwner ? JSON.stringify(previousOwner) : null,
+          ) as { changes: number | bigint };
+        return Number(updated.changes) === 1
+          ? read(record.sessionId)
+          : undefined;
       }),
     settlePending: (input) =>
       transaction(() => {

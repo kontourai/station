@@ -1,0 +1,17 @@
+{
+  "revision": "6b65f4f5427b97f4534cdda86d5b72ffaf5902d1",
+
+  "notes": [
+    {"path":"docs/design/pane-relationships.md","note":"Traced encoded Orbit links through routing, the route round trip and the shared chat dock. Checked dashboard placement, phone opening and sidebar suppression against the Orbit and Chat workspace views. Automations and the footer keep their positions.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/project-sidebar/QuietSidebar.tsx","src-ui/src/app-shell/routing.ts","src-ui/src/__tests__/app-routing.test.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked that Apps still reads the viewer’s personal layouts and displays Discover without any installed app. The separate row component retains the same rename, move, reorder and Undo operations.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Updated the pointer to the Apps list and verified its empty hint and Discover path. Row controls load for visible apps. Plugin eligibility and ownership rules are unchanged.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the Apps library entry, failed and held reads, and Discover in the section. Reviewed the lazy rows for rename, movement and deletion with Undo. The split keeps the described actions and permissions.","inputs":["docs/user/personal-boards.md","src-ui/src/components/project-sidebar/ProjectSidebarBoards.tsx","src-ui/src/components/project-sidebar/ProjectSidebarApps.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Verified that the Quiet sidebar renders Apps through the list owner and that Orbit section settings and Customize current state still use the existing device setting and account pins.","inputs":["docs/user/settings.md","src-ui/src/components/project-sidebar/QuietSidebar.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that the coarse pointer fixture waits for a real app action button before opening its menu. The browser viewports, CSS and measured control geometry assertions remain unchanged.","inputs":["docs/guides/responsive-ui.md","src-ui/src/__tests__/ProjectSidebarBoards.coarseGeometry.test.tsx"]}
+  ]
+}

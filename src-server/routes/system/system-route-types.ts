@@ -7,6 +7,7 @@ import type { ServerEventName } from '@kontourai/station-contracts/runtime-event
 import type { StationRoutesResponse } from '@kontourai/station-contracts/station-routes';
 import type {
   HomeRecoveryDisclosure,
+  HostResourceSnapshot,
   ServerUpdateRunningTurns,
 } from '@kontourai/station-contracts/system-status';
 import type { TerminalCapability } from '@kontourai/station-shared/terminal-capability';
@@ -153,6 +154,7 @@ export interface SystemStatusDeps {
    * 503 on the read route instead of a fabricated healthy reading.
    */
   resourcePosture?: RuntimeResourcePostureProbe;
+  stationStorage?: () => Promise<HostResourceSnapshot['storage']>;
   /**
    * The terminal surface's live PTY capability (#1244), wired to the
    * runtime PTY adapter's `probeCapability()`. Optional so older route hosts keep
