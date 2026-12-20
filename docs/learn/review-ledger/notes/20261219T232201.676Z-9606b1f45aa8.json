@@ -1,0 +1,7 @@
+{
+  "revision": "1843c432c7eaca4d84b21e8155f900af37cc9a86",
+
+  "notes": [
+    {"path":"docs/plans/feature-preview-review.md","note":"Added the December 19 lane B review sections for github-automation-actions, isolated-github-repairs, project-sharing-setting, project-supervision, task-collaboration, delegation-grants and member-passkeys. Checked each gate site, cited disabled-path test names against the test files, last fix dates against git history, and moved the isolated-github-repairs due day to 18 with its lifecycle record.","inputs":["docs/plans/feature-preview-review.md"]}
+  ]
+}
