@@ -139,7 +139,7 @@ async function seedPluginLifecycleRoutes(page: Page) {
   const settingsWrites: unknown[] = [];
   let removed = false;
   let version = '1.0.0';
-  let settings = { mode: 'safe' };
+  let settings = { mode: 'safe', privateOnly: false };
   let disabledProviders: string[] = [];
 
   const plugin = () => ({
@@ -219,6 +219,7 @@ async function seedPluginLifecycleRoutes(page: Page) {
                 { label: 'Fast', value: 'fast' },
               ],
             },
+            { key: 'privateOnly', label: 'Private only', type: 'boolean' },
           ],
           values: settings,
         },
@@ -274,7 +275,12 @@ async function seedPluginLifecycleRoutes(page: Page) {
   await page.route('**/api/connections/models', (route) =>
     route.fulfill({ json: { success: true, data: [] } }),
   );
-  return { settingsWrites };
+  return {
+    settingsWrites,
+    enablePrivateOnlyElsewhere() {
+      settings.privateOnly = true;
+    },
+  };
 }
 
 test.describe('Plugin Update Flow', () => {
@@ -483,7 +489,8 @@ test.describe('Plugin Update Flow', () => {
   test('plugin detail covers update, settings, providers, changelog, and remove', async ({
     page,
   }) => {
-    const { settingsWrites } = await seedPluginLifecycleRoutes(page);
+    const { settingsWrites, enablePrivateOnlyElsewhere } =
+      await seedPluginLifecycleRoutes(page);
     await page.goto('/plugins');
 
     await page.getByRole('button', { name: /Lifecycle Plugin/ }).click();
@@ -523,10 +530,10 @@ test.describe('Plugin Update Flow', () => {
         .getByRole('switch'),
     ).toHaveAttribute('aria-checked', 'false');
 
-    const mode = page
-      .locator('.plugins__setting-field')
-      .filter({ hasText: 'Mode' })
-      .locator('select');
+    const mode = page.getByRole('combobox', { name: 'Mode' });
+    const privateOnly = page.getByRole('switch', { name: 'Private only' });
+    await expect(privateOnly).toHaveAttribute('aria-checked', 'false');
+    enablePrivateOnlyElsewhere();
     await mode.selectOption('fast');
     await expect
       .poll(() => settingsWrites)
@@ -534,6 +541,7 @@ test.describe('Plugin Update Flow', () => {
     // The select is controlled by the saved values, so it only holds `fast`
     // once the write has been read back.
     await expect(mode).toHaveValue('fast');
+    await expect(privateOnly).toHaveAttribute('aria-checked', 'true');
 
     await page.getByRole('button', { name: 'Changelog (1)' }).click();
     await expect(page.getByText('Improve lifecycle hooks')).toBeVisible();

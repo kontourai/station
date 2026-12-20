@@ -1010,13 +1010,8 @@ export function usePluginManagementViewModel() {
   }
 
   function savePluginSetting(name: string, key: string, value: unknown) {
-    saveSettingsMutation.mutate({
-      name,
-      settings: {
-        ...(settingsData?.values || {}),
-        [key]: value,
-      },
-    });
+    // The server merges keys. Replaying cached values can undo another edit.
+    saveSettingsMutation.mutate({ name, settings: { [key]: value } });
   }
 
   async function createProjectForLayout() {

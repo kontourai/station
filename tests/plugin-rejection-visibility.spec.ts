@@ -76,6 +76,8 @@ test('keeps a real rejected installed plugin visible and recovers after repair',
     });
     await expect(repaired).toHaveAccessibleDescription(/v2\.0\.0/);
     await expect(rejected).toHaveCount(0);
+    // The renamed directory has a new identity. Open it to check its detail.
+    await repaired.click();
     await expect(
       page.getByRole('heading', { name: 'Legacy Plugin', exact: true }),
     ).toBeVisible();
