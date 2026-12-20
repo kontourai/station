@@ -1,5 +1,6 @@
 import { copyFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
+import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import type { BrowserContext, Page } from '@playwright/test';
 import {
   type AuthenticatedE2ERequest,
@@ -7,6 +8,7 @@ import {
   test,
 } from './helpers/authenticated-request';
 import { contrastRatio, paintLuminance } from './helpers/color-contrast';
+import { withOfferedPreviews } from './helpers/offered-previews';
 
 /**
  * The per-row `Request access to <name>` affordance, on the device it is FOR
@@ -117,6 +119,8 @@ async function pairContext(
 async function seedConnection(context: BrowserContext, baseURL: string) {
   await context.addInitScript(
     (profile) => {
+      if (sessionStorage.getItem(profile.id)) return;
+      sessionStorage.setItem(profile.id, 'seeded');
       localStorage.setItem(
         'station-connect-connections',
         JSON.stringify([
@@ -142,6 +146,20 @@ function protectedRouteStatus(page: Page) {
   return page.evaluate(() =>
     fetch('/api/projects').then((response) => response.status),
   );
+}
+
+async function expectLimitedSession(page: Page, revokedId: string) {
+  const response = await page.request.get('/api/auth/authority');
+  expect(response.status()).toBe(200);
+  const { grant }: AuthorityObservation = await response.json();
+  if (grant.kind !== 'device') throw new Error('Expected a Device grant');
+  expect(grant.deviceId).not.toBe(revokedId);
+  expect(grant.grantedScopes).toContain('orchestration:read');
+  expect(grant.grantedScopes).not.toContain('access:manage');
+  expect(grant.grantedScopes).not.toContain('terminal:operate');
+  expect(await protectedRouteStatus(page)).toBe(200);
+  expect((await page.request.get('/api/terminal/history')).status()).toBe(403);
+  return grant.deviceId;
 }
 
 /**
@@ -405,10 +423,8 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         await rowRequest.click();
         const retried = await requestAccessFromPanel(page, deviceName);
 
-        // APPROVE. Access is back when the device holds a session again and
-        // the shell stops saying it does not — asserted from the connection
-        // record and the banner, never by re-probing a protected route, whose
-        // refusals share a budget with the app's own.
+        // APPROVE a smaller grant. The new session must honor the owner's
+        // choice on the next protected requests and across a real reload.
         await approvingPage.goto(
           new URL(
             `/station/devices?request=${encodeURIComponent(retried.requestId)}`,
@@ -425,6 +441,10 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         await expect(
           approvingPage.getByRole('dialog', { name: 'Starting Station' }),
         ).toBeHidden();
+        await review.getByText('Limit access', { exact: true }).click();
+        const terminal = review.getByRole('checkbox', { name: /^Terminal\b/ });
+        await expect(terminal).toBeChecked();
+        await terminal.uncheck();
         await entry.fill(retried.matchNumber);
         await expect(entry).toHaveValue(retried.matchNumber);
         await review
@@ -457,6 +477,11 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         await page.screenshot({
           path: testInfo.outputPath(`lost-access-restored-${label}.png`),
         });
+        const replacement = await expectLimitedSession(page, deviceId);
+        await page.reload();
+        await expect(composer).toBeVisible();
+        expect(await expectLimitedSession(page, deviceId)).toBe(replacement);
+        expect(refusals).not.toContain(429);
       } finally {
         await context.close();
       }
@@ -528,6 +553,45 @@ test.describe('a paired connection that lost access (station#3850)', () => {
     } finally {
       await context.close();
     }
+  });
+});
+
+test('preview setup keeps additional Stations read-only and resets control on rename', async ({
+  authenticatedRequest,
+  page,
+}) => {
+  test.setTimeout(180_000);
+  const setup = page.getByRole('button', {
+    name: 'Use Station in another app (MCP)',
+  });
+  await page.goto('/station/devices');
+  await expect(
+    page
+      .locator('.station-devices__table, .station-devices__stack')
+      .or(page.getByText('Devices appear here once you approve them')),
+  ).toBeVisible();
+  await expect(setup).toHaveCount(0);
+  await withOfferedPreviews(authenticatedRequest, page, async () => {
+    await page.goto('/station/devices');
+    await setup.click();
+    const name = page.getByRole('textbox', { name: 'Connection name' });
+    const other = page.getByRole('textbox', { name: 'Other paired Stations' });
+    const read = page.getByRole('radio', { name: /^Read only/ });
+    await expect(read).toBeChecked();
+    await name.fill('review');
+    await other.fill('REVIEW');
+    await expect(other).toHaveAttribute('aria-invalid', 'true');
+    await expect(
+      page.getByRole('button', { name: 'Copy arguments' }),
+    ).toHaveCount(0);
+    await other.fill('second');
+    await page.getByRole('radio', { name: /^Control/ }).check();
+    const args = page.locator('pre').filter({ hasText: 'mcp-clients' });
+    await expect(args).toContainText('--access=control');
+    await expect(args).toContainText('--include=second:read-only');
+    await name.fill('replacement');
+    await expect(read).toBeChecked();
+    await expect(args).toContainText('--access=read-only');
   });
 });
 
