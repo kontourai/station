@@ -2,7 +2,7 @@ import { PAIRING_SCOPE_ORCHESTRATION_OPERATE } from '@kontourai/station-contract
 import type { PeerCredentialSummary } from '@kontourai/station-sdk';
 
 export const AMBIGUOUS_SSH_NOTICE =
-  'Multiple SSH folders point to this Station. In Computers, remove the extra entries and keep the folder you want to use.';
+  'Multiple SSH folders for this Station. Keep one in Computers to run Tasks.';
 
 /** The dispatch request names a Station, so it cannot choose between two folders there. */
 export function ambiguousSshStationIds(

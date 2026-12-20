@@ -168,6 +168,9 @@ test.describe('SSH execution environments', () => {
       await expect(state).toHaveText('Stopped');
       await page.reload();
       await expect(state).toHaveText('Stopped');
+      await expect(row).toContainText(
+        'Starting a Task here reconnects automatically.',
+      );
       const resume = row.getByRole('button', { name: 'Resume', exact: true });
       expect((await resume.boundingBox())?.height).toBeGreaterThanOrEqual(
         MIN_TOUCH_TARGET_PX,

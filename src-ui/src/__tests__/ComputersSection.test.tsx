@@ -316,11 +316,27 @@ describe('ComputersSection', () => {
     expect(screen.getByText('SSH')).toBeTruthy();
     expect(screen.getByText('media-server · /home/dev/project')).toBeTruthy();
     expect(screen.getByText('Not connected')).toBeTruthy();
+    expect(screen.queryByText(/reconnects automatically/)).toBeNull();
     const action = screen.getByRole('button', { name: 'Connect' });
     fireEvent.click(action);
     expect(action).toHaveProperty('disabled', true);
     await waitFor(() => expect(action).toHaveProperty('disabled', false));
     expect(mocks.connect).toHaveBeenCalledWith('ssh-env-1');
+  });
+
+  test('a verified folder still explains automatic reconnect after restart', () => {
+    sshState.data = [
+      sshView({
+        environmentId: 'station-1',
+        verifiedProjectPath: '/home/dev/project',
+      }),
+    ];
+    render(<ComputersSection />);
+    expect(screen.getByText('Not connected')).toBeTruthy();
+    expect(
+      screen.getByText(/Starting a Task here reconnects automatically/),
+    ).toBeTruthy();
+    expect(mocks.connect).not.toHaveBeenCalled();
   });
 
   test('a connected SSH computer offers Stop and says what it unlocks', async () => {

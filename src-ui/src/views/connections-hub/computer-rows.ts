@@ -104,7 +104,6 @@ export function sshComputerState(state: SshEnvironmentState): ComputerState {
       return {
         label: 'Ready',
         tone: 'ready',
-        detail: 'Verified and ready for delegated work.',
       };
     case 'starting':
       return {
@@ -326,7 +325,11 @@ function sshRow(
         : sshComputerState(state),
     relationship: conflict
       ? AMBIGUOUS_SSH_NOTICE
-      : sshRelationship(state, profile.name),
+      : profile.environmentId &&
+          profile.verifiedProjectPath &&
+          (state.phase === 'idle' || state.phase === 'disconnected')
+        ? 'Starting a Task here reconnects automatically.'
+        : sshRelationship(state, profile.name),
     sshEnvironmentId: profile.id,
   };
 }
