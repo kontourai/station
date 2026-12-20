@@ -1004,6 +1004,9 @@ describe('AgentConnectionView', () => {
         type: id,
         name,
       };
+      agentConnections = DEFAULT_AGENT_CONNECTIONS.filter(
+        (row) => row.id !== id,
+      );
       agentCatalog = [engine];
       saveResult = {
         ...engine,
