@@ -172,6 +172,31 @@ async function openReviewTask(
   await review.finished();
 }
 
+async function selectTheme(page: Page, theme: 'light' | 'dark') {
+  await page.goto('/appearance');
+  const mode = page.getByRole('radiogroup', { name: 'Mode', exact: true });
+  const radio = mode.getByRole('radio', {
+    name: theme === 'dark' ? 'Dark' : 'Light',
+    exact: true,
+  });
+  if (!(await radio.isChecked())) {
+    const [saved] = await Promise.all([
+      page.waitForResponse(
+        (response) =>
+          new URL(response.url()).pathname === '/api/me/preferences' &&
+          response.request().method() === 'PATCH' &&
+          response.request().postDataJSON()?.theme === theme,
+      ),
+      mode
+        .getByText(theme === 'dark' ? 'Dark' : 'Light', { exact: true })
+        .click(),
+    ]);
+    expect(saved.ok()).toBe(true);
+    await saved.finished();
+  }
+  await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+}
+
 async function capture(
   page: Page,
   testInfo: TestInfo,
@@ -181,28 +206,7 @@ async function capture(
 ) {
   for (const theme of ['dark', 'light'] as const) {
     const url = page.url();
-    await page.goto('/appearance');
-    const mode = page.getByRole('radiogroup', { name: 'Mode', exact: true });
-    const radio = mode.getByRole('radio', {
-      name: theme === 'dark' ? 'Dark' : 'Light',
-      exact: true,
-    });
-    if (!(await radio.isChecked())) {
-      const [saved] = await Promise.all([
-        page.waitForResponse(
-          (response) =>
-            new URL(response.url()).pathname === '/api/me/preferences' &&
-            response.request().method() === 'PATCH' &&
-            response.request().postDataJSON()?.theme === theme,
-        ),
-        mode
-          .getByText(theme === 'dark' ? 'Dark' : 'Light', { exact: true })
-          .click(),
-      ]);
-      expect(saved.ok()).toBe(true);
-      await saved.finished();
-    }
-    await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+    await selectTheme(page, theme);
     await openReviewTask(page, taskId, url, unavailable ? 403 : 200);
     await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
     const panel = unavailable
@@ -340,7 +344,9 @@ test('actual Task checkout and dirty-file disclosure stay distinct from review o
 test('Task inspection keeps the diff and room history usable together and returns to the same Task', async ({
   page,
 }, info) => {
+  await selectTheme(page, 'light');
   const { directory, task, panel } = await fixture(page, info);
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   await writeFile(join(directory, 'README.md'), 'Uncommitted edit\n');
   await writeFile(join(directory, 'notes.md'), 'Review notes\n');
   await page.getByRole('tab', { name: 'Details', exact: true }).click();
@@ -355,6 +361,14 @@ test('Task inspection keeps the diff and room history usable together and return
       page.getByText('Uncommitted edit', { exact: true }),
     ).toBeVisible();
     await expect(page.getByText('Review notes', { exact: true })).toBeVisible();
+    const counts = page.locator(
+      '.diff-file-stat__additions, .diff-file-stat__deletions',
+    );
+    await expect(counts).toHaveCount(4);
+    for (const count of await counts.all()) {
+      await expect(count).toBeVisible();
+      expect(await contrastRatio(count)).toBeGreaterThanOrEqual(4.5);
+    }
     await summary.click();
     await expect(history.locator('pre')).toBeVisible();
     await expect(page.getByText('Review notes', { exact: true })).toBeVisible();
