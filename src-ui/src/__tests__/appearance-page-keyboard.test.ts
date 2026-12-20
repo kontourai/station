@@ -145,10 +145,11 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
     failures: Record<string, number> = {},
     /** Filled with every family sheet request, in order. */
     requests: string[] = [],
+    hasTouch = false,
   ): Promise<Page> {
     // A dark device: with no saved mode the page follows it (System, #4407),
     // which keeps these tests on the dark mode they were written for.
-    const page = await browser.newPage({ colorScheme: 'dark' });
+    const page = await browser.newPage({ colorScheme: 'dark', hasTouch });
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     await page.route(`${ORIGIN}/**`, (route) => {
@@ -531,12 +532,12 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
   // still take a 44px touch target at phone width, without overlapping its
   // neighbour.
   test("Station's accent swatches each take a 44px hit area at 390px", async () => {
-    const page = await open();
+    const page = await open({}, {}, [], true);
     await page.setViewportSize({ width: 390, height: 844 });
     const hits = await page.evaluate(() => {
       const targets = [
         ...document.querySelectorAll<HTMLElement>(
-          '.settings__accent-swatch, .settings__accent-custom-hit',
+          '.settings__accent-swatch, .settings__accent-custom',
         ),
       ];
       return targets.map((target) => {
@@ -557,15 +558,10 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
         return {
           // Only the content box is painted (a `background` shorthand in an
           // inline style would reset this and paint the whole target).
-          clip:
-            target.querySelector('input') === null
-              ? getComputedStyle(target).backgroundClip
-              : 'content-box',
-          // The painted circle: the swatch's content box, or the color input.
+          clip: getComputedStyle(target).backgroundClip,
           drawn: Math.round(
-            target.querySelector('input')?.getBoundingClientRect().width ??
-              box.width -
-                2 * Number.parseFloat(getComputedStyle(target).paddingLeft),
+            box.width -
+              2 * Number.parseFloat(getComputedStyle(target).paddingLeft),
           ),
           debug: [
             where(cx, cy - 21),
@@ -588,6 +584,23 @@ describe.skipIf(!chromiumAvailable)('Appearance page keyboard', () => {
         clip: 'content-box',
         ok: true,
       });
+    // Chromium can redirect a tap on label padding to the preset above it.
+    const custom = page.getByLabel('Custom accent color');
+    for (const position of [
+      { x: 22, y: 3 },
+      { x: 22, y: 41 },
+      { x: 3, y: 22 },
+      { x: 41, y: 22 },
+    ]) {
+      await custom.tap({ position });
+      expect(await custom.evaluate((el) => el === document.activeElement)).toBe(
+        true,
+      );
+      await page.keyboard.press('Escape');
+    }
+    expect(
+      await page.locator('.settings__accent-swatch[aria-pressed=true]').count(),
+    ).toBe(0);
     await page.close();
   });
 
