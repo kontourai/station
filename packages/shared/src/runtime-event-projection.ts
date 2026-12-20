@@ -28,9 +28,11 @@ import { PARALLEL_WRITER_WARNING_CODE } from '@kontourai/station-contracts/works
 import { agentMessageInput, stationTurnOrigin } from './agent-message-frame.js';
 import {
   type ConversationMessage,
+  findInterleavedItemPart,
   isStationRestartContinuationTurn,
   isTurnInterruptedContinuationTurn,
   type MessagePart,
+  toolResultFileParts,
 } from './conversation-message.js';
 import {
   CLAUDE_TRANSCRIPT_NAMESPACE,
@@ -186,6 +188,7 @@ export {
   turnInterruptedContinueBoundaryId,
   turnInterruptedContinueClientTurnId,
 } from './conversation-message.js';
+export { findInterleavedItemPart, toolResultFileParts };
 
 /**
  * The `turn.aborted` reasons a forced Stop writes (cooperative-stop.ts),
@@ -336,75 +339,71 @@ function completedTurnRecoveryFilter() {
   };
 }
 
-/**
- * The part a streamed delta belongs to when another item's text or reasoning
- * was written in between: engines such as OpenCode stream several assistant
- * messages at once (one message's reply text beside the next step's
- * reasoning), so a delta then names an item that is not the tail.
- *
- * Returns the index of the earlier `type` part whose id is `itemId`, only when
- * the run of text/reasoning parts after it was written by OTHER items (an
- * absent id, or the same id on the other type, proves nothing about
- * concurrency and keeps the delta in reading order). A tool or any other part
- * ends the search, so an item resumed across a tool call stays after it.
- * Returns -1 when the delta should follow the normal tail rule.
- */
-export function findInterleavedItemPart<P extends { type: string }>(
-  parts: readonly P[],
-  type: 'text' | 'reasoning',
-  itemId: string | undefined,
-  itemIdOf: (part: P) => string | undefined,
-): number {
-  if (!itemId) return -1;
-  for (let index = parts.length - 1; index >= 0; index -= 1) {
-    const part = parts[index]!;
-    if (part.type !== 'text' && part.type !== 'reasoning') return -1;
-    const id = itemIdOf(part);
-    if (id === undefined) return -1;
-    if (id === itemId) return part.type === type ? index : -1;
-  }
-  return -1;
+export const TURN_OBSERVATION_LOST_MESSAGE =
+  'Station could not record how this turn ended. Check the result before sending more work.';
+
+/** Neither a process exit nor a stale completion proves how this invocation ended. */
+function nextObservationLoss(
+  marker: SessionStateChangedEvent | undefined,
+  event: CanonicalRuntimeEvent,
+): SessionStateChangedEvent | undefined {
+  if (event.method === 'session.state-changed' && event.turnObservationLost)
+    return event;
+  if (!marker) return;
+  if (
+    event.method === 'turn.started' &&
+    event.inputKind !== 'steer' &&
+    (!marker.invocationId ||
+      event.invocationId ||
+      isProviderTriggeredTurn(event))
+  )
+    return;
+  if (
+    event.threadId === marker.threadId &&
+    event.provider === marker.provider &&
+    event.turnId === marker.turnId &&
+    event.invocationId === marker.invocationId &&
+    canonicalTerminalOutcome(event) &&
+    !(event.method === 'turn.aborted' && event.recoveryTerminal)
+  )
+    return;
+  return marker;
 }
 
-/** The latest retained receipt is historical after another start or a matching terminal.
- * Neither a process exit nor a stale completion proves how this invocation ended. */
 export function currentTurnObservationLoss(
   events: readonly CanonicalRuntimeEvent[],
 ): SessionStateChangedEvent | undefined {
-  let marker: SessionStateChangedEvent | undefined;
-  for (const event of events) {
-    if (event.method === 'session.state-changed' && event.turnObservationLost) {
-      marker = event;
-      continue;
-    }
-    if (!marker) continue;
-    if (
-      event.method === 'turn.started' &&
-      event.inputKind !== 'steer' &&
-      (!marker.invocationId ||
-        event.invocationId ||
-        isProviderTriggeredTurn(event))
-    )
-      marker = undefined;
-    else if (
-      event.threadId === marker.threadId &&
-      event.provider === marker.provider &&
-      event.turnId === marker.turnId &&
-      event.invocationId === marker.invocationId &&
-      canonicalTerminalOutcome(event) &&
-      !(event.method === 'turn.aborted' && event.recoveryTerminal)
-    )
-      marker = undefined;
-  }
-  return marker;
+  return events.reduce<SessionStateChangedEvent | undefined>(
+    nextObservationLoss,
+    undefined,
+  );
 }
 
 export function projectRuntimeEventsToMessages(
   events: CanonicalRuntimeEvent[],
   options: ProjectRuntimeEventsOptions = {},
 ): ConversationMessage[] {
-  const filtered = withoutCompletedTurnRecovery(events);
-  const projection = createRuntimeMessageProjection(filtered, options);
+  let loss: SessionStateChangedEvent | undefined;
+  const keep = completedTurnRecoveryFilter();
+  const filtered = events.filter((event) => {
+    loss = nextObservationLoss(loss, event);
+    // A terminal that failed to settle this receipt must not supply text,
+    // provenance or an ending for this turn, even if a real terminal follows.
+    if (
+      loss &&
+      event.threadId === loss.threadId &&
+      event.turnId === loss.turnId &&
+      canonicalTerminalOutcome(event)
+    )
+      return false;
+    return keep(event);
+  });
+  const projection = createRuntimeMessageProjection(
+    filtered,
+    options,
+    undefined,
+    loss,
+  );
   for (const event of filtered) projection.append(event);
   return projection.finish();
 }
@@ -467,9 +466,9 @@ function createRuntimeMessageProjection(
   events: readonly CanonicalRuntimeEvent[],
   options: ProjectRuntimeEventsOptions,
   standingUnresolved?: StandingUnresolvedCompletions,
+  observationLoss?: SessionStateChangedEvent,
 ) {
   const messages: ConversationMessage[] = [];
-  const observationLoss = currentTurnObservationLoss(events);
   const turnKey = (
     sessionId: string | undefined,
     turnId: string | undefined,
@@ -2182,8 +2181,7 @@ function createRuntimeMessageProjection(
               turnIdentity === ev.turnObservationLost.providerTurnId)
           )
             emitAssistantTurn();
-          const label =
-            'Station could not record how this turn ended. Check the result before sending more work.';
+          const label = TURN_OBSERVATION_LOST_MESSAGE;
           pushTranscriptMarker(
             ev,
             { betweenTurns: label, duringTurn: label },
@@ -2301,30 +2299,4 @@ function createRuntimeMessageProjection(
     });
   };
   return { append, finish };
-}
-
-/**
- * The `file` parts for the images a `tool.completed` carries. `url` is set
- * only for a legacy/inline read; a normal read has the `blobRef` alone, which
- * the client resolves through the authenticated attachment route.
- */
-export function toolResultFileParts(ev: {
-  eventId: string;
-  toolCallId: string;
-  attachments?: readonly {
-    name: string;
-    mimeType: string;
-    dataUrl?: string;
-    blobRef?: string;
-  }[];
-}): MessagePart[] {
-  return (ev.attachments ?? []).map((attachment) => ({
-    type: 'file',
-    url: attachment.dataUrl,
-    blobRef: attachment.blobRef,
-    mediaType: attachment.mimeType,
-    name: attachment.name,
-    toolCallId: ev.toolCallId,
-    sourceEventId: ev.eventId,
-  }));
 }

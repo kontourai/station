@@ -65,19 +65,33 @@ describe('projectRuntimeEventsToMessages', () => {
     const receiptCount = (...more: CanonicalRuntimeEvent[]) =>
       project(...more).filter((row) => row.metadata?.turnObservationLost)
         .length;
-    expect(
-      receiptCount(
-        ev({ ...identity, method: 'turn.completed', invocationId: 'stale' }),
-      ),
-    ).toBe(1);
+    for (const stale of [
+      ev({
+        ...identity,
+        method: 'turn.completed',
+        invocationId: 'stale',
+        outputText: 'Wrong completion',
+      }),
+      ev({ ...identity, method: 'turn.aborted', recoveryTerminal: true }),
+    ]) {
+      expect.soft(project(stale)).toEqual(open);
+      const later = project(
+        stale,
+        ev({
+          ...identity,
+          method: 'turn.completed',
+          outputText: 'Partial answer settled',
+        }),
+      );
+      expect.soft(later.map((row) => row.role)).toEqual(['user', 'assistant']);
+      expect
+        .soft(later[1]?.parts)
+        .toEqual([{ type: 'text', text: 'Partial answer settled' }]);
+      expect.soft(later[1]?.metadata?.turnEnded).toBe('completed');
+    }
     expect(
       receiptCount(
         ev({ ...identity, method: 'turn.completed', threadId: 'other' }),
-      ),
-    ).toBe(1);
-    expect(
-      receiptCount(
-        ev({ ...identity, method: 'turn.aborted', recoveryTerminal: true }),
       ),
     ).toBe(1);
     expect(
