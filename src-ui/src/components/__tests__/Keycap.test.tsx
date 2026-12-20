@@ -61,6 +61,10 @@ function cssRules(css: string) {
 const subject = (selector: string) =>
   selector.split(/\s*[\s>+~]\s*/).at(-1) ?? '';
 
+/** A JSX child named like a shortcut value: `{shortcut}`, `{searchChord}`. */
+const PLAIN_SHORTCUT_CHILD =
+  /\{\s*((?:[a-z]\w*)?(?:shortcut|Shortcut|chord|Chord))\s*\}(?![\w:,)])/g;
+
 afterEach(cleanup);
 
 describe('Keycap', () => {
@@ -84,6 +88,36 @@ describe('Keycap', () => {
         /<kbd[\s>]/.test(readFileSync(join(SRC_ROOT, path), 'utf8')),
     );
     expect(raw, 'Render <Keycap> instead of <kbd>').toEqual([]);
+  });
+
+  test('no surface prints a shortcut value as plain text', () => {
+    // A JSX child named like a shortcut (`{shortcut}`, `{searchChord}`) is a
+    // chord the person reads, so it goes inside <Keycap>. Props, templates
+    // and object members (`aria-keyshortcuts={shortcut}`, `${chord}`,
+    // `{ shortcut }`) are not drawn text and are skipped.
+    const plain = sources('.tsx').flatMap((path) => {
+      const text = readFileSync(join(SRC_ROOT, path), 'utf8').replace(
+        /^import[\s\S]*?from\s+['"][^'"]+['"];?$/gm,
+        (block) => block.replace(/[^\n]/g, ' '),
+      );
+      return [...text.matchAll(PLAIN_SHORTCUT_CHILD)].flatMap((match) => {
+        const before = text.slice(0, match.index);
+        const previous = before.trimEnd().slice(-1);
+        if ('=(,:?$'.includes(previous) || before.trimEnd().endsWith('...'))
+          return [];
+        if (/<Keycap[^>]*>\s*$/.test(before.slice(-200))) return [];
+        return [`${path}:${before.split('\n').length}: ${match[0]}`];
+      });
+    });
+    expect(plain, 'Render <Keycap>{shortcut}</Keycap>').toEqual([]);
+  });
+
+  test('the plain-shortcut scan finds a bare chord in JSX text', () => {
+    expect([
+      ...'<span>{shortcut} switches modes.</span>'.matchAll(
+        PLAIN_SHORTCUT_CHILD,
+      ),
+    ]).toHaveLength(1);
   });
 
   test('no stylesheet changes a keycap’s height', () => {
