@@ -1,8 +1,9 @@
 import type { TaskRecord } from './task-graph.js';
-import type {
-  TaskLaneDerivation,
-  TaskLaneRung,
-  TaskPullRequestFact,
+import {
+  type TaskLaneDerivation,
+  type TaskLaneRung,
+  type TaskPullRequestFact,
+  WAITING_ON_YOU_RUNGS,
 } from './task-lane.js';
 
 /**
@@ -171,13 +172,14 @@ export function deriveTaskOverviewPlacement(
     word: derivation.word,
     ...(lastActivityAt ? { lastActivityAt } : {}),
   };
-  const { rung, activity, waitingOnYou } = derivation;
+  const { rung, placement } = derivation;
 
-  if (activity.kind === 'shelf') {
-    if (activity.shelf === 'backlog') return { ...base, group: undefined };
+  if (placement.kind === 'shelf') {
+    if (placement.shelf === 'backlog') return { ...base, group: undefined };
     return { ...base, group: 'resolved' };
   }
-  if (waitingOnYou) return { ...base, group: 'waiting_on_you' };
+  if (WAITING_ON_YOU_RUNGS.has(rung))
+    return { ...base, group: 'waiting_on_you' };
   if (rung === 'running') return { ...base, group: 'working' };
   if (rung === 'merged') return { ...base, group: 'resolved' };
 
@@ -209,7 +211,7 @@ export function deriveTaskOverviewPlacement(
       ...(notQueued ? { note: 'not-queued' as const } : {}),
     };
   }
-  if (activity.lane === 'in_review' || rung === 'markedReview')
+  if (placement.lane === 'in_review' || rung === 'markedReview')
     return { ...base, group: 'ready_for_review' };
 
   // Idle: finished, stopped, a draft, elsewhere, unread run, not started.

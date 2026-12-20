@@ -1385,6 +1385,7 @@
   /* Include the focus ring at both ends of the scrollable strip. */
   padding: 0 var(--k-space-1);
   border-bottom: 1px solid var(--k-line);
+  scroll-snap-type: none;
 }
 .task-room-tabs .button {
   border: 0;
@@ -1968,6 +1969,9 @@
 
 .task-overview[hidden] {
   display: none;
+}
+.task-workspace__body > .task-relationships {
+  flex-shrink: 0;
 }
 .task-relationships .page-section__body > label {
   font-size: var(--k-text-sm);

@@ -1,8 +1,8 @@
 import {
   TASK_BOARD_SHELVES,
   TASK_DONE_SHELF_LIMIT,
+  type TaskBoardDerivation,
   type TaskBoardLane,
-  type TaskLaneDerivation,
   type TaskNextAction,
   type TaskPullRequestFact,
   taskBoardGroupLabel,
@@ -366,7 +366,7 @@ function TaskCard({
   onAction,
 }: {
   task: TaskListRecord;
-  derivation: TaskLaneDerivation;
+  derivation: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
   turns?: NonNullable<WorkFacts['unconfirmedDelivery']>;
   projectBranch?: string;

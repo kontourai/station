@@ -240,9 +240,7 @@ export type TaskStatusGlyph =
 
 export interface TaskLaneDerivation {
   taskId: string;
-  board: TaskBoardPlacement;
-  waitingOnYou: boolean;
-  activity:
+  placement:
     | { kind: 'lane'; lane: TaskLaneId }
     | { kind: 'shelf'; shelf: TaskShelfId };
   rung: TaskLaneRung;
@@ -277,6 +275,12 @@ export interface TaskLaneDerivation {
   certainty: 'observed' | 'partial' | 'unknown';
   /** Copied from the Task: the order a lane seeds its cards in. */
   order: { priority: TaskPriority; updatedAt: string };
+}
+
+export interface TaskBoardDerivation extends TaskLaneDerivation {
+  activity: TaskLaneDerivation['placement'];
+  board: TaskBoardPlacement;
+  waitingOnYou: boolean;
 }
 
 export interface TaskLaneInput {
@@ -519,18 +523,17 @@ export function describeTaskPullRequest(fact: TaskPullRequestFact): {
   return { word: 'Status unavailable', tone: 'caution' };
 }
 
-export function deriveTaskLane(input: TaskLaneInput): TaskLaneDerivation {
-  const activity = deriveTaskActivity(input);
+export function deriveTaskLane(input: TaskLaneInput): TaskBoardDerivation {
+  const derivation = deriveTaskActivity(input);
   return {
-    ...activity,
+    ...derivation,
+    activity: derivation.placement,
     board: taskBoardPlacement(input.task.status),
-    waitingOnYou: WAITING_ON_YOU_RUNGS.has(activity.rung),
+    waitingOnYou: WAITING_ON_YOU_RUNGS.has(derivation.rung),
   };
 }
 
-function deriveTaskActivity(
-  input: TaskLaneInput,
-): Omit<TaskLaneDerivation, 'board' | 'waitingOnYou'> {
+function deriveTaskActivity(input: TaskLaneInput): TaskLaneDerivation {
   const { task } = input;
   const facts = Array.isArray(input.pullRequests)
     ? evidenceOrder(input.pullRequests as readonly TaskPullRequestFact[])
@@ -566,7 +569,7 @@ function deriveTaskActivity(
   if (task.status === 'canceled')
     return {
       ...base,
-      activity: shelf('canceled'),
+      placement: shelf('canceled'),
       rung: 'canceled',
       tone: 'neutral',
       word: 'Canceled',
@@ -578,7 +581,7 @@ function deriveTaskActivity(
   if (task.status === 'done')
     return {
       ...base,
-      activity: shelf('done'),
+      placement: shelf('done'),
       rung: 'done',
       tone: 'neutral',
       word: SESSION_STATUS_WORDS.done,
@@ -601,7 +604,7 @@ function deriveTaskActivity(
     const kind = sessionAttentionKind(ownRun);
     return {
       ...base,
-      activity: lane('needs_you'),
+      placement: lane('needs_you'),
       rung: kind,
       tone: 'attention',
       word: SESSION_STATUS_WORDS[kind],
@@ -619,7 +622,7 @@ function deriveTaskActivity(
   if (taskAwaitsAnswer(task))
     return {
       ...base,
-      activity: lane('needs_you'),
+      placement: lane('needs_you'),
       rung: 'taskQuestion',
       tone: 'attention',
       word: SESSION_STATUS_WORDS.answer,
@@ -633,7 +636,7 @@ function deriveTaskActivity(
   if (ownRun && label === 'Failed')
     return {
       ...base,
-      activity: lane('needs_you'),
+      placement: lane('needs_you'),
       rung: 'failed',
       tone: 'broken',
       word: SESSION_STATUS_WORDS.failed,
@@ -648,7 +651,7 @@ function deriveTaskActivity(
     const feedbackNote = runningFeedbackNote(facts);
     return {
       ...base,
-      activity: lane('running'),
+      placement: lane('running'),
       rung: 'running',
       tone: 'active',
       word: SESSION_STATUS_WORDS.running,
@@ -665,7 +668,7 @@ function deriveTaskActivity(
   if (task.status === 'blocked' && task.pullRequestWatchHold)
     return {
       ...base,
-      activity: lane('needs_you'),
+      placement: lane('needs_you'),
       rung: 'fixAttemptsUsed',
       tone: 'attention',
       word: 'Fix attempts used',
@@ -681,7 +684,7 @@ function deriveTaskActivity(
   if (task.status === 'blocked')
     return {
       ...base,
-      activity: lane('needs_you'),
+      placement: lane('needs_you'),
       rung: 'markedBlocked',
       tone: 'attention',
       word: 'Marked blocked',
@@ -702,7 +705,7 @@ function deriveTaskActivity(
   // on: with the run unread, a clean or merged PR is not a next step yet.
   const runUnknownInReview = (fact: TaskPullRequestFact) => ({
     ...base,
-    activity: lane('in_review'),
+    placement: lane('in_review'),
     rung: 'runUnknown' as const,
     tone: 'caution' as const,
     word: 'Run status unavailable',
@@ -730,7 +733,7 @@ function deriveTaskActivity(
     if (runMissing) return runUnknownInReview(first);
     return {
       ...base,
-      activity: lane('needs_you'),
+      placement: lane('needs_you'),
       rung: 'merged',
       tone: 'neutral',
       word: 'PR merged',
@@ -759,7 +762,7 @@ function deriveTaskActivity(
       const feedbackNote = ready ? undefined : inReviewFeedbackNote(worst.fact);
       return {
         ...base,
-        activity: lane(ready ? 'ready_to_merge' : 'in_review'),
+        placement: lane(ready ? 'ready_to_merge' : 'in_review'),
         rung: worst.rung,
         tone: OPEN_RUNG_TONES[worst.rung],
         word: OPEN_RUNG_WORDS[worst.rung],
@@ -786,7 +789,7 @@ function deriveTaskActivity(
     const unread = unreadPullRequests[0] as TaskPullRequestFact;
     return {
       ...base,
-      activity: lane('in_review'),
+      placement: lane('in_review'),
       rung: 'prUnknown',
       tone: 'caution',
       word: 'PR status unavailable',
@@ -812,7 +815,7 @@ function deriveTaskActivity(
   if (task.status === 'review' || task.status === 'verification')
     return {
       ...base,
-      activity: lane('needs_you'),
+      placement: lane('needs_you'),
       rung: 'markedReview',
       tone: 'attention',
       word: 'Marked for review',
@@ -826,7 +829,7 @@ function deriveTaskActivity(
   if (runMissing)
     return {
       ...base,
-      activity: lane('idle'),
+      placement: lane('idle'),
       rung: 'runUnknown',
       tone: 'caution',
       word: 'Run status unavailable',
@@ -842,7 +845,7 @@ function deriveTaskActivity(
   )
     return {
       ...base,
-      activity: lane('idle'),
+      placement: lane('idle'),
       rung: 'elsewhere',
       tone: 'neutral',
       word: SESSION_STATUS_WORDS.elsewhere,
@@ -856,7 +859,7 @@ function deriveTaskActivity(
     if (label === 'Draft')
       return {
         ...base,
-        activity: lane('idle'),
+        placement: lane('idle'),
         rung: 'runDraft',
         tone: 'neutral',
         word: SESSION_STATUS_WORDS.draft,
@@ -868,7 +871,7 @@ function deriveTaskActivity(
     const stopped = label === 'Stopped';
     return {
       ...base,
-      activity: lane('idle'),
+      placement: lane('idle'),
       rung: stopped ? 'stopped' : 'finished',
       tone: 'neutral',
       word: stopped ? SESSION_STATUS_WORDS.stopped : 'Agent finished',
@@ -888,7 +891,7 @@ function deriveTaskActivity(
   )
     return {
       ...base,
-      activity: shelf('backlog'),
+      placement: shelf('backlog'),
       rung: 'backlog',
       tone: 'neutral',
       word: 'To do',
@@ -901,7 +904,7 @@ function deriveTaskActivity(
   // 22. Everything else is waiting to start.
   return {
     ...base,
-    activity: lane('idle'),
+    placement: lane('idle'),
     rung: 'notStarted',
     tone: 'neutral',
     word: 'Not started',
@@ -931,7 +934,71 @@ const byRecency = (a: TaskLaneDerivation, b: TaskLaneDerivation) =>
   b.order.updatedAt.localeCompare(a.order.updatedAt) ||
   a.taskId.localeCompare(b.taskId);
 
+function stableLaneOrder(
+  members: TaskLaneDerivation[],
+  previous: readonly string[],
+): string[] {
+  const memberIds = new Set(members.map((item) => item.taskId));
+  const kept = previous.filter((taskId) => memberIds.has(taskId));
+  const keptIds = new Set(kept);
+  const arrivals = members
+    .filter((item) => !keptIds.has(item.taskId))
+    .sort(seedOrder)
+    .map((item) => item.taskId);
+  return [...arrivals, ...kept];
+}
+
 export interface TaskLanePartition {
+  lanes: { id: TaskLaneId; label: string; taskIds: string[] }[];
+  shelves: Record<TaskShelfId, string[]>;
+  /** Every Task on each shelf, including those the Done limit leaves out. */
+  shelfTotals: Record<TaskShelfId, number>;
+}
+
+/**
+ * Cards in lanes, in a stable order: a card keeps its place while it stays
+ * in its lane, a card entering a lane goes to its top, and a lane with no
+ * previous order seeds by priority (urgent first), then most recently
+ * updated, then id. Live data therefore never reorders a lane by itself;
+ * only a move between lanes does. Every lane is returned, empty or not.
+ */
+export function partitionTaskLanes(
+  derivations: readonly TaskLaneDerivation[],
+  previousOrder: ReadonlyMap<TaskLaneId, readonly string[]> = new Map(),
+): TaskLanePartition {
+  const lanes = TASK_LANES.map((id) => {
+    const members = derivations.filter(
+      (item) => item.placement.kind === 'lane' && item.placement.lane === id,
+    );
+    return {
+      id,
+      label: TASK_LANE_LABELS[id],
+      taskIds: stableLaneOrder(members, previousOrder.get(id) ?? []),
+    };
+  });
+  const onShelf = (id: TaskShelfId) =>
+    derivations.filter(
+      (item) => item.placement.kind === 'shelf' && item.placement.shelf === id,
+    );
+  const backlog = onShelf('backlog').sort(seedOrder);
+  const done = onShelf('done').sort(byRecency);
+  const canceled = onShelf('canceled').sort(byRecency);
+  return {
+    lanes,
+    shelves: {
+      backlog: backlog.map((item) => item.taskId),
+      done: done.slice(0, TASK_DONE_SHELF_LIMIT).map((item) => item.taskId),
+      canceled: canceled.map((item) => item.taskId),
+    },
+    shelfTotals: {
+      backlog: backlog.length,
+      done: done.length,
+      canceled: canceled.length,
+    },
+  };
+}
+
+export interface TaskBoardPartition {
   lanes: { id: TaskBoardLane; label: string; taskIds: string[] }[];
   shelves: Record<TaskBoardShelf, string[]>;
 }
@@ -940,10 +1007,10 @@ export interface TaskLanePartition {
  * A card keeps its place until it changes lanes. Arrivals go to the top in
  * priority and recency order. Done always shows the newest Tasks first.
  */
-export function partitionTaskLanes(
-  derivations: readonly TaskLaneDerivation[],
+export function partitionTaskBoard(
+  derivations: readonly TaskBoardDerivation[],
   previousOrder: ReadonlyMap<TaskBoardLane, readonly string[]> = new Map(),
-): TaskLanePartition {
+): TaskBoardPartition {
   const lanes = TASK_BOARD_LANES.map((id) => {
     const members = derivations.filter(
       (item) => item.board.kind === 'lane' && item.board.lane === id,
@@ -955,16 +1022,11 @@ export function partitionTaskLanes(
         label,
         taskIds: members.sort(byRecency).map((item) => item.taskId),
       };
-    const memberIds = new Set(members.map((item) => item.taskId));
-    const kept = (previousOrder.get(id) ?? []).filter((taskId) =>
-      memberIds.has(taskId),
-    );
-    const keptIds = new Set(kept);
-    const arrivals = members
-      .filter((item) => !keptIds.has(item.taskId))
-      .sort(seedOrder)
-      .map((item) => item.taskId);
-    return { id, label, taskIds: [...arrivals, ...kept] };
+    return {
+      id,
+      label,
+      taskIds: stableLaneOrder(members, previousOrder.get(id) ?? []),
+    };
   });
   const shelf = (id: TaskBoardShelf) =>
     derivations

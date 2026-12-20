@@ -3817,15 +3817,14 @@ function taskCapabilityScreens(): Screen[] {
           await detailsPanel.evaluate((panel) => {
             panel.scrollTop = 100;
           });
-          const panelScroll = await detailsPanel.evaluate(
-            (panel) => panel.scrollTop,
-          );
-          expect(panelScroll).toBeGreaterThan(0);
+          const readPanelScroll = () =>
+            detailsPanel.evaluate((panel) => panel.scrollTop);
+          expect(await readPanelScroll()).toBeGreaterThan(0);
           expect(await page.evaluate(() => window.scrollY)).toBe(
             readingPosition,
           );
           if (viewport.width === MOBILE.width) {
-            // The five default tabs should fit without a horizontal swipe.
+            // The four default tabs should fit without a horizontal swipe.
             for (const width of [320, 390, 393]) {
               await page.setViewportSize({ width, height: viewport.height });
               expect(
@@ -3847,9 +3846,12 @@ function taskCapabilityScreens(): Screen[] {
           await expect(details).toHaveAttribute('aria-selected', 'true');
           await visibleWithinStrip();
           if (viewport.width === MOBILE.width) {
-            // Review adds a sixth tab. Exercise focus and touch only with
-            // real overflow so a missing scroll cannot pass unnoticed.
+            // The five tabs fit on a phone. Constrain the strip to exercise
+            // its focus and touch behavior with real horizontal overflow.
             const overflowWidths = [320, 330];
+            await tabs.evaluate((strip) => {
+              strip.style.maxInlineSize = 'calc(100vw - 144px)';
+            });
             for (const width of overflowWidths) {
               await page.setViewportSize({ width, height: viewport.height });
               await tabs.evaluate((strip) => {
@@ -3872,13 +3874,18 @@ function taskCapabilityScreens(): Screen[] {
                   ),
                 }),
               );
+              const stripBeforeFocus = (await tabs.boundingBox())!;
+              const detailsBeforeFocus = (await details.boundingBox())!;
+              expect(
+                detailsBeforeFocus.x + detailsBeforeFocus.width,
+              ).toBeGreaterThan(stripBeforeFocus.x + stripBeforeFocus.width);
+              const panelScroll = await readPanelScroll();
+              expect(panelScroll).toBeGreaterThan(0);
               await page.keyboard.press('Shift+Tab');
               await page.keyboard.press('Tab');
               await expect(details).toBeFocused();
               await expect(details).toHaveAttribute('aria-selected', 'true');
-              expect(
-                await detailsPanel.evaluate((panel) => panel.scrollTop),
-              ).toBe(panelScroll);
+              expect(await readPanelScroll()).toBe(panelScroll);
               await visibleWithinStrip();
               const outline = await details.evaluate(
                 (button) => getComputedStyle(button).outlineWidth,
@@ -3913,6 +3920,8 @@ function taskCapabilityScreens(): Screen[] {
                 await tabs.evaluate((strip) => {
                   strip.scrollLeft = 0;
                 });
+                const panelScroll = await readPanelScroll();
+                expect(panelScroll).toBeGreaterThan(0);
                 const y = box!.y + box!.height / 2;
                 await cdp.send('Input.dispatchTouchEvent', {
                   type: 'touchStart',
@@ -3930,9 +3939,7 @@ function taskCapabilityScreens(): Screen[] {
                   .poll(() => tabs.evaluate((strip) => strip.scrollLeft))
                   .toBeGreaterThan(0);
                 await expect(details).toHaveAttribute('aria-selected', 'true');
-                expect(
-                  await detailsPanel.evaluate((panel) => panel.scrollTop),
-                ).toBe(panelScroll);
+                expect(await readPanelScroll()).toBe(panelScroll);
               }
             } catch (error) {
               touchFailure = error;
@@ -3951,16 +3958,28 @@ function taskCapabilityScreens(): Screen[] {
               }
             }
             if (touchFailure) throw touchFailure;
+            await tabs.evaluate((strip) => {
+              strip.style.removeProperty('max-inline-size');
+            });
             await page.setViewportSize(viewport);
           }
-          await tabs.getByRole('tab', { name: 'Conversation' }).click();
+          const chat = tabs.getByRole('tab', { name: 'Chat' });
+          const plan = tabs.getByRole('tab', { name: 'Plan' });
+          await chat.click();
+          await expect(page).toHaveURL(/taskView=chat/);
+          await page.keyboard.press('ArrowRight');
+          await expect(plan).toBeFocused();
+          await expect(page).toHaveURL(/taskView=plan/);
+          await page.keyboard.press('ArrowRight');
+          await expect(details).toBeFocused();
+          await expect(page).toHaveURL(/taskView=details/);
           await page.keyboard.press('ArrowRight');
           await expect(review).toBeFocused();
           await expect(review).toHaveAttribute('aria-selected', 'true');
           await expect(page).toHaveURL(/taskView=review/);
-          await page.keyboard.press('ArrowRight');
-          await expect(page).toHaveURL(/taskView=work-chats/);
           await page.keyboard.press('ArrowLeft');
+          await expect(page).toHaveURL(/taskView=details/);
+          await page.keyboard.press('ArrowRight');
           await expect(page).toHaveURL(/taskView=review/);
           await page.goto(screen.path);
           await page.goBack();
@@ -3995,7 +4014,9 @@ function taskCapabilityScreens(): Screen[] {
               document.documentElement.setAttribute('data-theme', selected),
             theme,
           );
-          const panel = page.getByRole('region', {
+          await details.click();
+          await expect(page).toHaveURL(/taskView=details/);
+          const panel = detailsPanel.getByRole('region', {
             name: 'Capabilities and evidence',
           });
           await expect(panel).toBeVisible();
@@ -4017,16 +4038,22 @@ function taskCapabilityScreens(): Screen[] {
           await expect(
             panel.getByText('Project permits source', { exact: true }),
           ).toBeVisible();
+          const subtaskTitle = detailsPanel.getByRole('textbox', {
+            name: 'Subtask title',
+          });
+          await subtaskTitle.click();
+          await expect(subtaskTitle).toBeFocused();
+          await expect(subtaskTitle).toBeInViewport();
           const heading = panel.getByRole('heading', {
             name: 'Capabilities and evidence',
           });
           const headingBox = await heading.boundingBox();
-          const tabBox = await page
-            .getByRole('tablist', { name: 'Task views' })
-            .boundingBox();
           expect(headingBox).not.toBeNull();
-          expect(tabBox).not.toBeNull();
-          const top = tabBox!.y + tabBox!.height + 16;
+          const top = await detailsPanel.evaluate(
+            (element) =>
+              element.getBoundingClientRect().top +
+              Number.parseFloat(getComputedStyle(element).paddingBlockStart),
+          );
           await page.mouse.move(
             viewport.width / 2,
             (top + viewport.height) / 2,

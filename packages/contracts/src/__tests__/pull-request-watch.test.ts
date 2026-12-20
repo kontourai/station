@@ -7,7 +7,12 @@ import {
   pullRequestWaitStatus,
   resolveTaskPullRequestWatch,
 } from '../pull-request-watch.js';
-import { deriveTaskLane } from '../task-lane.js';
+import {
+  deriveTaskLane,
+  partitionTaskBoard,
+  partitionTaskLanes,
+  type TaskLaneDerivation,
+} from '../task-lane.js';
 
 function observation(
   overrides: Partial<PullRequestFeedbackObservation> = {},
@@ -231,9 +236,24 @@ describe('a Task held for its person', () => {
     });
     expect(derived).toMatchObject({
       placement: { kind: 'lane', lane: 'needs_you' },
+      activity: { kind: 'lane', lane: 'needs_you' },
+      board: { kind: 'shelf', shelf: 'blocked' },
       rung: 'fixAttemptsUsed',
       word: 'Fix attempts used',
       detail: 'ci / unit-tests, lint',
     });
+    const {
+      activity: _activity,
+      board: _board,
+      waitingOnYou: _waiting,
+      ...legacy
+    } = derived;
+    const publishedDerivation: TaskLaneDerivation = legacy;
+    expect(partitionTaskLanes([publishedDerivation]).lanes).toContainEqual({
+      id: 'needs_you',
+      label: 'Needs you',
+      taskIds: ['t'],
+    });
+    expect(partitionTaskBoard([derived]).shelves.blocked).toEqual(['t']);
   });
 });

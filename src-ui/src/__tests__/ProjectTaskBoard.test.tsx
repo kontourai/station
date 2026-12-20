@@ -3,7 +3,7 @@ import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/o
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import {
   deriveTaskLane,
-  partitionTaskLanes,
+  partitionTaskBoard,
   type TaskPullRequestFact,
   type TaskPullRequestFactsProjection,
 } from '@kontourai/station-contracts/task-lane';
@@ -350,7 +350,7 @@ describe('ProjectTaskBoard', () => {
     try {
       render(
         <ProjectTaskBoard
-          partition={partitionTaskLanes([derivation])}
+          partition={partitionTaskBoard([derivation])}
           derivations={new Map([[review.id, derivation]])}
           presentations={new Map()}
           tasks={new Map([[review.id, review]])}

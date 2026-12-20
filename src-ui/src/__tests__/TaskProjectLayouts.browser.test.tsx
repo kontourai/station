@@ -9,7 +9,7 @@ const app = `
   import { createRoot } from 'react-dom/client';
   import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
   import { ConnectionsProvider } from '@kontourai/station-connect';
-  import { deriveTaskLane, partitionTaskLanes } from '@kontourai/station-contracts/task-lane';
+  import { deriveTaskLane, partitionTaskBoard } from '@kontourai/station-contracts/task-lane';
   import { ProjectTaskBoard } from './src-ui/src/components/ProjectTaskBoard';
   import { PageSection } from './src-ui/src/components/PageSection';
   import { PageFrame } from './src-ui/src/components/page-frame';
@@ -30,7 +30,7 @@ const app = `
   const derived = deriveTaskLane({task, session: undefined, pullRequests: [pr]});
   const presentations = new Map();
   const tasks = new Map([[task.id, task]]);
-  const partition = partitionTaskLanes([derived]);
+  const partition = partitionTaskBoard([derived]);
   const delivery = new Map([['fixture-session', [{
     chatSessionId: 'fixture-chat', clientTurnId: 'fixture-turn', createdAt: task.updatedAt,
   }]]]);

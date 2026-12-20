@@ -1,10 +1,10 @@
 import {
   deriveTaskLane,
-  partitionTaskLanes,
+  partitionTaskBoard,
+  type TaskBoardDerivation,
   type TaskBoardLane,
-  type TaskLaneDerivation,
+  type TaskBoardPartition,
   type TaskLaneInput,
-  type TaskLanePartition,
   type TaskPullRequestFactsProjection,
 } from '@kontourai/station-contracts/task-lane';
 import {
@@ -33,10 +33,10 @@ const FIRST_FACTS_WAIT_MS = 2_000;
 export interface TaskBoardModel {
   /** `loading` until Tasks and runs have answered (and briefly, facts). */
   status: 'loading' | 'ready';
-  derivations: ReadonlyMap<string, TaskLaneDerivation>;
+  derivations: ReadonlyMap<string, TaskBoardDerivation>;
   /** Each Task's one status, as both the board and the list print it. */
   presentations: ReadonlyMap<string, TaskStatusPresentation>;
-  partition: TaskLanePartition;
+  partition: TaskBoardPartition;
   waitingCount: number;
   delivery: ReadonlyMap<string, NonNullable<WorkFacts['unconfirmedDelivery']>>;
   sessionsById: ReadonlyMap<string, OrchestrationSessionSummary>;
@@ -128,7 +128,7 @@ export function useTaskBoardModel({
   const factsSettled = !readPullRequests || facts !== undefined || factsFailed;
 
   const derivations = useMemo(() => {
-    const byId = new Map<string, TaskLaneDerivation>();
+    const byId = new Map<string, TaskBoardDerivation>();
     for (const task of tasks) {
       const sessionId = task.sessionId?.trim();
       let session: TaskLaneInput['session'];
@@ -237,7 +237,7 @@ export function useTaskBoardModel({
     new Map(),
   );
   const allGroups = useMemo(
-    () => partitionTaskLanes(all, previousOrder.current),
+    () => partitionTaskBoard(all, previousOrder.current),
     [all],
   );
   useEffect(() => {
@@ -247,7 +247,7 @@ export function useTaskBoardModel({
   }, [allGroups]);
   const partition = useMemo(
     () =>
-      needsYou ? partitionTaskLanes(waiting, previousOrder.current) : allGroups,
+      needsYou ? partitionTaskBoard(waiting, previousOrder.current) : allGroups,
     [allGroups, needsYou, waiting],
   );
 

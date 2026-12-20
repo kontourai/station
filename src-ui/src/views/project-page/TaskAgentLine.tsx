@@ -1,4 +1,4 @@
-import type { TaskLaneDerivation } from '@kontourai/station-contracts/task-lane';
+import type { TaskBoardDerivation } from '@kontourai/station-contracts/task-lane';
 import { StatusChip } from '../../components/StatusChip';
 import {
   TASK_TONE,
@@ -9,7 +9,7 @@ export function TaskAgentLine({
   derivation,
   presentation = derivation,
 }: {
-  derivation: TaskLaneDerivation;
+  derivation: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
 }) {
   return (

@@ -3,7 +3,8 @@ import type { OrchestrationSessionSummary } from '../orchestration.js';
 import type { TaskRecord } from '../task-graph.js';
 import {
   deriveTaskLane,
-  partitionTaskLanes,
+  partitionTaskBoard,
+  type TaskBoardDerivation,
   type TaskLaneDerivation,
   type TaskLaneInput,
   type TaskPullRequestFact,
@@ -129,7 +130,7 @@ function derive(
   });
 }
 
-const placed = (d: TaskLaneDerivation) =>
+const placed = (d: TaskBoardDerivation) =>
   d.activity.kind === 'lane'
     ? `lane:${d.activity.lane}`
     : `shelf:${d.activity.shelf}`;
@@ -677,7 +678,7 @@ describe('stable lane order', () => {
     });
 
   test('first render seeds by priority, then most recent, then id', () => {
-    const { lanes } = partitionTaskLanes([
+    const { lanes } = partitionTaskBoard([
       at('b', '2026-11-01T00:00:00.000Z'),
       at('a', '2026-11-01T00:00:00.000Z'),
       at('c', '2026-11-05T00:00:00.000Z'),
@@ -692,14 +693,14 @@ describe('stable lane order', () => {
   });
 
   test('a card keeps its place when its updatedAt changes; an arrival goes on top', () => {
-    const first = partitionTaskLanes([
+    const first = partitionTaskBoard([
       at('a', '2026-11-05T00:00:00.000Z'),
       at('b', '2026-11-01T00:00:00.000Z'),
     ]);
     const previous = new Map(
       first.lanes.map((lane) => [lane.id, lane.taskIds]),
     );
-    const next = partitionTaskLanes(
+    const next = partitionTaskBoard(
       [
         at('a', '2026-11-05T00:00:00.000Z'),
         at('b', '2026-11-20T00:00:00.000Z'),
@@ -715,7 +716,7 @@ describe('stable lane order', () => {
   });
 
   test('every lane is returned, empty or not, in reading order', () => {
-    expect(partitionTaskLanes([]).lanes.map((lane) => lane.label)).toEqual([
+    expect(partitionTaskBoard([]).lanes.map((lane) => lane.label)).toEqual([
       'To do',
       'In progress',
       'In review',
@@ -735,7 +736,7 @@ describe('stable lane order', () => {
         pullRequests: undefined,
       }),
     );
-    const { lanes } = partitionTaskLanes(done);
+    const { lanes } = partitionTaskBoard(done);
     const lane = lanes.find((entry) => entry.id === 'done');
     expect(lane?.taskIds).toHaveLength(23);
     expect(lane?.taskIds[0]).toBe('d22');
