@@ -444,7 +444,7 @@ export function agentSaveErrorMessage(error: unknown): string {
 
 export function buildAgentPayload(
   form: AgentFormData,
-  options: { isCreating?: boolean; previousMaxSteps?: string } = {},
+  options: { isCreating?: boolean } = {},
 ) {
   return {
     slug: agentId(form.slug),
@@ -454,11 +454,7 @@ export function buildAgentPayload(
     model: form.modelId || undefined,
     region: form.region || undefined,
     guardrails: form.guardrails || undefined,
-    maxSteps: form.maxSteps
-      ? Number(form.maxSteps)
-      : options.previousMaxSteps
-        ? null
-        : undefined,
+    maxSteps: form.maxSteps ? Number(form.maxSteps) : undefined,
     // Send `tools` when ANY of its fields carries state. Gating on
     // mcpServers alone silently discarded available/autoApprove/aliases for
     // an agent with no MCP servers — a save the editor reported as success
@@ -489,8 +485,14 @@ export function buildAgentUpdatePayload(
   saved: AgentFormData,
 ) {
   const previous = buildAgentPayload(saved);
-  const next = buildAgentPayload(form, { previousMaxSteps: saved.maxSteps });
+  const next = buildAgentPayload(form);
   const { slug: _slug, ...fields } = next;
+  const clears: Record<string, unknown> = {
+    skills: [],
+    tools: {},
+    guardrails: null,
+    maxSteps: null,
+  };
   const patch = Object.fromEntries(
     Object.entries(fields)
       .filter(
@@ -500,14 +502,11 @@ export function buildAgentUpdatePayload(
       )
       .map(([key, value]) => [
         key,
-        value ??
-          (key === 'skills'
-            ? []
-            : key === 'tools'
-              ? {}
-              : value === null
-                ? null
-                : ''),
+        value !== undefined
+          ? value
+          : Object.hasOwn(clears, key)
+            ? clears[key]
+            : '',
       ]),
   );
   if (

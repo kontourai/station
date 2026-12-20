@@ -380,6 +380,13 @@ protocol-version field, and there is no era selector to maintain.
 
 ### Guardrails
 
+To restore a default, open the Agent’s **Advanced** page, clear **Region**,
+**Temperature**, **Longest reply** or **Steps per turn**, then select **Save**.
+Clearing one override keeps the others. **Steps per turn** is editable for
+custom Agents using Station’s VoltAgent runtime. For the built-in Station
+Agent, change the step limit under
+**Settings → General → Agent runs → Default max turns**.
+
 For the Station engine, guardrails constrain model inference per Agent. External
 engines apply only the controls their adapter and live capabilities support; a
 Station guardrail declaration does not establish external enforcement:
