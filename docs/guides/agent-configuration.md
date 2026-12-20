@@ -40,8 +40,13 @@ doesn’t appear, select **Refresh providers** or **Refresh engines**.
 Choose a ready connection and submit the same draft again.
 
 A saved Agent can still be starting. The editor keeps your instructions
-editable while Station checks readiness. When the Agent is ready, choose
-**Chat** to start a conversation. If the check fails, select **Retry**.
+editable while Station checks readiness. For an external engine, Station
+also checks that its connection is ready. If a check fails, select **Retry**.
+Once the Agent is ready, choose **Chat** to start a conversation.
+
+Choosing an ACP engine keeps your own Agent editable. You can switch back
+under **Runs on**, duplicate the Agent or delete it. The ready-made Agent
+created by that ACP connection stays read-only.
 
 On a saved Agent, **Discard** restores the saved engine and its controls.
 If you change the draft while **Draft it for me** is running, Station keeps

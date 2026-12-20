@@ -41,7 +41,7 @@ interface AgentsViewEditorPaneProps {
   onChat: () => void;
   selectedSlug: string | null;
   selectedAgent?: AgentData;
-  isAcp: boolean;
+  isAcpManaged: boolean;
   isPlugin: boolean;
   locked: boolean;
   isLocked: boolean;
@@ -68,7 +68,7 @@ interface AgentsViewEditorPaneProps {
   setForm: Dispatch<SetStateAction<AgentFormData>>;
   /** Shared with the New Chat picker and Home's card — see `agent-runnability`. */
   readinessAgent?: AgentData;
-  retryReadiness?: () => void;
+  readinessIssue?: { title: string; retry: () => void };
   /** A registry engine identity with no Agent file behind it yet. */
   selectedIsUnmaterializedEngine: boolean;
   onEnable: () => void;
@@ -97,7 +97,7 @@ export function AgentsViewEditorPane({
   onChat,
   selectedSlug,
   selectedAgent,
-  isAcp,
+  isAcpManaged,
   isPlugin,
   locked,
   isLocked,
@@ -123,7 +123,7 @@ export function AgentsViewEditorPane({
   form,
   setForm,
   readinessAgent,
-  retryReadiness,
+  readinessIssue,
   selectedIsUnmaterializedEngine,
   onEnable,
   enableInFlight,
@@ -207,11 +207,11 @@ export function AgentsViewEditorPane({
             </div>
           )}
 
-          {retryReadiness && (
+          {readinessIssue && (
             <ErrorState
               variant="compact"
-              title="Couldn't check if this agent can start"
-              action={<Button onClick={retryReadiness}>Retry</Button>}
+              title={readinessIssue.title}
+              action={<Button onClick={readinessIssue.retry}>Retry</Button>}
             />
           )}
           {createdNotice && (
@@ -301,7 +301,7 @@ export function AgentsViewEditorPane({
             </div>
           )}
 
-          {isAcp && (
+          {isAcpManaged && (
             <div className="editor__lock-banner editor__lock-banner--info">
               <span>
                 <InfoGlyph /> This agent is managed by its engine connection.
@@ -409,7 +409,7 @@ export function AgentsViewEditorPane({
                   ) : undefined
                 }
                 save={
-                  !isAcp && dirty ? (
+                  !isAcpManaged && dirty ? (
                     <>
                       {!isMobile && <span>{unsavedCount} unsaved</span>}
                       <Button onClick={onDiscard} disabled={isSaving}>
@@ -430,7 +430,7 @@ export function AgentsViewEditorPane({
                 }
                 onChat={selectedRunnability?.runnable ? onChat : undefined}
                 onDuplicate={
-                  isAcp ? undefined : () => onDuplicate(selectedAgent)
+                  isAcpManaged ? undefined : () => onDuplicate(selectedAgent)
                 }
                 onDelete={
                   locked || selectedAgent.slug === 'station'
@@ -482,7 +482,7 @@ export function AgentsViewEditorPane({
       )}
 
       <ConfirmModal
-        isOpen={!editorUnavailable && showDeleteModal}
+        isOpen={!editorUnavailable && !locked && showDeleteModal}
         title="Delete agent"
         message={`Are you sure you want to delete "${form.name || selectedSlug}"? This cannot be undone.`}
         confirmLabel="Delete"

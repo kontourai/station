@@ -89,7 +89,11 @@ vi.mock('../../../contexts/ApiBaseContext', async (importOriginal) => ({
 vi.mock('@kontourai/station-sdk', async (original) => ({
   StationHttpError: (await original<typeof import('@kontourai/station-sdk')>())
     .StationHttpError,
-  useEngineConnectionsQuery: () => ({ data: CONNECTIONS }),
+  useEngineConnectionsQuery: () => ({ data: CONNECTIONS, isSuccess: true }),
+  useModelPickerCatalogQuery: () => ({
+    data: { agentConnections: CONNECTIONS },
+    isSuccess: true,
+  }),
   useModelConnectionsQuery: () => ({ data: MODEL_CONNECTIONS }),
   useAgentsQuery: () => ({
     data: state.agents,
@@ -609,6 +613,11 @@ describe('AC7 — engineDefault is not a lock', () => {
         slug: 'opencode',
         name: 'OpenCode',
         engineConnectionType: 'acp',
+        provenance: {
+          origin: 'engine-detection',
+          engineId: 'oc',
+          detectedAt: '2026-01-01T00:00:00Z',
+        },
         execution: { agentConnectionId: 'oc' },
       }),
     ];
@@ -991,7 +1000,7 @@ describe('persisted detail remains authoritative while the collection reconciles
     const { result } = render();
 
     expect(result.current.selectedAgent).toBe(state.detail);
-    expect(result.current.isAcp).toBe(false);
+    expect(result.current.isAcpManaged).toBe(false);
     expect(result.current.isPlugin).toBe(false);
     expect(result.current.locked).toBe(false);
   });
@@ -1003,13 +1012,18 @@ describe('persisted detail remains authoritative while the collection reconciles
       slug: 'opencode',
       name: 'OpenCode',
       engineConnectionType: 'acp',
+      provenance: {
+        origin: 'engine-detection',
+        engineId: 'oc',
+        detectedAt: '2026-01-01T00:00:00Z',
+      },
       execution: { agentConnectionId: 'oc' },
     });
 
     const { result } = render();
 
     expect(result.current.selectedAgent).toBe(state.detail);
-    expect(result.current.isAcp).toBe(true);
+    expect(result.current.isAcpManaged).toBe(true);
     expect(result.current.locked).toBe(true);
   });
 
@@ -1268,15 +1282,47 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
     });
   });
 
+  test.each([
+    {
+      slug: 'generated',
+      engineConnectionType: 'acp',
+      execution: { agentConnectionId: 'oc' },
+      provenance: {
+        origin: 'engine-detection',
+        engineId: 'oc',
+        detectedAt: '2026-01-01T00:00:00Z',
+      },
+    },
+    { slug: 'managed', plugin: 'managed-plugin' },
+  ])('locked $slug rejects save and delete at the handler', async (record) => {
+    state.selectedId = record.slug;
+    state.detail = agent({ ...record, prompt: 'Keep this' });
+    const { result } = render();
+    act(() =>
+      result.current.setForm((form) => ({ ...form, description: 'Change' })),
+    );
+    expect(result.current.dirty).toBe(true);
+    await act(async () => {
+      await result.current.handleSave();
+      await result.current.handleDelete();
+    });
+    expect(updateAgent).not.toHaveBeenCalled();
+    expect(deleteAgent).not.toHaveBeenCalled();
+    if (result.current.isAcpManaged) {
+      act(() => result.current.handleDuplicate(agent(record)));
+      expect(result.current.isCreating).toBe(false);
+    }
+  });
+
   test('a refused delete shows the reason from the real agent fetcher', async () => {
     const { deleteAgentRaw } = await import('@kontourai/station-sdk/client');
     const refusal = await realValidationRefusal(
-      () => deleteAgentRaw('http://station.test', 'station'),
-      'The built-in Agent cannot be deleted.',
+      () => deleteAgentRaw('http://station.test', 'writer'),
+      'This Agent is still in use.',
       'slug',
     );
-    state.selectedId = 'station';
-    state.detail = { slug: 'station', name: 'Station' };
+    state.selectedId = 'writer';
+    state.detail = { slug: 'writer', name: 'Writer' };
     deleteAgent.mockRejectedValueOnce(refusal);
     const { result } = render();
 
@@ -1284,7 +1330,7 @@ describe('the built-in Station Agent saves its fields, not its resolved engine (
       await result.current.handleDelete();
     });
 
-    expect(result.current.error).toBe('The built-in Agent cannot be deleted.');
+    expect(result.current.error).toBe('This Agent is still in use.');
   });
 });
 

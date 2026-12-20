@@ -130,7 +130,7 @@ function baseProps(overrides: Record<string, unknown> = {}) {
     agents: [agent],
     selectedSlug: 'station',
     selectedAgent: agent,
-    isAcp: false,
+    isAcpManaged: false,
     isPlugin: false,
     locked: false,
     isLocked: false,

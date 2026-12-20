@@ -39,6 +39,7 @@ vi.mock('@kontourai/station-sdk', () => ({
   useAgentQuery: () => ({ refetch: vi.fn() }),
   useAgentToolsQuery: () => ({ data: [] }),
   useAgentsQuery: () => ({ data: state.agents, isSuccess: true }),
+  useModelPickerCatalogQuery: () => ({ data: undefined }),
   useEngineConnectionsQuery: () => ({
     data: [
       {

@@ -35,6 +35,10 @@ const fixture = vi.hoisted(() => ({
     | 'failed'
     | 'refreshing',
   retry: vi.fn(),
+  engine: 'ready' as 'ready' | 'failed' | 'fetching' | 'missing' | 'degraded',
+  bound: false,
+  retryEngine: vi.fn(),
+  retryPicker: vi.fn(),
   enrich: vi.fn(),
   authority: undefined as
     | undefined
@@ -56,6 +60,9 @@ vi.mock('@kontourai/station-sdk', () => ({
         : [
             {
               ...fixture.agent,
+              execution: fixture.bound
+                ? { agentConnectionId: 'codex' }
+                : undefined,
               available: fixture.catalog !== 'unavailable',
               unavailableReason:
                 fixture.catalog === 'unavailable'
@@ -69,19 +76,41 @@ vi.mock('@kontourai/station-sdk', () => ({
     isFetching: fixture.catalog === 'refreshing',
     refetch: fixture.retry,
   }),
+  useModelPickerCatalogQuery: () => ({
+    isSuccess: true,
+    refetch: fixture.retryPicker,
+    data: {
+      agentConnections: [
+        {
+          id: 'codex',
+          kind: 'agent',
+          enabled: true,
+          status: 'ready',
+          capabilities: ['agent-runtime'],
+        },
+      ],
+    },
+  }),
   useEngineConnectionsQuery: () => ({
-    data: [
-      {
-        id: 'codex',
-        kind: 'agent',
-        type: 'codex',
-        name: 'Codex',
-        enabled: true,
-        status: 'ready',
-        capabilities: ['agent-runtime'],
-        config: { engineId: 'codex' },
-      },
-    ],
+    isSuccess: fixture.engine !== 'failed',
+    isError: fixture.engine === 'failed',
+    isFetching: fixture.engine === 'fetching',
+    refetch: fixture.retryEngine,
+    data:
+      fixture.engine === 'missing'
+        ? []
+        : [
+            {
+              id: 'codex',
+              kind: 'agent',
+              type: 'codex',
+              name: 'Codex',
+              enabled: true,
+              status: fixture.engine === 'degraded' ? 'degraded' : 'ready',
+              capabilities: ['agent-runtime'],
+              config: { engineId: 'codex' },
+            },
+          ],
   }),
   useModelConnectionsQuery: () => ({ data: [] }),
   useIntegrationsQuery: () => ({ data: [] }),
@@ -140,6 +169,10 @@ function renderEditor() {
 beforeEach(() => {
   fixture.authority = undefined;
   fixture.catalog = 'ready';
+  fixture.engine = 'ready';
+  fixture.bound = false;
+  fixture.retryEngine.mockClear();
+  fixture.retryPicker.mockClear();
   fixture.retry.mockClear();
   fixture.agent.available = true;
   fixture.enrich.mockReset();
@@ -190,6 +223,37 @@ test.each([
       fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
       expect(fixture.retry).toHaveBeenCalledTimes(1);
     }
+  },
+);
+
+test.each(['missing', 'degraded', 'fetching', 'failed'] as const)(
+  'Chat waits for the bound engine when its inventory is %s',
+  async (state) => {
+    fixture.bound = true;
+    fixture.engine = state;
+    const view = renderEditor();
+    await screen.findByRole('heading', { level: 1 });
+    expect(screen.queryByRole('button', { name: 'Chat' })).toBeNull();
+    if (state === 'fetching') {
+      expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+    } else {
+      const message = {
+        missing: "This agent's engine isn't listed.",
+        degraded: "This engine isn't ready for Chat.",
+        failed: "Couldn't check the engine connection.",
+      };
+      expect(screen.getByText(message[state])).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(fixture.retryEngine).toHaveBeenCalledTimes(1);
+      expect(fixture.retryPicker).toHaveBeenCalledTimes(1);
+    }
+    fixture.engine = 'ready';
+    view.rerender(
+      <NavigationProvider>
+        <RoutedEditor />
+      </NavigationProvider>,
+    );
+    expect(screen.getByRole('button', { name: 'Chat' })).toBeTruthy();
   },
 );
 

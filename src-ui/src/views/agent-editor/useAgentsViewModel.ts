@@ -14,6 +14,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import type { AgentFixRoute } from '../../components/AgentReadinessCell';
+import { isEngineProvenanceAgent } from '../../components/agent-provenance';
 import { agentRunnability } from '../../components/agent-runnability';
 import { type AgentData, useAgentActions } from '../../contexts/AgentsContext';
 import { useConfig } from '../../contexts/ConfigContext';
@@ -48,6 +49,7 @@ import {
   validateAgentForm,
 } from './agentsViewUtils';
 import type { AgentFormData } from './types';
+import { useAgentChatReadiness } from './useAgentChatReadiness';
 import { buildSystemPromptPrompt } from './utils';
 
 interface UseAgentsViewModelArgs {
@@ -289,15 +291,12 @@ export function useAgentsViewModel({
     !!selectedAgentSlug &&
     !authoritativeLoadedAgent &&
     !authoritativeLoadError;
-  // The detail read owns the saved fields. It can arrive mid-activation,
-  // before the runtime publishes the current readiness for this exact slug.
-  const readinessAgent =
-    !isCreating &&
-    catalog.isSuccess &&
-    !catalog.isFetching &&
-    catalog.catalogState !== 'reconciling'
-      ? liveAgents.find((agent) => agent.slug === selectedAgentSlug)
-      : undefined;
+  const { readinessAgent, readinessIssue } = useAgentChatReadiness(
+    isCreating ? undefined : selectedAgentSlug,
+    !!authoritativeLoadedAgent,
+    catalog,
+    engines,
+  );
   // A durable Agent write deliberately returns before the runtime has rebuilt
   // its live Agent map.  The editor used to interpret a missing catalog row as
   // "probably Station-owned" and immediately ask the runtime-only tools
@@ -615,6 +614,13 @@ export function useAgentsViewModel({
   }
 
   function handleDuplicate(source: AgentData) {
+    // Copy to customize on the list does not require an open editor.
+    if (
+      selectedSlug &&
+      (isAcpManaged || authoritativeLoadedAgent?.slug !== source.slug)
+    )
+      return;
+    if (authority && !authority.isCurrent()) return;
     guard(() => {
       setIsCreating(true);
       handleCopyAgent(source);
@@ -667,7 +673,7 @@ export function useAgentsViewModel({
   async function handleSave() {
     // Existing writes require the detail read for this exact route. A list
     // row alone cannot authorize a blank or mismatched form to overwrite it.
-    if (!isCreating && !authoritativeLoadedAgent) return;
+    if (!isCreating && (!authoritativeLoadedAgent || locked)) return;
     if (authority && !authority.isCurrent()) {
       setActionError('Your access changed. Reopen this agent.');
       return;
@@ -722,8 +728,16 @@ export function useAgentsViewModel({
   }
 
   async function handleDelete() {
+    if (
+      !authoritativeLoadedAgent ||
+      locked ||
+      isCreating ||
+      authoritativeLoadedAgent.slug === 'station' ||
+      (authority && !authority.isCurrent())
+    )
+      return;
     try {
-      await deleteAgent(selectedSlug!);
+      await deleteAgent(authoritativeLoadedAgent.slug);
       urlDeselect();
       setIsCreating(false);
     } catch (err: unknown) {
@@ -735,29 +749,20 @@ export function useAgentsViewModel({
   // persisted Agent exists. Immediately after a durable write its row can be
   // absent while the runtime catalog reconciles, even though the detail read
   // has already returned the complete enriched Agent projection. Use that
-  // exact-slug detail as the bounded fallback so the editor keeps its actions
-  // without guessing ownership from the route. The detail projection carries
-  // the same plugin/engineConnectionType facts as the collection, so ACP and
-  // plugin Agents remain locked; a missing or mismatched detail fails closed.
+  // exact-slug detail for ownership. A list row alone never authorizes a write.
   const selectedAgent =
     authoritativeLoadedAgent ??
     allAgents.find((agent) => agent.slug === selectedSlug);
   const isPlugin = !!selectedAgent?.plugin && !isCreating;
-  const isAcp = selectedAgent?.engineConnectionType === 'acp';
-  // (archive#3027 follow-up): `engineDefault` is NOT a lock any more.
-  // It used to be, and the result was a six-tab editor with every field
-  // disabled, a Delete that did nothing, and a Save styled as an active
-  // primary that could never save — for the only four agents a fresh install
-  // had. Engine agents are now materialized as ordinary files
-  // (`materializeEngineAgent`), so they are editable and deletable like any
-  // other Agent, and the Skills tab's `+ Add` (which keys off this same
-  // `locked`) is finally reachable on a fresh home.
-  //
-  // What remains: a PLUGIN-owned agent (unlockable, and it says so) and an
-  // ACP-connection-owned one (genuinely read-only — its configuration lives
-  // in the connection, and the pane renders the ownership sentence plus a
-  // "Configure in Customize" action rather than a dead primary).
-  const locked = !!(isPlugin && isLocked) || !!isAcp;
+  // ACP is also a transport for authored Agents. Only the connection's own
+  // generated Agent is managed there. Native materialized Agents stay editable.
+  const isAcpManaged =
+    selectedAgent?.engineConnectionType === 'acp' &&
+    isEngineProvenanceAgent(selectedAgent) &&
+    (selectedAgent.engineDefault === true ||
+      selectedAgent.provenance?.engineId ===
+        selectedAgent.execution?.agentConnectionId);
+  const locked = (isPlugin && isLocked) || isAcpManaged;
   // A failed initial read has no trustworthy entity to edit. A later refresh
   // failure may retain a previously loaded entity, so keep that form visible
   // with an honest banner instead of replacing in-progress edits.
@@ -787,10 +792,6 @@ export function useAgentsViewModel({
   const detailReadStalled = detailReadState === 'degraded';
   const editorId = isCreating ? '__new__' : (selectedSlug ?? null);
 
-  const readinessState = useDegradedQueryState({
-    isPending: !!authoritativeLoadedAgent && !readinessAgent,
-    resetKey: `${loadRetrySeq}:${detailRoute.generation}`,
-  });
   // An engine identity with no file behind it has nothing to edit — the
   // detail read 404s. Render its state and its ONE action instead of an
   // "Agent not found" dead end.
@@ -925,7 +926,7 @@ export function useAgentsViewModel({
     },
     handleSave,
     integrationTools,
-    isAcp,
+    isAcpManaged,
     isCreating,
     isEnriching,
     isLoading: editorIsLoading && !detailReadStalled,
@@ -944,13 +945,7 @@ export function useAgentsViewModel({
     handleEnableSelected: () => void handleEnableSelected(),
     handleConfigureConnection,
     readinessAgent,
-    retryReadiness:
-      (catalog.isError && !catalog.isFetching) || readinessState === 'degraded'
-        ? () => {
-            bumpLoadRetry();
-            void catalog.refetch();
-          }
-        : undefined,
+    readinessIssue,
     selectedIsUnmaterializedEngine,
     toolsActivating,
     toolsActivationTimedOut,

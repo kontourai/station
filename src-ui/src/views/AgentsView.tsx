@@ -65,7 +65,7 @@ function AgentsViewForStation({
     handleRetryLoad,
     handleSave,
     integrationTools,
-    isAcp,
+    isAcpManaged,
     isCreating,
     isEnriching,
     isLoading,
@@ -78,7 +78,7 @@ function AgentsViewForStation({
     selectedAgent,
     selectedIsUnmaterializedEngine,
     readinessAgent,
-    retryReadiness,
+    readinessIssue,
     toolsActivating,
     toolsActivationTimedOut,
     activationFailure,
@@ -126,7 +126,7 @@ function AgentsViewForStation({
           }
           selectedSlug={selectedSlug}
           selectedAgent={selectedAgent}
-          isAcp={isAcp}
+          isAcpManaged={isAcpManaged}
           isPlugin={isPlugin}
           locked={locked}
           isLocked={isLocked}
@@ -152,7 +152,7 @@ function AgentsViewForStation({
           form={form}
           setForm={setForm}
           readinessAgent={readinessAgent}
-          retryReadiness={retryReadiness}
+          readinessIssue={readinessIssue}
           selectedIsUnmaterializedEngine={selectedIsUnmaterializedEngine}
           onEnable={handleEnableSelected}
           enableInFlight={enableInFlight}
