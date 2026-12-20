@@ -345,6 +345,14 @@ function MessageBubbleComponent({
   const hostAnswerActions = supportsHostAnswerActions(connection);
   const automationChatHeld = useContext(AutomationChatHeldContext);
   const canExportContent = hostAnswerActions && !automationChatHeld;
+  const shareContent =
+    canExportContent && msg.provenance !== undefined ? (
+      <LazyBoundary
+        load={loadShareAnswerButton}
+        componentProps={{ provenance: msg.provenance }}
+        pending={null}
+      />
+    ) : undefined;
   const textContent = typeof msg.content === 'string' ? msg.content : '';
   // The person's own reply that cited passages ends with their block:
   // shown as cards. Another agent's message cannot claim to quote anyone.
@@ -1145,6 +1153,7 @@ function MessageBubbleComponent({
                           sessionId: answerSessionId,
                           turnId: answerTurnId,
                         },
+                        answerRecord: { accountableHuman, shareContent },
                       },
                       trigger,
                     )
@@ -1167,14 +1176,7 @@ function MessageBubbleComponent({
                         modelIdentity.claims.length > 0,
                     },
                     accountableHuman,
-                    shareContent:
-                      canExportContent && msg.provenance !== undefined ? (
-                        <LazyBoundary
-                          load={loadShareAnswerButton}
-                          componentProps={{ provenance: msg.provenance }}
-                          pending={null}
-                        />
-                      ) : undefined,
+                    shareContent,
                   }
                 : undefined,
             reasoning:

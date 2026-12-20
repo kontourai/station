@@ -770,6 +770,11 @@ function admitBasisOccurrence() {
     authorityKey: AUTHORITY.authorityKey,
     activeSessionId: 'chat-1',
     executionSessionId: 'thread-1',
+    requestedScope: {
+      kind: 'current-answer',
+      sessionId: 'thread-1',
+      turnId: 'answer-turn',
+    },
     executionRead: 'present',
     trigger: null,
   });
@@ -796,32 +801,23 @@ describe('one inventory host per chat', () => {
     ['desktop', false],
     ['phone', true],
   ] as const)(
-    'on a %s exactly one host registers, so an answer can open Chat inventory',
+    'on a %s an exact answer opens one Details sheet to This answer',
     async (_, phone) => {
       if (phone) stubPhone();
       fixture.authority = AUTHORITY;
       renderDock();
       await waitFor(() => expect(admitBasisOccurrence()).toBe(true));
-      // The admitted occurrence renders through that one host, which hands the
-      // entry the phone/desktop presentation it was mounted for.
-      const entry = await screen.findByTestId('inventory-entry');
-      // One host, so one presentation: a second host under the same id would
-      // render the occurrence twice, and one under another id would make the
-      // admission above refuse.
-      expect(screen.getAllByTestId('inventory-entry')).toHaveLength(1);
-      if (phone) expect(entry.dataset.host).toBe('full-fallback');
-      else expect(entry.dataset.host).not.toBe('full-fallback');
-      // And the card's footer is pressable once that host exists.
-      if (!phone) {
-        fireEvent.click(
-          await screen.findByRole('button', { name: /^Details/ }),
-        );
-        await waitFor(() =>
-          expect(
-            within(card()!).getByRole('button', { name: 'Chat inventory' }),
-          ).toHaveProperty('disabled', false),
-        );
-      }
+      const details = await screen.findByRole('dialog', { name: 'Details' });
+      const scope = await within(details).findByRole('button', {
+        name: 'This answer',
+      });
+      expect(scope.getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getAllByRole('dialog', { name: 'Details' })).toHaveLength(
+        1,
+      );
+      expect(
+        within(details).queryByRole('button', { name: 'Chat inventory' }),
+      ).toBeNull();
     },
   );
 });
@@ -856,8 +852,10 @@ describe('the card owns what it shows, so the More menu drops it', () => {
       'Task context',
       'History',
       'Background tasks — 2 running',
-      'Chat inventory',
       'Browse turns',
+      'Copy chat ID',
+      'Copy session ID',
+      'Copy folder path',
     ]);
   });
 });
@@ -873,14 +871,16 @@ describe('the Chat inventory footer', () => {
     expect(card()!.textContent).not.toContain('Chat inventory');
   });
 
-  test('appears, pressable, once the host registers', async () => {
+  test('Work opens in Details once the chat is readable', async () => {
     fixture.authority = AUTHORITY;
     await renderDetailsDock();
-    const footer = await within(card()!).findByRole('button', {
-      name: 'Chat inventory',
-    });
-    expect(footer).toHaveProperty('disabled', false);
-    expect(card()!.contains(footer)).toBe(true);
+    const work = await within(card()!).findByRole('region', { name: 'Work' });
+    expect(
+      await within(work).findByRole('button', { name: 'Whole chat' }),
+    ).toBeTruthy();
+    expect(
+      within(work).queryByRole('button', { name: 'Chat inventory' }),
+    ).toBeNull();
   });
 });
 
@@ -1029,7 +1029,7 @@ describe('the chat’s own worktree', () => {
     fixture.worktree = kept;
     fixture.worktreeInspection = present;
     deviceSettingsStore.reset('chatDetailsCollapsed');
-    await renderDetailsDock();
+    renderDock();
     // The chat header loads lazily.
     fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('menuitem', { name: 'Details' }));
@@ -1548,16 +1548,13 @@ describe('the chat’s own worktree', () => {
     'the header menu omits the discarded folder path (phone: %s)',
     async (phone) => {
       if (phone) stubPhone();
-      else fixture.cardChunk = 'failed';
       fixture.authority = AUTHORITY;
       fixture.worktree = kept;
       fixture.cwd = kept.worktree.path;
       const client = new QueryClient({
         defaultOptions: { queries: { retry: false } },
       });
-      await renderDetailsDock(client);
-      if (!phone)
-        await screen.findByText("Couldn't load this part of Station.");
+      renderDock(client);
       const menuButton = await screen.findByRole('button', {
         name: phone ? 'Chat actions' : /^More dock actions/,
       });

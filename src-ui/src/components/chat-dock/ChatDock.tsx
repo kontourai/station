@@ -5799,6 +5799,10 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                 detailsTarget?.owner === detailsOwner
                   ? detailsTarget.intent.answer
                   : undefined,
+              answerRecord:
+                detailsTarget?.owner === detailsOwner
+                  ? detailsTarget.intent.answerRecord
+                  : undefined,
               onOpenChanges: sessionContextCardProps?.onOpenChanges,
             }}
           />

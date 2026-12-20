@@ -101,7 +101,10 @@ test('chat Usage exposes the same cache split and child totals in the chart and 
   expect(screen.getByRole('tooltip').textContent).toBe(tooltip);
   fireEvent.mouseLeave(bar);
   expect(screen.queryByRole('tooltip')).toBeNull();
-  act(() => bar.focus());
+  act(() => {
+    first.focus();
+    bar.focus();
+  });
   expect(screen.getByRole('tooltip').textContent).toBe(tooltip);
   fireEvent.keyDown(bar, { key: 'Escape' });
   expect(screen.queryByRole('tooltip')).toBeNull();
@@ -165,4 +168,70 @@ test('engine changes keep each engine’s own cache-inclusive interpretation', (
   expect(table.getByRole('row', { name: 'Codex 790' })).toBeTruthy();
   expect(screen.getByText('Reported by engine')).toBeTruthy();
   expect(screen.queryByText('1,055')).toBeNull();
+});
+
+test.each([undefined, 0])(
+  'keeps missing tokens and measured zero distinct (%s)',
+  (totalTokens) => {
+    render(
+      <ConversationUsage
+        stats={{ modelId: 'fixture', turns: 2, toolCalls: 0, totalTokens }}
+        retryTree={() => {}}
+      />,
+    );
+    expect(screen.getByText('Tokens').nextElementSibling?.textContent).toBe(
+      totalTokens === undefined ? 'Not reported' : '0',
+    );
+    expect(screen.getByText('Turns').nextElementSibling?.textContent).toBe('2');
+  },
+);
+
+test('More retains engine-reported units and the subscription’s separate estimate', () => {
+  render(
+    <ConversationUsage
+      accountKind="subscription"
+      stats={{
+        modelId: 'fixture',
+        turns: 2,
+        toolCalls: 0,
+        estimatedCost: 0.96,
+        reportedCosts: [{ unit: 'credit', amount: 0.0745 }],
+        measurement: { source: 'engine-events', provider: 'acp' },
+      }}
+      retryTree={() => {}}
+    />,
+  );
+  const more = screen.getByText('More').closest('details')!;
+  expect(more.open).toBe(false);
+  expect(within(more).getByText('0.0745 credits')).toBeTruthy();
+  expect(within(more).getByText('API-equivalent, not a bill.')).toBeTruthy();
+  expect(screen.queryByText(/\$0\.0745/)).toBeNull();
+});
+
+test('an unverified cache convention has no segmented aggregate', () => {
+  render(
+    <ConversationUsage
+      stats={{
+        modelId: 'fixture',
+        turns: 1,
+        toolCalls: 0,
+        inputTokens: 100,
+        outputTokens: 25,
+        cacheReadTokens: 30,
+        cacheWriteTokens: 5,
+        totalTokens: 125,
+        measurement: { source: 'engine-events', provider: 'acp' },
+      }}
+      retryTree={() => {}}
+    />,
+  );
+  const split = screen.getByRole('table', { name: 'Token split' });
+  expect(
+    within(split).getByRole('row', { name: 'Input 100 Includes cache usage' }),
+  ).toBeTruthy();
+  expect(
+    within(split).getByRole('row', { name: 'Cache read 30 Reused from cache' }),
+  ).toBeTruthy();
+  expect(within(split).getByRole('row', { name: 'Total 125' })).toBeTruthy();
+  expect(screen.queryByText('160')).toBeNull();
 });

@@ -231,7 +231,9 @@ test.each([false, true])(
     expect(
       screen.getByText('Claude Code compacts it on its own.'),
     ).toBeTruthy();
-    expect(await screen.findByText(/\$0\.9600 est\./)).toBeTruthy();
+    expect(
+      (await screen.findByText(/\$0\.9600 est\./)).closest('details')?.open,
+    ).toBe(false);
     const account = within(
       screen.getByRole('region', { name: 'Account limits' }),
     );
@@ -484,7 +486,9 @@ test('relay Usage reads the usage tree and live context without stats, inventory
     await screen.findByText('Account limits stay on Build Box.'),
   ).toBeTruthy();
   expect(await screen.findAllByText('51', { exact: true })).not.toHaveLength(0);
-  expect(screen.getByText('25%').parentElement?.textContent).toContain('context used');
+  expect(screen.getByText('25%').parentElement?.textContent).toContain(
+    'context used',
+  );
   expect(
     screen.queryByRole('button', { name: 'Open on Build Box' }),
   ).toBeNull();

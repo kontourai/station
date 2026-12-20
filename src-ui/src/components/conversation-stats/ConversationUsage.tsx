@@ -127,7 +127,7 @@ export function ConversationUsage({
     costSource,
     showEstimates,
   );
-  const costs = [...reported, measuredCost].filter(Boolean);
+  const costs = [measuredCost].filter(Boolean);
   const byEngine =
     stats.engines && stats.engines.length > 1
       ? stats.engines
@@ -179,7 +179,7 @@ export function ConversationUsage({
           <dt>Tool calls</dt>
           <dd>{stats.toolCalls.toLocaleString()}</dd>
         </div>
-        {!byEngine && costs.length > 0 && (
+        {!byEngine && accountKind !== 'subscription' && costs.length > 0 && (
           <div>
             <dt>Cost</dt>
             <dd>{costs.join(' · ') || 'Not reported'}</dd>
@@ -419,12 +419,26 @@ export function ConversationUsage({
           )}
         </>
       )}
-      {(average ||
+      {(reported.length > 0 ||
+        measuredCost ||
+        average ||
         (averageCost !== undefined &&
           (showEstimates || costSource === 'reported'))) && (
         <details>
           <summary>More</summary>
           <dl className="chat-details-usage__totals">
+            {measuredCost && accountKind === 'subscription' && (
+              <div>
+                <dt>Cost estimate</dt>
+                <dd>{measuredCost}</dd>
+              </div>
+            )}
+            {reported.length > 0 && (
+              <div>
+                <dt>Engine-reported usage</dt>
+                <dd>{reported.join(' · ')}</dd>
+              </div>
+            )}
             {average && (
               <div>
                 <dt>Tokens per turn</dt>

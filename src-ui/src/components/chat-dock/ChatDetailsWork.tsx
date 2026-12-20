@@ -19,6 +19,10 @@ import { formatDateTime } from '../../utils/relativeTime';
 import { KeepAnswerInTask } from '../../workspace-panes/KeepAnswerInTask';
 import { Button } from '../Button';
 import { Count } from '../Count';
+import {
+  resolveTurnEngine,
+  resolveTurnModelIdentity,
+} from '../chat/message-bubble/utils';
 import { TurnProvenanceCard } from '../chat/TurnProvenanceCard';
 import { PageCallout } from '../PageCallout';
 import { StatusChip } from '../StatusChip';
@@ -292,6 +296,7 @@ export function ChatDetailsWork({
   taskId,
   conversationCanMutate,
   answer,
+  answerRecord,
   onOpenChanges,
 }: {
   sessionId?: string;
@@ -304,6 +309,7 @@ export function ChatDetailsWork({
   taskId?: string;
   conversationCanMutate: boolean;
   answer?: ChatDetailsIntent['answer'];
+  answerRecord?: ChatDetailsIntent['answerRecord'];
   onOpenChanges?: () => void;
 }) {
   const transcript = readTranscript?.();
@@ -339,6 +345,17 @@ export function ChatDetailsWork({
             message.answerEligible,
         )
       : undefined;
+  const modelIdentity = selected
+    ? resolveTurnModelIdentity(selected)
+    : undefined;
+  const modelName =
+    modelIdentity?.source === 'envelope'
+      ? (
+          modelIdentity.claims.find(({ slot }) => slot !== 'requested') ??
+          modelIdentity.claims[0]
+        )?.value
+      : selected?.model;
+  const engineName = selected ? resolveTurnEngine(selected)?.name : undefined;
   const asked =
     selected &&
     messages.find(
@@ -494,13 +511,20 @@ export function ChatDetailsWork({
               {selected?.timestamp
                 ? ` · ${formatDateTime(selected.timestamp)}`
                 : ''}
-              {selected?.model ? ` · ${selected.model}` : ''}
+              {modelName ? ` · ${modelName}` : ''}
+              {engineName ? ` · ${engineName}` : ''}
             </h4>
             {selected?.provenance !== undefined && (
               <details>
                 <summary>Full record</summary>
                 <TurnProvenanceCard
                   provenance={selected.provenance}
+                  accountableHuman={answerRecord?.accountableHuman}
+                  shareContent={
+                    conversationCanMutate && authority?.isCurrent()
+                      ? answerRecord?.shareContent
+                      : undefined
+                  }
                   defaultOpen
                 />
               </details>

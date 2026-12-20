@@ -354,7 +354,9 @@ describe('one-bar rule (#3309)', () => {
     expect(
       screen.queryByRole('button', { name: /^More dock actions/ }),
     ).toBeNull();
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat details' }),
+    ).toBeTruthy();
     expect(
       screen.queryByRole('menuitemcheckbox', { name: 'Hide chats' }),
     ).toBeNull();
@@ -417,7 +419,9 @@ describe('one-bar rule (#3309)', () => {
     // is closed, which leaves Chat settings as the only folded command.
     rerender(<ChatDockHeader {...props} workspaceControls={undefined} />);
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat details' }),
+    ).toBeTruthy();
 
     // And back. Nothing pressed the trigger, so nothing should be open.
     rerender(<ChatDockHeader {...props} workspaceControls={controls} />);
@@ -457,14 +461,14 @@ describe('one-bar rule (#3309)', () => {
       // region bar (`RegionChromeBar.test.tsx` pins them there).
       'Hide chats',
       // Chat settings came back out of the menu as the bar's one gear.
-      'Chat settings',
+      'Open chat details',
       'More dock actions',
     ]);
     expect(screen.queryByLabelText('Hide Chat')).toBeNull();
     // Chat settings is the bar's gear, and so not also a row of the menu.
     fireEvent.click(screen.getByRole('button', { name: /^More dock actions/ }));
     expect(
-      screen.queryByRole('menuitem', { name: 'Chat settings' }),
+      screen.queryByRole('menuitem', { name: 'Open chat details' }),
     ).toBeNull();
   });
 
@@ -697,10 +701,12 @@ describe('ChatDockHeader More menu groups', () => {
       within(menu).queryByRole('menuitem', { name: /Background tasks/ }),
     ).toBeNull();
     expect(
-      within(menu).queryByRole('menuitem', { name: 'Chat settings' }),
+      within(menu).queryByRole('menuitem', { name: 'Open chat details' }),
     ).toBeNull();
     // Chat settings is the bar's gear instead, one press.
-    expect(screen.getByRole('button', { name: 'Chat settings' })).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Open chat details' }),
+    ).toBeTruthy();
   });
 
   test('rows render by group — switch, this chat, copy, about — with one separator per boundary', () => {

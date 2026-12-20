@@ -593,9 +593,6 @@
     "src-ui/src/components/coding-layout/TerminalPanel.tsx": {
       "literal-spacing": 3
     },
-    "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx": {
-      "literal-spacing": 7
-    },
     "src-ui/src/components/editor-controls.css": {
       "literal-spacing": 5
     },

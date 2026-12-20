@@ -72,6 +72,12 @@
       "evidence": "ChatDockMobileHeader.test.tsx covers the owning Chat actions trigger and ResponsiveDialogSurface.test.tsx covers shared close/focus behavior. The pending shell uses the same composer popover classes as the loaded sheet; dialog-surface-class-guard.mjs enforces their stylesheet definitions. Delayed-chunk rendering is not independently qualified."
     },
     {
+      "path": "src-ui/src/components/conversation-stats/ContextUsagePopover.tsx",
+      "strategy": "covered",
+      "contract": "ResponsiveDialogSurface",
+      "evidence": "Context usage reuses ResponsiveDialogSurface for the anchored desktop popover and phone sheet. The Usage details action opens the shared Details surface."
+    },
+    {
       "path": "src-ui/src/components/chat-dock/SessionContextSheet.tsx",
       "strategy": "covered",
       "contract": "ResponsiveDialogSurface",
@@ -98,12 +104,6 @@
       "strategy": "covered",
       "contract": "Dialog",
       "evidence": "tests/coding-layout-plan-panel.spec.ts"
-    },
-    {
-      "path": "src-ui/src/components/conversation-stats/ConversationStatsModal.tsx",
-      "strategy": "covered",
-      "contract": "ResponsiveDialogSurface",
-      "evidence": "src-ui/src/__tests__/responsive-dialog-contract.test.ts"
     },
     {
       "path": "src-ui/src/components/engine-sign-in/EngineAccountSignInSheet.tsx",

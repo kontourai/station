@@ -11,6 +11,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
+import { ResponsiveSurfaceActions } from '../ResponsiveDialogSurface';
 import { StatusChip } from '../StatusChip';
 import { ErrorState, SkeletonBlock } from '../state';
 
@@ -220,7 +221,7 @@ function GoalSurface({
                 </>
               )}
               <p>Saved paused. Station can’t start a goal yet.</p>
-              <div className="session-goal__actions">
+              <ResponsiveSurfaceActions>
                 <Button
                   type="submit"
                   disabled={mutation.isPending || !objective.trim()}
@@ -234,7 +235,7 @@ function GoalSurface({
                 >
                   Cancel
                 </Button>
-              </div>
+              </ResponsiveSurfaceActions>
             </form>
           ) : null}
         </>

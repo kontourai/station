@@ -691,10 +691,11 @@ export function SessionContextRows({
         )}
       </DetailsSection>
       <DetailsSection section="work" target={details.target}>
-        {details.work ?? (
+        {(!details.redesigned || !details.work) && (
           <ul className="session-context-card__rows">{workRows}</ul>
         )}
-        {details.work && details.runningWork}
+        {details.work}
+        {details.redesigned && details.work && details.runningWork}
         {workFooter}
       </DetailsSection>
     </>

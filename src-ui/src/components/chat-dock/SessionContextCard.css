@@ -316,13 +316,6 @@
   border-radius: var(--k-radius-sm);
 }
 
-.session-goal__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--k-space-2);
-}
-
 .chat-details-sheet > .responsive-dialog-header {
   position: sticky;
   inset-block-start: 0;
