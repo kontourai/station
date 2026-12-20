@@ -100,6 +100,11 @@ export function CitationSelectionToolbar({
 }) {
   const coarse = useCoarsePointer();
   const { message } = useLocale();
+  // The label the native selection menu shows comes from the page, so it
+  // follows the UI's language.
+  const citeLabel = message('citation.cite');
+  const citeLabelRef = useRef(citeLabel);
+  citeLabelRef.current = citeLabel;
   const native = phoneOffers && hasNativeCiteMenu();
   const pillHost = useSyncExternalStore(
     citationPillStore.subscribe,
@@ -154,12 +159,14 @@ export function CitationSelectionToolbar({
       }
       // Touch and native: hide while the handles move, offer once settled.
       setCandidate(null);
-      if (mode === 'native') setNativeCiteAvailable(false, 'Cite');
+      if (mode === 'native')
+        setNativeCiteAvailable(false, citeLabelRef.current);
       settle = window.setTimeout(() => {
         if (touching.current) return;
         const next = read();
         setCandidate(next);
-        if (mode === 'native') setNativeCiteAvailable(next !== null, 'Cite');
+        if (mode === 'native')
+          setNativeCiteAvailable(next !== null, citeLabelRef.current);
       }, TOUCH_SETTLE_MS);
     };
     const touchStart = () => {
@@ -190,9 +197,15 @@ export function CitationSelectionToolbar({
       document.removeEventListener('touchend', touchEnd);
       document.removeEventListener('touchcancel', touchEnd);
       window.visualViewport?.removeEventListener('resize', update);
-      if (mode === 'native') setNativeCiteAvailable(false, 'Cite');
+      if (mode === 'native')
+        setNativeCiteAvailable(false, citeLabelRef.current);
     };
   }, [container, mode, read]);
+
+  // A language change while Cite is offered relabels the open menu.
+  useEffect(() => {
+    if (mode === 'native' && candidate) setNativeCiteAvailable(true, citeLabel);
+  }, [mode, candidate, citeLabel]);
 
   const done = useCallback(() => {
     held.current = null;
@@ -255,7 +268,7 @@ export function CitationSelectionToolbar({
         onPointerCancel={release}
         onClick={activate}
       >
-        {message('citation.cite')}
+        {citeLabel}
       </Button>
     </FloatingCiteToolbar>
   );
