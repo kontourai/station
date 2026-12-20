@@ -219,7 +219,8 @@ creation requests remain state; Room databases join the SQLite checkpoint list.
 Rollback does not undo later external effects or grant execution authority, and
 cross-home copies can retain machine-local paths. Full home backup still includes
 in-home checkout bytes; update snapshots omit them. Both backup kinds exclude
-re-acquirable `media-tools/` downloads. Update rollback retains versioned tool
+downloadable `media-tools/` and pinned `engines/` installs. Full restore still
+validates and copies files recorded by older archives. Update rollback retains versioned tool
 installs; missing required files report `needs-consent` without downloading.
 See [media rollback](../../guides/local-speech.md#backup-and-update-rollback).
 Restore checks saved file/link
@@ -228,7 +229,12 @@ of retained state containers before removing state; a conflict requires operator
 reconciliation. Older admissible POSIX snapshots keep raw filename
 segments when excluding checkout descendants, including literal backslashes.
 
-**Ownership and backup.** [StationHomeLifecycle](../../../packages/shared/src/station-home-lifecycle.ts)
+**Ownership and backup.** The archive and the home must be separate trees.
+Creation, update snapshot reuse and restore check physical ancestry before
+staging or removing state. This also keeps an in-place rollback from deleting
+its own source. These checks cannot prevent a concurrent external rename.
+
+[StationHomeLifecycle](../../../packages/shared/src/station-home-lifecycle.ts)
 tracks runtime owners by PID and birth identity and gives maintenance exclusive
 ownership against cooperating runtimes. Dead owners can be reclaimed;
 unverifiable owners remain fenced. Runtime publication makes bounded exact

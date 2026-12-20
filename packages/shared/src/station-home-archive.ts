@@ -55,6 +55,7 @@ import {
   isLiveStationHomeRoot,
   STATION_HOME_SQLITE_STORES,
 } from './station-home-store-registry.js';
+import { isWithin } from './workspace-package-io.js';
 
 export const STATION_HOME_BACKUP_SCHEMA = 'station.home-backup/v2' as const;
 /**
@@ -652,7 +653,7 @@ function collectEntries(
     includeDirectories?: boolean;
     expectedDirectories?: ReadonlySet<string>;
     expectedRecoveryRecord?: StationHomeRecoveryRecord;
-    excludeMediaTools?: boolean;
+    excludeDownloads?: boolean;
   },
 ): {
   files: StationHomeBackupFile[];
@@ -704,7 +705,8 @@ function collectEntries(
       }
       // New snapshots omit downloads; validation still inspects archived bytes.
       if (
-        (options.excludeMediaTools && segments[0] === 'media-tools') ||
+        (options.excludeDownloads &&
+          (segments[0] === 'media-tools' || segments[0] === 'engines')) ||
         (update && isExternalStationHomePath(segments, stats.isDirectory()))
       )
         continue;
@@ -1027,10 +1029,19 @@ function validateBackupDirectory(
   return manifest;
 }
 
-function assertExternalPath(homeDir: string, otherPath: string): void {
-  const relation = relative(homeDir, otherPath);
-  if (relation === '' || (!relation.startsWith('..') && !isAbsolute(relation)))
-    fail('backup and staging paths must remain outside STATION_HOME');
+function assertExternalPath(homeDir: string, backupDir: string): void {
+  // Compare existing directories by identity, including linked ancestors.
+  // A new home or archive will be staged beside its final location.
+  const hasHome = existsSync(homeDir);
+  const hasBackup = existsSync(backupDir);
+  if (
+    (hasHome &&
+      isWithin(homeDir, hasBackup ? backupDir : dirname(backupDir))) ||
+    (hasBackup && isWithin(backupDir, hasHome ? homeDir : dirname(homeDir)))
+  )
+    fail(
+      'backup and staging paths must remain outside STATION_HOME, and the home must be outside the backup',
+    );
 }
 
 function assertInactive(
@@ -1123,7 +1134,7 @@ function createBackup(
     const { files, symlinks, directories } = collectEntries(homeDir, limits, {
       checkpointSqlite: true,
       kind,
-      excludeMediaTools: true,
+      excludeDownloads: true,
     });
     assertInactive('backup', options.assertInactive);
     if (kind === 'update')
@@ -1392,6 +1403,7 @@ export function createStationHomeUpdateBackup(
   const backupDir = resolve(options.backupDir);
   if (existsSync(backupDir)) {
     const homeDir = canonicalStationHome(options.homeDir);
+    assertExternalPath(homeDir, backupDir);
     let release: () => void;
     try {
       release = acquireStationHomeMaintenanceLease(
