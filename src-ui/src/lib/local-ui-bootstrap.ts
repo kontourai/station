@@ -1,5 +1,4 @@
 import { PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH } from '@kontourai/station-contracts/environment-security';
-import { StationUiError } from '../utils/StationUiError';
 import { describeStationFailure } from '../utils/stationFailure';
 import {
   LOCAL_UI_SESSION_HOST_RETRY_DELAYS_MS,
@@ -39,7 +38,7 @@ type LocalUiSessionResolution =
  * A retry that is invisible is a page that looks stuck for longer than it used
  * to, so the gate renders this in the pending output it already owns. It lives
  * here rather than in the gate because the resolution is memoized for the page:
- * whichever caller triggers it first drives the ladder (`main.tsx` seeds boot
+ * whichever caller triggers it first drives the ladder (the authority provider seeds boot
  * data through the same promise), so the gate cannot be the one counting.
  */
 let identityAttempt = 1;
@@ -93,57 +92,16 @@ export function captureLocalUiBootstrapToken(): string | undefined {
 }
 
 /**
- * A DECISION ABOUT THIS BROWSER: the host read the launcher token and would not
- * accept it. Retrying cannot change that answer, and the user needs the sentence.
- *
- * A distinct class rather than a message match (#1654), because the alternative
- * — one `Error` for every throw on this path — is exactly what conflated a
- * refusal with a host that could not be reached.
+ * Exchange a captured link once. The host may consume it before the browser
+ * receives its cookie, so the identity retry schedule and its deadlines must
+ * never replay or cancel this POST. The gate offers a reload on a long wait.
  */
-class LocalUiBootstrapRefusedError extends StationUiError {}
-
-/**
- * NO ANSWER AT ALL: the launcher-token exchange never reached a responder. Says
- * nothing about whether this browser has access, so it must not be reported as a
- * browser that needs to pair.
- *
- * Thrown from ONE place, the exchange below, and deliberately says nothing about
- * deadlines: the exchange has none. An earlier revision of this comment claimed it
- * also covered an expired deadline, which nothing computed — the identity read
- * owns its deadline and answers `host-unavailable` directly without constructing
- * this.
- *
- * DECLINED TIGHTENING: a deadline on the exchange, matching the identity read's.
- * It is not merely unhelpful, it is DESTRUCTIVE in exactly the window a deadline
- * would fire, and the mechanism is server-side: the mint deletes the token only
- * after the exchange SUCCEEDS, deliberately, so that a refused exchange stays
- * retryable. So the token survives a refusal — but not a success the client never
- * saw. A deadline firing after the server committed destroys the token while this
- * browser never receives the cookie, and the page cannot re-mint: that endpoint
- * requires a direct-loopback caller proving a per-boot secret, which a browser is
- * not. The user would need a fresh start link for a host that was merely slow.
- *
- * The residual is a host that accepts the connection and never answers, where this
- * browser sits on the gate's pending screen until the degraded window offers a
- * reload. That reload does NOT recover the session — the fragment was stripped at
- * capture, so it lands on the identity ladder and then the pairing screen. What it
- * buys is getting off a spinner onto a screen with something to press; the wait
- * itself is the host's to end, not the gate's.
- */
-class LocalUiHostUnreachableError extends Error {}
-
-/** Exchange an explicit launcher capability exactly once before protected UI work begins. */
-export async function bootstrapLocalUiSession(
+async function exchangeLauncherToken(
   apiBase: string,
-): Promise<boolean> {
-  const token = captureLocalUiBootstrapToken();
-  if (!token) return false;
-  let response: Response;
-  // Scoped to the `fetch` call and nothing else, so what it catches IS a
-  // transport failure — no message sniffing, and no risk of swallowing a
-  // programming error from the lines below.
+  token: string,
+): Promise<LocalUiSessionResolution> {
   try {
-    response = await fetch(
+    const response = await fetch(
       `${apiBase}${PUBLIC_DEVICE_PAIRING_UI_BOOTSTRAP_PATH}`,
       {
         method: 'POST',
@@ -152,29 +110,17 @@ export async function bootstrapLocalUiSession(
         body: JSON.stringify({ token }),
       },
     );
+    if (await isStationUiProxyUnavailableResponse(response)) {
+      return { kind: 'host-unavailable' };
+    }
+    return response.ok
+      ? { kind: 'authenticated' }
+      : { kind: 'access-required', message: refusalSentence(response.status) };
   } catch {
-    throw new LocalUiHostUnreachableError(
-      'Could not reach this Station to exchange its start link.',
-    );
+    // Transport failure or an unreadable proxy response says nothing about
+    // whether the host would accept this link (#1654).
+    return { kind: 'host-unavailable' };
   }
-  // A backend restarting behind the UI proxy is the host being away, exactly
-  // as the identity read treats it, not a verdict on this link. A body that
-  // cannot be read to the end (the check rethrows) is no answer either.
-  let proxyUnavailable: boolean;
-  try {
-    proxyUnavailable = await isStationUiProxyUnavailableResponse(response);
-  } catch {
-    proxyUnavailable = true;
-  }
-  if (proxyUnavailable) {
-    throw new LocalUiHostUnreachableError(
-      'Could not reach this Station to exchange its start link.',
-    );
-  }
-  if (!response.ok) {
-    throw new LocalUiBootstrapRefusedError(refusalSentence(response.status));
-  }
-  return true;
 }
 
 /**
@@ -288,23 +234,14 @@ export function resolveLocalUiSession(
   apiBase: string,
   identityTarget?: LocalUiIdentityTargetSource,
 ): Promise<LocalUiSessionResolution> {
-  const incomingToken = new URLSearchParams(window.location.hash.slice(1)).get(
-    FRAGMENT_KEY,
-  );
-  if (
-    incomingToken &&
-    /^[A-Za-z0-9_-]{32,}$/.test(incomingToken) &&
-    !capturedTokens.has(incomingToken)
-  ) {
-    sessionResolution = undefined;
-    resolutionGeneration += 1;
-  } else if (incomingToken && capturedTokens.has(incomingToken)) {
-    captureLocalUiBootstrapToken();
-  }
+  // Capture once even when the cached decision wins. A replay is scrubbed
+  // but only an unspent, valid fragment can replace that decision.
+  const token = captureLocalUiBootstrapToken();
+  if (token) resetSessionResolution();
   sessionResolution ??= (async () => {
     // A pairing recheck or a test reset replaces the memoized promise while this
     // ladder may still be mid-backoff. A superseded resolution DOES still have an
-    // awaiter — `main.tsx`'s boot-payload seed holds the promise object it got at
+    // awaiter — the authority provider's boot-payload seed holds the promise object it got at
     // call time, not whatever is memoized now — and a continuing ladder WOULD
     // eventually resolve it. So the early return below is about when and at what
     // cost: answer that awaiter NOW with the last real observation, rather than
@@ -317,10 +254,8 @@ export function resolveLocalUiSession(
     // A fresh launcher link can supersede a pending identity ladder.
     const generation = resolutionGeneration;
     setIdentityAttempt(1);
+    if (token) return exchangeLauncherToken(apiBase, token);
     try {
-      if (await bootstrapLocalUiSession(apiBase)) {
-        return { kind: 'authenticated' };
-      }
       for (let retry = 0; ; retry += 1) {
         // `retry` is also the attempt's index into the deadline schedule, which
         // escalates: the last rung waits longest because it is the last chance.
@@ -342,26 +277,7 @@ export function resolveLocalUiSession(
         if (generation !== resolutionGeneration) return resolution;
       }
     } catch (error) {
-      // Only the launcher-token exchange can throw into here — the identity read
-      // above catches its own transport failure and reports it as the host being
-      // away — so this splits the one class #1654 was filed about (see the three
-      // bullets in the doc block).
-      //
-      // That claim is TRUE as of the fix that drew the read's try around its
-      // classification, and was false before it: with the classification outside
-      // that try, a rethrown transport error escaped to here and was rendered as
-      // an alert on the pairing screen — a raw transport string presented to the
-      // user as a decision about their access. Anything that moves the
-      // classification back out silently re-opens this door, which is why the
-      // read's own tests assert on the SCREEN rather than on its return value.
-      if (error instanceof LocalUiHostUnreachableError) {
-        // The exchange never reached a responder. Its token is already spent
-        // (captured and stripped), so nothing here can re-present it, and the
-        // ladder cannot help: this returns the outcome that says the host was
-        // away, and the reload the recovery screen offers is what tries again.
-        // What it must NOT do is claim this browser has no access.
-        return { kind: 'host-unavailable' };
-      }
+      // A local credential lookup can fail before the identity read.
       return {
         kind: 'access-required',
         message: describeStationFailure(error).body,
@@ -369,6 +285,11 @@ export function resolveLocalUiSession(
     }
   })();
   return sessionResolution;
+}
+
+function resetSessionResolution(): void {
+  sessionResolution = undefined;
+  resolutionGeneration += 1;
 }
 
 /**
@@ -379,8 +300,7 @@ export function recheckLocalUiSession(
   apiBase: string,
   identityTarget?: LocalUiIdentityTargetSource,
 ): Promise<LocalUiSessionResolution> {
-  sessionResolution = undefined;
-  resolutionGeneration += 1;
+  resetSessionResolution();
   return resolveLocalUiSession(apiBase, identityTarget);
 }
 
@@ -398,7 +318,6 @@ export function endLocalUiSession(): LocalUiSessionResolution {
 
 export function resetLocalUiBootstrapForTests(): void {
   capturedTokens.clear();
-  sessionResolution = undefined;
-  resolutionGeneration += 1;
+  resetSessionResolution();
   setIdentityAttempt(1);
 }

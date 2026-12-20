@@ -7,6 +7,7 @@ import { afterFirstView } from './app-shell/after-home-paint';
 import { buildInfo } from './build-info';
 import { BrandingThemeBridge } from './components/BrandingThemeBridge';
 import { LazyBoundary } from './components/LazyBoundary';
+import { BrowserAccessRecovery } from './components/LocalUiSessionGate';
 import { SkeletonBlock } from './components/state';
 import { AccountPreferencesProvider } from './contexts/AccountPreferencesProvider';
 import { ManagedPolicyProvider } from './contexts/ManagedPolicyContext';
@@ -78,10 +79,6 @@ import { InboxDismissUndo } from './components/chat-dock/inbox-dismissals';
 import { ConversationWorkStateProvider } from './components/chat-dock/useConversationWorkState';
 import { DeferredCapabilityBoundary } from './components/DeferredCapabilityBoundary';
 import { LazyNotificationContainer } from './components/notifications/LazyNotificationContainer';
-import {
-  StationDetailsHost,
-  WorkspaceStationState,
-} from './components/notifications/StationConditions';
 import { StartupHandoff } from './components/StartupHandoff';
 import { StartupScreen } from './components/StartupScreen';
 import { UndoableActionShortcut } from './components/undo/UndoableActionShortcut';
@@ -259,13 +256,7 @@ function WorkspaceAccess({ children }: { children: React.ReactNode }) {
   // After a confirmed refusal, remounting workspace providers would issue a
   // fresh set of protected requests with the same refused credential.
   if (accessRequired && refused) {
-    return (
-      <main id="station-main" className="local-ui-session-recovery">
-        <h1>Station access required</h1>
-        <WorkspaceStationState fallback="Review this Station to reconnect." />
-        <StationDetailsHost />
-      </main>
-    );
+    return <BrowserAccessRecovery />;
   }
   return <ManagedPolicyProvider>{children}</ManagedPolicyProvider>;
 }

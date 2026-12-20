@@ -32,6 +32,10 @@ import { primeNativeNotifications } from '../platform/native/notify';
 import { Button } from './Button';
 import { ElapsedWait } from './ElapsedWait';
 import { LazyBoundary } from './LazyBoundary';
+import {
+  StationDetailsHost,
+  WorkspaceStationState,
+} from './notifications/StationConditions';
 import { StartupHandoff } from './StartupHandoff';
 import { StartupScreen } from './StartupScreen';
 import { StatusChipFrame } from './StatusChipFrame';
@@ -98,29 +102,40 @@ export function LocalUiSessionGate(props: LocalUiSessionGateProps) {
   return <BrowserSession {...props} />;
 }
 
+/** Replaces the entire workspace after its authority read confirms refusal. */
+export function BrowserAccessRecovery() {
+  return (
+    <main id="station-main" className="local-ui-session-recovery">
+      <h1>Station access required</h1>
+      <WorkspaceStationState fallback="Review this Station to reconnect." />
+      <StationDetailsHost />
+    </main>
+  );
+}
+
+function hasLauncherLink() {
+  return new URLSearchParams(window.location.hash.slice(1)).has(
+    'station-ui-bootstrap',
+  );
+}
+
 function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
   const [resolution, setResolution] = useState<
     Awaited<ReturnType<typeof resolveLocalUiSession>> | undefined
   >();
   const connections = useConnections();
-  const { activeConnection, captureCredentialEvidence } = connections;
+  const { activeConnection } = connections;
   const liveConnections = useRef(connections);
   liveConnections.current = connections;
   const restoring = useRef<Promise<'unavailable' | undefined> | null>(null);
+  const identityReadBase = useRef<string | undefined>(undefined);
   // A device connected by a bearer of its own is known to its Station by that
   // bearer alone (an address the operator only added never answers a cookie),
   // so the gate asks the selected Station who it is with that bearer. It reads
   // the connection store at each identity attempt, not this render's copy, so
   // the bearer saved a moment before Open Station is the one the check sends.
-  const captureEvidence = useRef(captureCredentialEvidence);
-  captureEvidence.current = captureCredentialEvidence;
-  // The address the latest identity read went to, which is the saved Station's
-  // when the device has a bearer of its own and the page's bootstrap address
-  // otherwise. Recovery is judged against it: the read that failed is the one
-  // the person needs a way past.
-  const identityReadBase = useRef<string | undefined>(undefined);
   const identityTarget = useCallback(() => {
-    const evidence = captureEvidence.current();
+    const evidence = liveConnections.current.captureCredentialEvidence();
     const target =
       evidence?.credential &&
       !evidence.brokerRoute &&
@@ -183,9 +198,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
         const selected = liveConnections.current;
         if (
           reason !== 'pairing' &&
-          !new URLSearchParams(window.location.hash.slice(1)).has(
-            'station-ui-bootstrap',
-          ) &&
+          !hasLauncherLink() &&
           selected.activeConnection?.credentialState === 'saved' &&
           !selected.captureCredentialEvidence()?.credential &&
           developerFeatures(deviceSettingsStore.getSnapshot()).stationRoutes
@@ -219,13 +232,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
 
   useEffect(() => {
     const acceptLauncherLink = () => {
-      if (
-        !new URLSearchParams(window.location.hash.slice(1)).has(
-          'station-ui-bootstrap',
-        )
-      )
-        return;
-      checkSession('launcher');
+      if (hasLauncherLink()) checkSession('launcher');
     };
     checkSession('launcher');
     window.addEventListener('hashchange', acceptLauncherLink);
@@ -356,7 +363,7 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     sessionCheck.current = null;
     setCheckingRecovery(false);
     setResolution(endLocalUiSession());
-    const evidence = captureEvidence.current();
+    const evidence = liveConnections.current.captureCredentialEvidence();
     if (evidence) {
       void liveConnections.current.markCredentialRequired(
         evidence.connectionId,
@@ -430,37 +437,36 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     // that never settles left this sentence on screen forever with nothing to
     // press. Past the shared degraded window it says so and offers a reload,
     // the same contract every other bounded wait in the app uses.
-    if (accessCheck === 'degraded') {
-      return (
-        <main aria-live="polite" className="local-ui-session-wait">
-          <StartupHandoff recovery />
-          <p role="alert">Station is taking longer than expected.</p>
-          <div className="local-ui-session-wait__actions">
-            <StatusChipFrame tone="neutral">
-              <ElapsedWait
-                startedAt={accessStartedAt}
-                label={waitLabel(identityAttempt)}
-              />
-            </StatusChipFrame>
-            <Button
-              variant="secondary"
-              onClick={() => window.location.reload()}
-            >
-              Retry
-            </Button>
-          </div>
-        </main>
-      );
-    }
+    const wait = (
+      <StatusChipFrame tone="neutral">
+        <ElapsedWait
+          startedAt={accessStartedAt}
+          label={waitLabel(identityAttempt)}
+        />
+      </StatusChipFrame>
+    );
     return (
       <main aria-live="polite" className="local-ui-session-wait">
-        <StartupScreen message="Checking this browser's Station access…" />
-        <StatusChipFrame tone="neutral">
-          <ElapsedWait
-            startedAt={accessStartedAt}
-            label={waitLabel(identityAttempt)}
-          />
-        </StatusChipFrame>
+        {accessCheck === 'degraded' ? (
+          <>
+            <StartupHandoff recovery />
+            <p role="alert">Station is taking longer than expected.</p>
+            <div className="local-ui-session-wait__actions">
+              {wait}
+              <Button
+                variant="secondary"
+                onClick={() => window.location.reload()}
+              >
+                Retry
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <StartupScreen message="Checking this browser's Station access…" />
+            {wait}
+          </>
+        )}
       </main>
     );
   }
