@@ -150,23 +150,23 @@ function ProfileDisclosure({
   return (
     <details
       className="profile-disclosure"
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        const details = event.currentTarget;
+        if (details.open || !guardOwner) {
+          setOpen(details.open);
+          return;
+        }
+        // Keep the editor mounted until the close is confirmed.
+        navigationStore.runNavigationGuards(
+          () => setOpen(false),
+          () => {
+            details.open = true;
+          },
+          { owner: guardOwner },
+        );
+      }}
     >
-      <summary
-        onClick={(event) => {
-          if (!guardOwner || !open) return;
-          const details = event.currentTarget.closest('details');
-          if (!details) return;
-          event.preventDefault();
-          navigationStore.runNavigationGuards(
-            () => {
-              details.open = false;
-            },
-            undefined,
-            { owner: guardOwner },
-          );
-        }}
-      >
+      <summary>
         {title}
         {hint && <span>{hint}</span>}
       </summary>
