@@ -15,12 +15,15 @@ import {
   generateKeyPairSync,
   type KeyObject,
   randomBytes,
+  randomUUID,
   sign,
   X509Certificate,
 } from 'node:crypto';
 import { rmSync } from 'node:fs';
-import { request as httpsRequest } from 'node:https';
+import type { IncomingMessage } from 'node:http';
+import { request as httpsRequest, type RequestOptions } from 'node:https';
 import { join } from 'node:path';
+import { Readable } from 'node:stream';
 import {
   PUBLIC_HOST_ENROLLMENT_REQUESTS_PATH,
   PUBLIC_STATION_HANDSHAKE_PATH,
@@ -191,6 +194,44 @@ const UNREACHABLE_CODES = new Set([
 ]);
 
 /**
+ * The connection every pinned request uses: `127.0.0.1` on the published
+ * port, the home's certificate as the only trust anchor, TLS 1.3, and a
+ * fresh connection and handshake each time.
+ */
+function pinnedConnection(host: PinnedHost): RequestOptions {
+  return {
+    host: '127.0.0.1',
+    port: host.tlsPort,
+    ca: [host.certificatePem],
+    rejectUnauthorized: true,
+    minVersion: 'TLSv1.3',
+    // A fresh connection and handshake for every request.
+    agent: false,
+  };
+}
+
+/**
+ * What a failed connection means to the person, built only from the error's
+ * code. The network error's own text is dropped on purpose: a peer controls
+ * parts of it (the names in a certificate that failed to verify), and these
+ * messages reach the person's terminal. The state says which of the two it
+ * was. It never hands back the error it was given.
+ */
+function connectionFailure(error: NodeJS.ErrnoException): PinnedHostError {
+  const unreachable = UNREACHABLE_CODES.has(error.code ?? '');
+  return new PinnedHostError(
+    unreachable
+      ? 'unreachable'
+      : // A certificate that does not chain to the pin, a wrong address, or
+        // something that does not speak TLS 1.3 at all.
+        'identity-mismatch',
+    unreachable
+      ? 'Station is not responding.'
+      : 'Something other than this Station is answering on its port.',
+  );
+}
+
+/**
  * One request over a fresh pinned connection. No connection is reused, no
  * redirect is followed, no proxy is used and no session is resumed; the
  * method, path, headers and body are written only after the handshake has
@@ -210,18 +251,16 @@ export function pinnedHostRequest(
   const maxResponseBytes =
     request.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES;
   return new Promise((resolve, reject) => {
+    // The error this request ended itself with. `destroy(error)` reports it
+    // again as the socket's own error, so the handlers settle with this one
+    // and never re-read what the socket said.
+    let endedWith: PinnedHostError | undefined;
     const outgoing = httpsRequest(
       {
-        host: '127.0.0.1',
-        port: host.tlsPort,
+        ...pinnedConnection(host),
         method: request.method,
         path: request.path,
         headers: request.headers,
-        ca: [host.certificatePem],
-        rejectUnauthorized: true,
-        minVersion: 'TLSv1.3',
-        // A fresh connection and handshake for every request.
-        agent: false,
         timeout: request.timeoutMs ?? DEFAULT_TIMEOUT_MS,
       },
       (response) => {
@@ -230,9 +269,11 @@ export function pinnedHostRequest(
         response.on('data', (chunk: Buffer) => {
           received += chunk.byteLength;
           if (received > maxResponseBytes) {
-            outgoing.destroy(
-              new PinnedHostError('unreachable', 'The response was too large.'),
+            endedWith = new PinnedHostError(
+              'unreachable',
+              'The response was too large.',
             );
+            outgoing.destroy(endedWith);
             return;
           }
           chunks.push(chunk);
@@ -244,34 +285,122 @@ export function pinnedHostRequest(
             body: Buffer.concat(chunks),
           }),
         );
-        response.on('error', reject);
+        response.on('error', (error: NodeJS.ErrnoException) =>
+          reject(endedWith ?? connectionFailure(error)),
+        );
       },
     );
-    outgoing.on('timeout', () =>
-      outgoing.destroy(
-        new PinnedHostError('unreachable', 'Station did not respond in time.'),
-      ),
+    outgoing.on('timeout', () => {
+      endedWith = new PinnedHostError(
+        'unreachable',
+        'Station did not respond in time.',
+      );
+      outgoing.destroy(endedWith);
+    });
+    outgoing.on('error', (error: NodeJS.ErrnoException) =>
+      reject(endedWith ?? connectionFailure(error)),
     );
+    outgoing.end(request.body);
+  });
+}
+
+/** Statuses whose response has no body, which `Response` refuses one for. */
+const NULL_BODY_STATUSES = new Set([204, 205, 304]);
+
+function responseHeaders(incoming: IncomingMessage): Headers {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(incoming.headers)) {
+    if (value === undefined) continue;
+    for (const item of Array.isArray(value) ? value : [value]) {
+      headers.append(name, item);
+    }
+  }
+  return headers;
+}
+
+function abortReason(signal: AbortSignal): unknown {
+  return (
+    signal.reason ??
+    new DOMException('This operation was aborted', 'AbortError')
+  );
+}
+
+/**
+ * `fetch` over a fresh pinned connection, for a client that speaks `fetch`
+ * (the SDK's authenticated transport). It keeps every property of
+ * {@link pinnedHostRequest}: nothing is written before the handshake has
+ * verified the pinned key, no redirect is followed and no proxy is used.
+ * The response body streams, so event streams work.
+ *
+ * `path` is the request target on the pinned listener; the caller decides
+ * which of its URLs are sent here.
+ */
+export async function pinnedHostFetch(
+  host: PinnedHost,
+  path: string,
+  init: RequestInit = {},
+): Promise<Response> {
+  if (!path.startsWith('/') || path.startsWith('//')) {
+    throw new TypeError('A pinned request needs a path on the listener.');
+  }
+  const signal = init.signal ?? undefined;
+  if (signal?.aborted) throw abortReason(signal);
+  const headers = new Headers(init.headers);
+  let body: Buffer | undefined;
+  if (init.body !== undefined && init.body !== null) {
+    // `Response` reads every kind of body `fetch` accepts, and names the
+    // content type of the ones that imply one.
+    const encoded = new Response(init.body);
+    body = Buffer.from(await encoded.arrayBuffer());
+    const type = encoded.headers.get('content-type');
+    if (type && !headers.has('content-type')) headers.set('content-type', type);
+  }
+  const outgoingHeaders: Record<string, string> = {};
+  headers.forEach((value, name) => {
+    // The connection decides these, never the caller.
+    if (name === 'host' || name === 'connection') return;
+    outgoingHeaders[name] = value;
+  });
+  if (body) outgoingHeaders['content-length'] = String(body.byteLength);
+  return await new Promise<Response>((resolve, reject) => {
+    const outgoing = httpsRequest(
+      {
+        ...pinnedConnection(host),
+        method: (init.method ?? 'GET').toUpperCase(),
+        path,
+        headers: outgoingHeaders,
+      },
+      (incoming) => {
+        const status = incoming.statusCode ?? 0;
+        const stream = NULL_BODY_STATUSES.has(status)
+          ? null
+          : (Readable.toWeb(incoming) as ReadableStream<Uint8Array>);
+        if (!stream) incoming.resume();
+        try {
+          resolve(
+            new Response(stream, {
+              status,
+              statusText: incoming.statusMessage ?? '',
+              headers: responseHeaders(incoming),
+            }),
+          );
+        } catch (error) {
+          incoming.destroy();
+          reject(error);
+        }
+      },
+    );
+    const onAbort = () => outgoing.destroy(abortReason(signal!) as Error);
+    signal?.addEventListener('abort', onAbort, { once: true });
+    outgoing.on('close', () => signal?.removeEventListener('abort', onAbort));
     outgoing.on('error', (error: NodeJS.ErrnoException) => {
-      if (error instanceof PinnedHostError) {
-        reject(error);
+      if (signal?.aborted) {
+        reject(abortReason(signal));
         return;
       }
-      reject(
-        new PinnedHostError(
-          UNREACHABLE_CODES.has(error.code ?? '')
-            ? 'unreachable'
-            : // A certificate that does not chain to the pin, a wrong
-              // address, or something that does not speak TLS 1.3 at all.
-              'identity-mismatch',
-          UNREACHABLE_CODES.has(error.code ?? '')
-            ? 'Station is not responding.'
-            : 'Something other than this Station is answering on its port.',
-          { cause: error },
-        ),
-      );
+      reject(connectionFailure(error));
     });
-    outgoing.end(request.body);
+    outgoing.end(body);
   });
 }
 
@@ -314,9 +443,12 @@ function refusal(response: PinnedHostResponse): PinnedHostError {
         : typeof nested?.code === 'string'
           ? nested.code
           : '';
+  // The host's own code never enters a message. Messages reach the person's
+  // terminal, and a refusal is named by one of our own states.
+  const state = REFUSAL_STATES[code] ?? 'enrollment-refused';
   return new PinnedHostError(
-    REFUSAL_STATES[code] ?? 'enrollment-refused',
-    `Station refused the connection request (${code || response.status}).`,
+    state,
+    `Station refused the connection request (${state}).`,
   );
 }
 
@@ -333,23 +465,24 @@ export interface HostEnrollmentResult {
 }
 
 /**
- * Enrolls with the Station serving `home`: writes a single-use request into
- * the owner-only home, proves its nonce over the pinned connection, and
- * returns the credential the host issued. Call it only when a person asked
- * to connect.
+ * One host enrollment exchange: writes a single-use request into the
+ * owner-only home, proves its nonce over the pinned connection, and returns
+ * what the host answered the completion with.
  */
-export async function enrollWithPinnedHost(input: {
+async function runHostEnrollment(input: {
   home: string;
   purpose: HostEnrollmentPurpose;
-  /** This client install's stable id. */
   clientId: string;
   deviceName: string;
-  /** The client's device key; a new one is generated when absent. */
   deviceKey?: KeyObject;
-  /** Refuse a home whose identity is not this one. */
   expectedPin?: string;
   now?: () => number;
-}): Promise<HostEnrollmentResult> {
+}): Promise<{
+  environmentId: string;
+  pin: string;
+  deviceKey: KeyObject;
+  result: Record<string, unknown>;
+}> {
   const now = input.now ?? Date.now;
   const host = resolvePinnedHost(input.home, input.expectedPin);
   const handshake = await pinnedHostRequest(host, {
@@ -453,12 +586,39 @@ export async function enrollWithPinnedHost(input: {
   });
   if (completed.status !== 200) throw refusal(completed);
   const result = parseJson(completed.body);
-  const device = result?.device as
+  if (!result || result.environmentId !== environmentId) {
+    throw new PinnedHostError(
+      'enrollment-refused',
+      'Station returned a malformed enrollment result.',
+    );
+  }
+  return { environmentId, pin: host.pin, deviceKey, result };
+}
+
+/**
+ * Enrolls with the Station serving `home`: writes a single-use request into
+ * the owner-only home, proves its nonce over the pinned connection, and
+ * returns the credential the host issued. Call it only when a person asked
+ * to connect.
+ */
+export async function enrollWithPinnedHost(input: {
+  home: string;
+  purpose: Exclude<HostEnrollmentPurpose, 'browser'>;
+  /** This client install's stable id. */
+  clientId: string;
+  deviceName: string;
+  /** The client's device key; a new one is generated when absent. */
+  deviceKey?: KeyObject;
+  /** Refuse a home whose identity is not this one. */
+  expectedPin?: string;
+  now?: () => number;
+}): Promise<HostEnrollmentResult> {
+  const { environmentId, pin, deviceKey, result } =
+    await runHostEnrollment(input);
+  const device = result.device as
     | (Record<string, unknown> & { id?: unknown; name?: unknown })
     | undefined;
   if (
-    !result ||
-    result.environmentId !== environmentId ||
     typeof result.credential !== 'string' ||
     result.credential.length === 0 ||
     !device ||
@@ -474,7 +634,40 @@ export async function enrollWithPinnedHost(input: {
     environmentId,
     device: device as HostEnrollmentResult['device'],
     credential: result.credential,
-    pin: host.pin,
+    pin,
     deviceKey,
   };
+}
+
+/** The single-use capability a browser link carries. */
+const BROWSER_SIGN_IN_TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/;
+
+/**
+ * Asks the Station serving `home` for a single-use browser sign-in link,
+ * with the same proof of access to the home as enrollment. The host issues
+ * no credential for it: the browser redeems the token for a session of its
+ * own. A fresh link replaces any unspent one.
+ */
+export async function requestPinnedBrowserSignIn(input: {
+  home: string;
+  deviceName: string;
+  now?: () => number;
+}): Promise<{ environmentId: string; token: string }> {
+  const { environmentId, result } = await runHostEnrollment({
+    ...input,
+    purpose: 'browser',
+    // Nothing is recorded for this request, so nothing needs to recognize
+    // it again: a fresh id and key each time.
+    clientId: randomUUID(),
+  });
+  if (
+    typeof result.token !== 'string' ||
+    !BROWSER_SIGN_IN_TOKEN_PATTERN.test(result.token)
+  ) {
+    throw new PinnedHostError(
+      'enrollment-refused',
+      'Station returned a malformed sign-in link.',
+    );
+  }
+  return { environmentId, token: result.token };
 }

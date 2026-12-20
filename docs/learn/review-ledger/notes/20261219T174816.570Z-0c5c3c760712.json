@@ -1,0 +1,9 @@
+{
+  "revision": "5b38b17d9a514b0c0df3c59f378540a19aa3cb36",
+
+  "notes": [
+    {"path":"docs/design/local-host-trust.md","note":"Only a comment changed since the last review (per-boot secret wording); behavior and the claims in cli.md and local-host-trust.md are unchanged.","inputs":["packages/cli/src/commands/local-browser.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Only a comment changed since the last review (per-boot secret wording); behavior and the claims in cli.md and local-host-trust.md are unchanged.","inputs":["packages/cli/src/commands/local-browser.ts"]}
+  ]
+}

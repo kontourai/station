@@ -91,6 +91,7 @@ import {
 import {
   assertCredentialTransportAllowed,
   getProfileCredentialStore,
+  isCliHostCredentialRef,
   newPairingCredentialRef,
   type ProfileCredentialStore,
 } from './profile-credentials.js';
@@ -1474,10 +1475,17 @@ export async function pairSavedStation(
   // compares it under the profile-store CAS, so a stale approval cannot erase
   // a newer edit, forget, or credential refresh.
   const name = input.name ?? initialProfile?.name ?? suggestProfileName(origin);
-  const existingCredential =
-    initialProfile?.endpoint === origin && initialProfile.credentialRef
-      ? credentialStore.get(initialProfile.credentialRef)
+  const existingRef =
+    initialProfile?.endpoint === origin
+      ? initialProfile.credentialRef
       : undefined;
+  // A CLI host enrollment is never read outside its pinned transport, so
+  // only its presence is checked here (#6019).
+  const existingCredential = existingRef
+    ? isCliHostCredentialRef(existingRef)
+      ? credentialStore.status(existingRef) === 'available'
+      : credentialStore.get(existingRef)
+    : undefined;
   if (input.readOnly && initialProfile)
     throw new Error('Read-only pairing requires a new Station name.');
   if (existingCredential && !input.force) {

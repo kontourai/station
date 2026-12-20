@@ -1,0 +1,19 @@
+{
+  "revision": "8cfa70e23ff8e15fb674c2aefe6f1d4e89fa435a",
+
+  "notes": [
+    {"path":"deploy/public-ingress/README.md","note":"pairSavedStation's already-paired check reads only the presence (status) of a CLI host enrollment instead of its value; the --force and already-paired behavior documented in cli.md is unchanged. No other environment.ts behavior changed.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"pairSavedStation's already-paired check reads only the presence (status) of a CLI host enrollment instead of its value; the --force and already-paired behavior documented in cli.md is unchanged. No other environment.ts behavior changed.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"pairSavedStation's already-paired check reads only the presence (status) of a CLI host enrollment instead of its value; the --force and already-paired behavior documented in cli.md is unchanged. No other environment.ts behavior changed.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/api.md","note":"pairSavedStation's already-paired check reads only the presence (status) of a CLI host enrollment instead of its value; the --force and already-paired behavior documented in cli.md is unchanged. No other environment.ts behavior changed.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"pairSavedStation's already-paired check reads only the presence (status) of a CLI host enrollment instead of its value; the --force and already-paired behavior documented in cli.md is unchanged. No other environment.ts behavior changed.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"docs/reference/connect.md","note":"pairSavedStation's already-paired check reads only the presence (status) of a CLI host enrollment instead of its value; the --force and already-paired behavior documented in cli.md is unchanged. No other environment.ts behavior changed.","inputs":["packages/cli/src/commands/environment.ts"]},
+
+    {"path":"packages/cli/README.md","note":"pairSavedStation's already-paired check reads only the presence (status) of a CLI host enrollment instead of its value; the --force and already-paired behavior documented in cli.md is unchanged. No other environment.ts behavior changed.","inputs":["packages/cli/src/commands/environment.ts"]}
+  ]
+}
