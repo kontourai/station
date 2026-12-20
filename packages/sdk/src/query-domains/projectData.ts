@@ -22,6 +22,7 @@ import {
 } from '../api';
 import { type QueryConfig, useApiQuery } from '../query-core';
 import { knowledgeQueries } from '../queryFactories';
+import { readCodingWriteResponse } from './coding-write-response';
 
 export type GitStatusResult =
   | { isRepo: false }
@@ -334,7 +335,10 @@ async function postGitWrite<T>(
       }),
     },
   );
-  const data = await readEnvelopeOrThrow<T>(response);
+  const data = await readCodingWriteResponse<T>(
+    response,
+    `Request failed (${response.status})`,
+  );
   if (data === undefined) throw new Error('Git response is missing data');
   return data;
 }
@@ -641,9 +645,4 @@ export function useProjectConversationsQuery(
   );
 }
 
-import {
-  authenticatedFetch,
-  getJson,
-  readEnvelopeOrThrow,
-  readJsonBody,
-} from '../client/http';
+import { authenticatedFetch, getJson, readJsonBody } from '../client/http';

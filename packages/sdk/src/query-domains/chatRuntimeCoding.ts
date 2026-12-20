@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { type QueryConfig, resolveApiBase, useApiQuery } from '../query-core';
+import { readCodingWriteResponse } from './coding-write-response';
 
 /**
  * Where a coding request acts (#2412): the Project it belongs to and the
@@ -45,7 +46,13 @@ async function postCodingFiles<T>(
       body: JSON.stringify(body),
     },
   );
-  return (await readEnvelopeOrThrow<T>(response)) as T;
+  const data = await readCodingWriteResponse<T>(
+    response,
+    `Failed to ${op} file`,
+  );
+  if (op !== 'delete' && data === undefined)
+    throw new Error('File response is missing data');
+  return data as T;
 }
 
 /** Create an empty file or a directory at `target` (relative to `workingDir`). */
@@ -417,5 +424,4 @@ import {
   type ApiRequestScope,
   authenticatedFetch,
   getJson,
-  readEnvelopeOrThrow,
 } from '../client/http';
