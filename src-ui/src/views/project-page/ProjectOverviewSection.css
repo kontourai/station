@@ -16,6 +16,10 @@
 }
 
 .project-overview__views a {
+  display: inline-flex;
+  align-items: center;
+  min-inline-size: var(--touch-target-min, 0px);
+  min-block-size: var(--touch-target-min, 0px);
   color: var(--st-text);
 }
 
@@ -23,7 +27,6 @@
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
-  min-block-size: 44px;
   border-block-end: 1px solid var(--st-line);
 }
 
@@ -31,8 +34,11 @@
   border-block-end: 0;
 }
 
+/* The row's target is the title button itself, 44px tall inside the row's
+   divider, not the row less its border. */
 .project-overview__open {
   flex: 1;
+  min-block-size: 44px;
   text-align: start;
   align-self: stretch;
   color: var(--st-text);
