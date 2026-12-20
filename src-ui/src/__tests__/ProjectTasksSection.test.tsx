@@ -675,10 +675,11 @@ describe('ProjectTasksSection', () => {
       hasDispatchedRoomRequest: true,
     };
     render(<ProjectTasksSection slug="project-alpha" presentation="board" />);
-    const idle = screen.getByRole('region', { name: /^Idle/ });
-    expect(within(idle).getByText('In progress')).toBeTruthy();
+    const card = within(screen.getByRole('article'));
+    expect(card.getByRole('link', { name: 'Existing task' })).toBeTruthy();
+    expect(card.getByText('In progress')).toBeTruthy();
     expect(
-      within(idle).queryByRole('button', { name: 'Start Existing task' }),
+      card.queryByRole('button', { name: 'Start Existing task' }),
     ).toBeNull();
     expect(dispatchTask).not.toHaveBeenCalled();
   });
