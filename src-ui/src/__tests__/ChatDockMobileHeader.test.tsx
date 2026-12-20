@@ -150,6 +150,7 @@ function renderHeader(
     /** Side chats preview: the chat this side chat was asked from. */
     sideChatParent?: { title: string; onOpen: () => void };
     sentFromApp?: string;
+    automationLabel?: string;
   } = {},
 ) {
   const onClear = overrides.onClear ?? vi.fn<() => void>();
@@ -173,6 +174,7 @@ function renderHeader(
       <ChatDockMobileHeader
         taskStation={overrides.taskStation}
         sentFromApp={overrides.sentFromApp}
+        automationLabel={overrides.automationLabel}
         inboxActive={overrides.inboxActive}
         hasConversation={overrides.hasConversation}
         extentToggle={overrides.extentToggle}
@@ -544,6 +546,28 @@ describe('a chat sent from an app (#5463)', () => {
   test('a chat started anywhere else carries no such label', () => {
     renderHeader();
     expect(screen.queryByText(/Sent from/)).toBeNull();
+  });
+});
+
+describe('a chat an Automation owns', () => {
+  test('the phone header names it an Automation chat before the agent', () => {
+    renderHeader({
+      automationLabel: 'Stale pull requests',
+      agentIdentity: { name: 'Station Assistant', slug: 'station-assistant' },
+    });
+    const eyebrow = document.querySelector('.chat-dock__mobile-eyebrow');
+    expect(eyebrow?.textContent).toContain(
+      'Automation: Stale pull requests · Station Assistant',
+    );
+    expect(
+      screen.getByTitle('Automation: Stale pull requests').textContent,
+    ).toContain('Automation');
+  });
+  test('a chat no Automation owns says nothing about one', () => {
+    renderHeader({
+      agentIdentity: { name: 'Station Assistant', slug: 'station-assistant' },
+    });
+    expect(screen.queryByTitle(/^Automation:/)).toBeNull();
   });
 });
 

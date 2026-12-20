@@ -1,0 +1,7 @@
+{
+  "revision": "736a301d0974bfc3105f59bbc183fa816ab5d3b7",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Personal conversation resolution: the work-state PUT now rechecks the preview with read admission and current authority before persisting (conversation-work-state.ts); inbox-hidden wording already says it uses the same preview checks. Other claims in the section unchanged.","inputs":["docs/reference/api.md","src-server/routes/chat/__tests__/conversation-work-state.test.ts","src-server/routes/chat/conversation-work-state.ts"]}
+  ]
+}

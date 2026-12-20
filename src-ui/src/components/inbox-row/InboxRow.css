@@ -959,8 +959,13 @@
   flex: none;
   margin-inline-end: 0;
 }
-:is(.inbox-row__project, .inbox-row__station, .inbox-row__draft-marker)
-  + :is(.identity-marks, .inbox-row__agent) {
+:is(
+    .inbox-row__project,
+    .inbox-row__station,
+    .inbox-row__draft-marker,
+    .automation-owner__frame
+  )
+  + :is(.identity-marks, .inbox-row__agent, .automation-owner__frame) {
   margin-inline-start: var(--k-space-1);
 }
 /* The lock keeps the task distinct where both names share a narrow line. */

@@ -1,7 +1,14 @@
 {
   "owner": "@briananderson1222",
   "introducedAt": "2026-10-31",
-  "reviewBy": "2027-01-15",
+  "reviewBy": "2027-01-18",
   "promotionCriteria": "Recorded on/off comparison, tested disabled path, and 30 days without a fix; then promote, or remove if it is unused.",
-  "extensions": []
+  "extensions": [
+    {
+      "grantedAt": "2026-12-19",
+      "from": "2027-01-15",
+      "to": "2027-01-18",
+      "reason": "A tariff review waiting on the file lock now rechecks the preview before it writes, so turning it off refuses a review already admitted. Allow 30 days without another fix, record a live off/on/off comparison of review and capture, and decide whether it becomes an operator setting."
+    }
+  ]
 }

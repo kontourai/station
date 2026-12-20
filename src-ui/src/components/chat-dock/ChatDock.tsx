@@ -292,8 +292,13 @@ import { WorkspaceStationState } from '../notifications/StationConditions';
 import { SkillShortcutRegistrar } from '../SkillShortcutRegistrar';
 import { SplitPaneCompanion } from '../SplitPaneCompanion';
 import { ErrorState, SkeletonBlock } from '../state';
+import {
+  OPEN_APPROVAL_CHAT_EVENT,
+  type RevealApprovalDetail,
+} from '../status/approvalReveal';
 import { ActiveWorkBackground } from './ActiveWorkBackground';
 import type { ActiveWorkPanel } from './ActiveWorkContextFrame';
+import { OwningAutomations } from './AutomationOwnerTag';
 import {
   BackgroundDraftStart,
   type BackgroundDraftStartRequest,
@@ -1235,6 +1240,19 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       ),
     [inventory.data],
   );
+  // Which Automation owns each listed chat, for the inbox rows' Automation
+  // tag (kept off the work items: see `OwningAutomations`).
+  const owningAutomations = useMemo(
+    () =>
+      new Map(
+        [...inventoryById].flatMap(([id, conversation]) =>
+          conversation.automation
+            ? [[id, conversation.automation] as const]
+            : [],
+        ),
+      ),
+    [inventoryById],
+  );
   // #3159: publish which conversations a message may reference (the
   // inventory's `referenceEligibility`) for this Station, so Activity and
   // inbox rows can offer themselves as drag sources onto a composer.
@@ -1720,6 +1738,26 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     conversationConnection,
     conversationAgents,
   } = chatView;
+  // The person asked to go to an approval's chat (the queue card): when it
+  // is this dock's chat, covered by the phone's Chats list, uncover it.
+  useEffect(() => {
+    if (!mobileInboxShown || !activeSession) return;
+    const threads = new Set(
+      [
+        activeSession.id,
+        activeSession.conversationId,
+        activeSession.currentSessionId,
+        activeSession.conversationActivity?.openTurn?.threadId,
+      ].filter((id): id is string => Boolean(id)),
+    );
+    const onOpen = (event: Event) => {
+      const threadId = (event as CustomEvent<RevealApprovalDetail>).detail
+        ?.threadId;
+      if (threadId && threads.has(threadId)) closeMobileInbox();
+    };
+    window.addEventListener(OPEN_APPROVAL_CHAT_EVENT, onOpen);
+    return () => window.removeEventListener(OPEN_APPROVAL_CHAT_EVENT, onOpen);
+  }, [mobileInboxShown, activeSession, closeMobileInbox]);
   // station#1301 slice 1: the active session's running-background-task count,
   // for the tab bar's badge and the Background tasks rows' labels.
   const backgroundTasksRunningCount = useChatBackgroundTasksRunningCount(
@@ -1818,6 +1856,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     },
   );
   const automationChatHeld = Boolean(automationHeldReason);
+  // The Automation whose dedicated runs land in this chat, from the
+  // inventory row this chat is listed by.
+  const activeOwningAutomation =
+    hostConversation && activeSession?.conversationId
+      ? inventoryById.get(activeSession.conversationId)?.automation
+      : undefined;
   const conversationBoundaryDialogs = useConversationBoundaryDialogs({
     ...(automationHeldReason
       ? { successorBlockedReason: automationHeldReason }
@@ -6851,6 +6895,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                       !showNewChatModal &&
                       !showOpeningIdentity
                     }
+                    {...(activeOwningAutomation &&
+                    !showNewChatModal &&
+                    !showOpeningIdentity &&
+                    !importedSessionId
+                      ? { automation: activeOwningAutomation }
+                      : {})}
                     meta={
                       !showNewChatModal && !showOpeningIdentity && activeSession
                         ? [
@@ -6948,6 +6998,12 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                         ? automationHeldReason
                         : undefined
                     }
+                    {...(activeOwningAutomation &&
+                    !showNewChatModal &&
+                    !showOpeningIdentity &&
+                    !importedSessionId
+                      ? { automationLabel: activeOwningAutomation.label }
+                      : {})}
                     inboxToolsHostRef={setMobileInboxToolsHost}
                     notice={
                       workspaceShown && chatWorkspace ? (
@@ -7229,6 +7285,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                             chatWorkspace ? undefined : sideChatParentLink
                           }
                           automationHeld={automationChatHeld}
+                          {...(activeOwningAutomation
+                            ? { automation: activeOwningAutomation }
+                            : {})}
                           onClose={removeSession}
                         />
                       ) : null
@@ -8433,12 +8492,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     </ModelComparisonPreview.Provider>
   );
   return (
-    <SharedChatUsage
-      source={usageSource}
-      readTarget={conversationConnection ?? null}
-    >
-      {comparisonPane}
-    </SharedChatUsage>
+    <OwningAutomations.Provider value={owningAutomations}>
+      <SharedChatUsage
+        source={usageSource}
+        readTarget={conversationConnection ?? null}
+      >
+        {comparisonPane}
+      </SharedChatUsage>
+    </OwningAutomations.Provider>
   );
 }
 

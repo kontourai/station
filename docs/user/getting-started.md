@@ -2552,11 +2552,12 @@ the full list. Filter by Project or search, and switch between **All**,
 snooze preview is on.
 
 For an approval that Station can verify, the row shows the command before
-**Approve once**. Expand a clipped command with **Show all** before allowing it.
-**Deny** remains available for a verified request that can be declined.
-**Open chat** takes you to requests requiring fuller review and to any
-session permission choices. A confirmed answer stays in place in the list
-until it refreshes. Answer a local question by writing in its row.
+**Allow once**. Expand a clipped command with **Show all** before allowing it.
+When the engine and your access allow it, **Allow for this session** offers the
+session grants. **Deny** remains available for a verified request that can be
+declined. **Open chat** takes you to requests requiring fuller review. A
+confirmed answer stays in place in the list until it refreshes. Answer a local
+question by writing in its row.
 
 With **Notification inbox** enabled in **Settings → Advanced → Feature previews**,
 Inbox opens on **Needs attention**. Select a row to review it beside
@@ -2588,6 +2589,12 @@ row menu. **Undo** or **⌘Z** cancels a completion while its notice is open.
 Reloading, closing the tab, or changing Stations or accounts during the hold
 cancels the write. A failed chat and its matching failed turn share a row,
 while a general automation notice keeps its own **Open Automations** action.
+
+A conversation’s Chats row also shows the request on one line when Station
+can inspect one exact request and you can answer it. **Review** unfolds the
+full request with **Deny**, **Allow once** and any **Allow for this session**
+grants; answering keeps you where you are. Open the chat from its row to
+review an approval when those controls are unavailable.
 
 On a phone, the bell opens a sheet. Use the × to close it. With the Swipe
 actions preview, swipe an update row to reveal its available actions. Use
