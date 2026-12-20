@@ -1,9 +1,8 @@
 /**
  * @vitest-environment jsdom
  *
- * archive#3238 (bug 2) — the run-history table collapsed `RunStatus` (a
- * 7-member tri-state: queued | starting | running | waiting_for_approval |
- * completed | failed | cancelled) into a boolean by checking only
+ * archive#3238 (bug 2) — the run-history table collapsed `RunStatus`
+ * into a boolean by checking only
  * `status === 'completed'`. Every in-flight or user-actionable status
  * rendered identically to a real failure — a red X — including
  * `waiting_for_approval`, which is a run stalled on the user, shown to that
@@ -129,9 +128,13 @@ describe('JobDetail run-history status column', () => {
       makeRun('failed', 'r5'),
       makeRun('cancelled', 'r6'),
       makeRun('completed', 'r7'),
+      makeRun('request_unavailable', 'r8'),
     ];
     renderWithRuns(runs);
 
+    expect(statusCell('Request unavailable').className).toContain(
+      'schedule__log-status--attention',
+    );
     const failCells = document.querySelectorAll('.schedule__log-status--fail');
     // Only a failed run gets the fail tone.
     expect(failCells.length).toBe(1);

@@ -15,6 +15,8 @@ export type RunStatus =
   | 'starting'
   | 'running'
   | 'waiting_for_approval'
+  /** An open blocking request has no answering path on this Station right now. */
+  | 'request_unavailable'
   | 'completed'
   | 'failed'
   | 'cancelled';

@@ -2100,6 +2100,21 @@ correct:
 | `GET /api/orchestration/sessions/:threadId/events` | JSON array, one-shot response | A point-in-time replay of everything persisted so far. Not a stream — call it again to see new events (or use `event-page` below to poll a cursor). |
 | `GET /api/orchestration/events` | `text/event-stream` (SSE), long-lived connection | The live feed. Optional `?threadId=<id>` query param narrows it to one session; omitted, it streams every session the caller can read. |
 
+### Run status and open requests
+
+`GET /api/orchestration/runs` and `GET /api/orchestration/runs/:runId` return
+`answerability` with each run. When a run is waiting on a blocking request,
+it reads `waiting_for_approval` while answerable. It reads `request_unavailable`
+when the serving Station has no way to answer. Check `qualification`
+(`provider_absent` or `past_resume`), `observedBy` and `observedAt` on the
+negative observation. A provider registering later can restore the wait
+on the next read.
+
+This observation leaves the Session lifecycle and recorded outcomes intact.
+It records no decision, completion time or failure. The generic
+`GET /api/runs?source=orchestration` and `GET /api/runs/:runId` readers
+use the same status and carry the observation in `metadata.answerability`.
+
 ### Parallel worktree changes
 
 Enable `parallel-worktree` under **Settings → Advanced → Feature previews**.

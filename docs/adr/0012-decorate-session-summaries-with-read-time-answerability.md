@@ -1,5 +1,10 @@
 # Decorate session summaries with read-time answerability, not a persisted observation event
 
+**Runs follow-up (#143).** The [current runs API](../reference/session-api.md#run-status-and-open-requests)
+uses the observation to distinguish an unavailable blocking request from
+a wait for approval. The original discussion of archive#1798 below describes
+the earlier behavior.
+
 **Reading status (2026-09-26 source review):** Accepted read-time projection
 decision. The investigation counts, branch results, and line-number references
 below describe their named historical revisions; they are not a current

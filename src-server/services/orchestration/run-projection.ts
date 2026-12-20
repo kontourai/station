@@ -60,6 +60,7 @@ export function projectOrchestrationRun(run: AgentRunSummary): RunSummary {
       legacyRunId: run.runId,
       sessionId: run.sessionId,
       engineExecution: run.engineExecution,
+      answerability: run.answerability,
       cwd: run.cwd,
       runtimeThreadId: run.runtimeThreadId,
       eventCount: run.eventCount,
