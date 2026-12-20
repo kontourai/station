@@ -7157,7 +7157,30 @@ for (const savedFirst of [true, false]) {
       await expect
         .poll(() => stored(other, 'claude'))
         .toBe('Explain the chart');
-      if (!savedFirst) await save();
+      if (!savedFirst) {
+        const otherTrigger = other.getByRole('button', {
+          name: 'Drafts',
+          exact: true,
+        });
+        const otherDialog = other.getByRole('dialog', { name: 'Saved drafts' });
+        const close = otherDialog.getByRole('button', {
+          name: 'Close saved drafts',
+        });
+        await otherTrigger.press('Enter');
+        await expect(
+          otherDialog.getByText('Save prompts for later'),
+        ).toBeVisible();
+        await close.click();
+        await save();
+        await otherTrigger.press('Enter');
+        await expect(otherDialog).toBeVisible();
+        await expect
+          .soft(otherDialog.getByRole('button', { name: /Project prompt/ }))
+          .toBeVisible();
+        await other.keyboard.press('Escape');
+        await expect(otherDialog).toBeHidden();
+        await expect(second).toHaveValue('Explain the chart');
+      }
       await page.getByRole('button', { name: 'Remove diagram.png' }).click();
       await expect(image).toHaveCount(0);
 
