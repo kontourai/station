@@ -1,3 +1,4 @@
+import { copyFile } from 'node:fs/promises';
 import { expect } from '@playwright/test';
 import { installE2EMockedStationConnection } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -356,7 +357,7 @@ test.describe('Schedule run history', () => {
   ]) {
     test(`a delayed run link ${typing ? 'keeps typing in the dock' : 'takes focus before the resting dock'} at ${width}px`, async ({
       page,
-    }) => {
+    }, testInfo) => {
       await page.setViewportSize({ width, height: 844 });
       await mockScheduleRunsApi(page);
       let release!: () => void;
@@ -428,10 +429,12 @@ test.describe('Schedule run history', () => {
           'data-theme',
           colorScheme,
         );
+        const name = `run-focus-${width}-${colorScheme}.png`;
         await page.screenshot({
-          path: `${directory}/run-focus-${width}-${colorScheme}.png`,
+          path: testInfo.outputPath(name),
           animations: 'disabled',
         });
+        await copyFile(testInfo.outputPath(name), `${directory}/${name}`);
       }
     });
   }
