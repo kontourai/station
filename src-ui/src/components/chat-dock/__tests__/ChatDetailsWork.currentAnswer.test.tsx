@@ -21,7 +21,14 @@ import {
   SURFACE_BASIS_VERSION,
 } from '@kontourai/surface/basis';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { KeyboardShortcutsProvider } from '../../../contexts/KeyboardShortcutsContext';
 import { useKeyboardShortcut } from '../../../hooks/useKeyboardShortcut';
@@ -137,6 +144,26 @@ function ParentNavigation({ navigateParent }: { navigateParent: () => void }) {
   return null;
 }
 
+function AnswerDetails() {
+  const [open, setOpen] = useState(true);
+  return open ? (
+    <SessionContextSheet
+      anchorRef={{ current: null }}
+      workspace={null}
+      gitStatus={undefined}
+      status={null}
+      backgroundTasksRunning={0}
+      pendingMessages={0}
+      conversationId={null}
+      onClose={() => setOpen(false)}
+      details={{
+        target: { intent: { section: 'work' }, revision: 0 },
+        work: work(),
+      }}
+    />
+  ) : null;
+}
+
 describe('Work, current-answer scope', () => {
   test('Escape closes Details without also firing the real parent navigation shortcut', async () => {
     vi.stubGlobal(
@@ -144,25 +171,11 @@ describe('Work, current-answer scope', () => {
       vi.fn(async () => ok(accepted())),
     );
     const navigateParent = vi.fn();
-    const close = vi.fn();
     render(
       <KeyboardShortcutsProvider>
         <ParentNavigation navigateParent={navigateParent} />
         <QueryClientProvider client={new QueryClient()}>
-          <SessionContextSheet
-            anchorRef={{ current: null }}
-            workspace={null}
-            gitStatus={undefined}
-            status={null}
-            backgroundTasksRunning={0}
-            pendingMessages={0}
-            conversationId={null}
-            onClose={close}
-            details={{
-              target: { intent: { section: 'work' }, revision: 0 },
-              work: work(),
-            }}
-          />
+          <AnswerDetails />
         </QueryClientProvider>
       </KeyboardShortcutsProvider>,
     );
@@ -170,7 +183,9 @@ describe('Work, current-answer scope', () => {
     fireEvent.keyDown(screen.getByRole('dialog', { name: 'Details' }), {
       key: 'Escape',
     });
-    expect(close).toHaveBeenCalledOnce();
+    await waitFor(() =>
+      expect(screen.queryByRole('dialog', { name: 'Details' })).toBeNull(),
+    );
     expect(navigateParent).not.toHaveBeenCalled();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(navigateParent).toHaveBeenCalledOnce();

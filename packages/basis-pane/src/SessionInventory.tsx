@@ -1,5 +1,5 @@
 import { StatusBadge } from '@kontourai/ui/react';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, useEffect, useId } from 'react';
 import type {
   SessionInventoryAction,
   SessionInventorySelection,
@@ -153,7 +153,6 @@ export function SessionInventory({
   onScopeChange,
   focusGroupToken,
   titleOwner = 'pane',
-  groupOnly = false,
 }: {
   model: SessionInventoryViewModel;
   onSelect(selection: SessionInventorySelection): void;
@@ -175,37 +174,24 @@ export function SessionInventory({
    * Chat inventory dialog) passes `host`, so the pane does not repeat that
    * title under it (#4176); the pane keeps its description and Scope.
    */
-  titleOwner?: 'pane' | 'host';
-  groupOnly?: boolean;
+  titleOwner?: 'pane' | 'host' | 'group';
 }) {
   const selected =
     model.groups.find((group) => group.selected) ?? model.groups[0]!;
   const occurrenceId = useId();
-  const headingRefs = useRef(new Map<string, HTMLHeadingElement>());
-  const headingId = (groupId: string) =>
-    `${occurrenceId}-session-inventory-${groupId}-heading`;
+  const headingId = `${occurrenceId}-session-inventory-${selected.id}-heading`;
   useEffect(() => {
     if (!repairFocus && focusGroupToken === undefined) return;
-    headingRefs.current.get(selected.id)?.focus();
-  }, [focusGroupToken, repairFocus, selected.id]);
+    document.getElementById(headingId)?.focus();
+  }, [focusGroupToken, headingId, repairFocus]);
   const detail = (
-    <section
-      className="session-inventory__detail"
-      aria-labelledby={headingId(selected.id)}
-    >
+    <section className="session-inventory__detail" aria-labelledby={headingId}>
       <header className="session-inventory__detail-header">
         <div>
           <p className="session-inventory__eyebrow">
             {selected.id.replace(/-/g, ' ')}
           </p>
-          <h3
-            ref={(node) => {
-              if (node) headingRefs.current.set(selected.id, node);
-              else headingRefs.current.delete(selected.id);
-            }}
-            id={headingId(selected.id)}
-            tabIndex={-1}
-          >
+          <h3 id={headingId} tabIndex={-1}>
             {selected.label}
           </h3>
           <p>
@@ -336,9 +322,7 @@ export function SessionInventory({
       ) : null}
     </section>
   );
-  if (groupOnly) {
-    return <div className="session-inventory">{detail}</div>;
-  }
+  if (titleOwner === 'group') return detail;
   return (
     <section
       className="session-inventory"

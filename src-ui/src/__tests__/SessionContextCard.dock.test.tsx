@@ -160,6 +160,7 @@ vi.mock('../contexts/AgentsContext', () => ({
 
 vi.mock('../contexts/ConfigContext', () => ({
   useConfig: () => ({ defaultChatFontSize: 14, defaultModel: undefined }),
+  useConfigSettled: () => true,
   CONFIG_DEFAULTS: { defaultChatFontSize: 14 },
 }));
 
@@ -1704,15 +1705,12 @@ describe('This chat in the command palette', () => {
       fixture.session = { ...SESSION, ...session };
       renderDock(undefined, true);
       const more = await screen.findByRole('button', {
-        name: 'More',
-        exact: true,
+        name: /^More$/,
       });
       fireEvent.click(more);
       const menu = screen.getByRole('menu', { name: 'More' });
       expect(
-        Boolean(
-          within(menu).queryByRole('menuitem', { name: 'Rename', exact: true }),
-        ),
+        Boolean(within(menu).queryByRole('menuitem', { name: /^Rename$/ })),
       ).toBe(writable);
       fireEvent.keyDown(menu, { key: 'Escape' });
       await waitFor(() =>

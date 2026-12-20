@@ -125,6 +125,14 @@ function ProducedRow({
 }) {
   const [inspecting, setInspecting] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
+  const [picker, setPicker] = useState<{
+    trigger: HTMLElement;
+    revision: number;
+    sessionId: string;
+    turnId: string;
+    projectId: string;
+    requestScope: ApiRequestScope;
+  }>();
   const row = item.row;
   const output =
     row?.kind === 'station-session-output' ? row.output : undefined;
@@ -154,38 +162,47 @@ function ProducedRow({
   return (
     <li>
       <bdi>{item.label}</bdi> {item.status && <Tag>{item.status}</Tag>}
-      <KeepAnswerInTask
-        key={JSON.stringify([sessionId, turnId])}
-        sessionId={sessionId}
-        turnId={turnId}
-        currentProjectId={projectId}
-        requestScope={requestScope}
-        renderTrigger={(openPicker) => (
-          <ActionOverflowMenu
-            label={`Actions for ${item.label}`}
-            onOpenChange={setMenuOpen}
-            actions={[
-              {
-                key: 'inspect',
-                label: inspecting ? 'Hide details' : 'Inspect',
-                onSelect: () => setInspecting((open) => !open),
-              },
-              ...(canKeep
-                ? [
-                    {
-                      key: 'keep-in-task',
-                      label: 'Keep in Task',
-                      haspopup: 'dialog' as const,
-                      onSelect: (trigger: HTMLElement) => {
-                        if (requestScope.isCurrent()) openPicker(trigger);
-                      },
-                    },
-                  ]
-                : []),
-            ]}
-          />
-        )}
+      <ActionOverflowMenu
+        label={`Actions for ${item.label}`}
+        onOpenChange={setMenuOpen}
+        actions={[
+          {
+            key: 'inspect',
+            label: inspecting ? 'Hide details' : 'Inspect',
+            onSelect: () => setInspecting((open) => !open),
+          },
+          ...(canKeep && projectId
+            ? [
+                {
+                  key: 'keep-in-task',
+                  label: 'Keep in Task',
+                  haspopup: 'dialog' as const,
+                  onSelect: (trigger: HTMLElement) => {
+                    if (!requestScope.isCurrent()) return;
+                    setPicker((previous) => ({
+                      trigger,
+                      revision: (previous?.revision ?? 0) + 1,
+                      sessionId,
+                      turnId,
+                      projectId,
+                      requestScope,
+                    }));
+                  },
+                },
+              ]
+            : []),
+        ]}
       />
+      {picker && (
+        <KeepAnswerInTask
+          key={picker.revision}
+          sessionId={picker.sessionId}
+          turnId={picker.turnId}
+          currentProjectId={picker.projectId}
+          requestScope={picker.requestScope}
+          initialTrigger={picker.trigger}
+        />
+      )}
       {inspecting && (
         <SessionInventoryItemDetails item={item} requestScope={requestScope} />
       )}
@@ -741,12 +758,13 @@ function WorkGroupList({
     'full',
   );
   return (
-    <section>
+    <section className="session-inventory">
       <Button variant="ghost" onClick={onBack}>
         ‹ Work
       </Button>
       <SessionInventory
-        groupOnly
+        titleOwner="group"
+        focusGroupToken={0}
         model={model}
         onSelect={setSelection}
         onLoadMore={(_group, cursor) => setContinuation(cursor)}

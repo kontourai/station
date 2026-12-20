@@ -1,5 +1,5 @@
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { lazy, type ReactNode, Suspense, useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Button } from '../components/Button';
 import { SkeletonBlock } from '../components/state';
 
@@ -15,13 +15,13 @@ export function KeepAnswerInTask({
   turnId,
   currentProjectId,
   requestScope,
-  renderTrigger,
+  initialTrigger,
 }: {
   sessionId: string;
   turnId: string;
   currentProjectId?: string;
   requestScope: ApiRequestScope;
-  renderTrigger?: (open: (trigger: HTMLElement) => void) => ReactNode;
+  initialTrigger?: HTMLElement;
 }) {
   const [target, setTarget] = useState<{
     answer: {
@@ -30,15 +30,17 @@ export function KeepAnswerInTask({
       requestScope: ApiRequestScope;
     };
     trigger: HTMLElement;
-  } | null>(null);
+  } | null>(() =>
+    initialTrigger
+      ? { answer: { sessionId, turnId, requestScope }, trigger: initialTrigger }
+      : null,
+  );
   const [keptTask, setKeptTask] = useState<string | null>(null);
   const open = (trigger: HTMLElement) =>
     setTarget({ answer: { sessionId, turnId, requestScope }, trigger });
   return (
     <>
-      {renderTrigger ? (
-        renderTrigger(open)
-      ) : (
+      {!initialTrigger && (
         <Button
           size="sm"
           aria-label="Keep in Task: this answer"
