@@ -11,7 +11,7 @@
   z-index: 1;
   padding: var(--k-space-3) 0;
   background: var(--k-bg);
-  border-top: 1px solid var(--k-border);
+  border-top: 1px solid var(--k-line);
 }
 
 /* The shell scrollport already ends above the collapsed dock. */
