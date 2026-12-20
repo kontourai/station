@@ -1,0 +1,15 @@
+{
+  "revision": "3219a4dda7845f0d3ce5c4c354ba40f1eca589e3",
+
+  "notes": [
+    {"path":"docs/design/offline-outbound-queue.md","note":"Checked the worker install set and both waits for the reader. Loading the module and reading local copies now use the same labelled list skeleton. The shell still loads the reader separately, with no change to queued actions, subscription ownership or cache admission.","inputs":["docs/design/offline-outbound-queue.md","src-ui/src/components/OfflineReadingBoundary.tsx","src-ui/src/components/OfflineSavedCopies.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the mobile selectors against the Project starter flow. Only the Rules editor and namespace folder field consume the shared 16px minimum. The first Task and workspace chooser are unchanged.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Reviewed the earlier Project Tasks screenshot and Knowledge scene against the two changed field selectors. Neither scene shows the Rules textarea or a namespace storage input. No step or caption changes.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Compared the offline privacy instructions with the opt-in row and both stages of loading. The shorter disclosure still names unencrypted text, pasted secrets, 24 hours and clearing when switched off. Both loading stages keep an accessible status. The Project minimum applies only to the Rules and namespace editors.","inputs":["docs/user/getting-started.md","src-ui/src/components/OfflineReadingBoundary.tsx","src-ui/src/components/OfflineSavedCopies.tsx","src-ui/src/views/ProjectPage.css","src-ui/src/views/settings/OfflineReadingSection.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Inspected the desktop Backlog screenshot showing the saved rollout checklist. The phone change only substitutes the existing 16px design token on two Knowledge fields. Neither appears in that historical Tasks scene.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.css"]}
+  ]
+}
