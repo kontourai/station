@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 94,
+  "pageLocalMediaQueryCeiling": 95,
   "pageLocal": {
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
@@ -40,6 +40,10 @@
     "src-ui/src/components/chat-dock/ChatDockInboxPanel.css": {
       "count": 1,
       "reason": "prefers-reduced-motion. Keeps `animation: none` because the exit animation is `forwards`: under the motion primitive alone a 0.01ms run HOLDS the collapsed end state instead of leaving the panel as it was."
+    },
+    "src-ui/src/components/flow/FlowRunConsole.css": {
+      "count": 1,
+      "reason": "The Flow run console's own two-pane geometry: at 768px the fixed 300px run list stacks above the run detail and the console scrolls as one page, so the detail is never a squeezed region that scrolls with nothing to focus (Gallery axe scrollable-region-focusable on project-legacy-flow). It is a builtin layout component, not a SplitPaneLayout surface."
     },
     "src-ui/src/components/home/HomeSlotNarrow.css": {
       "count": 1,
