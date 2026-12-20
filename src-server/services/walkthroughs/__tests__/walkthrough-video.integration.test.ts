@@ -46,10 +46,6 @@ test.skipIf(!ready)(
     let server: ReturnType<typeof serve> | undefined;
     try {
       const video = join(home, 'review.mp4');
-      const narration = '/tmp/fbspike/n.wav';
-      const audio = existsSync(narration)
-        ? ['-i', narration]
-        : ['-f', 'lavfi', '-i', 'sine=frequency=440:duration=14'];
       await runBoundedToolCapture(
         ffmpeg!,
         [
@@ -64,7 +60,10 @@ test.skipIf(!ready)(
           'lavfi',
           '-i',
           'color=c=blue:s=640x360:r=10:d=7',
-          ...audio,
+          '-f',
+          'lavfi',
+          '-i',
+          'sine=frequency=440:duration=14',
           '-filter_complex',
           '[0:v][1:v]concat=n=2:v=1:a=0[v]',
           '-map',
