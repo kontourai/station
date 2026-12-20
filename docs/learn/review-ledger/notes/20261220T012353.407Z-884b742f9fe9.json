@@ -1,0 +1,67 @@
+{
+  "revision": "126fd4adb5a20bccfcf58820ff115a39d3d7336f",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the member route evidence added to the Task workspace boundary. The test reaches the HTTP route and asserts identical denials and unchanged stored status for three Task identities. The module ownership map still matches.","inputs":["docs/architecture/module-map.md","src-ui/src/views/task-workspace/TaskOutputsSection.tsx","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked the Task graph projection, mutation refusals, and Project overview derivation. The projection exposes the reservation as a lock, the mutation preserves end-time semantics, and the overview still derives its attention groups separately from the Tasks board.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/services/projects/task-graph-service.ts","src-server/routes/orchestration/tasks.ts","packages/contracts/src/task-overview.ts"]},
+
+    {"path":"docs/decisions/ended-task-resume.md","note":"Checked the service diff around status writes and resume. The reservation and transition refusals have typed outcomes. The dated resume decision and the operator-only route with its separate lead and incarnation checks still apply.","inputs":["docs/decisions/ended-task-resume.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Checked the TaskRecord projection, status transition guard and resume transaction. The new status lock projection and Backlog label leave the stored status codes, end time and resume contract intact.","inputs":["docs/design/ended-task-resume.md","packages/contracts/src/task-graph.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/first-release-projects.md","note":"Checked projects-10 and projects-12 against the merged board, Task header and Overview. Verified stored-status placement, waiting and delivery flags, Share refusal and the canonical tabs with focused suites and Chromium.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/first-release.md","note":"Checked the Projects and Tasks detail referenced by the first-release overview. Slices 3.7 and 3.8 still implement one status-grouped Tasks view and the Overview, Chat, Plan and Details Task page.","inputs":["docs/design/first-release.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/design/project-task-room-history.md","note":"Checked the added member status-write refusal against the existing member Task history tests. The entire member route suite passed. The refusal fixture leaves history provenance, published answer reads and member identity handling intact.","inputs":["docs/design/project-task-room-history.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the catalog entry and mounted project-sharing target. It is a deep-link identity owned by System. The existing account and device preference routing and the sharing preview remain in place.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the new System catalog identity against the triage inventory. It reveals the existing previewed sharing control using the catalog and adds no new setting write or platform eligibility.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the dated target against the merged Task workspace, room Chat and API delta. The operator workspace now uses Overview and Chat and keeps the published member room path. The status refusals add no member capability. The historical target remains labeled as a target.","inputs":["docs/design/shared-task-channels.md","src-ui/src/views/TaskWorkspaceView.tsx","src-ui/src/views/task-workspace/TaskRoomPage.tsx","src-ui/src/workspace-panes/ProjectTaskRoomConversation.tsx","docs/reference/api.md"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked ChatDock’s changed transcript prefetch import and the shell slots. RequiredSlotHost still owns slot selection and safe fallback. The import relocation preserves the provider composition.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Checked the current member route evidence against the documented distinction between an exact shared answer and private execution. The new case denies member status writes uniformly. The existing membership, history and answer-refinement cases passed.","inputs":["docs/design/task-room-agent-requests.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"Checked the Task route diff and the Backlog label in the glossary. The route changes the local status refusal shape. Tracker identity, follow-up audience and import flow remain governed by the same owners.","inputs":["docs/design/tracker-backed-tasks.md","src-server/routes/orchestration/tasks.ts","docs/glossary.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked operator Share, review and member-link copy against the merged control and focused suite. The Settings link reveals the existing setup control. Showing a reason confers no account or Project access.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/project-page/ProjectTaskSharingControl.tsx","src-ui/src/views/project-page/__tests__/ProjectTaskSharingControl.test.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the cited member route test delta. The new status-write guard case is independent of the preview and keeps authorization separate from feature presentation. Existing preview-backed member cases passed.","inputs":["docs/guides/feature-previews.md","src-ui/src/hooks/useSurfaceVisibilityFlags.ts","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the ChatDock import change. The transcript prefetch provider moved beside the shared event window. The cited ChatDock shortcut handlers and approval focus route are unchanged by that move.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the Inbox and Chat caller after the shared prefetch import moved. The caller still mounts RequiredSlotHost and preserves the shell fallback described by this guide.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the updated Task workspace path and the composer. Terminal slash commands now ask for confirmation against the current owner before a scoped status write. The draft and Ask an agent paths retain their existing owners.","inputs":["docs/guides/starter-work.md","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Checked slices 3.7 and 3.8 against projects-10 and projects-12 after merging main. The work rows still point to six changes each, including the approved Share fix and canonical Task views.","inputs":["docs/plans/first-release-ui.md","docs/design/first-release-projects.md"]},
+
+    {"path":"docs/plans/multiplayer-access-control.md","note":"Checked the admission fixture and new equal member refusals for an admitted, outside and unknown Task. The suite passed. This verifies denial of the operator status write alongside the existing member read controls.","inputs":["docs/plans/multiplayer-access-control.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/plans/multiplayer-validation.md","note":"Checked the affected collaboration journey selectors. The renamed Chat tab still leads to the same presence, history and composer assertions. This review checks the selector reconciliation and does not claim a new live multiplayer run.","inputs":["docs/plans/multiplayer-validation.md","tests/project-task-room-collaboration.spec.ts"]},
+
+    {"path":"docs/plans/remote-delegation-recovery.md","note":"Checked Task Overview and Details after reconciliation. The remote delegation section remains on Overview and its pending attempt and recovery route are still reachable. No new live remote dispatch was run for this review.","inputs":["docs/plans/remote-delegation-recovery.md","src-ui/src/views/TaskWorkspaceView.tsx"]},
+
+    {"path":"docs/plans/task-experience-follow-through.md","note":"Checked the historical cache and recovery references against the scoped SDK status write, composer confirmation and updated Chat selectors in the reload journeys. These changes preserve the documented cache and draft owner paths without rerunning the historical live qualification.","inputs":["docs/plans/task-experience-follow-through.md","tests/task-room-reload-recovery.spec.ts","packages/sdk/src/query-domains/taskGraph.ts","src-ui/src/workspace-panes/TaskRoomComposer.tsx"]},
+
+    {"path":"docs/plans/task-tracker-sync-upstream-gaps.md","note":"Checked the glossary delta. The board calls stored triage Backlog. The mapping changes presentation only and does not add provider writes or close the recorded upstream gaps.","inputs":["docs/plans/task-tracker-sync-upstream-gaps.md","docs/glossary.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the System catalog entry against the campaign’s reveal and authority boundaries. The sharing highlight identifies an existing previewed control. Its mount and current request scope still govern the operator setup path.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Task status write contract and member route tests. Operator transition and lock refusals are typed 409s with persisted false, and the transition carries the two status codes. Member writes receive the same 403 across all three tested ids.","inputs":["docs/reference/api.md","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the renamed Chat tab, Linked chats on Overview, and kept audience review and member-link copy. The member HTTP suite passed including the status-write refusal. This review preserves the separately recorded collaboration acceptance run.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/project-page/ProjectTaskSharingControl.tsx","src-server/runtime/routes/__tests__/runtime-routes-task-room-members.test.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the generated registry against the System catalog and the mounted project-sharing id. Both 390 and 1440 px Chromium journeys verified reveal, focus, announcement and consumption of the highlight parameter.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the current Tasks List link, automation-owned refusal, and stored placement through the mounted UI tests. The list opens the existing Task and leaves automation dispatch to its owning chat.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the previewed Project sharing control and its new System highlight. The focusable container does not change preview eligibility, deployment precedence or the restart flow. Both Chromium reveal journeys passed.","inputs":["docs/user/settings.md","src-ui/src/hooks/useSurfaceVisibilityFlags.ts","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/AccountSharingSection.tsx"]},
+
+    {"path":"scripts/README.md","note":"Checked the resource manifest classification for the new Task layout suite. It owns Chromium and a local fixture. Focused execution ran all four layout cases under the manifest.","inputs":["scripts/README.md","scripts/vitest-resource-manifest.mjs"]}
+  ]
+}
