@@ -349,6 +349,91 @@ test.describe('Schedule run history', () => {
     await expect(page).toHaveURL(/\/automations$/);
   });
 
+  for (const { width, typing } of [
+    { width: 1440, typing: false },
+    { width: 390, typing: false },
+    { width: 1440, typing: true },
+  ]) {
+    test(`a delayed run link ${typing ? 'keeps typing in the dock' : 'takes focus before the resting dock'} at ${width}px`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockScheduleRunsApi(page);
+      let release!: () => void;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      const runs = /\/api\/runs(?:\?|$)/;
+      const requested = page.waitForRequest(runs);
+      // An early dock mounts under the inert launch dialog. Exercise a
+      // slower dock, which can take focus before the history read returns.
+      const chunk =
+        width === 390
+          ? /\/MobileInboxPanel(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/
+          : /\/DockStartComposer(?:-[^/]+\.js|\.tsx)(?:\?.*)?$/;
+      const loading = page.waitForRequest(chunk);
+      await page.route(chunk, async (route) => {
+        await page
+          .locator('.station-startup-frame')
+          .waitFor({ state: 'detached' });
+        await route.continue();
+      });
+      await page.route(runs, async (route) => {
+        await held;
+        await route.fallback();
+      });
+      const dock = page.locator('#chat-dock');
+      const draft = dock.getByRole('textbox', {
+        name: 'What would you like done?',
+      });
+      const row = page.getByRole('table').locator(`[data-run-id="${runId}"]`);
+      try {
+        await page.goto('/automations/daily-report?run=log-1&dock=open');
+        await Promise.all([requested, loading]);
+        // Force the order that exposes the race. The empty dock has mounted
+        // its focus target while the linked row is still unavailable.
+        const target =
+          width === 390
+            ? dock.getByRole('region', { name: 'Chats', exact: true })
+            : draft;
+        await expect(target).toBeVisible();
+        await expect(row).toHaveCount(0);
+        if (typing) {
+          await draft.click();
+          await page.keyboard.type('Keep this');
+        }
+      } finally {
+        release();
+      }
+      await expect(row).toBeVisible();
+      if (typing) {
+        await expect(draft).toBeFocused();
+        await page.keyboard.type(' draft');
+        await expect(draft).toHaveValue('Keep this draft');
+        return;
+      }
+      for (const colorScheme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme });
+        await expect(page.locator('html')).toHaveAttribute(
+          'data-theme',
+          colorScheme,
+        );
+        await page.screenshot({
+          path: testInfo.outputPath(`run-focus-${width}-${colorScheme}.png`),
+          animations: 'disabled',
+        });
+      }
+      await expect(row).toBeFocused();
+      await expect(row.getByRole('button', { name: 'Output' })).toBeInViewport({
+        ratio: 1,
+      });
+      const bounds = await row.boundingBox();
+      const dockBounds = await dock.boundingBox();
+      if (!bounds || !dockBounds) throw new Error('Missing run or dock bounds');
+      expect(bounds.y + bounds.height).toBeLessThanOrEqual(dockBounds.y);
+    });
+  }
+
   test('focuses the run named by the log id a scheduler toast carries', async ({
     page,
   }) => {
