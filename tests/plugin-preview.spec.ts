@@ -1,8 +1,9 @@
 /** Plugin preview modal journey. Route and lifecycle contracts live below UI. */
 
 import { fileURLToPath } from 'node:url';
-import { expect, test } from '@playwright/test';
+import { expect, test } from './helpers/authenticated-request';
 import { buildExamplePlugin } from './helpers/install-plugin';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
 const demoDir = fileURLToPath(
   new URL('../examples/demo-layout', import.meta.url),
@@ -26,9 +27,7 @@ test.describe('Plugin Preview Modal (UI)', () => {
       name: 'Install Plugin',
       exact: true,
     });
-    const source = install.getByPlaceholder(
-      'git@github.com:org/plugin.git or /local/path',
-    );
+    const source = install.getByRole('textbox', { name: 'Plugin source' });
     await expect(source).toBeVisible();
     await source.fill(demoDir);
 
@@ -66,4 +65,73 @@ test.describe('Plugin Preview Modal (UI)', () => {
       page.getByRole('heading', { name: 'Apps', level: 1 }),
     ).toBeVisible();
   });
+});
+
+test('phone shows a failed source, retries and reports a refusal before installation', async ({
+  page,
+  authenticatedRequest,
+}) => {
+  const kit = fileURLToPath(
+    new URL('../examples/portable-author-kit', import.meta.url),
+  );
+  const missing = `${kit}/${'noSuchPlugin'.repeat(9)}`;
+  const installRequests: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/plugins/install')
+      installRequests.push(request.method());
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/apps/library');
+  await page
+    .getByRole('button', { name: 'Install plugin', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Install Plugin',
+    exact: true,
+  });
+  const source = dialog.getByRole('textbox', { name: 'Plugin source' });
+  const browse = dialog.getByRole('button', {
+    name: 'Browse local plugin folders',
+  });
+  const submit = dialog.getByRole('button', { name: 'Install', exact: true });
+  await expect(submit).toBeDisabled();
+  for (const control of [source, browse, submit]) {
+    const bounds = await control.boundingBox();
+    expect(bounds?.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+    expect(bounds?.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+  }
+  await source.fill(missing);
+  await submit.click();
+  const error = dialog.getByRole('alert');
+  await expect(error).toContainText('Source not found');
+  await expect(source).toHaveAccessibleDescription(/noSuchPlugin/);
+  expect(
+    await error.evaluate((node) => node.scrollWidth <= node.clientWidth),
+  ).toBe(true);
+  await source.fill(kit);
+  await expect(error).toBeHidden();
+  await submit.click();
+  const preview = page.getByRole('dialog', { name: 'Install preview' });
+  await expect(preview).toContainText('Portable Author Kit');
+  await preview.getByRole('button', { name: 'Install', exact: true }).click();
+  const permission = page.getByRole('dialog', { name: 'Install this plugin?' });
+  await expect(permission).toContainText('agents.invoke');
+  await permission.getByRole('button', { name: 'Deny' }).click();
+  await expect(
+    page.getByText(
+      'Portable Author Kit was not installed. Nothing was added or changed.',
+      { exact: true },
+    ),
+  ).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await page.reload();
+  await expect(
+    page.getByRole('button', { name: 'Install plugin', exact: true }),
+  ).toBeVisible();
+  const inventory = await authenticatedRequest.get('/api/plugins');
+  expect(inventory.ok()).toBe(true);
+  expect((await inventory.json()).plugins).not.toContainEqual(
+    expect.objectContaining({ name: 'portable-author-kit' }),
+  );
+  expect(installRequests).toEqual([]);
 });

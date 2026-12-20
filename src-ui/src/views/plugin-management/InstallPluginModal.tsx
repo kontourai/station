@@ -50,18 +50,26 @@ export function InstallPluginModal({
       <div className="plugins__modal-body plugins__modal-body--visible">
         {installMessage && (
           <div
+            id="install-plugin-message"
+            role={installMessage.type === 'error' ? 'alert' : 'status'}
             className={`plugins__modal-message plugins__message--${installMessage.type}`}
           >
             {installMessage.text}
           </div>
         )}
         <div className="plugins__install plugins__install--modal">
-          <span className="plugins__install-prefix">$</span>
+          <label className="sr-only" htmlFor="install-plugin-source">
+            Plugin source
+          </label>
           <PathAutocomplete
+            id="install-plugin-source"
+            aria-describedby={
+              installMessage ? 'install-plugin-message' : undefined
+            }
             className="plugins__install-input"
             value={installSource}
             onChange={onChangeSource}
-            onSubmit={onInstall}
+            onSubmit={previewPending ? undefined : onInstall}
             placeholder="git@github.com:org/plugin.git or /local/path"
             disabled={installPending}
           />

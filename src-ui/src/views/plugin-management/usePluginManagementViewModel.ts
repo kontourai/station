@@ -120,8 +120,6 @@ export function usePluginManagementViewModel() {
   const { setLayout, updateParams } = useNavigation();
   const queryClient = useQueryClient();
   const { requestConsent, requestInstallConsent } = usePermissions();
-  // Optional: a removal's outcome is a toast, which reads at phone width
-  // too, where the empty list hides the detail pane's message.
   const toast = useToast(true);
   const { projects } = useProjects();
   const {
@@ -434,6 +432,14 @@ export function usePluginManagementViewModel() {
     );
   }
 
+  // The phone list hides the detail pane after removal or a declined install.
+  function reportListOutcome(text: string) {
+    if (toast) {
+      setMessage(null);
+      toast.showToast(text, undefined, undefined, undefined, 'success');
+    } else setMessage({ type: 'success', text });
+  }
+
   async function install(
     skipList?: string[],
     dataPolicy: 'preserve' | 'retain-and-reset' = 'preserve',
@@ -547,10 +553,7 @@ export function usePluginManagementViewModel() {
         setPreviewData(null);
         setShowInstallModal(false);
         setReinstall(null);
-        setMessage({
-          type: 'success',
-          text: installDeclinedMessage(displayName),
-        });
+        reportListOutcome(installDeclinedMessage(displayName));
         return;
       }
     }
@@ -911,26 +914,15 @@ export function usePluginManagementViewModel() {
         // A removal activates nothing, so a saved removal whose runtime reload
         // did not finish is completed by Station's next reconciliation.
         const unloading = Boolean(pluginLifecycleUnapplied(result));
-        const removed: PluginMessage = {
-          type: 'success',
-          text: unloading
+        reportListOutcome(
+          unloading
             ? kept
               ? `Removed ${name}, still unloading. Data and code kept.`
               : `Removed ${name}. It finishes unloading in the background.`
             : kept
               ? `Removed ${name}. Its data and code are retained.`
               : `Removed ${name}.`,
-        };
-        if (toast) {
-          setMessage(null);
-          toast.showToast(
-            removed.text,
-            undefined,
-            undefined,
-            undefined,
-            'success',
-          );
-        } else setMessage(removed);
+        );
         deselectPlugin();
         if (appSlugs.length > 0)
           removeAppsMutation.mutate(
@@ -1207,6 +1199,7 @@ export function usePluginManagementViewModel() {
     showInstallModal,
     setInstallSourceAndReset: (value: string) => {
       setInstallSource(value);
+      setInstallMessage(null);
       closePreview();
       // Editing the source means this is no longer the proposed install.
       if (activeProposal && !installMatchesProposal(activeProposal, value))
