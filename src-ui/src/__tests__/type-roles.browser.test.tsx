@@ -867,10 +867,11 @@ const ROLE_SIZES: Record<string, [phone: number[], desktop: number[]]> = {
     [14, 13, 12],
   ],
   // Inline and fenced code follow the chat size; a tool row's are the code
-  // role and, for its ids, the label role.
+  // role and, for its ids, the label role. The shared Keycap (#5899) draws a
+  // shortcut at the label size, 13 (only where a keyboard is: desktop).
   'monospace/code': [
     [12.6, 12, 11],
-    [12.6, 12, 11],
+    [12.6, 12, 11, 13],
   ],
   // A sheet's rows are the kit's large text; a row's hint is not raised.
   'menu row': [[18, 13], [13]],
