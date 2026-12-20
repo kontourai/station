@@ -5784,7 +5784,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                   return snapshot;
               },
               taskId: activeOrchestrationSession?.inputOrigin?.taskId,
-              station: conversationConnection,
+              hostInventory: hostConversation && !activeSession.replay,
+              stationName: chatStationName,
               projectId: inventoryProjectId,
               conversationCanMutate,
               answer:

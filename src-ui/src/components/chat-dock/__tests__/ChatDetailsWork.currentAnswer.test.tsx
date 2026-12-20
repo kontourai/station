@@ -112,6 +112,7 @@ function work() {
     <ChatDetailsWork
       sessionId={scope.sessionId}
       messages={[]}
+      hostInventory
       conversationCanMutate={false}
       answer={scope}
     />
@@ -123,6 +124,19 @@ function renderWork(client = new QueryClient()) {
   return client;
 }
 
+function ParentNavigation({ navigateParent }: { navigateParent: () => void }) {
+  useKeyboardShortcut(
+    'app.escapeUp',
+    'Escape',
+    [],
+    'Go up one level',
+    navigateParent,
+    true,
+    -100,
+  );
+  return null;
+}
+
 describe('Work, current-answer scope', () => {
   test('Escape closes Details without also firing the real parent navigation shortcut', async () => {
     vi.stubGlobal(
@@ -131,21 +145,9 @@ describe('Work, current-answer scope', () => {
     );
     const navigateParent = vi.fn();
     const close = vi.fn();
-    function ParentNavigation() {
-      useKeyboardShortcut(
-        'app.escapeUp',
-        'Escape',
-        [],
-        'Go up one level',
-        navigateParent,
-        true,
-        -100,
-      );
-      return null;
-    }
     render(
       <KeyboardShortcutsProvider>
-        <ParentNavigation />
+        <ParentNavigation navigateParent={navigateParent} />
         <QueryClientProvider client={new QueryClient()}>
           <SessionContextSheet
             anchorRef={{ current: null }}

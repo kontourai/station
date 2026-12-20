@@ -19,7 +19,6 @@ import {
 } from '@kontourai/station-sdk/session-inventory';
 import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
 import { useEffect, useMemo, useState } from 'react';
-import type { StationConnection } from '../../connections/station-connection';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ChatMessage } from '../../types';
 import { formatDateTime } from '../../utils/relativeTime';
@@ -338,7 +337,8 @@ export function ChatDetailsWork({
   sessionId,
   messages: liveMessages,
   readTranscript,
-  station,
+  hostInventory,
+  stationName,
   projectId,
   taskId,
   conversationCanMutate,
@@ -352,7 +352,8 @@ export function ChatDetailsWork({
   readTranscript?: () =>
     | { messages: readonly ChatMessage[]; hasEarlierMessages: boolean }
     | undefined;
-  station?: StationConnection | null;
+  hostInventory: boolean;
+  stationName?: string;
   projectId?: string;
   taskId?: string;
   conversationCanMutate: boolean;
@@ -413,7 +414,9 @@ export function ChatDetailsWork({
     );
   const authority = useHostRequestAuthorityScope();
   const canRead =
-    !station && authority?.isCurrent() === true && Boolean(scope.sessionId);
+    hostInventory &&
+    authority?.isCurrent() === true &&
+    Boolean(scope.sessionId);
   const inventory = useSessionInventoryQuery(scope, {
     enabled: canRead,
     requestScope: authority ?? undefined,
@@ -505,7 +508,7 @@ export function ChatDetailsWork({
         >
           {answer ? 'This answer' : 'Latest answer'}
         </Button>
-        {taskId && sessionId && !station && (
+        {taskId && sessionId && hostInventory && (
           <Button
             variant="secondary"
             aria-pressed={scope.kind === 'kept-in-task'}
@@ -527,11 +530,8 @@ export function ChatDetailsWork({
           }
         />
       )}
-      {station && (
-        <Empty
-          variant="compact"
-          label={`Inventory stays on ${station.stationName}.`}
-        />
+      {stationName && !hostInventory && (
+        <Empty variant="compact" label={`Inventory stays on ${stationName}.`} />
       )}
       {scope.kind === 'kept-in-task' ? (
         <section>

@@ -82,6 +82,7 @@ export function ChildChatActionsSheet({
                 componentProps={{
                   sessionId: threadId,
                   messages: [],
+                  hostInventory: true,
                   conversationCanMutate: false,
                   onCloseDetails: onClose,
                 }}

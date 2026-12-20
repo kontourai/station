@@ -75,7 +75,7 @@ function groups(items: StationSessionOutputRow[]): SessionInventoryV2Group[] {
   });
 }
 
-function mount(projectId?: string, binding = true) {
+function mount(projectId?: string, binding = true, hostInventory = true) {
   const posts: unknown[] = [];
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -168,6 +168,8 @@ function mount(projectId?: string, binding = true) {
       <ChatDetailsWork
         sessionId={sessionId}
         messages={[]}
+        hostInventory={hostInventory}
+        stationName={hostInventory ? undefined : 'Peer Station'}
         projectId={projectId}
         conversationCanMutate
       />
@@ -224,3 +226,12 @@ test.each([
     expect(transport).toHaveBeenCalledTimes(expectedRequests);
   },
 );
+
+test('a chat owned by another Station never reads Work from the host', async () => {
+  const { client, transport } = mount('project-1', true, false);
+  expect(
+    await screen.findByText('Inventory stays on Peer Station.'),
+  ).toBeTruthy();
+  expect(client.isFetching()).toBe(0);
+  expect(transport).not.toHaveBeenCalled();
+});
