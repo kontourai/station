@@ -339,7 +339,7 @@ const markersFixture = `
                 ) : (
                   <MessageBubble msg={msg} idx={idx}
                     activeSession={{id: 'thread-1', agentSlug: 'agent', messageCount: 99}} agents={[]}
-                    chatFontSize={14} showReasoning={false} showToolDetails={false} onCopy={() => {}} />
+                    chatFontSize={14} showReasoning={false} onCopy={() => {}} />
                 )}
               </article>
             ))}

@@ -331,7 +331,7 @@ export async function tailFixture(
       },[]);
       return <QueryClientProvider client={client}><ChatWorkspacePreviewContext.Provider value={workspace}>
         <div className="chat-dock__body" style={{height:${dockHeight ? `${dockHeight}` : "'100vh'"},flex:'none',display:covered?'none':'flex',flexDirection:'column'}}>
-          <Reader><ChatMessageList activeSession={session} fontSize={14} showReasoning={false} showToolDetails composerLayoutReservationRef={reservation} onReaderPlaceChange={place=>{window.__readerPlace=place;}}
+          <Reader><ChatMessageList activeSession={session} fontSize={14} showReasoning={false} composerLayoutReservationRef={reservation} onReaderPlaceChange={place=>{window.__readerPlace=place;}}
             layoutHeight={layoutHeight} readerPositionKey={${readerPositions}?'reader:'+session.id:undefined} readerHistory={${readerPositions}?'ready':undefined}
             approvalEvents={request?requestEvents(request):[]} approvalEventsSettled/></Reader>
           <Notice kind={notice}/>

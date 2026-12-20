@@ -31,6 +31,10 @@ export function conversationPartToContentParts(
     sourceEventId: part.sourceEventId,
     toolName: part.toolName,
     ...(part.toolKind !== undefined ? { toolKind: part.toolKind } : {}),
+    ...(part.toolTitle !== undefined ? { toolTitle: part.toolTitle } : {}),
+    ...(part.toolServerTitle !== undefined
+      ? { toolServerTitle: part.toolServerTitle }
+      : {}),
     args: part.args,
     result: part.result,
     output: part.output,

@@ -342,8 +342,6 @@ function renderDock({
         chatFontSize={14}
         dockHeight={400}
         showStatsPanel={false}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
@@ -2102,8 +2100,6 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
           chatFontSize={14}
           dockHeight={400}
           showStatsPanel={false}
-          showReasoning={false}
-          showToolDetails={false}
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
@@ -2255,8 +2251,6 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
             chatFontSize: 14,
             dockHeight: 400,
             showStatsPanel: false,
-            showReasoning: false,
-            showToolDetails: false,
             modelSupportsAttachments: false,
             fileAttachmentsSupported: false,
             availableModels: [],

@@ -176,7 +176,7 @@ export async function turnRailBrowserFixture({
       return <QueryClientProvider client={client}>
         <div className="chat-dock__body" style={{height:${dockHeight},display:'flex',flexDirection:'column'}}>
           <ChatDockHeaderMoreMenu actions={[{key:"browse-turns",label:"Browse turns",onSelect:()=>requestTurnBrowser(session.id)}]}/>
-          <ChatMessageList activeSession={session} fontSize={14} showReasoning={false} showToolDetails={false}/>
+          <ChatMessageList activeSession={session} fontSize={14} showReasoning={false}/>
           <div className="chat-input" style={{flex:'none'}}><div className="chat-input__meta" style={{display:'flex',minHeight:44,padding:8}}><div className="chat-input__settings"><button type="button" className="choice-trigger" style={{minHeight:44}}>Agent: Dev Agent</button></div><div className="chat-input__activity"/></div></div>
         </div>
       </QueryClientProvider>;

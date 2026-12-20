@@ -182,7 +182,6 @@ function renderList(
         activeSession={next}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
         {...nextExtra}
       />
@@ -689,7 +688,6 @@ describe('#3862 follow-ups', () => {
           activeSession={session(30)}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           renderOverride={(message) => <>{message.content}</>}
         />
       </KeyboardShortcutsProvider>,
@@ -785,7 +783,6 @@ describe('Escape with the app shortcut dispatcher', () => {
           activeSession={session(30)}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           renderOverride={(message) => <>{message.content}</>}
         />
       </KeyboardShortcutsProvider>,

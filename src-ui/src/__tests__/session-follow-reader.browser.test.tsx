@@ -32,7 +32,7 @@ const sessionFixture = (
         <button onClick={()=>setHeight(h=>h+100)}>Grow</button><button onClick={()=>{setIdentity('next');setReady(false);setHeight(200)}}>Switch session</button><button onClick={()=>{setReady(true);setHeight(2400)}}>Load</button>
         <div id="scroll" tabIndex={0} ref={scrollRef} style={{height:300,overflow:'auto'}}>
           <div id="above" style={{height:${sibling === 'above' ? 200 : 0}}}/>
-          {mounted && <ChatMessageList activeSession={session} fontSize={14} showReasoning={false} showToolDetails={false}
+          {mounted && <ChatMessageList activeSession={session} fontSize={14} showReasoning={false}
             externalScrollContainerRef={scrollRef} preserveReading={${preserveReading}} emptyState={<div id="content" style={{height}}/>}/> }
           <div id="below" style={{height:${sibling === 'below' ? 200 : 0}}}/>
         </div>

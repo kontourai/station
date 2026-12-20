@@ -208,7 +208,6 @@ describe('MCPToolUIFrame', () => {
               textContent=""
               chatFontSize={14}
               showReasoning={false}
-              showToolDetails={false}
               isStreamingMessage={false}
             />
             <RightRegion />
@@ -388,7 +387,6 @@ describe('MCPToolUIFrame', () => {
             textContent=""
             chatFontSize={14}
             showReasoning={false}
-            showToolDetails={false}
             isStreamingMessage={false}
             foldWork
           />
@@ -593,6 +591,7 @@ describe('MCPToolUIFrame', () => {
           },
         ]);
       });
+      // A one-word tool half could be a path, so it is shown as written.
       expect(screen.getByText('Used engine-only/read')).toBeTruthy();
       expect(
         screen.queryByText(
@@ -2988,7 +2987,6 @@ function renderTranscriptCalls(
         textContent=""
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         isStreamingMessage={false}
         foldWork={foldWork}
       />

@@ -188,7 +188,7 @@ async function transcriptFixture(width: number, virtual = false) {
         ) : (
           <MessageBubble msg={msg} idx={idx}
             activeSession={{id: 'thread-1', agentSlug: 'agent', messageCount: 99}} agents={agents}
-            chatFontSize={14} showReasoning={false} showToolDetails={false}
+            chatFontSize={14} showReasoning={false}
             onCopy={() => {}} />
         )}
       </article>

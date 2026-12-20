@@ -68,7 +68,6 @@ describe('MessageBubble transcript marker (station#3415)', () => {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         anchorKey="row-1"
       />,
@@ -171,7 +170,6 @@ describe('paged turn Markdown', () => {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         anchorKey={assistant.id}
       />

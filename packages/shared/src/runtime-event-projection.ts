@@ -1435,6 +1435,10 @@ function createRuntimeMessageProjection(
             // Same upsert-by-call-id rule as the ordinary path below.
             if (ev.toolName !== undefined) lateExisting.toolName = ev.toolName;
             if (ev.toolKind !== undefined) lateExisting.toolKind = ev.toolKind;
+            if (ev.toolTitle !== undefined)
+              lateExisting.toolTitle = ev.toolTitle;
+            if (ev.toolServerTitle !== undefined)
+              lateExisting.toolServerTitle = ev.toolServerTitle;
             if (ev.arguments !== undefined) lateExisting.args = ev.arguments;
             if (ev.spilledContent) lateExisting.contentThreadId = ev.threadId;
             markLateBoundContent(lateExisting);
@@ -1446,6 +1450,10 @@ function createRuntimeMessageProjection(
             toolCallId: ev.toolCallId,
             toolName: ev.toolName,
             ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
+            ...(ev.toolTitle !== undefined ? { toolTitle: ev.toolTitle } : {}),
+            ...(ev.toolServerTitle !== undefined
+              ? { toolServerTitle: ev.toolServerTitle }
+              : {}),
             args: ev.arguments,
             state: 'call',
             ...(ev.spilledContent ? { contentThreadId: ev.threadId } : {}),
@@ -1469,6 +1477,9 @@ function createRuntimeMessageProjection(
         if (existing) {
           if (ev.toolName !== undefined) existing.toolName = ev.toolName;
           if (ev.toolKind !== undefined) existing.toolKind = ev.toolKind;
+          if (ev.toolTitle !== undefined) existing.toolTitle = ev.toolTitle;
+          if (ev.toolServerTitle !== undefined)
+            existing.toolServerTitle = ev.toolServerTitle;
           if (ev.arguments !== undefined) existing.args = ev.arguments;
           if (ev.spilledContent) existing.contentThreadId = ev.threadId;
           markLateBoundContent(existing);
@@ -1481,6 +1492,10 @@ function createRuntimeMessageProjection(
           toolCallId: ev.toolCallId,
           toolName: ev.toolName,
           ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
+          ...(ev.toolTitle !== undefined ? { toolTitle: ev.toolTitle } : {}),
+          ...(ev.toolServerTitle !== undefined
+            ? { toolServerTitle: ev.toolServerTitle }
+            : {}),
           args: ev.arguments,
           purpose: ev.purpose,
           state: 'call',

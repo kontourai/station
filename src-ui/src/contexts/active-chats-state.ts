@@ -152,6 +152,9 @@ export type ChatContentPart = {
   toolName?: string;
   /** See `MessagePart.toolKind`: the engine's own category, when reported. */
   toolKind?: string;
+  /** See `MessagePart.toolTitle` and `toolServerTitle`. */
+  toolTitle?: string;
+  toolServerTitle?: string;
   purpose?: string;
   server?: string;
   originalName?: string;

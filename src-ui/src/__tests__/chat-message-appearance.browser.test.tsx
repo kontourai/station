@@ -21,7 +21,7 @@ async function messageFixture(message: object, width = 390, workspace = false) {
             <article className="chat-message-anchor">
               <MessageBubble msg={${JSON.stringify(message)}} idx={0}
                 activeSession={{id: 'thread-1', agentSlug: 'agent'}} agents={[]}
-                chatFontSize={14} showReasoning={false} showToolDetails={false}
+                chatFontSize={14} showReasoning={false}
                 onCopy={() => {}} />
             </article>
           </div>
@@ -278,7 +278,7 @@ async function transcriptFixture(
                 <article className="chat-message-anchor" key={idx}>
                   <MessageBubble msg={msg} idx={idx}
                     activeSession={{id: 'thread-1', agentSlug: 'agent', messageCount: 99}} agents={[]}
-                    chatFontSize={14} showReasoning={false} showToolDetails={false}
+                    chatFontSize={14} showReasoning={false}
                     onCopy={() => {}} />
                 </article>
               ))}

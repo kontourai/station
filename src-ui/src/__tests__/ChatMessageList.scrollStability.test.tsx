@@ -146,7 +146,6 @@ function renderList(props: Props = {}) {
       activeSession={base}
       fontSize={14}
       showReasoning={false}
-      showToolDetails={false}
       renderOverride={(message) => <>{message.content}</>}
       {...props}
     />,
@@ -177,7 +176,6 @@ function renderList(props: Props = {}) {
         activeSession={base}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         renderOverride={(message) => <>{message.content}</>}
         {...props}
         {...next}
@@ -390,7 +388,6 @@ describe('Scroll to bottom', () => {
           activeSession={session()}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           externalScrollContainerRef={{ current: scroller }}
           renderOverride={(message) => <>{message.content}</>}
         />,
