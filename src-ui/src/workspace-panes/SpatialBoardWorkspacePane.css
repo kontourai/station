@@ -69,6 +69,9 @@
   padding: 0;
   border: 0;
 }
+.spatial-board__camera button {
+  min-inline-size: var(--form-touch-target-min, auto);
+}
 .spatial-board__camera legend {
   padding: 0;
 }
@@ -284,13 +287,6 @@
   .spatial-board__title label,
   .spatial-board__add label {
     flex-basis: auto;
-    width: 100%;
-    min-width: 0;
-  }
-  .spatial-board__title input,
-  .spatial-board__add input,
-  .spatial-board__add select {
-    box-sizing: border-box;
     width: 100%;
     min-width: 0;
   }

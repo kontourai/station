@@ -174,9 +174,7 @@
   gap: var(--k-space-2);
   font-size: var(--k-text-sm);
 }
-.personal-board-workspace input,
-.personal-board-workspace textarea,
-.personal-board-workspace select {
+.personal-board-workspace :where(input, textarea, select) {
   width: 100%;
   min-height: 44px;
   padding: var(--k-space-2) var(--k-space-3);

@@ -214,6 +214,19 @@ test.describe
       await expect(openCanvas).toBeHidden();
 
       await page.setViewportSize({ width: 390, height: 844 });
+      for (const control of [
+        page.getByLabel('Board title'),
+        kind,
+        id,
+        page.getByRole('button', { name: 'Zoom in' }),
+        page.getByRole('button', { name: 'Zoom out' }),
+      ]) {
+        await expect(control).toBeVisible();
+        const box = await control.boundingBox();
+        expect(
+          Math.min(box?.width ?? 0, box?.height ?? 0),
+        ).toBeGreaterThanOrEqual(44);
+      }
       await expect(
         page.getByRole('button', { name: 'Open canvas' }),
       ).toBeVisible();

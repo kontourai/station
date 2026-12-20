@@ -49,6 +49,7 @@ export function BoardTitleEditor({ board }: { board: SpatialBoard }) {
       <label>
         Board title
         <input
+          className="editor-input"
           aria-label="Board title"
           value={value}
           onFocus={() => setEditing(true)}
@@ -230,6 +231,7 @@ export function AddPinForm({
         <label>
           Reference kind
           <select
+            className="editor-select"
             ref={initialFieldRef}
             value={kind}
             onChange={(event) => setKind(event.target.value as typeof kind)}
@@ -247,7 +249,11 @@ export function AddPinForm({
         </label>
         <label>
           Exact reference ID
-          <input value={id} onChange={(event) => setId(event.target.value)} />
+          <input
+            className="editor-input"
+            value={id}
+            onChange={(event) => setId(event.target.value)}
+          />
         </label>
         {['task', 'review-receipt', 'flow-run', 'artifact'].includes(kind) && (
           <label>
@@ -259,6 +265,7 @@ export function AddPinForm({
                   ? 'Exact Project slug'
                   : 'Exact run ID'}
             <input
+              className="editor-input"
               value={scope}
               onChange={(event) => setScope(event.target.value)}
             />
@@ -268,6 +275,7 @@ export function AddPinForm({
           <label>
             Exact gate ID (optional)
             <input
+              className="editor-input"
               value={gateId}
               onChange={(event) => setGateId(event.target.value)}
             />
