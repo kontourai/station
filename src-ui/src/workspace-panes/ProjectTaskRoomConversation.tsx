@@ -883,41 +883,6 @@ export function ProjectTaskRoomConversation({
             />
           )}
         />
-        {records
-          .filter(
-            (record) =>
-              record.body.kind === 'live-work-finished' &&
-              record.body.outcome === 'completed' &&
-              !records.some(
-                (answer) =>
-                  answer.execution?.sessionId ===
-                  (record.body.kind === 'live-work-finished'
-                    ? record.body.sessionId
-                    : undefined),
-              ),
-          )
-          .map(
-            (record) =>
-              record.body.kind === 'live-work-finished' && (
-                <p
-                  key={`unposted:${record.sequence}`}
-                  className="task-room-inline-status"
-                  role="status"
-                >
-                  Answer couldn't be posted ·{' '}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() =>
-                      record.body.kind === 'live-work-finished' &&
-                      void openRun(record.body.sessionId)
-                    }
-                  >
-                    Open full run
-                  </Button>
-                </p>
-              ),
-          )}
         {!thread && notice && (
           <p className="task-room-inline-status" role="status">
             {notice}
