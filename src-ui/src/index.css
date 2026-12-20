@@ -3206,14 +3206,16 @@ button:hover:where(:not(:disabled)) {
   opacity: 0.8;
 }
 
-/* Activity indicator */
-/* Maximize button */
+/* Maximize button: the height of the icon buttons beside it, so the region
+   bar's generic controls and Chat's own sit in the same header height and
+   the dock below does not move when Chat's arrive. Touch widths raise both
+   to 44px. */
 .chat-dock__maximize-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: var(--space-2);
-  min-height: 32px;
+  min-height: 28px;
   font-size: var(--k-text-sm);
   font-weight: 500;
   line-height: 1;

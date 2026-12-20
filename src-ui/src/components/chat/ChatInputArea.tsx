@@ -501,6 +501,11 @@ interface ChatInputAreaProps {
    * just attach + mic + model + Send.
    */
   secondaryActions?: ComposerActionsMenuProps;
+  /**
+   * The menu is withheld only until the chat's open read answers: its slot is
+   * held so the controls beside it do not move when it arrives.
+   */
+  secondaryActionsPending?: boolean;
   /** The visible, context-preserving Agent handoff entry point. */
   agentLabel?: string;
   agentIcon?: React.ReactNode;
@@ -1130,6 +1135,7 @@ function ChatInputAreaContent({
   onVoiceStart,
   onVoiceStop,
   secondaryActions,
+  secondaryActionsPending = false,
   agentLabel,
   agentIcon,
   agentIconEngine,
@@ -3250,14 +3256,24 @@ function ChatInputAreaContent({
               )
             }
           </ComposerVoice>
-          {!phoneCompact && !startPending && secondaryActions && (
-            <ComposerActionsMenu
-              {...secondaryActions}
-              onStartMention={
-                mentionAutocompleteAvailable ? startMention : undefined
-              }
-            />
-          )}
+          {!phoneCompact &&
+            !startPending &&
+            (secondaryActions ? (
+              <ComposerActionsMenu
+                {...secondaryActions}
+                onStartMention={
+                  mentionAutocompleteAvailable ? startMention : undefined
+                }
+              />
+            ) : (
+              secondaryActionsPending && (
+                <span
+                  aria-hidden="true"
+                  className="composer-actions-menu__held"
+                  style={{ flex: 'none', inlineSize: 44, blockSize: 44 }}
+                />
+              )
+            ))}
           {!startPending && (
             <React.Suspense fallback={null}>
               <PortableDraftsMenu

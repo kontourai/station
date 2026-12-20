@@ -23,6 +23,15 @@ function DefaultAccount({
   const current = !accounts.isError
     ? accounts.data?.accounts.find((account) => account.ref === ref)
     : undefined;
+  // The row arrived with the accounts read and pushed Approvals and the cards
+  // below down; while that read is out it holds its line.
+  if (accounts.isPending)
+    return (
+      <>
+        <dt>Account</dt>
+        <dd className="project-overview__pending">Checking</dd>
+      </>
+    );
   return current?.label ? (
     <>
       <dt>Account</dt>

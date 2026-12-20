@@ -3791,6 +3791,13 @@ function LiveConversationBody({
               activeSession.requestedProviderOptions ??
               activeSession.providerOptions
             }
+            // The dock's menu props wait on the same open read, so a
+            // resolving host chat holds the slot the menu almost always takes.
+            secondaryActionsPending={
+              resolvingOpen &&
+              !recoveryOpen &&
+              (!station || station.routeKind === 'host')
+            }
             secondaryActions={
               recoveryOpen || resolvingOpen || busyOpen
                 ? undefined

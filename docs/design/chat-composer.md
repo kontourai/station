@@ -1718,7 +1718,9 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    Coding**, which the chat's own menu offers (the desktop header also keeps a
    button for it). Panel toggles (Changed files, Task
    context) are not composer actions: they are rows of the dock header's More menu
-   and of the phone's Actions sheet.
+   and of the phone's Actions sheet. On desktop the menu appears once the chat's
+   open read answers; while that read is out the composer holds its 44px slot, so
+   the controls beside it do not move when it arrives.
    With both `side-chats` and `chat-workspace` enabled, the shared chat header
    lists **Open a side chat** in its menu's **Continue elsewhere** group, with
    **Re-reads this chat** as its hint. A chat with no finished reply has nothing

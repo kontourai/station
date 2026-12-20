@@ -1122,8 +1122,10 @@ turn whose cause Station did not record. It also skips a Task that is done,
 canceled or blocked, a chat that has moved on since, and a turn that was itself
 such a continuation, so a second restart does not continue it again. It uses
 the same key as **Continue**, so the agent is continued once whichever comes
-first. A continuation that needs to start the agent's engine waits for
-engine-start capacity.
+first. If the engine is at capacity, Station queues the note. Before sending
+it, Station checks again, even after another restart. It skips the note if
+you turned off the preview, the chat moved on, or the Task is done, canceled
+or blocked. Resuming a finished Task leaves its former lead stopped.
 
 **Stale checkout warning** (`stale-project-checkout`): an agent started in a
 Project reads that checkout's instructions, so a checkout far behind its
