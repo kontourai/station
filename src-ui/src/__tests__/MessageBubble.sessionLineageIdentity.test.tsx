@@ -60,7 +60,6 @@ describe('MessageBubble session-lineage identity (station#4240)', () => {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         onForkFromTurn={onForkFromTurn}
       />,
@@ -139,7 +138,6 @@ describe('MessageBubble session-lineage identity (station#4240)', () => {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         onForkFromTurn={onForkFromTurn}
       />,
@@ -174,7 +172,6 @@ describe('MessageBubble session-lineage identity (station#4240)', () => {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
         onForkFromTurn={vi.fn()}
       />,
@@ -211,7 +208,6 @@ describe('MessageBubble session-lineage identity (station#4240)', () => {
         }
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
       />,
     );
@@ -237,7 +233,6 @@ describe('MessageBubble session-lineage identity (station#4240)', () => {
         agents={[{ slug: 'claude', name: 'Current Claude Agent' }] as never}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
       />,
     );
@@ -259,7 +254,6 @@ describe('MessageBubble session-lineage identity (station#4240)', () => {
         agents={[]}
         chatFontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onCopy={() => {}}
       />,
     );

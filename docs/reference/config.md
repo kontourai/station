@@ -479,7 +479,8 @@ or [owner-device standing](../security/remote-access-threat-model.md#owner-devic
 not from a caller-supplied query or the socket address alone. That locality is
 minted through local-grant secret possession or a qualifying same-machine
 UI-bootstrap exchange. With the `pinned-local-host` Feature Preview,
-[host enrollment](api.md#enroll-a-local-client-preview) mints it too. Pairing codes, access requests, operator credentials,
+[host enrollment](api.md#enroll-a-local-client-preview) mints it too; its
+`browser` purpose mints only the UI-bootstrap token. Pairing codes, access requests, operator credentials,
 and remote browser bootstrap do not by themselves earn it. UI-bootstrap keeps
 its distinct mint kind and does not gain the consent broker's local-grant
 approval authority.

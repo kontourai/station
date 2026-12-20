@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Re-checked integration guidance citing the contracts reference: the engine-tool-phrases paragraph gained optional ToolStartedEvent display names; integration routes and published subpaths unchanged.","inputs":["docs/guides/integrating-station.md","docs/reference/contracts.md"]}
+  ]
+}

@@ -234,8 +234,6 @@ function DockFixture({
         chatFontSize={14}
         dockHeight={400}
         showStatsPanel={false}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}

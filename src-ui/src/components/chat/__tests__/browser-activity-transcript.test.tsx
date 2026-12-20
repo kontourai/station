@@ -197,7 +197,6 @@ test('a settled card retains the pending approval and answers its exact request'
             textContent=""
             chatFontSize={14}
             showReasoning={false}
-            showToolDetails
             isStreamingMessage={false}
             onToolApproval={approve}
           />

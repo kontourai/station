@@ -31,6 +31,10 @@ afterEach(() => {
 
 const REASONING = 'inspect the request compare the evidence choose the answer';
 
+/** The expanded body. A closed row shows the step's headline, which for a
+ * one-sentence step is all of it, so "hidden" is read off the body. */
+const reasoningBody = () => document.querySelector('.reasoning-section__body');
+
 function reasoningSection(content = REASONING) {
   return (
     <ReasoningSection content={content} fontSize={14} show hasAnswerText />
@@ -45,8 +49,10 @@ describe('reasoning disclosure (station#55)', () => {
     ).join(' ');
     render(reasoningSection(content));
 
+    // Closed, the row leads with what the step is about (its first
+    // sentence, cut to one line), then its size.
     const summary = screen.getByRole('button', {
-      name: 'Reasoning · 1,240 words',
+      name: /^Reasoning: word0 word1 .*… · 1,240 words$/u,
     });
     expect(summary.getAttribute('aria-expanded')).toBe('false');
     expect(screen.queryByText(content)).toBeNull();
@@ -58,18 +64,18 @@ describe('reasoning disclosure (station#55)', () => {
 
     fireEvent.click(summary);
     expect(summary.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText(REASONING)).toBeTruthy();
+    expect(reasoningBody()?.textContent).toBe(REASONING);
 
     fireEvent.click(summary);
     expect(summary.getAttribute('aria-expanded')).toBe('false');
-    expect(screen.queryByText(REASONING)).toBeNull();
+    expect(reasoningBody()).toBeNull();
 
     summary.focus();
     expect(document.activeElement).toBe(summary);
     // Enter/Space on a native focused button dispatches a detail=0 click.
     fireEvent.click(summary, { detail: 0 });
     expect(summary.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText(REASONING)).toBeTruthy();
+    expect(reasoningBody()?.textContent).toBe(REASONING);
   });
 
   test('keeps disclosure state isolated per message', () => {
@@ -95,8 +101,11 @@ describe('reasoning disclosure (station#55)', () => {
 
     expect(summaries[0].getAttribute('aria-expanded')).toBe('true');
     expect(summaries[1].getAttribute('aria-expanded')).toBe('false');
-    expect(screen.getByText('first private trace')).toBeTruthy();
-    expect(screen.queryByText('second private trace')).toBeNull();
+    expect(
+      [...document.querySelectorAll('.reasoning-section__body')].map(
+        (body) => body.textContent,
+      ),
+    ).toEqual(['first private trace']);
   });
 
   test('real message parts auto-expand reasoning-only streaming state and collapse when answer text arrives', async () => {
@@ -107,12 +116,11 @@ describe('reasoning disclosure (station#55)', () => {
         textContent=""
         chatFontSize={14}
         showReasoning
-        showToolDetails={false}
         isStreamingMessage
       />,
     );
 
-    expect(screen.getByText(REASONING)).toBeTruthy();
+    expect(reasoningBody()?.textContent).toBe(REASONING);
     expect(
       screen
         .getByRole('button', { name: /Reasoning/ })
@@ -125,7 +133,6 @@ describe('reasoning disclosure (station#55)', () => {
         textContent=""
         chatFontSize={14}
         showReasoning
-        showToolDetails={false}
         isStreamingMessage
       />,
     );
@@ -136,7 +143,7 @@ describe('reasoning disclosure (station#55)', () => {
         .getByRole('button', { name: /Reasoning/ })
         .getAttribute('aria-expanded'),
     ).toBe('false');
-    expect(screen.queryByText(REASONING)).toBeNull();
+    expect(reasoningBody()).toBeNull();
   });
 
   test('a user-opened streaming disclosure stays open when answer text arrives', async () => {
@@ -147,7 +154,6 @@ describe('reasoning disclosure (station#55)', () => {
         textContent=""
         chatFontSize={14}
         showReasoning
-        showToolDetails={false}
         isStreamingMessage
       />,
     );
@@ -165,14 +171,13 @@ describe('reasoning disclosure (station#55)', () => {
         textContent=""
         chatFontSize={14}
         showReasoning
-        showToolDetails={false}
         isStreamingMessage
       />,
     );
 
     await waitFor(() => expect(screen.getByText('pong')).toBeTruthy());
     expect(summary.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText(REASONING)).toBeTruthy();
+    expect(reasoningBody()?.textContent).toBe(REASONING);
   });
 
   test('an explicit choice survives the streaming -> settled remount', () => {
@@ -192,7 +197,7 @@ describe('reasoning disclosure (station#55)', () => {
         .getByRole('button', { name: /Reasoning/ })
         .getAttribute('aria-expanded'),
     ).toBe('true');
-    expect(screen.getByText(REASONING)).toBeTruthy();
+    expect(reasoningBody()?.textContent).toBe(REASONING);
   });
 
   test('an explicit close also survives the remount', () => {
@@ -231,7 +236,6 @@ describe('reasoning disclosure (station#55)', () => {
         textContent=""
         chatFontSize={14}
         showReasoning
-        showToolDetails={false}
         isStreamingMessage
       />,
     );
@@ -246,7 +250,6 @@ describe('reasoning disclosure (station#55)', () => {
         textContent=""
         chatFontSize={14}
         showReasoning
-        showToolDetails={false}
         isStreamingMessage
       />,
     );

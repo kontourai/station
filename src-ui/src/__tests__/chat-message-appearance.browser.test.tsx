@@ -19,7 +19,7 @@ async function messageFixture(message: object, width = 390, workspace = false) {
             <article className="chat-message-anchor">
               <MessageBubble msg={${JSON.stringify(message)}} idx={0}
                 activeSession={{id: 'thread-1', agentSlug: 'agent'}} agents={[]}
-                chatFontSize={14} showReasoning={false} showToolDetails={false}
+                chatFontSize={14} showReasoning={false}
                 onCopy={() => {}} />
             </article>
           </div>

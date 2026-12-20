@@ -363,7 +363,6 @@ export const ConversationReader = memo(function ConversationReader({
         activeSession={activeSession}
         fontSize={fontSize}
         showReasoning={false}
-        showToolDetails
         suppressStreamingRow
         externalScrollContainerRef={scrollContainerRef}
         preserveReading={preserveReading}
