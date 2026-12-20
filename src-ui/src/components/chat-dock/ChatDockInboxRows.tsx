@@ -788,7 +788,10 @@ export function InboxRowSummary({
           data-tone={status.tone}
           data-testid="inbox-row-status"
         >
-          <InboxRowStatusGlyph rung={status.rung} />
+          <InboxRowStatusGlyph
+            rung={status.rung}
+            animate={status.tone === 'active'}
+          />
           <span className="inbox-row__word">
             {item.kind === 'task'
               ? status.word.replace(/^Task · /, '')
@@ -1384,10 +1387,15 @@ export function InboxRow({
                   : undefined
               }
             >
-              {chatList && status.rung === 'running' ? (
+              {chatList &&
+              status.rung === 'running' &&
+              status.tone === 'active' ? (
                 <span className="button__spinner" aria-hidden="true" />
               ) : (
-                <InboxRowStatusGlyph rung={status.rung} />
+                <InboxRowStatusGlyph
+                  rung={status.rung}
+                  animate={status.tone === 'active'}
+                />
               )}
             </span>
             {!chatList && (

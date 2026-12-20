@@ -52,7 +52,14 @@ const RUNG_GLYPHS: Record<
   external: MonitorGlyph,
 };
 
-export function InboxRowStatusGlyph({ rung }: { rung: WorkStatusRung }) {
+export function InboxRowStatusGlyph({
+  rung,
+  animate,
+}: {
+  rung: WorkStatusRung;
+  /** Last known rows keep the Working mark and stay still. */
+  animate?: boolean;
+}) {
   const Glyph = RUNG_GLYPHS[rung];
   if (typeof Glyph !== 'string')
     return <Glyph className="inbox-row__status-glyph" />;
@@ -61,7 +68,7 @@ export function InboxRowStatusGlyph({ rung }: { rung: WorkStatusRung }) {
     kind && (
       <LiveStatusGlyph
         kind={kind}
-        animate={kind === 'working'}
+        animate={animate ?? kind === 'working'}
         className="inbox-row__status-glyph"
       />
     )
@@ -201,7 +208,10 @@ export function InboxRowStatusLine({
       data-testid="inbox-row-status"
       title={status.reason}
     >
-      <InboxRowStatusGlyph rung={status.rung} />
+      <InboxRowStatusGlyph
+        rung={status.rung}
+        animate={status.tone === 'active'}
+      />
       <span className="inbox-row__word">{status.word}</span>
       {status.reason && (
         <>

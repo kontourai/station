@@ -77,6 +77,7 @@ export function ChatRowCorners({
           >
             <InboxRowStatusGlyph
               rung={status.rung === 'childWork' ? 'running' : status.rung}
+              animate={status.tone === 'active'}
             />
             <span className="sr-only">{status.word}</span>
           </span>
