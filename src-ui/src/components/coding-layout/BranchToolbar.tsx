@@ -6,6 +6,7 @@ import {
   useGitPushMutation,
   useReposQuery,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   type ReactNode,
   useEffect,
@@ -112,9 +113,8 @@ export function BranchToolbar({
 
   const gitStatus = status.data?.isRepo ? status.data : null;
   const currentBranch = gitStatus?.branch ?? activeRepo?.branch ?? null;
-  const dirtyCount = gitStatus
-    ? gitStatus.staged + gitStatus.unstaged + gitStatus.untracked
-    : 0;
+  // A conflicted or partially staged path appears in both status counters.
+  const dirtyCount = gitStatus?.changes.length ?? 0;
   // "Clean" is a positive assertion the query must actually have resolved —
   // a loading or errored git-status query knows nothing about the tree, and
   // treating that as "clean" both lies to the user and (via the disabled
@@ -690,7 +690,11 @@ export function BranchToolbar({
 
       {error && (
         <span className="branch-toolbar__error" role="alert">
-          {describeStationFailure(error).body}
+          {error instanceof StationHttpError &&
+          error.status === 409 &&
+          error.code === 'unresolved-conflicts'
+            ? 'Resolve and stage the conflicting files in Git, then commit again.'
+            : describeStationFailure(error).body}
         </span>
       )}
     </div>

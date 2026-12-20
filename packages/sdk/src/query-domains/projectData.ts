@@ -11,7 +11,6 @@ import {
 } from '@tanstack/react-query';
 import {
   _getApiBase,
-  apiErrorMessage,
   bulkDeleteKnowledgeDocs,
   deleteKnowledgeDoc,
   fetchKnowledgeDocContent,
@@ -335,13 +334,9 @@ async function postGitWrite<T>(
       }),
     },
   );
-  const result = (await response.json()) as GitEnvelope<T>;
-  if (!response.ok || !result.success) {
-    throw new Error(
-      apiErrorMessage(result, `Request failed (${response.status})`),
-    );
-  }
-  return result.data as T;
+  const data = await readEnvelopeOrThrow<T>(response);
+  if (data === undefined) throw new Error('Git response is missing data');
+  return data;
 }
 
 /**
@@ -646,4 +641,9 @@ export function useProjectConversationsQuery(
   );
 }
 
-import { authenticatedFetch, getJson, readJsonBody } from '../client/http';
+import {
+  authenticatedFetch,
+  getJson,
+  readEnvelopeOrThrow,
+  readJsonBody,
+} from '../client/http';

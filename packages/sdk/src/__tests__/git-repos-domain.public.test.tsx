@@ -18,6 +18,7 @@ import {
   type GitCommitResult,
   type GitPushResult,
   type ReposResult,
+  StationHttpError,
   setClientCredentialResolver,
   useGitBranchesQuery,
   useGitCheckoutMutation,
@@ -449,6 +450,11 @@ describe('git writes', () => {
     act(() => result.current.mutate({ message: 'change' }));
     await waitFor(() => expect(result.current.isError).toBe(true));
     expect(result.current.error?.message).toBe(error);
+    expect(result.current.error).toBeInstanceOf(StationHttpError);
+    expect(result.current.error).toMatchObject({
+      status: 409,
+      code: 'secrets',
+    });
   });
 
   test('a validation refusal reaches the caller with its reason, not "Validation failed" alone', async () => {

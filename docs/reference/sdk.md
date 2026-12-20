@@ -3390,10 +3390,10 @@ alone.
 
 Commit and push are the Station operator's act: the server answers any other
 caller with `403`, and the SDK grants nothing of its own. A write whose
-location lacks a Project or folder rejects without sending a request. Every
-other refusal is the server's: its validation reasons when it sends them,
-otherwise its `error` sentence (a refused secret-looking file, repository
-configuration or remote is named there). A successful write invalidates that
+location lacks a Project or folder rejects without sending a request. A
+server refusal rejects with a `StationHttpError` carrying the HTTP status and
+the server's `code` when supplied. Its message includes validation reasons
+when available, otherwise the server's `error` sentence. A successful write invalidates that
 folder's `useGitStatusQuery`, `useGitBranchesQuery` and `useGitLogQuery`
 reads.
 
