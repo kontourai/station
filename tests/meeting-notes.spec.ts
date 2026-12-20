@@ -79,11 +79,13 @@ const RAW_RECORD = {
   updated_at: '2026-01-01T00:00:00.000Z',
 };
 
+const SOURCE_HASH =
+  '9cb0c4c6829ffad07839b5efb54f0b34cdb10424c2e2ff68393e846237be822d';
 const COMPILED_RECORD = {
   id: 'rec_compiled_1',
   type: 'compiled',
   title: 'Weekly sync',
-  body: 'Discussed roadmap.\n\nAction items:\n- Ship K5',
+  body: `Discussed roadmap.\n\nAction items:\n- Ship K5\nOriginal SHA-256: ${SOURCE_HASH}`,
   category: 'meeting-note',
   links: [{ target_id: 'rec_raw_1', kind: 'source' }],
   provenance: {
@@ -206,7 +208,7 @@ async function mockKnowledgeRoutes(
             rootId: 'root:personal',
             score: 0.93,
             title: COMPILED_RECORD.title,
-            excerpt: 'Discussed roadmap. Action items: Ship K5',
+            excerpt: `Discussed roadmap. Action items: Ship K5\nOriginal SHA-256: ${SOURCE_HASH}`,
             category: 'meeting-note',
           },
         ]),
@@ -413,6 +415,18 @@ test.describe('Meeting Notes plugin', () => {
     await expect(page.getByTestId('mn-ask-detail')).toContainText(
       'Weekly sync',
     );
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    for (const area of [result, page.getByTestId('mn-ask-detail')]) {
+      await expect(area).toContainText(SOURCE_HASH);
+      await expect
+        .poll(() => area.evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBe(0);
+    }
+    for (const field of ['mn-ask-scope', 'mn-ask-query']) {
+      const bounds = await page.getByTestId(field).boundingBox();
+      expect(bounds?.height ?? 0).toBeGreaterThanOrEqual(44);
+    }
 
     // A second query, engineered to surface the honest NO_EMBEDDER_ERROR
     // state — never a generic/blank failure.

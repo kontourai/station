@@ -1072,7 +1072,9 @@ In **Settings → Sources → Import documents**, choose a registered default-fo
 Project store and select Markdown (`.md`, `.markdown`) or plain-text (`.txt`)
 files. Preview text, byte counts and SHA-256 hashes before importing. A selection
 admits up to eight nonempty UTF-8 files, 256 KiB per file and 1 MiB in total.
-It needs no repository, host folder or embedding connection.
+If a file is empty, contains binary data or appears twice, correct the selection
+and choose the files again. Nothing is sent before you confirm the preview.
+No repository, host folder or embedding connection is required.
 
 The operator imports files into canonical raw records. Station retains exact
 original bytes and provenance under its home, independently of the generated
@@ -1087,7 +1089,8 @@ across tabs. A lost response or reload checks the saved receipt without resendin
 documents. Pending work can be continued explicitly; uncertain publication needs
 a separate retry confirmation. A confirmed record that later disappears is
 unavailable and is never recreated by recovery. A replaced source registration
-cannot inherit a saved import.
+cannot inherit a saved import. If the original registration is gone, Station
+stops checking the receipt. You can still set the saved import aside.
 
 **Set aside** removes only the selected browser pointer. Retained originals and
 records remain on the Station; keep the displayed import ID for recovery.

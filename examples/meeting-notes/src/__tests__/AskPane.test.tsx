@@ -254,8 +254,8 @@ describe('AskPane', () => {
     );
     expect(screen.getByText(/embedding-capable provider/)).toBeTruthy();
 
-    fireEvent.click(screen.getByTestId('mn-ask-configure-embedder'));
-    expect(navigateMock).toHaveBeenCalledWith('/connections/models');
+    fireEvent.click(screen.getByRole('button', { name: 'Open Providers' }));
+    expect(navigateMock).toHaveBeenCalledWith('/customize/providers');
   });
 
   test('a refusal without the no_embedding_provider code is a plain search failure, whatever its words', async () => {

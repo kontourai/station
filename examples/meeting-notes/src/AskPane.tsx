@@ -307,7 +307,7 @@ function AskSearch({
             data-testid="mn-ask-query"
             className="mn-select mn-ask-input"
             type="text"
-            placeholder="e.g. what did we decide about the roadmap?"
+            placeholder="What did we decide?"
             value={query}
             onChange={(event) => setDraft({ root, query: event.target.value })}
           />
@@ -345,9 +345,9 @@ function AskSearch({
                 type="button"
                 className="button button--secondary button--small"
                 data-testid="mn-ask-configure-embedder"
-                onClick={() => navigation.navigate?.('/connections/models')}
+                onClick={() => navigation.navigate?.('/customize/providers')}
               >
-                Open Connections → Models
+                Open Providers
               </button>
             ) : undefined
           }
@@ -376,7 +376,7 @@ function AskSearch({
         <Empty
           variant="prominent"
           label="Ask about your meetings…"
-          description="Search returns retrieval-grounded excerpts from your compiled notes and raw transcripts, each with a link back to its source record. This is not a chat — no answer is generated, only found."
+          description="Search your selected sources for matching excerpts. Open a result to read the full record."
         />
       )}
 

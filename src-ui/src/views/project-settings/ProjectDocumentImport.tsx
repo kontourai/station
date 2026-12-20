@@ -167,15 +167,9 @@ export function ProjectDocumentImport({
   const [preview, setPreview] = useState<Preview[]>([]);
   const [preparing, setPreparing] = useState(false);
   const [error, setError] = useState<string>();
-  const [retry, setRetry] = useState(false);
+  const [retryRequestId, setRetryRequestId] = useState<string>();
   const upload = useImportKnowledgeDocumentsMutation(authority);
   const resume = useResumeKnowledgeDocumentImportMutation(authority);
-  const receipt = useKnowledgeDocumentImportQuery(
-    authority,
-    canManage ? saved?.rootId : undefined,
-    canManage ? saved?.requestId : undefined,
-  );
-  const currentReceipt = receipt.isPlaceholderData ? undefined : receipt.data;
   const eligible = roots.filter(
     (root) =>
       root.projectId === projectId &&
@@ -194,6 +188,20 @@ export function ProjectDocumentImport({
     (root) =>
       root.id === saved?.rootId && root.registrationId === saved.registrationId,
   );
+  const canCheck =
+    canManage && sourcesAvailable && !permissionPending && !!savedRoot;
+  const receipt = useKnowledgeDocumentImportQuery(
+    authority,
+    canCheck ? savedRoot.id : undefined,
+    canCheck ? saved?.requestId : undefined,
+  );
+  const currentReceipt =
+    canCheck && !receipt.isPlaceholderData && !receipt.isError
+      ? receipt.data
+      : undefined;
+  const uncertain = currentReceipt?.documents.some(
+    (file) => file.phase === 'uncertain',
+  );
   const busy = preparing || upload.isPending || resume.isPending;
   const { DiscardModal } = useUnsavedGuard(preview.length > 0 && !saved);
   async function choose(files: FileList | null) {
@@ -208,7 +216,7 @@ export function ProjectDocumentImport({
         selected.reduce((sum, file) => sum + file.size, 0) >
           KNOWLEDGE_DOCUMENT_BATCH_MAX_BYTES
       )
-        throw new Error('Choose up to 8 files, at most 1 MiB in total.');
+        return setError('Choose up to 8 files, at most 1 MiB in total.');
       const result: Preview[] = [];
       for (const file of selected) {
         if (
@@ -218,18 +226,21 @@ export function ProjectDocumentImport({
           file.size === 0 ||
           file.size > KNOWLEDGE_DOCUMENT_MAX_BYTES
         )
-          throw new Error(
+          return setError(
             'Choose nonempty Markdown or plain-text files, at most 256 KiB each.',
           );
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const text = new TextDecoder('utf-8', {
-          fatal: true,
-          ignoreBOM: true,
-        }).decode(bytes);
+        let text: string;
+        try {
+          text = new TextDecoder('utf-8', {
+            fatal: true,
+            ignoreBOM: true,
+          }).decode(bytes);
+        } catch {
+          return setError('Choose files saved as UTF-8 text.');
+        }
         if (!text.trim() || text.includes('\0'))
-          throw new Error(
-            'Choose UTF-8 text documents without binary content.',
-          );
+          return setError('Choose nonempty UTF-8 text without binary content.');
         const sha256 = await sha256Hex(bytes);
         let binary = '';
         for (const byte of bytes) binary += String.fromCharCode(byte);
@@ -245,7 +256,7 @@ export function ProjectDocumentImport({
         new Set(result.map((file) => `${file.filename}\0${file.sha256}`))
           .size !== result.length
       )
-        throw new Error('Select each identical document only once.');
+        return setError('Select each identical document only once.');
       setPreview(result);
     } catch (cause) {
       setError(userFacingErrorMessage(cause));
@@ -295,18 +306,16 @@ export function ProjectDocumentImport({
   }
   async function continueImport(retryUncertain: boolean) {
     if (
-      !canManage ||
       !saved ||
       !savedRoot ||
       busy ||
-      receipt.isPlaceholderData ||
-      receipt.isError ||
       receipt.isFetching ||
-      !currentReceipt
+      !currentReceipt ||
+      (retryUncertain && (!uncertain || retryRequestId !== saved.requestId))
     )
       return;
     setError(undefined);
-    setRetry(false);
+    setRetryRequestId(undefined);
     try {
       await resume.mutateAsync({
         expectedRoot: savedRoot,
@@ -385,108 +394,86 @@ export function ProjectDocumentImport({
               ))}
             </select>
           </label>
-          {permissionPending && !canManage ? (
+          {permissionPending ? (
             <SkeletonBlock count={1} label="Checking permission" />
+          ) : !sourcesAvailable ? (
+            <p>Reload sources to check this saved import.</p>
           ) : !canManage ? (
             <p>
               Current operator permission is required to check or continue this
               import.
             </p>
-          ) : (
-            <>
-              {receipt.isPending || receipt.isPlaceholderData ? (
-                <SkeletonBlock count={1} label="Checking saved import" />
-              ) : receipt.isError ? (
-                <ImportChip
-                  phase="unknown"
-                  onCheck={() => void receipt.refetch()}
-                />
-              ) : (
-                <>
-                  <ImportChip
-                    phase={currentReceipt?.phase ?? 'unknown'}
-                    onCheck={
-                      busy || receipt.isFetching
-                        ? undefined
-                        : () => void receipt.refetch()
-                    }
-                    onContinue={
-                      busy || !savedRoot || receipt.isFetching
-                        ? undefined
-                        : () => void continueImport(false)
-                    }
-                  />
-                  <ul className="project-sources__import-files">
-                    {currentReceipt?.documents.map((file) => (
-                      <li key={file.recordId}>
-                        {file.filename}
-                        {/* Said only when it differs from the import's own
-                            chip above: a file never repeats it. */}
-                        {file.phase !== currentReceipt.phase && (
-                          <>
-                            {' '}
-                            <ImportChip phase={file.phase} />
-                          </>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
-              <ActionRow
-                overflowLabel="More saved import actions"
-                overflow={[
-                  ...(currentReceipt?.documents.some(
-                    (file) => file.phase === 'uncertain',
-                  )
-                    ? [
-                        {
-                          key: 'retry',
-                          label: 'Review uncertain retry',
-                          disabled:
-                            busy ||
-                            !savedRoot ||
-                            receipt.isError ||
-                            receipt.isFetching,
-                          onSelect: () => setRetry(true),
-                        },
-                      ]
-                    : []),
-                  {
-                    key: 'aside',
-                    label: 'Set aside',
-                    disabled: busy,
-                    onSelect: setAside,
-                  },
-                ]}
-              />
-            </>
-          )}
-          {/* Said only once the sources have been read: a registration not found
-              in a list still being read is not an unavailable one. */}
-          {!savedRoot && sourcesAvailable && !permissionPending && (
+          ) : !savedRoot ? (
             <p>
               The original source registration is unavailable. Reconnecting a
               store does not transfer this import.
             </p>
+          ) : receipt.isPending || receipt.isPlaceholderData ? (
+            <SkeletonBlock count={1} label="Checking saved import" />
+          ) : receipt.isError ? (
+            <ImportChip
+              phase="unknown"
+              onCheck={() => void receipt.refetch()}
+            />
+          ) : (
+            <>
+              <ImportChip
+                phase={currentReceipt?.phase ?? 'unknown'}
+                onCheck={
+                  busy || receipt.isFetching
+                    ? undefined
+                    : () => void receipt.refetch()
+                }
+                onContinue={
+                  busy || receipt.isFetching
+                    ? undefined
+                    : () => void continueImport(false)
+                }
+              />
+              <ul className="project-sources__import-files">
+                {currentReceipt?.documents.map((file) => (
+                  <li key={file.recordId}>
+                    {file.filename}
+                    {/* Said only when it differs from the import's own
+                            chip above: a file never repeats it. */}
+                    {file.phase !== currentReceipt.phase && (
+                      <>
+                        {' '}
+                        <ImportChip phase={file.phase} />
+                      </>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
+          <ActionRow
+            overflowLabel={
+              canManage ? 'More saved import actions' : 'Saved import actions'
+            }
+            overflow={[
+              ...(uncertain
+                ? [
+                    {
+                      key: 'retry',
+                      label: 'Review uncertain retry',
+                      disabled: busy || receipt.isFetching,
+                      onSelect: () => setRetryRequestId(saved.requestId),
+                    },
+                  ]
+                : []),
+              {
+                key: 'aside',
+                label: 'Set aside',
+                disabled: busy,
+                onSelect: setAside,
+              },
+            ]}
+          />
           <p>
             Setting this aside only clears it from this browser. Originals and
             imported records stay on Station; keep the import ID to recover it.
           </p>
-          {!canManage && (
-            <ActionRow
-              overflowLabel="Saved import actions"
-              overflow={[
-                {
-                  key: 'aside',
-                  label: 'Set aside',
-                  disabled: busy,
-                  onSelect: setAside,
-                },
-              ]}
-            />
-          )}
         </>
       ) : (
         <>
@@ -562,20 +549,13 @@ export function ProjectDocumentImport({
       )}
       {error && <p role="alert">{error}</p>}
       <ConfirmModal
-        isOpen={retry}
+        isOpen={!!saved && retryRequestId === saved.requestId}
         title="Retry uncertain documents?"
         message="The previous attempt wasn't confirmed. Station will retry missing documents from the retained originals."
         confirmLabel="Retry missing documents"
-        confirmDisabled={
-          !canManage ||
-          busy ||
-          !savedRoot ||
-          receipt.isPlaceholderData ||
-          receipt.isError ||
-          receipt.isFetching
-        }
+        confirmDisabled={busy || !uncertain || receipt.isFetching}
         onConfirm={() => void continueImport(true)}
-        onCancel={() => setRetry(false)}
+        onCancel={() => setRetryRequestId(undefined)}
       />
       <DiscardModal />
     </section>

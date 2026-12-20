@@ -31,6 +31,7 @@
 }
 
 .mn-select {
+  min-height: var(--touch-target-min, 0px);
   padding: 0.4rem 0.6rem;
   border-radius: 6px;
   border: 1px solid var(--border-primary, #333);
@@ -259,6 +260,10 @@
 /* AskPane — retrieval-grounded Q&A, answer cards + a
  * self-contained provenance detail panel. */
 
+.mn-toolbar .mn-field {
+  max-width: 100%;
+}
+
 .mn-ask-field__query {
   flex: 1 1 auto;
 }
@@ -274,6 +279,11 @@
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
+}
+
+.mn-ask-card,
+.mn-ask-detail {
+  overflow-wrap: anywhere;
 }
 
 .mn-ask-card {
