@@ -304,7 +304,7 @@ export function JobDetail({
     );
 
   return (
-    <div className="schedule__detail-logs-wrap">
+    <div className="schedule__detail-logs-wrap page-table-wrap">
       {monitorDetail}
       {notice}
       <table className="schedule__logs">
@@ -312,9 +312,9 @@ export function JobDetail({
           <tr>
             <th>Started at</th>
             <th>Status</th>
-            <th>Duration</th>
-            <th>Missed</th>
-            <th>Type</th>
+            <th className="page-table__secondary">Duration</th>
+            <th className="page-table__secondary">Missed</th>
+            <th className="page-table__secondary">Type</th>
             <th></th>
           </tr>
         </thead>
@@ -325,6 +325,18 @@ export function JobDetail({
                 ? ({ tone: 'attention', label: 'Indeterminate' } as const)
                 : runStatusVisual(r.status);
             const focused = r.runId === targetRunId;
+            const duration = durationText(
+              typeof r.metadata?.durationSecs === 'number'
+                ? r.metadata.durationSecs
+                : undefined,
+            );
+            const missed =
+              (r.metadata?.missedCount as number | undefined) || '-';
+            const kind = `${r.metadata?.manual ? 'manual' : 'cron'}${
+              r.attempt > 1
+                ? ` (retry ${r.attempt - 1}/${(r.maxAttempts ?? 1) - 1})`
+                : ''
+            }`;
             return (
               <Fragment key={r.runId}>
                 <tr
@@ -342,7 +354,30 @@ export function JobDetail({
                   data-run-id={r.runId}
                   tabIndex={focused ? -1 : undefined}
                 >
-                  <td>{runInstant(Date.parse(r.startedAt), { date: true })}</td>
+                  <td className="schedule__log-started">
+                    {runInstant(Date.parse(r.startedAt), { date: true })}
+                    {/* In a narrow table (a phone) Duration, Missed and Type
+                      leave their columns and stand here, under the start, so
+                      every column stays in reach; Output stays pinned. Only
+                      one of the two is ever displayed (the stacking table in
+                      page-layout.css). */}
+                    <span className="page-table__stacked">
+                      {(
+                        [
+                          ['Duration', duration],
+                          ['Missed', missed],
+                          ['Type', kind],
+                        ] as const
+                      ).map(([label, value]) => (
+                        <span key={label}>
+                          <span className="page-table__stacked-label">
+                            {label}
+                          </span>{' '}
+                          {value}
+                        </span>
+                      ))}
+                    </span>
+                  </td>
                   {/* No aria-label/title here: the status word is now visible
                     text inside the cell, and an element name overrides its
                     contents — labelling this "Failed" would have hidden the
@@ -360,22 +395,9 @@ export function JobDetail({
                       {visual.label}
                     </StatusChip>
                   </td>
-                  <td>
-                    {durationText(
-                      typeof r.metadata?.durationSecs === 'number'
-                        ? r.metadata.durationSecs
-                        : undefined,
-                    )}
-                  </td>
-                  <td>
-                    {(r.metadata?.missedCount as number | undefined) || '-'}
-                  </td>
-                  <td>
-                    {r.metadata?.manual ? 'manual' : 'cron'}
-                    {r.attempt > 1
-                      ? ` (retry ${r.attempt - 1}/${(r.maxAttempts ?? 1) - 1})`
-                      : ''}
-                  </td>
+                  <td className="page-table__secondary">{duration}</td>
+                  <td className="page-table__secondary">{missed}</td>
+                  <td className="page-table__secondary">{kind}</td>
                   <td>
                     <Button
                       size="sm"

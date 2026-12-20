@@ -152,15 +152,27 @@ test('the proposal card shows the goal, Done when checklist and first step', () 
       projectId="alpha"
     />,
   );
-  expect(
-    screen.getByRole('region', { name: 'Task proposal' }).textContent,
-  ).toContain('Errors keep the current step visible.');
+  const card = screen.getByRole('region', { name: 'Task proposal' });
+  expect(card.textContent).toContain('Errors keep the current step visible.');
   expect(
     screen.getByText('People can see which step is running.'),
   ).toBeTruthy();
+  // The proposal frame (#6035) keeps the card's labels in their order: the
+  // kind line above the title, then Goal, Done when and Suggested first step.
   expect(
-    screen.getByRole('heading', { name: 'Suggested first step' }),
+    screen.getByText('Task proposal · Review before creating'),
   ).toBeTruthy();
+  const kind = card.querySelector('.proposal-card__kind')!;
+  const title = screen.getByRole('heading', {
+    name: 'Show installer progress',
+  });
+  expect(kind.textContent).toBe('Task proposal · Review before creating');
+  expect(
+    kind.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  expect(
+    [...card.querySelectorAll('dt')].map((term) => term.textContent),
+  ).toEqual(['Goal', 'Done when', 'Suggested first step']);
 });
 
 test('opening a proposal creates no Task before acceptance', () => {

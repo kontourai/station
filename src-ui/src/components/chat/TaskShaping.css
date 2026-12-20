@@ -1,25 +1,7 @@
-.task-proposal {
-  display: grid;
-  gap: var(--k-space-3);
-  padding: var(--k-space-4);
-  border: 1px solid var(--k-line-strong);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel-raised);
-  color: var(--k-text);
-  overflow-wrap: anywhere;
-  min-width: 0;
-}
-.task-proposal h3,
-.task-proposal h4,
-.task-proposal p,
+/* The frame is ProposalCard's; this draws the Task card's own choices. */
 .task-proposal ul {
   margin: 0;
-}
-.task-proposal h3 {
-  font-size: var(--k-text-lg);
-}
-.task-proposal h4 {
-  font-size: var(--k-text-md);
+  padding-inline-start: var(--k-space-5);
 }
 .task-proposal__eyebrow,
 .task-proposal__note {

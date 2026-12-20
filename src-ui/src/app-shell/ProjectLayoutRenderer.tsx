@@ -591,8 +591,22 @@ function LayoutStackHost({
     },
     [catalog.entries, projectId, projectSlug],
   );
+  // What the side panel showed as of the last render, for a removal: the
+  // host names a successor in the URL just before it reports the pane gone.
+  const shownSide = useRef({ wide, pane: stackSelection.pane });
+  shownSide.current = { wide, pane: stackSelection.pane };
   const onInstanceRemoved = useCallback(
     (instance: WorkspacePaneInstance) => {
+      // Past the fold, the tool removed from beside Chat leaves the side
+      // panel to offer the layout's tools rather than the successor the host
+      // just named (#3047): the URL names no pane again, in the same task,
+      // before anything renders. The stack below the fold keeps the
+      // successor, and a link naming a lost pane is resolved as before.
+      if (
+        shownSide.current.wide &&
+        shownSide.current.pane === instance.instanceId
+      )
+        navigationStore.updateParams({ pane: null, paneScope: null });
       if (!projectId) return;
       removeRemovedFilePreviewPaneState(
         projectId,

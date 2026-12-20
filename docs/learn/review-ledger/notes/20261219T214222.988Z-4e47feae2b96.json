@@ -1,0 +1,7 @@
+{
+  "revision": "e9628c076561c52b24210a4c04bd5b97f9373b81",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked: the pane host gains an optional closeSelection (default successor, unchanged for plugin and region hosts); plugin pane messages, related-pane handles and their close are unaffected.","inputs":["docs/guides/plugins.md","src-ui/src/app-shell/__tests__/ProjectLayoutRenderer.test.tsx","src-ui/src/workspace-panes/WorkspacePaneHostTree.tsx","src-ui/src/workspace-panes/__tests__/WorkspacePaneHost.test.tsx"]}
+  ]
+}

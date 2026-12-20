@@ -1,11 +1,4 @@
-.appearance-proposal {
-  min-width: 0;
-  padding: var(--k-space-4);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  background: var(--k-panel);
-}
-
+/* The frame is ProposalCard's; this draws the proposed look inside it. */
 .appearance-proposal > p,
 .appearance-proposal__visual > p {
   color: var(--k-text-muted);

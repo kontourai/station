@@ -255,3 +255,45 @@ test.each([
   expect(await screen.findByText('Device access approved')).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
 });
+
+test('a chat that cannot decide shows the request in its frame, says where to decide it, and reads nothing', async () => {
+  authorizeScope(SCOPE);
+  const fetch = vi.fn();
+  vi.stubGlobal('fetch', fetch);
+  const text = JSON.stringify({
+    ok: true,
+    proposal: {
+      id: ID,
+      state: 'pending',
+      version: '0.21.12',
+      expiresAt: Date.now() + 60_000,
+    },
+  });
+  renderInQueryClient(
+    <ConversationConnectionProvider
+      value={{
+        apiBase: SCOPE.apiBase,
+        requestScope: SCOPE,
+        record: { readOnly: true },
+      }}
+    >
+      <ToolCallDisplay
+        toolCall={{
+          type: 'tool-invocation',
+          toolName: 'station-control/request_device_agent_access',
+          output: { content: [{ type: 'text', text }] },
+        }}
+      />
+    </ConversationConnectionProvider>,
+  );
+  const card = await screen.findByRole('region', {
+    name: 'Device access request',
+  });
+  expect(card.textContent).toContain(
+    'Open the chat on this Station to decide the device access request.',
+  );
+  expect(
+    screen.queryByRole('button', { name: 'Allow and install' }),
+  ).toBeNull();
+  expect(fetch).not.toHaveBeenCalled();
+});

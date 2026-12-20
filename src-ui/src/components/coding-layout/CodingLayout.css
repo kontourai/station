@@ -139,6 +139,32 @@
   text-overflow: ellipsis;
 }
 
+/* #3047: an inactive tab is its icon (its name is its tip and its accessible
+   name); the active one shows its label. */
+.coding-layout__terminal-tab:not(.coding-layout__terminal-tab--active)
+  .coding-layout__terminal-tab-label {
+  display: none;
+}
+
+/* One terminal draws no strip, only its own controls, shown at rest. */
+.coding-layout__terminal-single {
+  gap: var(--k-space-1);
+  margin-inline-end: auto;
+}
+.coding-layout__terminal-single .coding-layout__terminal-tab-close {
+  opacity: 0.6;
+}
+
+/* The one terminal's name, as its tab would show it. */
+.coding-layout__terminal-single-name {
+  max-width: 160px;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--st-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .coding-layout__terminal-tab-close {
   background: none;
   border: none;

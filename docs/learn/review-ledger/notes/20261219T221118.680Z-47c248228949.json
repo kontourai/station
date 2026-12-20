@@ -1,0 +1,7 @@
+{
+  "revision": "2ce92c2c86962cb37a0e91af7d28cc6b344a8d73",
+
+  "notes": [
+    {"path":"docs/guides/plugins.md","note":"Checked: the renderer tests now pin the Coding layout's pane-removal callback (side pane cleared past the fold, successor kept below it); plugin pane hosting, messages and related-pane close are unaffected.","inputs":["docs/guides/plugins.md","src-ui/src/app-shell/__tests__/ProjectLayoutRenderer.test.tsx","src-ui/src/workspace-panes/WorkspacePaneHostTree.tsx","src-ui/src/workspace-panes/__tests__/WorkspacePaneHost.test.tsx"]}
+  ]
+}

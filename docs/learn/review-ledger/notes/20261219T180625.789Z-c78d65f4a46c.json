@@ -1,0 +1,37 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-models.png","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/connections-tour.webm","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge-narrow.png","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/repository-knowledge.png","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]},
+
+    {"path":"examples/knowledge-library/README.md","note":"Checked against every citing page and capture: the change only adds the opt-in .page-link-row variant (whole-row link with a trailing chevron on a phone); no existing class or rule changed, and only the Automation run log opts in, so the cited pages and media render as before.","inputs":["src-ui/src/views/page-layout.css"]}
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked against every citing page: the Task proposal card now uses the shared proposal frame (title, status, facts, ActionRow). Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged, so no stated claim changed.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked against every citing page: the Task proposal card now uses the shared proposal frame (title, status, facts, ActionRow). Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged, so no stated claim changed.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked against every citing page: the Task proposal card now uses the shared proposal frame (title, status, facts, ActionRow). Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged, so no stated claim changed.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked against every citing page: the Task proposal card now uses the shared proposal frame (title, status, facts, ActionRow). Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged, so no stated claim changed.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked against every citing page: the Task proposal card now uses the shared proposal frame (title, status, facts, ActionRow). Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged, so no stated claim changed.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked against every citing page: the Task proposal card now uses the shared proposal frame (title, status, facts, ActionRow). Create Task/Open Task, project choice, issue linking, brief saving and failure copy are unchanged, so no stated claim changed.","inputs":["src-ui/src/components/chat/TaskProposalCard.tsx"]}
+  ]
+}

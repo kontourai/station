@@ -1,0 +1,7 @@
+{
+  "revision": "764f06834595773a2f7abc47c3a6a21c208dd3ad",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"Edited after merging #6139: the #3047 empty side panel is scoped to stack layouts (the built-in Coding layout is retired and redirects to Chats; contributed stack layouts keep CodingWorkbench), the removal callback is named in LayoutStackHost, and the lower panel size note is back in the rail bullet. Checked against the merged ProjectLayoutRenderer, CodingWorkbench and the rewritten ProjectLayoutRenderer tests.","inputs":["docs/design/placement.md"]}
+  ]
+}

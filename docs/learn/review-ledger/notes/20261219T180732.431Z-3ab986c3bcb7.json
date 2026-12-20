@@ -1,0 +1,7 @@
+{
+  "revision": "139c6c8652f2529b2b05876f304e49481865125e",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Checked: the appearance proposal keeps its preview, dismiss, same-Station and session checks; only its frame is now the shared proposal card.","inputs":["src-ui/src/components/chat/AppearanceProposalCard.tsx"]}
+  ]
+}

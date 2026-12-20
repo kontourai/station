@@ -18,7 +18,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
-import { type ReactNode, useContext, useEffect } from 'react';
+import { type ReactNode, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { createUiModuleGraph } from '../../../../../scripts/lib/ui-module-graph.mjs';
@@ -733,10 +733,14 @@ describe('CodingWorkbench — the Coding layout as a navigation stack', () => {
     const icon = within(rail()).getByRole('button', {
       name: 'Diff, 2 changed files',
     });
-    expect(icon.textContent).toBe('2');
     expect(
-      within(rail()).getByRole('button', { name: 'Files' }).textContent,
-    ).toBe('');
+      icon.querySelector('.coding-workbench__rail-count')?.textContent,
+    ).toBe('2');
+    expect(
+      within(rail())
+        .getByRole('button', { name: 'Files' })
+        .querySelector('.coding-workbench__rail-count'),
+    ).toBeNull();
   });
 
   test('the rail ends with the pane catalog, which asks the host for its picker', () => {
@@ -1293,6 +1297,278 @@ describe('CodingWorkbench — panels beside and below Chat past the wide fold (#
     expect(chatPage().getAttribute('data-active')).toBe('false');
     expect(crumbs()).toEqual(['Chats', harness.chatTitle, 'Diff']);
     expect(harness.chatMounts).toBe(mounts);
+  });
+});
+
+/**
+ * A host that holds `initial` and closes a tool the way the real Coding
+ * layout does past the wide fold: the URL's pane is cleared first (the
+ * layout's removal callback, ProjectLayoutRenderer.test.tsx), and the
+ * document reports the pane gone a commit later.
+ */
+const closing = vi.hoisted(() => ({
+  clearUrl: () => {},
+  drop: (_id: string) => {},
+}));
+function ClosingStack({
+  wide = true,
+  initial = instances,
+  paneDetail,
+  shown,
+}: {
+  wide?: boolean;
+  initial?: WorkspacePaneInstance[];
+  paneDetail?: (instance: WorkspacePaneInstance) => string | null;
+  /** The pane the host has on screen, for a link naming one it lost. */
+  shown?: string;
+}) {
+  const [held, setHeld] = useState(initial);
+  closing.clearUrl = () =>
+    navigationStore.updateParams({ pane: null, paneScope: null });
+  closing.drop = (id) =>
+    setHeld((current) =>
+      current.filter((instance) => instance.instanceId !== id),
+    );
+  const selection = useCodingStackSelection();
+  return (
+    <CodingWorkbench
+      stackName={BUILTIN_CODING_LAYOUT.name}
+      drillInOrder={BUILTIN_CODING_DRILL_INS}
+      projectId="project-uuid"
+      projectSlug="demo"
+      centerChat
+      wide={wide}
+      location={resolveCodingStackLocation(
+        scope,
+        held,
+        selection.pane,
+        selection.paneScope,
+        shown,
+      )}
+      scope={scope}
+      instances={held}
+      hostDocument={() => document}
+      paneLabel={(instance) =>
+        instance.instanceId === preview.instanceId
+          ? 'notes.md'
+          : label(instance)
+      }
+      paneDetail={paneDetail}
+      badges={{ [diff.descriptorId]: 3 }}
+      hostOpen={null}
+      onOpenCatalog={vi.fn()}
+    >
+      <div data-testid="pane-host">pane host</div>
+    </CodingWorkbench>
+  );
+}
+const preview = createFilePreviewPaneInstance(
+  {
+    version: '1.0',
+    projectSlug: 'demo',
+    path: 'docs/guide/notes.md',
+    wrap: true,
+  },
+  'project-uuid',
+  'd'.repeat(32),
+)!;
+async function closeTool(id: string) {
+  await act(async () => closing.clearUrl());
+  await act(async () => closing.drop(id));
+}
+const launcherNames = () =>
+  Array.from(
+    sidePanel().querySelectorAll<HTMLElement>(
+      '.coding-workbench__launcher-item',
+    ),
+  ).map((item) => item.getAttribute('aria-label'));
+
+describe('CodingWorkbench — the side panel with no tool in it (#3047)', () => {
+  test("closing the tool beside Chat leaves the panel open with exactly the layout's tools, and a pick opens one", async () => {
+    render(
+      <NavigationProvider>
+        <ClosingStack initial={[files, diff, terminal]} />
+      </NavigationProvider>,
+    );
+    fireEvent.click(railItem('Diff, 3 changed files'), { detail: 1 });
+    await act(async () => undefined);
+    expect(urlPane()).toBe(diff.instanceId);
+    const index = navigationStore.getHistoryIndex();
+
+    await closeTool(diff.instanceId);
+    expect(sidePanel().getAttribute('data-active')).toBe('true');
+    expect(sidePanel().hasAttribute('inert')).toBe(false);
+    expect(
+      within(sidePanel()).getByRole('heading', { name: 'Tools' }),
+    ).toBeTruthy();
+    // Exactly the tools the layout holds now, in rail order; the closed one
+    // is gone, and nothing opened by itself.
+    expect(launcherNames()).toEqual(['Files', 'Terminal']);
+    expect(urlPane()).toBeNull();
+    expect(navigationStore.getHistoryIndex()).toBe(index);
+    // The host stays mounted under it, hidden.
+    expect(screen.getByTestId('pane-host').closest('[hidden]')).not.toBeNull();
+    // Focus that the closed tool took with it lands on the panel's name.
+    expect(window.document.activeElement).toBe(
+      within(sidePanel()).getByRole('heading', { name: 'Tools' }),
+    );
+
+    fireEvent.click(
+      within(sidePanel()).getByRole('button', { name: 'Files' }),
+      { detail: 1 },
+    );
+    await act(async () => undefined);
+    expect(urlPane()).toBe(files.instanceId);
+    expect(
+      within(sidePanel()).getByRole('heading', { name: 'Files' }),
+    ).toBeTruthy();
+    expect(sidePanel().querySelector('.coding-workbench__launcher')).toBeNull();
+    expect(navigationStore.getHistoryIndex()).toBe(index);
+  });
+
+  test('a launcher pick by keyboard (Enter or Space on a focused tool) lands focus in the panel it opened', async () => {
+    render(
+      <NavigationProvider>
+        <ClosingStack />
+      </NavigationProvider>,
+    );
+    fireEvent.click(railItem('Diff, 3 changed files'), { detail: 0 });
+    await act(async () => undefined);
+    await closeTool(diff.instanceId);
+    const pick = within(sidePanel()).getByRole('button', { name: 'Files' });
+    pick.focus();
+    // A keyboard activation is a click with detail 0.
+    fireEvent.click(pick, { detail: 0 });
+    await act(async () => undefined);
+    expect(window.document.activeElement).toBe(
+      within(sidePanel()).getByRole('heading', { name: 'Files' }),
+    );
+  });
+
+  test('the launcher closes by its Close or by Escape inside it, returning focus to the rail', async () => {
+    render(
+      <NavigationProvider>
+        <ClosingStack />
+      </NavigationProvider>,
+    );
+    fireEvent.click(railItem('Diff, 3 changed files'), { detail: 1 });
+    await act(async () => undefined);
+    await closeTool(diff.instanceId);
+    fireEvent.click(
+      within(sidePanel()).getByRole('button', { name: 'Close Tools' }),
+      { detail: 0 },
+    );
+    await act(async () => undefined);
+    expect(sidePanel().getAttribute('data-active')).toBe('false');
+    expect(window.document.activeElement).toBe(railItem('Files'));
+    expect(screen.queryByRole('heading', { name: 'Tools' })).toBeNull();
+  });
+
+  test('Escape from inside the launcher closes it', async () => {
+    render(
+      <NavigationProvider>
+        <ClosingStack />
+      </NavigationProvider>,
+    );
+    fireEvent.click(railItem('Diff, 3 changed files'), { detail: 1 });
+    await act(async () => undefined);
+    await closeTool(diff.instanceId);
+    within(sidePanel()).getByRole('button', { name: 'Files' }).focus();
+    act(() => harness.shortcuts.get('codingStack.escape')?.handler());
+    await act(async () => undefined);
+    expect(sidePanel().getAttribute('data-active')).toBe('false');
+  });
+
+  test('closing the panel itself is not closing the tool: no launcher, now or when that tool later goes', async () => {
+    render(
+      <NavigationProvider>
+        <ClosingStack />
+      </NavigationProvider>,
+    );
+    fireEvent.click(railItem('Diff, 3 changed files'), { detail: 1 });
+    await act(async () => undefined);
+    fireEvent.click(
+      within(sidePanel()).getByRole('button', { name: 'Close Diff' }),
+      { detail: 1 },
+    );
+    await act(async () => undefined);
+    expect(sidePanel().getAttribute('data-active')).toBe('false');
+    await act(async () => closing.drop(diff.instanceId));
+    expect(sidePanel().getAttribute('data-active')).toBe('false');
+    expect(screen.queryByRole('heading', { name: 'Tools' })).toBeNull();
+  });
+
+  test('a link naming a pane the host lost still shows the pane on screen beside Chat, not the launcher', async () => {
+    navigationStore.updateParams({
+      pane: 'closed-preview',
+      paneScope: scopeKey,
+    });
+    render(
+      <NavigationProvider>
+        <ClosingStack shown={diff.instanceId} />
+      </NavigationProvider>,
+    );
+    await act(async () => undefined);
+    expect(sidePanel().getAttribute('data-active')).toBe('true');
+    expect(
+      within(sidePanel()).getByRole('heading', { name: 'Diff' }),
+    ).toBeTruthy();
+    expect(sidePanel().querySelector('.coding-workbench__launcher')).toBeNull();
+  });
+
+  test('below the fold the stack is unchanged: a closed drill-in returns to the Chat page, with no launcher', async () => {
+    render(
+      <NavigationProvider>
+        <ClosingStack wide={false} />
+      </NavigationProvider>,
+    );
+    await drillInto('Diff, 3 changed files' as 'Diff');
+    expect(drillInPage().getAttribute('data-active')).toBe('true');
+    await closeTool(diff.instanceId);
+    expect(chatPage().getAttribute('data-active')).toBe('true');
+    expect(drillInPage().getAttribute('data-active')).toBe('false');
+    expect(
+      window.document.querySelector('.coding-workbench__launcher'),
+    ).toBeNull();
+  });
+
+  test('a file preview in the launcher is named by its file and tipped with its whole path', async () => {
+    render(
+      <NavigationProvider>
+        <ClosingStack
+          initial={[files, diff, preview]}
+          paneDetail={(instance) =>
+            instance.instanceId === preview.instanceId
+              ? 'docs/guide/notes.md'
+              : null
+          }
+        />
+      </NavigationProvider>,
+    );
+    fireEvent.click(railItem('Diff, 3 changed files'), { detail: 1 });
+    await act(async () => undefined);
+    await closeTool(diff.instanceId);
+    const item = within(sidePanel()).getByRole('button', { name: 'notes.md' });
+    expect(item.textContent).toContain('notes.md');
+    expect(item.getAttribute('title')).toBe('docs/guide/notes.md');
+    expect(
+      within(sidePanel())
+        .getByRole('button', { name: 'Files' })
+        .getAttribute('title'),
+    ).toBeNull();
+  });
+});
+
+describe('CodingWorkbench — the active rail item shows its label (#3047)', () => {
+  test('every item carries its label for the active state; the name stays the accessible name', async () => {
+    renderStack();
+    await drillInto('Diff');
+    const active = railItem('Diff');
+    expect(active.getAttribute('aria-current')).toBe('page');
+    const shown = active.querySelector('.coding-workbench__rail-label');
+    expect(shown?.textContent).toBe('Diff');
+    expect(shown?.getAttribute('aria-hidden')).toBe('true');
+    expect(railItem('Files').hasAttribute('aria-current')).toBe(false);
   });
 });
 
