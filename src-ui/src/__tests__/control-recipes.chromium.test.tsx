@@ -23,6 +23,7 @@ import {
 
 import { ComposerRunControl } from '../components/ComposerRunControl';
 import { AgentIcon } from '../components/icons/AgentIcon';
+import { ArrowDownGlyph } from '../components/icons/Glyph';
 
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const chromiumAvailable = chromiumIsInstalled(REPO_ROOT);
@@ -398,8 +399,10 @@ describe.skipIf(!chromiumAvailable)(
   },
 );
 
+// Workspace sits on the location line under the box, so the toolbar is the
+// tools, Agent & model and the start actions.
 describe.skipIf(!chromiumAvailable)(
-  'Workspace in a narrow New chat toolbar',
+  'Workspace beside a narrow New chat toolbar',
   () => {
     test.each([
       ['right dock', 1440, 392, 'Start', false, false],
@@ -422,14 +425,17 @@ describe.skipIf(!chromiumAvailable)(
           const page = await browser.newPage({
             viewport: { width: viewportWidth, height: 900 },
           });
+          // StartComposer's workspace picker: its words and caret under the
+          // select that fills it.
           const select = renderToStaticMarkup(
-            <Select
-              className="start-composer__workspace"
-              aria-label="Workspace"
-            >
-              <option>Current checkout</option>
-              <option>New worktree</option>
-            </Select>,
+            <span className="choice-trigger start-composer__workspace">
+              <span aria-hidden="true">Current checkout</span>
+              <ArrowDownGlyph className="choice-caret" />
+              <Select aria-label="Workspace">
+                <option>Current checkout</option>
+                <option>New worktree</option>
+              </Select>
+            </span>,
           );
           const runControl = render(
             <ComposerRunControl
@@ -455,16 +461,22 @@ describe.skipIf(!chromiumAvailable)(
             <div class="start-composer__bar"><div class="start-composer__actions">
               <span class="start-composer__tools">
                 <button type="button" class="start-composer__tool" aria-label="Attach files">+</button>
-                <button type="button" class="voice-orb" aria-label="Speak message">◉</button>
+                <button type="button" class="voice-orb" aria-label="Dictate message">◉</button>
                 ${more ? '<button type="button" class="action-overflow__trigger start-composer__more" aria-label="More start options">…</button>' : ''}
-                ${select}
               </span>
+              ${surface === 'Home' ? '' : '<div class="start-composer__run">'}
               <fieldset class="composer-choices start-composer__chips">
                 ${chipMarkup}
               </fieldset>
               ${another ? '<button type="button" class="button button--secondary">Send and start another</button>' : ''}
               <button type="submit" class="button button--primary start-composer__start">${startLabel}</button>
+              ${surface === 'Home' ? '' : '</div>'}
             </div></div>
+          </div>
+          <div class="start-composer__location">
+            <button type="button" class="choice-trigger start-composer__station">Runs on this Station</button>
+            ${select}
+            <span class="start-composer__folder">Runs in kontourai/station</span>
           </div>
         </form></main></body></html>`);
           const workspace = page.getByRole('combobox', { name: 'Workspace' });
@@ -472,33 +484,24 @@ describe.skipIf(!chromiumAvailable)(
           const wideWorkspace = surface === 'bottom dock with wide Workspace';
           if (wideWorkspace) {
             await workspace.evaluate((select) => {
-              select.style.minInlineSize = '160px';
+              select.closest<HTMLElement>(
+                '.start-composer__workspace',
+              )!.style.minInlineSize = '160px';
             });
           }
           for (const label of ['Current checkout', 'New worktree']) {
             await workspace.selectOption({ label });
             const measurement = await workspace.evaluate(
               (select: HTMLSelectElement) => {
-                const style = getComputedStyle(select);
-                const ctx = document.createElement('canvas').getContext('2d')!;
-                ctx.font = [
-                  style.fontWeight,
-                  style.fontSize,
-                  style.fontFamily,
-                ].join(' ');
-                const rect = select.getBoundingClientRect();
-                const textWidth = ctx.measureText(
-                  select.selectedOptions[0].text,
-                ).width;
-                const paddingAndBorder = [
-                  style.paddingInlineStart,
-                  style.paddingInlineEnd,
-                  style.borderInlineStartWidth,
-                  style.borderInlineEndWidth,
-                ].reduce((sum, part) => sum + parseFloat(part), 0);
-                const actions = select.closest('.start-composer__actions')!;
+                // The picker shows the choice; the select over it is
+                // see-through.
+                const picker = select.closest('.start-composer__workspace')!;
+                const words = picker.querySelector('span')!;
+                const rect = picker.getBoundingClientRect();
+                const form = select.closest('form')!;
+                const actions = form.querySelector('.start-composer__actions')!;
                 const toolbar = actions.getBoundingClientRect();
-                const elements = actions.querySelectorAll('button, select');
+                const elements = form.querySelectorAll('button, select');
                 const controls = Array.from(elements, (control) =>
                   control.getBoundingClientRect(),
                 );
@@ -518,20 +521,32 @@ describe.skipIf(!chromiumAvailable)(
                         b.top < a.bottom,
                     ),
                 );
+                // The box's padding and border inset the toolbar from the
+                // location line, which starts at the composer's own edge.
+                const formStyle = getComputedStyle(form);
+                const edges = form.getBoundingClientRect();
+                const left = edges.left + parseFloat(formStyle.paddingLeft);
+                const right = edges.right - parseFloat(formStyle.paddingRight);
                 const horizontalOverflow = Math.max(
                   0,
                   ...controls.map((control) =>
-                    Math.max(
-                      toolbar.left - control.left,
-                      control.right - toolbar.right,
-                    ),
+                    Math.max(left - control.left, control.right - right),
                   ),
                 );
+                const tools = actions
+                  .querySelector('.start-composer__tools')!
+                  .getBoundingClientRect();
+                const location = form
+                  .querySelector('.start-composer__location')!
+                  .getBoundingClientRect();
                 const model = actions
                   .querySelector('.composer-run-control__model')!
                   .getBoundingClientRect();
                 const chip = actions
                   .querySelector('.composer-run-control')!
+                  .getBoundingClientRect();
+                const marks = actions
+                  .querySelector('.composer-run-control__marks')!
                   .getBoundingClientRect();
                 const caret = actions
                   .querySelector('.composer-run-control .choice-caret')!
@@ -540,16 +555,22 @@ describe.skipIf(!chromiumAvailable)(
                   workspaceWidth: rect.width,
                   workspaceHeight: rect.height,
                   modelWidth: model.width,
+                  // After the name where there is one, after the marks
+                  // where there is not.
                   caretInside:
                     caret.width > 0 &&
-                    caret.left >= model.right &&
+                    (model.width === 0 || caret.left >= model.right) &&
+                    caret.left >= marks.right &&
                     caret.right <= chip.right,
-                  textSpace: rect.width - paddingAndBorder,
-                  textWidth,
+                  textSpace: words.clientWidth,
+                  textWidth: words.scrollWidth,
                   overlaps,
                   reachable,
                   horizontalOverflow,
                   toolbarHeight: toolbar.height,
+                  toolsHeight: tools.height,
+                  workspaceOnLocationLine:
+                    rect.top >= location.top && rect.bottom <= location.bottom,
                 };
               },
             );
@@ -560,16 +581,29 @@ describe.skipIf(!chromiumAvailable)(
             expect(measurement.workspaceWidth).toBeGreaterThanOrEqual(
               wideWorkspace ? 160 : 140,
             );
-            expect(measurement.modelWidth).toBeGreaterThanOrEqual(44);
+            // Agent & model gives its width up before the toolbar takes a
+            // row: the name is readable, or the control is its marks and
+            // caret alone.
+            expect(
+              measurement.modelWidth === 0 || measurement.modelWidth >= 44,
+            ).toBe(true);
             expect(measurement.caretInside).toBe(true);
             expect(measurement.overlaps).toBe(false);
             expect(measurement.reachable).toBe(true);
             expect(measurement.horizontalOverflow).toBe(0);
-            if (surface.startsWith('bottom dock') && !more && !another)
-              expect(measurement.toolbarHeight).toBe(44);
-            else if (surface.startsWith('bottom dock'))
-              // The tools can wrap internally and Start can move to its own row.
-              expect(measurement.toolbarHeight).toBeLessThanOrEqual(120);
+            expect(measurement.workspaceOnLocationLine).toBe(true);
+            // The tools are one line on every surface but first-run Home's
+            // stack, and so is the toolbar: only a second start action,
+            // which keeps its words, can move the start actions to a second
+            // row.
+            if (surface !== 'Home') {
+              expect(measurement.toolsHeight).toBe(44);
+              if (another)
+                // Two rows at most; a second start action's label may wrap
+                // inside its button in a narrow dock.
+                expect(measurement.toolbarHeight).toBeLessThanOrEqual(120);
+              else expect(measurement.toolbarHeight).toBe(44);
+            }
             expect(
               await page
                 .getByRole('button', { name: 'Attach files' })

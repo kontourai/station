@@ -2,6 +2,7 @@ import type { AgentSpec } from './agent';
 import { type EngineId, isStationAgentIdentity } from './agent-identity.js';
 import {
   type CapabilityDelivery,
+  deliversAuthoredToolServers,
   type EngineCapabilityMatrix,
   resolveEngineCapabilityMatrix,
 } from './engine-capability-matrix.js';
@@ -130,7 +131,12 @@ export function agentEngineValidationFindings(
       surface === 'prompt'
         ? agentPromptDelivery(matrix)
         : matrix[SURFACE_TO_MATRIX_KEY[surface]];
-    if (delivery.state === 'unsupported') {
+    // #6067: an engine that takes only a chat's default Station tools still
+    // cannot receive the tool servers an Agent names.
+    if (
+      delivery.state === 'unsupported' ||
+      (surface === 'tools' && !deliversAuthoredToolServers(matrix))
+    ) {
       findings.push({
         capability: surface,
         engineId: matrix.engineId,

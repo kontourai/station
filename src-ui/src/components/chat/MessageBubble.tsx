@@ -44,13 +44,7 @@ import { ConversationDeliveryNotice } from '../conversation/ConversationDelivery
 import { FlowGateVerdictCard } from '../flow/FlowGateVerdictCard';
 import { FlowRunAttachedMarker } from '../flow/FlowRunAttachedMarker';
 import { AgentIcon } from '../icons/AgentIcon';
-import {
-  BranchGlyph,
-  CopyGlyph,
-  InboxGlyph,
-  PauseGlyph,
-  TimeGlyph,
-} from '../icons/Glyph';
+import { BranchGlyph, CopyGlyph, InboxGlyph, PauseGlyph } from '../icons/Glyph';
 import { UserIcon } from '../icons/UserIcon';
 import { LazyBoundary, LazyBoundaryError } from '../LazyBoundary';
 import { Skeleton } from '../state';
@@ -69,6 +63,7 @@ import {
   type MessageResendSource,
 } from './fork-turn-source';
 import { HostImagesContext, settledHostImages } from './HostImagesContext';
+import { LazyMarkdown } from './LazyMarkdown';
 import { MessageActionBar } from './MessageActionBar';
 import { MessageDetails } from './MessageDetails';
 import { MessageAttribution } from './message-bubble/MessageAttribution';
@@ -89,12 +84,18 @@ import {
   endedTurnMarker,
   endedTurnStopDetail,
   hasAnswerText,
+  stationSentNote,
   useHasVisibleTranscriptContent,
 } from './message-bubble/visibleContent';
 import { ReplySignature } from './ReplySignature';
 import { useSessionRewindAction } from './SessionRewind';
 import { TaskProposalDetails } from './TaskProposalDetails';
 import type { ToolApprovalOutcome } from './ToolCallDisplay';
+import {
+  MarkerDisclosure,
+  StationPill,
+  TranscriptChangeMarker,
+} from './TranscriptChangeMarker';
 import { TranscriptMarker, transcriptMarkerLabel } from './TranscriptMarker';
 import type { WithheldTurnActions } from './TurnActionsMenu';
 import './chat.css';
@@ -492,6 +493,17 @@ function MessageBubbleComponent({
     (part) =>
       part.type === 'flow-gate-verdict' || part.type === 'flow-run-attached',
   );
+  // A run bound to the session is a fact with nothing to do: one of Station's
+  // marker rows, drawn like the others and grouped with them. A gate verdict
+  // is a card with its own actions and keeps the flow-event row.
+  if (flowPart?.type === 'flow-run-attached' && flowPart.flowRunAttached) {
+    return (
+      <FlowRunAttachedMarker
+        binding={flowPart.flowRunAttached}
+        anchorKey={anchorKey}
+      />
+    );
+  }
   if (flowPart) {
     return (
       <div
@@ -537,6 +549,33 @@ function MessageBubbleComponent({
   const transcriptMarker = transcriptMarkerLabel(msg.contentParts);
   if (transcriptMarker) {
     return <TranscriptMarker label={transcriptMarker} anchorKey={anchorKey} />;
+  }
+  // A message Station sent itself (Continue's prompt, a check-back, a
+  // continuation) is Station's text, not the person's: one marker with the
+  // text behind a disclosure. A Continue this device sent that needs the
+  // person (not sent, unconfirmed) keeps its bubble, where Retry and Discard
+  // are; a send of Station's own is never the person's to retry.
+  const stationNote = stationSentNote(msg);
+  if (
+    stationNote &&
+    (msg.stationCheckBack ||
+      msg.stationMemoryContinuation ||
+      msg.stationRestartContinuation ||
+      !undelivered ||
+      undelivered === 'sending' ||
+      undelivered === 'received')
+  ) {
+    return (
+      <TranscriptChangeMarker
+        kind={stationNote.kind}
+        anchorKey={anchorKey}
+        pill={<StationPill>{stationNote.label}</StationPill>}
+      >
+        <MarkerDisclosure summary={stationNote.summary}>
+          <LazyMarkdown>{textContent}</LazyMarkdown>
+        </MarkerDisclosure>
+      </TranscriptChangeMarker>
+    );
   }
 
   // A user row always draws (its bubble carries delivery state even when
@@ -669,15 +708,6 @@ function MessageBubbleComponent({
     resolvedRowAgent && turnEngineId
       ? { ...resolvedRowAgent, engineId: turnEngineId }
       : resolvedRowAgent;
-  // A check-back Station sent is nobody's words: not the person's avatar.
-  const stationCheckBack = msg.role === 'user' && msg.stationCheckBack === true;
-  const stationMemoryContinuation =
-    msg.role === 'user' && msg.stationMemoryContinuation === true;
-  // #4512: Station continued unattended work a restart cut off.
-  const stationRestartContinuation =
-    msg.role === 'user' && msg.stationRestartContinuation === true;
-  const stationAuthored =
-    stationCheckBack || stationMemoryContinuation || stationRestartContinuation;
   // An in-place engine rewind hid this turn from the engine; the row stays.
   const rewound = msg.rewound === true;
   const profileScope =
@@ -695,8 +725,6 @@ function MessageBubbleComponent({
     </span>
   ) : isAssistant ? (
     <AgentIcon agent={rowAgent ?? FALLBACK_AGENT} size={20} />
-  ) : stationAuthored ? (
-    <TimeGlyph className="message__station-glyph" />
   ) : (
     <UserIcon size={20} />
   );
@@ -750,7 +778,7 @@ function MessageBubbleComponent({
   // row's ⋯ trigger (`inlineCopy` below), so none of the desktop sites renders
   // there: one copy per row, never a second one inside the sheet.
   const copyLabel =
-    msg.role === 'user' && !sender && !stationAuthored && !msg.fromPrompt
+    msg.role === 'user' && !sender && !msg.fromPrompt
       ? 'Copy your message'
       : isAssistant
         ? 'Copy answer'
@@ -1396,9 +1424,10 @@ function MessageBubbleComponent({
       </div>
     );
 
+  const personRow = msg.role === 'user' && !sender;
   return (
     <div
-      className={`message-row ${msg.role === 'user' && !sender ? 'message-row--user' : ''}${sender ? ' message-row--agent' : ''}${isMobile ? ' message-row--compact' : ''}${
+      className={`message-row ${personRow ? 'message-row--user' : ''}${sender ? ' message-row--agent' : ''}${isMobile ? ' message-row--compact' : ''}${
         // Phone: a thin rule opens every exchange after the first. A steer is
         // more input on the same turn, not a new exchange.
         // A change marker right above already opens it (chat-24).
@@ -1410,9 +1439,17 @@ function MessageBubbleComponent({
           ? ' message-row--exchange-start'
           : ''
       }${plainAnswer ? ' message-row--workspace-answer' : ''}`}
-      data-surface="message"
+      // The appearance hook names the surface a theme may paint. An answer's
+      // is its row (text and footer). The person's is the bubble below: this
+      // row only lays the bubble and its controls out, so a theme that filled
+      // it drew an empty slab beside the bubble.
       // Another agent's message arrives as a user turn; it reads as the agent's.
-      data-message-role={sender ? 'assistant' : msg.role}
+      {...(personRow
+        ? {}
+        : {
+            'data-surface': 'message',
+            'data-message-role': sender ? 'assistant' : msg.role,
+          })}
       data-chat-message-key={anchorKey}
       data-message-mobile={isMobile}
       // The sender's accent (agentSenderAccent.ts); the avatar and the bubble
@@ -1451,7 +1488,7 @@ function MessageBubbleComponent({
           msg.id ? (msg.sessionId ?? activeSession.id) : undefined
         }
         data-citation-scope-turn={msg.id ? msg.turnId : undefined}
-        className={`message ${sender ? 'agent-incoming' : msg.role}${msg.role === 'user' && msg.fromPrompt ? ' message--from-prompt' : ''}${stationAuthored ? ' message--station-check-back' : ''}${rewound ? ' message--rewound' : ''}${
+        className={`message ${sender ? 'agent-incoming' : msg.role}${msg.role === 'user' && msg.fromPrompt ? ' message--from-prompt' : ''}${rewound ? ' message--rewound' : ''}${
           // Outlined, not filled, until the agent has the message.
           undelivered
             ? ` message--undelivered message--delivery-${undelivered}`
@@ -1463,6 +1500,9 @@ function MessageBubbleComponent({
               'aria-label': incomingMessageLabel(sender, msg.stationOrigin),
               'data-agent-sender-session': sender.sessionId,
             }
+          : {})}
+        {...(personRow
+          ? { 'data-surface': 'message', 'data-message-role': 'user' }
           : {})}
       >
         {providerSender &&
@@ -1479,16 +1519,6 @@ function MessageBubbleComponent({
         {rewound ? (
           <div className="message__rewound-badge">
             <StatusChip tone="neutral">Rewound</StatusChip>
-          </div>
-        ) : null}
-        {stationAuthored ? (
-          <div className="message__station-label">
-            {isMobile ? <TimeGlyph className="message__station-glyph" /> : null}
-            {stationMemoryContinuation
-              ? 'Station continued after the engine ran out of memory'
-              : stationRestartContinuation
-                ? 'Continued after restart'
-                : 'Scheduled check-back'}
           </div>
         ) : null}
         <div

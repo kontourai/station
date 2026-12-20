@@ -1419,7 +1419,6 @@
   ~ .task-room-composer
   .room-composer__frame {
   background: var(--k-panel-raised);
-  border-radius: var(--k-radius-md);
 }
 .task-room-messages:has(.task-room-welcome)
   ~ .task-room-composer

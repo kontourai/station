@@ -177,6 +177,7 @@ export function conversationMessageToChatMessage(
     stationCheckBack: metadata?.stationCheckBack,
     stationMemoryContinuation: metadata?.stationMemoryContinuation,
     stationRestartContinuation: metadata?.stationRestartContinuation,
+    turnInterruptedContinuation: metadata?.turnInterruptedContinuation,
     stationOrigin: metadata?.stationOrigin,
     rewound: metadata?.rewound,
     interruptedTurnBoundaryId: metadata?.interruptedTurnBoundaryId,

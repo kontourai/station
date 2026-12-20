@@ -129,6 +129,31 @@ describe('station conversation settle and reopen over HTTP', () => {
     expect(consoleLog).not.toHaveBeenCalled();
   });
 
+  test('a conversation waiting on the person is refused with what to do: exit 3, nothing reported as settled (#6677)', async () => {
+    // The body the route answers (`conversation-work-state.ts`).
+    reply = {
+      status: 409,
+      body: {
+        success: false,
+        code: 'conversation_needs_you',
+        error:
+          'This conversation is waiting on you. Answer or decline its open request, or stop it, then mark it done.',
+      },
+    };
+    const { runCli } = await import('../cli.js');
+    await runCli([
+      'conversation',
+      'settle',
+      'conversation-1',
+      `--api-base=${apiBase}`,
+    ]);
+    expect(exit).toHaveBeenCalledWith(3);
+    expect(String(consoleError.mock.calls[0]?.[1])).toBe(
+      'This conversation is waiting on you. Answer or decline its open request, or stop it, then mark it done.',
+    );
+    expect(consoleLog).not.toHaveBeenCalled();
+  });
+
   test('a missing conversation id is a usage error before any request', async () => {
     const { runCli } = await import('../cli.js');
     await expect(

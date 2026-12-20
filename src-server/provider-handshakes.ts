@@ -5,10 +5,20 @@ export function codexInitialize(experimentalApi = false) {
   };
 }
 
-export function museInitialize() {
+/**
+ * `requestedCapabilities` names MSP capabilities the host may grant
+ * (`sessionMcp`). A host grants none unasked, and ignores a name it does not
+ * know. Omitted when nothing is asked for, so that handshake is unchanged.
+ */
+export function museInitialize(requestedCapabilities: readonly string[] = []) {
   return {
     clientInfo: { name: 'station', title: 'Station', version: '1' },
-    capabilities: { experimentalApi: false },
+    capabilities: {
+      experimentalApi: false,
+      ...(requestedCapabilities.length > 0
+        ? { requestedCapabilities: [...requestedCapabilities] }
+        : {}),
+    },
   };
 }
 

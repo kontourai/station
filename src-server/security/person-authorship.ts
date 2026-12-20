@@ -76,6 +76,32 @@ export function personCredentialRequest(
   return personCredential;
 }
 
+/**
+ * Whether a request is one Station can attribute to an agent or to another
+ * Station acting for one: Station's internal principal, Station's agent-tool
+ * origin marker or caller credential (`requestMayBeAnAgent`), or a peer
+ * Station's `delegation` device. This is the refusing half of
+ * {@link personCredentialRequest}, for a route that many kinds of person
+ * credential already reach (a native device proof, a personal token, an
+ * account session) and that must keep serving them: it refuses what is
+ * positively an agent's and nothing else.
+ *
+ * It does not see an agent that runs the `station` CLI from an unconfined
+ * shell under the operator's account: that request carries the operator's
+ * own credential and no marker.
+ */
+export function agentAttributableRequest(
+  request: Request,
+  inboundDeviceKind?: 'device' | 'delegation',
+): boolean {
+  if (requestMayBeAnAgent(request)) return true;
+  return (
+    inboundDeviceKind === 'delegation' ||
+    getRuntimeAuthenticatedRequestPrincipal(request)?.deviceKind ===
+      'delegation'
+  );
+}
+
 function isPersonComposerSurface(reported: ClientReportedOrigin): boolean {
   return PERSON_COMPOSER_SURFACES.includes(reported.surface);
 }
