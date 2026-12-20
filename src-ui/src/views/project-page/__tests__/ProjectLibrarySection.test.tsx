@@ -32,6 +32,7 @@ function captureScope() {
 let items: ProjectLibraryItem[] = [];
 let libraryState: 'ok' | 'error' = 'ok';
 let libraryAvailable = true;
+let refuseRemoval = false;
 
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: captureScope,
@@ -119,6 +120,7 @@ const orphanItem: ProjectLibraryItem = {
 
 beforeEach(() => {
   libraryAvailable = true;
+  refuseRemoval = false;
   items = [uploadItem, keptItem, orphanItem];
   libraryState = 'ok';
   navigate.mockReset();
@@ -141,6 +143,16 @@ beforeEach(() => {
     if (match?.[2] && init?.method === 'PUT') {
       const path = url.searchParams.get('path');
       if (path) return addUpload(path);
+    }
+    if (match?.[1] === 'research' && match[2] && init?.method === 'DELETE') {
+      const index = items.findIndex(
+        (item) =>
+          item.kind === 'upload' &&
+          item.relativePath === url.searchParams.get('path'),
+      );
+      if (index < 0 || refuseRemoval) return refused();
+      items.splice(index, 1);
+      return ok({});
     }
     if (match && !match[2] && init?.method === 'GET') {
       if (libraryState === 'error') return refused();
@@ -222,6 +234,48 @@ describe('ProjectLibrarySection', () => {
     expect(await screen.findByText('site/a.md')).toBeTruthy();
     expect(addUpload.mock.calls).toEqual([['site/a.md']]);
     expect(libraryRequests()).toEqual(['GET', 'GET']);
+  });
+
+  test('cancel and retry a removal without losing an upload refusal or showing stale results', async () => {
+    items = [];
+    addUpload.mockImplementationOnce(async () => refused());
+    mount();
+    await screen.findByText('This Library is empty');
+    fireEvent.change(screen.getByLabelText('Choose files to add'), {
+      target: { files: files('refused.md', 'added.md') },
+    });
+    const more = await screen.findByRole('button', {
+      name: 'More actions for added.md',
+    });
+    const confirm = async (action: 'Remove' | 'Cancel') => {
+      fireEvent.click(more);
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }));
+      const dialog = await screen.findByRole('alertdialog', {
+        name: 'Remove this file?',
+      });
+      fireEvent.click(within(dialog).getByRole('button', { name: action }));
+    };
+    await confirm('Cancel');
+    expect(screen.getByText('Added 1 file.')).toBeTruthy();
+    expect(screen.getByText('added.md')).toBeTruthy();
+    expect(
+      request.mock.calls.some(([, init]) => init?.method === 'DELETE'),
+    ).toBe(false);
+    refuseRemoval = true;
+    await confirm('Remove');
+    await screen.findByText("Couldn't remove this file. Try again.");
+    expect(
+      screen.getByRole('button', { name: 'Preview added.md' }),
+    ).toBeTruthy();
+    refuseRemoval = false;
+    await confirm('Remove');
+    await screen.findByText('This Library is empty');
+    expect(screen.queryByText('Added 1 file.')).toBeNull();
+    expect(
+      screen.queryByText("Couldn't remove this file. Try again."),
+    ).toBeNull();
+    expect(screen.getByText('Upload did not finish')).toBeTruthy();
+    expect(screen.getByText('refused.md')).toBeTruthy();
   });
 
   test('refreshes the mounted Library once after a batch with a rejected upload', async () => {

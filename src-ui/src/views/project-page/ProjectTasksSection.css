@@ -7,12 +7,26 @@
   min-width: 0;
 }
 
-.project-tasks-section__controls {
+.project-tasks-section__controls,
+.project-tasks-section__actions {
   display: flex;
-  flex: 1;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--k-space-2);
-  min-width: 0;
+  min-inline-size: 0;
+}
+
+.project-tasks-section__controls {
+  flex: 1;
+}
+
+.project-tasks-section__actions {
+  flex: 1 0 auto;
+  max-inline-size: 100%;
+}
+
+.project-tasks-section__actions:empty {
+  display: none;
 }
 
 .project-tasks-section__controls[data-phone] button {
@@ -41,7 +55,7 @@
 .project-task-board[data-layout="swipe"] .segmented__option {
   flex: 1 0 auto;
   min-height: 44px;
-  padding-inline: var(--k-space-2);
+  padding-inline: calc(var(--k-space-1) / 2);
 }
 
 .project-tasks-section__needs-you {
