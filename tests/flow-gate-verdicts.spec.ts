@@ -1,4 +1,6 @@
+import { agentId } from '@kontourai/station-contracts/agent-identity';
 import { expect } from '@playwright/test';
+import { backgroundPaint, contrastRatio } from './helpers/color-contrast';
 import { test } from './helpers/fixture-audit';
 import {
   emitMockOrchestrationEvent,
@@ -24,7 +26,17 @@ test.describe('Flow gate verdicts in session UI', () => {
       },
     ]);
     await installMockOrchestrationSse(page);
-    await seedOrchestrationRoutes(page);
+    await seedOrchestrationRoutes(page, {
+      executionBySession: {
+        'session-1': {
+          sessionId: 'session-1',
+          agentId: agentId('dev-agent'),
+          provider: 'codex',
+          engineConnectionId: 'codex',
+          model: 'claude-sonnet',
+        },
+      },
+    });
   });
 
   test('renders run-attached marker, route-back guidance, and pass card with report link', async ({
@@ -101,16 +113,31 @@ test.describe('Flow gate verdicts in session UI', () => {
       },
     });
 
-    await expect(page.getByText('Flow gate routed work back')).toBeVisible();
-    await expect(
-      page.getByText('Fix the failing unit tests, then request completion.'),
-    ).toBeVisible();
     const routed = page.getByRole('region', {
       name: 'Flow gate verdict: route-back',
     });
-    await expect(routed.getByRole('listitem')).toHaveText('unit-test-report');
-    await expect(page.getByText('attempt 2 of 3')).toBeVisible();
-    await expect(page.getByText('implement')).toBeVisible();
+    await expect(
+      routed.getByText('Fix the failing unit tests, then request completion.'),
+    ).toBeVisible();
+    await expect(routed.getByText('implement')).toBeVisible();
+    const title = routed.getByText('Flow gate routed work back');
+    const attempt = routed.getByText('attempt 2 of 3');
+    const missing = routed.getByRole('listitem');
+    await expect(missing).toHaveText('unit-test-report');
+    for (const theme of ['dark', 'light']) {
+      await page.evaluate((name) => {
+        document.documentElement.setAttribute('data-theme', name);
+      }, theme);
+      // The transcript can paint a gradient behind the card. Contrast measured
+      // from ancestor colors alone cannot account for that backdrop.
+      expect.soft((await backgroundPaint(routed)).alpha, theme).toBe(1);
+      for (const [label, text] of Object.entries({ title, attempt, missing })) {
+        await expect(text).toBeVisible();
+        expect
+          .soft(await contrastRatio(text), `${theme} ${label}`)
+          .toBeGreaterThanOrEqual(4.5);
+      }
+    }
 
     await emitMockOrchestrationEvent(page, 'orchestration:event', {
       event: {
