@@ -141,9 +141,7 @@ export default function AddViewMenu({
           />
         )}
         {!canUpdateViews && (
-          <p className="editor-hint">
-            Update Station on this computer to manage project views.
-          </p>
+          <p className="editor-hint">Update Station to manage project views.</p>
         )}
         <WriteOutcome
           state={write.state}

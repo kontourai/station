@@ -139,9 +139,7 @@ export default function AddAppToProjectMenu({
       ) : capability.isPending || projects.isPending ? (
         <SkeletonBlock count={2} label="Loading projects" />
       ) : capability.data?.views !== true ? (
-        <p className="editor-hint">
-          Update Station on this computer to manage project views.
-        </p>
+        <p className="editor-hint">Update Station to manage project views.</p>
       ) : (
         (projects.data ?? [])
           .filter(

@@ -196,9 +196,7 @@ export default function ViewsSection({
         {announcement}
       </span>
       {!canUpdateViews && (
-        <p className="editor-hint">
-          Update Station on this computer to reorder or hide views.
-        </p>
+        <p className="editor-hint">Update Station to reorder or hide views.</p>
       )}
       <Button ref={addAnchor} onClick={() => setAdding(true)}>
         Add one of your apps

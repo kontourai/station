@@ -150,7 +150,7 @@ export default function GeneralSection({
         <Empty
           variant="compact"
           label="Instructions for agents are unavailable"
-          description="Update Station on this computer to edit instructions."
+          description="Update Station to edit instructions."
         />
       )}
       <ProjectLifecycleSection
