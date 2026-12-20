@@ -27,7 +27,7 @@ describe('FlowRunAttachedMarker', () => {
     const marker = container.querySelector('.transcript-change--event');
     expect(marker?.getAttribute('data-chat-message-key')).toBe('row-7');
     expect(marker?.querySelector('.transcript-change__pill')?.textContent).toBe(
-      'Flow-gated session',
+      'Flow-attached session',
     );
     expect(screen.queryByRole('region')).toBeNull();
     expect(screen.getByText('Legacy delivery checks')).toBeTruthy();
@@ -36,7 +36,7 @@ describe('FlowRunAttachedMarker', () => {
     expect(screen.queryByText(/resumed/)).toBeNull();
   });
 
-  test('shows resumed when an existing run was re-attached', () => {
+  test('a resumed run without freshness makes no gating claim', () => {
     render(
       <FlowRunAttachedMarker
         binding={{
@@ -47,7 +47,9 @@ describe('FlowRunAttachedMarker', () => {
       />,
     );
 
-    expect(screen.getByText(/Flow-gated session \(resumed\)/)).toBeTruthy();
+    expect(screen.getByText(/Flow-attached session \(resumed\)/)).toBeTruthy();
+    expect(screen.getByText(/Evaluation state not reported/)).toBeTruthy();
+    expect(screen.queryByText(/Flow-gated/)).toBeNull();
   });
 
   /**

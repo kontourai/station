@@ -1,9 +1,6 @@
 import { flowRunDisplayIdentity } from '@kontourai/station-contracts';
 import type { FlowRunBinding } from '../../contexts/active-chats-state';
-import {
-  describeFlowRunFreshness,
-  isFlowRunUngated,
-} from '../../utils/flowRunFreshness';
+import { describeFlowRunFreshness } from '../../utils/flowRunFreshness';
 import {
   StationPill,
   TranscriptChangeMarker,
@@ -25,8 +22,7 @@ export function FlowRunAttachedMarker({
   binding,
   anchorKey,
 }: FlowRunAttachedMarkerProps) {
-  const freshness = describeFlowRunFreshness(binding);
-  const ungated = isFlowRunUngated(binding);
+  const { status, detail } = describeFlowRunFreshness(binding);
   return (
     <TranscriptChangeMarker
       kind="event"
@@ -34,7 +30,7 @@ export function FlowRunAttachedMarker({
       anchorKey={anchorKey}
       pill={
         <StationPill>
-          {ungated ? 'Flow-attached session' : 'Flow-gated session'}
+          {status === 'gated' ? 'Flow-gated session' : 'Flow-attached session'}
           {binding.resumed ? ' (resumed)' : ''}
         </StationPill>
       }
@@ -45,11 +41,10 @@ export function FlowRunAttachedMarker({
           </span>
           {/* The binding on its own reads as progress; the run's actual
               evaluation state is the part an operator needs (station#189). */}
-          {freshness ? (
-            <span className="flow-run-attached__freshness">
-              {`. ${freshness.charAt(0).toLocaleUpperCase()}${freshness.slice(1)}.`}
-            </span>
-          ) : null}
+
+          <span className="flow-run-attached__freshness">
+            {`. ${detail.charAt(0).toLocaleUpperCase()}${detail.slice(1)}.`}
+          </span>
         </>
       }
     />
