@@ -50,6 +50,7 @@
 
 .project-task-board[data-layout="swipe"] .task-board-control {
   overflow-x: auto;
+  flex-wrap: wrap;
 }
 
 .project-task-board[data-layout="swipe"] .segmented__option {
@@ -58,7 +59,7 @@
   padding-inline: calc(var(--k-space-1) / 2);
 }
 
-@media (max-width: 359px) {
+@media (width < 380px) {
   .project-task-board[data-layout="swipe"] .task-board-control {
     display: grid;
     grid-template-columns: repeat(2, minmax(max-content, 1fr));

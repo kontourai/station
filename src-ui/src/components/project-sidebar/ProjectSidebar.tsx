@@ -91,7 +91,7 @@ const loadSections = () => import('./SidebarSections');
 class NavigationFocusSnapshot extends Component<{
   isMobile: boolean;
   mobileOpen: boolean;
-  navigationRef: RefObject<HTMLElement | null>;
+  lastFocus: RefObject<Element | null>;
   focusedRef: RefObject<Element | null>;
   children: ReactNode;
 }> {
@@ -102,7 +102,7 @@ class NavigationFocusSnapshot extends Component<{
       this.props.isMobile &&
       !this.props.mobileOpen &&
       active &&
-      this.props.navigationRef.current?.contains(active)
+      active === this.props.lastFocus.current
         ? active
         : null;
     return null;
@@ -286,6 +286,7 @@ function ProjectSidebarImpl() {
   const wasMobileOpen = useRef(false);
   const returnFocusRef = useRef<HTMLElement[]>([]);
   const breakpointFocusRef = useRef<Element | null>(null);
+  const lastNavigationFocus = useRef<Element | null>(null);
   const [navigationHidden, setNavigationHidden] = useState(false);
 
   // The open phone drawer is modal: a backdrop covers the page and Tab wraps
@@ -586,7 +587,7 @@ function ProjectSidebarImpl() {
       <NavigationFocusSnapshot
         isMobile={isMobile}
         mobileOpen={mobileOpen}
-        navigationRef={navigationRef}
+        lastFocus={lastNavigationFocus}
         focusedRef={breakpointFocusRef}
       >
         {/* A chunk that fails to load inside the sidebar is one compact row
@@ -607,6 +608,10 @@ function ProjectSidebarImpl() {
             aria-label={isMobile ? 'Mobile navigation' : 'Primary navigation'}
             aria-hidden={navigationHidden ? true : undefined}
             inert={navigationHidden}
+            onFocusCapture={(event) => {
+              // React also captures focus in a row's portalled dialogs.
+              lastNavigationFocus.current = event.target;
+            }}
             onKeyDown={handleNavigationKeyDown}
             data-resizing={resizing || undefined}
             style={

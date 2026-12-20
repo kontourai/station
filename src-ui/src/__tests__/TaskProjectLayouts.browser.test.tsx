@@ -315,6 +315,8 @@ test('phone lane counts stay readable and Done opens by touch and keyboard', asy
         return {
           left: button.left,
           right: button.right,
+          top: button.top,
+          bottom: button.bottom,
           labelRight: label.right,
           countLeft: count.left,
           countRight: count.right,
@@ -325,8 +327,11 @@ test('phone lane counts stay readable and Done opens by touch and keyboard', asy
     for (const [index, item] of layout.entries()) {
       expect(item.labelRight).toBeLessThan(item.countLeft);
       expect(item.countRight).toBeLessThan(item.right);
-      if (index)
-        expect(item.left).toBeGreaterThanOrEqual(layout[index - 1].right);
+      for (const previous of layout.slice(0, index)) {
+        expect(item.top >= previous.bottom || item.left >= previous.right).toBe(
+          true,
+        );
+      }
     }
     const done = picker.getByRole('button', { name: 'Done · 0' });
     await done.tap();
@@ -362,23 +367,25 @@ test('phone lane counts stay readable and Done opens by touch and keyboard', asy
     await page.keyboard.press('Enter');
     await expect.poll(() => done.getAttribute('aria-pressed')).toBe('true');
 
-    await page.setViewportSize({ width: 320, height: 700 });
-    await expect
-      .poll(() =>
-        done.evaluate((button) => {
-          const rect = button.getBoundingClientRect();
-          return (
-            button === document.activeElement &&
-            button.contains(
-              document.elementFromPoint(
-                rect.right - 4,
-                rect.top + rect.height / 2,
-              ),
-            )
-          );
-        }),
-      )
-      .toBe(true);
+    for (const width of [360, 320]) {
+      await page.setViewportSize({ width, height: 700 });
+      await expect
+        .poll(() =>
+          done.evaluate((button) => {
+            const rect = button.getBoundingClientRect();
+            return (
+              button === document.activeElement &&
+              button.contains(
+                document.elementFromPoint(
+                  rect.right - 4,
+                  rect.top + rect.height / 2,
+                ),
+              )
+            );
+          }),
+        )
+        .toBe(true);
+    }
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
