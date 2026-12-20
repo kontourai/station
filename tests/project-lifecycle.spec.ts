@@ -709,8 +709,8 @@ test.describe('Project lifecycle', () => {
     await page.getByRole('button', { name: 'Save' }).click();
     await expect(page.getByText('Not saved', { exact: true })).toBeVisible();
     await expect(
-      page.getByText('Name rejected by policy', { exact: true }),
-    ).toBeVisible();
+      page.getByRole('status').filter({ hasText: 'Not saved' }),
+    ).toContainText('It said: Name rejected by policy');
     await expect(nameInput).toHaveValue('Reject Save');
     await expect(page).toHaveURL(
       /\/projects\/demo\/settings\?section=general$/,

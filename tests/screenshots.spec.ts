@@ -8653,10 +8653,8 @@ function projectCoordinationScreens(): Screen[] {
                   'Verify every export before the release',
                 );
                 await expect(
-                  body.getByText('Choose a unique project name.', {
-                    exact: true,
-                  }),
-                ).toBeVisible();
+                  body.getByRole('status').filter({ hasText: 'Not saved' }),
+                ).toContainText('It said: Choose a unique project name.');
               }
             } else if (section === 'rules-offer') {
               const notice = body.getByText(
