@@ -949,7 +949,7 @@ export interface RelationGraphLinkInput {
 }
 
 export interface TaskGraph {
-  task: TaskRecord;
+  task: TaskRecord & Pick<TaskWorkChatPresentation, 'hasDispatchedRoomRequest'>;
   links: RelationGraphLink[];
 }
 

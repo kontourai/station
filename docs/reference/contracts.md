@@ -2618,7 +2618,8 @@ These relationships do not roll up status or start execution.
 
 `TaskWorkChatPresentation.hasDispatchedRoomRequest` is an optional,
 reader-specific fact on the Task list. For an `in_progress` Task without a
-lead Session, the `roomRequest` rung of `deriveTaskLane` uses this fact to show
+lead Session, `TaskGraph.task` can also carry this flag. Conversation IDs
+stay on the list. The `roomRequest` rung of `deriveTaskLane` uses this fact to show
 **In progress** with **Open Task**. The board groups the Task by stored
 status. The request alone leaves activity idle and does not put the Task
 in **Needs you**. An unanswered Task question still takes precedence.

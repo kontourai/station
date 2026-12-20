@@ -1977,6 +1977,12 @@ read a confirmed independent Agent request's Conversation. A linked chat or
 an unconfirmed request alone leaves the field absent. It gives no indication
 that a turn is running. Older servers may omit both fields.
 
+For an `in_progress` Task without a lead Session, `GET /api/tasks/:taskId/graph`
+can include the same flag on `task`. The graph omits the Conversation ID
+list and uses `private, no-store`. If the progress lookup fails, the caller
+can still read the graph without the flag. A changed principal or replaced
+Task during the lookup returns `404`.
+
 ### Lessons from a done Task
 
 When a Task is done, its active, standing decisions and dead ends are

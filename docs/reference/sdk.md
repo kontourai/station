@@ -5976,6 +5976,11 @@ content, while retaining the observed HTTP status (usually 200).
   them, so returning to a Project shows changed Task status. Untouched cached
   lists keep the cache-first mount policy. By default, scoped destination pickers retain
   their fresh authorization read on every mount.
+- `useTaskGraphQuery(taskId)` can return `task.hasDispatchedRoomRequest`
+  for an In progress Task without a lead Session. When
+  `useSubmitTaskRoomAgentRequestMutation` settles, it invalidates that
+  Task's graph alongside the request journal and Task lists. This refreshes
+  the open Task even if a room event arrived before dispatch was confirmed.
 
 ### Tracker-backed Tasks and Task memory (#4003)
 

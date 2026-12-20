@@ -208,7 +208,10 @@ Task/Project incarnation and Conversation access before emitting optional
 `workChatConversationIds`. The optional `hasDispatchedRoomRequest` flag requires
 the same readable Conversation to have a dispatched room request on both
 passes. An independent request can move a Task to **In progress** without
-assigning a lead Session. Home and the board show that progress without
+assigning a lead Session. For these Tasks, the [graph route](../../../src-server/routes/orchestration/tasks.ts)
+uses the same projection for one Task, rechecks the principal and Task
+identity after the lookup and copies only the dispatch flag. Home, the
+Project's Board and List, and the Task header can show progress without
 claiming a live turn. Manual links alone supply no dispatch evidence.
 A failed continuation's unstarted lineage tail keeps
 the chat associated when Conversation open authorizes its exact predecessor;

@@ -2843,16 +2843,45 @@ export function createTaskRoutes(
   };
 
   app.get('/:taskId/graph', async (c) => {
+    noStore(c);
     const service = serviceForRequest(c.req.raw);
     if (!service) return hostedNotFound(c);
     const data = await service.readTaskGraph(param(c, 'taskId'));
-    if (!data) return c.json({ success: false, error: 'Task not found' }, 404);
+    if (!data) return hostedNotFound(c);
+    const { task } = data;
+    let hasDispatchedRoomRequest: true | undefined;
+    if (
+      task.status === 'in_progress' &&
+      !task.sessionId &&
+      options.workChatConversations
+    ) {
+      // Only the activity fact belongs on the graph, never the list of chats.
+      try {
+        const chats = await options.workChatConversations(c.req.raw, [task]);
+        hasDispatchedRoomRequest = chats.get(task.id)?.hasDispatchedRoomRequest;
+      } catch (error) {
+        options.logger?.warn('Room progress unavailable for Task graph', {
+          error: errorMessage(error),
+        });
+      }
+    }
+    const current = service.readTask(task.id);
+    if (
+      options.isRequestPrincipalCurrent?.(c.req.raw) === false ||
+      !current ||
+      current.createdAt !== task.createdAt ||
+      current.projectId !== task.projectId
+    )
+      return hostedNotFound(c);
     // A raw tuple is a protected capability-like reference, not generic graph
     // metadata. Exact source-session authorization happens only at the
     // turn-reference endpoint, so graph consumers receive no tuple to replay.
     const safeGraph: TaskGraph = {
       ...data,
-      task: withAutomation(data.task),
+      task: {
+        ...withAutomation(task),
+        ...(hasDispatchedRoomRequest ? { hasDispatchedRoomRequest } : {}),
+      },
       links: data.links.filter(
         (link) =>
           !(

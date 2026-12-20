@@ -240,7 +240,12 @@ export function TaskRoomHeader({
       </PageFrameActions>
       {derivation && (
         <div className="task-room-attention">
-          <TaskAgentLine derivation={derivation} presentation={presentation} />
+          {derivation.rung !== 'roomRequest' && (
+            <TaskAgentLine
+              derivation={derivation}
+              presentation={presentation}
+            />
+          )}
           {engine && <span>{engine}</span>}
           {(task.taskWorktree?.branch ?? task.workspaceBinding?.branch) && (
             <Tag>

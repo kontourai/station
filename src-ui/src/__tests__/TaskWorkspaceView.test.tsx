@@ -1606,6 +1606,28 @@ describe('TaskWorkspaceView', () => {
     expect(screen.getByText(/Task room is unavailable/i)).toBeTruthy();
   });
 
+  test('the Task header drops Not started after a confirmed room request without repeating the stored status', () => {
+    const unassigned = { sessionId: undefined, agentId: undefined };
+    queryResult.data = graph(unassigned);
+    const view = render(<TaskWorkspaceView taskId="task-alpha" />, {
+      openDetails: false,
+    });
+    expect(screen.getByText('Not started')).toBeTruthy();
+    queryResult.data = graph({ ...unassigned, hasDispatchedRoomRequest: true });
+    view.rerender(<TaskWorkspaceView taskId="task-alpha" />);
+    expect(screen.queryByText('Not started')).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'Status: In progress. Change status',
+      }),
+    ).toBeTruthy();
+    const activity = within(
+      view.container.querySelector<HTMLElement>('.task-room-attention')!,
+    );
+    expect(activity.queryByText('In progress')).toBeNull();
+    expect(activity.getByText('agent/task-alpha')).toBeTruthy();
+  });
+
   test('an unassigned To do Task starts one request for the explicitly chosen agent in the same Project and Task', async () => {
     queryResult.data = graph({
       status: 'todo',

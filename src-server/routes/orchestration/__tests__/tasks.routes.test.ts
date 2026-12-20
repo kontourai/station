@@ -971,6 +971,44 @@ describe('Task routes', () => {
     });
   });
 
+  test.each(['principal', 'task'] as const)(
+    'graph refuses a changed %s after the room request lookup',
+    async (changed) => {
+      const home = makeTempDir('station-task-graph-race-');
+      const service = new TaskGraphService(home, {
+        resolveProjectWorkspace: async () => '',
+      });
+      const task = await service.createTask({
+        projectId: 'alpha',
+        title: 'Private task',
+      });
+      await service.updateTaskStatus(task.id, 'in_progress');
+      let current = true;
+      const lookup = vi.fn(async () => {
+        if (changed === 'principal') current = false;
+        else {
+          const path = join(home, 'task-graph.json');
+          const data = JSON.parse(readFileSync(path, 'utf8'));
+          data.tasks[0].createdAt = '2026-01-01T00:00:00.000Z';
+          writeFileSync(path, JSON.stringify(data));
+        }
+        return new Map([
+          [task.id, { hasDispatchedRoomRequest: true as const }],
+        ]);
+      });
+      const app = createTaskRoutes(service, {
+        taskDispatcher: inertTaskDispatcher,
+        isRequestPrincipalCurrent: () => current,
+        workChatConversations: lookup,
+      });
+      const response = await app.request(`/${task.id}/graph`);
+      expect(lookup).toHaveBeenCalledOnce();
+      expect(response.status).toBe(404);
+      expect(response.headers.get('cache-control')).toContain('no-store');
+      expect(await response.text()).not.toContain(task.title);
+    },
+  );
+
   test('keeps gate evaluation tuples out of the generic graph', async () => {
     const service = createRouteService();
     const task = await service.createTask({
@@ -985,12 +1023,35 @@ describe('Task routes', () => {
         evaluationId: '018f4b67-7f1d-4e68-8e10-5eb8a4958c51',
       },
     });
+    await service.updateTaskStatus(task.id, 'in_progress');
+    const lookup = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('Unavailable'))
+      .mockResolvedValue(
+        new Map([
+          [
+            task.id,
+            {
+              hasDispatchedRoomRequest: true,
+              workChatConversationIds: ['private-chat'],
+            },
+          ],
+        ]),
+      );
     const app = createTaskRoutes(service, {
       taskDispatcher: inertTaskDispatcher,
+      workChatConversations: lookup,
     });
+    const unavailable = await app.request(`/${task.id}/graph`);
+    expect(unavailable.status).toBe(200);
+    const partial = await readJson(unavailable);
+    expect(partial.data.task).not.toHaveProperty('hasDispatchedRoomRequest');
+    expect(partial.data.links).toEqual([]);
     const response = await app.request(`/${task.id}/graph`);
     expect(response.status).toBe(200);
     const body = await readJson(response);
+    expect(body.data.task.hasDispatchedRoomRequest).toBe(true);
+    expect(JSON.stringify(body)).not.toContain('private-chat');
     expect(body.data.links).toEqual([]);
     expect(JSON.stringify(body)).not.toContain('run-1');
   });
