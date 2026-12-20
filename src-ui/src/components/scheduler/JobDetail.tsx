@@ -361,6 +361,9 @@ export function JobDetail({
                     </StatusChip>
                   </td>
                   <td>
+                    <span className="schedule__log-label" aria-hidden="true">
+                      Duration
+                    </span>
                     {durationText(
                       typeof r.metadata?.durationSecs === 'number'
                         ? r.metadata.durationSecs
@@ -368,9 +371,15 @@ export function JobDetail({
                     )}
                   </td>
                   <td>
+                    <span className="schedule__log-label" aria-hidden="true">
+                      Missed
+                    </span>
                     {(r.metadata?.missedCount as number | undefined) || '-'}
                   </td>
                   <td>
+                    <span className="schedule__log-label" aria-hidden="true">
+                      Type
+                    </span>
                     {r.metadata?.manual ? 'manual' : 'cron'}
                     {r.attempt > 1
                       ? ` (retry ${r.attempt - 1}/${(r.maxAttempts ?? 1) - 1})`

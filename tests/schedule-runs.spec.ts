@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { expect } from '@playwright/test';
 import { installE2EMockedStationConnection } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -288,6 +289,25 @@ test.describe('Schedule run history', () => {
       const runs = page.getByRole('table');
       await expect(runs).toBeVisible();
       await waitForDockToSettle(page);
+      const attempt = runs.locator(`[data-run-id="${runId}"]`);
+      await attempt.scrollIntoViewIfNeeded();
+      const directory = process.env.STATION_S4_SHOT_DIR;
+      if (directory) {
+        for (const theme of ['light', 'dark']) {
+          await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+          }, theme);
+          await runs.locator('..').screenshot({
+            path: join(directory, `run-table-${width}-${theme}.png`),
+            animations: 'disabled',
+          });
+        }
+      }
+      // The sticky Output cell used to hide Type and part of Missed on a
+      // phone, even though the table and the button were both visible.
+      await expect(attempt.getByRole('cell')).toHaveCount(6);
+      await expect(attempt).toBeInViewport({ ratio: 0.99 });
+      await expect(attempt.getByText('manual')).toBeInViewport({ ratio: 0.99 });
       await runs.getByRole('button', { name: 'Output' }).click();
       const output = page.getByRole('dialog', {
         name: 'Run output',
