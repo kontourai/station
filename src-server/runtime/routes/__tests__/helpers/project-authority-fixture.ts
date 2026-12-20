@@ -145,6 +145,9 @@ export async function projectAuthorityFixture() {
     fileTreeService: new FileTreeService(),
     taskGraphService: graph,
     orchestrationEventStore: store,
+    // No chat is running. Left to the stub, the active-turn read answers a
+    // proxy whose length is never 0, so Delete would wait on invented chats.
+    orchestrationService: deepStub({ listActiveTurnThreadIds: () => [] }),
     environmentSecurityService: security,
     eventBus,
     activeAgents: new Map(),
