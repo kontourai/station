@@ -452,7 +452,10 @@ of the chat on screen, in any dock region or placement (full screen on a phone):
 - **No empty pane.** An open desktop dock with no chat in its pane shows
   this draft itself, ready to type, instead of an empty "No chat open" card
   (#5592). If it loads while focus is elsewhere, such as in the Inbox search,
-  it leaves focus there. Choosing **New chat** in the Inbox focuses the desktop
+  it leaves focus there. When a link names an automation run, the resting
+  desktop draft and the phone Chats list leave focus free for the run.
+  Typing in the dock while the run loads keeps focus in the dock.
+  Choosing **New chat** in the Inbox focuses the desktop
   draft unless focus has moved elsewhere by the time it loads. Dismissing a
   draft opened from that button returns focus to it if focus is not already
   elsewhere. Nothing is created until the draft is sent. Dismissing the dock's own draft folds

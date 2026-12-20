@@ -346,6 +346,7 @@ import {
 import { ambientChatPaneFailureContext } from './chatPaneFailureContext';
 import { claimComposerDraftRequest } from './composerDraftRequest';
 import type { ConversationOpenRecovery } from './conversationOpenController';
+import { dockMayClaimPageFocus } from './dockFocus';
 import { publishDockNewChatDraftOpen } from './dockNewChatDraftPresence';
 import { commitForkOpenBoundary } from './forkOpenBoundary';
 import { mobileChatActionsTrigger } from './mobileChatActionsTrigger';
@@ -2078,14 +2079,11 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     const opener = inboxDraftReturnFocus.current?.[0];
     if (!restingDraft.current && !opener) return true;
     const focused = document.activeElement;
+    if (!focused || focused === document.body)
+      return !restingDraft.current || dockMayClaimPageFocus();
     const draft =
       conversationSurfaceRef.current?.querySelector('.new-chat-modal');
-    return (
-      !focused ||
-      focused === document.body ||
-      focused === opener ||
-      draft?.contains(focused) === true
-    );
+    return focused === opener || draft?.contains(focused) === true;
   }, []);
   // Set when that draft is dismissed: the dock is folding, so the pane must
   // not open another one before it has. Cleared once the pane is closed.

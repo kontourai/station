@@ -237,7 +237,7 @@ function ChatDockInboxPanelImpl({
         <Input
           type="search"
           aria-label="Search chats"
-          placeholder="Search chats"
+          placeholder="Search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
