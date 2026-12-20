@@ -9,8 +9,8 @@ interface FlowGatedChipProps {
 
 const labels = {
   gated: 'Flow-gated',
-  ungated: 'Flow-attached, ungated',
-  unknown: 'Flow-attached, evaluation unknown',
+  ungated: 'Flow ungated',
+  unknown: 'Gate unknown',
 };
 
 export function FlowGatedChip({ binding }: FlowGatedChipProps) {

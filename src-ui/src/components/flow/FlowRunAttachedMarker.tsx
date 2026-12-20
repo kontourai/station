@@ -41,7 +41,6 @@ export function FlowRunAttachedMarker({
           </span>
           {/* The binding on its own reads as progress; the run's actual
               evaluation state is the part an operator needs (station#189). */}
-
           <span className="flow-run-attached__freshness">
             {`. ${detail.charAt(0).toLocaleUpperCase()}${detail.slice(1)}.`}
           </span>

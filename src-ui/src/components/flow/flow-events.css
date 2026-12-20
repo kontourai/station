@@ -28,19 +28,19 @@
   max-width: 720px;
 }
 
+/* An opaque panel keeps the transcript backdrop out of the verdict text. */
 .flow-gate-card--pass {
-  background: var(--k-positive-soft);
+  background: color-mix(in srgb, var(--k-positive) 9%, var(--k-panel));
   border-color: var(--k-positive);
 }
 
 .flow-gate-card--route-back {
-  /* Keep the transcript backdrop from changing the contrast of the verdict. */
   background: color-mix(in srgb, var(--k-caution) 9%, var(--k-panel));
   border-color: var(--k-caution);
 }
 
 .flow-gate-card--block {
-  background: var(--k-negative-soft);
+  background: color-mix(in srgb, var(--k-negative) 9%, var(--k-panel));
   border-color: var(--k-negative);
 }
 
@@ -61,7 +61,7 @@
 }
 
 .flow-gate-card--pass .flow-gate-card__title {
-  color: var(--k-positive);
+  color: var(--st-success-ink);
 }
 
 .flow-gate-card--route-back .flow-gate-card__title {
@@ -69,7 +69,7 @@
 }
 
 .flow-gate-card--block .flow-gate-card__title {
-  color: var(--k-negative);
+  color: var(--st-danger-ink);
 }
 
 .flow-gate-card--wait .flow-gate-card__title {
@@ -106,7 +106,7 @@
 .flow-gate-card__exception {
   margin: var(--k-space-2) 0 0 0;
   font-weight: 500;
-  color: var(--k-negative);
+  color: var(--st-danger-ink);
 }
 
 .flow-gate-card__missing {

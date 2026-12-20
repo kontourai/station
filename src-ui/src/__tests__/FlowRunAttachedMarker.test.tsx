@@ -145,7 +145,7 @@ describe('FlowGatedChip', () => {
       />,
     );
 
-    const chip = screen.getByText('Flow-attached, evaluation unknown');
+    const chip = screen.getByText('Gate unknown');
     expect(chip.closest('[title]')?.getAttribute('title')).toContain(
       'Legacy delivery checks',
     );
@@ -231,7 +231,7 @@ describe('FlowGatedChip', () => {
       />,
     );
 
-    const chip = screen.getByText('Flow-attached, ungated');
+    const chip = screen.getByText('Flow ungated');
     expect(chip.closest('[title]')?.getAttribute('title')).toContain(
       'never evaluated, no gate on step plan',
     );
