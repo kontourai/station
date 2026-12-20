@@ -12,7 +12,9 @@ import {
   waitFor,
   within,
 } from '@testing-library/react';
+import { act } from 'react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { navigationStore } from '../../../contexts/navigation-store';
 import { ProjectDocumentImport } from '../ProjectDocumentImport';
 
 const state = vi.hoisted(() => ({
@@ -351,6 +353,119 @@ test('an open retry never transfers to another saved import when a tab clears th
   expect(
     screen.queryByRole('button', { name: 'Retry missing documents' }),
   ).toBeNull();
+  expect(state.resume).not.toHaveBeenCalled();
+});
+
+function notifyOtherTab(storageKey: string) {
+  fireEvent(
+    window,
+    new StorageEvent('storage', {
+      key: storageKey,
+      newValue: localStorage.getItem(storageKey),
+      storageArea: localStorage,
+    }),
+  );
+}
+
+function unloadPrevented() {
+  const unload = new Event('beforeunload', { cancelable: true });
+  window.dispatchEvent(unload);
+  return unload.defaultPrevented;
+}
+
+test('a saved import arriving during the file read waits for an explicit discard', async () => {
+  const view = render(<ProjectDocumentImport {...props} />);
+  fireEvent.change(screen.getByLabelText('Documents'), {
+    target: { files: [file('Reading', 'local.md')] },
+  });
+  // Deliver the storage event before the file's arrayBuffer promise settles.
+  saved();
+  notifyOtherTab(key);
+  expect(unloadPrevented()).toBe(true);
+  expect(screen.getByLabelText('Documents')).toHaveProperty('disabled', true);
+  const origin = window.location.pathname;
+  act(() => navigationStore.navigate('/projects'));
+  expect(window.location.pathname).toBe(origin);
+  await screen.findByText(/SHA-256:/);
+  expect(screen.getByText(/local\.md/)).toBeTruthy();
+  expect(state.readReceipt).toHaveBeenLastCalledWith(
+    authority,
+    undefined,
+    undefined,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+  expect(window.location.pathname).toBe('/projects');
+  view.unmount();
+  render(<ProjectDocumentImport {...props} />);
+  expect(screen.getByLabelText('Saved imports')).toHaveProperty(
+    'value',
+    state.data!.requestId,
+  );
+  expect(state.upload).not.toHaveBeenCalled();
+  expect(state.resume).not.toHaveBeenCalled();
+});
+
+test('another tab starting an import preserves the local preview and navigation warning', async () => {
+  state.upload.mockResolvedValue(undefined);
+  const a = render(<ProjectDocumentImport {...props} />);
+  const b = render(<ProjectDocumentImport {...props} />);
+  for (const [view, document] of [
+    [a, file('Local policy', 'local.md')],
+    [b, file('Other policy', 'other.md')],
+  ] as const) {
+    const tab = within(view.container);
+    fireEvent.change(tab.getByLabelText('Destination store'), {
+      target: { value: root.id },
+    });
+    fireEvent.change(tab.getByLabelText('Documents'), {
+      target: { files: [document] },
+    });
+    await tab.findByText(/SHA-256:/);
+  }
+  fireEvent.click(
+    within(b.container).getByRole('button', { name: 'Import 1 document' }),
+  );
+  const otherId = state.upload.mock.calls[0][0].requestId;
+  const otherKey = `${key}:${otherId}`;
+  const newValue = localStorage.getItem(otherKey);
+  expect(newValue).toContain('other.md');
+  b.unmount();
+  notifyOtherTab(otherKey);
+  expect(unloadPrevented()).toBe(true);
+  expect(screen.getByText('local.md · 12 bytes')).toBeTruthy();
+  expect(screen.getByLabelText('Destination store')).toHaveProperty(
+    'value',
+    root.id,
+  );
+  const origin = window.location.pathname;
+  act(() => navigationStore.navigate('/workspace-away'));
+  expect(window.location.pathname).toBe(origin);
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.getByText(/SHA-256:/)).toBeTruthy();
+  expect(state.upload).toHaveBeenCalledTimes(1);
+
+  fireEvent.click(screen.getByRole('button', { name: 'Import 1 document' }));
+  expect(state.upload).toHaveBeenCalledTimes(2);
+  const local = state.upload.mock.calls[1][0];
+  expect(local.documents).toEqual([
+    { filename: 'local.md', contentBase64: btoa('Local policy') },
+  ]);
+  expect(local.requestId).not.toBe(otherId);
+  expect(screen.getByLabelText('Saved imports')).toHaveProperty(
+    'value',
+    local.requestId,
+  );
+  expect(localStorage.getItem(otherKey)).toBe(newValue);
+  expect(unloadPrevented()).toBe(false);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'More saved import actions' }),
+  );
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Set aside' }));
+  expect(screen.getByLabelText('Saved imports')).toHaveProperty(
+    'value',
+    otherId,
+  );
+  expect(state.upload).toHaveBeenCalledTimes(2);
   expect(state.resume).not.toHaveBeenCalled();
 });
 

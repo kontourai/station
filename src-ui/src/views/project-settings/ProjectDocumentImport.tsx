@@ -140,21 +140,17 @@ export function ProjectDocumentImport({
   permissionPending?: boolean;
   sourcesAvailable?: boolean;
 }) {
-  const [saved, setSaved] = useState<Pointer | undefined>(() => {
-    try {
-      return retainedPointers(authority, projectId)[0];
-    } catch {
-      return undefined;
-    }
-  });
   const [pointers, setPointers] = useState(() =>
     retainedPointers(authority, projectId),
+  );
+  const [selectedImport, setSelectedImport] = useState<Pointer | undefined>(
+    pointers[0],
   );
   useEffect(() => {
     const refresh = () => {
       const retained = retainedPointers(authority, projectId);
       setPointers(retained);
-      setSaved(
+      setSelectedImport(
         (current) =>
           retained.find((item) => item.requestId === current?.requestId) ??
           retained[0],
@@ -166,6 +162,9 @@ export function ProjectDocumentImport({
   const [destination, setDestination] = useState<KnowledgeStoreRoot>();
   const [preview, setPreview] = useState<Preview[]>([]);
   const [preparing, setPreparing] = useState(false);
+  // Keep other tabs' receipts current without replacing a local file selection.
+  const hasLocalFiles = preparing || preview.length > 0;
+  const saved = hasLocalFiles ? undefined : selectedImport;
   const [error, setError] = useState<string>();
   const [retryRequestId, setRetryRequestId] = useState<string>();
   const upload = useImportKnowledgeDocumentsMutation(authority);
@@ -208,7 +207,7 @@ export function ProjectDocumentImport({
     (file) => file.phase === 'uncertain',
   );
   const busy = preparing || writing;
-  const { DiscardModal } = useUnsavedGuard(preview.length > 0 && !saved);
+  const { DiscardModal } = useUnsavedGuard(hasLocalFiles);
   async function choose(files: FileList | null) {
     setError(undefined);
     setPreview([]);
@@ -294,7 +293,7 @@ export function ProjectDocumentImport({
         JSON.stringify(pointer),
       );
       setPointers(retainedPointers(authority, projectId));
-      setSaved(pointer);
+      setSelectedImport(pointer);
       const documents = preview.map(({ filename, contentBase64 }) => ({
         filename,
         contentBase64,
@@ -344,19 +343,13 @@ export function ProjectDocumentImport({
         removeLegacyDocumentImportRecovery(authority, projectId);
       const remaining = retainedPointers(authority, projectId);
       setPointers(remaining);
-      setSaved(remaining[0]);
+      setSelectedImport(remaining[0]);
       setError(undefined);
     } catch (cause) {
       setError(userFacingErrorMessage(cause));
     }
   }
-  if (
-    !saved &&
-    !preview.length &&
-    !preparing &&
-    !error &&
-    (!eligible.length || !canManage)
-  ) {
+  if (!saved && !hasLocalFiles && !error && (!eligible.length || !canManage)) {
     if (!canManage || !sourcesAvailable) return null;
     return (
       <p>
@@ -384,7 +377,7 @@ export function ProjectDocumentImport({
                 const pointer = retainedPointers(authority, projectId).find(
                   (item) => item.requestId === event.target.value,
                 );
-                if (pointer) setSaved(pointer);
+                if (pointer) setSelectedImport(pointer);
               }}
             >
               {Array.from(

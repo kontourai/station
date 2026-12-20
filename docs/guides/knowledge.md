@@ -1084,9 +1084,14 @@ registration and import alone do not establish a successful Agent answer.
 
 Before sending, the browser saves a recovery pointer scoped to the Station,
 account and durable Project. It contains request/source identities and file
-hashes, without document content. Separate imports retain separate pointers
-across tabs. A lost response or reload checks the saved receipt without resending
-documents. Pending work can be continued explicitly; uncertain publication needs
+hashes, without document content. Starting an import in another tab leaves your
+local selection in place while Station reads the files and shows the preview.
+If you leave the page, Station asks before discarding the selection. After you
+import your files or discard the selection and return, **Saved imports** still
+lists the other tab's import.
+
+A lost response or reload checks the saved receipt without resending documents.
+You can continue pending work explicitly. Uncertain publication needs
 a separate retry confirmation. A confirmed record that later disappears is
 unavailable and is never recreated by recovery. A replaced source registration
 cannot inherit a saved import. If the original registration is gone, Station
