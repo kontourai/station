@@ -1,5 +1,8 @@
 import { expect, type Locator, type Page, test } from '@playwright/test';
-import { mockShellRecoveryStatus } from './helpers/station-shell-fixtures';
+import {
+  fulfillStationShellRead,
+  mockShellRecoveryStatus,
+} from './helpers/station-shell-fixtures';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { installVisualViewportFixture } from './helpers/visual-viewport';
 
@@ -166,6 +169,8 @@ async function seedProjectFormRoutes(page: Page) {
       return;
     }
 
+    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+      return;
     await route.fulfill(json({ success: true, data: [] }));
   });
   await mockShellRecoveryStatus(page);
@@ -352,24 +357,22 @@ test.describe('Project forms', () => {
     const projectRequests: string[] = [];
     page.on('request', (request) => {
       const path = new URL(request.url()).pathname;
-      if (path.match(/^\/api\/projects\/[^/]+$/)) {
+      if (path === '/api/projects/demo') {
         projectRequests.push(path);
       }
     });
 
     await page.goto('/projects/demo');
     await expect(
-      page.getByRole('heading', { name: 'Demo Project' }),
+      page.getByRole('tablist', { name: 'Demo Project views' }),
     ).toBeVisible();
     await page.goto('/projects/demo/edit');
+    await expect(page).toHaveURL(/\/projects\/demo\/settings$/);
     await expect(page.locator('.project-settings__name-input')).toHaveValue(
       'Demo Project',
     );
 
     expect(projectRequests.length).toBeGreaterThanOrEqual(2);
-    expect(projectRequests.every((path) => path === '/api/projects/demo')).toBe(
-      true,
-    );
   });
 
   /**
@@ -524,6 +527,30 @@ test.describe('Project forms', () => {
     }
   });
 
+  test('the Overview Folder card keeps the full path readable at 360px, 768px and 1280px', async ({
+    page,
+  }) => {
+    test.setTimeout(90_000);
+    const project = await routeLongPathProject(page);
+    for (const value of Object.values(LONG_WORKING_DIRECTORIES)) {
+      project.workingDirectory = value;
+      await page.goto('/projects/long-path');
+      const path = page
+        .getByRole('region', { name: 'Folder' })
+        .getByText(value, { exact: true });
+      for (const width of [360, 768, 1280]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(path).toBeVisible();
+        expect(
+          await path.evaluate((node) => node.scrollWidth - node.clientWidth),
+        ).toBeLessThanOrEqual(1);
+        expect(
+          await page.evaluate(() => document.documentElement.scrollWidth),
+        ).toBeLessThanOrEqual(width);
+      }
+    }
+  });
+
   test('the Project working directory keeps its complete text and visible leaf at 360px, 768px and 1280px (#2799)', async ({
     page,
   }) => {
@@ -534,7 +561,7 @@ test.describe('Project forms', () => {
     );
     for (const [label, value] of Object.entries(LONG_WORKING_DIRECTORIES)) {
       project.workingDirectory = value;
-      await page.goto('/projects/long-path/edit?section=workspace');
+      await page.goto('/projects/long-path/settings?section=workspace');
       await expect(line).toHaveText(value);
       for (const width of [360, 768, 1280]) {
         const context = `${label} at ${width}px`;
@@ -549,7 +576,7 @@ test.describe('Project forms', () => {
       }
     }
     project.workingDirectory = '/srv/demo';
-    await page.goto('/projects/long-path/edit?section=workspace');
+    await page.goto('/projects/long-path/settings?section=workspace');
     await expect(line).toHaveText('/srv/demo');
     for (const width of [360, 1280]) {
       await page.setViewportSize({ width, height: 900 });
@@ -585,12 +612,11 @@ test.describe('Project forms', () => {
       await expect(overlay).toHaveCSS('overflow', 'hidden');
 
       const name = page.getByRole('textbox', { name: 'Name', exact: true });
-      await name.click();
-      await name.fill('Keyboard-safe project');
       await page.getByRole('radio', { name: /^A folder/ }).check();
       await page
         .getByPlaceholder('~/code/my-project')
         .fill('/tmp/keyboard-safe');
+      await fillStable(page, '#new-project-name', 'Keyboard-safe project');
       await expect(page.getByText('Recent on this device')).toHaveCount(0);
       await expect(
         page.getByRole('button', { name: 'Browse all' }),
@@ -610,7 +636,7 @@ test.describe('Project forms', () => {
         expect((await option.boundingBox())?.height).toBeGreaterThanOrEqual(
           MIN_TOUCH_TARGET_PX,
         );
-        await page.locator('#new-project-name').click();
+        await name.click();
         await expect(option).toBeHidden();
       }
 

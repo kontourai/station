@@ -60,6 +60,7 @@ vi.mock('../../contexts/ApiBaseContext', () => ({
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
   useOrchestrationSessionsQuery: () => ({ data: [], isError: false }),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
 }));
 vi.mock('../../contexts/ProjectsContext', () => ({
   useProjects: () => ({

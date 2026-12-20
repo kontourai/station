@@ -1,6 +1,8 @@
+import { useNavigationActions } from '../contexts/NavigationContext';
 import { useScopedProjectQuery } from '../contexts/ProjectsContext';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { ProjectTasksSection } from '../views/project-page/ProjectTasksSection';
+import { useProjectSearch } from '../views/project-page/project-room-navigation';
 import './TasksLayout.css';
 
 /**
@@ -14,6 +16,11 @@ export function TasksLayout({
   layoutSlug: string;
   config: Record<string, unknown>;
 }) {
+  const { updateParams } = useNavigationActions();
+  const presentation =
+    new URLSearchParams(useProjectSearch()).get('view') === 'list'
+      ? 'list'
+      : 'board';
   const { data: project } = useScopedProjectQuery(projectSlug);
 
   const { data: gitStatus } = useGitStatus(
@@ -29,7 +36,10 @@ export function TasksLayout({
         projectWorkingDirectory={project?.workingDirectory}
         gitStatus={gitStatus}
         agents={project?.agents}
-        presentation="board"
+        presentation={presentation}
+        onPresentationChange={(view) =>
+          updateParams({ view: view === 'list' ? 'list' : null })
+        }
       />
     </section>
   );

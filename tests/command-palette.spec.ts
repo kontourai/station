@@ -7,6 +7,7 @@ import {
 
 import {
   enableChatWorkspacePreview,
+  fulfillStationShellRead,
   mockShellRecoveryStatus,
 } from './helpers/station-shell-fixtures';
 
@@ -115,6 +116,8 @@ async function seedRoutes(page: Page) {
     const url = new URL(route.request().url());
     const path = url.pathname;
 
+    if (path === '/api/attention' && (await fulfillStationShellRead(route)))
+      return;
     if (path === '/api/system/status') {
       await route.fulfill(
         json({
@@ -194,6 +197,8 @@ async function seedRoutes(page: Page) {
 }
 
 test.describe('Command palette', () => {
+  test.use({ serviceWorkers: 'block' });
+
   test.beforeEach(async ({ page }) => {
     await seedRoutes(page);
   });
@@ -313,12 +318,32 @@ test.describe('Command palette', () => {
     await page.getByRole('option', { name: /^Automations/ }).click();
     await expect(page).toHaveURL(/\/automations$/);
 
-    await page.reload();
-    await expect(
-      page.getByRole('heading', { name: 'Automations', exact: true }),
-    ).toBeVisible();
-    await openSearch.click();
-    await expect(input).toBeFocused();
+    const deferredOverlays = (url: URL) =>
+      /\/DeferredAppOverlays(?:-[\w-]+\.js|\.tsx)$/.test(url.pathname);
+    let allowOverlays!: () => void;
+    const releaseOverlays = new Promise<void>((resolve) => {
+      allowOverlays = resolve;
+    });
+    const overlayRequest = page.waitForRequest((request) =>
+      deferredOverlays(new URL(request.url())),
+    );
+    await page.route(deferredOverlays, async (route) => {
+      await releaseOverlays;
+      await route.continue();
+    });
+    try {
+      await Promise.all([
+        page.reload({ waitUntil: 'domcontentloaded' }),
+        overlayRequest,
+      ]);
+      await expect(
+        page.getByRole('heading', { name: 'Automations', exact: true }),
+      ).toBeVisible();
+      await openSearch.click();
+      await expect(input).toBeFocused();
+    } finally {
+      allowOverlays();
+    }
     await input.pressSequentially('a');
     await expect(input).toHaveValue('a');
     const preferredOrder = await palette

@@ -210,7 +210,10 @@ test("Where it's used lists the automations that name this agent, where it's ava
     ),
   ).toBeTruthy();
   fireEvent.click(within(own).getByRole('link', { name: 'Project settings' }));
-  expect(navigationStore.getSnapshot().pathname).toBe('/projects/none/edit');
+  expect(navigationStore.getSnapshot().pathname).toBe(
+    '/projects/none/settings',
+  );
+  expect(window.location.search).toBe('?section=agents');
 });
 
 test('ordinary Codex weekly allowance excludes the tighter Code Review window', () => {

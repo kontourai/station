@@ -1,0 +1,35 @@
+{
+  "revision": "59bc6a87374fff903f2ee3998ce6ba9cd6f98994",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the routing delta at the retired Review queue entry. Links with a review item still use the Project Review surface. Selector-free links reach the Tasks review lane in one step with their notification anchor.","inputs":["docs/architecture/module-map.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the one-step Project Review queue rewrite against the destination inventory. Explicit Review item links still resolve through the Project layout owner, and the shell preserves the notification anchor for the Tasks lane.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed the route allowlist after the Project Review queue change. The Developer destination names, preview checks and section routing are outside the changed branch.","inputs":["docs/design/developer-surface.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/mcp-subregistry-curation.md","note":"Checked the registry compatibility paths against the new Project-only rewrite. Legacy integrations still reach the same installed tool destination.","inputs":["docs/design/mcp-subregistry-curation.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Reviewed the cited router. The change canonicalizes Project Review queue links within existing Project pages. It leaves modality and dirty-form transition ownership in their existing routes.","inputs":["docs/design/modality-ladder.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Reviewed the cited router after the scoped Review queue change. It redirects selector-free review to the Project Tasks lane and keeps detail routes. Pane placement and admission still use their existing shell contracts.","inputs":["docs/design/pane-or-shell.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Checked the canonical destination for saved Project Review links. Item links still reach the Review detail, and selector-free links reach the Tasks review lane with the notification anchor retained.","inputs":["docs/design/pane-relationships.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Checked the New Project form alongside the documented identity concerns. The restored hint describes the destination of successful creation. Discovery, acquisition and Project identity still use the existing source handlers.","inputs":["docs/design/portable-project-identity.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked Project Settings deep links and the retired Review queue branch. The Agent Overview now links directly to the Agents section. The guide’s agent capabilities and setup continue to use their defined Project and Station scopes.","inputs":["docs/guides/agent-configuration.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Traced the existing Station and connection links across the Project-specific routing change. The creation form’s foot hint only describes the destination. Folder, clone, and connection ownership still reach their documented handlers.","inputs":["docs/guides/connections.md","src-ui/src/app-shell/routing.ts","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the routing delta relative to the guide’s named Station Control and setup paths. The single-step Project Review route does not enter the integration setup path or change its controls.","inputs":["docs/guides/self-configuring-agent.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the Home draft and New Project display hint. Selecting a Project for an existing draft still keeps the draft on Home. The legacy Review queue preserves selected detail routes, and the starter work decision remains on its own route.","inputs":["docs/guides/starter-work.md","src-ui/src/app-shell/routing.ts","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the retired Activity and Review routes. Selector-free Project review links enter that Project’s Tasks review lane, while standalone legacy links continue to land in Inbox.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the three source choices, folder and clone status copy, and the restored help line for an ordinary New Project form. The signed-off hint now reflects the Overview composer and Tasks tab, while inline draft selection has its own continuation.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewProjectModalContent.tsx"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Reviewed the scoped Project Review queue redirect relative to the example’s setup and Project metadata requests. Valid Review item links retain their destination and the example’s execution and authority paths stay the same.","inputs":["examples/self-configuring-agent/README.md","src-ui/src/app-shell/routing.ts"]}
+  ]
+}

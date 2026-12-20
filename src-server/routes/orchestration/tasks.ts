@@ -526,6 +526,7 @@ export function createTaskRoutes(
      * reads use this host's own forge logins.
      */
     pullRequestProviders?: () => IPullRequestProvider[];
+    mergeQueueRepository?: (projectSlug: string) => string | undefined;
     /**
      * A kept pull request's agent feedback for the board, as this request
      * may see it (undefined unless it may read the chat that gets it).
@@ -1037,6 +1038,7 @@ export function createTaskRoutes(
       canRead: (sessionId) =>
         Boolean(authority && options.canReadSession?.(sessionId, authority)),
       providers: options.pullRequestProviders ?? (() => []),
+      mergeQueueRepository: options.mergeQueueRepository?.(projectId),
       feedbackFor: (identity, taskSessionId) =>
         options.pullRequestFeedbackFor?.(identity, c.req.raw, taskSessionId),
     });

@@ -4,24 +4,22 @@
      above the chat dock while dialogs and system blockers still supersede
      both surfaces. */
   z-index: var(--layer-notification);
-  /* Under the app toolbar, and under a full-screen phone chat's own bar when
-     there is one (`--notice-chat-bar-clearance`, ChatDockHeader.css). */
-  top: calc(
-    var(--app-toolbar-height, 46px) +
-    var(--safe-top, 0px) +
+  /* Under the app toolbar or a Project bar, whichever sits lower, and under a
+     full-screen chat's own bar when there is one
+     (`--notice-chat-bar-clearance`, ChatDockHeader.css). */
+  --notification-top: calc(
+    max(
+      calc(var(--app-toolbar-height, 46px) + var(--safe-top, 0px)),
+      var(--notification-project-bar-edge, 0px)
+    ) +
     var(--notice-chat-bar-clearance, 0px) +
     8px
   );
+  top: var(--notification-top);
   right: var(--toast-right-offset, 20px);
   display: flex;
   width: min(400px, calc(100vw - 40px));
-  max-height: calc(
-    100dvh -
-    var(--app-toolbar-height, 46px) -
-    var(--safe-top, 0px) -
-    var(--notice-chat-bar-clearance, 0px) -
-    24px
-  );
+  max-height: calc(100dvh - var(--notification-top) - 16px);
   flex-direction: column;
   gap: 8px;
   pointer-events: none;
@@ -570,13 +568,7 @@
     right: max(var(--k-space-2), var(--safe-right, 0px));
     left: max(var(--k-space-2), var(--safe-left, 0px));
     width: auto;
-    max-height: calc(
-      100dvh -
-      var(--app-toolbar-height, 46px) -
-      var(--safe-top, 0px) -
-      var(--notice-chat-bar-clearance, 0px) -
-      16px
-    );
+    max-height: calc(100dvh - var(--notification-top) - 8px);
   }
 
   /* Keep the Inbox heading and settings reachable while an Undo is offered. */
