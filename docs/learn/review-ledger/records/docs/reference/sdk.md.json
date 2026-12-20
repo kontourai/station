@@ -994,7 +994,11 @@
 
     "src-server/services/projects/coding-git-actions.ts",
 
-    "src-server/routes/projects/__tests__/coding-git-ops.routes.test.ts"
+    "src-server/routes/projects/__tests__/coding-git-ops.routes.test.ts",
+
+    "src-server/routes/projects/__tests__/coding.routes.test.ts",
+
+    "packages/sdk/src/__tests__/coding-file-mutations.test.ts"
   ],
 
   "checks": [
