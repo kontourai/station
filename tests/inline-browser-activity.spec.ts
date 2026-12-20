@@ -500,6 +500,13 @@ for (const width of [390, 1440]) {
             originalCanvas,
           ),
       ).toBe(true);
+      await expectPaintedPage(page);
+      await page.screenshot({
+        path: testInfo.outputPath(
+          `inline-full-screen-${width}-${colorScheme}.png`,
+        ),
+        animations: 'disabled',
+      });
       await page.keyboard.press('Escape');
       await expect(activity.locator('.live-surface')).not.toHaveAttribute(
         'data-immersive',
