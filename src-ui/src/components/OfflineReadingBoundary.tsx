@@ -57,15 +57,24 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
     };
   }, []);
   useEffect(() => {
-    if (!offline || !binding) return;
-    let cancelled = false;
+    if (!offline || !binding) {
+      setCopies(undefined);
+      setError(undefined);
+      setCleared(false);
+      return;
+    }
+    let revision = 0;
     let expiry: ReturnType<typeof setTimeout> | undefined;
     const refresh = async () => {
+      const current = ++revision;
+      clearTimeout(expiry);
+      // A different tab may have just cleared the shelf, or a copy expired.
+      setCopies(undefined);
       try {
         const values = await readDeviceOfflineCopies(binding);
-        if (!cancelled) {
+        if (current === revision) {
           setCopies({ binding, values });
-          clearTimeout(expiry);
+          if (values.length) setCleared(false);
           if (values.length)
             expiry = setTimeout(
               () => void refresh(),
@@ -77,13 +86,13 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
           setError(undefined);
         }
       } catch {
-        if (!cancelled) setError('Offline storage is unavailable.');
+        if (current === revision) setError('Offline storage is unavailable.');
       }
     };
     void refresh();
     const unsubscribe = subscribeOfflineReading(() => void refresh());
     return () => {
-      cancelled = true;
+      revision++;
       clearTimeout(expiry);
       unsubscribe();
     };
@@ -143,7 +152,7 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
             secondary={reloadShell ? backAction : reconnectAction}
           />
           {error && <p role="alert">{error}</p>}
-          {!values.length && (
+          {!error && copies?.binding === binding && !values.length && (
             <p>
               No saved copies. Turn on offline reading in Settings › Privacy &
               sharing while connected.

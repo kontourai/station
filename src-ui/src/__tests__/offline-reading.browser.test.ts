@@ -398,6 +398,50 @@ test('opt-in text survives an offline reload under CSP, stays read-only, and cle
       /tool-secret|private ambient/,
     );
     expect(await page.evaluate(() => window.liveNonceRan)).toBeUndefined();
+    // Settings and the reader both subscribe. Deny shelf reads until the
+    // reader reports the error. A storage error must not leave a
+    // previously expanded transcript readable, even without a network.
+    await page.evaluate(() => {
+      const original = IDBDatabase.prototype.transaction;
+      IDBDatabase.prototype.transaction = new Proxy(original, {
+        apply(target, database, args) {
+          if (
+            database.name === 'station-offline-reading' &&
+            args[1] === 'readonly'
+          ) {
+            throw new DOMException('Storage unavailable', 'InvalidStateError');
+          }
+          return Reflect.apply(target, database, args);
+        },
+      });
+      window.addEventListener(
+        'restore-storage',
+        () => {
+          IDBDatabase.prototype.transaction = original;
+          window.dispatchEvent(new Event('station:offline-reading-changed'));
+        },
+        { once: true },
+      );
+      window.dispatchEvent(new Event('station:offline-reading-changed'));
+    });
+    const reader = page.locator('.offline-reading');
+    const unavailable = reader.getByText('Offline storage is unavailable.');
+    try {
+      await unavailable.waitFor();
+      expect(
+        await reader.getByText('Saved answer', { exact: true }).count(),
+      ).toBe(0);
+      expect(
+        await reader.getByText('Chat conversation-a', { exact: true }).count(),
+      ).toBe(0);
+    } finally {
+      await page.evaluate(() =>
+        window.dispatchEvent(new Event('restore-storage')),
+      );
+    }
+    await reader.getByText('Chat conversation-a', { exact: true }).click();
+    await reader.getByText('Saved answer', { exact: true }).waitFor();
+    expect(await unavailable.count()).toBe(0);
     const keys = await page.evaluate(async () =>
       Promise.all(
         (await caches.keys()).map(async (name) => ({

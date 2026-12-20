@@ -125,6 +125,8 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
         </p>
       )}
       {status !== 'connected' &&
+        !saved.isError &&
+        !saved.isFetching &&
         saved.data?.copies.map((copy) => (
           <details key={copy.conversationId}>
             <summary>
