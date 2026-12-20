@@ -226,9 +226,11 @@ Settings → Feature previews. With it on:
   **Passkey**. Station checks the invitation when the passkey request starts
   and again before it creates the account.
 - **Sign in.** Choose **Passkey**. You can leave the username blank.
-- **Manage.** Under **Passkeys**, choose **Add** or **Remove**. Adding
-  one needs a sign-in from the last 15 minutes, so someone holding an old
-  session cannot quietly add a credential. The same session must still be
+- **Manage.** In a shared Project, expand **Account** beside your name to
+  find **Passkeys** and **Sign out**. Under **Passkeys**, choose **Add** or
+  **Remove**. To add a passkey, you must have signed in within the last
+  15 minutes. This prevents someone with an old session from quietly
+  adding a credential. The same session must still be
   current when the credential is saved: signing out or revoking that session
   during the ceremony prevents the addition. Sign in again before retrying.
   Station refuses to remove a passkey-only account's last passkey.
