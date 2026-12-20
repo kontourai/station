@@ -238,6 +238,7 @@ import { createLogger } from '../../utils/logger.js';
 import {
   applyWalJournalMode,
   isSqliteContentionError,
+  restoreFixtureSynchronousMode,
 } from '../../utils/sqlite-wal.js';
 import { beginSyncWork, endSyncWork } from '../../utils/sync-work-timing.js';
 import { publicAgentIdFromRuntimeKey } from '../agents/runtime-agent-identity.js';
@@ -17834,7 +17835,7 @@ export class EventStore extends SessionListingReader {
     ConnectionRecoveryProjection,
     ConnectionRecoveryOutcomeReason
   > {
-    if (!this.recoverySql)
+    if (!this.recoverySql) {
       this.recoverySql = createSqliteRecoveryStorage({
         db: this.db,
         table: 'orchestration_recovery_intents',
@@ -17856,6 +17857,10 @@ export class EventStore extends SessionListingReader {
         sourceTerminalSql: RECOVERY_SOURCE_TERMINATED,
         afterTerminalWrite: () => this.faults.recoveryTransition?.(),
       });
+      // Recovery storage sets FULL on this shared connection; a test fixture
+      // store keeps its relaxation (#6671). A no-op outside Vitest.
+      restoreFixtureSynchronousMode(this.db);
+    }
     return this.recoverySql;
   }
 

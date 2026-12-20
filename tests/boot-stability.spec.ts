@@ -291,6 +291,16 @@ test('reopening an open chat on a phone shows the dock at its resting height', a
     shiftOf(report, 'chat-dock__workspace'),
     shiftSummary(report),
   ).toBeLessThan(0.005);
+  // The transcript's status room came on only once the rows replaced the
+  // opening status, a frame after them: the composer's box reached up 62px
+  // and the transcript's end took the room, lifting every row (0.025 and
+  // 0.010). It is decided while the conversation is still opening now.
+  expect(shiftOf(report, 'chat-messages'), shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
+  expect(shiftOf(report, 'div.chat-input'), shiftSummary(report)).toBeLessThan(
+    0.005,
+  );
 });
 
 test.describe('late side panels', () => {

@@ -14,6 +14,11 @@ import type {
   ConnectionRecoveryProjection,
 } from '@kontourai/station-contracts/connection-recovery';
 import { afterEach, describe, expect, test, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import {
+  enableFixtureSqliteSynchronousOffForTest,
+  resetFixtureSqliteSynchronousForTest,
+} from '../../../utils/sqlite-fixture-durability.js';
 import { EventStore } from '../event-store.js';
 import { createRecoveryDispatchAdapter } from '../recovery-dispatch-adapter.js';
 import { observeRecoveryScans } from './fixtures/recovery-scan-fault.js';
@@ -590,5 +595,43 @@ describe('RecoveryLedger', () => {
       }),
     ).toEqual({ kind: 'invalid' });
     eventStore.close();
+  });
+});
+
+/**
+ * #6671: recovery storage sets `synchronous = FULL` on the event store's own
+ * connection. Building it must not take a test fixture store off its
+ * relaxation (every later append would fsync), nor a real store off FULL.
+ */
+describe('the event store connection keeps its durability mode once recovery storage is built', () => {
+  const makeTempDir = trackTempDirs();
+  afterEach(() => {
+    enableFixtureSqliteSynchronousOffForTest();
+  });
+  const synchronousAfterRecoveryStorage = () => {
+    const directory = makeTempDir('recovery-synchronous-');
+    const eventStore = new EventStore(join(directory, 'orchestration.sqlite'));
+    try {
+      eventStore.createRecoveryLedger();
+      const db = (
+        eventStore as unknown as {
+          db: { prepare(sql: string): { get(): unknown } };
+        }
+      ).db;
+      return (db.prepare('PRAGMA synchronous').get() as { synchronous: number })
+        .synchronous;
+    } finally {
+      eventStore.close();
+    }
+  };
+
+  test('a test fixture store stays at synchronous=OFF', () => {
+    enableFixtureSqliteSynchronousOffForTest();
+    expect(synchronousAfterRecoveryStorage()).toBe(0);
+  });
+
+  test('a store outside a test worker stays at FULL', () => {
+    resetFixtureSqliteSynchronousForTest();
+    expect(synchronousAfterRecoveryStorage()).toBe(2);
   });
 });
