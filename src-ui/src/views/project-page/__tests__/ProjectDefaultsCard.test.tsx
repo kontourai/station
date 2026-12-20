@@ -70,3 +70,22 @@ test('chat defaults show the selected engine, model, provider, account and appro
   expect(screen.getByText('Active account')).toBeTruthy();
   expect(screen.queryByText('Project account')).toBeNull();
 });
+
+test('while the accounts are read the Account row holds its line', () => {
+  readAccounts.mockReturnValueOnce({
+    data: undefined,
+    isPending: true,
+  } as never);
+  render(
+    <ProjectDefaultsCard
+      defaults={{
+        agent: { slug: agentId('docs-agent'), name: 'Docs helper' },
+        engineConnectionId: 'engine-connection',
+        approvals: {},
+      }}
+      onChange={() => {}}
+    />,
+  );
+  expect(screen.getByText('Account')).toBeTruthy();
+  expect(screen.getByText('Checking')).toBeTruthy();
+});

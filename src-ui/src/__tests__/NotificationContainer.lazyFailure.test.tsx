@@ -103,6 +103,8 @@ afterEach(() => {
 const REPO_ROOT = resolve(import.meta.dirname, '../../../');
 const css = [
   '../index.css',
+  '../components/chat-dock/ChatDockHeader.css',
+  '../components/chat-dock/ChatWorkspaceHeader.css',
   '../components/LazyBoundary.css',
   '../components/PageCallout.css',
   '../components/notifications/LazyNotificationContainer.css',
@@ -259,6 +261,48 @@ describe.skipIf(!chromiumAvailable)(
               await control.evaluate((el) => el.matches(':focus-visible')),
             ).toBe(true);
             if (width === 390) await control.tap({ timeout: 3000 });
+            else await control.click({ timeout: 3000 });
+          }
+        } finally {
+          await page.close();
+        }
+      },
+    );
+
+    test.each([390, 1440])(
+      'keeps a failed stack below maximized Chat at %ipx',
+      async (width) => {
+        const view = render(<LazyNotificationContainer />);
+        await screen.findByRole('alert');
+        const phone = width === 390;
+        const page = await browser.newPage({
+          viewport: { width, height: phone ? 844 : 900 },
+          hasTouch: phone,
+        });
+        try {
+          await page.setContent(`<!doctype html><style>${css}</style>
+            <div id="root">
+              <header class="app-toolbar"></header>
+              <section class="chat-dock is-maximized"
+                style="height:calc(100dvh - var(--app-toolbar-total-height))">
+                <div class="chat-workspace-header" ${phone ? 'data-mobile data-touch' : ''}>
+                  <button style="margin-inline-start:auto">More</button>
+                </div>
+                <div style="flex:1 1 auto;height:100%;min-height:0"></div>
+              </section>
+              ${view.container.innerHTML}
+            </div>`);
+          const bar = page.locator('.chat-workspace-header');
+          const alert = page.getByRole('alert');
+          const bottom = await bar.evaluate(
+            (el) => el.getBoundingClientRect().bottom,
+          );
+          expect(
+            await alert.evaluate((el) => el.getBoundingClientRect().top),
+          ).toBeGreaterThanOrEqual(bottom);
+          for (const name of ['More', 'Retry']) {
+            const control = page.getByRole('button', { name });
+            if (phone) await control.tap({ timeout: 3000 });
             else await control.click({ timeout: 3000 });
           }
         } finally {

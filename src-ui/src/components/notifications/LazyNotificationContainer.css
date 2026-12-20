@@ -2,7 +2,11 @@
 .notification-container-unavailable {
   position: fixed;
   z-index: var(--layer-notification);
-  top: calc(var(--app-toolbar-total-height) + var(--k-space-2));
+  top: calc(
+    var(--app-toolbar-total-height) +
+    var(--notice-chat-bar-clearance, 0px) +
+    var(--k-space-2)
+  );
   right: var(--toast-right-offset, 20px);
   width: min(400px, calc(100vw - 40px));
 }

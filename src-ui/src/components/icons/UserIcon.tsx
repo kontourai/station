@@ -16,7 +16,13 @@ export function UserIcon({ size = 20, className, style }: UserIconProps) {
   return (
     <div
       className={`brand-icon brand-icon--user ${className ?? ''}`}
-      style={{ width: size, height: size, fontSize: size / 2.67, ...style }}
+      style={{
+        width: size,
+        height: size,
+        // Never under 9px, the floor `.brand-icon__initials` holds.
+        fontSize: Math.max(9, size / 2.67),
+        ...style,
+      }}
     >
       {getInitials(name)}
     </div>

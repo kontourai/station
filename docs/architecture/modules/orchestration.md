@@ -64,8 +64,9 @@ the recorded text and delivery status.
 `controlTools` set the caller passes, which `effectiveStationControlTools`
 derives from the Agent's selection and `stationControlToolListable` at the
 engine's assurance (`stationControlAssuranceFor`: Claude `bound`; Codex `bound`
-when its bound channel carries the catalog, otherwise `delegated-custody`; ACP
-`delegated-custody`; other engines none). A section with no offered tool is
+when its bound channel carries the catalog, otherwise `delegated-custody`; ACP,
+OpenCode, Muse and the Copilot SDK `delegated-custody`; other engines none). A
+section with no offered tool is
 omitted. A delegated session gets child instructions and can start another
 tracked child when its recorded depth and inherited tool policy allow it.
 That request stays on the current Station in the caller's Project or global
@@ -864,7 +865,9 @@ Sessions on removal or replacement. A process-local generation fences a late
 provider start; an independently Agent- or Project-authored server retains its
 separate credential. A Claude Session with an earlier coordinator credential
 starts a successor after re-designation.
-An engine that declares tool servers unsupported remains selectable and the
+An engine that cannot carry a coordinator's tool server (it declares tool
+servers unsupported, or takes only a chat's default Station tools:
+`deliversAuthoredToolServers`) remains selectable and the
 card and chat show the limitation; no host-wide Codex reload is used.
 
 **Composition and evidence.** The runtime mounts the routes and the wake in
@@ -1402,8 +1405,15 @@ acts on a Session is [`RestartContinuation`](../../../src-server/services/orches
 `task-dispatch` or `delegation` turn interrupted-turn recovery settled
 (`whenInterruptedTurnsRecovered`), once, through the conversation inbox under
 the chat's Continue key, oldest Task first, skipping restart continuations,
-moved-on Sessions and done/canceled/blocked Tasks. A turn that recovery
-settles only on its once-a-minute retry, after `whenInterruptedTurnsRecovered`
+moved-on Sessions and done/canceled/blocked Tasks. The inbox pins the
+interrupted Session with `expectedInboxSessionId`. Before starting a queued
+continuation, including after another boot, it checks the preview, recorded
+owner and Task again. A Task resume record retires the former lead's
+conversation from automatic recovery. The latest state change must still
+identify the same interruption and follow the newest turn start. A steer
+belongs to its open turn. The check uses `latestOwnTurnStarted` to read
+that turn's origin. A turn that recovery settles only on its once-a-minute
+retry, after `whenInterruptedTurnsRecovered`
 has answered, is not continued. An Automation's run is never continued or
 replayed: the scheduler records a run whose owner died after invocation as
 `indeterminate` (`reconcileDeadClaims` in
@@ -1412,8 +1422,12 @@ while an already queued turn can still reach the conversation inbox at
 the next start. Standing Agent routines also require the original active
 scheduler claim, current home access and matching instructions and notes.
 The inbox refuses a routine whose claim has settled.
-`isStationRestartContinuationTurn` marks a continued Task or delegation
-turn **Continued after restart** in the transcript. Evidence for the continuation:
+`isTurnInterruptedContinuationTurn` marks every turn started under the
+Continue key (`turnInterruptedContinuation`), whoever sent it, and
+`isStationRestartContinuationTurn` the ones Station sent itself
+(`stationRestartContinuation`). The transcript draws both as the marker
+**Continued after restart**, not as the person's message; the second says
+Station continued the work. Evidence for the continuation:
 `restart-continuation.test.ts` (real service, inbox and production start port
 across two restarts) and `MessageBubble.stationRestartContinuation.test.tsx`. Evidence: `turn-dispatch-origin.test.ts` (real service and event
 store, early engine start), `client-origin-propagation.test.ts`,

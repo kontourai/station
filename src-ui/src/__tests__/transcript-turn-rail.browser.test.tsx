@@ -288,9 +288,13 @@ test('phone turn steps appear at the top right only while reading away from the 
     await latestDialog.waitFor({ state: 'hidden' });
     await settledScrollTop(page);
     await page.getByRole('button', { name: 'Previous turn' }).waitFor();
-    for (const name of ['Next turn', 'Scroll to bottom']) {
-      expect(await page.getByRole('button', { name }).isVisible()).toBe(false);
-    }
+    // At the latest prompt there is no turn below to step to. The end of its
+    // long reply is screens below, so Scroll to bottom is there: it goes by
+    // how far the end is, not by which turn the reader is in.
+    expect(
+      await page.getByRole('button', { name: 'Next turn' }).isVisible(),
+    ).toBe(false);
+    await page.getByRole('button', { name: 'Scroll to bottom' }).waitFor();
 
     await page.getByRole('button', { name: 'Browse turns' }).click();
     const browserDialog = page.getByRole('dialog', { name: 'Browse turns' });

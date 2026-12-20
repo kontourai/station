@@ -110,7 +110,14 @@ interface Boot {
   restart(): Promise<void>;
 }
 
-const tasks = new Map<string, { status: TaskStatus; createdAt: string }>();
+const tasks = new Map<
+  string,
+  {
+    status: TaskStatus;
+    createdAt: string;
+    resumes?: { previousSessionId: string }[];
+  }
+>();
 const live: Boot[] = [];
 afterEach(async () => {
   for (const boot of live.splice(0)) {
@@ -125,7 +132,11 @@ afterEach(async () => {
   engineSessions.clear();
 });
 
-function bootAt(path: string, enabled = true): Boot {
+function bootAt(
+  path: string,
+  enabled = true,
+  checkCapacity?: () => void,
+): Boot {
   const store = new EventStore(path);
   const bus = new EventBus();
   const adapter = new HangingAdapter();
@@ -137,6 +148,7 @@ function bootAt(path: string, enabled = true): Boot {
   });
   const inbox = new ThreadInboxDelivery({
     store: store.threadInboxStore(),
+    placementRefusal: (input) => continuation.placementRefusal(input),
     foldEvents: (threadId) =>
       store
         .listEventsByMethods(threadId, ACTIVE_TURN_FOLD_METHODS)
@@ -170,6 +182,7 @@ function bootAt(path: string, enabled = true): Boot {
       readProjectTaskRoomExecutionBinding: (sessionId) =>
         store.readProjectTaskRoomExecutionBinding(sessionId),
       continueAsRecordedActor: async (input, threadId) => {
+        checkCapacity?.();
         const dispatched = await service.dispatchWithReceipt(
           {
             type: 'sendTurn',
@@ -334,6 +347,98 @@ const continuationsTo = (boot: Boot, threadId: string) =>
   );
 
 describe('continue unattended work after a restart (#4512)', () => {
+  test.each([
+    'available',
+    'canceled',
+    'disabled',
+    'newer turn',
+    'lead detached on resume',
+  ] as const)(
+    'rechecks a delegated turn after a capacity wait and another boot (%s)',
+    async (change) => {
+      const path = join(makeTempDir('station-restart-continue-'), 'o.sqlite');
+      const first = bootAt(path);
+      first.service.initialize();
+      await first.service.whenInterruptedTurnsRecovered();
+      const session = 'delegated-session';
+      await startWork(first, session, 'delegation', {
+        taskId: 'task-a',
+        status: 'in_progress',
+        createdAt: '2026-11-01T00:00:00.000Z',
+      });
+      await first.restart();
+
+      const full = vi.fn(() => {
+        throw Object.assign(new Error('Engine start capacity is full.'), {
+          code: 'resource_engine_start_capacity',
+        });
+      });
+      const waiting = bootAt(path, true, full);
+      waiting.service.initialize();
+      const recovered = await waiting.service.whenInterruptedTurnsRecovered();
+      expect(recovered).toHaveLength(1);
+      const key = turnInterruptedContinueClientTurnId(recovered[0]!.boundaryId);
+      expect(waiting.continuation.continueRecovered(recovered)).toEqual([
+        {
+          kind: 'queued',
+          conversationId: session,
+          threadId: session,
+          clientTurnId: key,
+        },
+      ]);
+      await waiting.inbox.idle();
+      expect(full).toHaveBeenCalled();
+      expect(waiting.inbox.entry(session, key)?.state).toBe('queued');
+      expect(waiting.adapter.sends).toHaveLength(0);
+      if (change === 'canceled') tasks.get('task-a')!.status = 'canceled';
+      if (change === 'lead detached on resume') {
+        const task = tasks.get('task-a')!;
+        task.status = 'ready';
+        task.resumes = [{ previousSessionId: session }];
+      }
+      if (change === 'newer turn') {
+        await waiting.service.dispatchWithReceipt(
+          {
+            type: 'sendTurn',
+            input: {
+              threadId: session,
+              input: 'I took over',
+              clientTurnId: randomUUID(),
+            },
+          },
+          { userId: OWNER, clientOrigin: person },
+        );
+        await vi.waitFor(() =>
+          expect(
+            waiting.store.latestOwnTurnStarted(session)?.payload,
+          ).toMatchObject({
+            dispatchOrigin: 'interactive',
+          }),
+        );
+        await finishTurn(waiting, session);
+      }
+      await waiting.restart();
+
+      const { boot, outcomes } = await nextBoot(path, change !== 'disabled');
+      expect(outcomes).toEqual([]);
+      await boot.inbox.reconcile();
+      const allowed = change === 'available';
+      expect(boot.adapter.sends).toHaveLength(allowed ? 1 : 0);
+      if (allowed) {
+        expect(continuationsTo(boot, session)).toHaveLength(1);
+        expect(boot.inbox.entry(session, key)).toMatchObject({
+          state: 'sent',
+          sessionId: session,
+        });
+      } else {
+        expect(boot.inbox.entry(session, key)).toMatchObject({
+          state: 'refused',
+          reasonCode: 'restart_continuation_stale',
+        });
+      }
+    },
+  );
+
   test('a dispatched Task Session and a delegated one get exactly one continuation; interactive, unknown and Automation Sessions none; a second restart adds none', async () => {
     const path = join(makeTempDir('station-restart-continue-'), 'o.sqlite');
     const first = bootAt(path);

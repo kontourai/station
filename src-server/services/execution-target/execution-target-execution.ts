@@ -39,6 +39,7 @@ import {
   isAcpFamilyEngine,
   readProviderDurabilityProfile,
   SESSION_VISIBILITY_METADATA_KEY,
+  STATION_TOOLS_START_PARAMETER_METADATA_KEY,
 } from '@kontourai/station-contracts/provider';
 import type { TurnDispatchOrigin } from '@kontourai/station-contracts/runtime-events';
 import type { SkillExperienceStartInputV1 } from '@kontourai/station-contracts/skill-experience';
@@ -198,6 +199,13 @@ export interface ForegroundMessageInput
   initialChatMemoryMode?: InitialChatMemoryMode;
   /** Host-bound closure. Never forwarded as a provider option. */
   initializeChatMemory?: (conversationId: string) => void;
+  /**
+   * #6067: `none` starts the conversation without Station's default
+   * orchestration tools. Carried on the start as the restrict-only
+   * `stationTools` metadata the start reads; a send into a conversation that
+   * already started ignores it, because the choice is fixed at its start.
+   */
+  stationTools?: 'none';
   conversationId?: string;
   attachments?: ChatAttachmentInput[];
   stagedSubmission?: StagedTurnSubmission;
@@ -1678,6 +1686,9 @@ export async function executeForegroundMessage(
           // resumable as every delegated session.
           ...agentExecutionBindingMetadata(resolved),
           conversationId,
+          ...(input.stationTools === 'none'
+            ? { [STATION_TOOLS_START_PARAMETER_METADATA_KEY]: 'none' }
+            : {}),
           ...(continuation?.coordinatorToolsRestart
             ? { coordinatorToolsRestart: true }
             : {}),

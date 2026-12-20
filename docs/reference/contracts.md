@@ -2,6 +2,12 @@
 
 Canonical cross-package contract ownership for Station.
 
+[`RunStatus`](../../packages/contracts/src/runs.ts) adds the nonterminal
+`request_unavailable` value for orchestration runs. Clients with exhaustive
+status handling should show that the request cannot currently be answered
+and read the [answerability observation](session-api.md#run-status-and-open-requests).
+This status grants no retry or approval authority.
+
 `ModelOptionCapabilities` in [`tool.ts`](../../packages/contracts/src/tool.ts)
 carries optional `serviceTiers` (exact ids, names and descriptions) and a
 catalog `defaultServiceTier`. Consumers show only reported choices. Codex's
@@ -258,6 +264,39 @@ materializer. Existing staging owner/tenant identity, grants and `stage_*` codes
 remain unchanged. The [CLI](cli.md#delegate) and [SDK](sdk.md#delegatetaskapibase-input-options-with-files)
 references describe cleanup and uncertain delivery outcomes.
 
+### Station session tools record
+
+`STATION_SESSION_TOOLS_METADATA_KEY` (`stationSessionTools`,
+`@kontourai/station-contracts/provider`) is reserved start metadata:
+`{ version: 1, tools: 'orchestration' | 'none' }`
+(`StationSessionToolsRecord`, read with `parseStationSessionToolsRecord`). The
+server writes it at a person's own chat start and strips any caller-supplied
+value; a session without it has no default tools. `stationTools: 'none'`
+(`STATION_TOOLS_START_PARAMETER_METADATA_KEY`) is the restrict-only start
+parameter that records `none`. `STATION_DEFAULT_ORCHESTRATION_TOOLS`
+(`@kontourai/station-contracts/agent`) is the tool list. On an Agent the set
+is the reserved Station tools server (`STATION_ORCHESTRATION_SERVER_ID`,
+`station-orchestration`): `AgentTools.stationDefaults` says whether the Agent
+has it (absent is Station's default, attached; `false` is removed; `true` is
+added back) and `station-orchestration_<tool>` entries in `tools.available`
+select its tools. `AgentStationToolsConfig` is that effective state
+(`EnrichedAgentProjection.stationTools` on a detail read), and
+`AgentStationToolsView` is the server's answer for a new chat on the Agent:
+whether the tools apply, the one reason they do not, each tool with its line
+and when it asks first, how they reach the engine, and the guidance text with
+its size. `AgentStationToolsDraft` carries an editor's unsaved choices to that
+read. `stationOrchestrationAttachment`
+(`@kontourai/station-shared/mcp-tool-selection`) derives the effective state
+from an Agent's tools. A resolved
+`ResolvedAgentToolServer` with `stationDefault: true` always carries
+`allowedTools`: an adapter that cannot hold the engine to that list delivers
+nothing. In `engine-capability-matrix`, a `builtinStationControlDelivery` with
+`scope: 'default-tools'` (Muse, the Copilot SDK) marks an engine that is
+delivered that set and no other tool server, and
+`deliversAuthoredToolServers(matrix)` answers whether an engine delivers the
+tool servers an Agent names. The [decision](../decisions/html-replies.md#default-orchestration-tools-amendment-2026-12-18-6067)
+owns the rules.
+
 ### Station orchestration instructions receipt
 
 `ResolvedAgentDefinition.stationInstructions` (`@kontourai/station-contracts/provider`)
@@ -269,8 +308,8 @@ append, after an authored prompt. `SessionCapabilityDeliveryMetadata.stationInst
 and the channel text's UTF-8 byte count and digest (the first 16 hex digits of
 its SHA-256 hash). `appendText` holds the Claude append. `firstTurnText` holds the first message's Station
 instructions block, including its wrapper. `channel: 'none'` includes a
-reason when the Agent turned guidance off or OpenCode has no guidance
-assurance mapping. Older records can omit the byte count and append text or carry a digest of
+reason when the Agent turned guidance off. Records written before OpenCode
+received guidance can carry `opencode-assurance-unavailable`. Older records can omit the byte count and append text or carry a digest of
 the first-turn text before wrapping.
 
 The Claude adapter confirms its append at configuration. For first-message
@@ -1441,7 +1480,6 @@ non-retryable.
 | `client_turn_input_unsupported` | `input_unsupported` | `false` |
 | `client_turn_settled` | `conflict` | `false` |
 | `confined_full_access_unavailable` | `permission_denied` | `false` |
-| `agent_station_tools_unavailable` | `warning` | `false` |
 | `confinement_mechanism_unavailable` | `permission_denied` | `false` |
 | `confinement_not_observed` | `permission_denied` | `false` |
 | `confinement_workspace_incompatible` | `permission_denied` | `false` |

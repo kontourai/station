@@ -696,7 +696,13 @@ was not signed out everywhere since the message was queued); otherwise the messa
 `device_not_permitted`) and nothing is sent. Station's own coordinator wakes
 (#3628) are also checked against their sender's policy at that moment, and a
 refused one carries `coordinator_retired`, `coordinator_wake_expired`,
-`coordinator_source_unreadable` or `coordinator_preview_disabled`; a person's messages have no such policy. It never stores a full-access
+`coordinator_source_unreadable` or `coordinator_preview_disabled`. Station
+also rechecks its own [restart continuations](../user/settings.md#feature-previews)
+before sending. A replacement Session causes `conversation_binding_changed`.
+An automatic continuation without its original Session binding, with the
+preview off, or for work that is no longer eligible is `refused` with
+`restart_continuation_stale`. A person's **Continue** uses the same turn key
+but does not require the automatic preview. Station never stores a full-access
 grant: an engine restarted to take a held message starts confined. Each
 message keeps its `clientTurnId`, so the
 [delivery lookup](#find-out-what-became-of-a-send) follows it, and Station
@@ -1100,7 +1106,9 @@ When a running conversation is designated as the person's coordinator, its
 next turn also acquires Station tools. An engine with per-Session refresh
 updates that Session; another supported engine starts a successor through this
 same continuity path. The chat identifies a restart to acquire tools. An
-engine declaring tool servers unsupported can remain designated; the chat and
+engine that cannot carry a coordinator's tool server (one declaring tool
+servers unsupported, or one that takes only a chat's default Station tools,
+as Muse and the Copilot SDK do) can remain designated; the chat and
 Home explain that it can receive updates but cannot act through those tools.
 
 ## Lifecycle control commands
@@ -2099,6 +2107,21 @@ correct:
 | --- | --- | --- |
 | `GET /api/orchestration/sessions/:threadId/events` | JSON array, one-shot response | A point-in-time replay of everything persisted so far. Not a stream — call it again to see new events (or use `event-page` below to poll a cursor). |
 | `GET /api/orchestration/events` | `text/event-stream` (SSE), long-lived connection | The live feed. Optional `?threadId=<id>` query param narrows it to one session; omitted, it streams every session the caller can read. |
+
+### Run status and open requests
+
+`GET /api/orchestration/runs` and `GET /api/orchestration/runs/:runId` return
+`answerability` with each run. When a run is waiting on a blocking request,
+it reads `waiting_for_approval` while answerable. It reads `request_unavailable`
+when the serving Station has no way to answer. Check `qualification`
+(`provider_absent` or `past_resume`), `observedBy` and `observedAt` on the
+negative observation. A provider registering later can restore the wait
+on the next read.
+
+This observation leaves the Session lifecycle and recorded outcomes intact.
+It records no decision, completion time or failure. The generic
+`GET /api/runs?source=orchestration` and `GET /api/runs/:runId` readers
+use the same status and carry the observation in `metadata.answerability`.
 
 ### Parallel worktree changes
 

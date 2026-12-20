@@ -6,7 +6,7 @@ import { scrollBrowserFixture } from './scroll-browser-fixture';
 // The entry loads before the lazy Home chunk brings in StartComposer.css.
 const entryCss = resolveCssImports(resolve('src-ui/src/index.css'));
 
-const fixture = (withMemory = false) => `
+const fixture = (withMemory = false, withSkill = false) => `
   import {createRoot} from 'react-dom/client';
   import {StartComposer} from './src-ui/src/components/chat-start/StartComposer';
   const entryStyles = document.createElement('style');
@@ -18,6 +18,7 @@ const fixture = (withMemory = false) => `
       prompt="Tell me about this project"
       onPromptChange={noop}
       memory={${withMemory} ? {mode:'read-only',onRemove:noop} : undefined}
+      skill={${withSkill} ? {title:'Storyboard',onRemove:noop} : undefined}
       agent={{status: 'ready', needsSetup: false, label: 'OpenCode', modelLabel: 'zai-coding-plan/glm-5.3-flash'}}
       project={{status: 'ready', label: 'No project', isGlobal: true}}
       onOpenAgents={noop}
@@ -33,18 +34,36 @@ const fixture = (withMemory = false) => `
   );
 `;
 
-test('Start stays at the trailing edge when the shared toolbar wraps', async () => {
+test('Start keeps Agent & model beside it, the trailing edge and the tools’ row at every width', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture());
   try {
     const start = page.getByRole('button', { name: 'Start', exact: true });
     const tools = page.locator('.start-composer__tools');
     const toolbar = page.locator('.start-composer__actions');
+    const setup = page.getByTestId('run-setup-trigger');
+    const model = setup.locator('.composer-run-control__model');
     for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       const buttonBox = (await start.boundingBox())!;
       const toolsBox = (await tools.boundingBox())!;
       const toolbarBox = (await toolbar.boundingBox())!;
-      expect(buttonBox.y > toolsBox.y + toolsBox.height).toBe(width < 1440);
+      const setupBox = (await setup.boundingBox())!;
+      // Agent & model gives its width up, so the three share one row: the
+      // route leaves the name, and on a 320px phone the name leaves the
+      // control. Its accessible name keeps both.
+      expect(toolbarBox.height).toBe(44);
+      expect(buttonBox.y).toBe(toolsBox.y);
+      expect(toolsBox.x + toolsBox.width).toBeLessThanOrEqual(setupBox.x);
+      expect(await model.textContent()).toBe('glm-5.3-flash');
+      expect((await model.boundingBox())!.width > 0).toBe(width > 320);
+      expect(await setup.getAttribute('aria-label')).toBe(
+        'zai-coding-plan/glm-5.3-flash',
+      );
+      expect(setupBox.y + setupBox.height / 2).toBeCloseTo(
+        buttonBox.y + buttonBox.height / 2,
+        0,
+      );
+      expect(buttonBox.x - (setupBox.x + setupBox.width)).toBeCloseTo(8, 0);
       expect(buttonBox.x + buttonBox.width).toBeCloseTo(
         toolbarBox.x + toolbarBox.width,
       );
@@ -78,6 +97,68 @@ test('a long model label cannot obscure the memory choice or shrink its reset ta
       await page
         .getByRole('button', { name: 'Start', exact: true })
         .click({ trial: true });
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});
+
+test('a visual skill chip beside Agent & model keeps its target and stays inside the box', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(
+    fixture(false, true),
+  );
+  try {
+    for (const width of [320, 390, 600, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      const remove = page.getByRole('button', {
+        name: 'Remove visual skill Storyboard',
+      });
+      await remove.click({ trial: true });
+      const target = (await remove.boundingBox())!;
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+      // A 320px phone's row cannot hold the chip's words beside a named
+      // model and Start: the words give way there, never the target.
+      const label = page.getByText('Storyboard', { exact: true });
+      if (width > 320)
+        expect(
+          await label.evaluate((el) => el.scrollWidth <= el.clientWidth),
+        ).toBe(true);
+      // The chip's slot is as wide as its chips: nothing runs under the
+      // tools or out of the box.
+      const layout = await page.evaluate(() => {
+        const box = document
+          .querySelector('.start-composer__box')!
+          .getBoundingClientRect();
+        const controls = [
+          ...document.querySelectorAll('.start-composer__bar button'),
+        ].map((control) => control.getBoundingClientRect());
+        return {
+          outside: controls.some(
+            (control) => control.left < box.left || control.right > box.right,
+          ),
+          overlap: controls.some((a, index) =>
+            controls
+              .slice(index + 1)
+              .some(
+                (b) =>
+                  a.left < b.right &&
+                  b.left < a.right &&
+                  a.top < b.bottom &&
+                  b.top < a.bottom,
+              ),
+          ),
+          scroll: document.documentElement.scrollWidth,
+        };
+      });
+      expect(layout).toEqual({ outside: false, overlap: false, scroll: width });
+      await page
+        .getByRole('button', { name: 'Start', exact: true })
+        .click({ trial: true });
+      await page.screenshot({
+        path: `.kontourai/start-composer-one-row/after/skill-${width}.png`,
+      });
     }
     expect(errors).toEqual([]);
   } finally {
