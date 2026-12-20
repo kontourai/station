@@ -1,0 +1,7 @@
+{
+  "revision": "c633db459da2096f09cfdea61d670890b1e57f7b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Checked Project Overview and Tasks grouping against the shared activity classifier. They read the same Waiting on you rungs through a small contract module. Production source maps confirmed the Task lane and memory modules remain independently loaded.","inputs":["docs/architecture/modules/work-and-projects.md","packages/contracts/src/task-overview.ts"]}
+  ]
+}
