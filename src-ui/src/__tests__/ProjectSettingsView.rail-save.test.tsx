@@ -336,7 +336,7 @@ test('the old Brief link opens General and a disabled Memory link explains how t
     screen.getByText('Project memory, models and usage is off'),
   ).toBeTruthy();
   expect(
-    screen.getByRole('button', { name: 'Open Feature previews' }),
+    screen.getByRole('button', { name: 'Enable it in Feature previews' }),
   ).toBeTruthy();
 });
 

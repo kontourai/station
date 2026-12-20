@@ -8710,7 +8710,9 @@ function projectCoordinationScreens(): Screen[] {
                 }),
               ).toBeVisible();
               await expect(
-                body.getByRole('button', { name: 'Open Feature previews' }),
+                body.getByRole('button', {
+                  name: 'Enable it in Feature previews',
+                }),
               ).toBeVisible();
             } else if (section === 'pull-requests-unavailable') {
               await expect(

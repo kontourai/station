@@ -1,4 +1,3 @@
-import { resolveProjectLayoutRendererKind } from '@kontourai/station-contracts/layout';
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import {
@@ -8,6 +7,7 @@ import {
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
 import { useState } from 'react';
+import { findWorkspacePaneHostLayout } from '../app-shell/project-layout-kind';
 import { Button } from '../components/Button';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { PageSection } from '../components/PageSection';
@@ -183,9 +183,7 @@ function ProjectOperatorPage({
     // accepted layout type(s), plus parser and retained-LayoutTab adaptation
     // checks so contributed routing metadata cannot bypass integrity checks.
     const hostingLayout = requiresLayout
-      ? layouts.find(
-          (layout) => resolveProjectLayoutRendererKind(layout) === 'coding',
-        )
+      ? findWorkspacePaneHostLayout(layouts)
       : undefined;
     const directRoute = workspacePaneDirectRoute(
       slug,
