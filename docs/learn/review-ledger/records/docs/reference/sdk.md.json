@@ -1002,7 +1002,9 @@
 
     "packages/sdk/src/__tests__/git-repos-domain.public.test.tsx",
 
-    "packages/sdk/src/query-domains/coding-write-response.ts"
+    "packages/sdk/src/query-domains/coding-write-response.ts",
+
+    "packages/sdk/src/query-domains/gitStatus.ts"
   ],
 
   "checks": [
