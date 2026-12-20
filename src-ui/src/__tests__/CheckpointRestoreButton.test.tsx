@@ -137,6 +137,12 @@ test('a busy folder requires a fresh preview before another restore', async () =
   );
   expect(restore().disabled).toBe(true);
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+  expect(screen.queryByRole('alert')).toBeNull();
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole('button', { name: 'Restore workspace to here…' }),
+    ),
+  );
   const fresh = { ...result, previewId: 'preview-2' };
   preview.mockResolvedValueOnce(fresh);
   open();
