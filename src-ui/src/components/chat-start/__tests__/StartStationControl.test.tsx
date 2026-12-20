@@ -496,6 +496,15 @@ describe('the start menus wire the Station choice to the start', () => {
     return { agent, start, setMenu, trigger };
   }
 
+  test('a failed SSH read withholds paired choices until their route can be verified', () => {
+    reads.ssh = { isSuccess: false, isError: true, data: [] };
+    renderMenus();
+    expect(screen.queryByRole('button', { name: /brian-media/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(retries.ssh).toHaveBeenCalledOnce();
+    expect(retries.peers).toHaveBeenCalledOnce();
+  });
+
   test('failed Station discovery states the access/version remedy and retries the owning reads', () => {
     renderMenus(undefined, true);
     expect(screen.getByText('Couldn’t list other Stations')).toBeTruthy();

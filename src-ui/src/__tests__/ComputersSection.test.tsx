@@ -309,18 +309,21 @@ describe('ComputersSection', () => {
     ).toBeNull();
   });
 
-  test('an SSH computer states the server phase, its host and folder, and offers one action', () => {
+  test('an SSH computer states the server phase, its host and folder, and offers one action', async () => {
     sshState.data = [sshView()];
     render(<ComputersSection />);
     expect(screen.getByText('Media Server')).toBeTruthy();
     expect(screen.getByText('SSH')).toBeTruthy();
     expect(screen.getByText('media-server · /home/dev/project')).toBeTruthy();
     expect(screen.getByText('Not connected')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+    const action = screen.getByRole('button', { name: 'Connect' });
+    fireEvent.click(action);
+    expect(action).toHaveProperty('disabled', true);
+    await waitFor(() => expect(action).toHaveProperty('disabled', false));
     expect(mocks.connect).toHaveBeenCalledWith('ssh-env-1');
   });
 
-  test('a connected SSH computer offers Stop and says what it unlocks', () => {
+  test('a connected SSH computer offers Stop and says what it unlocks', async () => {
     sshState.data = [
       sshView(
         { lastConnectedAt: '2026-01-01T00:05:00.000Z' },
@@ -341,7 +344,10 @@ describe('ComputersSection', () => {
         'This Station can run delegated tasks here — work runs on Media Server, with its own agents and workspace.',
       ),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    const action = screen.getByRole('button', { name: 'Stop' });
+    fireEvent.click(action);
+    expect(action).toHaveProperty('disabled', true);
+    await waitFor(() => expect(action).toHaveProperty('disabled', false));
     expect(mocks.disconnect).toHaveBeenCalledWith('ssh-env-1');
   });
 

@@ -24,6 +24,7 @@ let projectDefaultEnvironment: { kind: 'saved'; id: string } | undefined;
 let environmentsFailure = false;
 let environmentsLoading = false;
 let sshIds = ['media'];
+let sshPath: string;
 function sshInventory() {
   return {
     data:
@@ -34,7 +35,7 @@ function sshInventory() {
               id,
               name: 'Home Media',
               environmentId: 'env-media',
-              verifiedProjectPath: '/home/user/dev/github/kontourai/station',
+              verifiedProjectPath: sshPath,
             },
             state: { phase: 'disconnected' },
           })),
@@ -300,6 +301,7 @@ describe('DelegationLauncher', () => {
     environmentsFailure = false;
     environmentsLoading = false;
     sshIds = ['media'];
+    sshPath = '/home/user/dev/github/kontourai/station';
     projectLoading = false;
     projectFailure = false;
     projectId = 'project:station';
@@ -1075,7 +1077,7 @@ describe('DelegationLauncher', () => {
     );
     const submit = screen.getByRole('button', { name: 'Delegate' });
     expect(submit).toHaveProperty('disabled', false);
-    sshIds = ['replacement'];
+    sshPath = '/home/user/dev/github/another/project';
     fireEvent.click(submit);
     await screen.findByText('This destination could not be confirmed.');
     expect(mutateAsync).not.toHaveBeenCalled();
