@@ -1175,6 +1175,12 @@ The field describes only the current turn and clears on a matching terminal
 or a new turn. The historical event remains. `RunStatus` includes the
 nonterminal `outcome_unknown` for this case. No retry is implied.
 
+For a blocked Session with this receipt, `sessionAttentionDisposition`
+returns `awaiting` via `blocked` even when the engine connection has closed.
+The Session needs inspection whether or not the caller can answer. The
+receipt grants no permission to respond or resend. Ordinary closed Sessions
+still outrank stale review flags.
+
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
 It is omitted when the current child is outside the caller's readable scope.

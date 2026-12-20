@@ -537,7 +537,7 @@ paths are authorized by this profile.
 The backend path for #3460/#3463 is implemented:
 
 - **Classification.** The
-  [canonical terminal owner](../../src-server/services/orchestration/canonical-terminal-outcome.ts)
+  [canonical terminal classifier](../../packages/contracts/src/runtime-events.ts)
   is shared with live engine-turn telemetry. A completed or aborted turn is an
   outcome, and so is a turn-scoped `runtime.error` unless it is codex's deferred
   retry. A deferred retry is never counted as a failure.
