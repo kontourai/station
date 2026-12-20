@@ -431,9 +431,9 @@ for (const [device, viewport] of [
     await page
       .getByRole('button', { name: 'the reviewed answer', exact: true })
       .click();
-    await expect(page.getByRole('dialog')).toContainText(
-      'Source unchanged since you quoted it.',
-    );
+    await expect(
+      page.getByRole('dialog', { name: 'Quoted answer source' }),
+    ).toContainText('Source unchanged since you quoted it.');
     const chat = page.getByRole('region', { name: 'Chat', exact: true });
     await expect(chat).toHaveCount(0);
     await page

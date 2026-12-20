@@ -661,15 +661,27 @@
 
 /* ── Clickable document rows ── */
 
-.project-page__doc {
+.project-page__doc,
+.project-page__doc-group-heading {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 6px 8px;
-  border-radius: 5px;
-  font-size: var(--st-body);
+}
+
+.project-page__doc-open {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: var(--k-space-2);
+  background: transparent;
+  border: none;
   cursor: pointer;
-  transition: background var(--motion-fast);
+  text-align: left;
+}
+
+.project-page__doc-group :is(button, input):focus-visible {
+  outline: 2px solid var(--k-focus-ring);
+  outline-offset: -2px;
 }
 
 .project-page__doc:hover {
@@ -677,54 +689,6 @@
 }
 
 /* ── Document Viewer Modal ── */
-
-.project-page__doc-viewer {
-  background: var(--bg-primary);
-  border: 1px solid var(--border-primary);
-  border-radius: 12px;
-  width: 90%;
-  max-width: 720px;
-  max-height: 80vh;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-}
-
-.project-page__doc-viewer-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 14px 18px;
-  border-bottom: 1px solid var(--border-primary);
-  flex-shrink: 0;
-}
-
-.project-page__doc-viewer-title {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.project-page__doc-viewer-icon {
-  font-size: var(--st-heading);
-  flex-shrink: 0;
-}
-
-.project-page__doc-viewer-name {
-  font-size: var(--st-prose);
-  font-weight: 600;
-  color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.project-page__doc-viewer-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 16px 18px;
-}
 
 .project-page__doc-viewer-content {
   font-family: var(--font-mono);
@@ -737,6 +701,7 @@
 }
 
 .project-page__doc-viewer-markdown {
+  overflow-wrap: anywhere;
   font-size: var(--st-body);
   line-height: 1.7;
   color: var(--text-primary);
@@ -790,13 +755,6 @@
   background: none;
 }
 
-.project-page__doc-viewer-empty {
-  font-size: var(--st-body);
-  color: var(--text-muted);
-  text-align: center;
-  padding: 32px 0;
-}
-
 /* ── Collapsible document groups ────────────────────────────────── */
 
 .project-page__doc-group {
@@ -808,6 +766,7 @@
 }
 
 .project-page__doc-group-header {
+  min-width: 0;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -849,17 +808,13 @@
   color: var(--text-muted);
 }
 
-.project-page__doc-group-check {
-  cursor: pointer;
-  flex-shrink: 0;
-}
-
 .project-page__doc-group-body {
   border-top: 1px solid var(--border-primary);
   padding: 8px;
 }
 
 .project-page__doc-group-meta {
+  overflow-wrap: anywhere;
   font-size: var(--k-text-sm);
   color: var(--text-muted);
   padding: 4px 8px 8px;
@@ -914,7 +869,12 @@
 
 /* ── Document list items ────────────────────────────────────────── */
 
-.project-page__doc-check {
+.project-page__doc-check,
+.project-page__doc-remove {
+  display: grid;
+  place-items: center;
+  min-width: 36px;
+  min-height: 36px;
   cursor: pointer;
   flex-shrink: 0;
 }
@@ -922,11 +882,9 @@
 .project-page__doc-name {
   flex: 1;
   color: var(--text-primary);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
-  font-size: var(--k-text-sm);
+  font-size: var(--st-body);
 }
 
 .project-page__doc-count {
@@ -939,17 +897,8 @@
 .project-page__doc-remove {
   background: none;
   border: none;
-  color: var(--text-muted);
-  cursor: pointer;
+  color: var(--st-text-muted);
   font-size: var(--st-heading);
-  padding: 0 2px;
-  line-height: 1;
-  opacity: 0;
-  transition: opacity var(--motion-fast);
-}
-
-.project-page__doc:hover .project-page__doc-remove {
-  opacity: 1;
 }
 
 .project-page__doc-remove:hover {
@@ -1338,13 +1287,14 @@
 }
 
 @media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .project-page__doc-viewer-header {
-    padding: 8px 12px;
-  }
-
   .project-page__header-action,
   .project-page__add-btn,
   .project-page__ns-tab,
+  .project-page__doc-check,
+  .project-page__doc-open,
+  .project-page__doc-remove,
+  .project-page__ns-config-check,
+  .project-page__ns-config-input,
   .project-page__doc-group-header {
     min-height: 44px;
   }
@@ -1379,6 +1329,27 @@
   }
 
   /* Stack the chat CTA so the button is full-width and tappable */
+  .project-page__doc-check,
+  .project-page__doc-remove {
+    min-width: 44px;
+  }
+
+  .project-page__doc-open {
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    gap: var(--k-space-1);
+  }
+
+  .project-page__doc-name {
+    flex: none;
+  }
+
+  .project-page__rules-textarea,
+  .project-page__ns-config-input {
+    font-size: max(16px, var(--st-body));
+  }
+
   /* Namespace config bar: stack label/input/checkbox vertically */
   .project-page__ns-config {
     flex-direction: column;

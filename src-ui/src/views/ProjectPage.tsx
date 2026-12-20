@@ -386,6 +386,11 @@ function ProjectOperatorPage({
                     />
                   ) : (
                     <ProjectKnowledgeSection
+                      key={JSON.stringify([
+                        requestScope.apiBase,
+                        requestScope.authorityKey,
+                        project.id,
+                      ])}
                       slug={slug}
                       projectId={project.id}
                       projectWorkingDirectory={project.workingDirectory}

@@ -356,7 +356,7 @@ export function ProjectDocumentImport({
       <p>
         {roots.some((root) => root.adapterId === 'kit-default-store')
           ? 'Connect a new library to import files. Older libraries only support browsing.'
-          : 'Create a document library to import files.'}
+          : 'Connect a Station file library to import documents.'}
       </p>
     );
   }
