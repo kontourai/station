@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/reference/session-api.md","note":"Re-checked tool event claims: Claude tool.started may now carry optional toolTitle/toolServerTitle; the Codex diff and bound-event claims are unchanged.","inputs":["docs/reference/session-api.md","src-server/providers/__tests__/claude-adapter-events.test.ts","src-server/providers/adapters/claude-adapter-events.ts"]}
+  ]
+}

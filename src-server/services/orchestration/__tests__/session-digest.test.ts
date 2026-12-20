@@ -89,7 +89,7 @@ describe('digestTurn', () => {
     expect(total).toBe(toolCalls.reduce((sum, entry) => sum + entry.calls, 0));
   });
 
-  test('a Station tool carries its plain-language label; any other tool only its name (#3418)', () => {
+  test('Station, engine built-in and other-server tools carry a plain-language label; a generic tool only its name (#3418)', () => {
     const turn = digestTurn(
       facts({
         toolCalls: [
@@ -98,6 +98,7 @@ describe('digestTurn', () => {
           { toolName: 'Bash', calls: 2 },
           // Another server's tool that shares a Station tool's name.
           { toolName: 'mcp__other__wait_session', calls: 1 },
+          { toolName: 'TodoWrite', calls: 1 },
         ],
       }),
       [],
@@ -114,7 +115,13 @@ describe('digestTurn', () => {
         label: 'Declare a pull request',
       },
       { tool: 'Bash', calls: 2 },
-      { tool: 'mcp__other__wait_session', calls: 1 },
+      // Worded as its own server's tool, never as Station's.
+      {
+        tool: 'mcp__other__wait_session',
+        calls: 1,
+        label: 'Wait for session',
+      },
+      { tool: 'TodoWrite', calls: 1, label: 'Update the plan' },
     ]);
   });
 

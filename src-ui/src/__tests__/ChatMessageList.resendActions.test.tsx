@@ -127,7 +127,6 @@ function renderList(
         activeSession={session(messages)}
         fontSize={14}
         showReasoning={false}
-        showToolDetails={false}
         onForkFromTurn={vi.fn()}
         onNewChatFromMessage={vi.fn()}
         onResendFromMessage={onResendFromMessage}
@@ -179,7 +178,6 @@ describe('Regenerate and Edit and resend (#4406)', () => {
           }}
           fontSize={14}
           showReasoning={false}
-          showToolDetails={false}
           onResendFromMessage={onResend}
         />
       </PreviewProvider>

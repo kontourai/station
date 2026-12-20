@@ -344,8 +344,6 @@ function Harness({
         chatFontSize={14}
         dockHeight={600}
         showStatsPanel={false}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={[]}
@@ -376,8 +374,6 @@ function ModelCommandChat({ session }: { session: ChatSession }) {
         chatFontSize={14}
         dockHeight={600}
         showStatsPanel={false}
-        showReasoning={false}
-        showToolDetails={false}
         modelSupportsAttachments={false}
         fileAttachmentsSupported={false}
         availableModels={modelCommandModels}

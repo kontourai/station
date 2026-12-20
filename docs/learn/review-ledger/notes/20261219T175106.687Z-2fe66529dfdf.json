@@ -1,0 +1,7 @@
+{
+  "revision": "881e054ab060d28a4e158087c3f6e712dd2f44f6",
+
+  "notes": [
+    {"path":"docs/decisions/mcp-app-transcript-previews.md","note":"Re-checked the projection claims for MCP app previews: runtime-event-projection only copies optional toolTitle/toolServerTitle onto tool parts; preview references and their placement are unchanged.","inputs":["docs/decisions/mcp-app-transcript-previews.md","packages/shared/src/runtime-event-projection.ts"]}
+  ]
+}

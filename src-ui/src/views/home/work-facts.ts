@@ -19,6 +19,7 @@ import {
   orchestrationLifecycleLabel,
   sessionAttentionKind,
 } from '../../utils/session-state';
+import { toolNameWordsIfLoaded } from '../../utils/tool-name-words';
 import { requestAttentionKind } from '../../utils/waiting-approvals';
 import { groupDelegatedSessionRuns } from '../sessions/run-groups';
 import {
@@ -199,7 +200,14 @@ function workActivityFrom(
     (threadId === undefined || activity.openTurn.threadId === threadId)
       ? activity.openTurn
       : undefined;
-  const toolName = openTurn ? activity.runningTools?.at(-1)?.name : undefined;
+  // In words ("Updating the plan", "Creating issue"), as the transcript's
+  // running row reads, never the engine's raw name.
+  const runningName = openTurn
+    ? activity.runningTools?.at(-1)?.name
+    : undefined;
+  const toolName = runningName
+    ? toolNameWordsIfLoaded(runningName, 'running').text
+    : undefined;
   const childWorkCount =
     threadId === undefined || activity.currentThreadId === threadId
       ? activity.runningChildWork?.count

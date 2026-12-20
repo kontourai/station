@@ -39,6 +39,7 @@ import {
   sessionProjectLabel,
   sidecarWriteProvenance,
 } from '../../utils/sessionDisplay';
+import { toolNameWords } from '../../utils/tool-name-phrases';
 import { Button } from '../Button';
 import { DelegationLauncher } from '../chat-dock/DelegationLauncher';
 import { ConversationBody } from '../conversation/ConversationBody';
@@ -389,7 +390,9 @@ export function MutableSessionDetail({
       isStopped={isStopped}
       connected={livePhase === 'caught-up'}
       connectionLabel={connectionLabel}
-      currentActivity={currentTool ? `Using ${currentTool}` : undefined}
+      currentActivity={
+        currentTool ? currentToolActivity(currentTool) : undefined
+      }
       onOpenInChat={openInChat}
       menuActions={menuActions}
     />
@@ -651,4 +654,10 @@ export function MutableSessionDetail({
       )}
     </section>
   );
+}
+
+/** The running tool in words: its own phrase, else "Using <name>". */
+function currentToolActivity(name: string): string {
+  const words = toolNameWords(name, 'running');
+  return words.phrase ? words.text : `Using ${words.text}`;
 }

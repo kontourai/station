@@ -1007,30 +1007,15 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['chat streaming steady cadence', 'smooth reveal'],
     configKeys: ['featureSettings'],
   },
-  // The five below had a device-settings contract row and no catalog row, so
+  // The rows below had a device-settings contract row and no catalog row, so
   // Settings' own search could not find them at all. Where they COULD be
   // changed splits: the in-chat gear panel was the only surface for
-  // `chat-show-reasoning`, `chat-show-tool-details` and `chat-dock-auto-hide`
-  // (`components/chat/ChatSettingsPanel.tsx` renders those three alongside
-  // font size and answer delivery; its other controls act on the session
-  // rather than setting a device key). `diff-style` and `diff-wrap`
+  // `chat-dock-auto-hide` (`components/chat/ChatSettingsPanel.tsx` renders it
+  // alongside font size and answer delivery; its other controls act on the
+  // session rather than setting a device key). `diff-style` and `diff-wrap`
   // were never on that panel at all — they were reachable only from
   // `DiffPanel`'s own toolbar, whose style toggle and Wrap button write these
   // same two device keys, and had no Settings home.
-  {
-    id: 'chat-show-reasoning',
-    title: 'Show reasoning',
-    section: 'chat',
-    keywords: ['thinking', 'chain of thought'],
-    configKeys: ['chatShowReasoning'],
-  },
-  {
-    id: 'chat-show-tool-details',
-    title: 'Show tool details',
-    section: 'chat',
-    keywords: ['tool calls', 'arguments', 'results'],
-    configKeys: ['chatShowToolDetails'],
-  },
   {
     id: 'show-estimated-costs',
     title: 'Show estimated costs',
