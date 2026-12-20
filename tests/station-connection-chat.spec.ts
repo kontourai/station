@@ -204,13 +204,18 @@ test('owner Device chats through a real Station delegation and keeps target refu
   await page.evaluate(() =>
     window.stationConnectionFaults.disconnectObservation(false),
   );
-  await page
+  // A transport reconnect can restore the reply before a failed read needs
+  // manual repair. Either way, require the same single reply and send.
+  const reply = transcript.getByText('The uncertain send ran exactly once.', {
+    exact: true,
+  });
+  const resync = page
     .getByRole('region', { name: 'Conversation status', exact: true })
-    .getByRole('button', { name: /resync this conversation/ })
-    .click();
-  await expect(transcript).toContainText(
-    'The uncertain send ran exactly once.',
-  );
+    .getByRole('button', { name: /resync this conversation/ });
+  await expect(reply.or(resync).first()).toBeVisible();
+  if (!(await reply.isVisible())) await resync.click();
+  await expect(reply).toBeVisible();
+  await expect(composer).toBeEditable();
   expect(keyedSends).toHaveLength(1);
   expect(new Set(keyedSends).size).toBe(1);
   expect(streams).toHaveLength(5);
