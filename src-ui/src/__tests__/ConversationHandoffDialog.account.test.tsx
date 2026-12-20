@@ -189,11 +189,26 @@ function renderDialog(
 }
 
 test('the account row reads only the chosen target, once, and none on open', async () => {
-  renderDialog();
+  // The host's operator grant is already known, so a read on open would start
+  // at mount; opening over five Agents still reads no account until one is
+  // chosen.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  client.setQueryData(['engine-account-authority', station, 'operator'], {
+    schemaVersion: 'station.authority-observation/v1',
+    environmentId: 'test',
+    principal: { kind: 'human', id: 'human:local:operator' },
+    grant: { kind: 'operator' },
+  });
+  renderDialog(client);
   const account = () =>
     within(screen.getByRole('region', { name: 'Account limits' }));
-  // Opening over five Agents reads no account until one is chosen.
+  await act(async () => {});
   expect(account().getByText('Visible to the Station admin')).toBeTruthy();
+  expect(
+    client.getQueryCache().findAll({ queryKey: ['engine-accounts'] }),
+  ).toEqual([]);
   expect(accountReads()).toEqual([]);
   fireEvent.click(screen.getByRole('radio', { name: /Kiro agent/ }));
   expect(await account().findByText('kiro plan · 60% left')).toBeTruthy();
