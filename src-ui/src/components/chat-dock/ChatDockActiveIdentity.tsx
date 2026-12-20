@@ -7,35 +7,20 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
 import { useReportedDelegationStart } from '../../hooks/useReportedDelegationStart';
-import type { ChatSession, FlowRunBinding } from '../../types';
+import type { ChatSession } from '../../types';
 import {
   agentEngineDescriptor,
   chatEngineIdentity,
   type EngineDescriptor,
 } from '../../utils/engine';
 import { engineChipLabel } from '../badges/EngineChip';
+import { FlowGatedChip } from '../flow/FlowGatedChip';
 import { AgentIcon } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';
 import { StationRunLabel } from '../StationRunLabel';
 import { AutomationOwnerTag } from './AutomationOwnerTag';
 import { useChildChatTrail } from './ChildChatNavigationContext';
 import { SideChatBackLink, type SideChatParentLink } from './SideChatBackLink';
-
-const loadFlowGatedChip = () =>
-  import('../flow/FlowGatedChip').then(({ FlowGatedChip }) => ({
-    default: FlowGatedChip,
-  }));
-
-export function FlowGatedChip({ binding }: { binding: FlowRunBinding }) {
-  return (
-    <LazyBoundary
-      load={loadFlowGatedChip}
-      componentProps={{ binding }}
-      pending={null}
-      shareAcrossMounts
-    />
-  );
-}
 
 const loadAutomationChatChip = () =>
   import('../AutomationChatMarker').then(({ AutomationChatChip }) => ({
