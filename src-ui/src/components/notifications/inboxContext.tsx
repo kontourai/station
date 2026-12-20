@@ -24,7 +24,6 @@ import {
 import { useProjects } from '../../contexts/ProjectsContext';
 import { sessionsByThreadId } from '../../utils/answerability';
 import { notificationSessionTitle } from '../../utils/notifications';
-import { pairedStationName } from '../../utils/pairedStationName';
 import { sessionProjectLabel, sessionTitle } from '../../utils/sessionDisplay';
 import { AgentIcon } from '../icons/AgentIcon';
 import {
@@ -35,6 +34,7 @@ import {
   MonitorGlyph,
 } from '../icons/Glyph';
 import { displayableProjectIcon, ProjectIcon } from '../icons/ProjectIcon';
+import { pairedStationName } from '../StationRunLabel';
 
 /**
  * Where a notification comes from: which Station runs the work, which

@@ -10,10 +10,9 @@ import {
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
 import { type ReactNode, useContext, useId } from 'react';
-import { pairedStationName } from '../../utils/pairedStationName';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
-import { StationRunLabel } from '../StationRunLabel';
+import { pairedStationName, StationRunLabel } from '../StationRunLabel';
 import { StatusSummary } from '../StatusSummary';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 

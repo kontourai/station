@@ -9,8 +9,8 @@ import { Field, Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
-import { pairedStationName } from '../../utils/pairedStationName';
 import { STATION_FLEET_PREVIEW } from '../../views/station/station-sections';
+import { pairedStationName } from '../StationRunLabel';
 import {
   Empty,
   FilteredEmpty,

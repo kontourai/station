@@ -8,6 +8,7 @@ import type {
   OrchestrationSessionSummary,
   TaskListRecord,
 } from '@kontourai/station-sdk';
+import { pairedStationName } from '../../components/StationRunLabel';
 import type { ChatStationBindingV1 } from '../../connections/station-connection';
 import {
   chatBelongsToStation,
@@ -15,7 +16,6 @@ import {
 } from '../../connections/station-state';
 import type { ChatUIState } from '../../contexts/active-chats-state';
 import { serverWorkLive } from '../../utils/conversation-activity';
-import { pairedStationName } from '../../utils/pairedStationName';
 import {
   orchestrationLifecycleLabel,
   sessionAttentionKind,
