@@ -143,7 +143,7 @@ export function StationDetailsHost() {
 }
 
 /** Explain a restriction where it affects work; details and repair stay in the Station control. */
-export function WorkspaceStationState() {
+export function WorkspaceStationState({ fallback }: { fallback?: string }) {
   const conditions = useStationConditions();
   const condition = conditions.find(
     (item) =>
@@ -153,10 +153,10 @@ export function WorkspaceStationState() {
       (item.priority >= BANNER_PRIORITY.connectionBlocking &&
         item.tone !== 'info'),
   );
-  if (!condition) return null;
+  if (!condition && !fallback) return null;
   return (
     <div className="workspace-station-state" role="status">
-      <span>{condition.message}</span>
+      <span>{condition?.message ?? fallback}</span>
       <Button size="sm" onClick={openStationDetails}>
         Review Station
       </Button>

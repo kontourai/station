@@ -78,6 +78,10 @@ import { InboxDismissUndo } from './components/chat-dock/inbox-dismissals';
 import { ConversationWorkStateProvider } from './components/chat-dock/useConversationWorkState';
 import { DeferredCapabilityBoundary } from './components/DeferredCapabilityBoundary';
 import { LazyNotificationContainer } from './components/notifications/LazyNotificationContainer';
+import {
+  StationDetailsHost,
+  WorkspaceStationState,
+} from './components/notifications/StationConditions';
 import { StartupHandoff } from './components/StartupHandoff';
 import { StartupScreen } from './components/StartupScreen';
 import { UndoableActionShortcut } from './components/undo/UndoableActionShortcut';
@@ -85,7 +89,9 @@ import { ActiveChatsProvider } from './contexts/ActiveChatsContext';
 import { AnalyticsProvider } from './contexts/AnalyticsContext';
 import { ApiBaseProvider } from './contexts/ApiBaseContext';
 import { AuthProvider } from './contexts/AuthContext';
+import { useAuthorityPersistence } from './contexts/AuthorityPersistenceContext';
 import { AuthorityQueryProvider } from './contexts/AuthorityQueryContext';
+import { BrowserSessionRemoved } from './contexts/BrowserSessionContext';
 import { ConversationsProvider } from './contexts/ConversationsContext';
 import { KeyboardShortcutsProvider } from './contexts/KeyboardShortcutsContext';
 import { MessageContextContext } from './contexts/MessageContextContext';
@@ -244,6 +250,29 @@ function ScopedToastProvider({ children }: { children: React.ReactNode }) {
       {children}
     </ToastProvider>
   );
+}
+
+function WorkspaceAccess({ children }: { children: React.ReactNode }) {
+  const localBrowser = React.useContext(BrowserSessionRemoved);
+  const { activeConnection } = useConnections();
+  const { refused } = useAuthorityPersistence();
+  // The recovery shell above us owns the saved Station and its request flow.
+  // After a confirmed refusal, remounting workspace providers would issue a
+  // fresh set of protected requests with the same refused credential.
+  if (
+    localBrowser &&
+    refused &&
+    activeConnection?.credentialState === 'required'
+  ) {
+    return (
+      <main id="station-main" className="local-ui-session-recovery">
+        <h1>Station access required</h1>
+        <WorkspaceStationState fallback="Review this Station to reconnect." />
+        <StationDetailsHost />
+      </main>
+    );
+  }
+  return <ManagedPolicyProvider>{children}</ManagedPolicyProvider>;
 }
 
 function ClientOriginProfileBridge() {
@@ -427,7 +456,7 @@ function renderApp(): void {
                               >
                                 <TranscriptAppWorkspaceProvider>
                                   <AccountPreferencesProvider>
-                                    <ManagedPolicyProvider>
+                                    <WorkspaceAccess>
                                       <SyntaxHighlighterProvider>
                                         <AuthProvider>
                                           <ShellRecovery>
@@ -479,7 +508,7 @@ function renderApp(): void {
                                           </ShellRecovery>
                                         </AuthProvider>
                                       </SyntaxHighlighterProvider>
-                                    </ManagedPolicyProvider>
+                                    </WorkspaceAccess>
                                   </AccountPreferencesProvider>
                                 </TranscriptAppWorkspaceProvider>
                               </AuthorityQueryProvider>

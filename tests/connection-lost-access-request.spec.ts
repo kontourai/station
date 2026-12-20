@@ -1,9 +1,11 @@
+import { join } from 'node:path';
 import type { BrowserContext, Page } from '@playwright/test';
 import {
   type AuthenticatedE2ERequest,
   expect,
   test,
 } from './helpers/authenticated-request';
+import { contrastRatio, paintLuminance } from './helpers/color-contrast';
 
 /**
  * The per-row `Request access to <name>` affordance, on the device it is FOR
@@ -171,7 +173,7 @@ async function openConnectionsFromLostAccessBanner(page: Page) {
 
 test.describe('a paired connection that lost access (station#3850)', () => {
   for (const [label, viewport, mobile] of [
-    ['desktop', { width: 1280, height: 800 }, false],
+    ['desktop', { width: 1440, height: 900 }, false],
     ['390', { width: 390, height: 844 }, true],
   ] as const) {
     const journey = !mobile;
@@ -221,6 +223,11 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           'a connection whose credential still works must not be offered a request',
         ).toHaveCount(0);
 
+        if (journey)
+          await expect(
+            page.getByTestId('app-toolbar-connection'),
+          ).toBeVisible();
+
         // PREMISE 2 — the revoke lands, read from the SERVER's own record.
         // Deliberately not by polling a protected route until it 401s: the
         // auth-failure limiter answers 429 after a handful of refusals, and
@@ -228,6 +235,11 @@ test.describe('a paired connection that lost access (station#3850)', () => {
         // lost access (only a 401 reaches `reportUnauthorized`). Measured: a
         // 30s poll here turned every later refusal into 429 and the banner
         // never appeared.
+        const refusals: number[] = [];
+        page.on('response', (response) => {
+          if ([401, 429].includes(response.status()))
+            refusals.push(response.status());
+        });
         const revoked = await authenticatedRequest.delete(
           `/api/pairing/devices/${deviceId}`,
         );
@@ -244,7 +256,41 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           'the revoked device must be recorded as revoked, not merely forgotten',
         ).toEqual(expect.any(Number));
 
-        // The shell stays up and says so.
+        // Keep recovery mounted, but stop the protected workspace after refusal.
+        await expect(
+          page.getByRole('heading', { name: 'Station access required' }),
+        ).toBeVisible({ timeout: 120_000 });
+        await expect(page.getByTestId('app-toolbar-connection')).toHaveCount(0);
+        expect(await protectedRouteStatus(page)).toBe(401);
+        const notice = page
+          .getByRole('status')
+          .filter({ hasText: CONNECTION_LABEL });
+        const reviewStation = notice.getByRole('button', {
+          name: 'Review Station',
+        });
+        await expect(reviewStation).toBeVisible();
+        // The refused workspace has no account appearance. Exercise the
+        // device palette without writing anything to the refused account.
+        for (const theme of ['dark', 'light'] as const) {
+          await page.emulateMedia({ colorScheme: theme });
+          await page.evaluate((value) => {
+            document.documentElement.dataset.theme = value;
+          }, theme);
+          const name = `lost-access-${viewport.width}-${theme}.png`;
+          const directory = process.env.STATION_UI_REVIEW_SCREENSHOT_DIR;
+          await page.screenshot({
+            path: directory ? join(directory, name) : testInfo.outputPath(name),
+            animations: 'disabled',
+          });
+          expect((await paintLuminance(notice)) > 0.5).toBe(theme === 'light');
+          expect(await contrastRatio(notice)).toBeGreaterThanOrEqual(4.5);
+          expect(await contrastRatio(reviewStation)).toBeGreaterThanOrEqual(
+            4.5,
+          );
+          expect(
+            await page.evaluate(() => document.documentElement.scrollWidth),
+          ).toBeLessThanOrEqual(viewport.width);
+        }
         const dialog = await openConnectionsFromLostAccessBanner(page);
         const rowRequest = dialog.getByRole('button', {
           name: REQUEST_ACCESS_ROW,
@@ -266,6 +312,7 @@ test.describe('a paired connection that lost access (station#3850)', () => {
           path: testInfo.outputPath(`lost-access-row-${label}.png`),
         });
 
+        expect(refusals).not.toContain(429);
         if (!journey) {
           // The 390 variant proves the SURFACE, not the state machine again.
           // That is not timidity about mobile: the public access-request
@@ -363,6 +410,10 @@ test.describe('a paired connection that lost access (station#3850)', () => {
             },
           )
           .toBe('device-session');
+        await expect(page.getByTestId('app-toolbar-connection')).toBeVisible({
+          timeout: 30_000,
+        });
+        expect(refusals).not.toContain(429);
         await expect(
           page.getByTestId('app-toolbar-connection'),
           'the toolbar must stop reporting lost access after approval',

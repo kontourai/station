@@ -8,6 +8,7 @@ import {
   useState,
   useSyncExternalStore,
 } from 'react';
+import { BrowserSessionRemoved } from '../contexts/BrowserSessionContext';
 import { developerFeatures } from '../hooks/developer-features';
 import { useDegradedQueryState } from '../hooks/useDegradedQueryState';
 import {
@@ -19,6 +20,7 @@ import { captureBrowserRelayRoute } from '../lib/browserRelayRouteBinding';
 import { deviceSettingsStore } from '../lib/device-settings-store';
 import { localManagementDestination } from '../lib/local-management-destination';
 import {
+  endLocalUiSession,
   getLocalUiSessionAttempt,
   recheckLocalUiSession,
   resolveLocalUiSession,
@@ -350,6 +352,20 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
     [checkSession],
   );
 
+  const onRemoved = useCallback(() => {
+    sessionCheck.current = null;
+    setCheckingRecovery(false);
+    setResolution(endLocalUiSession());
+    const evidence = captureEvidence.current();
+    if (evidence) {
+      void liveConnections.current.markCredentialRequired(
+        evidence.connectionId,
+        evidence.credential,
+        evidence.generation,
+      );
+    }
+  }, []);
+
   const handleSessionEstablished = useCallback(() => {
     recheckSession('pairing');
     // First usable session in this browser: the moment the boot-time prime
@@ -505,5 +521,15 @@ function BrowserSession({ apiBase, children }: LocalUiSessionGateProps) {
       </main>
     );
   }
-  return <>{children}</>;
+  return (
+    <BrowserSessionRemoved.Provider
+      value={
+        relayRoute || readsAnotherOrigin(activeConnection?.url ?? apiBase)
+          ? null
+          : onRemoved
+      }
+    >
+      {children}
+    </BrowserSessionRemoved.Provider>
+  );
 }

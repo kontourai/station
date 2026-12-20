@@ -24,7 +24,13 @@ import {
   useFeaturePreviewsQuery,
   useStationPeopleQuery,
 } from '@kontourai/station-sdk';
-import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+  useContext,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { Button } from '../../components/Button';
 import { LockGlyph } from '../../components/icons/Glyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
@@ -32,6 +38,7 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageCreateAction } from '../../components/PageCreateAction';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { BrowserSessionRemoved } from '../../contexts/BrowserSessionContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useThisStationName } from '../../hooks/useActiveStationName';
 import { useIsMobile } from '../../hooks/useIsMobile';
@@ -609,6 +616,7 @@ function DeviceInventory({
   const admin = useDeviceAdmin(scope);
   const stationName = useThisStationName() ?? 'This Station';
   const thisDeviceId = useThisDeviceId();
+  const onBrowserRemoved = useContext(BrowserSessionRemoved);
   // Switching between cards and rows remounts the editors. Keep the original
   // scope with the selection so a resize cannot refresh the save precondition.
   const [editing, setEditing] = useState<AccessDraft | null>(null);
@@ -665,7 +673,12 @@ function DeviceInventory({
         );
         return false;
       }
-      await admin.refresh();
+      if (what === 'remove' && device.id === thisDeviceId && onBrowserRemoved) {
+        // A late approval belongs to the sign-in that requested it.
+        if (scope.isCurrent()) onBrowserRemoved();
+      } else {
+        await admin.refresh();
+      }
       return true;
     } catch (error) {
       setProblem(

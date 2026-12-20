@@ -384,6 +384,18 @@ export function recheckLocalUiSession(
   return resolveLocalUiSession(apiBase, identityTarget);
 }
 
+/** Retire the cached launcher success without replaying a link or probing a revoked cookie. */
+export function endLocalUiSession(): LocalUiSessionResolution {
+  const ended = {
+    kind: 'access-required',
+    message:
+      'This browser was removed. Use a new sign-in link or code to reconnect.',
+  } as const;
+  resolutionGeneration += 1;
+  sessionResolution = Promise.resolve(ended);
+  return ended;
+}
+
 export function resetLocalUiBootstrapForTests(): void {
   capturedTokens.clear();
   sessionResolution = undefined;

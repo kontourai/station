@@ -14,6 +14,8 @@ const state = vi.hoisted(() => ({
   devices: [] as unknown[],
   devicesError: null as Error | null,
   retryDevices: vi.fn(),
+  removed: vi.fn(),
+  current: true,
   people: [] as unknown[],
   peopleReadable: true,
   thisDeviceId: undefined as string | undefined,
@@ -67,7 +69,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
     apiBase: 'https://studio.example.test:3141',
     authorityKey: state.authorityKey,
-    isCurrent: () => true,
+    isCurrent: () => state.current,
   }),
 }));
 vi.mock('../../../hooks/useActiveStationName', () => ({
@@ -108,6 +110,7 @@ import {
 } from '@kontourai/station-contracts/environment-security';
 import { PAIRING_LABELS } from '@kontourai/station-contracts/pairing-copy';
 import { StationHttpError } from '@kontourai/station-sdk';
+import { BrowserSessionRemoved } from '../../../contexts/BrowserSessionContext';
 import { consumePendingConnectionsModal } from '../../../lib/connectionModalEvents';
 import { StationDevices } from '../StationDevices';
 
@@ -149,7 +152,9 @@ function renderDevices() {
   const client = new QueryClient();
   const page = () => (
     <QueryClientProvider client={client}>
-      <StationDevices />
+      <BrowserSessionRemoved.Provider value={state.removed}>
+        <StationDevices />
+      </BrowserSessionRemoved.Provider>
     </QueryClientProvider>
   );
   const { rerender, unmount } = render(page());
@@ -193,6 +198,7 @@ beforeEach(() => {
   state.devicesError = null;
   state.isMobile = false;
   state.authorityKey = 'a';
+  state.current = true;
   state.hostLocal = true;
   state.preview = false;
   state.managedLimit = undefined;
@@ -796,6 +802,8 @@ describe('Devices with access', () => {
         'https://studio.example.test:3141/api/pairing/devices/d1',
       );
       expect(init).toMatchObject({ method: 'DELETE' });
+      await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+      expect(state.removed).not.toHaveBeenCalled();
     });
 
     it('docks the Remove confirmation as the shared bottom sheet on a phone, as “Confirm it’s you” is', async () => {
@@ -814,27 +822,47 @@ describe('Devices with access', () => {
       expect(confirm.closest('.responsive-sheet')).not.toBeNull();
     });
 
-    it('warns that removing this browser signs it out', async () => {
-      state.thisDeviceId = 'd1';
-      renderDevices();
-      await waitFor(() =>
-        expect(screen.getAllByText('This device')).toHaveLength(1),
-      );
-      fireEvent.click(
-        screen.getByRole('button', {
-          name: 'Change access for Windows · Chrome',
-        }),
-      );
-      fireEvent.click(
-        screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
-      );
-      const confirm = await screen.findByRole('alertdialog');
-      expect(
-        within(confirm).getByText(
-          'This browser loses access to Studio Mac immediately. To use it here again you will need a new sign-in link or code.',
-        ),
-      ).toBeTruthy();
-    });
+    it.each(['success', 'refused', 'unavailable', 'switched'])(
+      'signs this browser out only on confirmed removal of the current session (%s)',
+      async (outcome) => {
+        state.fetch.mockImplementationOnce(async () => {
+          if (outcome === 'switched') state.current = false;
+          if (outcome === 'refused') return refused(403);
+          if (outcome === 'unavailable') throw new TypeError('Failed to fetch');
+          return ok();
+        });
+        state.thisDeviceId = 'd1';
+        renderDevices();
+        await waitFor(() =>
+          expect(screen.getAllByText('This device')).toHaveLength(1),
+        );
+        fireEvent.click(
+          screen.getByRole('button', {
+            name: 'Change access for Windows · Chrome',
+          }),
+        );
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Remove Windows · Chrome' }),
+        );
+        const confirm = await screen.findByRole('alertdialog');
+        expect(
+          within(confirm).getByText(
+            'This browser loses access to Studio Mac immediately. To use it here again you will need a new sign-in link or code.',
+          ),
+        ).toBeTruthy();
+        expect(state.removed).not.toHaveBeenCalled();
+        fireEvent.click(
+          within(confirm).getByRole('button', { name: 'Remove' }),
+        );
+        await waitFor(() =>
+          expect(screen.queryByRole('alertdialog')).toBeNull(),
+        );
+        expect(state.fetch).toHaveBeenCalledTimes(1);
+        expect(state.removed).toHaveBeenCalledTimes(
+          outcome === 'success' ? 1 : 0,
+        );
+      },
+    );
 
     it('says who may change it, in the Station’s own words, when the caller is refused', async () => {
       state.fetch.mockResolvedValueOnce(refused(403));
