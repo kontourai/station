@@ -237,8 +237,10 @@ Settings → Feature previews. With it on:
 - **Recover.** Open the operator's recovery link and choose **Passkey**
   beside **Update password**. The link is the same single-use, 20-minute token,
   so whichever path completes first uses it. Like a password reset, it ends the
-  account's other sessions. Existing passkeys stay; the member can remove the
-  lost one after signing in.
+  account's other sessions. Existing passkeys stay. To remove a lost passkey,
+  compare the **Added** date and local time under **Passkeys**. Check the same
+  details in the confirmation before selecting **Remove passkey**. If you
+  cannot tell the keys apart, choose **Cancel**.
 
 Every passkey must verify the person (PIN or biometric). Station uses Better
 Auth's maintained passkey plugin for the WebAuthn ceremony and stores public
