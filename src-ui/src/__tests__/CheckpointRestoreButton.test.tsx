@@ -145,11 +145,21 @@ test('a busy folder requires a fresh preview before another restore', async () =
   );
   const fresh = { ...result, previewId: 'preview-2' };
   preview.mockResolvedValueOnce(fresh);
+  const pending = Promise.withResolvers<{ restored: true }>();
+  confirm.mockReturnValueOnce(pending.promise);
+  const trigger = screen.getByRole('button', {
+    name: 'Restore workspace to here…',
+  });
   open();
   await screen.findByRole('alertdialog');
   expect(screen.queryByRole('alert')).toBeNull();
   fireEvent.click(restore());
-  await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  expect(trigger.matches(':disabled')).toBe(true);
+  expect(screen.getByRole('status').textContent).toBe('Restoring workspace…');
+  await act(async () => pending.resolve({ restored: true }));
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+  expect(toast).toHaveBeenCalledWith('Workspace restored.');
   expect(confirm).toHaveBeenCalledTimes(2);
   expect(confirm.mock.calls[1]?.[3]).toEqual(fresh);
 });

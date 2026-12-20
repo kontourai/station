@@ -117,6 +117,39 @@ export function CheckpointRestoreButton({
         setBusy(false);
     }
   };
+  const restore = async () => {
+    if (!preview || !allowed || !authority?.isCurrent() || busy || error)
+      return;
+    const operation = ++generation.current;
+    const current = () =>
+      operation === generation.current && authority.isCurrent();
+    setBusy(true);
+    try {
+      await confirmCheckpointRestore(
+        apiBase,
+        sessionId,
+        turnId,
+        preview,
+        authority,
+      );
+    } catch (cause) {
+      if (current()) setError(restoreFailureMessage(cause));
+      return;
+    } finally {
+      // Re-enable the launcher before closing the dialog so it can take focus.
+      if (current()) setBusy(false);
+    }
+    if (!current()) return;
+    setPreview(undefined);
+    for (const queryKey of [
+      ['coding-files', preview.repoRoot],
+      ['coding-diff', preview.repoRoot],
+      ['git-status', preview.repoRoot],
+      ['git-log', preview.repoRoot],
+    ])
+      void queryClient.invalidateQueries({ queryKey });
+    showToast(undoTurn ? 'Turn changes undone.' : 'Workspace restored.');
+  };
   const closePreview = () => {
     if (busy) return;
     setPreview(undefined);
@@ -160,53 +193,7 @@ export function CheckpointRestoreButton({
                 type="button"
                 className="button button--danger"
                 disabled={busy || Boolean(error)}
-                onClick={() => {
-                  const operation = ++generation.current;
-                  const capturedPreview = preview;
-                  const capturedAuthority = authority!;
-                  setBusy(true);
-                  void confirmCheckpointRestore(
-                    apiBase,
-                    sessionId,
-                    turnId,
-                    capturedPreview,
-                    capturedAuthority,
-                  )
-                    .then(() => {
-                      if (
-                        operation !== generation.current ||
-                        !capturedAuthority.isCurrent()
-                      )
-                        return;
-                      for (const queryKey of [
-                        ['coding-files', capturedPreview.repoRoot],
-                        ['coding-diff', capturedPreview.repoRoot],
-                        ['git-status', capturedPreview.repoRoot],
-                        ['git-log', capturedPreview.repoRoot],
-                      ])
-                        void queryClient.invalidateQueries({ queryKey });
-                      setPreview(undefined);
-                      showToast(
-                        undoTurn
-                          ? 'Turn changes undone.'
-                          : 'Workspace restored.',
-                      );
-                    })
-                    .catch((cause: unknown) => {
-                      if (
-                        operation === generation.current &&
-                        capturedAuthority.isCurrent()
-                      )
-                        setError(restoreFailureMessage(cause));
-                    })
-                    .finally(() => {
-                      if (
-                        operation === generation.current &&
-                        capturedAuthority.isCurrent()
-                      )
-                        setBusy(false);
-                    });
-                }}
+                onClick={() => void restore()}
               >
                 {undoTurn ? 'Undo turn changes' : 'Restore workspace'}
               </button>
