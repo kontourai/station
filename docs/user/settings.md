@@ -868,7 +868,7 @@ brings the warnings back. To bring one back sooner, use
 **Settings → Notifications → Hidden warnings → Show again**.
 
 **Task review** (`task-review`): turn this on in **Settings → Advanced →
-Feature previews**, then open a Task and choose **Review**, after Conversation.
+Feature previews**, then open a Task and choose the **Review** tab.
 Choose its plan, Brief, output or answer, select text and comment. Expand a
 thread for its history; use **Send** or **Send + Resolve** to ask the live lead
 agent to act, or **Copy for agent** to copy the discussion. Outdated means the
