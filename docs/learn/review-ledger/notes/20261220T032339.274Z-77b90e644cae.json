@@ -1,0 +1,7 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Reviewed 38b8108026: useSettledHeightRef takes an optional axis; 'inline' records the element's width (box inlineSize) for a row element whose neighbours move when it arrives. Storage key, bound of 48 entries, write batching, 2px threshold and privacy (no content, never sent) are unchanged. docs/patterns/frontend.md now names the width form and its new users.","inputs":["src-ui/src/lib/settled-height.ts"]}
+  ]
+}

@@ -11,15 +11,12 @@
   padding: 0;
 }
 
-.project-overview__views {
-  gap: var(--k-space-2);
-}
-
+/* Each view is a full 44px row, like the Overview's own rows, so it is a
+   touch target on a phone. */
 .project-overview__views a {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  min-inline-size: var(--touch-target-min, 0px);
-  min-block-size: var(--touch-target-min, 0px);
+  min-block-size: 44px;
   color: var(--st-text);
 }
 
@@ -27,6 +24,7 @@
   display: flex;
   align-items: center;
   gap: var(--k-space-2);
+  min-block-size: 44px;
   border-block-end: 1px solid var(--st-line);
 }
 
@@ -34,10 +32,9 @@
   border-block-end: 0;
 }
 
-/* The row's target is the title button itself, 44px tall inside the row's
-   divider, not the row less its border. */
 .project-overview__open {
   flex: 1;
+  /* The row's 44px includes its divider; the button itself is the target. */
   min-block-size: 44px;
   text-align: start;
   align-self: stretch;
@@ -70,4 +67,25 @@
   align-items: center;
   min-block-size: 44px;
   padding-inline: var(--k-space-2);
+}
+
+/* Tasks and chats under the composer, one column rhythm apart; nothing to
+   list leaves no gap. */
+.project-overview__lists {
+  display: flex;
+  flex-direction: column;
+  gap: var(--k-space-6);
+}
+
+.project-overview__lists > * {
+  margin-block: 0;
+}
+
+.project-overview__lists:empty {
+  display: none;
+}
+
+/* A fact still being read: its line is held in the muted tone. */
+.project-overview__pending {
+  color: var(--st-text-muted);
 }

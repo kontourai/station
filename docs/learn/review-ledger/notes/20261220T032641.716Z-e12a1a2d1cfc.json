@@ -1,0 +1,7 @@
+{
+  "revision": "38b8108026f6de866d46aef9658c193927da9f31",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Reviewed 38b8108026: edited in this change to describe the held Project Overview, branch slot, Expand height and composer actions slot, checked against the code and boot-stability results at this head.","inputs":["docs/design/motion.md"]}
+  ]
+}

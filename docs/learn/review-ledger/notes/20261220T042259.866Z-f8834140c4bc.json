@@ -1,0 +1,11 @@
+{
+  "revision": "1d4189734a7549091d8e63c0ab8b9eea16f7e80f",
+
+  "notes": [
+    {"path":"docs/README.md","note":"Checked the Station connections index entry against the updated Chat reader description. The link still covers routing, retained delivery state, shared surfaces and qualification limits.","inputs":["docs/README.md","docs/design/station-connection.md"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Traced Session links into ChatDock and ImportedConversationPane. The continuation draft now follows host ownership. Child transcript placement and Back behavior are unchanged. The peer-task Activity wording is historical and tracked in PR #6720.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ImportedConversationPane.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked ChatDock, ImportedConversationPane and the foreground sender. A mounted regression with colliding conversation IDs verifies one draft write and send on the current host. Session detail still renders inside Chat. The dated browser evidence remains historical and the test uses a controlled sender.","inputs":["docs/design/station-connection.md"]}
+  ]
+}
