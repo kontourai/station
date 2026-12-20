@@ -1,0 +1,19 @@
+{
+  "revision": "abfdb1e9f081d6cdeb954b188404be0ec9194b29",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the Task workspace stylesheet change against its mounted callers. The rail headings use the shared sentence-case typography, and the Share geometry now comes from AnchoredMenu. The Task workspace still owns the header and the shared control owns the overlay.","inputs":["docs/architecture/module-map.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked the Task workspace stylesheet delta against the connection design. The removed styles were the Share overlay geometry and rail heading decoration. Task connection state and the connection-bound write scopes retain their existing sources.","inputs":["docs/design/station-connection.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the anchored operator Share reason and its Settings link. The current enablement, access and publication reads are preserved. Both browser journeys from the popup to System passed with the expected control focused and announced.","inputs":["docs/guides/deployment-authentication.md","src-ui/src/views/project-page/ProjectTaskSharingControl.css","src-ui/src/views/project-page/ProjectTaskSharingControl.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked current Task rail styling and the mounted Overview. The layout keeps Goal, Done when, Activity and Linked chats in their documented places. Four focused Chromium layout cases passed.","inputs":["docs/guides/starter-work.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the current Task tab explanation against the mounted workspace. The changed styles govern the runtime Share overlay and rail heading typography. The older saved Brief screenshot is still described as historical evidence of Plan content.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/TaskWorkspaceView.css"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked the operator Share overlay and the Task page styling against the accepted collaboration path. The sharing reason now uses the shared AnchoredMenu. Existing audience review and member-link copy are covered by the passing focused control suite.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-ui/src/views/TaskWorkspaceView.css","src-ui/src/views/project-page/ProjectTaskSharingControl.tsx"]},
+
+    {"path":"docs/learn/media/shared-task-document.png","note":"Inspected the historical Plan capture and its walkthrough caption. It shows the earlier saved Brief with Goal, Done when, Decisions and Blockers. The new shared Share overlay and rail heading styles do not change what the capture documents. The current Task navigation is described separately in the walkthrough.","inputs":["docs/learn/media/shared-task-document.png","src-ui/src/views/TaskWorkspaceView.css"]}
+  ]
+}
