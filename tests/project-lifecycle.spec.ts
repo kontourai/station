@@ -510,7 +510,7 @@ test('Project workspace path suggestions dismiss before leaving settings on a ph
   await page.goto('/projects/demo/settings?section=workspace');
 
   const directory = page.getByRole('textbox', {
-    name: 'Working Directory',
+    name: 'Folder',
     exact: true,
   });
   await directory.fill('/tmp/pro');
@@ -528,6 +528,9 @@ test('Project workspace path suggestions dismiss before leaving settings on a ph
     exact: true,
   });
   await expect(guard).toBeVisible();
+  await expect(page).toHaveURL(
+    /\/projects\/demo\/settings\?section=workspace$/,
+  );
   await expect(options).toHaveCount(0);
   await guard.getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(page).toHaveURL(/\/projects\/demo$/);
@@ -686,7 +689,7 @@ test.describe('Project lifecycle', () => {
 
     await page
       .getByRole('navigation', { name: 'Project settings sections' })
-      .getByRole('link', { name: 'Basic info', exact: true })
+      .getByRole('link', { name: 'General', exact: true })
       .click();
     const nameInput = page.getByRole('textbox', {
       name: 'Name *',
