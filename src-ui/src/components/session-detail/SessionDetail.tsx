@@ -46,10 +46,29 @@ export function SessionDetail(
     connections?.remoteEnabled === false
   ) {
     return connections.ready ? (
-      <PeerTaskResult apiBase={props.apiBase} session={props.session} />
+      <PeerTaskResult
+        chatFontSize={props.chatFontSize}
+        apiBase={props.apiBase}
+        session={props.session}
+      />
     ) : (
-      <PeerTaskFrame session={props.session}>
+      <PeerTaskFrame view="pending" session={props.session}>
         <SkeletonBlock label="Connecting to this Station" />
+      </PeerTaskFrame>
+    );
+  }
+  if (
+    props.session.delegation?.environmentKind === 'peer' &&
+    (!props.session.delegation.environmentId?.trim() ||
+      !props.session.conversationId?.trim() ||
+      props.session.controlMode === 'read-only-attached')
+  ) {
+    return (
+      <PeerTaskFrame session={props.session}>
+        <ErrorState
+          title="Conversation unavailable"
+          description="This task has no conversation you can open here."
+        />
       </PeerTaskFrame>
     );
   }
@@ -162,19 +181,9 @@ function SessionConversation(
       />
     );
   }
-  if (
-    remote &&
-    (!station ||
-      open.isError ||
-      !props.session.conversationId ||
-      open.isPending)
-  ) {
+  if (remote && (!station || open.isError || open.isPending)) {
     const connecting =
-      connections &&
-      environmentId &&
-      !owner?.error &&
-      !open.isError &&
-      props.session.conversationId;
+      connections && (owner?.key !== key || !owner.error) && !open.isError;
     return (
       <PeerTaskFrame session={props.session}>
         {connecting ? (
@@ -192,8 +201,8 @@ function SessionConversation(
             action={
               <Button
                 onClick={() => {
-                  setAttempt((n) => n + 1);
-                  void open.refetch();
+                  if (station) void open.refetch();
+                  else setAttempt((n) => n + 1);
                 }}
               >
                 Retry
@@ -407,6 +416,7 @@ function SessionDetailContent({
   // continuation hand-off above.
   return (
     <MutableSessionDetail
+      chatFontSize={chatFontSize}
       onOpenConversation={onOpenConversation}
       apiBase={apiBase}
       draftScope={draftScope}
