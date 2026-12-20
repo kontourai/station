@@ -46,7 +46,7 @@ export const homeTaskStatus: HomeTaskStatus = (task, sessionsById) => {
 function taskLifecycleLabel(
   derivation: TaskLaneDerivation,
 ): HomeWorkItem['lifecycleLabel'] {
-  const { activity: placement } = derivation;
+  const { placement } = derivation;
   if (placement.kind === 'shelf') {
     if (placement.shelf === 'done') return 'Completed';
     if (placement.shelf === 'canceled') return 'Stopped';

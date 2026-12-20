@@ -9,7 +9,7 @@ import {
 import {
   TASK_BOARD_LANES,
   TASK_BOARD_SHELVES,
-  type TaskLaneDerivation,
+  type TaskBoardDerivation,
   taskBoardPlacement,
 } from '@kontourai/station-contracts/task-lane';
 import {
@@ -70,7 +70,7 @@ export function TaskRoomHeader({
   projectSlug: string;
   projectId: string;
   collaborationEnabled?: boolean;
-  derivation?: TaskLaneDerivation;
+  derivation?: TaskBoardDerivation;
   presentation?: TaskStatusPresentation;
   engine?: string;
   onDetails(): void;

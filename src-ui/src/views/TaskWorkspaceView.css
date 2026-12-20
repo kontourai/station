@@ -914,6 +914,8 @@
   }
 
   .task-workspace__experience-heading > .editor-btn {
+    display: inline-flex;
+    align-items: center;
     min-block-size: var(--st-touch);
   }
 
