@@ -172,6 +172,11 @@ export function useNewProjectModalState(
         });
       } else setProject(slug);
       onClose();
+      // The Overview's ready card says the Project is there; a draft or a
+      // settings section does not.
+      return (
+        Boolean(onCreated) || intent === 'knowledge' || intent === 'connections'
+      );
     },
   });
 
