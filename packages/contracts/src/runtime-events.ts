@@ -1000,8 +1000,13 @@ export interface ToolCompletedEvent extends CanonicalRuntimeEventBase {
 export interface RequestOpenedEvent extends CanonicalRuntimeEventBase {
   /** Host-authored choices. Absent on older peers means unavailable. */
   allowedDecisions?: AllowedApprovalDecision[];
-  /** Set by Station's own log reader. Adapter events cannot set this. */
-  approvalOrigin?: 'server-log';
+  /**
+   * Set by Station itself, never by an adapter: its own log reader
+   * (`server-log`), or the question it puts to a person before a chat's
+   * default tools start work the chat was not given (`default-tools-target`,
+   * #6067).
+   */
+  approvalOrigin?: 'server-log' | 'default-tools-target';
   method: 'request.opened';
   requestId: string;
   /** False for an asynchronous question; absent retains blocking behavior. */

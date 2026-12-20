@@ -2334,16 +2334,10 @@ export interface AgentRunSummary {
    */
   engineExecution: 'station' | 'external' | 'unknown';
   /**
-   * The THIRD sibling wire shape ADR 0012 names.
-   *
-   * `status` here is folded from the same raw events as `lifecycleState`:
-   * `deriveAgentRunStatus` returns `waiting_for_approval` for any still-open
-   * `request.opened`. On `main` the boot pass converged that at runtime by
-   * writing a synthetic `request.resolved`; nothing is written now, so a run
-   * whose request nothing can answer reads `waiting_for_approval` forever.
-   * Carrying the decoration is what gives a consumer of `/api/orchestration/
-   * runs` a wire-level way to know that. Teaching `status` itself is a
-   * behaviour change and is NOT done here — see archive#1798.
+   * The serving process's observation (ADR 0012). A blocking request that
+   * would otherwise be waiting_for_approval reads request_unavailable when
+   * answerable is false. This can change on the next read without a decision
+   * or a terminal event.
    */
   answerability: RequestAnswerability;
   status: AgentRunStatus;
