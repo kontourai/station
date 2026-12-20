@@ -1,0 +1,9 @@
+{
+  "revision": "983763e70276d95b78b90027e18feb1b4fa865b3",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed the restore dialog against the workspace guide and SDK. Confirmation errors stay within the dialog, closing it clears the warning and returns keyboard focus to the exact launcher. A new attempt loads a new preview under the same authority checks.","inputs":["src-ui/src/components/chat/CheckpointRestoreButton.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Reviewed the restore dialog against the workspace guide and SDK. Confirmation errors stay within the dialog, closing it clears the warning and returns keyboard focus to the exact launcher. A new attempt loads a new preview under the same authority checks.","inputs":["src-ui/src/components/chat/CheckpointRestoreButton.tsx"]}
+  ]
+}
