@@ -1467,7 +1467,7 @@
 @media (max-width: 480px) {
   /* A pane keeps its Project link and page title in the same toolbar row.
      Side by side at 390px they both truncate, even for “Work Board”. */
-  .app-toolbar .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane {
+  header.app-toolbar .app-toolbar__breadcrumb.app-toolbar__breadcrumb--pane {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     gap: 0;

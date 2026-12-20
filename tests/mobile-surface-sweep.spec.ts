@@ -370,9 +370,11 @@ test.describe('Mobile surface sweep', () => {
         await expect(
           page.getByRole('region', { name: 'Personal Work Board' }),
         ).toBeVisible();
-        await expect(
-          page.getByRole('banner').getByText('Work Board', { exact: true }),
-        ).toBeVisible();
+        const toolbar = page.getByRole('banner');
+        const project = toolbar.getByRole('link', { name: SWEEP_PROJECT_NAME });
+        const title = toolbar.getByText('Work Board', { exact: true });
+        await expect(project).toBeVisible();
+        await expect(title).toBeVisible();
         const account = page.getByRole('button', {
           name: 'Account and settings AJ',
           exact: true,
@@ -380,6 +382,14 @@ test.describe('Mobile surface sweep', () => {
         for (const width of [320, 390]) {
           await page.setViewportSize({ width, height: 844 });
           await expect(account).toBeInViewport({ ratio: 1 });
+          const link = await project.boundingBox();
+          const pane = await title.boundingBox();
+          expect(pane!.y).toBeGreaterThanOrEqual(link!.y + link!.height);
+          expect(pane!.x + pane!.width).toBeLessThanOrEqual(
+            (await toolbar
+              .getByRole('button', { name: 'Search or run a command' })
+              .boundingBox())!.x,
+          );
           await account.tap();
           const menu = page.getByRole('group', {
             name: 'Account and settings',
