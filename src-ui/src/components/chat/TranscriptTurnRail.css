@@ -146,7 +146,7 @@
 
 .transcript-turn-rail__tick[data-marker="unknown"]::before {
   background: var(--k-caution);
-  border-radius: 1px;
+  border-radius: 0;
   rotate: 45deg;
 }
 
@@ -308,7 +308,7 @@
   background: var(--st-accent);
   opacity: 1;
 }
-/* A failed or subagent marker stays legible at rest. */
+/* Keep all markers legible at rest. */
 .transcript-turn-rail__tick[data-marker],
 .transcript-turn-rail:hover .transcript-turn-rail__tick,
 .transcript-turn-rail:focus-within .transcript-turn-rail__tick {
