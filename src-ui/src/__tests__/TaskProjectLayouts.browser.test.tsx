@@ -373,8 +373,16 @@ test('phone lane counts stay readable and Done opens by touch and keyboard', asy
         .poll(() =>
           done.evaluate((button) => {
             const rect = button.getBoundingClientRect();
+            const strip = button.closest('fieldset')!.getBoundingClientRect();
+            const style = getComputedStyle(button);
+            const ring =
+              Number.parseFloat(style.outlineWidth) +
+              Number.parseFloat(style.outlineOffset);
             return (
               button === document.activeElement &&
+              ring > 0 &&
+              rect.right + ring <= strip.right &&
+              rect.bottom + ring <= strip.bottom &&
               button.contains(
                 document.elementFromPoint(
                   rect.right - 4,

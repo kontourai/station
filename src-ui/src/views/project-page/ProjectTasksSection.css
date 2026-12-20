@@ -49,21 +49,14 @@
 }
 
 .project-task-board[data-layout="swipe"] .task-board-control {
-  overflow-x: auto;
   flex-wrap: wrap;
+  padding: var(--k-space-1);
 }
 
 .project-task-board[data-layout="swipe"] .segmented__option {
   flex: 1 0 auto;
   min-height: 44px;
   padding-inline: calc(var(--k-space-1) / 2);
-}
-
-@media (width < 380px) {
-  .project-task-board[data-layout="swipe"] .task-board-control {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(max-content, 1fr));
-  }
 }
 
 .project-tasks-section__needs-you {

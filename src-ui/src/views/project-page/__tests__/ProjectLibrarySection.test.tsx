@@ -247,7 +247,7 @@ describe('ProjectLibrarySection', () => {
     const more = await screen.findByRole('button', {
       name: 'More actions for added.md',
     });
-    const confirm = async (action: 'Remove' | 'Cancel') => {
+    const chooseRemovalAction = async (action: 'Remove' | 'Cancel') => {
       fireEvent.click(more);
       fireEvent.click(screen.getByRole('menuitem', { name: 'Remove…' }));
       const dialog = await screen.findByRole('alertdialog', {
@@ -255,20 +255,20 @@ describe('ProjectLibrarySection', () => {
       });
       fireEvent.click(within(dialog).getByRole('button', { name: action }));
     };
-    await confirm('Cancel');
+    await chooseRemovalAction('Cancel');
     expect(screen.getByText('Added 1 file.')).toBeTruthy();
     expect(screen.getByText('added.md')).toBeTruthy();
     expect(
       request.mock.calls.some(([, init]) => init?.method === 'DELETE'),
     ).toBe(false);
     refuseRemoval = true;
-    await confirm('Remove');
+    await chooseRemovalAction('Remove');
     await screen.findByText("Couldn't remove this file. Try again.");
     expect(
       screen.getByRole('button', { name: 'Preview added.md' }),
     ).toBeTruthy();
     refuseRemoval = false;
-    await confirm('Remove');
+    await chooseRemovalAction('Remove');
     await screen.findByText('This Library is empty');
     expect(screen.queryByText('Added 1 file.')).toBeNull();
     expect(

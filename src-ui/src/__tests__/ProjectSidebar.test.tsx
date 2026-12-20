@@ -148,6 +148,12 @@ vi.mock('../contexts/ProjectsContext', () => ({
 vi.mock('../contexts/AgentsContext', () => ({
   useAgents: () => agents,
 }));
+// The Inbox harness mounts Help but never starts a chat.
+vi.mock('../hooks/useActiveChatSessions', () => ({
+  useLaunchChat: () => () => {
+    throw new Error('Unexpected chat launch from sidebar fixture');
+  },
+}));
 vi.mock('../contexts/ActiveChatsContext', () => ({
   useAllActiveChats: () => chats,
 }));
