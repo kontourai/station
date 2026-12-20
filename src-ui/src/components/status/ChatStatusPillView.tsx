@@ -24,6 +24,7 @@ export function ChatStatusPillView({
   onRecoveryFocus,
   onMounted,
   onOpenAgents,
+  onHost,
 }: {
   input: ChatStatusInput;
   sessionSummary?: OrchestrationSessionSummary | null;
@@ -38,6 +39,8 @@ export function ChatStatusPillView({
   onMounted: () => void;
   /** Opens this chat's Agents list; see `ChatStatusPill`. */
   onOpenAgents?: () => void;
+  /** Receives the pill's host element; see `ChatStatusPill`. */
+  onHost?: (element: HTMLElement | null) => void;
 }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: reports the mount once.
   useEffect(onMounted, []);
@@ -103,6 +106,7 @@ export function ChatStatusPillView({
         onRepair={onRepair}
         onResync={onResync}
         onRecoveryFocus={onRecoveryFocus}
+        onHost={onHost}
       />
     </>
   );

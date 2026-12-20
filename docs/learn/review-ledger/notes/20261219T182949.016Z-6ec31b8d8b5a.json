@@ -1,0 +1,7 @@
+{
+  "revision": "62819302708ab49f74197ffe6ffe4071895e6b33",
+
+  "notes": [
+    {"path":"docs/learn/walkthroughs.md","note":"Checked media.json: only the inspect-request capture scenario labels changed from 'Inbox → Needs you' to 'Inbox → All' (the tab selected in the capture). This document's text and the captures' bytes are unchanged.","inputs":["docs/learn/walkthroughs.md","docs/learn/media.json#/captures/3","docs/learn/media.json#/captures/4"]}
+  ]
+}

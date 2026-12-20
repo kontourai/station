@@ -76,7 +76,6 @@ vi.mock('../../contexts/NavigationContext', () => ({
 }));
 // Siblings with their own owners and no notification edge.
 // AgentActivityLaunchRoutes opens notifications, so it stays real.
-vi.mock('../CommandPalette', () => ({ CommandPalette: () => null }));
 vi.mock('../report-problem/ReportProblemHost', () => ({
   ReportProblemHost: () => null,
 }));

@@ -48,7 +48,6 @@ vi.mock('../../contexts/NavigationContext', () => ({
 vi.mock('../../contexts/useShowSurface', () => ({
   useShowSurface: () => showSurface,
 }));
-vi.mock('../CommandPalette', () => ({ CommandPalette: () => null }));
 vi.mock('../report-problem/ReportProblemHost', () => ({
   ReportProblemHost: () => null,
 }));

@@ -11,6 +11,7 @@ import {
   type ReactNode,
   useCallback,
   useContext,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -22,6 +23,11 @@ import { useContextMenuGesture } from '../../hooks/useContextMenuGesture';
 import { useIsMobile } from '../../hooks/useIsMobile';
 import { useMessageDeliveryState } from '../../hooks/useMessageDeliveryState';
 import type { ChatMessage } from '../../types';
+import {
+  type SentCitation,
+  sentCitationsToPlainText,
+  splitSentCitations,
+} from '../../utils/citations';
 import { modelIdentityLabel } from '../../utils/modelCapabilities';
 import type { OwnerAttribution } from '../../utils/ownerAttribution';
 import { absoluteTime, messageTime } from '../../utils/relativeTime';
@@ -289,6 +295,12 @@ interface MessageBubbleProps {
   afterMarker?: boolean;
 }
 
+const NO_SENT_CITATIONS: SentCitation[] = [];
+const loadSentCitations = () =>
+  import('./SentCitations').then((module) => ({
+    default: module.SentCitations,
+  }));
+
 function MessageBubbleComponent({
   msg,
   idx,
@@ -334,6 +346,20 @@ function MessageBubbleComponent({
   const automationChatHeld = useContext(AutomationChatHeldContext);
   const canExportContent = hostAnswerActions && !automationChatHeld;
   const textContent = typeof msg.content === 'string' ? msg.content : '';
+  // The person's own reply that cited passages ends with their block:
+  // shown as cards. Another agent's message cannot claim to quote anyone.
+  const ownReply = msg.role === 'user' && !msg.sender;
+  const { body: sentCitationBody, citations: sentCitations } = useMemo(
+    () =>
+      ownReply
+        ? splitSentCitations(textContent)
+        : { body: textContent, citations: NO_SENT_CITATIONS },
+    [ownReply, textContent],
+  );
+  // Copy gives the words with each quote inline, not the model's block.
+  const copyText = sentCitations.length
+    ? sentCitationsToPlainText(textContent)
+    : textContent;
   // The user's own message until the agent has it (`messageDeliveryState`).
   // Hoisted above the early returns below: hooks run unconditionally.
   const observedDeliveryState = useMessageDeliveryState(activeSession.id, msg);
@@ -537,6 +563,16 @@ function MessageBubbleComponent({
   // #3419: a user-role row another agent sent is that agent's message, never
   // the person's: its own speaker, header and bubble.
   const sender = msg.role === 'user' ? msg.sender : undefined;
+  const citationSource: 'answer' | 'message' | undefined = !msg.id
+    ? undefined
+    : msg.role === 'assistant' &&
+        msg.answerEligible &&
+        msg.sessionId &&
+        msg.turnId
+      ? 'answer'
+      : msg.role === 'assistant' || msg.role === 'user'
+        ? 'message'
+        : undefined;
   const providerSender =
     msg.sender?.kind === 'provider' ? msg.sender : undefined;
   const foldWork =
@@ -747,7 +783,7 @@ function MessageBubbleComponent({
     !isMobile && textContent ? (
       <button
         type="button"
-        onClick={() => onCopy(textContent)}
+        onClick={() => onCopy(copyText)}
         className="message__copy-btn"
         title={copyLabel}
         aria-label={copyLabel}
@@ -1249,7 +1285,7 @@ function MessageBubbleComponent({
       <button
         type="button"
         className="message-details__copy"
-        onClick={() => onCopy(textContent)}
+        onClick={() => onCopy(copyText)}
         title={copyLabel}
         aria-label={copyLabel}
       >
@@ -1434,6 +1470,12 @@ function MessageBubbleComponent({
         onPointerDown={bubbleGesture.onPointerDown}
         onPointerUp={bubbleGesture.onPointerUp}
         onPointerCancel={bubbleGesture.onPointerCancel}
+        // The message a nested citable region (a tool's output) belongs to.
+        data-citation-scope={msg.id}
+        data-citation-scope-session={
+          msg.id ? (msg.sessionId ?? activeSession.id) : undefined
+        }
+        data-citation-scope-turn={msg.id ? msg.turnId : undefined}
         className={`message ${sender ? 'agent-incoming' : msg.role}${msg.role === 'user' && msg.fromPrompt ? ' message--from-prompt' : ''}${stationAuthored ? ' message--station-check-back' : ''}${rewound ? ' message--rewound' : ''}${
           // Outlined, not filled, until the agent has the message.
           undelivered
@@ -1475,14 +1517,14 @@ function MessageBubbleComponent({
           </div>
         ) : null}
         <div
-          data-quote-source-message={
-            msg.role === 'assistant' &&
-            msg.answerEligible &&
-            msg.sessionId &&
-            msg.turnId
-              ? msg.id
-              : undefined
+          // Citable text: a finished answer, or (with the Citations preview)
+          // any other message with a durable id. See citation-selection.
+          data-citation-source={citationSource}
+          data-citation-message={citationSource ? msg.id : undefined}
+          data-citation-session={
+            citationSource ? (msg.sessionId ?? activeSession.id) : undefined
           }
+          data-citation-turn={citationSource ? msg.turnId : undefined}
         >
           {endedEmpty ? (
             // One line for No reply and Stopped alike: the footer's actions
@@ -1511,19 +1553,28 @@ function MessageBubbleComponent({
             <MessageContent
               sessionId={answerSessionId}
               contentParts={
-                taskProposal
+                sentCitations.length
                   ? msg.contentParts?.map((part) =>
-                      part.type === 'text'
+                      part.type === 'text' && part.content
                         ? {
                             ...part,
-                            content: part.content?.replace(
-                              /```station-task-proposal\s*\n[\s\S]*?\n```/g,
-                              '',
-                            ),
+                            content: splitSentCitations(part.content).body,
                           }
                         : part,
                     )
-                  : msg.contentParts
+                  : taskProposal
+                    ? msg.contentParts?.map((part) =>
+                        part.type === 'text'
+                          ? {
+                              ...part,
+                              content: part.content?.replace(
+                                /```station-task-proposal\s*\n[\s\S]*?\n```/g,
+                                '',
+                              ),
+                            }
+                          : part,
+                      )
+                    : msg.contentParts
               }
               messageKey={anchorKey}
               pagedHistoryRowKey={
@@ -1532,12 +1583,14 @@ function MessageBubbleComponent({
                   : undefined
               }
               textContent={
-                taskProposal
-                  ? textContent.replace(
-                      /```station-task-proposal\s*\n[\s\S]*?\n```/g,
-                      '',
-                    )
-                  : textContent
+                sentCitations.length
+                  ? sentCitationBody
+                  : taskProposal
+                    ? textContent.replace(
+                        /```station-task-proposal\s*\n[\s\S]*?\n```/g,
+                        '',
+                      )
+                    : textContent
               }
               chatFontSize={chatFontSize}
               showReasoning={showReasoning}
@@ -1550,6 +1603,14 @@ function MessageBubbleComponent({
               }
             />
           </HostImagesContext.Provider>
+          {sentCitations.length > 0 && (
+            <LazyBoundary
+              load={loadSentCitations}
+              shareAcrossMounts
+              componentProps={{ citations: sentCitations }}
+              pending={null}
+            />
+          )}
           {taskProposal &&
             msg.turnId &&
             answerSessionId &&

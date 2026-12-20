@@ -47,7 +47,6 @@ import {
   useRecordInboxDecision,
 } from '../../hooks/useRecordInboxDecision';
 import { openConnectionsModal } from '../../lib/connectionModalEvents';
-import { openApprovalConversation } from '../../lib/openApprovalConversation';
 import {
   afterInitialStartup,
   initialStartupIsActive,
@@ -800,15 +799,10 @@ function ApprovalActions({
           : 'Decision saved.',
     );
     lastAction.current = actionId;
+    // A decision answers in place, as every approval action does: the
+    // request settles in its chat without taking the person there.
     publishInboxDecision(
-      mutation.mutateAsync(
-        { actionId, id: item.source.notificationId },
-        {
-          onSuccess: () => {
-            if (item.openHref) openApprovalConversation(item.openHref);
-          },
-        },
-      ),
+      mutation.mutateAsync({ actionId, id: item.source.notificationId }),
       record,
     );
   };

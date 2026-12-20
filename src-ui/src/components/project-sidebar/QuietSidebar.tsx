@@ -53,6 +53,10 @@ interface QuietSidebarPartProps {
 }
 
 const loadCustomizeAttention = () => import('./CustomizeAttention');
+const loadWaitingOnYouSource = () =>
+  import('../../views/project-page/ProjectWaitingOnYouSource').then(
+    ({ ProjectWaitingOnYouSource }) => ({ default: ProjectWaitingOnYouSource }),
+  );
 /** The dot is decorative: a chunk that cannot load leaves the row without it. */
 const noAttention = () => null;
 
@@ -215,7 +219,22 @@ export default function QuietSidebarPart({
   ...props
 }: QuietSidebarPartProps) {
   if (part === 'new-chat') return <QuietNewChat {...props} />;
-  if (part === 'apps') return <ProjectSidebarApps {...props} />;
+  if (part === 'apps') {
+    return (
+      <>
+        <AfterFirstView>
+          <LazyBoundary
+            load={loadWaitingOnYouSource}
+            componentProps={{}}
+            pending={null}
+            unavailable={noAttention}
+            shareAcrossMounts
+          />
+        </AfterFirstView>
+        <ProjectSidebarApps {...props} />
+      </>
+    );
+  }
   if (part === 'footer') return <QuietFooter {...props} />;
   return <QuietPlaces {...props} />;
 }

@@ -1,0 +1,13 @@
+{
+  "revision": "1b7a3f7f99bb4e76e766a4a079d24032d5ed5bb6",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the Gallery's reduced-motion scene registrations after restoring the four saved Project Settings link captures. The dedicated navigation, modal, notice and mobile dock scenes still exercise their motion assertions.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Reviewed the registered Project Overview settings screen IDs and their source map. The captures open the saved Overview settings links and verify Workspace settings at the canonical destination. The existing screen IDs keep their Gallery history and use the standard capture and findings judge.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the Gallery fixture source after restoring the Project Settings captures. The sample automation scenes still use the sample workspace seed's first-run selection. The Project Settings cases use the isolated Project fixture.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the Gallery registrations and fixtures supporting the usage-sharing claims. The desktop and phone consent and outbox scenes retain their controlled endpoints and existing coverage.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]}
+  ]
+}

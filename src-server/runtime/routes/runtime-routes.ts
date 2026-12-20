@@ -17,6 +17,7 @@ import type {
   RecordedMcpAppPreview,
 } from '@kontourai/station-contracts/board';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { normalizeGitOrigin } from '@kontourai/station-contracts/git-remote-identity';
 import {
   HTML_REPLY_CHOICES_PREVIEW_ID,
   type HtmlReplyReference,
@@ -1169,6 +1170,7 @@ import { RemoteTaskEngineService } from '../../services/remote-task-engines/serv
 import { RemoteTaskTracker } from '../../services/remote-task-engines/tracker.js';
 import {
   conversationAutomationsFrom,
+  dedicatedConversationOwnersFrom,
   readStoredScheduledTurnTerminal,
   ScheduledConversationRuns,
 } from '../../services/scheduling/scheduled-conversation-runs.js';
@@ -2165,15 +2167,6 @@ export function configureRuntimeRoutes(
     undefined,
     securityAuditLog,
   );
-  // #5064/#5072: the Project Overview's groups, its reopen, the merge-queue
-  // read behind "Landing" and per-Project notification settings. One
-  // binding; every consumer selects it at its own branch.
-  const projectOverviewPreview = context.featurePreviews.bind({
-    id: 'project-overview',
-    label: 'Project Overview',
-    description:
-      'Group a Project’s Tasks by what they need next, and choose per Project when Station notifies you. Checks each open pull request’s merge queue on GitHub.',
-  });
   const automationNewItemsPreview = bindGitHubNewItemsPreview(
     context.featurePreviews,
     isHostedTenantExecutionRequired(),
@@ -2776,7 +2769,7 @@ export function configureRuntimeRoutes(
       const device = credential
         ? context.environmentSecurityService.identifyDevice(credential)
         : undefined;
-      const binding = device && device.principalBinding;
+      const binding = device?.principalBinding;
       if (
         device?.credentialKind === 'personal-token' ||
         !binding ||
@@ -7059,13 +7052,21 @@ export function configureRuntimeRoutes(
     '/api/tasks',
     createTaskRoutes(context.taskGraphService, {
       automationChatHold,
-      // #5064: reopening on the Project Overview is part of its preview.
-      overviewPreview: projectOverviewPreview,
       // Read per request: pull request feedback is composed after these
       // routes are mounted.
       pullRequestWatch: () => pullRequestFeedback?.watch,
       pullRequestProviders: () =>
         listProviders('pullRequest').map((entry) => entry.provider),
+      mergeQueueRepository: (slug) => {
+        try {
+          const remote = normalizeGitOrigin(
+            context.projectService.getProject(slug).repositoryDisplay,
+          );
+          return remote.startsWith('github.com/') ? remote : undefined;
+        } catch {
+          return undefined;
+        }
+      },
       pullRequestFeedbackFor: (...a) => pullRequestFeedback?.factFor(...a),
       linkedPullRequestSnapshotsEnabled: () =>
         pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
@@ -8711,6 +8712,12 @@ export function configureRuntimeRoutes(
         }),
       ),
       isIndeterminateStart: isForegroundIndeterminateShape,
+      retitleConversation: (conversationId, title, onlyWhenTitleStartsWith) =>
+        eventStore.replaceConversationTitleWithPrefix(
+          conversationId,
+          title,
+          onlyWhenTitleStartsWith,
+        ),
     });
   }
 
@@ -12957,6 +12964,8 @@ export function configureRuntimeRoutes(
   // #3276: `GET /api/projects` and `/api/boot`'s `projects` section answer
   // from one catalogue decision (`createProjectCatalogueReader`).
   const projectCatalogueDeps = {
+    projectSharingEnabled: (slug) =>
+      context.projectMembership?.isSharedForCatalogue(slug) === true,
     memberProjectAdmissions: async (c) => {
       roomRequestPrincipals.set(
         c.req.raw,
@@ -13627,16 +13636,10 @@ export function configureRuntimeRoutes(
   // station#2037: persistent exact-tool grants share the runtime's STATION_HOME
   // with the resolver already wired by slice 3. The narrower route-family
   // scope below makes this an operator-management surface, never an agent tool.
-  // #5064: the Overview's "Landing" asks GitHub about the merge queue only
-  // while the `project-overview` Feature Preview is on.
   registerPullRequestProvider(
     new GitHubPullRequestProvider(undefined, undefined, {
       readMergeQueue: () =>
-        (pullRequestFeedback?.linkedSnapshotsEnabled() ?? false) ||
-        projectOverviewPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+        pullRequestFeedback?.linkedSnapshotsEnabled() ?? false,
     }),
   );
   registerPullRequestProvider(new GitLabPullRequestProvider());
@@ -14634,8 +14637,7 @@ export function configureRuntimeRoutes(
           ? context.projectService.getProject(projectRef.slug)
           : undefined;
         if (
-          !access ||
-          access.kind !== 'granted' ||
+          access?.kind !== 'granted' ||
           !task ||
           !project ||
           project.slug !== request.target.projectSlug ||
@@ -15477,8 +15479,7 @@ export function configureRuntimeRoutes(
       const authority = knowledgeReadAuthorities.get(request);
       const ownerId = root.readPolicy?.ownerId;
       if (
-        !authority ||
-        authority.mode !== 'personal' ||
+        authority?.mode !== 'personal' ||
         !ownerId ||
         !isRuntimeRequestPrincipalCurrent(
           request,
@@ -15557,8 +15558,7 @@ export function configureRuntimeRoutes(
       authority: (request, action) => {
         const scope = currentRequestReadAuthority();
         if (
-          !scope ||
-          scope.mode !== 'personal' ||
+          scope?.mode !== 'personal' ||
           !scope.userId ||
           !isRuntimeRequestPrincipalCurrent(
             request,
@@ -16581,6 +16581,25 @@ export function configureRuntimeRoutes(
         );
       },
       sideChatsPreview,
+      // The automation a dedicated chat belongs to, under the same job read
+      // rule the scheduler's own routes hold to. A hosted Station has no
+      // conversation targets (see `conversationAutomations`).
+      hostedTenantRegistry === undefined
+        ? async (c, items) => {
+            const ids = items
+              .filter(
+                (item) => item.source === 'runtime' && !item.environmentId,
+              )
+              .map((item) => item.id);
+            if (ids.length === 0) return new Map();
+            const jobs = (await schedulerService.listJobs()).filter(
+              (job) =>
+                job.target?.kind === 'dedicated' &&
+                agentSchedule.mayReadAutomationJob(c, job),
+            );
+            return dedicatedConversationOwnersFrom(jobs, ids);
+          }
+        : undefined,
     ),
   );
   // `rename_session`'s own leaf (never the person's `PATCH`, which stamps
@@ -16656,7 +16675,6 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
-    projectOverviewPreview,
     automationNewItemsPreview,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }

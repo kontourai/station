@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { stripVTControlCharacters } from 'node:util';
+import { WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { type CDPSession, devices, type Locator } from '@playwright/test';
 import { PNG } from 'pngjs';
 import {
@@ -9,7 +10,6 @@ import {
   expect,
   test,
 } from './helpers/authenticated-request';
-import { selectCodingPane } from './helpers/coding-stack';
 
 /**
  * #3994: typing into the Coding terminal from a phone. Android keyboards
@@ -123,8 +123,20 @@ async function softKey(cdp: CDPSession, key: 'Enter' | 'Backspace') {
 }
 
 async function openShell(page: import('@playwright/test').Page) {
-  await page.goto(`/projects/${SLUG}/layouts/coding`);
-  await selectCodingPane(page, 'Terminal');
+  // J-7.2 and J-7.3 move Terminal into the Project's Add a pane sheet.
+  await page.goto(`/projects/${SLUG}/files`);
+  await page.getByRole('button', { name: 'Add a pane', exact: true }).tap();
+  const chooser = page.getByRole('dialog', { name: 'Add a pane' });
+  await expect(chooser).toBeVisible();
+  await chooser
+    .getByRole('button', { name: 'Terminal Add', exact: true })
+    .tap();
+  await expect(chooser).toBeHidden();
+  await expect(page).toHaveURL((url) =>
+    url.pathname.startsWith(
+      `/projects/${SLUG}/layouts/coding/panes/${encodeURIComponent(WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID)}/`,
+    ),
+  );
   const terminal = page
     .locator(
       '.station-terminal[data-state="ready"]:not([inert] *):not([aria-hidden="true"] *)',

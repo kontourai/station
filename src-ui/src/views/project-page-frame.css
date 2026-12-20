@@ -45,6 +45,22 @@
   padding: 2.5rem 2rem 3rem;
 }
 
+/* The direct Terminal route passes the space below the Project bar to its
+   terminal grid, which measures its height before drawing. */
+[data-workspace-pane-fill] {
+  display: flex;
+  flex-direction: column;
+  min-block-size: 0;
+}
+
+[data-workspace-pane-fill] > .project-page__inner {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-block-size: 0;
+  width: 100%;
+}
+
 .project-page__modal-description {
   margin: 0 0 16px;
   color: var(--text-muted);

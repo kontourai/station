@@ -687,11 +687,6 @@ export function configureRuntimeSupportServices(
      */
     focus?: FocusSource;
     inAppLiveness?: InAppLiveness;
-    /**
-     * #5072: the `project-overview` Feature Preview, which turns on
-     * per-Project notification settings. Absent: off.
-     */
-    projectOverviewPreview?: FeaturePreviewSelector;
     automationNewItemsPreview?: FeaturePreviewSelector | undefined;
     /**
      * Runs automations that target a conversation, through its inbox.
@@ -957,6 +952,8 @@ export function configureRuntimeSupportServices(
             enabled: () => true,
             disabled: () => false,
           }) === true,
+        generation: () =>
+          context.featurePreviews.generation('isolated-github-repairs'),
         policy: automationStore,
         ledger: () => automationLedger.get(),
         tasks: context.taskGraphService,
@@ -1211,11 +1208,6 @@ export function configureRuntimeSupportServices(
       : {}),
     ...(options.focus ? { focus: options.focus } : {}),
     ...(options.inAppLiveness ? { inAppLiveness: options.inAppLiveness } : {}),
-    projectNotificationSettings: () =>
-      options.projectOverviewPreview?.select({
-        enabled: () => true,
-        disabled: () => false,
-      }) === true,
   });
 
   const agentActivityPublisher = wireAgentActivityPublisher({

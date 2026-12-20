@@ -1,7 +1,13 @@
 /** @vitest-environment jsdom */
 
 import type { ChildWorkItem } from '@kontourai/station-contracts/child-work';
-import { act, cleanup, render, screen } from '@testing-library/react';
+import {
+  act,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+} from '@testing-library/react';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
 const glyphRenders = vi.hoisted(() => ({ count: 0 }));
@@ -354,10 +360,10 @@ describe('ChatStatusPill', () => {
     );
     expect(
       document.querySelector('.chat-status-pill__label')?.textContent,
-    ).toBe('Needs you');
-    expect(screen.getByRole('status').textContent).toBe('Needs you (3)');
+    ).toBe('Needs approval');
+    expect(screen.getByRole('status').textContent).toBe('Needs approval (3)');
     expect(
-      screen.getByRole('button', { name: /Needs you \(3\)/ }),
+      screen.getByRole('button', { name: 'Needs approval (3) · Review' }),
     ).toBeTruthy();
     view.rerender(
       <ChatStatusPill
@@ -365,10 +371,40 @@ describe('ChatStatusPill', () => {
         onRevealApproval={() => {}}
       />,
     );
-    expect(screen.getByRole('status').textContent).toBe('Needs you (4)');
+    expect(screen.getByRole('status').textContent).toBe('Needs approval (4)');
     expect(
-      screen.getByRole('button', { name: /Needs you \(4\)/ }),
+      screen.getByRole('button', { name: 'Needs approval (4) · Review' }),
     ).toBeTruthy();
+  });
+
+  test('an approval reads as the app-wide pill does and offers Review, which reveals the card', () => {
+    const reveal = vi.fn();
+    render(
+      <ChatStatusPill
+        status={deriveChatStatus({ ...base, approvalCount: 1 })}
+        onRevealApproval={reveal}
+      />,
+    );
+    const pill = screen.getByRole('button', {
+      name: 'Needs approval · Review',
+    });
+    expect(pill.textContent).toBe('Needs approval·Review');
+    expect(pill.textContent).not.toContain('Needs you');
+    fireEvent.click(pill);
+    expect(reveal).toHaveBeenCalledTimes(1);
+  });
+
+  test('an input request still reads "Needs you", without Review', () => {
+    render(
+      <ChatStatusPill
+        status={deriveChatStatus({ ...base, inputCount: 1 })}
+        onRevealApproval={() => {}}
+      />,
+    );
+    const pill = screen.getByRole('button', {
+      name: 'Needs you — show the request',
+    });
+    expect(pill.textContent).toBe('Needs you');
   });
 
   test.each([
@@ -416,7 +452,7 @@ describe('ChatStatusPill', () => {
 
 test.each([
   [{ inputCount: 1 }, 'Needs you'],
-  [{ inputCount: 2, approvalCount: 1 }, 'Needs you'],
+  [{ inputCount: 2, approvalCount: 1 }, 'Needs approval'],
   [
     {
       activity: {

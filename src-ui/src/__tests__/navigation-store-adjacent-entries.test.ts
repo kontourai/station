@@ -12,16 +12,16 @@ import { navigationStore } from '../contexts/navigation-store';
  */
 describe('navigationStore.adjacentLocation', () => {
   test('names the entry behind a push, and the entry ahead after Back', async () => {
-    navigationStore.navigate('/projects/demo/layouts/coding');
+    navigationStore.navigate('/projects/demo/layouts/workbench');
     const chatIndex = navigationStore.getHistoryIndex();
-    navigationStore.navigate('/projects/demo/layouts/coding', {
+    navigationStore.navigate('/projects/demo/layouts/workbench', {
       pane: 'diff',
       paneScope: 'scope',
     });
 
     expect(navigationStore.getHistoryIndex()).toBe(chatIndex + 1);
     expect(navigationStore.adjacentLocation(-1)).toEqual({
-      pathname: '/projects/demo/layouts/coding',
+      pathname: '/projects/demo/layouts/workbench',
       search: '',
     });
     expect(navigationStore.adjacentLocation(1)).toBeNull();
@@ -31,7 +31,7 @@ describe('navigationStore.adjacentLocation', () => {
       expect(navigationStore.getHistoryIndex()).toBe(chatIndex),
     );
     expect(navigationStore.adjacentLocation(1)).toEqual({
-      pathname: '/projects/demo/layouts/coding',
+      pathname: '/projects/demo/layouts/workbench',
       search: '?pane=diff&paneScope=scope',
     });
   });
@@ -49,14 +49,14 @@ describe('navigationStore.adjacentLocation', () => {
   });
 
   test('a param replacement rewrites the current entry, not a new one', () => {
-    navigationStore.navigate('/projects/demo/layouts/coding');
+    navigationStore.navigate('/projects/demo/layouts/workbench');
     const index = navigationStore.getHistoryIndex();
     // A sibling move — the inbox choosing another conversation.
     navigationStore.setActiveChat('conversation-b');
     expect(navigationStore.getHistoryIndex()).toBe(index);
     navigationStore.navigate('/elsewhere');
     expect(navigationStore.adjacentLocation(-1)).toEqual({
-      pathname: '/projects/demo/layouts/coding',
+      pathname: '/projects/demo/layouts/workbench',
       search: '?chat=conversation-b',
     });
   });

@@ -32,7 +32,21 @@ function git(cwd: string, args: string[], date?: Date): string {
     : undefined;
   return gitExec
     .execGitSync(
-      ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', ...args],
+      [
+        '-c',
+        'user.name=Test',
+        '-c',
+        'user.email=test@example.com',
+        // A commit or fetch can start git's detached auto-maintenance, which
+        // creates and removes `objects/maintenance.lock` while a test
+        // snapshots `.git` (#6705). The reader under test runs only
+        // read-only plumbing, which never starts maintenance.
+        '-c',
+        'gc.auto=0',
+        '-c',
+        'maintenance.auto=false',
+        ...args,
+      ],
       {
         cwd,
         encoding: 'utf-8',

@@ -1,0 +1,7 @@
+{
+  "revision": "28dffc66b5b35f270a7ee84e7a9fdd1654e21c33",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the list of former Coding special cases against the current Project sidebar. The view row renders the applied layout’s icon field and the retired ProjectLayoutChips file is gone. The table now points to the component that renders the icon.","inputs":["docs/design/shell-plugins-distributions.md"]}
+  ]
+}

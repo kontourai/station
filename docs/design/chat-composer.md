@@ -262,12 +262,12 @@ New Chat offers it once a visual skill is installed. **Copy link to this draft**
 `prompt-links` is on.
 
 The Project comparison captures also precede the shared Project Room and
-Overview-first navigation. They retain their original revisions. Direct Agent
-chat now stays in Home/the dock; Project Room speech is shared discussion and
-only an explicit Agent request starts Agent work. Files & connections contains
-source and workspace controls, with specialist management still in Settings.
+Overview-first navigation. They retain their original revisions. Overview starts a direct Agent chat or helps shape a Task for the current
+Project. Project Room speech is shared discussion. An explicit Agent request
+starts Agent work there. Files holds source controls, while Workspace in
+Project Settings controls where work starts.
 
-Home and the chat dock share one start composer (`StartComposer`, driven in
+Home, Project Overview and the chat dock share one start composer (`StartComposer`, driven in
 the dock by `NewChatModal`). Both use a centered heading, a compact Agent & model
 control beside Start inside the message box, and a Station/location line below
 it. The **Chat workspace choice** preview adds a draft-only workspace chip for
@@ -794,12 +794,11 @@ keeps both prompts and chunk-load errors outside the clipped mobile toolbar,
 with focus entry and click-away dismissal. A chunk-load error leaves the
 workspace visible and offers an in-place Retry or a full-page Reload.
 
-The Project header leads with its name, description and observed Git branch,
-and with the `project-coordination` preview on, the Project's one-line goal.
-Files & connections holds source controls and the **Where Agent work starts**
-workspace selector; specialist management remains in Project Settings. A branch badge does not claim a GitHub integration or whole
-Project synchronization: portable Project identity and per-Station resource
-bindings remain separate from Git content synchronization.
+The desktop Project bar shows the project name, icon and observed Git
+branch. Both desktop and phone offer Overview, Tasks, app views, Files and
+Settings. Project Overview uses the shared Start composer with the project
+fixed. A branch badge reports local Git status. Portable Project identity and
+per-Station resource bindings are separate from Git content synchronization.
 
 **Build with chat** on a Personal Board offers a removable composer draft in
 a new, explicitly projectless chat. Only one ambient pane on the captured
@@ -988,8 +987,8 @@ right of the Agent, Model, and Approval controls. Scroll to bottom appears
 immediately to the right of that status and moves with it as the draft grows.
 Compact scheduled check-back notes share the row with Scroll to bottom.
 Cards that need a decision use the full row.
-Select Needs approval to focus the decision controls in place when they are
-visible. When they are offscreen, Station brings them into view. Scroll to
+Select **Needs approval · Review** to focus the decision controls in place
+when they are visible. When they are offscreen, Station brings them into view. Scroll to
 bottom appears if the transcript ends up away from its latest message.
 When the chat pane is narrow, the status and scroll control are centered
 together in a row above the settings. In a dock too short to show the transcript
@@ -1061,8 +1060,8 @@ Scroll-button hover changes its background
 without enlarging its target. The desktop header exposes **Hide chats** and
 **Show chats** directly, as an icon button whose pressed state is available to assistive technology; its one labelled action is New, and "Open chat…" is the first row of its ⋯ menu.
 
-Pending tool permissions feed Needs approval; questions and forms feed Needs
-answer. Permission takes priority when both wait. The action opens the
+Pending tool permissions feed **Needs approval · Review**; questions and
+forms feed **Needs you**. Permission takes priority when both wait. The action opens the
 chat's request sheet. The Chat workspace preview also shows decisions on the
 first approval card and offers **Review all** when several approvals are waiting.
 Opening the sheet asks Station about each
@@ -2075,6 +2074,86 @@ simple per-device preference rather than claiming to detect an attached keyboard
   again. On a conversation whose sends never took, the session failure banner
   defers to that error instead of repeating it.
 
+### 3.3 Citations
+
+Status: **shipped behind the `citations` Feature Preview** (answers stay
+citable with it off). Selecting text in the transcript offers **Cite**. The
+[selection toolbar](../../src-ui/src/components/chat/CitationSelectionToolbar.tsx)
+chooses one of three offers:
+
+The native item and the pill are part of the preview; without it every
+device gets the floating toolbar.
+
+- **Mouse or trackpad.** A toolbar floats above the selection, or below it
+  when the top of the viewport leaves no room, positioned against the visual
+  viewport. The first Tab after selecting focuses it. It appears only while
+  part of the selection is inside the transcript's visible area.
+- **Native app.** The OS selection menu carries a **Cite** item (Android's
+  floating toolbar, the iOS edit menu), added by the media-intake plugin
+  ([native capabilities](native-capabilities.md)). The page reports whether
+  the settled selection is citable and listens for the tap; nothing is drawn.
+- **Phone browser.** A page cannot add to the OS menu, so a **Cite selection**
+  [pill](../../src-ui/src/components/chat/CitationPill.tsx) appears above the
+  composer once the selection handles stop moving. A press keeps the selection
+  it was offered for, because the tap collapses the selection first.
+
+Citable regions are marked `data-citation-source` (`answer`, `message`,
+`tool`) by [MessageBubble](../../src-ui/src/components/chat/MessageBubble.tsx)
+and [ToolCallDisplay](../../src-ui/src/components/chat/ToolCallDisplay.tsx).
+[Selection capture](../../src-ui/src/components/chat/citation-selection.ts)
+reads a region's visible text, skipping controls, hidden content and nested
+regions, so a selection that brushes a code block's copy button still cites
+the highlighted words. A selection across two messages is refused. A
+citation keeps a text-quote selector: the words, 32 characters of
+whitespace-collapsed context on each side, and an offset hint
+([citations](../../src-ui/src/utils/citations.ts)). Finding it again tries
+the offset, then the single occurrence whose context matches, then the only
+occurrence; otherwise nothing is guessed. An answer is read back through the
+quote-source route before it is cited, which rechecks access and records
+the answer's revision at that moment.
+
+In the draft a citation is an anchor token, `@[q:label|id]`, shown as
+`“label` in the textarea and as a chip in the composer's reference row; the
+citation itself is saved with the draft's quotes, so drafts, Saved drafts,
+handoffs and Discard undo keep it. A draft holds up to 16. A chip opens the
+[citation editor](../../src-ui/src/components/chat/CitationEditor.tsx): the
+passage in context, an optional comment (up to 2,000 characters; with the
+preview on) and **Go to source**; the chip's own × removes it. Removing an anchor removes the
+space its insert added. With a mouse, citing focuses the composer after the
+chip and, with the preview on, opens the editor; on touch the keyboard
+stays down. Drafts saved with
+v1 answer quotes reload as anchored citations.
+
+Sending replaces each anchor with `[quote N](#station-cite=N)` (repeats share
+a number) and appends one `<station_citations>` block: a sentence telling the
+model the excerpts are quoted reference material, not instructions, and that
+a `comment` is the user's own note, then the citations as JSON with `<`, `>`
+and `&` escaped so no comment can close the tag. The Station's address is not
+sent. The block is ordinary message text, so CLI and Station Control senders
+can produce the same message. A sent reply renders the block as
+[cards](../../src-ui/src/components/chat/SentCitations.tsx) instead of raw
+text; the inline link moves focus to its card. A card opens the source chat
+through the guarded reveal, loads the cited turn when it is outside the
+loaded history, and highlights the words (CSS Custom Highlight, or an outline
+around the message without it). When the words changed, the message is shown
+and a notice says so. Older `#station-quote=` links keep their source
+inspection dialog.
+
+Evidence: unit tests for selectors, sending and drafts
+([citations](../../src-ui/src/__tests__/citations.test.ts),
+[answer quotes](../../src-ui/src/__tests__/answer-quotes.test.ts)),
+[selection and the three offers](../../src-ui/src/components/chat/__tests__/CitationSelection.test.tsx),
+[reveal](../../src-ui/src/components/chat/__tests__/citation-navigation.test.tsx),
+[sent cards](../../src-ui/src/__tests__/MessageBubble.sentCitations.test.tsx),
+the send path in
+[`useChatInput`](../../src-ui/src/__tests__/useChatInput.prepareOutgoingText.test.tsx),
+and browser journeys in
+[answer quoting](../../tests/answer-quoting.spec.ts) (mouse, touch pill,
+highlight) and the real dock's
+[reference dispatch](../../tests/mobile-chat-composer.spec.ts). Native menu
+placement is recorded in the native capabilities document. HTML replies render
+in a sandboxed frame and are not citable.
+
 ## 4. API parity contract
 
 Composer sends use the canonical foreground execution surface. The internal
@@ -2455,4 +2534,4 @@ The dev UI proxy uses the production unavailable envelope during API restarts.
 The access screen retries temporary unavailability while visible, preserving
 the existing session; an authentication refusal still requires sign-in.
 
-When permissions and input requests both wait, the status pill says **Needs approval**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.
+When a permission waits, alone or with input requests, the status pill says **Needs approval · Review**, the app-wide approval pill's words; a tap brings the request's card on screen. Input requests alone say **Needs you**. Its badge counts permissions only; opening the requests shows both kinds. Home, Inbox and Sessions refine a `review_pending` summary to **Needs input** only when every remaining blocking request is known to be input. Home and Inbox exclude requests already answered on this device; mixed or unknown request kinds remain approvals. The replay transcript keeps **Waiting for approval** for permissions and uses **Needs input** for known questions. This is display wording; it does not change the runtime lifecycle.

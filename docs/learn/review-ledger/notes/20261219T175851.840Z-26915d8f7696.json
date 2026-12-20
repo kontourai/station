@@ -1,0 +1,13 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"MessageBubble marks citable regions (answer/message, plus a message scope for tool output) and renders a sent reply's citation block as cards; checked citing pages' claims about bubble actions, checkpoints and settings remain accurate.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"MessageBubble marks citable regions (answer/message, plus a message scope for tool output) and renders a sent reply's citation block as cards; checked citing pages' claims about bubble actions, checkpoints and settings remain accurate.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"MessageBubble marks citable regions (answer/message, plus a message scope for tool output) and renders a sent reply's citation block as cards; checked citing pages' claims about bubble actions, checkpoints and settings remain accurate.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"MessageBubble marks citable regions (answer/message, plus a message scope for tool output) and renders a sent reply's citation block as cards; checked citing pages' claims about bubble actions, checkpoints and settings remain accurate.","inputs":["src-ui/src/components/chat/MessageBubble.tsx"]}
+  ]
+}

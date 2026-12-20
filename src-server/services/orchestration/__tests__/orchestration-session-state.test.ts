@@ -1976,6 +1976,33 @@ describe('orchestration-session-state', () => {
     expect(summary.cwd).toBe('/Users/me/dev/github/kontourai/station');
   });
 
+  test('a legacy Automation run session is titled by its automation, not Station’s preamble', () => {
+    const summary = buildOrchestrationSessionSummary({
+      answerability: OBSERVATION,
+      persisted: {
+        provider: 'opencode',
+        threadId: 'automation-thread',
+        status: 'ready',
+        createdAt: '2026-11-27T00:00:00.000Z',
+        updatedAt: '2026-11-27T00:00:00.000Z',
+      },
+      events: [
+        {
+          provider: 'opencode',
+          threadId: 'automation-thread',
+          eventId: 'automation-1',
+          createdAt: '2026-11-27T00:00:00.000Z',
+          method: 'turn.started',
+          turnId: 'turn-1',
+          prompt:
+            '[Station] The automation "stale-pull-requests" is running. This message is from Station, not the person.\n\nList stale PRs.',
+        },
+      ] as any,
+    });
+
+    expect(summary.displayTitle).toBe('stale-pull-requests');
+  });
+
   test('room titles use the human message instead of the appended Task brief', () => {
     const summary = buildOrchestrationSessionSummary({
       answerability: OBSERVATION,

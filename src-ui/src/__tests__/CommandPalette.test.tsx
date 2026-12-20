@@ -293,7 +293,7 @@ vi.mock('../hooks/useKeyboardShortcut', () => ({
   },
 }));
 
-import { CommandPalette } from '../components/CommandPalette';
+import { CommandPaletteHost } from '../components/CommandPaletteHost';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { DesktopWindowShortcuts } from '../platform/native/DesktopWindowShortcuts';
 
@@ -380,11 +380,12 @@ async function typeQuery(value: string) {
   );
 }
 
-function open() {
-  // The captured ⌘K handler sets state outside an event; wrap in act so the
-  // re-render flushes before assertions.
-  act(() => {
+async function open() {
+  await act(async () => {
     openHandler?.();
+  });
+  await screen.findByRole('combobox', {
+    name: /^(Search|Search commands, projects and chats)$/,
   });
 }
 
@@ -429,7 +430,7 @@ async function renderCommandPalette(
           >
             <DesktopWindowShortcuts />
             {options.composer}
-            <CommandPalette />
+            <CommandPaletteHost />
           </ChatWorkspacePreviewContext.Provider>
         </ConnectionsProvider>
       </QueryClientProvider>,
@@ -443,7 +444,7 @@ async function renderCommandPalette(
 test('opens the command palette when cached attention has no items field', async () => {
   attentionProjection = [];
   await renderCommandPalette({ chatWorkspace: true });
-  open();
+  await open();
   expect(screen.getByRole('option', { name: /^New chat/ })).toBeTruthy();
   expect(
     screen.queryByRole('option', { name: /Review pending approvals/ }),
@@ -462,7 +463,7 @@ test.each([false, true])(
     await renderCommandPalette({ chatWorkspace });
     expect(readItems).not.toHaveBeenCalled();
 
-    open();
+    await open();
     expect(screen.getByRole('option', { name: /^New chat/ })).toBeTruthy();
     expect(readItems.mock.calls.length > 0).toBe(chatWorkspace);
   },
@@ -471,7 +472,7 @@ test.each([false, true])(
 test('runs the desktop quit command from the command palette', async () => {
   inDesktopApp = true;
   await renderCommandPalette();
-  open();
+  await open();
   const input = screen.getByRole('combobox', {
     name: 'Search commands, projects and chats',
   });
@@ -644,7 +645,7 @@ describe('CommandPalette', () => {
     const searchHosts = async () => {
       deviceSettingsStore.set('developerToolsEnabled', true);
       await renderCommandPalette();
-      open();
+      await open();
       fireEvent.change(screen.getByRole('combobox'), {
         target: { value: 'device' },
       });
@@ -746,7 +747,7 @@ describe('CommandPalette', () => {
     'opens the matching Settings control for %s',
     async (query, title, view, highlight) => {
       await renderCommandPalette();
-      open();
+      await open();
       fireEvent.change(screen.getByRole('combobox'), {
         target: { value: query },
       });
@@ -764,7 +765,7 @@ describe('CommandPalette', () => {
 
   test('identifies Your knowledge as personal and opens its Settings row', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'your knowledge' },
     });
@@ -796,7 +797,7 @@ describe('CommandPalette', () => {
       instances: [],
     };
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     expect(input.getAttribute('aria-label')).toBe(
       'Search commands, projects and chats',
@@ -829,7 +830,7 @@ describe('CommandPalette', () => {
     });
     try {
       await renderCommandPalette();
-      open();
+      await open();
       const labels = () =>
         screen
           .getAllByRole('option')
@@ -860,7 +861,7 @@ describe('CommandPalette', () => {
   test('lists no chat rows when no chat is open', async () => {
     // The negative half of the derivation: a row exists iff a chat does.
     await renderCommandPalette();
-    open();
+    await open();
     expect(
       screen
         .getAllByRole('option')
@@ -900,7 +901,7 @@ describe('CommandPalette', () => {
     });
     try {
       await renderCommandPalette();
-      open();
+      await open();
       const afterOpen = indexRebuilds.count;
 
       // Message-shaped churn: not part of a chat's identity.
@@ -937,7 +938,7 @@ describe('CommandPalette', () => {
       ],
     };
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'co' } });
 
     expect(screen.getByText('Desk Station: no matching messages')).toBeTruthy();
@@ -973,7 +974,7 @@ describe('CommandPalette', () => {
       focusRemote,
     });
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'co' } });
 
     expect(
@@ -1030,7 +1031,7 @@ describe('CommandPalette', () => {
     });
     try {
       await renderCommandPalette();
-      open();
+      await open();
       fireEvent.change(screen.getByRole('combobox'), {
         target: { value: 'co' },
       });
@@ -1067,7 +1068,7 @@ describe('CommandPalette', () => {
       deferredInstanceCount: 984,
     };
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'co' } });
 
     expect(
@@ -1079,7 +1080,7 @@ describe('CommandPalette', () => {
   test('opens on ⌘K handler and renders navigation commands', async () => {
     await renderCommandPalette();
     expect(screen.queryByRole('dialog')).toBeNull();
-    open();
+    await open();
     const dialog = screen.getByRole('dialog', { name: 'Command palette' });
     expect(dialog).toBeTruthy();
     expect(screen.getByRole('option', { name: /Agents/ })).toBeTruthy();
@@ -1099,7 +1100,7 @@ describe('CommandPalette', () => {
   // palette row can teach.
   test('a shortcut-backed row shows its chord instead of a group tag', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     const row = screen.getByRole('option', { name: /New chat/ });
     const chord = row.querySelector('kbd');
     expect(chord?.textContent).toMatch(/^(Ctrl\+T|⌘T)$/);
@@ -1110,7 +1111,7 @@ describe('CommandPalette', () => {
     deviceSettingsStore.set('developerToolsEnabled', true);
     try {
       await renderCommandPalette();
-      open();
+      await open();
       await typeQuery('developer');
       expect(
         screen.getByRole('option', { name: /^Developer/ }).textContent,
@@ -1131,7 +1132,7 @@ describe('CommandPalette', () => {
     };
     additionalRegisteredShortcutIdentities = [];
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'region' },
     });
@@ -1147,13 +1148,13 @@ describe('CommandPalette', () => {
   // DeferredAppOverlays.
   test('registers Report a problem and dispatches its open event', async () => {
     const { OPEN_REPORT_PROBLEM_EVENT } = await import(
-      '../lib/reportProblemEvents'
+      '../lib/troubleshootEvents'
     );
     const listener = vi.fn();
     window.addEventListener(OPEN_REPORT_PROBLEM_EVENT, listener);
     try {
       await renderCommandPalette();
-      open();
+      await open();
       fireEvent.change(screen.getByRole('combobox'), {
         target: { value: 'report a problem' },
       });
@@ -1177,7 +1178,7 @@ describe('CommandPalette', () => {
     try {
       await renderCommandPalette();
       for (const keyword of ['triage', 'not working', 'crash', 'debug']) {
-        open();
+        await open();
         fireEvent.change(screen.getByRole('combobox'), {
           target: { value: keyword },
         });
@@ -1186,7 +1187,7 @@ describe('CommandPalette', () => {
         ).toBeTruthy();
         fireEvent.keyDown(screen.getByRole('combobox'), { key: 'Escape' });
       }
-      open();
+      await open();
       fireEvent.change(screen.getByRole('combobox'), {
         target: { value: 'troubleshoot' },
       });
@@ -1204,7 +1205,7 @@ describe('CommandPalette', () => {
   // viewer's own Boards, one Go to row each; making one is the sidebar's.
   test('offers no Board or Layout entry, empty or typed', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     for (const typed of ['', 'board', 'layout', 'new board', 'kit', 'tour']) {
       fireEvent.change(screen.getByRole('combobox'), {
         target: { value: typed },
@@ -1221,7 +1222,7 @@ describe('CommandPalette', () => {
   test('a skill called new opens its saved detail from search', async () => {
     skillsMock = [{ name: 'new' }];
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'new' },
     });
@@ -1231,7 +1232,7 @@ describe('CommandPalette', () => {
 
   test('Enter runs the highlighted command then closes', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     // Filter down to a single nav command so the highlight is deterministic.
     fireEvent.change(input, { target: { value: 'schedule' } });
@@ -1242,7 +1243,7 @@ describe('CommandPalette', () => {
 
   test('Home search offers its destination and Enter requests the Home page', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'Home' },
     });
@@ -1269,7 +1270,7 @@ describe('CommandPalette', () => {
   // row — go to the page — not the contextual dock reveal.
   test('Activity is absent from palette navigation', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'activity' },
     });
@@ -1279,7 +1280,7 @@ describe('CommandPalette', () => {
 
   test('IME Enter does not run the highlighted command, then plain Enter does', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'schedule' } });
     fireEvent.keyDown(input, {
@@ -1298,7 +1299,7 @@ describe('CommandPalette', () => {
 
   test('records keyboard and pointer selections exactly once each', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'registered command' } });
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
@@ -1312,7 +1313,7 @@ describe('CommandPalette', () => {
       }),
     ]);
 
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'registered command' },
     });
@@ -1332,7 +1333,7 @@ describe('CommandPalette', () => {
   test('never invokes or records a disabled shared shortcut', async () => {
     registeredShortcutAvailability = { disabled: true };
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'registered command' } });
     const option = screen.getByRole('option', {
@@ -1350,7 +1351,7 @@ describe('CommandPalette', () => {
     registeredShortcutAvailability = { when: 'terminalFocused' };
     shortcutWhenEnabled = true;
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'registered command' } });
     const option = screen.getByRole('option', {
@@ -1378,7 +1379,7 @@ describe('CommandPalette', () => {
           '',
       )?.textContent;
 
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'alp' },
     });
@@ -1389,7 +1390,7 @@ describe('CommandPalette', () => {
     expect(setProjectMock).toHaveBeenCalledTimes(1);
     expect(setProjectMock).toHaveBeenLastCalledWith('alpine');
 
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'alp' },
     });
@@ -1402,7 +1403,7 @@ describe('CommandPalette', () => {
 
   test('Esc closes the palette', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     expect(screen.getByRole('dialog')).toBeTruthy();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -1439,7 +1440,7 @@ describe('CommandPalette', () => {
       ],
     };
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Preview');
     // Exact-prefix match: the palette now also contains a "Feature Previews"
     // navigation entry (archive#2961), which the loose /Preview/ regex matched too.
@@ -1497,7 +1498,7 @@ describe('CommandPalette', () => {
     };
     try {
       await renderCommandPalette();
-      open();
+      await open();
       await typeQuery('Reports');
       fireEvent.click(
         screen.getByRole('option', { name: /^Reports ?Extensions are off/ }),
@@ -1521,7 +1522,7 @@ describe('CommandPalette', () => {
     // shape a web/browser shell has, and the desktop reason must be the one
     // announced, not the mobile one.
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'Desktop app updates' },
     });
@@ -1541,14 +1542,14 @@ describe('CommandPalette', () => {
 
   test('reset keeps the palette open, reports local feedback, and restores baseline history', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'registered command' },
     });
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
     expect(commandFrecencyStorage.read()).toHaveLength(1);
 
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'reset command history' } });
     fireEvent.click(
@@ -1589,7 +1590,7 @@ describe('CommandPalette', () => {
       ],
     };
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Browser Preview');
 
     const option = screen.getByRole('option', { name: /^Browser Preview/ });
@@ -1629,7 +1630,7 @@ describe('CommandPalette', () => {
       ],
     };
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Files');
 
     fireEvent.click(screen.getByRole('option', { name: /^Files/ }));
@@ -1666,7 +1667,7 @@ describe('CommandPalette', () => {
       ],
     };
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Terminal');
 
     const option = screen.getByRole('option', { name: /^Terminal/ });
@@ -1719,7 +1720,7 @@ describe('CommandPalette', () => {
       ],
     };
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Coding');
 
     fireEvent.click(screen.getByRole('option', { name: /^Coding/ }));
@@ -1745,7 +1746,7 @@ describe('CommandPalette active-option announcement', () => {
       { slug: 'alpine', name: 'Alpine' },
     ];
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'alp' } });
 
@@ -1768,7 +1769,7 @@ describe('CommandPalette active-option announcement', () => {
 
   test('combobox references follow the result list as it closes and reopens', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     // An actions-only search that matches nothing: any other typed text ends
     // with the "Ask Station about …" row, so the list is never empty.
@@ -1854,7 +1855,7 @@ describe('CommandPalette return focus (station#1245)', () => {
     const { list, trigger } = mountTrigger();
 
     await renderCommandPalette();
-    open();
+    await open();
     expect(document.activeElement).not.toBe(trigger);
 
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
@@ -1875,7 +1876,7 @@ describe('CommandPalette return focus (station#1245)', () => {
     const { list, row, trigger } = mountTrigger();
 
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
     fireEvent.change(input, { target: { value: 'schedule' } });
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Enter' });
@@ -1898,7 +1899,7 @@ describe('CommandPalette return focus (station#1245)', () => {
     document.body.append(destination);
 
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
     row.remove();
     destination.focus();
@@ -1930,7 +1931,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       },
     ];
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Open Agents (demo)');
     const option = screen.getByRole('option', {
       name: /^Open Agents \(demo\)/,
@@ -1978,7 +1979,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
         },
       ];
       await renderCommandPalette();
-      open();
+      await open();
       await typeQuery('Open retired (demo)');
       const option = screen.getByRole('option', {
         name: /^Open retired \(demo\)/,
@@ -2011,7 +2012,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       },
     ];
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Open Agents (demo)');
     const option = screen.getByRole('option', {
       name: /^Open Agents \(demo\)/,
@@ -2042,7 +2043,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       },
     ];
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Open Agents (demo)');
     fireEvent.click(
       screen.getByRole('option', { name: /^Open Agents \(demo\)/ }),
@@ -2089,7 +2090,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
     ];
     try {
       await renderCommandPalette();
-      open();
+      await open();
       await typeQuery('Open Agents (demo)');
       fireEvent.click(
         screen.getByRole('option', { name: /^Open Agents \(demo\)/ }),
@@ -2136,7 +2137,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       },
     ];
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Open Home (demo)');
     fireEvent.click(
       screen.getByRole('option', { name: /^Open Home \(demo\)/ }),
@@ -2194,7 +2195,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
         navigationStore.setDockState(true);
       });
       await renderCommandPalette();
-      open();
+      await open();
       await typeQuery('Draft with demo');
       fireEvent.click(screen.getByRole('option', { name: /^Draft with demo/ }));
 
@@ -2250,7 +2251,7 @@ describe('CommandPalette plugin commands (#1418/#1419)', () => {
       },
     ];
     await renderCommandPalette();
-    open();
+    await open();
     await typeQuery('Draft with demo');
     expect(
       screen.getByRole('option', { name: /^Draft with demo/ }).textContent,
@@ -2345,7 +2346,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     appsMock = [{ id: appId, slug: 'daily-brief', name: 'Daily brief' }];
     stationNameMock = 'Studio Mac';
     await renderCommandPalette();
-    open();
+    await open();
 
     expect(groupHeadings().slice(0, 2)).toEqual(['Go to', 'Actions']);
     expect(rowsOf('Go to')).toEqual([
@@ -2372,7 +2373,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     appsMock = [{ id: appId, slug: 'daily-brief', name: 'Daily brief' }];
     stationNameMock = 'Studio Mac';
     await renderCommandPalette();
-    open();
+    await open();
     const kind = (label: RegExp) =>
       screen
         .getByRole('option', { name: label })
@@ -2387,7 +2388,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
 
   test('Settings shows its chord and opens Settings', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     const row = screen.getByRole('option', { name: /^Settings/ });
     expect(row.querySelector('kbd')?.textContent).toMatch(/^(⌘,|Ctrl\+,)$/);
     fireEvent.click(row);
@@ -2398,14 +2399,14 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   test('the Station page is reached by the Station’s own name, and by the word station', async () => {
     stationNameMock = 'Studio Mac';
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'studio' },
     });
     fireEvent.click(screen.getByRole('option', { name: /^Studio Mac/ }));
     expect(navigateMock).toHaveBeenCalledWith('/station');
 
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'station' },
     });
@@ -2415,7 +2416,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   // Change 4: the common actions lead, the rest appear as you type.
   test('Actions lead with New chat, New project, Connect a device and Add a provider', async () => {
     await renderCommandPalette();
-    open();
+    await open();
 
     expect(rowsOf('Actions')).toEqual([
       'New chat',
@@ -2430,7 +2431,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   // ">" leads with the same four Actions as the empty palette (navigation-22 6).
   test('a ">" with nothing after it leads with the empty palette’s four Actions in the same order, then the rest once each', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     const lead = rowsOf('Actions');
     expect(lead).toEqual([
       'New chat',
@@ -2450,7 +2451,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
 
   test('more Actions appear as you type', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'report' },
     });
@@ -2461,7 +2462,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
 
   test('Add a provider opens the provider form', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.click(screen.getByRole('option', { name: /^Add a provider/ }));
     expect(navigateMock).toHaveBeenCalledWith('/customize/providers/new');
   });
@@ -2474,7 +2475,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
     window.addEventListener(OPEN_CONNECTIONS_MODAL_EVENT, listener);
     try {
       await renderCommandPalette();
-      open();
+      await open();
       fireEvent.click(
         screen.getByRole('option', { name: /^Connect a device/ }),
       );
@@ -2491,7 +2492,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   test('a leading > lists only the Actions, ranked by the rest of the query', async () => {
     projectsMock = [{ slug: 'acme-web', name: 'Acme Web' }];
     await renderCommandPalette();
-    open();
+    await open();
     const input = screen.getByRole('combobox');
 
     fireEvent.change(input, { target: { value: '>' } });
@@ -2510,7 +2511,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   test('Enter opens the exact app match ahead of weaker Settings matches', async () => {
     appsMock = [{ id: appId, slug: 'permis', name: 'Permis' }];
     await renderCommandPalette({ chatWorkspace: true });
-    open();
+    await open();
     await typeQuery('permis');
     const settings = await screen.findByRole('group', { name: 'Settings' });
     expect(
@@ -2542,7 +2543,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       window.addEventListener(OPEN_NEW_CHAT_EVENT, listener);
       try {
         await renderCommandPalette({ chatWorkspace });
-        open();
+        await open();
         expect(
           screen.queryByRole('option', { name: /^Ask Station/ }),
         ).toBeNull();
@@ -2605,7 +2606,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       enableGlobalFind = preview;
       appsMock = [{ id: appId, slug: 'daily-brief', name: 'Daily brief' }];
       await renderCommandPalette();
-      open();
+      await open();
       if (preview) {
         await act(async () => {
           await vi.dynamicImportSettled();
@@ -2623,7 +2624,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
       expect(openInRegionMock).toHaveBeenCalledWith(`board:${appId}`, 'right');
       expect(navigateMock).not.toHaveBeenCalled();
 
-      open();
+      await open();
       const reopened = await screen.findByRole('combobox', {
         name: preview ? 'Search' : /Search commands/,
       });
@@ -2636,7 +2637,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
 
   test('⌘Enter on a row with no beside opens it as Enter does', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     fireEvent.change(screen.getByRole('combobox'), {
       target: { value: 'automations' },
     });
@@ -2663,7 +2664,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
         removeEventListener: () => {},
       }));
       await renderCommandPalette();
-      open();
+      await open();
 
       expect(rowsOf('Actions')).toContain('New chat');
       expect(document.querySelectorAll('.command-palette__key')).toHaveLength(
@@ -2679,7 +2680,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
 
   test('on a desktop a row draws its chord, in the same keycap as the footer and Esc', async () => {
     await renderCommandPalette();
-    open();
+    await open();
 
     const row = screen.getByRole('option', { name: /^New chat/ });
     const chord = row.querySelector('kbd');
@@ -2697,7 +2698,7 @@ describe('CommandPalette regrouped (navigation-22)', () => {
   // Change 6: the footer's hints.
   test('the footer names Move, Open, Open beside and ">" for actions only', async () => {
     await renderCommandPalette();
-    open();
+    await open();
     const footer = await screen.findByRole('list', { name: 'Palette keys' });
     expect(footer.textContent).toContain('↑↓ Move');
     expect(footer.textContent).toContain('Enter Open');
@@ -2739,7 +2740,7 @@ test.each([false, true])(
     };
     try {
       await renderCommandPalette({ chatWorkspace: true });
-      open();
+      await open();
       await typeQuery('permis');
       const groups = screen.getAllByRole('group');
       expect(groups[0]).toBe(screen.getByRole('group', { name: 'Settings' }));
@@ -2805,7 +2806,7 @@ test('permission search finds the Settings page and opens the active chat’s ex
         />
       ),
     });
-    open();
+    await open();
     await typeQuery('permis');
     expect(screen.getByRole('option', { name: /^Permissions/ })).toBeTruthy();
     expect(
@@ -2832,7 +2833,7 @@ test.each([false, true])(
   'Settings fuzzy matching respects Chat workspace (%s)',
   async (chatWorkspace) => {
     await renderCommandPalette({ chatWorkspace });
-    open();
+    await open();
     await typeQuery('terminal shell');
     const terminal = { name: /Settings: Terminal shell/i };
     expect(screen.getByRole('option', terminal)).toBeTruthy();
@@ -2848,7 +2849,7 @@ test.each([false, true])(
 
 test('Arrow keys and Enter open a Settings page found by synonym', async () => {
   await renderCommandPalette({ chatWorkspace: true });
-  open();
+  await open();
   await typeQuery('sandbox');
   const input = screen.getByRole('combobox');
   const permissions = screen.getByRole('option', {
@@ -2875,7 +2876,7 @@ test('Copy link writes the current page URL or the foreground conversation URL',
   try {
     window.history.replaceState({}, '', '/settings?view=permissions#defaults');
     await renderCommandPalette({ chatWorkspace: true });
-    open();
+    await open();
     await typeQuery('copy link');
     fireEvent.click(screen.getByRole('option', { name: /^Copy link/ }));
     expect(writeText).toHaveBeenNthCalledWith(
@@ -2918,7 +2919,7 @@ test('Mod+K opens global find with > for Actions and Commands for registered sho
   enableGlobalFind = true;
   projectsMock = [{ slug: 'registered', name: 'Run registered Project' }];
   await renderCommandPalette();
-  open();
+  await open();
   const field = await screen.findByRole('combobox', { name: 'Search' });
   const lead = rowsOf('Actions');
   expect(groupHeadings().slice(0, 2)).toEqual(['Go to', 'Actions']);
@@ -2959,7 +2960,7 @@ test('Mod+K opens global find with > for Actions and Commands for registered sho
 test('connected search keeps the query and a Project entry switches the open search scope', async () => {
   enableGlobalFind = true;
   await renderCommandPalette();
-  open();
+  await open();
   const field = await screen.findByRole('combobox', { name: 'Search' });
   fireEvent.change(field, { target: { value: 'cobalt' } });
   fireEvent.click(screen.getByRole('button', { name: 'Messages' }));

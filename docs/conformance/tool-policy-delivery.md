@@ -478,7 +478,10 @@ can carry a bounded, single-line preview naming **which command, or which file**
 (`toolRequestPreview`, `packages/shared/src/tool-request-preview.ts`), and the
 standing-grant button names the tool when the payload supplies one. Empty,
 unsupported or unserializable input can produce no preview; the surface then
-falls back to its title/tool label. The Ask-mode chip copy says the engine asks before calls its own rules
+falls back to its title/tool label. The durable attention and inbox body
+names the call once: it leaves out an adapter title that only asks to allow
+the tool ("Allow shell") and a description that only restates the preview.
+The Ask-mode chip copy says the engine asks before calls its own rules
 do not already allow, rather than claiming a floor Station does not impose.
 
 The standing grant covers calls to the tool, never an escalation beyond the
@@ -508,7 +511,9 @@ approval supports that scope. Individual approval choices include:
 - A plain call to a tool grants every later call to that tool ("Allow all
   Bash commands for this session", "Allow all WebFetch calls for this
   session"). Only this case mints a Station tool grant.
-- Copilot, OpenCode and the Station engine offer one-call approval. A
+- Copilot and the Station engine offer one-call approval. OpenCode offers
+  the per-tool session grant too, on both transports (its native session and
+  the ACP adapter honour it). A
   Codex MCP request that requires data or uses URL mode offers Deny, with
   Cancel also available in the terminal. A restored notification drops choices the current
   request policy no longer offers.
@@ -530,8 +535,8 @@ approval supports that scope. Individual approval choices include:
   session and no authored server using the id. It is offered beside the
   per-tool grant, never instead of it, and changes nothing in the #90 N2
   auto-approval rule.
-- Claude, Codex and eligible ACP requests can offer "Allow everything for
-  this session" through the `sessionGrantAll: true` marker and the engine
+- Claude, Codex, eligible ACP requests and OpenCode native asks can offer
+  "Allow everything for this session" through the `sessionGrantAll: true` marker and the engine
   declaration, read together by
   `toolRequestAllGrantFromPayload` and answered with `acceptForSession` plus
   the typed `sessionGrantScope: 'all'`. The adapter keeps one session-wide
@@ -828,7 +833,9 @@ Both surfaces read the payload through the same `toolRequestPreviewFromPayload`,
 whose `TOOL_REQUEST_ARGS_FIELDS` is the one list of the names the adapters publish
 arguments under — `toolInput` (Claude's `canUseTool`), `toolArgs` (station-agent,
 and Claude's `PreToolUse` path), `rawInput` (ACP, so every ACP engine including
-Gemini). Two readers with two lists is exactly how the toast came to show a bare
+Gemini, and OpenCode native asks, which put a shell ask's `command` and an edit
+ask's `filepath`, or `changes[].path` for several files, beside the native
+`action` and `resources`). Two readers with two lists is exactly how the toast came to show a bare
 tool name for ACP sessions while the inbox row showed the command.
 
 **Codex** names no argument bag at all — it has no Station pre-tool interception
@@ -918,9 +925,10 @@ the conversation's history, which brings in the resolution and any request
 opened since, instead of keeping the settled request on screen with live
 controls.
 
-Approval toasts send the selected decision. If the originating conversation
-is already visible, its layout stays in place; otherwise the action opens it. Accepted approval actions in notification history and Attention also
-open the conversation. These actions preserve the request's thread and opened
+Approval toasts send the selected decision and answer in place: the layout
+stays as it is whether or not the originating conversation is visible. The
+card's body opens that conversation. Approval actions in notification history
+and Attention answer in place too. These actions preserve the request's thread and opened
 event; a session grant retains the engine's existing scope.
 
 While a decision is being sent, the shared answer path coalesces concurrent
