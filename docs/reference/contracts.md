@@ -2,6 +2,12 @@
 
 Canonical cross-package contract ownership for Station.
 
+[`RunStatus`](../../packages/contracts/src/runs.ts) adds the nonterminal
+`request_unavailable` value for orchestration runs. Clients with exhaustive
+status handling should show that the request cannot currently be answered
+and read the [answerability observation](session-api.md#run-status-and-open-requests).
+This status grants no retry or approval authority.
+
 `ModelOptionCapabilities` in [`tool.ts`](../../packages/contracts/src/tool.ts)
 carries optional `serviceTiers` (exact ids, names and descriptions) and a
 catalog `defaultServiceTier`. Consumers show only reported choices. Codex's
