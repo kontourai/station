@@ -32,9 +32,6 @@
     "src-ui/src/components/chat-dock/DelegationLauncher.tsx": {
       "long-copy:literal:const": 1
     },
-    "src-ui/src/components/chat/ChatSettingsPanel.tsx": {
-      "long-copy:text:p": 1
-    },
     "src-ui/src/components/chat/CheckpointRestoreButton.tsx": {
       "multi-sentence:literal:return": 1
     },

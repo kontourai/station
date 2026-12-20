@@ -765,7 +765,7 @@ function WorkGroupList({
       {page.isError && (
         <ErrorState
           variant="compact"
-          title="Couldn’t load more items"
+          title="More items are unavailable"
           action={<Button onClick={() => void page.refetch()}>Retry</Button>}
         />
       )}
