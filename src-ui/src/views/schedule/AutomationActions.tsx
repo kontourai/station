@@ -11,7 +11,7 @@ import {
 } from '../../components/WriteOutcome';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { schedulerJobDialogStore } from '../../contexts/scheduler-job-dialog-store';
-import { duplicateAutomationPrefill } from './automationRow';
+import { duplicateAutomationPrefill, pauseMessage } from './automationRow';
 import { DeleteAutomationDialog } from './DeleteAutomationDialog';
 import type { useAutomationActions } from './useAutomationActions';
 import type { useRunNow } from './useRunNow';
@@ -158,7 +158,7 @@ export function AutomationDialogs({
         <ConfirmModal
           isOpen
           title="Pause automation"
-          message={`Pausing '${label}' stops the run in progress.`}
+          message={pauseMessage(label)}
           variant="warning"
           confirmLabel="Pause"
           onConfirm={() => {

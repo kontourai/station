@@ -92,7 +92,8 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
   lateness, not why, so the page does not say Station was off. **Open in chat** opens the
   chat the run was sent to (for a Project schedule, **Open task** opens the
   Task a run that worked started). It opens the chat, not that run's message.
-  A link to one run opens its page with that run selected; if the history does
+  A link to a run selects it even when it is older than the 16 results in
+  the strip. If the history does
   not list that run, the card says "That run is no longer available." above the
   history. Focus goes to the run only if you have not used the page since it opened
   (no click, no key press, and focus is still where the page left it), so a
@@ -108,6 +109,11 @@ status (**Active**, **Paused**, **Running**, **Done** or **Missed**), and
 If Station pauses an automation because more than one provider is turned on
 for its model, choose **Open providers** to review the connections. If you
 lack permission to change them, ask the Station owner to turn one off.
+
+**Pause** prevents future scheduled runs. A run already in progress
+continues. To interrupt an active chat turn, open its chat and choose
+**Stop**. When the engine confirms the interruption, the run appears as
+**Failed** with the reason in its history.
 
 **Delete** says "It won't run again. Its chat and past results stay where
 they are." and offers **Pause instead** under the message; deleting cannot be undone, pausing

@@ -23,17 +23,26 @@ export function useAutomationActions(job: SchedulerJob, running: boolean) {
   const toggleJob = useToggleJob();
   const deleteJob = useDeleteJob();
   const [notice, setNotice] = useState<string | null>(null);
-  const [confirmPause, setConfirmPause] = useState(false);
-  const [deleting, setDeleting] = useState(false);
+  const [confirmation, setConfirmation] = useState<{
+    action: 'pause' | 'delete';
+    job: SchedulerJob;
+  } | null>(null);
+  const jobId = job.unattendedPrincipal?.jobId;
+  const action =
+    confirmation?.job.name === job.name &&
+    confirmation.job.unattendedPrincipal?.jobId === jobId
+      ? confirmation.action
+      : null;
+  const dismiss = () => setConfirmation(null);
   const label = jobLabel(job);
   const remove = useDeleteAutomation(job, deleteJob, () => {
-    setDeleting(false);
+    dismiss();
     navigate('/automations');
   });
 
   const changeEnabled = (enabled: boolean) =>
     toggleJob.mutate(
-      { target: job.name, enabled },
+      { target: job.name, enabled, jobId },
       {
         onError: (error: Error) =>
           setNotice(
@@ -50,21 +59,21 @@ export function useAutomationActions(job: SchedulerJob, running: boolean) {
     /** Pause asks first while a run is in progress; Resume never does. */
     toggle: () =>
       job.enabled && running
-        ? setConfirmPause(true)
+        ? setConfirmation({ action: 'pause', job })
         : changeEnabled(!job.enabled),
     togglePending: toggleJob.isPending,
     changeEnabled,
-    confirmPause,
-    dismissPause: () => setConfirmPause(false),
-    deleting,
+    confirmPause: action === 'pause',
+    dismissPause: dismiss,
+    deleting: action === 'delete',
     deletePending: remove.pending,
     deleteOutcome: remove.outcome,
     checkDelete: remove.check,
     openDelete: () => {
       remove.reset();
-      setDeleting(true);
+      setConfirmation({ action: 'delete', job });
     },
-    closeDelete: () => setDeleting(false),
+    closeDelete: dismiss,
     confirmDelete: remove.remove,
   };
 }

@@ -25,6 +25,7 @@ const state = vi.hoisted(() => ({
   jobs: [] as Array<Record<string, unknown>>,
   runs: [] as Array<Record<string, unknown>>,
   jobsError: false,
+  running: false,
   preview: undefined as string[] | undefined,
   agents: [] as Array<Record<string, unknown>>,
   scope: null as { apiBase: string; authorityKey: string } | null,
@@ -115,7 +116,7 @@ vi.mock('../hooks/useScheduler', () => ({
   }),
   usePreviewSchedule: () => ({ data: state.preview }),
   useSchedulerEvents: () => ({
-    isRunning: () => false,
+    isRunning: () => state.running,
     markErrorShown: vi.fn(),
     getMissedCount: () => 0,
   }),
@@ -207,6 +208,7 @@ beforeEach(() => {
   state.jobs = [job()];
   state.runs = [];
   state.jobsError = false;
+  state.running = false;
   state.scope = null;
   state.fetched = true;
   state.accounts = undefined;
@@ -721,8 +723,8 @@ describe('the log and the strip', () => {
     );
   });
 
-  test('a link to a run the short log hides opens the whole log at that run', async () => {
-    state.runs = manyRuns(9);
+  test('a link beyond the strip opens the whole log at that run and keeps the last 16 outcomes', async () => {
+    state.runs = manyRuns(19);
     window.history.replaceState({}, '', '/automations/digest?run=m0-1');
     render(<AutomationPage name="digest" />);
     await waitFor(() =>
@@ -734,7 +736,10 @@ describe('the log and the strip', () => {
       within(screen.getByRole('list', { name: 'Runs' })).getAllByRole(
         'listitem',
       ),
-    ).toHaveLength(9);
+    ).toHaveLength(19);
+    expect(
+      screen.getByRole('img', { name: '16 of the last 16 worked' }),
+    ).toBeTruthy();
   });
 
   test('a file-output automation’s run link focuses the run in its table, by either id', async () => {
@@ -865,6 +870,17 @@ describe('the log and the strip', () => {
         '',
       );
     });
+
+    test.each(['schedule:built-in:other:f1-1', 'schedule:other:digest:f1-1'])(
+      'a qualified link for another automation cannot select a local log by suffix (%s)',
+      (link) => {
+        fileOutput();
+        window.history.replaceState({}, '', `/automations/digest?run=${link}`);
+        render(<AutomationPage name="digest" />);
+        expect(screen.getByText(gone)).toBeTruthy();
+        expect(document.activeElement?.hasAttribute('data-run-id')).toBe(false);
+      },
+    );
 
     test('a file-output automation says so beside its table', async () => {
       fileOutput();
@@ -1530,6 +1546,16 @@ describe('when Station paused the automation itself', () => {
   });
 });
 
+test('pausing an active automation explains that its current run continues', () => {
+  state.running = true;
+  render(<AutomationPage name="digest" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+  const dialog = within(screen.getByRole('dialog'));
+  expect(dialog.getByText(/current run will continue/i)).toBeTruthy();
+  fireEvent.click(dialog.getByRole('button', { name: 'Cancel' }));
+  expect(toggle.mutate).not.toHaveBeenCalled();
+});
+
 describe('Delete', () => {
   function openDelete() {
     fireEvent.click(
@@ -1541,6 +1567,9 @@ describe('Delete', () => {
   }
 
   test('says what happens and offers Pause instead, which pauses and deletes nothing', () => {
+    state.jobs = [
+      job({ unattendedPrincipal: { kind: 'scheduled-job', jobId: 'first' } }),
+    ];
     render(<AutomationPage name="digest" />);
     openDelete();
     expect(
@@ -1553,10 +1582,29 @@ describe('Delete', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Pause instead' }));
     expect(toggle.mutate).toHaveBeenCalledWith(
-      { target: 'digest', enabled: false },
+      { target: 'digest', enabled: false, jobId: 'first' },
       expect.any(Object),
     );
     expect(remove.mutate).not.toHaveBeenCalled();
+  });
+
+  test('a replacement under the same name needs a new delete confirmation', () => {
+    const named = (jobId: string) =>
+      job({ unattendedPrincipal: { kind: 'scheduled-job', jobId } });
+    state.jobs = [named('first')];
+    const page = render(<AutomationPage name="digest" />);
+    openDelete();
+    expect(screen.getByRole('alertdialog')).toBeTruthy();
+    state.jobs = [named('replacement')];
+    page.rerender(<AutomationPage name="digest" />);
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(remove.mutate).not.toHaveBeenCalled();
+    openDelete();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(remove.mutate).toHaveBeenCalledWith(
+      { target: 'digest', jobId: 'replacement' },
+      expect.any(Object),
+    );
   });
 
   test('the footer holds Cancel and Delete, Cancel has focus, and Pause instead is a link under the hint', () => {

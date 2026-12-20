@@ -10,7 +10,7 @@ const outputRef = {
   providerId: 'built-in',
   runId,
   artifactId: 'log-1',
-  kind: 'text',
+  kind: 'output',
 };
 
 /**

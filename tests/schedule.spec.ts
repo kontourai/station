@@ -28,6 +28,7 @@ import {
 } from './helpers/stored-conversation-fixture';
 
 type ScheduleJobRecord = {
+  unattendedPrincipal: { kind: 'scheduled-job'; jobId: string };
   name: string;
   displayName?: string;
   provider: string;
@@ -54,6 +55,7 @@ function makeJob(
 ): ScheduleJobRecord {
   const cron = overrides.cron ?? '0 9 * * *';
   return {
+    unattendedPrincipal: { kind: 'scheduled-job', jobId: crypto.randomUUID() },
     provider: 'built-in',
     cron,
     schedule: { kind: 'cron', expr: cron } as const,
@@ -320,6 +322,11 @@ async function seedScheduleCrudApi(page: Page) {
     }
 
     const current = jobs.get(target);
+    if (current && ['PUT', 'DELETE'].includes(request.method())) {
+      expect(new URL(request.url()).searchParams.get('jobId')).toBe(
+        current.unattendedPrincipal.jobId,
+      );
+    }
 
     if (action === 'run' && request.method() === 'POST') {
       runCalls.push(target);

@@ -670,6 +670,41 @@ describe.each([
       await expect(run).resolves.toMatchObject({ outcome: 'completed' });
     });
 
+    test.runIf(engineName === 'codex')(
+      'Pause leaves the active turn to Chat Stop and preserves its failure after restart',
+      async () => {
+        await startChat();
+        const first = startScheduler();
+        await addAutomation(first);
+        const run = first.runJob(JOB);
+        await waitFor(prompts, (seen) => seen.length === 1, 'the running turn');
+        await first.disableJob(JOB);
+        expect(engine.stopped()).toBe(false);
+        expect(await first.getJobLogs(JOB)).toMatchObject([
+          { state: 'running' },
+        ]);
+        await service.interruptTurn(THREAD);
+        expect(engine.stopped()).toBe(true);
+        engine.settleInterrupt();
+        const receipt = await run;
+        expect(receipt.outcome).toBe('failed');
+        await first.stop();
+        schedulers.splice(schedulers.indexOf(first), 1);
+        const restarted = startScheduler();
+        expect(await restarted.listJobs()).toMatchObject([{ enabled: false }]);
+        const logs = await restarted.getJobLogs(JOB);
+        expect(logs).toMatchObject([
+          {
+            state: 'failed',
+            success: false,
+            error: expect.stringMatching(/stopped|cancelled/),
+          },
+        ]);
+        expect(receipt.runId).toBe(`schedule:built-in:${JOB}:${logs[0]!.id}`);
+        expect(prompts()).toHaveLength(1);
+      },
+    );
+
     test('a restart between the hand-off and settling yields exactly one turn', async () => {
       await startChat();
       const first = startScheduler();

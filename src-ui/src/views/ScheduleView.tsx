@@ -8,7 +8,10 @@ import { PageFrameActions } from '../components/page-frame';
 import { JobDetail, relTime } from '../components/scheduler';
 import { jobLabel } from '../components/scheduler/jobName';
 import { useJustCreatedPage } from '../components/scheduler/justCreated';
-import { runMatchesLink } from '../components/scheduler/runLink';
+import {
+  parseQualifiedScheduleRun,
+  runMatchesLink,
+} from '../components/scheduler/runLink';
 import {
   ErrorState,
   FilteredEmpty,
@@ -38,6 +41,7 @@ import { TableFilter } from './SortableTable';
 import {
   duplicateAutomationPrefill,
   hasFinished,
+  pauseMessage,
   statusRank,
 } from './schedule/automationRow';
 import { DeleteAutomationFlow } from './schedule/DeleteAutomationFlow';
@@ -55,21 +59,6 @@ import './page-layout.css';
 
 /** Above this many automations the list offers a filter. */
 const FILTER_ABOVE = 15;
-
-function parseQualifiedScheduleRun(runId: string | null) {
-  if (!runId?.startsWith('schedule:')) return null;
-  const [, providerId, jobName, logId, ...rest] = runId.split(':');
-  if (!providerId || !jobName || !logId || rest.length) return null;
-  try {
-    return {
-      providerId: decodeURIComponent(providerId),
-      jobName: decodeURIComponent(jobName),
-      logId: decodeURIComponent(logId),
-    };
-  } catch {
-    return null;
-  }
-}
 
 export function ScheduleView() {
   // A row made from this page says "Created" until the person leaves it.
@@ -256,20 +245,31 @@ export function ScheduleView() {
         showToast(title);
       };
       toggleJob.mutate(
-        { target: job.name, enabled: action === 'resume' },
+        {
+          target: job.name,
+          enabled: action === 'resume',
+          jobId: job.unattendedPrincipal?.jobId,
+        },
         { onError },
       );
     },
     [authority, toggleJob, showToast],
   );
-  const pendingAction: PendingRowAction | undefined = deleteJob.isPending
-    ? { name: String(deleteJob.variables), action: 'delete' }
-    : toggleJob.isPending && toggleJob.variables
+  const pendingAction: PendingRowAction | undefined =
+    deleteJob.isPending && deleteJob.variables
       ? {
-          name: toggleJob.variables.target,
-          action: toggleJob.variables.enabled ? 'resume' : 'pause',
+          name:
+            typeof deleteJob.variables === 'string'
+              ? deleteJob.variables
+              : deleteJob.variables.target,
+          action: 'delete',
         }
-      : undefined;
+      : toggleJob.isPending && toggleJob.variables
+        ? {
+            name: toggleJob.variables.target,
+            action: toggleJob.variables.enabled ? 'resume' : 'pause',
+          }
+        : undefined;
   const openAutomation = useCallback(
     (job: SchedulerJob) =>
       navigate(`/automations/${encodeURIComponent(job.name)}`),
@@ -512,7 +512,7 @@ export function ScheduleView() {
                         }
                         setConfirmAction({
                           title: 'Pause automation',
-                          message: `Pausing '${jobLabel(job)}' stops the run in progress.`,
+                          message: pauseMessage(jobLabel(job)),
                           variant: 'warning',
                           confirmLabel: 'Pause',
                           onConfirm: () => {

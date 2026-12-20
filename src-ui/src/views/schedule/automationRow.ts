@@ -4,6 +4,10 @@ import type {
 } from '@kontourai/station-contracts/scheduler';
 import { runInstant } from '../../utils/runTime';
 
+export function pauseMessage(label: string): string {
+  return `Pause future runs of “${label}”? The current run will continue.`;
+}
+
 /** "Mon 8:00 AM", with the date when it is more than six days away. */
 function runLabel(at: number, now: number): string {
   return runInstant(at, { weekday: true, date: at - now > 6 * 86_400_000 });

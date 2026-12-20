@@ -7,11 +7,6 @@ import {
 import { occurrenceOf, runLinkLogId } from '../../components/scheduler/runLink';
 import { describeProviderDefaultFailure } from '../../utils/providerDefaultFailure';
 
-/** Runs the page's strip and log show. */
-const AUTOMATION_PAGE_RUNS = 16;
-
-/** The next runs the page lists. */
-
 /** What a run on the page is, in the strip's four shapes plus one in flight. */
 type PageRunOutcome = SchedulerRunOutcome | 'running';
 
@@ -69,7 +64,7 @@ function runConversationId(run: RunSummary): string | undefined {
 export function automationRuns(
   runs: readonly RunSummary[],
   job: Pick<SchedulerJob, 'name' | 'provider'>,
-  limit = AUTOMATION_PAGE_RUNS,
+  limit = Number.POSITIVE_INFINITY,
 ): AutomationRun[] {
   // Group the attempts of each occurrence first. The scheduler gives every
   // attempt of one occurrence the same start time, so the newest attempt is
@@ -135,8 +130,7 @@ export function automationRuns(
 }
 
 /** "14 of the last 16 worked", or what can be said of fewer runs. */
-export function runsSummary(rows: readonly AutomationRun[]): string {
-  const finished = rows.filter((row) => row.outcome !== 'running');
+export function runsSummary(finished: readonly AutomationRun[]): string {
   if (finished.length === 0) return 'No runs yet';
   const worked = finished.filter((row) => row.outcome === 'worked').length;
   if (finished.length === 1)
@@ -163,10 +157,10 @@ export function findRunTarget(
   target: string | null,
 ): AutomationRun | undefined {
   if (!target) return undefined;
-  const logId = runLinkLogId(target);
-  return rows.find((row) =>
-    row.aliases.some((alias) => alias === target || alias === logId),
-  );
+  return rows.find((row) => {
+    const logId = runLinkLogId(target, row.run);
+    return row.aliases.some((alias) => alias === target || alias === logId);
+  });
 }
 
 /**

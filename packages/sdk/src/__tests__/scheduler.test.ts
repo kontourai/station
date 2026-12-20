@@ -76,6 +76,7 @@ describe('scheduler query domain', () => {
     await enableJob(apiBase, 'daily report');
     await disableJob(apiBase, 'daily report');
     await deleteJob(apiBase, 'daily report');
+    await deleteJob(apiBase, 'daily report', undefined, 'original/id');
 
     expect(
       vi.mocked(fetch).mock.calls.map(([input, init]) => [input, init?.method]),
@@ -99,6 +100,10 @@ describe('scheduler query domain', () => {
       [`${apiBase}/scheduler/jobs/daily%20report/enable`, 'PUT'],
       [`${apiBase}/scheduler/jobs/daily%20report/disable`, 'PUT'],
       [`${apiBase}/scheduler/jobs/daily%20report`, 'DELETE'],
+      [
+        `${apiBase}/scheduler/jobs/daily%20report?jobId=original%2Fid`,
+        'DELETE',
+      ],
     ]);
   });
 

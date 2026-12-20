@@ -1445,6 +1445,9 @@ describe('exact approval receipts through the live scheduler route', () => {
       expect(replacement.body.data.jobId).not.toBe(jobId);
 
       const path = '/scheduler/jobs/reused-name';
+      expect((await request('DELETE', `${path}?jobId=${jobId}`)).status).toBe(
+        404,
+      );
       expect(
         (
           await request('POST', `${path}/run`, {
