@@ -1,5 +1,7 @@
 /* @vitest-environment jsdom */
 
+import * as sdk from '@kontourai/station-sdk';
+import { QueryClient, useMutation } from '@tanstack/react-query';
 import {
   act,
   fireEvent,
@@ -893,6 +895,65 @@ describe('usePluginManagementViewModel', () => {
       mocks.previewOnSuccess?.(preview);
     });
   }
+
+  test.each(['close', 'edit'])(
+    'ignores a late install preview after %s and accepts a fresh review',
+    async (action) => {
+      const client = new QueryClient();
+      let finish!: (preview: typeof PREVIEW) => void;
+      const pending = new Promise<typeof PREVIEW>((resolve) => {
+        finish = resolve;
+      });
+      const next = { ...PREVIEW, contentDigest: 'sha256:fresh' };
+      const preview = vi
+        .spyOn(sdk, 'usePluginPreviewMutation')
+        .mockImplementation(() =>
+          useMutation(
+            {
+              mutationFn: (source: string) =>
+                source === '/first' ? pending : Promise.resolve(next),
+            },
+            client,
+          ),
+        );
+      try {
+        const { result } = renderHook(usePluginManagementViewModel);
+        act(() => {
+          result.current.setShowInstallModal(true);
+          result.current.setInstallSourceAndReset('/first');
+        });
+        await act(() => result.current.install());
+        await waitFor(() =>
+          expect(result.current.previewMutation.isPending).toBe(true),
+        );
+        act(() => {
+          if (action === 'close') result.current.closeInstallModal();
+          else result.current.setInstallSourceAndReset('/second');
+        });
+        await act(async () => finish(PREVIEW));
+        await waitFor(() =>
+          expect(client.getMutationCache().getAll()[0]?.state.status).toBe(
+            'success',
+          ),
+        );
+        expect(result.current.previewData).toBeNull();
+        expect(result.current.showInstallModal).toBe(action === 'edit');
+        if (action === 'close') {
+          act(() => {
+            result.current.setShowInstallModal(true);
+            result.current.setInstallSourceAndReset('/second');
+          });
+        }
+        await act(() => result.current.install());
+        await waitFor(() => expect(result.current.previewData).toEqual(next));
+        expect(mocks.requestInstallConsent).not.toHaveBeenCalled();
+        expect(mocks.installMutate).not.toHaveBeenCalled();
+      } finally {
+        preview.mockRestore();
+        client.clear();
+      }
+    },
+  );
 
   /**
    * #2323 S5: the Needs attention row links to `/plugins?proposal=<id>`.
