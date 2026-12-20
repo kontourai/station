@@ -1,0 +1,19 @@
+{
+  "revision": "3a3e7c5e458dd9e6c17041b7af0ae06e1e761088",
+
+  "notes": [
+    {"path":"docs/design/motion.md","note":"Checked the gallery file against the lane J base. The gallery file and its reduced-motion assertions match the base bytes. The separate Task layout fixture uses stock Chromium and the shared device profile.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Traced Task supervision to Details and its linked coordinator chats to Overview. Checked that briefing, Task memory and learning ownership remain with their existing services.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the Task capabilities move to Details. Its preview enrollment, tool catalogue permission and cleanup remain controlled by the existing preview path.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the resource declaration for the Chromium fixture and the Task room surface registry. The existing focused and browser evidence routes apply.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the gallery change against the shared fixture vocabulary. Sample identity and deterministic data ownership are unaffected by the Task tab navigation update.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the changed Task capability gallery scene. The disclosure, feedback and outbox scenes still exercise their existing controlled endpoints.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the retained Settings guide and Task capabilities path. Lane L explains the move to Details in Starter Work and the Task guide. Lane M owns the Settings guide edit and the integration note records the remaining preview row wording.","inputs":["docs/user/settings.md"]}
+  ]
+}

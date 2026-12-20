@@ -72,6 +72,33 @@ describe('TurnProgressTracker', () => {
     expect(projectionChanges).toContain('t1');
   });
 
+  it('a committed observation loss clears silence and disarms the watch', async () => {
+    await tracker.setWindow('t1', 'agent');
+    armTurn('t1', 'turn-1');
+    vi.advanceTimersByTime(PINNED_MS);
+    expect(tracker.read('t1')?.progressSilence).toBeDefined();
+    tracker.observe({
+      eventId: 'receipt',
+      threadId: 't1',
+      sessionId: 't1',
+      turnId: 'turn-1',
+      provider: 'bedrock',
+      createdAt: new Date().toISOString(),
+      method: 'session.state-changed',
+      from: 'running',
+      to: 'review_pending',
+      sessionState: 'blocked',
+      turnObservationLost: {
+        boundaryId: 'provider-turn-boundary:test',
+        providerTurnId: 'turn-1',
+      },
+    });
+    expect(tracker.read('t1')).toBeUndefined();
+    vi.advanceTimersByTime(2 * PINNED_MS);
+    expect(warns).toHaveLength(1);
+    expect(projectionChanges).toEqual(['t1', 't1']);
+  });
+
   it('reported retries clear older silence while opaque notifications do not', async () => {
     await tracker.setWindow('t1', 'agent');
     armTurn('t1', 'turn-1');

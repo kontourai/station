@@ -627,7 +627,7 @@ value; see [event content spill](../design/event-content-spill.md).
 | `@kontourai/station-contracts/system-status` | Device presentation, the answering server's runtime identity, update-provenance issue codes, service and server update state, engine workload memory budgets, and database storage reports |
 | `@kontourai/station-contracts/troubleshoot` | In-app troubleshooting (#4470): the prepare route request and response, the seed's fields and limits (route, error summary, conversation and turn ids, which the host refuses rather than truncates), the `troubleshoot-report.yml` field ids, and a prefilled issue-link builder that returns over-limit fields separately instead of truncating |
 | `@kontourai/station-contracts/task-room-work` | Versioned Task agent request intent, explicit engine/model/options digest identity, authorized request records, list and submission outcomes. Requester IDs are Task-scoped display pseudonyms; execution references do not grant Session access or prove completion |
-| `@kontourai/station-contracts/task-lane` | Derived Task lanes: `deriveTaskLane` computes a Task's board lane (Needs you, Running, In review, Ready to merge, Idle) or shelf (Backlog, Done, Canceled), its status word and its one next action from the Task, its run summary and its kept pull requests' provider facts; `partitionTaskLanes` keeps lane order stable. Pure; never stored. Also the `GET /api/tasks/pull-request-facts` projection shapes; a fact's optional `feedback` (agent feedback, for a reader of its chat) becomes a card's `feedbackNote` and never moves a lane |
+| `@kontourai/station-contracts/task-lane` | `deriveTaskLane` derives activity, a status word, and a next action from a Task, its run summary, and its kept pull requests' provider facts. The published `placement` field and `partitionTaskLanes` retain the activity lanes and shelves. `activity` carries the same placement, `waitingOnYou` reports the waiting flag, and `board` and `partitionTaskBoard` group by stored Task status. All projections are pure. Also defines `GET /api/tasks/pull-request-facts`; a fact's optional `feedback` becomes a card's `feedbackNote` without moving a card. |
 | `@kontourai/station-contracts/task-overview` | Project Overview groups (#5064): `deriveTaskOverviewPlacement` files a Task's `deriveTaskLane` derivation under Waiting on you, Ready for review, Working, Landing, Idle or Resolved, with the "not queued" note for a ready pull request nobody armed and auto-resolve of an Idle Task after its Project's `overviewAutoResolveDays` (default 7, restarted by `TaskRecord.overviewReopenedAt`); `partitionTaskOverview` orders the groups. Waiting on you reads only the run and the Task, never pull requests. Pure; the caller passes `now`; never stored |
 | `@kontourai/station-contracts/task-memory` | Task memory (#4003): the Task summary revision and keyed record shapes, limits, default importance, the stateless write check (`checkTaskRecordWrite`, `taskSummaryRefusal`), refusal wording, the person's views, `taskAwaitsAnswer` for the Tasks list's `openQuestionCount`, `openQuestionCountUnavailable` for a failed read, `openAutomationWaitIds` for the caller's matching automation questions with Task Inbox actions enabled, the mark on a question a stepped automation run wrote (`TaskRecordAutomationMark` as `TaskMemoryRecord.automation`, read-only and never accepted as input; an ordinary write to a marked question is refused as `automation-question`, and a question's key decides nothing), and the Learning shapes (`TaskLearningView`, candidates, promotion and dismissal input, limits) for a done Task's promotion candidates. Echo an offered `TaskLearningStore.registrationId` as `TaskLearningPromotion.expectedRegistrationId` to pin the destination. Every bound is a refusal |
 | `@kontourai/station-contracts/task-review` | Task review thread, event, evidence, capture and independent code-review checkout projections; person and caller-bound station-control DTOs; strict boundary parsing, append-transition checks, derived views/counts, quote relocation and freshness. Code-review request identity retains Project and Task incarnations. [Contract source](../../packages/contracts/src/task-review.ts) and [pure contract tests](../../packages/contracts/src/__tests__/task-review.test.ts). Runtime integration and evidence belong to the Task review API and SDK references |
@@ -1166,6 +1166,14 @@ requests.
 (tool permissions and plan approval) for unresolved IDs, including after reload.
 This display hint never changes request types, lifecycle folding, or exact request
 routing. Unknown request kinds retain conservative approval display.
+
+`OrchestrationSessionSummary.turnObservationLost` identifies an accepted
+turn whose terminal could not be stored. Its `boundaryId`, `providerTurnId`
+and, for a sent turn, `invocationId` match the durable
+`session.state-changed` event. An engine-opened turn has no invocation.
+The field describes only the current turn and clears on a matching terminal
+or a new turn. The historical event remains. `RunStatus` includes the
+nonterminal `outcome_unknown` for this case. No retry is implied.
 
 `OrchestrationSessionSummary.currentSessionId` names the current durable
 execution child for the row's conversation, including when no turn is open.
@@ -2107,22 +2115,26 @@ The source route is the [window resolver](../../packages/contracts/src/turn-stal
 [watchdog](../../src-server/services/orchestration/turn-stall-watchdog.ts), and
 [progress projection](../../src-server/services/orchestration/turn-progress-tracker.ts).
 
-An interrupted adapter event consumer is also observation loss, not a turn
-terminal. The shared consumer publishes `runtime.warning` with code
-`adapter-event-stream-interrupted` and resumes consumption without changing
-the affected turns' lifecycle or dispatching replacements. Only subsequent
-engine evidence establishes completion or failure. This applies across engines.
-Before that, a publish that fails on event-store contention (the SQLITE_BUSY
-family; SQLITE_LOCKED is not retried) is retried for the same event, with the
-same `eventId`, at most twice before the next event is consumed. When the
+When an adapter event consumer stops unexpectedly, the shared consumer
+attempts to publish `runtime.warning` with code `adapter-event-stream-interrupted`
+for the affected Sessions and resumes consumption. The warning alone changes
+no turn's lifecycle and authorizes no replacement send. A separate committed
+`turnObservationLost` receipt identifies the specific accepted turn whose
+terminal write failed. Only that turn stops reporting progress. A later
+matching engine terminal can still establish the outcome.
+
+Before reporting interruption, Station retries event-store contention
+(`SQLITE_BUSY`) with the same `eventId` within a five-second budget before
+consuming another event. When the
 failure was the delta coalescer's flush of text buffered before that event,
 the text is kept, with no window timer, and the retry delivers it first. Once
 no retry is in flight its window timer is re-armed, so text left after
 exhausted retries is flushed by that timer; a timer flush that still fails is
 dropped with a warning, as before. An event that already committed is never
 replayed, and no flushed text contains the delta being offered, so a retried
-delta is never stored twice. Any other failure, and exhausted retries, are the
-observation loss described above.
+delta is never stored twice. Exhausted contention retries keep the stream
+warning path. They do not produce a per-turn receipt.
+
 A failed append changes no shown or durable state that the event justifies.
 The session row and a provider-started turn's boundary row are written inside
 the event's own append transaction. The read model, the turn-progress and

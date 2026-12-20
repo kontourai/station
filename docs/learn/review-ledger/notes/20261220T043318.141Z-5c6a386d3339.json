@@ -1,0 +1,37 @@
+{
+  "revision": "8a38ddd0813e5608ce8ad50e492d80ba4c4a1b3f",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the CLI reference link and target setup. New backup path refusals and bounded diagnostic redaction leave client installation and target selection unchanged.","inputs":["README.md","docs/reference/cli.md"]},
+
+    {"path":"deploy/public-ingress/README.md","note":"Checked separate home, workspace and ingress storage against the archive walk. The archive changes leave certificate storage and external workspaces outside the home drill.","inputs":["deploy/public-ingress/README.md","packages/shared/src/station-home-archive.ts"]},
+
+    {"path":"docs/adr/0020-distribution-two-trains-channels-as-pointers.md","note":"The registry still marks the home schema as state for update snapshots. The comment now distinguishes downloads from that marker. Channel selection is unchanged.","inputs":["docs/adr/0020-distribution-two-trains-channels-as-pointers.md","packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the CLI safeguards section against home backup and restore. The home reset lease and distribution boundaries are separate and unchanged.","inputs":["docs/architecture/abstraction-review.md","docs/reference/cli.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the StationHomeArchive route and its regressions for overlapping trees and omitted downloads. The archive owner and module links are unchanged.","inputs":["docs/architecture/module-map.md","packages/shared/src/__tests__/station-home-archive.test.ts","packages/shared/src/station-home-archive.ts","packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Checked archive creation, reuse, both restore callers and the managed install layout. The local CLI refused nested output and recovered an older archive containing an engine file. Physical ancestry checks do not lock external writers.","inputs":["docs/architecture/modules/runtime-and-infra.md","packages/shared/src/__tests__/station-home-archive.test.ts","packages/shared/src/station-home-archive.ts","packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/design/cli-triage.md","note":"Checked the raw diagnostics route and bounded log projection. The service redacts the line crossing the cutoff or drops its fragment. Triage still sanitizes the selected tail and excludes configuration.","inputs":["docs/design/cli-triage.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/acp.md","note":"Checked the Antigravity profile against the archive fixture and registry. The live profile remains separate from downloadable engines and is preserved on update rollback.","inputs":["docs/guides/acp.md","packages/shared/src/__tests__/station-home-archive.test.ts","packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"Checked the offline drill against the new separation rule. Its source, archive and recovery home are separate trees. Recovery disclosure and execution authority are unchanged.","inputs":["docs/guides/deployment.md","packages/shared/src/station-home-archive.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed backup guidance against the offline CLI examples. Operators still need separate storage and a restore drill. No cloud deployment was exercised.","inputs":["docs/guides/integrating-station.md","docs/reference/cli.md"]},
+
+    {"path":"docs/guides/local-speech.md","note":"Checked the download filter on creation and the legacy restore path. Media tools remain excluded from new backups. Update rollback keeps installed versions and download consent is unchanged.","inputs":["docs/guides/local-speech.md","packages/shared/src/station-home-archive.ts","packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked the CLI against disposable backup, refusal, confirmed restore and legacy download recovery. Verified the diagnostics service masks or omits a partial first line and preserves the 256 KiB output bound. No guarantee for arbitrary third-party log text.","inputs":["docs/reference/cli.md","packages/shared/src/__tests__/station-home-archive.test.ts","packages/shared/src/station-home-archive.ts","packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the registry comment against live logs, archived conversations and separate downloadable engine installs. The bundle still reads only the current stdout log.","inputs":["docs/reference/config.md","packages/shared/src/station-home-store-registry.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the recovery record reader and runtime status projection. The path checks precede publication and leave recoveryId, snapshotCreatedAt and authorityTransferred unchanged.","inputs":["docs/reference/sdk.md","packages/shared/src/station-home-archive.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated and inspected the StationHomeArchive topic. The 141-topic bundle passed docs:mcp:check. Topic identifiers and manual retrieval are unchanged.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Reviewed packaged CLI invocation and guided triage. The server now retains bounded context for redaction without changing the triage fields or the source-only home commands.","inputs":["packages/cli/README.md","docs/reference/cli.md"]}
+  ]
+}

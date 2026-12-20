@@ -21,6 +21,7 @@ import {
   WORKSPACE_DEVICE_PANE_INSTANCE,
 } from '@kontourai/station-contracts/workspace-device-pane';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -89,6 +90,8 @@ const sdkMocks = vi.hoisted(() => ({
   paneAvailability: [] as any[],
   paneCatalogError: false,
   refetchPanes: vi.fn(),
+  librarySupported: true,
+  libraryUpload: vi.fn(),
   sessions: [] as Array<Record<string, unknown>>,
   agents: [] as Array<Record<string, unknown>>,
   engineConnections: [] as Array<Record<string, unknown>>,
@@ -325,6 +328,21 @@ vi.mock('@kontourai/station-sdk/workspace-pane', () => ({
   }),
 }));
 
+vi.mock('@kontourai/station-sdk/project-library', async (original) => ({
+  ...(await original<object>()),
+  readProjectLibraryCapability: async () => sdkMocks.librarySupported,
+  useProjectLibraryQuery: () => ({
+    data: { items: [] },
+    isPending: false,
+    isError: false,
+  }),
+  uploadProjectLibraryFile: sdkMocks.libraryUpload,
+}));
+
+import {
+  WorkspaceProjectRoute,
+  type WorkspaceProjectView,
+} from '../app-shell/WorkspaceProjectRoute';
 import { ProjectPage } from '../views/ProjectPage';
 
 const projectFixture: ProjectConfig = {
@@ -421,6 +439,7 @@ function availableFor(descriptorId: string) {
 async function renderProjectPage(
   waitForRenderTick = true,
   page: 'overview' | 'files' = 'overview',
+  route?: WorkspaceProjectView,
 ) {
   const values = new Map<string, string>();
   const store = new ConnectionStore({
@@ -446,7 +465,11 @@ async function renderProjectPage(
     view = render(
       <QueryClientProvider client={queryClient}>
         <ConnectionsProvider store={store}>
-          <ProjectPage slug="demo" page={page} />
+          {route ? (
+            <WorkspaceProjectRoute route={route} />
+          ) : (
+            <ProjectPage slug="demo" page={page} />
+          )}
         </ConnectionsProvider>
       </QueryClientProvider>,
     );
@@ -502,6 +525,8 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     sdkMocks.paneAvailability = [];
     sdkMocks.paneCatalogError = false;
     sdkMocks.refetchPanes.mockClear();
+    sdkMocks.librarySupported = true;
+    sdkMocks.libraryUpload.mockReset().mockResolvedValue(undefined);
     sdkMocks.sessions = [];
     sdkMocks.agents = [];
     sdkMocks.engineConnections = [];
@@ -649,6 +674,106 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     ).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     expect(sdkMocks.refetch).toHaveBeenCalledTimes(1);
+  });
+
+  test('Files has Folder and repositories, Library and Knowledge and opens the chat workspace Files pane', async () => {
+    await renderProjectPage(true, 'files');
+    expect(
+      screen.getByRole('heading', { name: 'Folder and repositories' }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole('heading', { name: 'Library' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Knowledge' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Add files' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a folder' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Browse files' }));
+    expect(navigationMocks.navigate).toHaveBeenCalledWith('/chats', {
+      project: 'demo',
+      inspector: 'files',
+    });
+  });
+
+  test('a folder upload explains skipped files and stops at the Library cap', async () => {
+    const picked = (path: string, size: number) => {
+      const file = new File(['fixture'], path.split('/').at(-1)!);
+      Object.defineProperties(file, {
+        webkitRelativePath: { value: path },
+        size: { value: size },
+      });
+      return file;
+    };
+    sdkMocks.libraryUpload.mockRejectedValueOnce(
+      new StationHttpError(413, 'This project’s Library is full.', {
+        code: 'library-full',
+        persisted: false,
+      }),
+    );
+    await renderProjectPage(true, 'files');
+    await screen.findByRole('button', { name: 'Add a folder' });
+    fireEvent.change(screen.getByLabelText('Choose a folder to add'), {
+      target: {
+        files: [
+          picked('research/.git/config', 5),
+          picked('research/large.txt', 26 * 1024 * 1024),
+          picked('research/notes.txt', 5),
+          picked('research/appendix.txt', 5),
+        ],
+      },
+    });
+    expect(
+      await screen.findByText('Hidden file', { exact: false }),
+    ).toBeTruthy();
+    expect(screen.getByText('research/large.txt · Over 25 MB')).toBeTruthy();
+    expect(
+      screen.getByText('Skipped because the Library is full', { exact: false }),
+    ).toBeTruthy();
+    expect(sdkMocks.libraryUpload).toHaveBeenCalledTimes(1);
+    expect(sdkMocks.libraryUpload.mock.calls[0][2]).toBe('research/notes.txt');
+  });
+
+  test('a hosted Station shows the Library unavailable state', async () => {
+    sdkMocks.librarySupported = false;
+    await renderProjectPage(true, 'files');
+    expect(
+      await screen.findByText("This Station can't keep a Library"),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add files' })).toBeNull();
+  });
+
+  test('a member opening settings gets the member page without any settings or Add view controls', async () => {
+    selectCurrentNativeRelayAccount();
+    sdkMocks.isMemberProject = true;
+    sdkMocks.memberProject = memberProjectFixture;
+    const requests = vi.fn();
+    vi.stubGlobal('fetch', requests);
+    try {
+      await renderProjectPage(true, 'overview', {
+        type: 'project-edit',
+        slug: 'demo',
+      });
+      expect(
+        screen.getByRole('tablist', { name: 'Shared Demo Project views' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('navigation', { name: 'Project settings sections' }),
+      ).toBeNull();
+      expect(screen.queryByText('Provider and account')).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: /add (a )?view/i }),
+      ).toBeNull();
+      expect(
+        requests.mock.calls.some(([url]) =>
+          /\/access(?:[/?]|$)|\/layouts\/apply|\/engine-account/.test(
+            String(url),
+          ),
+        ),
+      ).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   // #1536 E8: the page carried a second grid listing every pane the

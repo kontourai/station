@@ -1,0 +1,37 @@
+{
+  "revision": "f936ac1ed595c93b501e36d8cfb6744e1f3904d3",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"The retained pane host lookup reads the saved Coding layout type, preserving the main branch route and related pane identity. The Project Overview composer and Task flow are outside the changed file and workspace actions.","inputs":["docs/design/chat-composer.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/design/motion.md","note":"The fixture uses the current Feature previews action label to exercise the same Workspace recovery path. The screenshot harness, shared controls, and telemetry setup use their existing behavior.","inputs":["docs/design/motion.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/design/placement.md","note":"The retained workspace pane host lookup uses the saved Coding layout type. Renderer and chat placement still read the existing layout presentation contract.","inputs":["docs/design/placement.md","src-ui/src/app-shell/project-layout-kind.ts"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The retained workspace pane host lookup uses the saved Coding layout type. Renderer and chat placement still read the existing layout presentation contract.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/app-shell/project-layout-kind.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"The retained pane host lookup reads the saved Coding layout type, preserving the main branch route and related pane identity. The Project Overview composer and Task flow are outside the changed file and workspace actions.","inputs":["docs/guides/starter-work.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"The fixture uses the current Feature previews action label to exercise the same Workspace recovery path. The screenshot harness, shared controls, and telemetry setup use their existing behavior.","inputs":["docs/guides/testing.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"The retained pane host lookup reads the saved Coding layout type, preserving the main branch route and related pane identity. The Project Overview composer and Task flow are outside the changed file and workspace actions.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"The retained pane host lookup reads the saved Coding layout type, preserving the main branch route and related pane identity. The Project Overview composer and Task flow are outside the changed file and workspace actions.","inputs":["docs/reference/sdk.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/shared.md","note":"The fixture uses the current Feature previews action label to exercise the same Workspace recovery path. The screenshot harness, shared controls, and telemetry setup use their existing behavior.","inputs":["docs/reference/shared.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The fixture uses the current Feature previews action label to exercise the same Workspace recovery path. The screenshot harness, shared controls, and telemetry setup use their existing behavior.","inputs":["docs/reference/usage-telemetry.md","tests/screenshots.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The retained pane host lookup reads the saved Coding layout type, preserving the main branch route and related pane identity. The Project Overview composer and Task flow are outside the changed file and workspace actions.","inputs":["docs/user/getting-started.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-reports/README.md","note":"The retained pane host lookup reads the saved Coding layout type, preserving the main branch route and related pane identity. The Project Overview composer and Task flow are outside the changed file and workspace actions.","inputs":["examples/related-reports/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"examples/related-terminal/README.md","note":"The retained pane host lookup reads the saved Coding layout type, preserving the main branch route and related pane identity. The Project Overview composer and Task flow are outside the changed file and workspace actions.","inputs":["examples/related-terminal/README.md","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"The captured Overview composer and Task rows use the same renderer and project context. The retained pane lookup only runs for workspace pane navigation.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"The captured Overview composer and Task rows use the same renderer and project context. The retained pane lookup only runs for workspace pane navigation.","inputs":["docs/learn/media/project-start-before.png","src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"The captured Overview composer and Task rows use the same renderer and project context. The retained pane lookup only runs for workspace pane navigation.","inputs":["docs/learn/media/project-start-after.png","src-ui/src/views/ProjectPage.tsx"]}
+  ]
+}

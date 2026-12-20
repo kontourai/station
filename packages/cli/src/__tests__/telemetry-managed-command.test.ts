@@ -28,7 +28,10 @@ beforeEach(async () => {
     });
     request.on('end', () => {
       response.setHeader('content-type', 'application/json');
-      if (request.method === 'PUT' && request.url === '/config/app') {
+      if (
+        request.method === 'PUT' &&
+        request.url === '/config/app?telemetryConfirmation=cli'
+      ) {
         puts.push(body);
         response.statusCode = 403;
         response.end(

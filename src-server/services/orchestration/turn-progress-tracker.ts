@@ -70,6 +70,11 @@ export class TurnProgressTracker {
 
   /** Feed one raw runtime event into the stall watchdog. */
   observe(event: CanonicalRuntimeEvent): void {
+    if (event.method === 'session.state-changed' && event.turnObservationLost) {
+      this.watchdog.clear(event.threadId);
+      this.clearObservation(event.threadId, event.turnId);
+      return;
+    }
     this.watchdog.observe(
       {
         method: event.method,

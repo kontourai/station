@@ -1,0 +1,7 @@
+{
+  "revision": "8c931ace119c38bcd2e0219911f87d9d5dfa104f",
+
+  "notes": [
+    {"path":"docs/learn/media/agent-efficiency-working-configuration.png","note":"The shared control radius resolves to the same six-pixel value on the checkout repair path rows. The state treatments and Working configuration controls still use their existing layout.","inputs":["src-ui/src/views/project-settings/ProjectSourcesSection.css"]}
+  ]
+}

@@ -89,9 +89,17 @@ project uploads from the Project's folder
 and kept outputs from [TaskOutputModule](../../../src-server/services/projects/task-output-module.ts)
 (`listForProject`, `readContentForProject`). Nothing is copied. The
 [composer](../../../src-server/runtime/routes/runtime-project-library.ts) mounts
-nothing on a hosted Station, and every route selects the `project-library`
-preview. The station-control side reads the Project recorded on the verified
-caller's Session.
+nothing on a hosted Station. The station-control side reads the Project
+recorded on a verified Session owned by the operator.
+
+Upload staging, publication and removal use the checked, opened parent
+directory. This keeps cleanup with the file even if the directory moves during
+the operation. The Library restores the original name when it can do so without
+replacing a file. Its first mutation after startup and later periodic mutations
+sweep the affected Project's Library for abandoned staging files and quarantines.
+Recovery preserves quarantined bytes under a visible recovered name when the
+original name is unavailable. A path change during the operation returns a
+Library path refusal.
 
 ## Project working configuration
 

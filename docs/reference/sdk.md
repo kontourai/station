@@ -3200,7 +3200,10 @@ and account. Calls without a scope invalidate `['projects']` on success.
 
 ### `useDeleteProjectMutation()`
 
-Deletes a project. Invalidates `['projects']` on success.
+Deletes a Project. A running chat can prevent deletion after Station has
+put the Project on hold. The mutation invalidates `['projects']` and
+`['scheduler']` on success or failure and removes the Project's cached
+details only on success.
 
 ### `useProjectLifecycleMutation(slug: string)`
 
@@ -3808,6 +3811,11 @@ Project Room and Task room query surfaces for Project conversations.
 Adds a layout from an installed plugin to a project.
 
 ### Knowledge API Functions
+
+`listKnowledgeRoots` and `useKnowledgeRootsQuery` return the library
+registrations visible to the current caller. The Station operator also receives
+`storeRoot`. Other callers receive the registration metadata with that field
+omitted.
 
 Project Knowledge reads and writes use the active Station's authenticated
 transport. A saved encrypted broker route never sends Knowledge documents or
@@ -8695,8 +8703,7 @@ owner loads bounded body pages only after a turn is selected.
 carry the Station and authority; pass the host request scope, and an
 `isCurrent` check when the connection can change. A malformed entry is
 withheld and the page reads as `partial`. Gate on `readProjectLibraryCapability`
-(the `projectLibrary` flag); with the `project-library` preview off, routes
-answer `feature_preview_disabled`.
+(the `projectLibrary` flag). A hosted Station leaves the Library unmounted.
 
 ## Reviewed Project context and learning
 

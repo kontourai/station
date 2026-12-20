@@ -25,7 +25,10 @@ export function ProjectViewsCard({
       title="Views"
       actions={
         addView && (
-          <Button variant="ghost" onClick={addView}>
+          <Button
+            variant="ghost"
+            onClick={(event) => addView(event.currentTarget)}
+          >
             Add view
           </Button>
         )

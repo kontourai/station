@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { MS_PER_DAY } from '@kontourai/station-contracts/time';
 import { Select } from '@kontourai/ui/react';
 import { useState } from 'react';
@@ -101,7 +102,7 @@ export function LayoutEditor({
       setError('');
       setName('');
     } else {
-      setError('Could not save views in this browser.');
+      setError(`Could not save views ${currentDeviceNoun().location}.`);
     }
   }
   function patch(partial: Partial<Layout>) {
