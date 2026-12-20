@@ -4209,6 +4209,11 @@ prints one `station.home-recovery-plan/v1` object. The plan never allows apply
 
 ### `home verify`
 
+For `home verify`, `home backup`, `home restore` and `home reset`, use
+`--json` to read the result as a single JSON object on standard output.
+Station announces the selected home on standard error before acting. Keep
+the two streams separate in scripts and check the exit code.
+
 Run an integrity check over `data/orchestration.sqlite` and
 `scheduler/scheduler.sqlite` and report each one. This command does not inspect
 the home's other authentication, membership, native replay or Knowledge stores.
@@ -4269,7 +4274,8 @@ station home backup [--output=<directory>] [--home=<dir>] [--base=<dir>] [--json
 ```
 
 If `--output` is omitted, Station creates a timestamped sibling of the home.
-The destination must not already exist or be inside the home.
+Choose a new directory outside the home. Station checks the location of the
+parent directory on disk, including ancestors reached through links.
 
 New backups use `station.home-backup/v2` and retain empty directories as well
 as file content. Restore them with a CLI that supports v2; older tools refuse
@@ -4289,6 +4295,10 @@ For v2 archives, directory paths and contents must match the manifest before
 the current home is replaced. Duplicate, aliased, unsafe or incomplete directory
 plans are refused. Directory preservation does not reconcile effect history
 created after the backup or grant a restored home execution authority.
+
+Keep the backup and target home in separate directories. Neither can contain
+the other. To try a restore without replacing your home, choose a new sibling
+directory outside the backup. Leave the backup's own `home/` directory intact.
 
 The CLI identifies the result as **recovered from a copy**, prints the backup's
 snapshot time, and notes that work after that snapshot may be missing. Its JSON
@@ -4762,8 +4772,11 @@ the payload explicitly contains:
 ```
 
 Start Station with `--log` (optionally `--log=<path>`) to include recent server
-logs in the bundle. Log text and JSON-encoded configuration values pass through
-the same diagnostic redaction boundary. A bundle with log text includes a
+logs in the bundle. If the 256 KiB cutoff splits a line, Station reads up to
+64 KiB farther back to find its start before redacting it. If the start is
+still missing, Station leaves out that fragment. Log text and JSON-encoded
+configuration values pass through the same diagnostic redaction boundary.
+A bundle with log text includes a
 `sharingWarning`. Before sharing, review the logs for private host names,
 file paths and tokens in third-party error text that redaction may miss.
 
