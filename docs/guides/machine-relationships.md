@@ -206,10 +206,15 @@ fresh test. **Save computer** records the host, remote project folder and
 optional Station port (1–65535). The test checks SSH access only. Saving a
 computer grants no Task access.
 
-**Connect** verifies the Station and project folder. **Stop** closes this
-Station's tunnel and keeps the saved computer. It leaves the remote Station
-and any running Tasks alone. **Resume** checks the saved host, Station
-identity and project folder again. If any changed, check the SSH alias and
+**Connect** checks the Station and project folder. If the Station requires
+application authentication, use an enrolled Station connection. The SSH
+worker cannot enroll itself.
+
+**Stop** closes this Station's tunnel and keeps the saved computer. It
+leaves the remote Station and running Tasks alone. Starting work on the
+verified computer tries to reconnect automatically. You can also choose
+**Resume**. Both paths check the saved host, Station identity and project
+folder again. If any changed, check the SSH alias and
 folder before retrying. Add a different computer separately. A failed
 [SSH connection](../../src-server/services/ssh/ssh-environment-service.ts)
 doesn't switch the Task to a direct peer connection.

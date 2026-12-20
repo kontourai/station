@@ -64,6 +64,7 @@ interface SshComputerCreatorDialogProps {
 
 export function SshComputerCreatorDialog({
   onClose,
+  returnFocusTarget,
 }: SshComputerCreatorDialogProps) {
   const fieldId = useId();
   const devicePresentation = useDevicePresentation();
@@ -146,6 +147,7 @@ export function SshComputerCreatorDialog({
       subtitle="Station signs in over SSH and runs delegated tasks there, using that computer's own agents and files."
       closeLabel="Close SSH computer setup"
       onClose={onClose}
+      returnFocusTarget={returnFocusTarget}
       size="lg"
       footer={
         <>
