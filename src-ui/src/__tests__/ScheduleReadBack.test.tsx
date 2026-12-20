@@ -103,6 +103,22 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
     previewState.isLoading = false;
   });
 
+  test('a Project hold replaces a pending forecast without hiding the rule', () => {
+    const schedule = { kind: 'cron', expr: '0 8 * * 1-5' } as const;
+    previewState.isLoading = true;
+    const { rerender } = render(<ScheduleReadBack schedule={schedule} />);
+    expect(
+      screen.getByRole('status', { name: 'Loading next runs' }),
+    ).toBeTruthy();
+    rerender(
+      <ScheduleReadBack schedule={schedule} holdReason="Project unavailable" />,
+    );
+    expect(previewCalls.at(-1)?.cron).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
+    expect(screen.getByText(/^Weekdays at 8:00 AM/)).toBeTruthy();
+    expect(screen.getByText('Project unavailable')).toBeTruthy();
+  });
+
   test('reads the rule with the next three dates, once for Once, and about for an interval', () => {
     previewState.data = [
       '2030-01-07T08:00:00Z',

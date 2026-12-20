@@ -5,6 +5,7 @@ import {
 } from '@kontourai/station-sdk/client';
 import { useQuery } from '@tanstack/react-query';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
+import { SkeletonBlock } from '../../components/state';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 import { runInstant } from '../../utils/runTime';
@@ -122,7 +123,7 @@ function ReadBack({
     if (previewEnabled === false) return undefined;
     if (dates.length)
       return `Next: ${dates.map((time) => scheduleMoment(time, timezone)).join(' · ')}`;
-    if (isLoading) return 'Checking next runs…';
+    if (isLoading) return <SkeletonBlock count={1} label="Loading next runs" />;
     if (isError) return 'Couldn’t read the next runs.';
     return undefined;
   }
@@ -133,7 +134,11 @@ function ReadBack({
         {sentence}
         {showScheduleZone && timezone && ` · ${timezone}`}
       </p>
-      {detail && <p className="schedule-read-back__next">{detail}</p>}
+      {typeof detail === 'string' ? (
+        <p className="schedule-read-back__next">{detail}</p>
+      ) : (
+        detail
+      )}
     </div>
   );
 }
