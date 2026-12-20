@@ -8,6 +8,7 @@ import { usePlatformProfile } from '../platform/PlatformProfileContext';
 import { ActionRow } from './ActionRow';
 import { Button } from './Button';
 import { LazyBoundary } from './LazyBoundary';
+import { SkeletonList } from './Skeleton';
 import './OfflineReadingBoundary.css';
 
 const loadCopies = () => import('./OfflineSavedCopies');
@@ -106,7 +107,7 @@ export function OfflineReadingBoundary({ children }: { children: ReactNode }) {
             load={loadCopies}
             componentProps={{ binding }}
             surface={{ id: 'offline-saved-copies', label: 'saved copies' }}
-            pending={<p role="status">Loading saved copies…</p>}
+            pending={<SkeletonList count={2} label="Loading saved copies" />}
           />
         </main>
       )}

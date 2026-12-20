@@ -82,9 +82,9 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
         title={<h3>Offline reading on this device</h3>}
         description={
           <>
-            Saves recent chat text here for 24 hours, unencrypted. Anyone using{' '}
-            {currentDeviceNoun().noun} can read it, including pasted secrets.
-            Turning this off clears saved copies.
+            Anyone using {currentDeviceNoun().noun} can read unencrypted chat
+            text and pasted secrets for 24 hours. Turning this off clears
+            copies.
           </>
         }
         control={

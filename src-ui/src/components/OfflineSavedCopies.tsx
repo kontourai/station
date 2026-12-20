@@ -6,6 +6,7 @@ import {
   subscribeOfflineReading,
 } from '../lib/offlineReading';
 import { Button } from './Button';
+import { SkeletonList } from './Skeleton';
 import { ErrorState } from './state/ErrorState';
 
 /** Mounted only while reading offline. A binding change remounts this view. */
@@ -72,7 +73,7 @@ export default function OfflineSavedCopies({
         <ErrorState variant="compact" title="Couldn’t clear saved copies." />
       )}
       {!error && binding && !copies && !cleared && (
-        <p role="status">Loading saved copies…</p>
+        <SkeletonList count={2} label="Loading saved copies" />
       )}
       {!error && !cleared && copies?.length === 0 && (
         <p>

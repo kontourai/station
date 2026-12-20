@@ -1347,7 +1347,7 @@
 
   .project-page__rules-textarea,
   .project-page__ns-config-input {
-    font-size: max(16px, var(--st-body));
+    font-size: max(var(--st-field-floor), var(--st-body));
   }
 
   /* Namespace config bar: stack label/input/checkbox vertically */
