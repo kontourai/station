@@ -1174,8 +1174,8 @@ projects or requests. Controls follow the permissions confirmed by that Station.
 If a Station needs access, reconnect from the header. Usage views are saved
 separately for each Station.
 
-On a phone, open the sidebar and select
-**Dock** to bring back a hidden panel.
+On a phone, open **Account and settings** in the header, expand **Panels**
+and choose the panel you want to bring back.
 
 In **Usage & insights**, choose a UTC period, then open **Customize and save views**
 to reorder or hide widgets, compare the previous period, or save a named view.
