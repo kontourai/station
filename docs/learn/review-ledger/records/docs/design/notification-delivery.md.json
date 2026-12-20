@@ -140,7 +140,9 @@
 
     "src-ui/src/components/notifications/LazyNotificationContainer.tsx",
 
-    "src-ui/src/components/notifications/LazyNotificationContainer.css"
+    "src-ui/src/components/notifications/LazyNotificationContainer.css",
+
+    "src-ui/src/components/attention/NeedsInputReply.tsx"
   ],
 
   "checks": [
