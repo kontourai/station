@@ -270,6 +270,28 @@ describe('#2081 — the notification bell closes its own popover', () => {
     }
     await waitFor(() => expect(panel()).toBeNull());
   });
+
+  // #6215: Escape is armed with the outside press. An Escape pressed in the
+  // moment the popover first paints, before passive effects run, closes it.
+  test('Escape pressed as the popover first paints closes it', async () => {
+    renderHeader();
+    const bell = screen.getByRole('button', { name: /^Inbox/ });
+    let pressed = false;
+    const observer = new MutationObserver(() => {
+      if (!panel()) return;
+      observer.disconnect();
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      pressed = true;
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      pointerClick(bell);
+      await waitFor(() => expect(pressed).toBe(true));
+    } finally {
+      observer.disconnect();
+    }
+    await waitFor(() => expect(panel()).toBeNull());
+  });
 });
 
 /**

@@ -134,7 +134,11 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
     },
     [askClose],
   );
-  useEffect(() => {
+  // A layout effect, armed with the outside-press dismissal below: a lazily
+  // loaded menu can paint before passive effects run, and an Escape pressed
+  // in that moment must close it too (#6215). The dismiss layer is entered
+  // here as well, so the newest-menu check below is right from first paint.
+  useLayoutEffect(() => {
     if (!isOpen || !dismissible) return;
     dismissedAt.current = 0;
     const container = containerRef.current;
@@ -155,7 +159,7 @@ export function useMenuFocusHandlers<T extends HTMLElement>(
 
   // A layout effect: a lazily loaded menu can paint before passive effects
   // run, and the first outside press after that paint must still dismiss it.
-  // Its layer is registered in a passive effect, so until then it is newest.
+  // Its dismiss layer is entered by the layout effect above, before this one.
   useLayoutEffect(() => {
     if (!isOpen || !dismissible || !dismissOnOutsidePress) return;
     const onOutsidePress = (event: PointerEvent) => {
