@@ -1,0 +1,9 @@
+{
+  "revision": "9390e273ff23d680611d143ccc54fdbabff0d5cb",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Tests added for the thinking-display flag (current, 2.1.92 and 2.1.94 programs; thinking on, off and engine default), the options-shape test now pins its bundled version, and the sync-runtime refusal test pins CLAUDE_CONFIG_DIR to the home its binding key names. No citing claim about delivery or smoke confidence changes.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Tests added for the thinking-display flag (current, 2.1.92 and 2.1.94 programs; thinking on, off and engine default), the options-shape test now pins its bundled version, and the sync-runtime refusal test pins CLAUDE_CONFIG_DIR to the home its binding key names. No citing claim about delivery or smoke confidence changes.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]}
+  ]
+}
