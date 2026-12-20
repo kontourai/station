@@ -1719,7 +1719,10 @@ device to put it in that chat's composer. Saving leaves the current message in
 place; restoring replaces the destination composer's content without sending it.
 Drafts are stored in this browser or app on this device, not synced to other
 devices. Station keeps the 20 newest saved drafts, with up to five images per
-draft, and lists any dropped or unreadable images. The trash icon clears the
+draft, and lists any dropped or unreadable images. If you see **Draft not saved**,
+the message and attachments stay in the composer and your saved prompts stay
+unchanged. Check storage on this device and choose **Save current prompt** again
+before closing the chat. The trash icon clears the
 current message. Hold or focus
 either icon to read its label. Choose **Chat settings → Return in chat** to change
 Return behavior on this device. Touch devices default to a new line; desktop

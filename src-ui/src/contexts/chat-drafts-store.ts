@@ -207,11 +207,13 @@ function readState(): StoredState {
   }
 }
 
-function writeState(state: StoredState): void {
+function writeState(state: StoredState): boolean {
   try {
     window.localStorage.setItem(CHAT_DRAFTS_STORAGE_KEY, JSON.stringify(state));
+    return true;
   } catch {
-    // Draft persistence is best-effort when localStorage is unavailable/full.
+    // Automatic drafts can still be used in memory when storage is unavailable.
+    return false;
   }
 }
 
@@ -219,6 +221,13 @@ const EMPTY_QUOTES: readonly DraftQuote[] = [];
 let state = readState();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((listener) => listener());
+
+function savePortable(portable: PortableDraft[]): void {
+  const next = { ...state, portable };
+  if (!writeState(next)) throw new Error('Draft storage unavailable');
+  state = next;
+  notify();
+}
 
 export type DraftAttachmentEncoder = (
   attachment: FileAttachment,
@@ -390,7 +399,7 @@ export const chatDraftsStore = {
     name: string,
     text: string,
     attachments: readonly FileAttachment[],
-    encode: DraftAttachmentEncoder = async (attachment) => attachment,
+    encode?: DraftAttachmentEncoder,
     quotes: readonly DraftQuote[] = [],
   ): Promise<PortableDraft> {
     const createdAt = Date.now();
@@ -398,12 +407,14 @@ export const chatDraftsStore = {
     const images = attachments.filter((item) => item.type.startsWith('image/'));
     const files = attachments.filter((item) => !item.type.startsWith('image/'));
     const kept = images.slice(0, MAX_STASHED_IMAGES);
-    const draft: PortableDraft = {
+    let draft: PortableDraft = {
       id,
       name: name.trim() || text.trim().slice(0, 48) || 'Untitled draft',
       text: text.slice(0, CHAT_DRAFT_MAX_CHARS),
       createdAt,
-      attachments: [...files],
+      // Composer attachments already contain their bytes. Store the complete
+      // prompt in one write so a quota failure cannot evict an older prompt.
+      attachments: encode ? files : [...files, ...kept],
       ...(quotes.length
         ? {
             quotes: boundDraftQuotes(
@@ -418,27 +429,26 @@ export const chatDraftsStore = {
         .map((item) => item.name),
       unreadableImageNames: [],
     };
-    // Ordering guarantee: words are durable before image work can begin.
-    state = {
-      ...state,
-      portable: [draft, ...state.portable].slice(0, MAX_DRAFTS),
-    };
-    writeState(state);
-    notify();
+    savePortable([draft, ...state.portable].slice(0, MAX_DRAFTS));
+    if (!encode) return draft;
+    // When image work is needed, the words must survive an interrupted encode.
     for (const attachment of kept) {
+      const previous = draft;
       try {
-        draft.attachments.push(await encode(attachment));
+        const image = await encode(attachment);
+        draft = { ...draft, attachments: [...draft.attachments, image] };
       } catch {
-        draft.unreadableImageNames.push(attachment.name);
+        draft = {
+          ...draft,
+          unreadableImageNames: [
+            ...draft.unreadableImageNames,
+            attachment.name,
+          ],
+        };
       }
-      state = {
-        ...state,
-        portable: state.portable.map((item) =>
-          item.id === id ? { ...draft } : item,
-        ),
-      };
-      writeState(state);
-      notify();
+      savePortable(
+        state.portable.map((item) => (item === previous ? draft : item)),
+      );
     }
     return draft;
   },
