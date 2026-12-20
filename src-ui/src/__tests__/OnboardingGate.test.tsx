@@ -263,7 +263,7 @@ vi.mock('@kontourai/station-connect', async (importOriginal) => {
     ...actual,
     useConnectionStatus: () => ({ status: 'connected', reason: null }),
     useConnections: () => ({
-      apiBase: 'http://localhost:3242',
+      apiBase: activeConnectionUrl,
       activeConnection: {
         id: activeConnectionId,
         name: 'Tailnet Station',
@@ -1199,7 +1199,7 @@ describe('OnboardingGate', () => {
       </OnboardingGate>,
     );
 
-    fireEvent(window, new Event(OPEN_CONNECTIONS_MODAL_EVENT));
+    fireEvent(window, new CustomEvent(OPEN_CONNECTIONS_MODAL_EVENT));
 
     expect(screen.getByText('Connection manager: list')).toBeTruthy();
   });
@@ -1380,7 +1380,7 @@ describe('OnboardingGate', () => {
     },
   );
 
-  test('opens only the account request named by the Connections event', async () => {
+  test('opens only the named account request and closes it on Station change', async () => {
     currentStatus = chatReadyStatus();
     renderRealConnectionManager = true;
     const target = {
@@ -1417,15 +1417,16 @@ describe('OnboardingGate', () => {
     const client = new QueryClient({
       defaultOptions: { queries: { retry: false } },
     });
-    const view = render(
+    const app = () => (
       <QueryClientProvider client={client}>
         <ConnectionsProvider defaultUrl={activeConnectionUrl}>
           <OnboardingGate>
             <div>App</div>
           </OnboardingGate>
         </ConnectionsProvider>
-      </QueryClientProvider>,
+      </QueryClientProvider>
     );
+    const view = render(app());
     try {
       act(() =>
         openConnectionsModal({
@@ -1439,6 +1440,13 @@ describe('OnboardingGate', () => {
       });
       expect(await within(requests).findByText(target.deviceName)).toBeTruthy();
       expect(within(requests).queryByText('Other browser')).toBeNull();
+      const original = activeConnectionUrl;
+      activeConnectionUrl = 'https://other.example.test';
+      view.rerender(app());
+      expect(screen.queryByRole('dialog')).toBeNull();
+      activeConnectionUrl = original;
+      view.rerender(app());
+      expect(screen.queryByRole('dialog')).toBeNull();
     } finally {
       view.unmount();
       fetchFixture.mockRestore();
@@ -1467,12 +1475,6 @@ describe('OnboardingGate', () => {
       screen.getByTestId('connection-manager-pairing-payload').textContent,
     ).toBe(acceptedPayload);
 
-    // A rejected event does not pass a payload to the Join state, so the
-    // accepted offer stays reviewable while its remedy remains available.
-    expect(screen.getByText('Connection manager: pair-device')).toBeTruthy();
-    expect(
-      screen.getByTestId('connection-manager-pairing-payload').textContent,
-    ).toBe(acceptedPayload);
     expect(screen.getByRole('alert').textContent).toContain(
       PAIRING_LINK_REMEDY,
     );
@@ -1510,6 +1512,27 @@ describe('OnboardingGate', () => {
       PAIRING_LINK_REMEDY,
     );
     expect(toastMocks.showToast).not.toHaveBeenCalled();
+  });
+
+  test('routes a rejected link to the surface opening in the same turn', () => {
+    currentStatus = chatReadyStatus();
+    render(<OnboardingGate>Workspace</OnboardingGate>);
+    const reject = () =>
+      pairingDeepLinkHookMock.options?.onError(PAIRING_LINK_REMEDY);
+    act(() => {
+      openConnectionsModal({ mode: 'pair-device' });
+      reject();
+    });
+    expect(screen.getByRole('alert').textContent).toContain(
+      PAIRING_LINK_REMEDY,
+    );
+    expect(toastMocks.showToast).not.toHaveBeenCalled();
+    act(() => {
+      openConnectionsModal({ mode: 'desktop-setup' });
+      reject();
+    });
+    expect(screen.queryByTestId('connection-manager')).toBeNull();
+    expect(toastMocks.showToast).toHaveBeenCalledWith(PAIRING_LINK_REMEDY);
   });
 
   test('keeps the app usable without a setup overlay when a runtime is available', () => {

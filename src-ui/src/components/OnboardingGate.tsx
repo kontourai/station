@@ -77,13 +77,8 @@ type ConnectionModalMode =
 
 /** Only a desktop Reconnect action needs the native provisioning command. */
 async function reconnectLocalService() {
-  try {
-    const service = await import('../platform/native/localServiceReconnect');
-    return await service.reconnectLocalService();
-  } catch {
-    // The panel offers retry on false, including when the asset is unavailable.
-    return false;
-  }
+  const service = await import('../platform/native/localServiceReconnect');
+  return service.reconnectLocalService();
 }
 
 function pairingSucceeded() {
@@ -171,9 +166,17 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   const [setup, setSetup] = useState<DesktopSetupState | null>(null);
   const [localServiceOffered, setLocalServiceOffered] = useState(false);
   const [setupRequested, setSetupRequested] = useState(false);
-  const [showModal, setShowModal] = useState(false);
-  const [connectionModalMode, setConnectionModalMode] =
-    useState<ConnectionModalMode>('list');
+  const [connectionModalMode, setMode] = useState<ConnectionModalMode>();
+  const showModal = connectionModalMode !== undefined;
+  // A rejected link can follow the open or close event before React commits.
+  const showModalRef = useRef(false);
+  const setConnectionModalMode = useCallback(
+    (mode: ConnectionModalMode | undefined) => {
+      showModalRef.current = mode !== undefined;
+      setMode(mode);
+    },
+    [],
+  );
   const [focusedPairing, setFocusedPairing] = useState<{
     requestId: string;
     apiBase: string;
@@ -185,16 +188,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!focusedPairingChangedStation) return;
     setFocusedPairing(undefined);
-    setShowModal(false);
-  }, [focusedPairingChangedStation]);
+    setConnectionModalMode(undefined);
+  }, [focusedPairingChangedStation, setConnectionModalMode]);
   const [stationSetup, setStationSetup] =
     useState<OpenConnectionsModalDetail | null>(null);
   const [stationSetupOpen, setStationSetupOpen] = useState(false);
   const [stationSetupSession, setStationSetupSession] = useState(0);
-  const showModalRef = useRef(false);
-  useEffect(() => {
-    showModalRef.current = showModal;
-  }, [showModal]);
   // The request the open manager is showing a waiting view for. The shell's
   // reconciler owns its completion; the manager closes once it settles.
   const modalAwaitingRequestIdRef = useRef<string | null>(null);
@@ -203,8 +202,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     modalAwaitingRequestIdRef.current = null;
     setMismatchedRequestId(undefined);
     setFocusedPairing(undefined);
-    showModalRef.current = false;
-    setShowModal(false);
+    setConnectionModalMode(undefined);
     setPairingPayload(undefined);
     setPairingLinkError(undefined);
   };
@@ -360,16 +358,16 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   // while a tap is in flight.
   const openConnectionList = useCallback(() => {
     setConnectionModalMode('list');
-    setShowModal(true);
-  }, []);
+  }, [setConnectionModalMode]);
 
-  const openPairingPayload = useCallback((payload: string) => {
-    showModalRef.current = true;
-    setPairingLinkError(undefined);
-    setPairingPayload(payload);
-    setConnectionModalMode('pair-device');
-    setShowModal(true);
-  }, []);
+  const openPairingPayload = useCallback(
+    (payload: string) => {
+      setPairingLinkError(undefined);
+      setPairingPayload(payload);
+      setConnectionModalMode('pair-device');
+    },
+    [setConnectionModalMode],
+  );
   const reportPairingLinkError = useCallback(
     (message: string) => {
       // A linked review owns its rejection where it stays above the dialog;
@@ -389,39 +387,36 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => {
-    const showConnections = (detail?: OpenConnectionsModalDetail) => {
-      setSetupRequested(detail?.mode === 'desktop-setup');
-      if (detail?.mode === 'desktop-setup') {
-        setShowModal(false);
-        setStationSetupOpen(false);
+    const showConnections = (eventDetail?: OpenConnectionsModalDetail) => {
+      const detail = eventDetail ?? {};
+      const { mode } = detail;
+      setSetupRequested(mode === 'desktop-setup');
+      setStationSetupOpen(mode === 'connect-station');
+      if (mode === 'desktop-setup' || mode === 'connect-station') {
+        setConnectionModalMode(undefined);
+        if (mode === 'connect-station') {
+          setStationSetup(detail);
+          setStationSetupSession((session) => session + 1);
+        }
         return;
       }
-      if (detail?.mode === 'connect-station') {
-        setShowModal(false);
-        setStationSetup(detail);
-        setStationSetupSession((session) => session + 1);
-        setStationSetupOpen(true);
-        return;
-      }
-      setStationSetupOpen(false);
       setFocusedPairing(
-        detail?.mode === 'pair-host' && detail.focusRequestId
+        mode === 'pair-host' && detail.focusRequestId
           ? { requestId: detail.focusRequestId, apiBase }
           : undefined,
       );
       // Anything unrecognized falls back to the list, which is the only
       // panel that is correct for every connection state.
       setConnectionModalMode(
-        detail?.mode === 'pair-device' ||
-          detail?.mode === 'pair-code' ||
-          detail?.mode === 'discover' ||
-          detail?.mode === 'request-access' ||
-          detail?.mode === 'devices' ||
-          detail?.mode === 'pair-host'
-          ? detail.mode
+        mode === 'pair-device' ||
+          mode === 'pair-code' ||
+          mode === 'discover' ||
+          mode === 'request-access' ||
+          mode === 'devices' ||
+          mode === 'pair-host'
+          ? mode
           : 'list',
       );
-      setShowModal(true);
     };
     const openConnections = (event: Event) => {
       consumePendingConnectionsModal();
@@ -436,7 +431,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     if (pending) showConnections(pending);
     return () =>
       window.removeEventListener(OPEN_CONNECTIONS_MODAL_EVENT, openConnections);
-  }, [apiBase]);
+  }, [apiBase, setConnectionModalMode]);
 
   // The durable service can only request this one reviewed destination. Consume
   // it once and strip it immediately so refreshes do not repeatedly reopen UI.
@@ -454,8 +449,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
       `${url.pathname}${url.search}${url.hash}`,
     );
     setConnectionModalMode('devices');
-    setShowModal(true);
-  }, []);
+  }, [setConnectionModalMode]);
 
   useEffect(() => {
     if (previousConnectionEvidence.current === connectionEvidence) return;
@@ -565,7 +559,6 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           onClick: () => {
             if (exchangeAttempt) {
               setConnectionModalMode('request-access');
-              setShowModal(true);
               return;
             }
             clearPendingExchange(endpoint, requestKind, undefined, requestId);
@@ -577,7 +570,13 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     return () => {
       bannerStore.dismiss(PAIRING_APPROVAL_BANNER_ID);
     };
-  }, [pendingApproval, serverLabel, waitingForTransport, retireRequest]);
+  }, [
+    pendingApproval,
+    serverLabel,
+    waitingForTransport,
+    retireRequest,
+    setConnectionModalMode,
+  ]);
 
   // Credential repair remains available in Station details.
   // Plain reachability while the shell is up is ConnectionBannerSource
@@ -619,10 +618,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           {
             label: 'Request access',
             closesDetails: true,
-            onClick: () => {
-              setConnectionModalMode('request-access');
-              setShowModal(true);
-            },
+            onClick: () => setConnectionModalMode('request-access'),
             variant: 'secondary',
           },
         ],
@@ -639,6 +635,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     credentialMessage,
     credentialDetail,
     connectionEvidence,
+    setConnectionModalMode,
   ]);
 
   useEffect(() => {
@@ -664,8 +661,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
           closesDetails: true,
           onClick: () => {
             setPairingFailure(null);
-            setConnectionModalMode('list');
-            setShowModal(true);
+            openConnectionList();
           },
         },
       ],
@@ -677,6 +673,7 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
     pairingFailure,
     pairingFailureIsForActiveConnection,
     pairingFailureSubjectName,
+    openConnectionList,
   ]);
 
   // The shell is invariant across ready, loading, and local-service repair
