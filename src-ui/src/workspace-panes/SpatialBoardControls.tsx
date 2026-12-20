@@ -11,7 +11,7 @@ import {
   useSetSpatialBoardTitleMutation,
 } from '@kontourai/station-sdk/spatial-board';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import type { FormEvent, RefObject } from 'react';
+import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../components/Button';
 
@@ -195,18 +195,10 @@ function pinReference(
   }
 }
 
-export function AddPinForm({
-  board,
-  open,
-  onOpenChange,
-  initialFieldRef,
-}: {
-  board: SpatialBoard;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  initialFieldRef?: RefObject<HTMLSelectElement | null>;
-}) {
+export function AddPinForm({ board }: { board: SpatialBoard }) {
   const create = useCreateSpatialBoardPinMutation();
+  const [open, setOpen] = useState(true);
+  const initialFieldRef = useRef<HTMLSelectElement>(null);
   const [kind, setKind] = useState<PinKind>('task');
   const [id, setId] = useState('');
   const [scope, setScope] = useState('');
@@ -233,7 +225,12 @@ export function AddPinForm({
     <details
       className="spatial-board__add-disclosure"
       open={open}
-      onToggle={(event) => onOpenChange(event.currentTarget.open)}
+      onToggle={(event) => {
+        const expanded = event.currentTarget.open;
+        // Wait for the browser to reveal the field. Initial mount also fires toggle.
+        if (expanded && !open) initialFieldRef.current?.focus();
+        setOpen(expanded);
+      }}
     >
       <summary>Add a pin</summary>
       <form className="spatial-board__add" onSubmit={submit}>

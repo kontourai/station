@@ -1,7 +1,15 @@
 /** @vitest-environment jsdom */
 
 import { createWorkspaceSpatialBoardPaneInstance } from '@kontourai/station-contracts/workspace-spatial-board';
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 const replace = vi.fn();
@@ -222,7 +230,7 @@ describe('SpatialBoardWorkspacePane', () => {
     expect(resolutionRefetch).toHaveBeenCalledTimes(1);
   });
 
-  test('makes an empty board actionable and focuses disclosed pin controls', () => {
+  test('reopening the only pin form focuses its first field and keeps the draft', async () => {
     board.pins = [];
     const instance = createWorkspaceSpatialBoardPaneInstance('project-a');
     if (!instance) throw new Error('expected board instance');
@@ -232,11 +240,18 @@ describe('SpatialBoardWorkspacePane', () => {
         instance={instance}
       />,
     );
-    fireEvent.click(screen.getByRole('button', { name: 'Add a pin' }));
-    expect(document.querySelector('details')?.hasAttribute('open')).toBe(true);
-    expect(document.activeElement).toBe(
-      screen.getByLabelText('Reference kind'),
-    );
+    const user = userEvent.setup();
+    const disclosure = screen.getByText('Add a pin');
+    const kind = screen.getByLabelText('Reference kind');
+    const id = screen.getByLabelText('Exact reference ID');
+    expect(document.activeElement).not.toBe(kind);
+    await user.type(id, 'draft-task');
+    await user.click(disclosure);
+    expect(disclosure.closest('details')?.open).toBe(false);
+    await user.click(disclosure);
+    await waitFor(() => expect(document.activeElement).toBe(kind));
+    expect(screen.getByDisplayValue('draft-task')).toBe(id);
+    expect(create).not.toHaveBeenCalled();
   });
 
   test('does not mount performance hooks or marker attributes in an ordinary build', () => {

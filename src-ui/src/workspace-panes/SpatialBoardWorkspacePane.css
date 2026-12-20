@@ -91,7 +91,7 @@
 }
 
 .spatial-board__add-disclosure summary {
-  min-height: 2.75rem;
+  min-height: max(2.75rem, 44px);
   padding: var(--space-2) var(--space-3);
   cursor: pointer;
   font-weight: 600;
@@ -100,14 +100,6 @@
 .spatial-board__add {
   align-items: end;
   padding: 0 var(--space-3) var(--space-3);
-}
-.spatial-board__first-pin {
-  display: grid;
-  justify-items: start;
-  gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px dashed var(--spatial-board-border);
-  border-radius: var(--radius-lg);
 }
 
 .spatial-board__body {

@@ -7,8 +7,10 @@ receipts, and availability are always read from their owning feature.
 ## Pin and arrange work
 
 Open a Project, select **Files**, then choose **Add a pane** and
-**Work Board**. Enter the exact reference ID and any required owner scope
-to enable **Pin work**.
+**Work Board**. The **Add a pin** form starts open. Collapse it to make
+room for the Board. Reopening it keeps your draft and focuses **Reference
+kind**. Enter the exact reference ID and any required owner scope to enable
+**Pin work**.
 Use the exact Project **slug** for a Task and the Project ID for a Flow run.
 You can pin Projects, Tasks, Sessions, approval requests, gate or Flow runs,
 scheduled outcomes, receipts, artifacts, and Agents. Station keeps
