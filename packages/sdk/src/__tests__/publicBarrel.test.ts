@@ -102,6 +102,8 @@ const PUBLIC_QUERY_DOMAINS = [
  * inline reason.
  */
 const INTERNAL_QUERY_DOMAINS: Record<string, string> = {
+  gitStatus:
+    'projectData re-exports the public status query and types. Its location helpers stay private to the Git queries.',
   'coding-write-response':
     'Shared response reader for file and Git mutations in chatRuntimeCoding and projectData. Plugins use the public mutations.',
   taskResponse:

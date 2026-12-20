@@ -25,6 +25,7 @@ import {
   useGitCheckoutMutation,
   useGitCommitMutation,
   useGitPushMutation,
+  useGitStatusQuery,
   useReposQuery,
 } from '@kontourai/station-sdk';
 import {
@@ -278,6 +279,26 @@ describe('useReposQuery', () => {
     });
     expect(fetchMock).not.toHaveBeenCalled();
   });
+});
+
+test('the public status hook reads only the selected Project checkout', async () => {
+  const status = { isRepo: true, branch: 'topic', changes: [' M draft.md'] };
+  const fetchMock = stubFetch(() => json(200, { success: true, data: status }));
+  const queryClient = client();
+  const { result, rerender } = renderHook(
+    (projectSlug: string) =>
+      useGitStatusQuery({ projectSlug, workingDir: API_REPO.root }),
+    { initialProps: '', wrapper: wrapperFor(queryClient) },
+  );
+  expect(result.current.fetchStatus).toBe('idle');
+  rerender('acme');
+  await waitFor(() => expect(result.current.data).toEqual(status));
+  expect(urls(fetchMock)).toEqual([
+    `${ORIGIN}/api/coding/git/status?projectSlug=acme&path=%2Fwork%2Facme%2Fapi`,
+  ]);
+  expect(
+    queryClient.getQueryData(['git-status', API_REPO.root, 'acme']),
+  ).toEqual(status);
 });
 
 describe('useGitBranchesQuery', () => {

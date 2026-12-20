@@ -48,6 +48,7 @@ const expectedDependencies = new Map(
     'packages/sdk/src/query-domains/coding-write-response.ts':
       'sdk-route-adapter',
     'packages/sdk/src/query-domains/chatRuntime.ts': 'sdk-export',
+    'packages/sdk/src/query-domains/gitStatus.ts': 'sdk-route-adapter',
     'packages/sdk/src/query-domains/projectData.ts': 'sdk-route-adapter',
     'src-server/routes/projects/coding.ts': 'privileged-route',
     // The Browse route tells only the operator in person which folders are Git
