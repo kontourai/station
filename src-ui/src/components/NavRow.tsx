@@ -1,8 +1,7 @@
-import {
-  type AnchorHTMLAttributes,
-  type ButtonHTMLAttributes,
-  type ReactNode,
-  useId,
+import type {
+  AnchorHTMLAttributes,
+  ButtonHTMLAttributes,
+  ReactNode,
 } from 'react';
 import { Count } from './Count';
 import './NavRow.css';
@@ -114,14 +113,15 @@ export function PaneChooserRow({
   menuitem?: boolean;
   disabled?: boolean;
 }) {
-  const id = useId();
+  // The row is named by the words it shows, in order ("Files Add", or a
+  // closed row's name and reason). The spaces keep the words apart in that
+  // name; the flex layout draws none of them.
   return (
     <button
       type="button"
       role={menuitem ? 'menuitem' : undefined}
       className="menu-row region-chooser__row"
       aria-disabled={disabled || undefined}
-      aria-labelledby={`${id}-name${state ? ` ${id}-state` : ''}${detail ? ` ${id}-detail` : ''}`}
       onClick={(event) => {
         event.stopPropagation();
         if (!disabled) onSelect?.();
@@ -133,19 +133,19 @@ export function PaneChooserRow({
         </span>
       )}
       <span className="region-chooser__text">
-        <span id={`${id}-name`} className="region-chooser__title">
-          {name}
-        </span>
+        <span className="region-chooser__title">{name}</span>
         {detail && (
-          <span id={`${id}-detail`} className="region-chooser__detail">
-            {detail}
-          </span>
+          <>
+            {' '}
+            <span className="region-chooser__detail">{detail}</span>
+          </>
         )}
       </span>
       {state && (
-        <span id={`${id}-state`} className="region-chooser__state">
-          {state}
-        </span>
+        <>
+          {' '}
+          <span className="region-chooser__state">{state}</span>
+        </>
       )}
     </button>
   );

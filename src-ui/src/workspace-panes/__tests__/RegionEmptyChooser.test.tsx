@@ -436,9 +436,9 @@ test('the chooser puts Files, Changes and Terminal first and gates Device on its
   );
   const list = screen.getByRole('list', { name: 'Add to Right region' });
   expect(rowNames(list).slice(0, 3)).toEqual([
-    'FilesAdd',
-    'ChangesAdd',
-    'TerminalAdd',
+    'Files Add',
+    'Changes Add',
+    'Terminal Add',
   ]);
   expect(within(list).queryByRole('button', { name: /^Device/ })).toBeNull();
   harness.devicePreview = true;
