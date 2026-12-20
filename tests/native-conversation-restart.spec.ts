@@ -304,20 +304,6 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       name: 'Conversation transcript',
     });
     await expect(transcript).toContainText(prompt, { timeout: 30_000 });
-    // The resting dock is too short for a rail. Resize it as a reader would
-    // so the prompt, partial response and keyboard target all fit.
-    const handleBox = await page
-      .getByRole('separator', { name: 'Resize chat dock', exact: true })
-      .boundingBox();
-    if (!handleBox) throw new Error('Chat dock resize handle is missing');
-    const x = handleBox.x + handleBox.width / 2;
-    await page.mouse.move(x, handleBox.y + handleBox.height / 2);
-    await page.mouse.down();
-    await page.mouse.move(x, 330, { steps: 5 });
-    await page.mouse.up();
-    await expect(
-      page.getByRole('navigation', { name: 'Conversation turns' }),
-    ).toBeVisible();
     const partial = 'Partial answer for the design.';
     stream.text(partial);
     await expect(transcript).toContainText(partial);
@@ -437,6 +423,20 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
         await expect.soft(row).toHaveAttribute('data-status-rung', 'blocked');
         await expect.soft(row).toContainText('Blocked');
       }
+      // The resting dock is too short for a rail. Resize it as a reader would
+      // so the prompt, partial response and keyboard target all fit.
+      const handleBox = await page
+        .getByRole('separator', { name: 'Resize chat dock', exact: true })
+        .boundingBox();
+      if (!handleBox) throw new Error('Chat dock resize handle is missing');
+      const x = handleBox.x + handleBox.width / 2;
+      await page.mouse.move(x, handleBox.y + handleBox.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(x, 330, { steps: 5 });
+      await page.mouse.up();
+      await expect(
+        page.getByRole('navigation', { name: 'Conversation turns' }),
+      ).toBeVisible();
       const tick = page
         .getByRole('navigation', { name: 'Conversation turns' })
         .getByRole('button', { name: /Read the design.*Outcome unknown/ });
@@ -476,6 +476,8 @@ test('delegated Chat preserves one unknown outcome through a same-home restart',
       return receipts[0]!.eventId;
     };
     const receipt = await verify('before');
+    // Start the reader cold after restart, with the same paired browser.
+    await page.goto('about:blank');
     await stopStation(live);
     await startStation(live, false, {
       ...lifecycle,
