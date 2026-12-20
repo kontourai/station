@@ -433,9 +433,10 @@ describe('project layout chips in the real sidebar (#2063)', () => {
     expect(chip('Session board').getAttribute('aria-current')).toBe('page');
   });
 
-  test('a project with no layouts still offers Overview', () => {
+  test('a project with no layouts still offers Overview', async () => {
     layouts.data = [];
     renderSidebar(<ProjectSidebar />);
+    await screen.findByRole('toolbar', { name: 'Demo views in sidebar' });
 
     expect(chip('Overview').getAttribute('aria-current')).toBe('page');
     expect(chipRow().querySelectorAll('button')).toHaveLength(1);

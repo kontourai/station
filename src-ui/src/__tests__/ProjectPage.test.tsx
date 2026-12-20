@@ -22,6 +22,10 @@ import {
 } from '@kontourai/station-contracts/workspace-device-pane';
 import { paneAdaptationFromLayoutTab } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
 import { StationHttpError } from '@kontourai/station-sdk/client';
+import type {
+  ProjectWorkspacePaneAvailabilityProjection,
+  ProjectWorkspacePaneCatalog,
+} from '@kontourai/station-sdk/workspace-pane';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
@@ -85,9 +89,9 @@ const sdkMocks = vi.hoisted(() => ({
   layoutsLoading: false,
   layoutsError: false,
   refetchLayouts: vi.fn(),
-  panes: [] as any[],
-  paneInstances: [] as any[],
-  paneAvailability: [] as any[],
+  panes: [] as ProjectWorkspacePaneCatalog['descriptors'],
+  paneInstances: [] as ProjectWorkspacePaneCatalog['instances'],
+  paneAvailability: [] as ProjectWorkspacePaneAvailabilityProjection[],
   paneCatalogError: false,
   refetchPanes: vi.fn(),
   librarySupported: true,
@@ -418,7 +422,9 @@ function codingPaneAdaptation(label: string, layoutSlug: string) {
 }
 
 /** The server availability projection for a pane nothing is wrong with. */
-function availableFor(descriptorId: string) {
+function availableFor(
+  descriptorId: ProjectWorkspacePaneAvailabilityProjection['descriptorId'],
+): ProjectWorkspacePaneAvailabilityProjection {
   return {
     descriptorId,
     availability: {
@@ -847,13 +853,17 @@ describe('ProjectPage (#762 query-failure regression)', () => {
     expect(navigationMocks.navigate).not.toHaveBeenCalled();
   });
 
-  async function filesPicker(projectId = projectFixture.id) {
+  function seedFilesPane(projectId: string) {
     const descriptor = WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR;
     const instance = createWorkspaceCodingFileBrowserPaneInstance(projectId);
     if (!instance) throw new Error('Expected a Files occurrence');
     sdkMocks.panes = [descriptor];
     sdkMocks.paneInstances = [instance];
-    const catalog = availableFor(descriptor.id);
+    return availableFor(descriptor.id);
+  }
+
+  async function filesPicker(projectId = projectFixture.id) {
+    const catalog = seedFilesPane(projectId);
     sdkMocks.paneAvailability = [
       {
         ...catalog,
@@ -891,22 +901,18 @@ describe('ProjectPage (#762 query-failure regression)', () => {
   });
 
   test('Files offers Project settings when the server reports a missing workspace', async () => {
-    const descriptor = WORKSPACE_CODING_FILE_BROWSER_PANE_DESCRIPTOR;
     sdkMocks.project = { ...projectFixture, workingDirectory: '' };
-    sdkMocks.panes = [descriptor];
-    sdkMocks.paneInstances = [
-      createWorkspaceCodingFileBrowserPaneInstance(projectFixture.id),
-    ];
+    const catalog = seedFilesPane(projectFixture.id);
     sdkMocks.paneAvailability = [
       {
-        descriptorId: descriptor.id,
+        descriptorId: catalog.descriptorId,
         availability: {
           state: 'not-configured',
           reason: { code: 'missing-workspace', source: 'context' },
           action: { type: 'setup', code: 'select-workspace' },
         },
         input: {
-          ...availableFor(descriptor.id).input,
+          ...catalog.input,
           context: { project: 'present', workspace: 'missing' },
         },
       },

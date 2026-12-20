@@ -9,7 +9,11 @@ export async function openProjectPane(
 ) {
   const project = `/projects/${encodeURIComponent(slug)}`;
   await page.goto(`${ui}${project}`);
-  await page.getByRole('tab', { name: 'Files', exact: true }).click();
+  // A restored dock can have a Files tab of its own.
+  await page
+    .getByRole('tablist', { name: / views$/ })
+    .getByRole('tab', { name: 'Files', exact: true })
+    .click();
   await expect(page).toHaveURL((url) => url.pathname === `${project}/files`);
   await page.getByRole('button', { name: 'Add a pane', exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Add a pane', exact: true });
