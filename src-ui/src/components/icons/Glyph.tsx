@@ -288,6 +288,14 @@ export const SidebarGlyph = /* @__PURE__ */ glyph(
 export const SunGlyph = /* @__PURE__ */ glyph(
   'M8 3.5v-2m0 13v-2m4.5-4.5h2m-13 0h2m7.7-3.2 1.4-1.4m-9.2 9.2 1.4-1.4m6.4 0 1.4 1.4M3.4 3.4l1.4 1.4M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Z',
 );
+/**
+ * A speech bubble giving off sound: Talk, a spoken exchange with an agent.
+ * The bubble is what tells it from `MicGlyph`, which is dictation into a
+ * draft, and the waves are what tell it from `MessageGlyph`.
+ */
+export const TalkGlyph = /* @__PURE__ */ glyph(
+  'M1.5 3h7.5v6.5H5.3L3.3 12V9.5H1.5V3ZM11.4 4.2a3.4 3.4 0 0 1 0 4.1M13.3 2.4a5.9 5.9 0 0 1 0 7.7',
+);
 export const TargetGlyph = /* @__PURE__ */ glyph(
   'M8 2.5a5.5 5.5 0 1 0 0 11 5.5 5.5 0 0 0 0-11Zm0 3a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5Zm0 1.5v1',
 );

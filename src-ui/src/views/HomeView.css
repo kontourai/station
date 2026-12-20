@@ -155,6 +155,12 @@
    (it is cut with an ellipsis, see ListRefresh.css), never the title. */
 .home-view__section-heading > h2 {
   flex: none;
+  /* Home's two top-level sections sit over lists whose rows read 14px, so
+     they take the title step, not a page section's 15px. Without a size this
+     was the browser's own heading (24px bold), which no Text size reached. */
+  font-size: var(--st-title);
+  font-weight: var(--st-w-strong);
+  line-height: var(--st-leading-tight);
   white-space: nowrap;
 }
 .home-view__recent .empty__action button {
@@ -178,6 +184,53 @@
   --inbox-row-line: 22px;
   --inbox-row-pad-block: var(--space-5);
   --inbox-row-pad-inline: var(--space-2);
+}
+/* Tasks that read the same, folded to one line of the list: the shared
+   disclosure, the name they share, then how many. Its ends sit on the rows'
+   own text column and status edge (the row's border, Home's inline pad and,
+   on a hover row, the unread gutter). */
+.home-view__repeated-toggle {
+  width: 100%;
+  min-height: var(--touch-target-min, 44px);
+  gap: var(--k-space-2);
+  padding-block: var(--k-space-2);
+  padding-inline: calc(1px + var(--k-space-1) + var(--k-space-3))
+    calc(1px + var(--k-space-1));
+}
+.home-view__repeated--touch > .home-view__repeated-toggle {
+  padding-inline: calc(1px + var(--k-space-3));
+}
+.home-view__repeated-toggle:focus-visible {
+  outline-offset: -2px;
+}
+.home-view__repeated-toggle > .disclosure-toggle__label {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--k-space-3);
+}
+.home-view__repeated-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--st-prose);
+  font-weight: var(--st-w-medium);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.home-view__repeated-toggle .count-pill {
+  flex: none;
+}
+/* Opened: a rail down the Tasks' leading edge groups them. It hangs in the
+   page gutter, so these rows keep the column and width of every other row. */
+.home-view__task-list.home-view__repeated-list {
+  margin: 0;
+  margin-inline-start: calc(var(--k-border-thick) * -1);
+  border-top: 0;
+  border-inline-start: var(--k-border-thick) solid var(--k-line);
+}
+.home-view__repeated-list > li:last-child {
+  border-bottom: 0;
 }
 .home-view__task-copy {
   min-width: 0;
@@ -281,8 +334,11 @@
 /* A recency bucket inside the Earlier tail — one level quieter than the
    lane label above it. */
 .home-view__group-label {
-  /* The words and their face are WorkGroupLabel's; this is placement. */
+  /* The words and their face are WorkGroupLabel's; this is placement. Room
+     above at every width: a lane heading belongs to the list under it, not
+     to the one that ends above it. */
   margin: 0 0 4px;
+  padding-block-start: var(--k-space-4);
   font-size: inherit;
 }
 
@@ -319,6 +375,9 @@
      picker, the engine picker, then Start. */
   .home-view__start .start-composer--first-run .start-composer__actions {
     flex-direction: column;
+    /* One column: a wrapping column takes its widest row's full width, so a
+       long model name pushed every row past the box. */
+    flex-wrap: nowrap;
     align-items: stretch;
   }
   .home-view__start

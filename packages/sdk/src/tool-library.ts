@@ -1,4 +1,8 @@
-import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import type {
+  AgentSpec,
+  AgentStationToolsDraft,
+  AgentStationToolsView,
+} from '@kontourai/station-contracts/agent';
 import type {
   OwnAccessView,
   ToolAccessRequest,
@@ -109,6 +113,49 @@ export const useProjectAuthoredAgents = (
     `/projects/${encodeURIComponent(project)}/agents`,
     enabled,
   );
+/**
+ * #6067: what a new chat on an Agent gets from its Station tools server, as
+ * the Station decides it. `draft` carries the editor's unsaved choices.
+ * `null` means this Station cannot answer: it predates the read, or has no
+ * such Agent.
+ */
+export async function readAgentStationTools(
+  client: ToolLibraryClient,
+  slug: string,
+  draft?: AgentStationToolsDraft,
+  signal?: AbortSignal,
+): Promise<AgentStationToolsView | null> {
+  const query = draft
+    ? `?draft=${encodeURIComponent(JSON.stringify(draft))}`
+    : '';
+  const response = await getJson(
+    `${client.apiBase}/agents/${encodeURIComponent(slug)}/station-tools${query}`,
+    { ...client.options, signal },
+  );
+  if (response.status === 404) return null;
+  return (await readEnvelopeOrThrow<AgentStationToolsView>(response)) ?? null;
+}
+export function useAgentStationTools(
+  client: ToolLibraryClient,
+  slug: string,
+  draft?: AgentStationToolsDraft,
+  enabled = true,
+) {
+  const draftKey = draft ? JSON.stringify(draft) : '';
+  return useQuery({
+    queryKey: [
+      ...key(client, `/agents/${slug}/station-tools`),
+      draftKey,
+    ] as const,
+    queryFn: ({ signal }) => readAgentStationTools(client, slug, draft, signal),
+    placeholderData: undefined,
+    enabled: enabled && slug.length > 0,
+    gcTime: 0,
+    staleTime: 0,
+    retry: false,
+    refetchOnWindowFocus: true,
+  });
+}
 export function useToolLibraryChange(client: ToolLibraryClient) {
   const queryClient = useQueryClient();
   return useMutation({

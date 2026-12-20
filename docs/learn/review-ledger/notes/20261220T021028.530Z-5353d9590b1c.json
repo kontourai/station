@@ -1,0 +1,7 @@
+{
+  "revision": "c21bc22ed70f70cc0a9b4434c729c94b9a57adba",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Working still names a running chat. A Last known Working row keeps that word with the Last known prefix and no longer pulses. The getting-started Working shelf claim is unchanged.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx"]}
+  ]
+}

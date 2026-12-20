@@ -1106,7 +1106,9 @@ When a running conversation is designated as the person's coordinator, its
 next turn also acquires Station tools. An engine with per-Session refresh
 updates that Session; another supported engine starts a successor through this
 same continuity path. The chat identifies a restart to acquire tools. An
-engine declaring tool servers unsupported can remain designated; the chat and
+engine that cannot carry a coordinator's tool server (one declaring tool
+servers unsupported, or one that takes only a chat's default Station tools,
+as Muse and the Copilot SDK do) can remain designated; the chat and
 Home explain that it can receive updates but cannot act through those tools.
 
 ## Lifecycle control commands

@@ -47,7 +47,7 @@ preferences. The document holds:
 
 An appearance is `{ version: 1, name, palette, css, visual? }`. The name refuses
 control and bidirectional formatting characters, which could reorder the
-preview bar's "proposed by an agent" line. The palette has an
+preview bar's "Agent proposal" title. The palette has an
 optional entry per mode (`dark`, `light`) with `roles`, a map over
 `APPEARANCE_ROLE_PROPERTIES` (the same list the color-theme catalog reads),
 and `accent`, one hex that supplies brand, action and focus with a derived
@@ -174,8 +174,12 @@ standing grants a person sets: the approval mode sheet with its full-access
 confirm, allowing agents to control devices, people's roles, and the
 integration trust and editor panels, the ACP session mode sheet (it applies
 a mode at once), default approval modes for the account and for an Agent,
-memory review, device sharing and personal access tokens. Any notification
-that carries actions registers, not only tool-approval and pairing toasts.
+memory review, device sharing and personal access tokens. A notification
+registers when it is an approval, a pairing request, or carries a command
+(Allow, Undo). One whose only action opens a destination (Open on a finished
+turn) does not: it grants nothing, and the destination registers its own
+decision. Registering every notification with an action turned a person's
+background off, and Keep off, for as long as a finished-turn notice showed.
 Each owner
 calls `useDecisionSurface(id)` (a layout effect, so the sheet is off before
 the browser paints the decision), and ids come from one typed list.
@@ -228,7 +232,24 @@ The bar must not be hideable or spoofable by the CSS it previews:
   screen is read by switching `data-theme` and back in one synchronous task;
   a root-theme observer sees two attribute records). The bar's direction is
   pinned left to right, which `all: initial` does not reset.
-- Escape reverts. Whatever else fails, the countdown reverts.
+- Escape reverts. Whatever else fails, the countdown reverts. The bar offers
+  Escape only where a keyboard is likely (a fine pointer that hovers).
+- The bar is fixed to the bottom edge, so its content stands clear of it: the
+  safe-area inset (from `env()` and from the Android app's inset bridge, read
+  directly, because the previewed CSS could set the `--safe-*` properties)
+  under 12px of its own padding, at least 16px from each side, and on a touch
+  screen at least 24px from the bottom. Android can report no bottom inset
+  while the display's rounded corners and gesture bar cover that strip.
+- It is one row at every width: two lines of text and the two buttons beside
+  them, in a neutral light or dark palette chosen from `data-theme` (an
+  attribute the previewed CSS cannot write; its colours stay literal). The
+  bar draws with Station's DM Sans, not the platform `system-ui` face, so a
+  background name such as **River valley** stays whole on a Linux system
+  font. The title names what the person picked, a background's own name when
+  they changed only the background, and leads with "Agent proposal" for a
+  proposal. The line under it counts down; while Keep is off it says why or
+  what to do instead, and a line across the bar's top edge drains with the
+  time left.
 
 `* { display: none !important }` includes `<html>`, which removes every box
 on the page including the bar; that preview cannot be kept and reverts on
@@ -253,7 +274,12 @@ of those elements the page has.
 on, with descriptions: the sidebar, the three dock regions (`data-region`),
 the chat header, the transcript, a person's and an agent's message, the
 composer, a dialog panel, a menu and a button. Class names are not part of
-the contract.
+the contract. The two message hooks sit on different elements. An agent's
+message is its row, the text and its footer. A person's message is the bubble
+itself: the row around it only lays the bubble and its controls out, so a
+theme that filled the row drew an empty slab beside the bubble
+(`MessageBubble.tsx`; `chat-message-appearance.browser.test.tsx` renders
+both).
 
 ## Recovery and pre-paint
 
@@ -334,7 +360,7 @@ the cache; a network failure keeps it.
   `decision-surfaces.test.tsx`: permission request, tool approval, URL input
   request, proposed change, exact request, device pairing, needs-input reply,
   terminal run, job, automation and check-back proposals, approval mode,
-  notifications with actions, account and Agent approval defaults, memory
+  notifications with a command, account and Agent approval defaults, memory
   review, people roles, access tokens). The rest are one-line calls verified
   by review only. A new decision surface that forgets the hook is not
   suspended.
@@ -370,6 +396,23 @@ decision surfaces draw an opaque panel over it (see Approval surfaces are out
 of reach). Older parsers
 reject this field. To exchange a theme with an older Station, choose Plain
 or an embedded image before exporting.
+
+A scene is pinned to the window, so text in a column can scroll over any
+part of it. The chrome it shows through (the folded sidebar, a dock's bar
+and the composer's frame) keeps 72% of the panel, the share at which a bar's
+title, subtitle and icons keep their contrast over every scene at full
+strength in both themes. The dock's chat list and phone inbox take the same
+share; its details card and inline inspector, which hold muted labels and
+links, stand on the whole panel. Replies stay on the transcript's own dimmed
+strip. On a phone, where the scene is drawn taller, a page's content stands
+on a veil of the page color whose share is `1 − 0.2 / strength`: 69% at
+River valley's stock 65%, lighter for a fainter scene and none below 20%.
+The veil ends with the content, and a route that paints its own background
+keeps it; a wider window has none. The typed visual sheet
+([`visual-css.ts`](../../src-ui/src/lib/custom-appearance/visual-css.ts)) owns
+these shares, and
+[a browser test](../../src-ui/src/__tests__/dock-chrome-landscape.browser.test.tsx)
+measures the contrast they give.
 
 An uploaded picture can have a bright or dark patch under any line of text.
 Reply rows, inbox items, the composer and inline details use the theme’s

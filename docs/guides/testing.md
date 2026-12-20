@@ -1620,6 +1620,47 @@ and grafts are disabled for every Git read. A conflict resolution, an edit
 amended into the merge, a new non-merge commit, a new branch, a tag, or any
 Git or network failure runs every lane. The required CI checks still gate the combined head.
 
+**A pass is recorded, so repeating a dropped push does not repeat its checks
+([#6676](https://github.com/kontourai/station/issues/6676)).** Git opens the
+connection to the remote before it runs `pre-push`, and that connection stays
+idle until the hook exits. GitHub closes an SSH session left idle for about six
+minutes (361 s measured on 2026-12-18). A push whose checks queued that long
+for a [heavy-check slot](#host-heavy-check-slots) passes them, and git then
+reports `Connection to github.com closed by remote host` and moves no ref. The
+hook cannot keep a connection alive that was opened before it started, so its
+last step records the pass and its first step lets the same push through
+without running a check. `scripts/lib/prepush-pass-record.mjs` owns the rule.
+
+- The record is `station-prepush-pass.json` in the worktree's own Git
+  directory. It is reused only when all of these still hold: the remote name
+  and address; the ref lines git hands the hook (each local ref and commit,
+  each remote ref and the commit the remote holds); `HEAD`, with no uncommitted
+  change and no untracked file; the commit behind the base ref
+  (`STATION_BASE_REF`, default `origin/main`); the Node version, platform and
+  architecture; and an age under one hour.
+- Anything else runs every check, as before: no record, an unreadable or
+  malformed one, a different commit or destination, a moved base, a changed
+  working tree, or any Git failure while deciding. A refused push records
+  nothing. A push that lands moves the remote ref, so its record never matches
+  again.
+- The hook's last line says whether the pass was recorded, and why not when it
+  was not (a working tree with uncommitted or untracked files is the usual
+  reason). After five minutes or more on an SSH remote it also says that the
+  connection has probably been closed and that pushing again does not repeat
+  the checks.
+- `git push --dry-run origin <branch>` runs the same hook and records the same
+  pass, so the push that follows it reuses the record and no check runs while
+  its connection is open.
+- A client keepalive prevents the hangup: idle sessions with
+  `ServerAliveInterval` 20 and 30 were still open after 25 minutes on the same
+  day. Station does not set one. The only repository-scoped place for it is a
+  local `core.sshCommand`, which would replace your own ssh command and is a
+  key Station's coding routes refuse to read a repository with. To set it for
+  yourself, add `ServerAliveInterval 30` under `Host github.com` in
+  `~/.ssh/config`.
+- The record is a convenience for repeating one push. It is not a verification
+  receipt, and writing one by hand is the same as `--no-verify`.
+
 **Slow hardware raises `STATION_TRANSFER_CAPTURE_TIMEOUT_MS` (#1279).** Each
 capture is bounded by a liveness timeout that defaults to 60 000 ms,
 calibrated at just under 28 s on the reference Mac. It is a dead-child guard,
@@ -1652,7 +1693,10 @@ is a real finding: raise the fixture envelope only with a matching
 the context Station itself puts in front of every engine session: the
 `tools/list` of each built-in MCP server (name, description and input schema)
 and Station's injected text (orchestration instructions, workload budget,
-chat-image line). station-control is measured twice: `bound`, the listing
+chat-image line). `stationControlDefaultToolListJsonBytes` and
+`stationInstructionsDefaultSetClaudeBytes` measure what a person's own chat is
+given by default (#6067): the default orchestration tools, and Claude's
+instructions for them. station-control is measured twice: `bound`, the listing
 Claude's in-process delivery receives, and `delegated-custody`, the subset ACP
 engines, and Codex without its bound channel, list. `codexBoundToolsJsonBytes`
 measures the `dynamicTools` Codex's bound channel offers at thread start, the
@@ -2320,7 +2364,10 @@ photographed, recorded per screen as `uiAudit` in `gallery/capture.json`
   the 44px rule: about 1,370 of 1,672 desktop controls measured under 44px
   when it was introduced, so it would measure the desktop design, not defects;
 - horizontal overflow: the document scrolling sideways, and elements that
-  cross the viewport edge without an on-screen scroller or a narrower clip;
+  cross the viewport edge without an on-screen scroller or a narrower clip.
+  A full-width clip still contains decorative overflow the user cannot
+  reach (`aria-hidden` with `pointer-events: none`); interactive content
+  cut off at the viewport edge remains a finding;
 - blocking (serious/critical) axe violations, through
   `getBlockingAccessibilityViolations`.
 
@@ -2969,6 +3016,11 @@ whole test run.
   slotted pre-push step, the hook reports an infrastructure failure, prints
   the reproduction command, and refuses the push. A check that reaches a
   finding prints its own guidance and also refuses the push.
+- A pre-push step that waits here does so while git holds its connection to
+  the remote open. After about six minutes GitHub closes an SSH session, and
+  the push fails although every check passed. The hook records the pass, so
+  [the same push made again](#pre-push-orchestration-transfer-gate) skips the
+  queue and the checks.
 - A slotted check started inside another one (for example `test:focused`
   inside `docs:truth:gate`) runs under its ancestor's slot and prints one line
   naming it. `STATION_HEAVY_CHECK_SLOT_HELD` names the holder's exact claim

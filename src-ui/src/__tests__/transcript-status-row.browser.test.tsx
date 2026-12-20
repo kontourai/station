@@ -296,6 +296,10 @@ for (const [width, viewport] of VIEWPORTS) {
       try {
         await settledAtTail(page);
         await setStatus(page, 'working');
+        const atEnd = {
+          log: (await transcript(page).boundingBox())!,
+          pill: (await pill(page, 'working').boundingBox())!,
+        };
         const scrolled = await page.evaluate(() => {
           const log = document.querySelector('.chat-messages') as HTMLElement;
           log.dispatchEvent(
@@ -317,13 +321,26 @@ for (const [width, viewport] of VIEWPORTS) {
             .top;
         });
         expect(after).toBeCloseTo(scrolled, 0);
-        // The pill sits in the composer beside Scroll to bottom, over nothing.
-        const shown = (await pill(page, 'working').boundingBox())!;
-        const log = (await transcript(page).boundingBox())!;
-        expect(shown.y).toBeGreaterThanOrEqual(log.y + log.height - 0.5);
+        // Scroll to bottom took no line: the transcript's box is the one it
+        // had, and the status still floats on its line with the control
+        // beside it, clear of it.
+        expect((await transcript(page).boundingBox())!).toEqual(atEnd.log);
         expect(
           await page.locator('.chat-dock__body[data-status-floats]').count(),
-        ).toBe(0);
+        ).toBe(1);
+        const shown = (await pill(page, 'working').boundingBox())!;
+        const control = (await page
+          .getByRole('button', { name: 'Scroll to bottom' })
+          .boundingBox())!;
+        expect(shown.y).toBeCloseTo(atEnd.pill.y, 0);
+        expect(overlaps(shown, control)).toBe(false);
+        expect(shown.y + shown.height / 2).toBeCloseTo(
+          control.y + control.height / 2,
+          0,
+        );
+        expect(control.y + control.height).toBeLessThanOrEqual(
+          atEnd.log.y + atEnd.log.height,
+        );
         expect(errors).toEqual([]);
       } finally {
         await browser.close();
@@ -438,7 +455,8 @@ test('the pill keeps clear of the turn rail steps', async () => {
       expect(overlaps(target, shown)).toBe(false);
     }
     const raised = await stepClearance(page);
-    // Scrolled up, the pill is back in the composer: the steps come down.
+    // Scrolled up, Scroll to bottom joins the pill in its band: the steps
+    // stay where they were, clear of both.
     await page.evaluate(() => {
       const log = document.querySelector('.chat-messages') as HTMLElement;
       log.dispatchEvent(
@@ -447,9 +465,14 @@ test('the pill keeps clear of the turn rail steps', async () => {
       log.scrollTop -= 400;
       log.dispatchEvent(new Event('scroll'));
     });
-    await page.getByRole('button', { name: 'Scroll to bottom' }).waitFor();
+    const control = page.getByRole('button', { name: 'Scroll to bottom' });
+    await control.waitFor();
     await frames(page);
-    expect(await stepClearance(page)).toBeLessThan(raised - 30);
+    expect(await stepClearance(page)).toBe(raised);
+    for (const step of await steps.all())
+      expect(
+        overlaps((await step.boundingBox())!, (await control.boundingBox())!),
+      ).toBe(false);
     expect(errors).toEqual([]);
   } finally {
     await browser.close();
