@@ -49,8 +49,10 @@ checks eligibility again when Continue is requested.
 
 Every conversation uses the chat dock's reading surface and header, including
 conversations discovered in another coding app. A quiet "Started in Claude Code"
-(or the observed app name) identifies origin. Discovery is not evidence of running
-work; history uses source-event time and remains separate from active work.
+(or the observed app name) identifies origin. A task delegated to a paired
+Station says "Task on" and that Station's name instead. Discovery is not
+evidence of running work; history uses source-event time and remains separate
+from active work.
 
 Opening a conversation or typing does not migrate it. One compact
 **Continue in Station** action sits with the origin (the dock title bar, a
