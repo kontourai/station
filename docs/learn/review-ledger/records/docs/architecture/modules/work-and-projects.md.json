@@ -126,7 +126,9 @@
 
     "src-server/runtime/routes/setup-bundle-routes.ts",
 
-    "src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts"
+    "src-server/runtime/routes/__tests__/setup-bundle.routes.test.ts",
+
+    "src-server/runtime/routes/__tests__/task-relationship-authority.test.ts"
   ],
 
   "checks": []

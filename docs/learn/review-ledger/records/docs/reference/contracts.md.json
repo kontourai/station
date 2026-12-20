@@ -488,7 +488,13 @@
 
     "packages/contracts/src/__tests__/open-factory-run.test.ts",
 
-    "packages/contracts/src/open-factory-run.ts"
+    "packages/contracts/src/open-factory-run.ts",
+
+    "packages/contracts/src/task-lane.ts",
+
+    "packages/contracts/src/__tests__/task-lane.test.ts",
+
+    "src-ui/src/__tests__/work-status.test.ts"
   ],
 
   "checks": [

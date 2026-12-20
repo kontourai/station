@@ -1,0 +1,75 @@
+{
+  "revision": "96666ccc4f5ce1cd42af84a82011afc1580d518a",
+
+  "notes": [
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Traced both discovery passes through the durable room binding, current Project and Task identity checks and per-Conversation access. The dispatch fact requires the same readable Conversation on both passes. The mounted reader regression covers replacement during authority preparation and revoked access. After rebuilding at d78567d710, the isolated Station reopened the original Task and workspace binding from both Home and the board. The one independent request and answer remained. The list included one readable Conversation and no lead Session.","inputs":["docs/architecture/modules/work-and-projects.md","src-server/routes/orchestration/tasks.ts","src-server/runtime/routes/task-inbox-projection.ts","src-server/runtime/routes/__tests__/task-relationship-authority.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the Task list and pull request listing against the mounted reader. A linked chat and a request still starting can supply a Conversation ID without confirming dispatch. An inaccessible request supplies no dispatch marker. Pull request grouping continues to consume only readable IDs.","inputs":["docs/reference/api.md","packages/contracts/src/task-graph.ts","src-server/routes/orchestration/tasks.ts","src-server/runtime/routes/task-inbox-projection.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked deriveTaskLane with manual links, no lead, a dispatched request, outstanding questions, an unreadable lead and a completed Task. The new rung uses the existing In progress label and Open Task action. A dispatch adds no live Session evidence. Verified with the controlled provider at 390 and 1440 px in both themes. The Task remained idle with In progress shown on Home and the board.","inputs":["docs/reference/contracts.md","packages/contracts/src/task-graph.ts","packages/contracts/src/task-lane.ts","packages/contracts/src/__tests__/task-lane.test.ts","src-ui/src/__tests__/work-status.test.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"TaskListRecord already includes the work-chat presentation contract. The optional dispatch marker survives list consumption on Home and the board. Existing servers may omit it. No SDK action, cache key or request changes.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The inbox projection still owns request-local access. Task room publication and the Board store remain separate. The module map and shared-channel design require no routing changes.","inputs":["docs/architecture/modules/work-and-projects.md"]},
+
+    {"path":"docs/glossary.md","note":"The list-only field changes no durable Task, tracker update or resume rule. Checked the contract routing and public integration guide. No new client entrypoint or configuration.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The list-only field changes no durable Task, tracker update or resume rule. Checked the contract routing and public integration guide. No new client entrypoint or configuration.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"packages/contracts/AGENTS.md","note":"The list-only field changes no durable Task, tracker update or resume rule. Checked the contract routing and public integration guide. No new client entrypoint or configuration.","inputs":["docs/reference/contracts.md"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"The optional dispatch marker grants no execution or transcript access. Checked the terminal boundary, shared-channel and integration references. No endpoint or credential changes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"The optional dispatch marker grants no execution or transcript access. Checked the terminal boundary, shared-channel and integration references. No endpoint or credential changes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The optional dispatch marker grants no execution or transcript access. Checked the terminal boundary, shared-channel and integration references. No endpoint or credential changes.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"The existing Task list type carries the optional fact. SDK installation, package boundaries and external integration steps remain unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"The existing Task list type carries the optional fact. SDK installation, package boundaries and external integration steps remain unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the projection against Task identity, tracker status, ended Task resume, room, composer and integration claims. TaskRecord stays unchanged. Lead assignment, question precedence, tracker sync, publication and execution continue to use their existing owners.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the projection against Task identity, tracker status, ended Task resume, room, composer and integration claims. TaskRecord stays unchanged. Lead assignment, question precedence, tracker sync, publication and execution continue to use their existing owners.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/design/ended-task-resume.md","note":"Reviewed the projection against Task identity, tracker status, ended Task resume, room, composer and integration claims. TaskRecord stays unchanged. Lead assignment, question precedence, tracker sync, publication and execution continue to use their existing owners.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the projection against Task identity, tracker status, ended Task resume, room, composer and integration claims. TaskRecord stays unchanged. Lead assignment, question precedence, tracker sync, publication and execution continue to use their existing owners.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the projection against Task identity, tracker status, ended Task resume, room, composer and integration claims. TaskRecord stays unchanged. Lead assignment, question precedence, tracker sync, publication and execution continue to use their existing owners.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed the projection against Task identity, tracker status, ended Task resume, room, composer and integration claims. TaskRecord stays unchanged. Lead assignment, question precedence, tracker sync, publication and execution continue to use their existing owners.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the projection against Task identity, tracker status, ended Task resume, room, composer and integration claims. TaskRecord stays unchanged. Lead assignment, question precedence, tracker sync, publication and execution continue to use their existing owners.","inputs":["packages/contracts/src/task-graph.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The Task list attaches a reader-specific presentation object and the pull request list takes only its authorized IDs. Checked the route against the room, tracker, lead wake, Basis and SDK callers. It performs no dispatch, mutation or extra request.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"The Task list attaches a reader-specific presentation object and the pull request list takes only its authorized IDs. Checked the route against the room, tracker, lead wake, Basis and SDK callers. It performs no dispatch, mutation or extra request.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The Task list attaches a reader-specific presentation object and the pull request list takes only its authorized IDs. Checked the route against the room, tracker, lead wake, Basis and SDK callers. It performs no dispatch, mutation or extra request.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/tracker-backed-tasks.md","note":"The Task list attaches a reader-specific presentation object and the pull request list takes only its authorized IDs. Checked the route against the room, tracker, lead wake, Basis and SDK callers. It performs no dispatch, mutation or extra request.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The Task list attaches a reader-specific presentation object and the pull request list takes only its authorized IDs. Checked the route against the room, tracker, lead wake, Basis and SDK callers. It performs no dispatch, mutation or extra request.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The Task list attaches a reader-specific presentation object and the pull request list takes only its authorized IDs. Checked the route against the room, tracker, lead wake, Basis and SDK callers. It performs no dispatch, mutation or extra request.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"The Task list attaches a reader-specific presentation object and the pull request list takes only its authorized IDs. Checked the route against the room, tracker, lead wake, Basis and SDK callers. It performs no dispatch, mutation or extra request.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"The Task list attaches a reader-specific presentation object and the pull request list takes only its authorized IDs. Checked the route against the room, tracker, lead wake, Basis and SDK callers. It performs no dispatch, mutation or extra request.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"The Task list attaches a reader-specific presentation object and the pull request list takes only its authorized IDs. Checked the route against the room, tracker, lead wake, Basis and SDK callers. It performs no dispatch, mutation or extra request.","inputs":["src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Both discovery passes intersect dispatch evidence separately from manual links. Existing Task and Conversation authorization still controls the list. The terminal and integration boundaries remain unchanged.","inputs":["src-server/runtime/routes/task-inbox-projection.ts"]},
+
+    {"path":"docs/architecture/modules/work-and-projects.md","note":"Both discovery passes intersect dispatch evidence separately from manual links. Existing Task and Conversation authorization still controls the list. The terminal and integration boundaries remain unchanged.","inputs":["src-server/runtime/routes/task-inbox-projection.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Both discovery passes intersect dispatch evidence separately from manual links. Existing Task and Conversation authorization still controls the list. The terminal and integration boundaries remain unchanged.","inputs":["src-server/runtime/routes/task-inbox-projection.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated the shipped topic from the canonical module text. Topic routing and offline search entrypoints are unchanged.","inputs":["src-server/tools/station-docs-content.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the board action against the Starter and Getting started instructions. A confirmed room request on an In progress Task without a lead opens the existing Task. Reading the card never starts a second run.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the board action against the Starter and Getting started instructions. A confirmed room request on an In progress Task without a lead opens the existing Task. Reading the card never starts a second run.","inputs":["src-ui/src/__tests__/ProjectTasksSection.test.tsx"]}
+  ]
+}
