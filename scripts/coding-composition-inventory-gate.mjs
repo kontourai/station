@@ -235,6 +235,10 @@ const expectedDependencies = new Map(
     'src-ui/src/workspace-panes/ProjectWorkspacePaneCatalog.tsx':
       'presentation',
     'src-ui/src/index.css': 'presentation',
+    // The Project picker prefers a layout route. Without a layout it can
+    // reveal only the Files descriptor in the current Project's region.
+    // The region host still checks admission and owns rendering.
+    'src-ui/src/views/ProjectPage.tsx': 'navigation',
     // Home's Continue/work rows open a chat where it lives: the view model
     // reads the project's layout list and, when one is a Coding layout and
     // the device does not fold every region into one, navigates to it after
