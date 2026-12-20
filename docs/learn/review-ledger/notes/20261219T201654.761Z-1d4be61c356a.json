@@ -1,0 +1,7 @@
+{
+  "revision": "a99ba5f87c09c87beadc2e8803912cd33ebae002",
+
+  "notes": [
+    {"path":"docs/guides/ui-copy.md","note":"Re-checked rule 8 and the gate row after the allowlist reclassified three entries (desktop-only and not-a-device); the row's class list still matches current-device-noun-allowlist.json.","inputs":["docs/guides/ui-copy.md"]}
+  ]
+}

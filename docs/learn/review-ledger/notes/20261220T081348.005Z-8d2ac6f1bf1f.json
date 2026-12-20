@@ -1,0 +1,7 @@
+{
+  "revision": "bab88b35837cae9958f1cf520e5ac9f3e26b6ade",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Checked the single chronological receipt fold against the same summary, later-terminal and new-turn contracts. The supported TypeScript target now suffices without changing any status or authority rule.","inputs":["src-server/services/orchestration/session-lifecycle-service.ts"]}
+  ]
+}

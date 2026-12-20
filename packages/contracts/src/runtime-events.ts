@@ -392,7 +392,20 @@ export interface SessionApprovalReviewerObservedEvent
   reviewer: EngineApprovalReviewer;
 }
 
+/**
+ * Station observed a terminal for this accepted turn but could not commit it.
+ * Only an engine-opened turn has no originating invocation. This receipt is
+ * neither a terminal result nor permission to repeat the turn.
+ */
+export interface TurnObservationLoss {
+  boundaryId: string;
+  providerTurnId: string;
+  invocationId?: string;
+}
+
 export interface SessionStateChangedEvent extends CanonicalRuntimeEventBase {
+  /** Station-owned. Never inferred from an adapter stream warning. */
+  turnObservationLost?: TurnObservationLoss;
   method: 'session.state-changed';
   sessionId: string;
   from: SessionState;

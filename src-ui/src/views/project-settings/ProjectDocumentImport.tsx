@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import {
   KNOWLEDGE_DOCUMENT_BATCH_MAX_BYTES,
   KNOWLEDGE_DOCUMENT_BATCH_MAX_FILES,
@@ -470,8 +471,8 @@ export function ProjectDocumentImport({
           />
           <p>
             Keep import ID <code>{saved.requestId}</code> for recovery. Set
-            aside clears the reminder from this browser and leaves originals and
-            records on Station.
+            aside clears the reminder from {currentDeviceNoun().noun} and leaves
+            originals and records on Station.
           </p>
         </>
       ) : (

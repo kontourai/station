@@ -1,3 +1,4 @@
+import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { RegistryItem } from '@kontourai/station-contracts/catalog';
 import {
   classifyToolServerLaunch,
@@ -43,7 +44,7 @@ import {
   type PastedServer,
 } from './pastedSecrets';
 import { toolServerStatus } from './toolServerStatus';
-import { LOCAL_TOOL_SERVER_NOTICE } from './useToolServerActions';
+import { localToolServerNotice } from './useToolServerActions';
 import '../../components/Segmented.css';
 
 const tabs = [
@@ -461,7 +462,7 @@ export function AddToolServerDialog({
               ariaLabel="Local program caution"
               tone="warning"
             >
-              {LOCAL_TOOL_SERVER_NOTICE}
+              {localToolServerNotice()}
             </PageCallout>
           )}
           {configureClient && added.enabled === false && (
@@ -641,7 +642,9 @@ export function AddToolServerDialog({
                           }));
                         }}
                       >
-                        <option value="stdio">Runs on this computer</option>
+                        <option value="stdio">
+                          {`Runs ${currentDeviceNoun().onStationComputer}`}
+                        </option>
                         <option value="streamable-http">On the web</option>
                       </Select>
                     </label>
@@ -905,7 +908,7 @@ export function AddToolServerDialog({
                     ariaLabel="Local program caution"
                     tone="warning"
                   >
-                    {LOCAL_TOOL_SERVER_NOTICE}
+                    {localToolServerNotice()}
                   </PageCallout>
                 )}
               </>
