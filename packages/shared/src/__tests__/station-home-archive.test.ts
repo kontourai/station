@@ -44,7 +44,7 @@ function root(): string {
   return value;
 }
 
-function homeFixture(): { root: string; home: string } {
+function homeFixture() {
   const parent = root();
   const home = join(parent, 'home');
   ensureStationHomeSchemaSync(home);
