@@ -31,6 +31,10 @@ import {
   SUPPRESS_NATIVE_ENGINE_ADOPTION_ENV,
 } from '../native-engine-adoption.js';
 
+// The registry lock needs the host's real process probes even when auth is
+// simulating macOS. Bind them before installing the Keychain process mock.
+await vi.hoisted(() => import('@kontourai/station-shared/process-identity'));
+
 const keychain = vi.hoisted(() => ({
   home: undefined as string | undefined,
   password: undefined as string | undefined,
@@ -62,17 +66,7 @@ vi.mock('node:child_process', async (original) => {
       );
       return;
     }
-    // Registry writes verify this process's birth time on macOS. Let the
-    // lock check its owner, while still refusing any actual engine probe.
-    const ownBirthCheck =
-      command === 'ps' &&
-      args.length === 4 &&
-      args[0] === '-o' &&
-      args[1] === 'lstart=' &&
-      args[2] === '-p' &&
-      args[3] === String(process.pid);
-    if (keychain.home && !ownBirthCheck)
-      throw new Error(`Unexpected engine process: ${command}`);
+    if (keychain.home) throw new Error(`Unexpected engine process: ${command}`);
     return Reflect.apply(processes.execFile, undefined, [
       command,
       args,
