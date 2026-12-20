@@ -1,0 +1,23 @@
+{
+  "revision": "b3c46d8fb5dd57e56590f23ab5eacbd62e35c4e8",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the first typed query into the lazy Settings catalog and the selected target back through guarded navigation. Search labels and scope hints now arrive together. Verified desktop-only rows explain their availability without navigating. The shortcut, tray actions, global search data sources and SDK authority scopes are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Traced the first typed query into the lazy Settings catalog and the selected target back through guarded navigation. Search labels and scope hints now arrive together. Verified desktop-only rows explain their availability without navigating. The shortcut, tray actions, global search data sources and SDK authority scopes are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Traced the first typed query into the lazy Settings catalog and the selected target back through guarded navigation. Search labels and scope hints now arrive together. Verified desktop-only rows explain their availability without navigating. The shortcut, tray actions, global search data sources and SDK authority scopes are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the first typed query into the lazy Settings catalog and the selected target back through guarded navigation. Search labels and scope hints now arrive together. Verified desktop-only rows explain their availability without navigating. The shortcut, tray actions, global search data sources and SDK authority scopes are unchanged.","inputs":["src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Reviewed the Settings design, launch inventory, campaign coverage and user instructions. The lazy projection formats the existing scope and target, keeps English search terms, and leaves operator proof, preview filtering, persistence and stable IDs intact. Verified the 121-setting registry, pseudo-localized title search and the username and password result in Chromium. Account activation still needs separate operator review.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Reviewed the Settings design, launch inventory, campaign coverage and user instructions. The lazy projection formats the existing scope and target, keeps English search terms, and leaves operator proof, preview filtering, persistence and stable IDs intact. Verified the 121-setting registry, pseudo-localized title search and the username and password result in Chromium. Account activation still needs separate operator review.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the Settings design, launch inventory, campaign coverage and user instructions. The lazy projection formats the existing scope and target, keeps English search terms, and leaves operator proof, preview filtering, persistence and stable IDs intact. Verified the 121-setting registry, pseudo-localized title search and the username and password result in Chromium. Account activation still needs separate operator review.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the Settings design, launch inventory, campaign coverage and user instructions. The lazy projection formats the existing scope and target, keeps English search terms, and leaves operator proof, preview filtering, persistence and stable IDs intact. Verified the 121-setting registry, pseudo-localized title search and the username and password result in Chromium. Account activation still needs separate operator review.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the workspace destination projection against the mounted palette. Typing username and password opens the system page at local-accounts. Terminal shell still opens host-runtime at terminal-shell. Both tests select the visible result and check the exact route. The empty Go to list is unchanged.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]}
+  ]
+}

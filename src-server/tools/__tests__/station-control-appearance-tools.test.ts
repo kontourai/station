@@ -12,7 +12,13 @@ afterEach(() => {
 
 test('propose_appearance forwards visual controls and returns the server-bound proposal without forwarding a supplied Session', async () => {
   vi.stubEnv('STATION_API_BASE', 'http://appearance-tool.test');
-  const visual = { panelOpacity: 0.8, radius: 12, fontSize: 16 };
+  const visual = {
+    landscape: 0.6,
+    scene: 'coast',
+    panelOpacity: 0.8,
+    radius: 12,
+    fontSize: 16,
+  };
   const appearance = {
     version: 1,
     name: 'Seaside',

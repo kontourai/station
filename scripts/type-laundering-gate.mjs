@@ -6,13 +6,13 @@
 //
 //   node scripts/type-laundering-gate.mjs                    # gate (exit 1 on new findings or baseline drift)
 //   node scripts/type-laundering-gate.mjs --inventory        # JSON dump of current findings
-//   node scripts/type-laundering-gate.mjs --update           # regenerate baseline from current findings
+//   node scripts/type-laundering-gate.mjs --update           # drop resolved entries from the baseline
 //
-// The scan is line-based and deliberately simple: it sees textual casts, not
-// every way to launder a type. It is a ratchet, not a type system.
+// This syntax check does not infer types or follow aliases.
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
+import ts from 'typescript-api';
 import { execFileSyncBounded } from './lib/bounded-capture.mjs';
 import { mergeBaseWith } from './lib/git-ref.mjs';
 import { invokedDirectly } from './lib/module-entry.mjs';
@@ -34,48 +34,98 @@ const SKIP_DIR_NAMES = new Set([
   'dist',
   'gen',
 ]);
-const RULES = [
-  { rule: 'as-unknown', pattern: /\bas\s+unknown\s+as\b/ },
-  { rule: 'as-any', pattern: /\bas\s+any\b/ },
-];
-
 export function fingerprintFor(rule, lineText) {
   return createHash('sha256')
     .update(`${rule}\n${lineText.trim()}`)
     .digest('hex');
 }
 
-function isSkippableLine(trimmed) {
-  return (
-    trimmed.startsWith('//') ||
-    trimmed.startsWith('*') ||
-    trimmed.startsWith('/*')
-  );
+function assertion(node) {
+  return ts.isAsExpression(node) || ts.isTypeAssertionExpression(node);
 }
 
-export function scanSource(text) {
-  const findings = [];
+function baseType(type) {
+  while (ts.isParenthesizedTypeNode(type)) type = type.type;
+  return type;
+}
+
+function assertsAny(type) {
+  const target = baseType(type);
+  if (ts.isArrayTypeNode(target)) return assertsAny(target.elementType);
+  if (ts.isUnionTypeNode(target) || ts.isIntersectionTypeNode(target))
+    return target.types.some(assertsAny);
+  return target.kind === ts.SyntaxKind.AnyKeyword;
+}
+
+function assertionStart(node, source) {
+  return ts.isAsExpression(node)
+    ? node
+        .getChildren(source)
+        .find((token) => token.kind === ts.SyntaxKind.AsKeyword)
+        .getStart(source)
+    : node.getStart(source);
+}
+
+export function scanSource(text, file = 'source.ts', parsed = undefined) {
+  if (!/\b(?:unknown|any)\b/.test(text)) return [];
+  const source =
+    parsed ?? ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);
   const lines = text.split(/\r?\n/);
-  for (const [index, line] of lines.entries()) {
-    const trimmed = line.trim();
-    if (isSkippableLine(trimmed)) continue;
-    for (const { rule, pattern } of RULES) {
-      if (pattern.test(line)) {
-        findings.push({
-          rule,
-          line: index + 1,
-          text: trimmed,
-          fingerprint: fingerprintFor(rule, trimmed),
-        });
-      }
-    }
+  const findings = [];
+  function record(rule, first, last) {
+    const start = source.getLineAndCharacterOfPosition(
+      assertionStart(first, source),
+    ).line;
+    const end = source.getLineAndCharacterOfPosition(
+      assertionStart(last, source),
+    ).line;
+    // Keep the existing fingerprints for both single-line and wrapped casts.
+    const typeEnd = source.getLineAndCharacterOfPosition(first.type.end).line;
+    const line = Math.min(start, end);
+    const snippet = lines
+      .slice(line, Math.max(start, end, typeEnd) + 1)
+      .map((s) => s.trim())
+      .join(' ');
+    findings.push({
+      rule,
+      line: line + 1,
+      text: snippet,
+      fingerprint: fingerprintFor(rule, snippet),
+    });
   }
-  return findings;
+  function visit(node) {
+    if (assertion(node)) {
+      if (assertsAny(node.type)) record('as-any', node, node);
+      let inner = node.expression;
+      while (
+        ts.isParenthesizedExpression(inner) ||
+        ts.isNonNullExpression(inner)
+      )
+        inner = inner.expression;
+      if (
+        assertion(inner) &&
+        baseType(inner.type).kind === ts.SyntaxKind.UnknownKeyword
+      )
+        record('as-unknown', inner, node);
+    }
+    ts.forEachChild(node, visit);
+  }
+  visit(source);
+  return findings.sort((left, right) => left.line - right.line);
+}
+
+export function isCastSource(path) {
+  const [root, ...parts] = path.split('/');
+  return (
+    SCAN_ROOTS.includes(root) &&
+    !parts.some((name) => SKIP_DIR_NAMES.has(name)) &&
+    isScannedFile(path)
+  );
 }
 
 function isScannedFile(name) {
   return (
-    /\.(ts|tsx|mts|mjs|js|jsx)$/.test(name) &&
+    /\.[cm]?[jt]sx?$/.test(name) &&
     !/\.test\.[jt]sx?$/.test(name) &&
     !/\.d\.ts$/.test(name)
   );
@@ -105,7 +155,10 @@ export function findFindings(root) {
   const findings = [];
   for (const file of collectFiles(root)) {
     const relativePath = relative(root, file).split(sep).join('/');
-    for (const finding of scanSource(readFileSync(file, 'utf8'))) {
+    for (const finding of scanSource(
+      readFileSync(file, 'utf8'),
+      relativePath,
+    )) {
       findings.push({ file: relativePath, ...finding });
     }
   }
@@ -122,27 +175,37 @@ function readJsonFile(path) {
  * still listing an entry that main has since removed would read as adding it
  * (#3101). The tip is the fallback only when no merge base resolves.
  */
-function readUpstreamBaseline() {
-  const ref = mergeBaseWith(UPSTREAM_BASELINE_REF) ?? UPSTREAM_BASELINE_REF;
-  try {
-    const stdout = execFileSyncBounded(
-      'git',
-      ['show', `${ref}:${BASELINE_PATH}`],
-      {
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-      },
-    );
-    return JSON.parse(stdout);
-  } catch {
-    // Baseline not on upstream: this change introduces it, so every entry is
-    // part of the introduction and none is an addition.
-    return null;
-  }
+function readUpstreamBaseline(root) {
+  const git = (args) =>
+    execFileSyncBounded('git', args, {
+      cwd: root,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  const ref =
+    mergeBaseWith(UPSTREAM_BASELINE_REF, git) ?? UPSTREAM_BASELINE_REF;
+  return JSON.parse(git(['show', `${ref}:${BASELINE_PATH}`])).entries;
 }
 
-export function evaluate({ root }) {
+// Identical lines in different scopes share a fingerprint. Each occurrence
+// needs its own allowance, both in the checkout and at the merge base.
+export function unmatched(entries, allowances) {
+  const key = (entry) => `${entry.file}::${entry.fingerprint}`;
+  const counts = new Map();
+  for (const entry of allowances) {
+    const id = key(entry);
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  }
+  return entries.filter((entry) => {
+    const id = key(entry);
+    const remaining = counts.get(id);
+    if (!remaining) return true;
+    counts.set(id, remaining - 1);
+    return false;
+  });
+}
+
+export function evaluate({ root, update = false }) {
   const errors = [];
   const warnings = [];
   const baselinePath = join(root, BASELINE_PATH);
@@ -150,43 +213,42 @@ export function evaluate({ root }) {
   const baseline = existsSync(baselinePath)
     ? readJsonFile(baselinePath)
     : { version: 1, entries: [] };
-  const baselineKeys = new Set(
-    baseline.entries.map((entry) => `${entry.file}::${entry.fingerprint}`),
-  );
-  const upstream = readUpstreamBaseline();
-  const upstreamKeys = new Set(
-    (upstream?.entries ?? []).map(
-      (entry) => `${entry.file}::${entry.fingerprint}`,
-    ),
-  );
 
-  for (const finding of current) {
-    if (baselineKeys.has(`${finding.file}::${finding.fingerprint}`)) continue;
+  for (const finding of unmatched(current, baseline.entries)) {
     errors.push(
-      `type-laundering: ${finding.rule} at ${finding.file}:${finding.line} is not in the baseline; fix the cast or justify a baseline entry in a reviewed change`,
+      `type-laundering: ${finding.rule} at ${finding.file}:${finding.line} is not in the baseline; fix the cast`,
     );
   }
-  for (const entry of baseline.entries) {
-    if (
-      upstream !== null &&
-      !upstreamKeys.has(`${entry.file}::${entry.fingerprint}`)
-    ) {
-      errors.push(
-        `baseline entry cannot be added: ${entry.file} (${entry.rule}); a baseline entry may only shrink`,
-      );
-    }
-    const stillPresent = current.some(
-      (finding) =>
-        finding.file === entry.file &&
-        finding.fingerprint === entry.fingerprint,
-    );
-    if (!stillPresent) {
+  const stale = new Set(unmatched(baseline.entries, current));
+  if (update) {
+    baseline.entries = baseline.entries.filter((entry) => !stale.has(entry));
+  } else {
+    for (const entry of stale) {
       errors.push(
         `stale baseline entry for ${entry.file} (${entry.rule}); remove it from ${BASELINE_PATH}`,
       );
     }
   }
-  if (baseline.entries.length === 0 && upstream === null) {
+  if (baseline.entries.length) {
+    let upstream;
+    try {
+      upstream = readUpstreamBaseline(root);
+    } catch (error) {
+      errors.push(
+        `cannot verify baseline against ${UPSTREAM_BASELINE_REF}: ${error.message}`,
+      );
+      return { errors, warnings, findings: current };
+    }
+    for (const entry of unmatched(baseline.entries, upstream)) {
+      errors.push(
+        `baseline entry cannot be added: ${entry.file} (${entry.rule}); a baseline entry may only shrink`,
+      );
+    }
+  }
+  if (update && !errors.length && stale.size) {
+    writeFileSync(baselinePath, `${JSON.stringify(baseline, null, 2)}\n`);
+  }
+  if (baseline.entries.length === 0) {
     warnings.push('baseline is empty; this gate currently finds every cast');
   }
   return { errors, warnings, findings: current };
@@ -195,34 +257,7 @@ export function evaluate({ root }) {
 function main(argv) {
   const root = process.cwd();
   const flags = new Set(argv);
-  const baselinePath = join(root, BASELINE_PATH);
-  if (flags.has('--update')) {
-    const findings = findFindings(root);
-    const entries = findings.map((finding) => ({
-      file: finding.file,
-      rule: finding.rule,
-      fingerprint: finding.fingerprint,
-      reason: 'legacy-cast',
-    }));
-    writeFileSync(
-      baselinePath,
-      `${JSON.stringify(
-        {
-          version: 1,
-          description:
-            'Existing laundered casts. Entries may be removed, never added after this introduction. PASS does not qualify these sites.',
-          entries,
-        },
-        null,
-        2,
-      )}\n`,
-    );
-    console.log(
-      `[type-laundering] baseline written with ${entries.length} entries`,
-    );
-    return;
-  }
-  const result = evaluate({ root });
+  const result = evaluate({ root, update: flags.has('--update') });
   if (flags.has('--inventory')) {
     console.log(JSON.stringify(result, null, 2));
   }

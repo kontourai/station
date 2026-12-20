@@ -1,0 +1,13 @@
+{
+  "revision": "0de64f2a185d1cd359fddd88b1c3c9ed9d19592b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"add, edit, enable and run of a job now refuse a held chat's Agent when the job's runs would land outside its chat; the API reference says so. CLI, config and operations context claims about jobs are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"add, edit, enable and run of a job now refuse a held chat's Agent when the job's runs would land outside its chat; the API reference says so. CLI, config and operations context claims about jobs are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"add, edit, enable and run of a job now refuse a held chat's Agent when the job's runs would land outside its chat; the API reference says so. CLI, config and operations context claims about jobs are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]},
+
+    {"path":"docs/reference/api.md","note":"add, edit, enable and run of a job now refuse a held chat's Agent when the job's runs would land outside its chat; the API reference says so. CLI, config and operations context claims about jobs are unchanged.","inputs":["src-server/routes/operations/scheduler.ts"]}
+  ]
+}

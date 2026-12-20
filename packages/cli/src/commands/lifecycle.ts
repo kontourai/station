@@ -129,6 +129,7 @@ import {
 import {
   assertWindowsPrivateDirectory,
   openWindowsPrivateFile,
+  verifyWindowsPrivateTree,
 } from '@kontourai/station-shared/windows-file-security';
 import {
   buildWindowsPrivateFileReadCommand,
@@ -209,6 +210,7 @@ import {
 } from './supervisor-launch.js';
 import { terminalSafeText } from './terminal-safe.js';
 import {
+  UI_PROXY_BACKEND_NAVIGATION_PREFIXES,
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './ui-proxy-prefixes.js';
@@ -251,20 +253,7 @@ export const UI_MIME_TYPES: Record<string, string> = {
   '.webmanifest': 'application/manifest+json',
 };
 
-export { UI_PROXY_BACKEND_PREFIXES };
-
-/**
- * Backend-owned HTML documents that must not be replaced by the SPA fallback.
- * Keep this list narrow: ordinary Station routes remain client-side deep links.
- *
- * station#3677 RETIRED the only entry (`/api/plugins/host-approvals`): the
- * host-approval review page moved off the main origin onto the dedicated
- * consent listener (its own port — a URL that never traverses this proxy),
- * and the old same-origin review/approve routes were removed rather than
- * left as a fallback. The plumbing stays so the next backend-owned document
- * has a declared seam instead of an ad-hoc bypass.
- */
-export const UI_PROXY_BACKEND_NAVIGATION_PREFIXES: string[] = [];
+export { UI_PROXY_BACKEND_NAVIGATION_PREFIXES, UI_PROXY_BACKEND_PREFIXES };
 
 interface UiServerDeps {
   http: typeof import('node:http');
@@ -1988,12 +1977,13 @@ function validateInstanceStateDirectory(directory: string): void {
 }
 
 function ensureInstanceStateDirectory(directory: string): void {
-  const existed = existsSync(directory);
-  mkdirSync(directory, { mode: 0o700, recursive: true });
-  if (process.platform === 'win32' && !existed) {
-    hardenWindowsPathsTrusted(runWindowsTrustCommand, [
-      { kind: 'directory', path: directory },
-    ]);
+  if (process.platform !== 'win32') {
+    mkdirSync(directory, { mode: 0o700, recursive: true });
+  } else if (!existsSync(directory)) {
+    // Service readiness can observe the directory immediately. Give the leaf
+    // its final DACL at creation, before any other process can open it.
+    mkdirSync(dirname(directory), { recursive: true });
+    verifyWindowsPrivateTree(directory, true);
   }
   validateInstanceStateDirectory(directory);
 }

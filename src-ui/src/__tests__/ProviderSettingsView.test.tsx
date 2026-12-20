@@ -67,6 +67,9 @@ vi.mock('@kontourai/station-sdk', async () => ({
   useConnectionsQuery: () => ({ data: [] }),
   useConnectionQuery: () => ({ refetch: readConnectionById }),
   useEngineConnectionsQuery: () => ({ data: [], isLoading: false }),
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'station-voice', enabled: false }],
+  }),
   useAgentsQuery: () => ({ data: [] }),
   useUsageRollupQuery: () => ({
     data: { rows: [] },

@@ -1,0 +1,13 @@
+{
+  "revision": "02b8948f572484551aa2c0fe719dbffeb073250c",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"Checked the panel change against cited claims: a typed-address check result is now dropped when the field was edited during the check (no warning, no offer POST), and the loopback refusal uses the shared isLoopbackOrUnspecifiedUrl from station-routes. Device access, passkey, terminal and integration claims citing this file are unaffected; connect.md, api.md and connections.md were updated to say so.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"Checked the panel change against cited claims: a typed-address check result is now dropped when the field was edited during the check (no warning, no offer POST), and the loopback refusal uses the shared isLoopbackOrUnspecifiedUrl from station-routes. Device access, passkey, terminal and integration claims citing this file are unaffected; connect.md, api.md and connections.md were updated to say so.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the panel change against cited claims: a typed-address check result is now dropped when the field was edited during the check (no warning, no offer POST), and the loopback refusal uses the shared isLoopbackOrUnspecifiedUrl from station-routes. Device access, passkey, terminal and integration claims citing this file are unaffected; connect.md, api.md and connections.md were updated to say so.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]},
+
+    {"path":"docs/reference/connect.md","note":"Checked the panel change against cited claims: a typed-address check result is now dropped when the field was edited during the check (no warning, no offer POST), and the loopback refusal uses the shared isLoopbackOrUnspecifiedUrl from station-routes. Device access, passkey, terminal and integration claims citing this file are unaffected; connect.md, api.md and connections.md were updated to say so.","inputs":["packages/connect/src/react/DevicePairingPanel.tsx"]}
+  ]
+}

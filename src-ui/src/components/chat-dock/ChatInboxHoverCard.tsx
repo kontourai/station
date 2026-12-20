@@ -8,6 +8,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useInboxRowActionsPreview } from '../../hooks/useInboxRowActionsPreview';
 import { absoluteTime, relativeTime } from '../../utils/relativeTime';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
@@ -19,10 +20,15 @@ import {
   WorkStatusLineText,
 } from '../inbox-row/InboxRowStatus';
 import { inboxRowCopyTargets } from '../inbox-row/inbox-row-actions';
+import { ProviderAmbiguityRecovery } from '../ProviderAmbiguityRecovery';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
 } from '../ResponsiveDialogSurface';
+import {
+  InboxDetailsActions,
+  type InboxDetailsMenu,
+} from './InboxDetailsActions';
 import './ChatInboxHoverCard.css';
 
 /** Hover-card geometry: fixed width, clamped into the viewport beside the row. */
@@ -260,7 +266,7 @@ export function ChatInboxDetailsSheet({
   projectIcon,
   triggerRef,
   onClose,
-  actions,
+  menu,
 }: {
   item: HomeWorkItem;
   now: number;
@@ -270,12 +276,7 @@ export function ChatInboxDetailsSheet({
   projectIcon?: string;
   triggerRef: React.RefObject<HTMLButtonElement | null>;
   onClose: () => void;
-  /**
-   * The row's actions that are not shown beside it on a touch chrome, as a
-   * menu list the row builds (`.menu-surface` groups of `.menu-row`s).
-   * Absent renders nothing: a sheet with no such action has no list.
-   */
-  actions?: React.ReactNode;
+  menu: InboxDetailsMenu;
 }) {
   // The sheet belongs to its row, so it is a popover. Inside a higher host
   // (the mobile task switcher is a dialog) the shared surface raises it above
@@ -308,7 +309,7 @@ export function ChatInboxDetailsSheet({
           projectIcon={projectIcon}
           showTitle={false}
         />
-        {actions}
+        <InboxDetailsActions {...menu} />
       </div>
     </ResponsiveDialogSurface>
   );
@@ -547,12 +548,10 @@ function ChatInboxCardBody({
   const lastProgressAt = Date.parse(
     item.turnProgress?.lastProgressEventAt ?? '',
   );
-  // "Model not reported" is a gap, not a model; the row names the agent
-  // alone rather than an agent beside a sentence about what it lacks.
-  const modelLabel =
-    item.modelLabel && item.modelLabel !== 'Model not reported'
-      ? item.modelLabel
-      : null;
+  const identity = useAgentModelLabel({
+    agent: item.agentLabel,
+    model: item.modelLabel,
+  });
   return (
     <>
       {showTitle && (
@@ -604,9 +603,7 @@ function ChatInboxCardBody({
         <div>
           <dt>Agent</dt>
           <dd>
-            <bdi>
-              {[item.agentLabel, modelLabel].filter(Boolean).join(' · ')}
-            </bdi>
+            <bdi>{identity.label}</bdi>
           </dd>
         </div>
         <div>
@@ -650,6 +647,21 @@ function ChatInboxCardBody({
       {(status.detail || status.reason) && (
         <p className="chat-dock-inbox-hover-card__notice">
           {status.detail ?? status.reason}
+          {typeof item.failureNotice === 'object' &&
+            item.failureNotice.recovery === 'providers' && (
+              <>
+                {' '}
+                <ProviderAmbiguityRecovery
+                  target={
+                    !item.environmentId &&
+                    item.orchestrationThreadId &&
+                    item.delegationEnvironmentKind !== 'peer'
+                      ? 'active-station'
+                      : { environmentId: item.environmentId }
+                  }
+                />
+              </>
+            )}
         </p>
       )}
       {gitSection}

@@ -908,6 +908,31 @@ export class PullRequestFeedbackStore {
   }
 
   /** The chat's derived links not removed from it, oldest first. */
+  workMapLinks() {
+    return this.db
+      .prepare(
+        'SELECT * FROM derived_links WHERE dismissed_at IS NULL ORDER BY derived_at, pr_key',
+      )
+      .all()
+      .map(readDerivedLink);
+  }
+
+  workMapSnapshots(keys: string[]) {
+    const result = new Map<
+      string,
+      NonNullable<PullRequestFeedbackObservation['snapshot']>
+    >();
+    const rows = this.db
+      .prepare(
+        "SELECT pr_key, json_extract(observation, '$.snapshot') AS snapshot FROM observations WHERE pr_key IN (SELECT value FROM json_each(?))",
+      )
+      .all(JSON.stringify(keys));
+    for (const row of rows)
+      if (typeof row.snapshot === 'string')
+        result.set(str(row, 'pr_key'), JSON.parse(row.snapshot));
+    return result;
+  }
+
   derivedLinks(conversationId: string): StoredDerivedLink[] {
     return this.db
       .prepare(

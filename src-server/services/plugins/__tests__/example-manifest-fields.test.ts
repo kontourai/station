@@ -63,6 +63,7 @@ const LEGACY_MANIFEST_FIELDS = {
   operationalEventSubscriptions: true,
   chatChannels: true,
   automationTriggers: true,
+  standingAgentTemplates: true,
   providers: true,
   integrations: true,
   tools: true,

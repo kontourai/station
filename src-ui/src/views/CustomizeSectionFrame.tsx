@@ -17,6 +17,7 @@ import {
   useSplitPaneExternalReturnFocus,
 } from '../components/split-pane-return-focus-context';
 import { useNavigation } from '../contexts/NavigationContext';
+import { navigationStore } from '../contexts/navigation-store';
 import {
   CONNECTION_SECTIONS,
   type ConnectionSectionId,
@@ -27,12 +28,15 @@ import { OutsideClientsSection } from './connections-hub/OutsideClientsSection';
  * Each item's header and add action. An item with nothing to add (Knowledge is
  * a status page) has no `addLabel`, and the frame draws no add button for it.
  */
+type CustomizeSectionId = ConnectionSectionId | 'skills';
+
 const SECTION_COPY: Readonly<
   Record<
-    ConnectionSectionId,
+    CustomizeSectionId,
     { title: string; subtitle: string; addLabel?: string }
   >
 > = {
+  skills: { title: 'Skills', subtitle: '' },
   engines: {
     title: 'Engines',
     subtitle: 'The apps that run your agents, and what each one runs through.',
@@ -44,8 +48,8 @@ const SECTION_COPY: Readonly<
     addLabel: 'Add provider',
   },
   tools: {
-    title: 'Tools',
-    subtitle: 'Connect tool servers and choose which agents use them',
+    title: 'Tool servers',
+    subtitle: '',
     addLabel: 'Add tool server',
   },
   knowledge: {
@@ -53,6 +57,10 @@ const SECTION_COPY: Readonly<
     subtitle: 'What agents can look up',
   },
 };
+
+function focusProviderLink(link: HTMLSpanElement | null) {
+  link?.focus({ preventScroll: true });
+}
 
 /** What an item's own page names in the frame's header, in place of the item. */
 interface CustomizeDetailHeader {
@@ -91,7 +99,7 @@ export function CustomizeSectionFrame({
   detail = false,
   phoneAdd = 'floating',
 }: {
-  sectionId: ConnectionSectionId;
+  sectionId: CustomizeSectionId;
   children: ReactNode;
   creating?: boolean;
   /** One item's page under the list, which names the list in the eyebrow. */
@@ -120,14 +128,17 @@ function CustomizeSectionFrameInner({
   detail = false,
   phoneAdd,
 }: {
-  sectionId: ConnectionSectionId;
+  sectionId: CustomizeSectionId;
   children: ReactNode;
   creating?: boolean;
   detail?: boolean;
   phoneAdd: 'floating' | 'inline';
 }) {
   const section = {
-    ...CONNECTION_SECTIONS.find((entry) => entry.id === sectionId)!,
+    path:
+      sectionId === 'skills'
+        ? '/skills'
+        : CONNECTION_SECTIONS.find((entry) => entry.id === sectionId)!.path,
     ...SECTION_COPY[sectionId],
   };
   const { navigate } = useNavigation();
@@ -136,18 +147,28 @@ function CustomizeSectionFrameInner({
     null,
   );
   const named = creating || detail || published !== null;
+  const focusProviderBreadcrumb =
+    sectionId === 'providers' &&
+    !navigationStore.captureLocation().pathname.endsWith('/new') &&
+    navigationStore.adjacentLocation(-1)?.pathname === section.path;
   const eyebrow = useMemo(
     () => (
       <PageEyebrowTrail
         segments={[
           { label: 'Customize', onClick: () => navigate('/customize') },
           ...(named
-            ? [{ label: section.title, onClick: () => navigate(section.path) }]
+            ? [
+                {
+                  label: section.title,
+                  onClick: () => navigate(section.path),
+                  ref: focusProviderBreadcrumb ? focusProviderLink : undefined,
+                },
+              ]
             : []),
         ]}
       />
     ),
-    [navigate, named, section.title, section.path],
+    [navigate, named, focusProviderBreadcrumb, section.title, section.path],
   );
   usePageHeader({
     eyebrow,
@@ -170,7 +191,9 @@ function CustomizeSectionFrameInner({
   };
   return (
     <DetailHeaderContext.Provider value={setPublished}>
-      <div className="pane-host customize-section-frame">
+      <div
+        className={`pane-host customize-section-frame customize-section-frame--${sectionId}`}
+      >
         {/* The same shared primary scale as every other page action on
           desktop; on a phone it floats instead of taking a row. */}
         {!published && !creating && !detail && section.addLabel && (
@@ -180,7 +203,7 @@ function CustomizeSectionFrameInner({
             phone={phoneAdd}
           />
         )}
-        {sectionId === 'tools' && <OutsideClientsSection />}
+        {sectionId === 'tools' && !named && <OutsideClientsSection />}
         <PageHeaderScope>{children}</PageHeaderScope>
       </div>
     </DetailHeaderContext.Provider>

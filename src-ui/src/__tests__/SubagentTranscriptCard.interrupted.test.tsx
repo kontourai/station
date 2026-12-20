@@ -96,7 +96,7 @@ describe('an interrupted subagent', () => {
     expect(within(card).queryByText('No result')).toBeNull();
     const status = card.querySelector('.subagent-card__status');
     expect(status?.querySelector('.subagent-card__hollow')).toBeNull();
-    expect(status?.querySelector('.subagent-card__spinner')).toBeNull();
+    expect(status?.querySelector('[data-kind="working"]')).toBeNull();
     expect(status?.querySelector('svg')).not.toBeNull();
   });
 
@@ -105,6 +105,14 @@ describe('an interrupted subagent', () => {
     const card = screen.getByTestId('subagent-card');
     expect(within(card).getByText('No result')).toBeTruthy();
     expect(card.querySelector('.subagent-card__hollow')).not.toBeNull();
+  });
+
+  test("a running child's Working mark orbits, never a frozen spinner", () => {
+    renderChildren([{ ...child('a', 'running'), endedAt: undefined }]);
+    const mark = screen
+      .getByTestId('subagent-card')
+      .querySelector('.subagent-card__status [data-kind="working"]');
+    expect(mark?.getAttribute('data-animate')).toBe('true');
   });
 
   test('a running Codex child offers its transcript before it settles', () => {

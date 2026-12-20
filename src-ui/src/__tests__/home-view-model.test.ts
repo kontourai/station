@@ -3,11 +3,12 @@ import type {
   OrchestrationSessionSummary,
   TaskRecord,
 } from '@kontourai/station-sdk';
-import { describe, expect, test } from 'vitest';
+import { beforeAll, describe, expect, test } from 'vitest';
 import { inboxRowChips } from '../components/inbox-row/inbox-row-chips';
 import { createDefaultChatState } from '../contexts/active-chats-state';
 import { buildOutgoingUserMessage } from '../hooks/useActiveChatSessions.helpers';
 import { orchestrationLifecycleLabel } from '../utils/session-state';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 import {
   buildActiveChatTaskItems,
   buildHomeWorkItems,
@@ -16,6 +17,13 @@ import {
   type HomeWorkItem,
 } from '../views/home/home-view-model';
 import { buildWorkFacts } from '../views/home/work-facts';
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe('buildHomeWorkItems', () => {
   test.each([false, true])(
@@ -860,7 +868,8 @@ describe('buildHomeWorkItems', () => {
         id: 'task-1',
         kind: 'task',
         title: 'Persisted Task',
-        kindLabel: 'Task · In progress',
+        // The Tasks board's word for a Task whose run finished (#5057).
+        kindLabel: 'Task · Agent finished',
         projectLabel: 'project-alpha',
         agentLabel: 'Task',
         modelLabel: 'Model unavailable',
@@ -1885,6 +1894,60 @@ describe('Failed rows carry their reason (station#3688)', () => {
     expect(item.lifecycleLabel).toBe('Failed');
     expect(item.failureNotice).toBe('The provider rejected this request.');
   });
+
+  test.each(['model_provider_ambiguous', undefined] as const)(
+    'a failed Home and dock row carries the persisted provider cause through a local merge (%s)',
+    (code) => {
+      const base: OrchestrationSessionSummary = {
+        threadId: 'thread-failed',
+        provider: 'claude',
+        status: 'error',
+        controlMode: 'station-owned',
+        lifecycleState: 'failed',
+        createdAt: '2026-01-01',
+        updatedAt: '2026-01-02',
+        isLoaded: true,
+        isPersisted: true,
+        answerability: { answerable: true },
+        eventCount: 1,
+        blockedReason: 'Engine exited before the turn completed.',
+        terminalAttribution: {
+          kind: 'runtime_error',
+          detail: code
+            ? 'Private recorded diagnostic'
+            : 'Station agent did not accept the task turn: Multiple enabled LLM provider connections require an explicit default.',
+          code,
+        },
+      };
+      const [item] = buildHomeWorkItems({
+        chats: {
+          'thread-failed': {
+            ...createDefaultChatState(
+              {
+                agentSlug: 'claude',
+                agentName: 'Review Helper',
+                title: 'Fixture chat',
+              },
+              1,
+            ),
+            status: 'error',
+            currentSessionId: 'thread-failed',
+            queuedMessageFailure: {
+              message: 'A stale device-side error',
+              at: 1,
+            },
+          },
+        },
+        agents: [],
+        sessions: [base],
+      });
+      expect(item.lifecycleLabel).toBe('Failed');
+      expect(item.failureNotice).toEqual({
+        body: 'Couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+        recovery: 'providers',
+      });
+    },
+  );
 
   test('a requested-stop session remains distinct from completed and carries its compact attribution', () => {
     const [item] = buildHomeWorkItems({

@@ -1,0 +1,7 @@
+{
+  "revision": "2057b44f30b07e07481df3675ee6465920f95cb8",
+
+  "notes": [
+    {"path":"src-ui/AGENTS.md","note":"Checked against ConversationBody and the conversation-surfaces rename: owners, the failure publisher registration rule and the boundary gate still hold (gate passes with CitationSelectionToolbar registered).","inputs":["src-ui/AGENTS.md"]}
+  ]
+}

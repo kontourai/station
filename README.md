@@ -12,12 +12,13 @@
   <img src="tests/screenshots.baseline/room-task-thread-light-desktop.png" width="900" alt="A Station Task room for the Task Fix the Android sign-in crash. Maya Chen attaches a crash report and asks the agent Scout to find the cause. Scout answers with the cause and a Kotlin fix, and a teammate replies that it unblocks the release.">
 </picture>
 
-Agent work shouldn’t be trapped in one terminal or provider. Pick up where you
-left off, bring your team into the work, and make what your agents produce
-something you can build on together.
+*The sample above illustrates the team workflow we're building. See
+[current sharing limits](#current-sharing-limits) before inviting a teammate.*
 
-Station is an open-source workspace for running coding agents and reviewing
-their work. It runs on a computer you control and has a public SDK for plugins.
+Station runs coding agents on a computer you control. Start a fix at your
+desk, check the tests from your phone and bring a teammate in when you need
+a decision. The Task keeps the plan, work and review evidence together.
+Station is open source and has a public SDK for plugins.
 
 <table>
   <tr>
@@ -93,7 +94,7 @@ ineligible for reuse.
 ### Install the app
 
 For a first try, use the [Nightly desktop downloads](docs/user/getting-started.md#nightly-desktop-downloads)
-for macOS Apple silicon or Windows x64. Download the installer for your computer,
+for macOS Apple silicon, Windows x64 or Linux x64. Download the installer for your computer,
 open it, and launch Station. Nightly is a testing channel; see the linked guide
 for signing and platform limitations.
 
@@ -192,24 +193,35 @@ Station is in active development. Install the Nightly with one command, use a
 Nightly desktop build, or run from source. The first Stable release is in
 preparation; no Stable release is published yet.
 
-### From your first idea to what you ship
+### Start alone. Bring someone in at the decision.
 
-Plan, build, and ship with your coding agents. Start on your own, then bring
-in teammates who can make decisions with you and take the work forward
-themselves. See progress as it happens, share what you learn, and build on
-work already done.
-
-The following team experience is product direction. Current sharing limits
-are described below.
+Work privately with your coding agent. When you need a second opinion,
+publish a Task and invite a teammate to the Project. They can read the
+brief and discuss the rollout window with you right beside the work.
+You can keep working on your other Tasks without publishing them.
 
 ### Current sharing limits
 
-You can invite people to a Project and give them a role. After signing in and
-getting their browser approved, they can read the Tasks you publish for them.
-Editing Tasks and running agents from that entry aren’t available yet. Review
-and member-presence UI include Feature Previews. Pairing connects your own
-devices; it isn’t team access. Read [sharing setup and current limits](docs/guides/deployment-authentication.md)
-before inviting someone.
+Sharing is optional. On a Station with [sharing set up](docs/guides/deployment-authentication.md#invite-and-manage-people-from-a-project),
+a Task invitation opens that Task and grants a **Project role** on acceptance.
+Check the audience before you send the link. The role covers other published
+Tasks, Project Room messages and files shared in those rooms.
+
+- **Read** — your teammate signs in, accepts the invitation and gets their
+  browser approved. New browsers start read-only.
+- **Reply** — give them the Commenter role and enable **Participate in shared
+  Projects** for their browser. They can then choose **Check access**.
+- **Ask an agent** — on a personal Station, a Contributor with a participating
+  browser can use the [Shared Task agents preview](docs/guides/agent-configuration.md#inspect-shared-task-models)
+  to ask a local model about the Brief. The model has no tools or private Task history.
+- **Review together** — with [Task review](docs/guides/agent-configuration.md#comment-on-a-shared-answer)
+  enabled too, quote a passage, discuss it and choose which comments to send
+  back. The discussion links to the revision. A Project admin can accept
+  one exact answer per conversation. **Copy decision link** lets a teammate
+  with access return to that version. Guests cannot edit the Brief.
+
+Use [device pairing](docs/user/getting-started.md#connect-your-phone) to
+continue your own work on another device.
 
 Plugins reports incomplete update checks and keeps the updates it found. See the
 [plugin guide](docs/guides/plugins.md) for installation, recovery and inspection.

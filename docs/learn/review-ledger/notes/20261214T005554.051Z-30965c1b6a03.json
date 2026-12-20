@@ -1,0 +1,9 @@
+{
+  "revision": "9661e19f58ff0a8313388c656263a35cdc4401d3",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked parent watch and child handoff, issue claims, declarations, retries and tool availability against the self-configuration guide. Shorter instructions retain the same capability selection, Session API and orchestration route.","inputs":["src-server/runtime/agents/station-orchestration-instructions.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Clarified request key reuse, source session identity and watch goal descriptions. The session tools keep the existing schemas, route calls and authority. Verified the live tool catalog budget and the Session control and watch suites.","inputs":["src-server/tools/station-control-session-tools.ts"]}
+  ]
+}

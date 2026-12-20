@@ -484,11 +484,24 @@ describe('noun-consistency-gate', () => {
       for (const source of [
         "const D = { id: 'x', label: () => 'Plugins' };",
         'const D = { title: "Registry" };',
-        "const D = { name: 'Connections' };",
         'export const V = () => <button aria-label="Connections" />;',
+        'export const V = () => <button aria-label={"Connections"} />;',
         "export const V = () => <Row accessibleLabel={'Plugins'} />;",
         'export const V = () => <span className="x">Registry</span>;',
+        'export const V = () => <span>Plugins</span>;',
         'export const V = () => <span>\n  Plugins\n</span>;',
+        // #5817: forms the text scan missed.
+        'export const V = () => <button>{"Plugins"}</button>;',
+        "const D = { label: (count: number) => 'Plugins' };",
+        "const D = { label: (t) => { return 'Registry'; } };",
+        "const D = { label: 'Plugins ' };",
+        "const D = { title: wide ? 'Connections' : 'Apps' };",
+        'export const V = () => <button><p>Plugins</p></button>;',
+        // Forms the text scan caught and the tree pass must keep.
+        "const label = 'Plugins';",
+        "const pageTitle = () => 'Registry';",
+        "class D { get label() { return 'Connections'; } }",
+        "const D = { get title() { return 'Plugins'; } };",
       ])
         expect(
           scanShellDestinationNames(
@@ -506,8 +519,17 @@ describe('noun-consistency-gate', () => {
         'export const V = () => <span>Reload plugins</span>;',
         'export const V = () => <span>Plugins are packages</span>;',
         'export const V = () => <span>Connections to this Station</span>;',
+        'export const V = () => <p>Connections keep your Station working.</p>;',
         "// label: () => 'Plugins'\nconst x = 1;",
         '/* <span>Registry</span> */\nconst x = 1;',
+        // #5817: what the text scan wrongly reported.
+        'export const V = () => <p>Connections</p>;',
+        "const D = { name: 'Connections' };",
+        "const D = { label: 'plugins' };",
+        "const message = '<span>Plugins</span>';",
+        "const name = 'Connections';",
+        "const label = 'Apps';",
+        "class D { get name() { return 'Plugins'; } }",
       ])
         expect(
           scanShellDestinationNames(
@@ -516,6 +538,22 @@ describe('noun-consistency-gate', () => {
           ),
           source,
         ).toEqual([]);
+    });
+
+    it('reports the file and line of a registry destination renamed to a retired word', () => {
+      const registry = 'src-ui/src/app-shell/destination-registry.ts';
+      const source = readFileSync(registry, 'utf8');
+      const renamed = source.replace(
+        "label: () => 'Apps'",
+        "label: () => 'Plugins'",
+      );
+      expect(renamed).not.toBe(source);
+      const line = renamed
+        .slice(0, renamed.indexOf("label: () => 'Plugins'"))
+        .split('\n').length;
+      expect(scanShellDestinationNames(registry, renamed)).toEqual([
+        { file: registry, line, snippet: "label: () => 'Plugins'" },
+      ]);
     });
 
     it('is run by the gate over the shell files it is given', () => {
@@ -605,6 +643,10 @@ describe('noun-consistency-gate', () => {
       'model connection': 'Add model connection',
       'Connect through': 'Connect through',
       'Pair a device': 'Pair a device',
+      'Connect a phone or computer': 'Connect a phone or computer',
+      'Scan pairing QR code': 'Scan pairing QR code',
+      'Enter manually': 'Enter manually',
+      'square code': 'Scan the square code',
       'Workspace view': 'Choose a workspace view',
       'Starter layout': 'Starter layout',
       'Files and connections': 'Files and connections',
@@ -646,6 +688,10 @@ describe('noun-consistency-gate', () => {
       'model connection': 'Open model connections',
       'Connect through': 'connect through a proxy',
       'Pair a device': 'choose Pair phone',
+      'Connect a phone or computer': 'then connect a phone or computer',
+      'Scan pairing QR code': 'Scan code',
+      'Enter manually': 'or enter manually',
+      'square code': 'Shown under the square codes',
       'Workspace view': 'Workspace views',
       'Starter layout': 'starter layouts',
       'Files and connections': 'Files & connections',
@@ -680,6 +726,10 @@ describe('noun-consistency-gate', () => {
       'My knowledge store',
       'model connection',
       'Pair a device',
+      'Connect a phone or computer',
+      'Scan pairing QR code',
+      'Enter manually',
+      'square code',
       'Connections as a place',
       'Registry as a place',
       'Plugins as a place',
@@ -789,6 +839,12 @@ describe('noun-consistency-gate', () => {
         '<p>Runs through: Claude subscription</p>',
         '<p>Connect a device</p>',
         '<p>Repair a device</p>',
+        // The pairing labels that replace them (#6048).
+        '<p>Devices with access</p>',
+        '<p>Scan a QR code</p>',
+        '<p>Enter a pairing code</p>',
+        '<p>Shown under the QR code on your computer.</p>',
+        '<p>Choose Connect a device to add a phone or computer.</p>',
         '<p>Add a view</p>',
         '<p>Files</p>',
         '<p>Show chats</p>',

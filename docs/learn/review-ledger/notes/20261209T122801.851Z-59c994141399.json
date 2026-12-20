@@ -1,0 +1,7 @@
+{
+  "revision": "a676571118193d400a8fd79691af1e5acd3330e6",
+
+  "notes": [
+    {"path":"docs/guides/theming.md","note":"responsive-action-surfaces.txt changed one button name in the StationDevices row (Remove device -> Remove); no theming claim depends on it.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]}
+  ]
+}

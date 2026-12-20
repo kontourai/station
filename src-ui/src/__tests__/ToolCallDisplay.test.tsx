@@ -2,10 +2,14 @@
  * @vitest-environment jsdom
  */
 
+import { AUTOMATION_CHAT_HELD_REASON } from '@kontourai/station-contracts/automation';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { projectRuntimeEventsToMessages } from '@kontourai/station-shared/runtime-event-projection';
+import { toolRequestGrantLabel } from '@kontourai/station-shared/tool-request-preview';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
 import { ToolCallDisplay } from '../components/chat/ToolCallDisplay';
+import { AutomationChatHeldContext } from '../components/conversation/ConversationConnectionContext';
 import {
   DiscardGlyph,
   DocumentGlyph,
@@ -429,7 +433,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     expect(screen.getByText('running suite')).toBeTruthy();
   });
 
-  test('a cancelled call discloses Cancelled collapsed, distinct from Failed', () => {
+  test('a cancelled call discloses Canceled collapsed, distinct from Failed', () => {
     render(
       <ToolCallDisplay
         toolCall={{
@@ -442,7 +446,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
       />,
     );
 
-    expect(screen.getByText('Cancelled')).toBeTruthy();
+    expect(screen.getByText('Canceled')).toBeTruthy();
     expect(screen.queryByText('Failed')).toBe(null);
   });
 
@@ -483,7 +487,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
   });
 
   // station#1558: the session ended with the call still open, and the adapter
-  // said so explicitly. The row must say that — not "Cancelled" (nobody asked
+  // said so explicitly. The row must say that — not "Canceled" (nobody asked
   // it to stop), not "Failed" (nothing observed a failure), and above all not
   // "Success", which is what the sentence riding in `result` would otherwise
   // have produced through the `result !== undefined` arm.
@@ -506,7 +510,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     // only noticed it: said once, never as two flags.
     expect(screen.getAllByText('No result recorded')).toHaveLength(1);
     expect(screen.queryByText('Failed')).toBe(null);
-    expect(screen.queryByText('Cancelled')).toBe(null);
+    expect(screen.queryByText('Canceled')).toBe(null);
     expect(screen.queryByText('No result was reported')).toBe(null);
     // Past tense would claim work that may never have happened.
     expect(document.querySelector('.tool-call__label')?.textContent).toBe(
@@ -522,7 +526,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     expect(footer?.textContent).not.toContain('Success');
   });
 
-  test('a call awaiting approval is labelled as PROPOSED work, with its approval buttons inline', () => {
+  test('a call awaiting approval is labelled as PROPOSED work, with its approval buttons inline', async () => {
     const onApprove = vi.fn();
     render(
       <ToolCallDisplay
@@ -530,6 +534,7 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
           type: 'tool-invocation',
           toolCallId: 't1',
           toolName: 'protected_write',
+          allowedDecisions: approvalDecisions({}),
           args: { path: 'approved.txt' },
           needsApproval: true,
           state: 'awaiting-approval',
@@ -544,9 +549,50 @@ describe('ToolCallDisplay — quiet activity row (station#2652 redesign)', () =>
     // The marker says what the status pill says (#3312).
     expect(screen.getByRole('img', { name: 'Needs approval' })).toBeTruthy();
     expect(screen.queryByText('Edited approved.txt')).toBe(null);
-    fireEvent.click(screen.getByRole('button', { name: 'Allow once' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Allow once' }));
     expect(onApprove).toHaveBeenCalledWith('once');
   });
+
+  // #5869: a chat an automation rule started says so where
+  // its approval is answered.
+  test.each([
+    [true, 1],
+    [false, 0],
+  ])(
+    'in a chat whose held flag is %s, the approval shows %i automation chat note',
+    async (held, count) => {
+      render(
+        <AutomationChatHeldContext.Provider
+          value={held ? AUTOMATION_CHAT_HELD_REASON : undefined}
+        >
+          <ToolCallDisplay
+            toolCall={{
+              type: 'tool-invocation',
+              toolCallId: 't1',
+              toolName: 'protected_write',
+              allowedDecisions: approvalDecisions({}),
+              args: { path: 'approved.txt' },
+              needsApproval: true,
+              state: 'awaiting-approval',
+              approvalId: 'a1',
+            }}
+            onApprove={vi.fn()}
+          />
+        </AutomationChatHeldContext.Provider>,
+      );
+      expect(
+        await screen.findByRole('button', { name: 'Allow once' }),
+      ).toBeTruthy();
+      const markers = held
+        ? await screen.findAllByTestId('automation-chat-marker')
+        : screen.queryAllByTestId('automation-chat-marker');
+      expect(markers).toHaveLength(count);
+      if (count)
+        expect(markers[0]?.textContent).toBe(
+          'Automation chatThis chat is part of an automation rule’s run, so its work stays here.',
+        );
+    },
+  );
 });
 
 test('disabling tool details preserves the compact running row without a payload disclosure', () => {
@@ -800,14 +846,16 @@ describe('ToolCallDisplay — a pending multi-line command is shown whole (#3382
         purpose: `List${NEL}the ${RLO}txt.exe${PDF} files`,
         approvalThreadId: 'thread-1',
         approvalToolName: `Ba${RLO}sh${BEL}`,
-        approvalSessionGrant: 'tool',
+        allowedDecisions: approvalDecisions({
+          sessionGrantLabel: toolRequestGrantLabel('Bash', 'tool'),
+        }),
       },
     );
     expect(document.querySelector('.tool-call__purpose')!.textContent).toBe(
       'Why: List the txt.exe files',
     );
     fireEvent.click(
-      screen.getByRole('button', { name: 'Allow for this session' }),
+      await screen.findByRole('button', { name: 'Allow for this session' }),
     );
     expect(
       await screen.findByRole('menuitem', {
@@ -906,6 +954,45 @@ const ZERO_WIDTH_JOINER = String.fromCodePoint(0x200d);
 const SOFT_HYPHEN = String.fromCodePoint(0xad);
 const TAG_LATIN_A = String.fromCodePoint(0xe0061);
 const WOMAN_TECHNOLOGIST = String.fromCodePoint(0x1f469, 0x200d, 0x1f4bb);
+
+test('Codex transcript rows name the shell commands inside a code mode call', () => {
+  const args = [
+    '// tools.exec_command({cmd: "commented out"})',
+    'const sample = \'tools.exec_command({cmd: "quoted example"})\';',
+    'const results = await Promise.allSettled([',
+    '  tools.exec_command({cmd: "git log --format=\\"%s\\""}),',
+    "  tools.exec_command({cmd: 'git status --short'}),",
+    ']);',
+  ].join('\n');
+  const event = {
+    provider: 'codex' as const,
+    threadId: 'thread-codex',
+    turnId: 'turn-codex',
+    createdAt: '2026-10-05T00:00:00.000Z',
+  };
+  const part = projectRuntimeEventsToMessages([
+    { ...event, method: 'turn.started', eventId: 'start', prompt: 'Check git' },
+    {
+      ...event,
+      method: 'tool.started',
+      eventId: 'call',
+      itemId: 'exec-1',
+      toolCallId: 'exec-1',
+      toolName: 'exec',
+      arguments: args,
+    },
+  ])
+    .flatMap((message) => message.parts)
+    .find((part) => part.toolCallId === 'exec-1')!;
+  const [toolCall] = conversationPartToContentParts(part);
+  if (toolCall?.type !== 'tool-invocation') throw new Error('Missing tool row');
+  render(<ToolCallDisplay toolCall={toolCall} />);
+  fireEvent.click(screen.getByRole('button', { name: /Run git log/ }));
+  expect(
+    screen.getByText('Run git log --format="%s" (+1 command)'),
+  ).toBeTruthy();
+  expect(screen.getByText(/const results = await Promise/)).toBeTruthy();
+});
 
 describe('ToolCallDisplay — review round (#3382)', () => {
   test('a Codex command approval (no tool name, command in the payload) is a command row that counts its lines and opens', () => {
@@ -1338,20 +1425,26 @@ describe('ToolCallDisplay — multi-line text arguments show as text', () => {
 describe('ToolCallDisplay — a session grant the adapter would refuse is not offered', () => {
   const MORE = 'Allow for this session';
 
-  test('a registry-route part (no request binding) is judged by its tool name', () => {
-    pendingBash({ command: 'ls' });
-    expect(screen.getByRole('button', { name: MORE })).toBeTruthy();
+  test('an older request without published choices offers only Open', async () => {
+    pendingBash({ command: 'ls' }, { approvalThreadId: 'thread-1' });
+    expect(await screen.findByRole('link', { name: 'Open' })).toBeTruthy();
+    for (const name of ['Allow once', 'Deny', MORE]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 
-  test('an orchestration request without its projected grant offers none', () => {
-    // The Claude adapter judges a Bash ask from fields its name does not
-    // carry (a blocked path, the engine's reason), so the name alone could
-    // offer a grant the adapter answers as one call.
+  test('a published one-call Bash approval omits a session grant', async () => {
     pendingBash(
       { command: 'cat /outside/f' },
-      { approvalThreadId: 'thread-1', approvalToolName: 'Bash' },
+      {
+        approvalThreadId: 'thread-1',
+        approvalToolName: 'Bash',
+        allowedDecisions: approvalDecisions({ includeCancel: true }),
+      },
     );
-    expect(screen.getByRole('button', { name: 'Allow once' })).toBeTruthy();
+    expect(
+      await screen.findByRole('button', { name: 'Allow once' }),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: MORE })).toBeNull();
   });
 });

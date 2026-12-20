@@ -92,8 +92,8 @@ export default function WorkspaceSection({
           className="editor-input path-autocomplete__input"
         />
         {gitLine && <p className="editor-hint">{gitLine}</p>}
-        <ProjectCheckoutFreshnessNotice slug={slug} />
-        <ProjectKeptWorktrees slug={slug} />
+        <ProjectCheckoutFreshnessNotice slug={slug} projectName={form.name} />
+        <ProjectKeptWorktrees slug={slug} projectName={form.name} />
       </PageSection>
       <PageSection
         title="Computer"

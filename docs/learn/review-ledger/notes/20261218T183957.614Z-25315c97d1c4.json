@@ -1,0 +1,9 @@
+{
+  "revision": "9b08526ef7ca434c735ccf61d26ff23299629352",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Typing now cancels a menu choice's pending caret restore, and main's Agent & model picker merged in; # and @ behaviour as documented","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Typing now cancels a menu choice's pending caret restore, and main's Agent & model picker merged in; # and @ behaviour as documented","inputs":["src-ui/src/components/chat/ChatInputArea.tsx"]}
+  ]
+}

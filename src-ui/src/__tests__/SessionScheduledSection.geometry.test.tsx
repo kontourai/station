@@ -49,9 +49,9 @@ vi.mock('../hooks/useAgentSchedule', () => ({
       jobProposals: [],
       jobs: [],
       automations: [
-        { name: 'release-notes-digest' },
-        { name: 'nightly-dependency-audit' },
-        { name: 'weekly-review-summary' },
+        { name: 'release-notes-digest', jobId: 'release-notes-job' },
+        { name: 'nightly-dependency-audit', jobId: 'nightly-audit-job' },
+        { name: 'weekly-review-summary', jobId: 'weekly-review-job' },
       ],
     },
     loaded: true,
@@ -64,6 +64,11 @@ vi.mock('../hooks/useScheduler', () => ({
     data: [
       {
         name: 'release-notes-digest',
+        target: { kind: 'conversation', conversationId: 'chat-1' },
+        unattendedPrincipal: {
+          kind: 'scheduled-job',
+          jobId: 'release-notes-job',
+        },
         displayName: 'Release notes digest for the weekly review',
         provider: 'builtin',
         prompt: 'p',
@@ -73,6 +78,11 @@ vi.mock('../hooks/useScheduler', () => ({
       // Long names: one with no break opportunity at all, one with spaces.
       {
         name: 'nightly-dependency-audit',
+        target: { kind: 'conversation', conversationId: 'chat-1' },
+        unattendedPrincipal: {
+          kind: 'scheduled-job',
+          jobId: 'nightly-audit-job',
+        },
         displayName:
           'NightlyDependencyAuditAcrossEveryWorkspacePackageAndTheLockfileToo',
         provider: 'builtin',
@@ -82,6 +92,11 @@ vi.mock('../hooks/useScheduler', () => ({
       },
       {
         name: 'weekly-review-summary',
+        target: { kind: 'conversation', conversationId: 'chat-1' },
+        unattendedPrincipal: {
+          kind: 'scheduled-job',
+          jobId: 'weekly-review-job',
+        },
         displayName:
           'Weekly review summary of every merged change and the open questions left on them',
         provider: 'builtin',

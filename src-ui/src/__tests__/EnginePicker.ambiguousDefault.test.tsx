@@ -125,19 +125,10 @@ describe('UX audit A7: two capable engines and no default', () => {
 
   test('the picker is announced as a dialog whose label resolves to its title', () => {
     renderPicker();
-    const dialog = screen.getByRole('dialog');
-    const labelId = dialog.getAttribute('aria-labelledby');
-    expect(labelId).toBe('engine-picker-title');
-    expect(document.getElementById(labelId!)?.textContent).toBe(
-      'Choose the engine for the Station agent',
-    );
-    // No focus trap, Escape handler or focus restoration lives here (that is
-    // ResponsiveDialogSurface's contract), so the picker must not claim
-    // `aria-modal` — KeyboardShortcutsContext derives `dialogOpen` from it.
-    // Adopting ResponsiveDialogSurface (the sanctioned end state) should
-    // DELETE this assertion, not satisfy it: that surface sets aria-modal
-    // and earns it.
-    expect(dialog.getAttribute('aria-modal')).toBeNull();
+    const dialog = screen.getByRole('dialog', {
+      name: 'Choose the engine for the Station agent',
+    });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
   });
 
   test('the none-capable panel is a dialog too, with the same resolvable label', () => {

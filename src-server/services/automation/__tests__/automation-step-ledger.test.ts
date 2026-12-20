@@ -136,6 +136,32 @@ describe('AutomationLedger step transitions', () => {
     return entered!;
   }
 
+  test('reopening the journal immediately after a budget amendment sees its adjusted deadline', () => {
+    const intent = waiting('budget');
+    const action = intent.action;
+    if (action.kind !== 'dispatch-task') throw new Error(action.kind);
+    ledger.amendIntent(
+      intent.intentId,
+      {
+        action: {
+          ...action,
+          budget: { ...action.budget, maxWallRuntimeMs: 30_000 },
+        },
+        policyFingerprint: 'b'.repeat(64),
+        changed: ['budget'],
+      },
+      tick(),
+    );
+    ledger.close();
+    ledger = createAutomationLedger({ directory });
+    expect(ledger.readIntent(intent.intentId)).toMatchObject({
+      state: 'waiting',
+      wait: intent.wait,
+      action: { budget: { maxWallRuntimeMs: 30_000 } },
+      deadlineAt: intent.deadlineAt! - 30_000,
+    });
+  });
+
   test('each wait has its own id, and an answer for another wait changes nothing', () => {
     const first = waiting('one');
     expect(first.wait?.id).toMatch(/^[0-9a-f]{32}$/);

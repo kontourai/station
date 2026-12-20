@@ -162,8 +162,6 @@
 
     "package.json#/devDependencies/jsdom",
 
-    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.20.1",
-
     "src-ui/src/components/chat-dock/ChatInboxHoverCard.tsx",
 
     "tests/chat-dock-inbox-open.spec.ts",
@@ -184,7 +182,39 @@
 
     "src-ui/src/__tests__/inbox-swipe.browser.test.tsx",
 
-    "src-ui/src/__tests__/composer-sizing.browser.test.tsx"
+    "src-ui/src/__tests__/composer-sizing.browser.test.tsx",
+
+    "src-ui/src/components/AnchoredMenu.tsx",
+
+    "src-ui/src/hooks/useMenuFocus.ts",
+
+    "scripts/anchored-menu-ratchet.mjs",
+
+    "src-ui/src/__tests__/AnchoredMenu.test.tsx",
+
+    "src-ui/src/components/inbox-row/ChatRowCorners.tsx",
+
+    "src-ui/src/components/inbox-row/ChatRowDetails.tsx",
+
+    "packages/shared/src/dialog-surface.ts",
+
+    "packages/shared/src/dialog-surface.css",
+
+    "packages/sdk/src/components/PackageDialog.tsx",
+
+    "scripts/lib/literal-dialog-ratchet.mjs",
+
+    "src-ui/src/components/SplitPaneCompanion.tsx",
+
+    "src-ui/src/components/SplitPaneLayout.tsx",
+
+    "src-ui/src/components/SplitPaneLayout.css",
+
+    "src-ui/src/components/chat-dock/InboxTaskRow.tsx",
+
+    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx",
+
+    "pnpm-lock.yaml#/packages/@kontourai~1ui@1.21.0"
   ],
 
   "checks": [

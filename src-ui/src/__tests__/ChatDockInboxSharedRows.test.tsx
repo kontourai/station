@@ -33,8 +33,9 @@ import {
   within,
 } from '@testing-library/react';
 import { createRef } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { snoozeChoices } from '../components/inbox-row/snooze-presets';
+import { loadHomeTaskStatus } from '../views/home/home-task-status-loader';
 
 vi.mock('../contexts/ProjectsContext', () => ({
   useProjects: () => ({ projects: [{ slug: 'alpha', name: 'Alpha' }] }),
@@ -44,9 +45,9 @@ import { FOLD_FIXTURES } from '../../../tests/helpers/session-summary-fold-fixtu
 import { ChatDockInboxPanel } from '../components/chat-dock/ChatDockInboxPanel';
 import {
   InboxRow,
-  InboxTaskRow,
   inboxRowIconAgent,
 } from '../components/chat-dock/ChatDockInboxRows';
+import { InboxTaskRow } from '../components/chat-dock/InboxTaskRow';
 import { MobileInboxPanel } from '../components/chat-dock/MobileInboxPanel';
 import { navigationStore } from '../contexts/navigation-store';
 import { deviceSettingsStore } from '../lib/device-settings-store';
@@ -183,7 +184,7 @@ function renderSheetHost(
   );
 }
 
-function expectSharedRowAnatomy(root: ParentNode, recency = '1m ago') {
+function expectSharedRowAnatomy(root: ParentNode) {
   // One shared row implementation: the class family is the contract.
   expect(root.querySelector('.chat-dock-inbox__row')).not.toBeNull();
   expect(root.querySelector('.inbox-row__agent')?.textContent).toBe(
@@ -192,12 +193,16 @@ function expectSharedRowAnatomy(root: ParentNode, recency = '1m ago') {
   expect(root.querySelector('.inbox-row__project')?.textContent).toBe(
     'Shared project',
   );
-  // The ladder's word, not the raw wire enum — AND the recency in the meta
-  // line's slot: a status row used to drop its time entirely, leaving "how
-  // long has it sat like this?" unanswerable from the inbox.
-  expect(root.querySelector('.inbox-row__word')?.textContent).toBe('Running');
-  expect(root.querySelector('.inbox-row__time')?.textContent).toBe(recency);
+  expect(root.querySelector('.inbox-row__word')?.textContent).toBe('Idle');
+  expect(root.querySelector('.inbox-row__time')?.textContent).toBe('1m ago');
 }
+
+// Durable Tasks are worded by a derivation Home loads once Tasks arrive
+// (`home-task-status-loader.test.tsx` covers that wait); these tests read
+// the loaded wording.
+beforeAll(async () => {
+  await loadHomeTaskStatus();
+});
 
 describe('shared inbox rows render in both hosts (station#3312)', () => {
   it('retains the inbox search and list position while the conversation is shown', () => {
@@ -624,7 +629,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
           now={NOW}
         />,
       );
-      const lane = screen.getByRole('region', { name: /^Needs attention/ });
+      const lane = screen.getByRole('region', { name: /^Needs you/ });
       expect(within(lane).getByText('Ship release')).toBeTruthy();
       fireEvent.click(
         within(lane).getByRole('button', {
@@ -749,7 +754,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
           />,
         );
       }
-      const needsYou = screen.getByRole('region', { name: /^Needs attention/ });
+      const needsYou = screen.getByRole('region', { name: /^Needs you/ });
       if (association === 'none') {
         expect(within(needsYou).getByText('Release review')).toBeTruthy();
         expect(
@@ -908,7 +913,9 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
   );
 
   it('desktop panel host renders the shared anatomy', () => {
-    const { container } = renderPanelHost(workItem());
+    const { container } = renderPanelHost(
+      workItem({ lifecycleLabel: 'Ready' }),
+    );
     expectSharedRowAnatomy(container);
     expect(
       screen.getByRole('button', {
@@ -918,7 +925,7 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
   });
 
   it('sheet host renders the same shared anatomy with touch chrome', () => {
-    renderSheetHost(workItem());
+    renderSheetHost(workItem({ lifecycleLabel: 'Ready' }));
     const dialog = screen.getByRole('region', { name: 'Chats' });
     expectSharedRowAnatomy(dialog);
     expect(
@@ -1144,6 +1151,40 @@ describe('shared inbox rows render in both hosts (station#3312)', () => {
       else Reflect.deleteProperty(navigator, 'clipboard');
       toastStore.clear();
     }
+  });
+
+  it('keeps Task identity actions separate from chat commands in mobile Details', async () => {
+    enableInboxRowActions();
+    renderSheetHost(
+      workItem({
+        id: 'task-id',
+        kind: 'task',
+        chatSessionId: undefined,
+        taskSessionId: 'task-session',
+      }),
+    );
+    const row = screen.getByRole('button', {
+      name: /^Open task Shared row title/,
+    });
+    fireEvent.keyDown(row, { key: 'ContextMenu' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Details' }));
+    const sheet = within(
+      await screen.findByRole('dialog', {
+        name: 'Details for Shared row title',
+      }),
+    );
+    expect(sheet.getByRole('button', { name: 'Copy task ID' })).toBeTruthy();
+    expect(sheet.getByRole('button', { name: 'Copy session ID' })).toBeTruthy();
+    expect(sheet.queryByRole('button', { name: 'Open chat' })).toBeNull();
+    fireEvent.click(sheet.getByRole('button', { name: 'Pin to top' }));
+    const pinned = await screen.findByRole('region', {
+      name: /^Pinned(?: · 1)?$/,
+    });
+    expect(
+      within(pinned).getByRole('button', {
+        name: /^Open task Shared row title/,
+      }),
+    ).toBeTruthy();
   });
 
   it('offers Pin and identity actions in mobile selection and Details', async () => {
@@ -1717,12 +1758,13 @@ it.each([0, 1, 2])(
       screen.getByRole('status', { name: 'Working chats' }).textContent,
     ).toBe(String(count));
     const lane = screen.getByRole('region', {
-      name: count ? /^Working/ : /^Open/,
+      name: count ? /^Working/ : /^Idle/,
     });
     expect(
       within(lane).getAllByRole('button', { name: 'Open task One outcome' }),
     ).toHaveLength(1);
-    expect(within(lane).getByText('In progress')).toBeTruthy();
+    // The Tasks board's word: the Task names no run of its own (#5057).
+    expect(within(lane).getByText('Not started')).toBeTruthy();
     if (count)
       expect(
         within(lane).getByRole('button', {

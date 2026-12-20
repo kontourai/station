@@ -1,0 +1,19 @@
+{
+  "revision": "51d5fa3e9af658aec21bd6191779834314463917",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked that the dock owns a pending start, the composer owns its draft, and the existing sender owns outbox custody. Shortcut grouping uses the existing registry.","inputs":["docs/architecture/module-map.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked pending draft ownership, late accepted and refused notices, the shared send path, and approval reset. The isolated browser used scripted request fixtures at both widths. Every accepted worktree receipt still gates the next chat. The phone menu announces the same chord as the desktop action.","inputs":["docs/design/chat-composer.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Traced the proposed start to the existing send and request authority. The new action stays outside bound sign-in starts. A confirmed sign-in refusal can still offer the existing sign-in action.","inputs":["docs/design/connections-onboarding.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the draft and chat list with the isolated browser at desktop and phone widths. The same overflow hosts the phone action. Acceptance does not focus the phone prompt. The phone menu announces the same chord as the desktop action.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ActionOverflowMenu.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the kept Project, Agent, model and effort against the draft. Files, context and the Full access choice reset on acceptance. The refusal fixtures keep the written text visible. I checked the phone menu chord and renamed the dismissal toast for the chat.","inputs":["docs/user/getting-started.md","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"This before image records the old Agent list. The source changes affect a preview-only start action and leave that historical view accurate.","inputs":["docs/learn/media/new-chat-start-before.png","src-ui/src/components/modals/NewChatModal.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Checked the normal draft controls and compact row. The preview-only action, pending refusal and status do not appear in this baseline visual comparison.","inputs":["docs/learn/media/new-chat-start-after.png","src-ui/src/components/modals/NewChatModal.tsx"]}
+  ]
+}

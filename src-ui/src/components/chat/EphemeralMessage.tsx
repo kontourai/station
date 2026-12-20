@@ -3,10 +3,9 @@ import type { BackgroundTaskNotice } from '../../contexts/active-chats-state';
 import { scaledPx } from '../../lib/font-preferences';
 import type { FullAccessRefusalNotice } from '../../utils/approvalMode';
 import { Skeleton } from '../state';
-import { BackgroundTaskNoticeCard } from './BackgroundTaskNoticeCard';
 import { FullAccessRefusalCard } from './FullAccessRefusalCard';
 import { LazyMarkdown } from './LazyMarkdown';
-import { SubagentTranscriptCard } from './SubagentTranscriptCard';
+import { StandaloneTranscriptChild } from './message-bubble/MessageContent';
 import {
   UnconfirmedDiscardConfirm,
   useUnconfirmedDiscardDisclosure,
@@ -16,6 +15,12 @@ import {
 // ephemeral message needs it, so the sanitizing renderer loads on demand.
 const SanitizedHtml = lazy(() =>
   import('./SanitizedHtml').then((m) => ({ default: m.SanitizedHtml })),
+);
+
+const BackgroundTaskNoticeCard = lazy(() =>
+  import('./BackgroundTaskNoticeCard').then((module) => ({
+    default: module.BackgroundTaskNoticeCard,
+  })),
 );
 
 interface EphemeralAction {
@@ -100,9 +105,12 @@ export function EphemeralMessage({
   onDismiss,
   onAction,
 }: EphemeralMessageProps) {
+  const messageId = msg.id || `ephemeral-${idx}`;
   if (msg.backgroundTaskNotice?.child)
     return (
-      <SubagentTranscriptCard
+      <StandaloneTranscriptChild
+        rowId={messageId}
+        chatFontSize={fontSize}
         child={{
           item: msg.backgroundTaskNotice.child,
           stationName: msg.backgroundTaskNotice.stationName,
@@ -110,7 +118,6 @@ export function EphemeralMessage({
         }}
       />
     );
-  const messageId = msg.id || `ephemeral-${idx}`;
   const textContent =
     msg.contentParts
       ?.filter((p) => p.type === 'text')
@@ -139,9 +146,8 @@ export function EphemeralMessage({
         textAlign: 'left',
         alignSelf: 'flex-start',
         width: '100%',
-        opacity: isRemoving ? 0 : 1,
-        transform: isRemoving ? 'translateY(-10px)' : 'translateY(0px)',
-        transition: 'opacity 0.3s ease, transform 0.3s ease',
+        // Its leave (`.ephemeral-message.removing`, index.css) runs on the
+        // motion tokens, so reduced motion and the ratchet both see it.
       }}
     >
       <button
@@ -167,7 +173,9 @@ export function EphemeralMessage({
       {msg.fullAccessRefusal ? (
         <FullAccessRefusalCard notice={msg.fullAccessRefusal} />
       ) : msg.backgroundTaskNotice ? (
-        <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
+        <Suspense fallback={<Skeleton variant="line" />}>
+          <BackgroundTaskNoticeCard notice={msg.backgroundTaskNotice} />
+        </Suspense>
       ) : msg.contentType === 'html' ? (
         <Suspense fallback={<Skeleton variant="line" />}>
           <SanitizedHtml html={msg.content} />

@@ -60,6 +60,7 @@ const mocks = vi.hoisted(() => ({
   // that never answered.
   pluginsError: undefined as unknown,
   pluginsData: [] as unknown[],
+  projectViews: [] as unknown[],
   refetchPlugins: vi.fn(),
   selectedId: null as string | null,
   selectPlugin: vi.fn(),
@@ -75,18 +76,21 @@ const mocks = vi.hoisted(() => ({
   proposalQueryIds: [] as Array<string | null | undefined>,
   updateMutate: vi.fn(),
   removeMutate: vi.fn(),
+  removeAppsMutate: vi.fn(),
   // #2323 S4: what `GET /api/plugin-sources` reported.
   localSources: [] as unknown[],
   // Absent unless a test mounts the toast surface.
   toast: null as null | { showToast: ReturnType<typeof vi.fn> },
 }));
 
-vi.mock('@tanstack/react-query', () => ({
+vi.mock('@tanstack/react-query', async (original) => ({
+  ...(await original<typeof import('@tanstack/react-query')>()),
   useQueryClient: () => mocks.queryClient,
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'http://api.test' }),
+  useHostRequestAuthorityScope: () => undefined,
 }));
 
 vi.mock('../contexts/NavigationContext', () => ({
@@ -138,7 +142,8 @@ vi.mock('@kontourai/station-sdk', () => ({
   usePluginChangelogQuery: () => ({ data: null }),
   usePluginInstallMutation: () => ({
     isPending: false,
-    mutate: mocks.installMutate,
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.installMutate(...args) ?? {},
   }),
   usePluginPreviewMutation: () => ({
     isPending: false,
@@ -146,7 +151,11 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   usePluginProvidersQuery: () => ({ data: undefined, isLoading: false }),
   usePluginProviderToggleMutation: () => ({ mutate: vi.fn() }),
-  usePluginRemoveMutation: () => ({ mutate: mocks.removeMutate }),
+  usePluginRemoveMutation: () => ({
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.removeMutate(...args) ?? {},
+  }),
+  useRemovePluginPaneAppsMutation: () => ({ mutate: mocks.removeAppsMutate }),
   usePluginLifecycleProposalQuery: (id: string | null | undefined) => {
     mocks.proposalQueryIds.push(id);
     return id
@@ -154,6 +163,10 @@ vi.mock('@kontourai/station-sdk', () => ({
       : { data: undefined, error: null };
   },
   usePluginSettingsMutation: () => ({ mutate: vi.fn() }),
+  useProjectLayoutsQuery: (slug: string) => ({
+    data: slug === 'demo' ? mocks.projectViews : [],
+  }),
+  usePersonalLayoutsQuery: () => ({ data: [] }),
   usePluginSettingsQuery: () => ({ data: undefined }),
   usePluginsQuery: () => ({
     data: mocks.pluginsData,
@@ -161,7 +174,10 @@ vi.mock('@kontourai/station-sdk', () => ({
     isLoading: false,
     refetch: mocks.refetchPlugins,
   }),
-  usePluginUpdateMutation: () => ({ mutate: mocks.updateMutate }),
+  usePluginUpdateMutation: () => ({
+    mutateAsync: async (...args: unknown[]) =>
+      mocks.updateMutate(...args) ?? {},
+  }),
   usePluginUpdateCheckQuery: () => ({
     data: { status: 'complete', updates: [] },
   }),
@@ -206,6 +222,7 @@ describe('usePluginManagementViewModel', () => {
     mocks.installOnSuccess = null;
     mocks.pluginsError = undefined;
     mocks.pluginsData = [];
+    mocks.projectViews = [];
     mocks.selectedId = null;
     mocks.selectPlugin.mockReset();
     mocks.deselectPlugin.mockReset();
@@ -225,6 +242,7 @@ describe('usePluginManagementViewModel', () => {
     mocks.updateMutate.mockReset();
     mocks.toast = null;
     mocks.removeMutate.mockReset();
+    mocks.removeAppsMutate.mockReset();
     mocks.localSources = [];
     window.history.replaceState(null, '', '/plugins');
   });
@@ -241,6 +259,21 @@ describe('usePluginManagementViewModel', () => {
       displayName: 'Getting Started Starter',
       layout: { slug: 'getting-started' },
     };
+
+    test('opens the actual existing view in the only project without creating another copy', () => {
+      mocks.projects = [{ slug: 'demo', name: 'Demo' }];
+      mocks.pluginsData = [starter];
+      mocks.selectedId = starter.name;
+      mocks.projectViews = [
+        { plugin: 'different-plugin', name: 'Other', slug: 'other' },
+        { plugin: starter.name, name: 'Planning', slug: 'renamed-2' },
+      ];
+      const { result } = renderHook(() => usePluginManagementViewModel());
+      expect(result.current.projectViews).toHaveLength(1);
+      result.current.projectViews[0].open();
+      expect(mocks.setLayout).toHaveBeenCalledWith('demo', 'renamed-2');
+      expect(mocks.addLayoutFromPlugin).not.toHaveBeenCalled();
+    });
 
     test('adds straight to the only project and opens it, without asking', async () => {
       mocks.projects = [{ slug: 'demo', name: 'Demo' }];
@@ -1603,6 +1636,48 @@ describe('update and remove saved without being applied', () => {
       type: 'warning',
       text: 'network-kit was updated, but Station did not say whether it is active. If its row reads Needs recovery, choose Recover plugin there.',
     });
+  });
+
+  // #6086: the apps the remove question named go once the plugin has.
+  test('removes the named apps only after the plugin is removed, and says so when they could not be', async () => {
+    mocks.removeAppsMutate.mockReset();
+    let finish: (() => void) | undefined;
+    mocks.removeMutate.mockImplementation((_target, options) => {
+      finish = () => options.onSuccess({ success: true });
+    });
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    act(() => result.current.remove('network-kit', ['network', 'network-2']));
+    expect(mocks.removeAppsMutate).not.toHaveBeenCalled();
+    mocks.removeAppsMutate.mockImplementation((_input, options) =>
+      options.onError(new Error('Board not found')),
+    );
+    await act(async () => finish?.());
+    expect(mocks.removeAppsMutate).toHaveBeenCalledWith(
+      { plugin: 'network-kit', slugs: ['network', 'network-2'] },
+      expect.anything(),
+    );
+    expect(result.current.message).toEqual({
+      type: 'error',
+      text: 'Removed network-kit. Its apps are still in your sidebar.',
+    });
+  });
+
+  test('a failed removal leaves the apps alone, and no named apps means no app removal', async () => {
+    mocks.removeAppsMutate.mockReset();
+    mocks.removeMutate.mockImplementationOnce((_target, options) =>
+      options.onError(new Error('Removal failed')),
+    );
+    const { result } = renderHook(() => usePluginManagementViewModel());
+    await act(async () => {
+      result.current.remove('network-kit', ['network']);
+    });
+    mocks.removeMutate.mockImplementationOnce((_target, options) =>
+      options.onSuccess({ success: true }),
+    );
+    await act(async () => {
+      result.current.remove('network-kit');
+    });
+    expect(mocks.removeAppsMutate).not.toHaveBeenCalled();
   });
 
   test('a removal is reported as a toast, which reads at phone width where the empty list hides the detail message', async () => {

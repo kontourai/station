@@ -58,7 +58,7 @@ import { createHash } from 'node:crypto';
  *                                       or shadow, for Windows and Linux at
  *                                       16-32px
  *   src-desktop/icons/icon.png and each channel's
- *                                     — the tray icon tray.rs embeds, from the
+ *                                     — the standalone icon from the
  *                                       framed master (the tile and base on
  *                                       the channel backdrop), unchanged by
  *                                       the full-bleed desktop icons
@@ -542,7 +542,7 @@ async function main() {
     // The desktop master (the map face filling a rounded body) drives the
     // whole default fan-out first (ico and the Linux/Windows PNGs); the icns
     // is then replaced from the macOS-grid master, the one surface that
-    // wants the grid inset and shadow, and the tray's icon.png from the
+    // wants the grid inset and shadow, and the standalone icon.png from the
     // framed master...
     tauriIcon(paths['stable-desktop']);
     const icnsOut = (master) => {

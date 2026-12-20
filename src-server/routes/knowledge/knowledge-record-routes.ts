@@ -57,6 +57,7 @@ import type {
   CreateInput,
   KitLink,
   KitRecordType,
+  KnowledgeStoreAdapter,
   KnowledgeStoreProvider,
   KnowledgeStoreRoot,
 } from '@kontourai/station-contracts/knowledge-store';
@@ -70,12 +71,15 @@ import {
   ReadOnlyStoreError,
   SlugConflictError,
 } from '../../knowledge-store/errors.js';
+import { canReadDirectly } from '../../services/knowledge/local-recall.js';
+import { sourceGraph } from '../../services/knowledge/source-graph.js';
 import { TASK_LEARNING_PROVENANCE_AGENT } from '../../services/projects/task-learning.js';
 import { errorMessage } from '../schemas/schemas.js';
 import { projectKnowledgePersistenceError } from './knowledge-persistence-errors.js';
 
 interface KnowledgeRecordRouteDeps {
   store: KnowledgeStoreProvider;
+  scopedRecallEnabled?: () => boolean;
   guardReadResponse?: (
     request: Request,
     roots: readonly KnowledgeStoreRoot[],
@@ -172,6 +176,7 @@ function knowledgeStoreErrorResponse(c: Context, e: unknown) {
 }
 
 interface CreateRecordBody {
+  expectedRegistrationId?: unknown;
   id?: unknown;
   type?: unknown;
   title?: unknown;
@@ -192,16 +197,41 @@ interface LinkRecordBody {
 
 export function createKnowledgeRecordRoutes(deps: KnowledgeRecordRouteDeps) {
   const app = new Hono();
+  const requestRoots = new WeakMap<Request, KnowledgeStoreRoot>();
+  async function publish(
+    c: Context,
+    rootId: string,
+    operation: (adapter: KnowledgeStoreAdapter) => Promise<Response>,
+  ) {
+    const expected = requestRoots.get(c.req.raw);
+    if (!expected || !deps.store.withRootRevision)
+      return operation(await deps.store.adapterFor(rootId));
+    return deps.store.withRootRevision(expected, async (adapter) => {
+      if (
+        c.req.raw.signal.aborted ||
+        (deps.mayUseRoot && !(await deps.mayUseRoot(c.req.raw, rootId, 'edit')))
+      )
+        return c.json(
+          { success: false, error: 'Knowledge store access denied.' },
+          403,
+        );
+      return operation(adapter);
+    });
+  }
   const authorizeRoot: MiddlewareHandler<Env, '/roots/:rootId'> = async (
     c,
     next,
   ) => {
     const read = c.req.method === 'GET' || c.req.method === 'HEAD';
     const expectedRoot =
-      read && deps.guardReadResponse
+      (read && deps.guardReadResponse) || (!read && deps.store.withRootRevision)
         ? await deps.store.getRoot(c.req.param('rootId'))
         : undefined;
-    if (read && deps.guardReadResponse && !expectedRoot)
+    if (expectedRoot) requestRoots.set(c.req.raw, expectedRoot);
+    if (
+      (read ? deps.guardReadResponse : deps.store.withRootRevision) &&
+      !expectedRoot
+    )
       return c.json(
         { success: false, error: 'Knowledge store not found.' },
         404,
@@ -220,7 +250,7 @@ export function createKnowledgeRecordRoutes(deps: KnowledgeRecordRouteDeps) {
       );
     }
     await next();
-    if (expectedRoot && deps.guardReadResponse && c.res.ok)
+    if (read && expectedRoot && deps.guardReadResponse && c.res.ok)
       c.res = await deps.guardReadResponse(c.req.raw, [expectedRoot], c.res);
   };
   app.use('/roots/:rootId/records', authorizeRoot);
@@ -237,6 +267,21 @@ export function createKnowledgeRecordRoutes(deps: KnowledgeRecordRouteDeps) {
 
       const body = (await c.req.json().catch(() => ({}))) as CreateRecordBody;
 
+      if (
+        body.expectedRegistrationId !== undefined &&
+        (typeof body.expectedRegistrationId !== 'string' ||
+          !body.expectedRegistrationId ||
+          body.expectedRegistrationId !==
+            requestRoots.get(c.req.raw)?.registrationId)
+      ) {
+        return c.json(
+          {
+            success: false,
+            error: 'Source changed. Refresh your sources before saving.',
+          },
+          409,
+        );
+      }
       if (body.id !== undefined && !isSafePathSegment(body.id)) {
         return c.json({ success: false, error: 'Invalid id' }, 400);
       }
@@ -302,10 +347,11 @@ export function createKnowledgeRecordRoutes(deps: KnowledgeRecordRouteDeps) {
         ttl_seconds: body.ttl_seconds as number | undefined,
       };
 
-      const adapter = await deps.store.adapterFor(rootId);
-      const id = await adapter.create(createInput);
-      const record = await adapter.get(id);
-      return c.json({ success: true, data: record }, 201);
+      return await publish(c, rootId, async (adapter) => {
+        const id = await adapter.create(createInput);
+        const record = await adapter.get(id);
+        return c.json({ success: true, data: record }, 201);
+      });
     } catch (e: unknown) {
       return knowledgeStoreErrorResponse(c, e);
     }
@@ -391,13 +437,16 @@ export function createKnowledgeRecordRoutes(deps: KnowledgeRecordRouteDeps) {
         return c.json({ success: false, error: 'Invalid evidence.agent' }, 400);
       }
 
-      const adapter = await deps.store.adapterFor(rootId);
-      await adapter.link(id, body.links, {
-        agent: evidence.agent,
-        note: typeof evidence.note === 'string' ? evidence.note : undefined,
+      const links = body.links;
+      const agent = evidence.agent;
+      return await publish(c, rootId, async (adapter) => {
+        await adapter.link(id, links, {
+          agent,
+          note: typeof evidence.note === 'string' ? evidence.note : undefined,
+        });
+        const record = await adapter.get(id);
+        return c.json({ success: true, data: record });
       });
-      const record = await adapter.get(id);
-      return c.json({ success: true, data: record });
     } catch (e: unknown) {
       return knowledgeStoreErrorResponse(c, e);
     }
@@ -410,6 +459,38 @@ export function createKnowledgeRecordRoutes(deps: KnowledgeRecordRouteDeps) {
       const rootId = c.req.param('rootId');
       if (!isPlausibleRootId(rootId)) {
         return c.json({ success: false, error: 'Invalid rootId' }, 400);
+      }
+
+      const pin = c.req.query('expectedRegistrationId');
+      if (pin !== undefined) {
+        const root = requestRoots.get(c.req.raw);
+        if (
+          !deps.scopedRecallEnabled?.() ||
+          !root ||
+          !canReadDirectly(root) ||
+          !deps.store.withRootRevision
+        )
+          return c.json(
+            { success: false, error: 'Graph unavailable for this source.' },
+            404,
+          );
+        if (!pin || pin !== root.registrationId)
+          return c.json(
+            { success: false, error: 'Source changed. Refresh your sources.' },
+            409,
+          );
+        const graph = await deps.store.withRootRevision(root, (adapter) =>
+          sourceGraph(adapter, root.adapterId, c.req.raw.signal),
+        );
+        if (!deps.scopedRecallEnabled())
+          return c.json(
+            { success: false, error: 'Scoped recall is no longer available.' },
+            403,
+          );
+        return c.json({
+          success: true,
+          data: { ...graph, registrationId: pin },
+        });
       }
 
       const adapter = await deps.store.adapterFor(rootId);

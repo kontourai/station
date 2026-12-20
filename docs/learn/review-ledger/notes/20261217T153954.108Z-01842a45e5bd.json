@@ -1,0 +1,17 @@
+{
+  "revision": "7a6c2060bc81d4642fbabc7ee0eb9261d3219064",
+
+  "notes": [
+    {"path":"docs/design/connections-onboarding.md","note":"#776 follow-up: comment-only change in settlePendingApprovals, which now states that teardown doors reach it through settlePendingApprovalsAtTeardown and defer to an in-flight interrupt, whose reply resolves with an engine acknowledgement. No behavior change; the citing pages' claims (including session-api's #2880 delivery contract) remain accurate.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"#776 follow-up: comment-only change in settlePendingApprovals, which now states that teardown doors reach it through settlePendingApprovalsAtTeardown and defer to an in-flight interrupt, whose reply resolves with an engine acknowledgement. No behavior change; the citing pages' claims (including session-api's #2880 delivery contract) remain accurate.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#776 follow-up: comment-only change in settlePendingApprovals, which now states that teardown doors reach it through settlePendingApprovalsAtTeardown and defer to an in-flight interrupt, whose reply resolves with an engine acknowledgement. No behavior change; the citing pages' claims (including session-api's #2880 delivery contract) remain accurate.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"#776 follow-up: comment-only change in settlePendingApprovals, which now states that teardown doors reach it through settlePendingApprovalsAtTeardown and defer to an in-flight interrupt, whose reply resolves with an engine acknowledgement. No behavior change; the citing pages' claims (including session-api's #2880 delivery contract) remain accurate.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"#776 follow-up: comment-only change in settlePendingApprovals, which now states that teardown doors reach it through settlePendingApprovalsAtTeardown and defer to an in-flight interrupt, whose reply resolves with an engine acknowledgement. No behavior change; the citing pages' claims (including session-api's #2880 delivery contract) remain accurate.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"#776 follow-up: comment-only change in settlePendingApprovals, which now states that teardown doors reach it through settlePendingApprovalsAtTeardown and defer to an in-flight interrupt, whose reply resolves with an engine acknowledgement. No behavior change; the citing pages' claims (including session-api's #2880 delivery contract) remain accurate.","inputs":["src-server/providers/adapters/codex-adapter-transport.ts"]}
+  ]
+}

@@ -1,4 +1,7 @@
+import { PNG } from 'pngjs';
 import { expect, test } from 'vitest';
+import { echoTimes, keyFrames } from '../../tests/helpers/composer-echo';
+import { summarizeLayoutShifts } from '../../tests/helpers/layout-shift-summary';
 import {
   main,
   summarizeJourneyProfiles,
@@ -137,6 +140,10 @@ test('UI-only captures require production assets and actual browser provenance',
         { startTime: 100, duration: 90 },
       ],
     },
+    layoutStability: summarizeLayoutShifts(true, [
+      { startTime: 150, value: 0.1, hadRecentInput: true, sources: [] },
+      { startTime: 170, value: 0.05, hadRecentInput: false, sources: [] },
+    ]),
   };
   expect(
     validateJourneyProfile(captured, 'home-history', 'sha', undefined, {
@@ -343,4 +350,249 @@ test('UI-only captures require production assets and actual browser provenance',
     expect(validateInput(inputTiming)).toContain(
       'missing/invalid input timing observation',
     );
+});
+
+test('five-stream profiles require a complete replay and one pixel observation per key', () => {
+  const id = 'five-stream-typing';
+  const composerEchoMs = Array.from({ length: 60 }, (_, i) => 60 - i);
+  const workload = { streams: 5, probes: 60, rounds: 240 };
+  const capture = {
+    ...profile,
+    id,
+    workload,
+    composerEchoMs,
+    elapsedMs: 16000,
+  };
+  expect(validateJourneyProfile(capture, id, 'sha')).toEqual([]);
+  for (const change of [
+    { workload: { ...workload, streams: 4 } },
+    { workload: { ...workload, rounds: 239 } },
+    { composerEchoMs: undefined },
+    { composerEchoMs: composerEchoMs.slice(1) },
+    ...[NaN, -1, 2000].map((ms) => ({
+      composerEchoMs: [ms, ...composerEchoMs.slice(1)],
+    })),
+  ])
+    expect(
+      validateJourneyProfile({ ...capture, ...change }, id, 'sha'),
+    ).toContain('incomplete five-stream typing observation');
+  expect(
+    summarizeJourneyProfiles([
+      capture,
+      { ...capture, composerEchoMs: composerEchoMs.map((ms) => ms * 2) },
+      { ...capture, composerEchoMs: composerEchoMs.map((ms) => ms * 3) },
+    ])[id],
+  ).toMatchObject({
+    samples: 3,
+    echoP50MedianMs: 60,
+    echoP95MedianMs: 114,
+    worstEchoMs: 180,
+  });
+});
+
+test('composer echo ignores the caret and other panes and never credits a later key', () => {
+  const box = { x: 4, y: 2, width: 12, height: 5 };
+  const frame = (time: number, columns: number[]) => {
+    const image = new PNG({ width: 20, height: 10 });
+    image.data.fill(255);
+    for (const x of columns) image.data[(3 * image.width + x) * 4] = 0;
+    return { time, data: PNG.sync.write(image).toString('base64') };
+  };
+  const frames = [
+    frame(0, []),
+    frame(15, [0, 1, 2, 4, 5]),
+    frame(25, [5, 6, 7]),
+    frame(65, [5, 6, 7, 8, 9, 10]),
+  ];
+  const windows = [frames.slice(0, 3), frames.slice(2)];
+  expect(echoTimes([10, 50], windows, box)).toEqual([15, 15]);
+  expect(() => echoTimes([10, 50], [frames], box)).toThrow('Missing capture');
+  expect(() => echoTimes([10, 20], windows, box)).toThrow(
+    'No distinct composer echo for key 1',
+  );
+  expect(() => echoTimes([10], [frames.slice(1)], box)).toThrow(
+    'Missing frame',
+  );
+  expect(() => echoTimes([10], [frames], { ...box, x: 15 })).toThrow(
+    'outside frame',
+  );
+  expect(() => echoTimes([10], [frames.reverse()], box)).toThrow('frame order');
+});
+
+test('queued pre-key frames do not consume the six post-key frames', () => {
+  const frames = Array.from({ length: 20 }, (_, time) => ({ time, data: '' }));
+  expect(keyFrames(frames, 10)).toEqual(frames.slice(9, 16));
+  expect(() => keyFrames(frames, 0)).toThrow('Missing frame');
+  expect(() => keyFrames(frames, 20)).toThrow('Missing frame');
+});
+
+test('UI-only captures require a layout stability record consistent with its shifts', () => {
+  const stability = summarizeLayoutShifts(true, [
+    { startTime: 20, value: 0.1, hadRecentInput: true, sources: [] },
+    { startTime: 150, value: 0.05, hadRecentInput: false, sources: [] },
+  ]);
+  const captured = {
+    ...profile,
+    buildMode: 'production',
+    buildProvenanceSha256: 'build-digest',
+    viewport: { width: 1440, height: 900 },
+    device: { userAgent: 'Chromium', devicePixelRatio: 1 },
+    hostObservation: {
+      scope: 'runner-host',
+      sampleIntervalMs: 1000,
+      logicalCpus: 4,
+      totalMemoryBytes: 1024,
+      samples: [
+        {
+          offsetMs: 0,
+          cpuBusyPercent: null,
+          freeMemoryBytes: 512,
+          loadAverage: null,
+        },
+        {
+          offsetMs: 200,
+          cpuBusyPercent: 10,
+          freeMemoryBytes: 500,
+          loadAverage: null,
+        },
+      ],
+    },
+    inputTiming: {
+      supported: true,
+      scope: 'final-document',
+      durationThresholdMs: 16,
+      observedEventCount: 0,
+      observedInteractionCount: 0,
+      worstObservedInteractionMs: null,
+      events: [],
+    },
+    responsiveness: {
+      scope: 'final-document',
+      phaseStartMs: 0,
+      phaseEndMs: 200,
+      longTaskCount: 0,
+      longestTaskMs: 0,
+      blockingOver50Ms: 0,
+      longTasks: [],
+    },
+    layoutStability: stability,
+  };
+  const validate = (layoutStability: object | null) =>
+    validateJourneyProfile(
+      { ...captured, layoutStability },
+      'home-history',
+      'sha',
+      undefined,
+      { uiOnly: true, buildProvenanceSha256: 'build-digest' },
+    );
+  expect(validate(stability)).toEqual([]);
+  for (const changed of [
+    null,
+    { ...stability, scope: 'page' },
+    { ...stability, cumulativeShift: 0.05 },
+    { ...stability, unexpectedCumulativeShift: 0.15 },
+    { ...stability, unexpectedShiftCount: 2 },
+    { ...stability, largestUnexpectedSessionWindow: 0.2 },
+    { ...stability, supported: false },
+    {
+      ...stability,
+      shifts: [{ ...stability.shifts[0], startTime: 250 }, stability.shifts[1]],
+    },
+  ])
+    expect(validate(changed)).toContain(
+      'missing/invalid layout stability observation',
+    );
+});
+
+test('layout shift summaries keep input-adjacent shifts and window the rest like CLS', () => {
+  const shift = (startTime: number, value: number, hadRecentInput = false) => ({
+    startTime,
+    value,
+    hadRecentInput,
+    sources: [
+      { node: 'div.row', previous: [0, 0, 1, 1], current: [0, 4, 1, 1] },
+    ],
+  });
+  const summary = summarizeLayoutShifts(true, [
+    shift(0, 0.3, true),
+    shift(100, 0.1),
+    shift(900, 0.1),
+    // A gap over 1 s starts a new window.
+    shift(2500, 0.15),
+  ]);
+  expect(summary).toMatchObject({
+    shiftCount: 4,
+    unexpectedShiftCount: 3,
+    largestUnexpectedSessionWindow: 0.2,
+    topSources: [{ node: 'div.row' }],
+  });
+  expect(summary.cumulativeShift).toBeCloseTo(0.65);
+  expect(summary.unexpectedCumulativeShift).toBeCloseTo(0.35);
+  // Windows are capped at 5 s even without a 1 s gap.
+  const long = summarizeLayoutShifts(
+    true,
+    Array.from({ length: 12 }, (_, index) => shift(index * 900, 0.1)),
+  );
+  expect(long.largestUnexpectedSessionWindow).toBeCloseTo(0.6);
+});
+
+test('route navigation profiles require every hop and summarize per-hop arrival', () => {
+  const hop = (name: string, pass: number, pressToArrivalMs: number) => ({
+    name,
+    pass,
+    pressToArrivalMs,
+    placeholderFrames: pass === 1 ? 3 : 0,
+    layoutShift: 0,
+  });
+  const hops = [1, 2].flatMap((pass) =>
+    ['Automations', 'Customize', 'Settings', 'Home'].map((name) =>
+      hop(name, pass, pass === 1 ? 300 : 12),
+    ),
+  );
+  hops.push(hop('Back to Settings', 2, 20));
+  const capture = {
+    ...profile,
+    id: 'route-navigation',
+    observations: {
+      hopCount: 9,
+      placeholderFrames: 12,
+      pressToArrivalMs: 1300,
+      hops,
+    },
+  };
+  expect(validateJourneyProfile(capture, 'route-navigation', 'sha')).toEqual(
+    [],
+  );
+  for (const observations of [
+    undefined,
+    { ...capture.observations, hopCount: 8, hops: hops.slice(1) },
+    {
+      ...capture.observations,
+      hops: [{ ...hops[0], pressToArrivalMs: null }, ...hops.slice(1)],
+    },
+  ])
+    expect(
+      validateJourneyProfile(
+        { ...capture, observations },
+        'route-navigation',
+        'sha',
+      ),
+    ).toContain('incomplete route navigation observation');
+  const summary = summarizeJourneyProfiles([
+    capture,
+    {
+      ...capture,
+      observations: { ...capture.observations, placeholderFrames: 0 },
+    },
+    capture,
+  ])['route-navigation'];
+  expect(summary).toMatchObject({
+    navigationPlaceholderFramesMedian: 12,
+    navigationArrivalTotalMedianMs: 1300,
+    navigationHopArrivalMedianMs: {
+      '1:Automations': 300,
+      '2:Home': 12,
+      '2:Back to Settings': 20,
+    },
+  });
 });

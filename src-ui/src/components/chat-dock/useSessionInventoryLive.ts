@@ -1,5 +1,4 @@
 import type { SessionInventoryLiveItem } from '@kontourai/station-basis-pane/session-inventory-view';
-import type { AnySessionInventoryProjection } from '@kontourai/station-contracts/session-inventory';
 import { useCallback, useRef, useSyncExternalStore } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { backgroundTasksStore } from '../../contexts/background-tasks-store';
@@ -24,7 +23,11 @@ export function useSessionInventoryLive(
   sessionId: string,
   chatStoreId?: string,
 ) {
-  const cache = useRef<unknown>(null);
+  const cache = useRef<{
+    encoded: string;
+    value: SessionInventoryLiveOverlay;
+    inputs: readonly unknown[];
+  } | null>(null);
   const subscribe = useCallback((listener: () => void) => {
     const a = backgroundTasksStore.subscribe(listener);
     const b = activeChatsStore.subscribe(listener);
@@ -47,15 +50,29 @@ export function useSessionInventoryLive(
       });
     const startedAfter = floors.get(floorKey)!.startedAfter;
     const raw = backgroundTasksStore.getSnapshot();
-    const provider =
-      activeChatsStore.getSnapshot()[chatStoreId]?.backgroundTasks;
+    const chat = activeChatsStore.getSnapshot()[chatStoreId];
+    const provider = chat?.backgroundTasks;
+    // The chat store notifies on every streamed token, which touches neither
+    // the task records nor the settled messages this reads: with the same
+    // inputs, the answer is the one already computed.
+    const inputs = [
+      chatStoreId,
+      sessionId,
+      requestScope.authorityKey,
+      startedAfter,
+      raw,
+      provider,
+      chat?.messages,
+    ] as const;
+    if (cache.current?.inputs.every((input, index) => input === inputs[index]))
+      return cache.current.value;
     const next = selectSessionInventoryLiveNow(raw, sessionId, provider).filter(
       (entry) =>
         entry.startedAt !== undefined && entry.startedAt >= startedAfter,
     );
     const pendingApprovalIds = [
       ...new Set(
-        (activeChatsStore.getSnapshot()[chatStoreId]?.messages ?? [])
+        (chat?.messages ?? [])
           .filter((message) => message.sessionId === sessionId)
           .flatMap((message) => message.contentParts ?? [])
           .flatMap((part) =>
@@ -67,38 +84,17 @@ export function useSessionInventoryLive(
       next.map((entry) => [entry.id, entry.state]),
       pendingApprovalIds,
     ]);
-    if (
-      cache.current &&
-      (cache.current as { encoded: string }).encoded === encoded
-    )
-      return (cache.current as { value: SessionInventoryLiveOverlay }).value;
+    if (cache.current?.encoded === encoded) {
+      cache.current = { ...cache.current, inputs };
+      return cache.current.value;
+    }
     const value = { running: next, pendingApprovalIds };
-    cache.current = { encoded, value };
+    cache.current = { encoded, value, inputs };
     return value;
   }, [chatStoreId, requestScope, sessionId]);
   return useSyncExternalStore(subscribe, snapshot, snapshot);
 }
 
-/** Presentation overlay only: no rows, persistence, or cache payload mutation. */
-export function overlaySessionInventoryLive(
-  projection: AnySessionInventoryProjection,
-  live: SessionInventoryLiveOverlay,
-): AnySessionInventoryProjection {
-  const count = live.running.length + live.pendingApprovalIds.length;
-  if (!count) return projection;
-  return {
-    ...projection,
-    groups: projection.groups.map((group) =>
-      group.id === 'live-now'
-        ? {
-            ...group,
-            state: 'available' as const,
-            count: { kind: 'exact' as const, value: count },
-          }
-        : group,
-    ),
-  } as AnySessionInventoryProjection;
-}
 export function sessionInventoryLiveItems(
   live: SessionInventoryLiveOverlay,
 ): readonly SessionInventoryLiveItem[] {

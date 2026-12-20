@@ -1,0 +1,13 @@
+{
+  "revision": "d2872cef2849ea479d26fbf1ac98f6640470da9b",
+
+  "notes": [
+    {"path":"docs/architecture/modules/background-services.md","note":"A rule's start records its Session as rule-started before the Agent starts and removes the record if the start never reached the Agent; nothing here changes.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/architecture/modules/orchestration.md","note":"A rule's start records its Session as rule-started before the Agent starts and removes the record if the start never reached the Agent; nothing here changes.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/design/automations.md","note":"A rule's start records its Session as rule-started before the Agent starts and removes the record if the start never reached the Agent; nothing here changes.","inputs":["src-server/runtime/automation-actions-runtime.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"A rule's start records its Session as rule-started before the Agent starts and removes the record if the start never reached the Agent; nothing here changes.","inputs":["src-server/runtime/automation-actions-runtime.ts"]}
+  ]
+}

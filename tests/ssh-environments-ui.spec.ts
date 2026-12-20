@@ -470,11 +470,11 @@ test.describe('SSH execution environments', () => {
     await expect(row.locator('.connections-computers__state')).toHaveText(
       'Ready',
     );
-    await expect(
-      page
-        .locator('.page__actions')
-        .getByRole('button', { name: 'Add computer', exact: true }),
-    ).toBeVisible();
+    const addComputer = page.getByRole('button', {
+      name: 'Add computer',
+      exact: true,
+    });
+    await expect(addComputer).toBeVisible();
     // The loopback forward address is never printed for an SSH computer: its
     // detail is `<hostAlias> · <remoteProjectPath>`
     // (`views/connections-hub/computer-rows.ts`), and nothing in that

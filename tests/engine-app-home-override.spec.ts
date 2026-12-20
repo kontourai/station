@@ -95,13 +95,22 @@ for (const width of [390, 1440]) {
       const clear = page.getByRole('button', { name: 'Clear this app home' });
 
       await openAdvanced();
-      const enabled = page.getByRole('checkbox', {
-        name: /Expose this engine in Customize and agent setup/,
+      await page.getByRole('button', { name: 'Manage Claude Code' }).click();
+      const turnOff = page.getByRole('menuitem', {
+        name: 'Turn off',
+        exact: true,
       });
-      await expect(enabled).toBeChecked();
-      await expect(
-        page.getByText('Model backend', { exact: true }),
-      ).toBeVisible();
+      await expect(turnOff).toBeVisible();
+      await expect(turnOff).toBeEnabled();
+      await page.keyboard.press('Escape');
+      await expect(turnOff).toBeHidden();
+      const provider = page.getByRole('combobox', {
+        name: 'Provider',
+        exact: true,
+      });
+      await expect(provider.locator('option:checked')).toHaveText(
+        'Custom connection settings',
+      );
       await expect(appHome).toBeDisabled();
       await expect(appHome).not.toBeChecked();
       await expect(page.getByText(/A custom home is configured/)).toBeVisible();

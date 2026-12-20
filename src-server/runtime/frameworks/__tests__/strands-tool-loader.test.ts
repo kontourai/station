@@ -101,15 +101,17 @@ afterEach(async () => {
 
 async function loadBuiltinStationControlTools(
   custody = new MCPLocalConnectionCustody(),
+  runtimeOwnedStation = true,
 ) {
   return loadStrandsTools({
-    slug: 'agent-a',
+    slug: 'station-voice',
     spec: {
       tools: { mcpServers: ['station-control'], available: ['*'] },
     } as any,
     opts: {
       serverPort: 41031,
       mcpCustody: custody,
+      runtimeOwnedStation,
       configLoader: {
         loadIntegration: vi.fn().mockResolvedValue({
           id: 'station-control',
@@ -363,8 +365,12 @@ describe('destroyStrandsAgentTools', () => {
 });
 
 describe('loadStrandsTools', () => {
-  test('#2377 slice D: the built-in station-control loads in-process with no client, and a call outside a session turn is refused', async () => {
-    const tools = await loadBuiltinStationControlTools();
+  test('runtime-owned Station Voice loads Control in process and a legacy voice alias does not', async () => {
+    const custody = new MCPLocalConnectionCustody();
+    await expect(
+      loadBuiltinStationControlTools(custody, false),
+    ).resolves.toEqual([]);
+    const tools = await loadBuiltinStationControlTools(custody);
     // Nothing spawned or connected.
     expect(strandsMcpClients).toHaveLength(0);
     const listAgents = tools.find((tool) => tool.name.endsWith('listAgents'));

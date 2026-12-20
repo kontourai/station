@@ -3,6 +3,10 @@
   display: grid;
   gap: var(--k-space-4);
 }
+/* The panel's prose is body type, not the page's inherited size. */
+.project-sources__form {
+  font-size: var(--st-body);
+}
 /* The grid's gap already separates the repository source fields. */
 .project-sources__form > .editor-field {
   margin-bottom: 0;
@@ -85,7 +89,17 @@
 .project-sources__actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: end;
   gap: var(--k-space-3);
+}
+.project-sources__actions > label {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+.project-sources__actions > :is(p, button) {
+  margin-block: 0;
+  align-content: center;
+  min-height: 44px;
 }
 
 .project-sources__diagnostics > .project-sources__form {
@@ -236,6 +250,13 @@
 
 .project-sources__repo-add[open] {
   flex: 1 0 100%;
+}
+
+/* "Manage sources" is a link in the accent, so a custom accent reaches it as it
+   does "Add repository" beside it. The shared link tone reads the kit brand. */
+.project-sources__repo-toolbar .button--link,
+.project-sources__repo-toolbar .button--link:hover:not(:disabled) {
+  color: var(--st-accent);
 }
 
 /* The summary is a button, so it has a button's height and type, not the

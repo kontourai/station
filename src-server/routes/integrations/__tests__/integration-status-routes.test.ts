@@ -126,7 +126,7 @@ describe('integration status route', () => {
     for (const probe of probes) expect(probe.run).toHaveBeenCalledOnce();
   });
 
-  test('reports live probe results, failures, and unavailable upstream actions', async () => {
+  test('reports live probes, failures and missing tracker account connections', async () => {
     const exec = vi.fn(async () => {
       throw Object.assign(new Error('not signed in'), { code: 4 });
     });
@@ -188,23 +188,52 @@ describe('integration status route', () => {
       ),
     ).toBe(true);
     for (const provider of ['linear', 'jira']) {
-      expect(
-        byProvider[provider].actions.every(
-          (item) =>
-            item.state === 'waiting-on-provider' &&
-            item.reason.includes('#1508') &&
-            item.reason.includes('#1510'),
-        ),
-      ).toBe(true);
+      expect(byProvider[provider].actions).toEqual(
+        ['read', 'write', 'update-status', 'close-issue'].map((action) => ({
+          action,
+          computedBy: `${provider}.integration`,
+          state: 'unsupported',
+          reason: expect.stringContaining(
+            `your ${provider === 'linear' ? 'Linear' : 'Jira'} account`,
+          ),
+        })),
+      );
     }
     expect(discord).toHaveBeenCalledOnce();
     expect(webhook).toHaveBeenCalledOnce();
+    expect(exec).toHaveBeenCalledOnce();
     expect(exec).toHaveBeenCalledWith(
       'gh',
-      ['auth', 'status', '--hostname', 'github.com'],
+      ['auth', 'status', '--hostname', 'github.com', '--no-refresh'],
       expect.objectContaining({ windowsHide: true, timeout: 5000 }),
     );
   });
+
+  test.each([false, true])(
+    'a GitHub login cannot prove status label access (updates enabled %s)',
+    async (enabled) => {
+      const app = route(
+        createIntegrationStatusReader(
+          createIntegrationStatusProbes({
+            exec: async () => ({ stdout: '', stderr: '' }),
+            githubUpdatesEnabled: () => enabled,
+            readDiscord: () => ({
+              state: 'unavailable',
+              reason: 'Not configured.',
+            }),
+            readWebhook: () => ({ schemaVersion: 1 }),
+          }),
+        ),
+      );
+      const { actions } = (await read(app)).connections[0];
+      expect(
+        actions.find((item) => item.action === 'update-status')?.state,
+      ).toBe(enabled ? 'unverified' : 'unsupported');
+      expect(actions.find((item) => item.action === 'close-issue')?.state).toBe(
+        'unsupported',
+      );
+    },
+  );
 
   test('reports a GitHub output limit as the failure instead of a timeout', async () => {
     const exec = vi.fn<typeof execGitContextCommand>(async () => {
@@ -517,6 +546,18 @@ test('opt-in GitHub metadata selects the active account, strips secrets and leav
       (action) => action.action === 'read',
     )?.state,
   ).toBe('unverified');
+  expect(
+    withMetadata.connections[0].actions.filter(
+      ({ action }) => action === 'update-status' || action === 'close-issue',
+    ),
+  ).toEqual(
+    ['update-status', 'close-issue'].map((action) => ({
+      action,
+      computedBy: 'github.tracker-write-back',
+      state: 'unsupported',
+      reason: expect.stringContaining('when a Task changes'),
+    })),
+  );
   expect(JSON.stringify(withMetadata)).not.toMatch(
     /private-|other-person|admin:org/,
   );
@@ -646,3 +687,113 @@ test('metadata preview selects before probing and before release, while ordinary
   expect((await denied.request(path)).status).toBe(403);
   expect(deniedRead).not.toHaveBeenCalled();
 });
+
+test.each([false, true])(
+  'a gh that predates token refresh is re-asked without --no-refresh, metadata %s',
+  async (metadata) => {
+    const exec = vi.fn<typeof execGitContextCommand>(async (_command, args) => {
+      if (args.includes('--no-refresh'))
+        throw Object.assign(new Error('Command failed'), {
+          code: 1,
+          killed: false,
+          stderr:
+            'unknown flag: --no-refresh\n\nUsage:  gh auth status [flags]\n',
+        });
+      return {
+        stdout: metadata
+          ? JSON.stringify({
+              hosts: {
+                'github.com': [
+                  {
+                    state: 'success',
+                    active: true,
+                    login: 'older-gh-owner',
+                    scopes: 'repo',
+                    token: 'private-token',
+                  },
+                ],
+              },
+            })
+          : '',
+        stderr: '',
+      };
+    });
+    const app = route(
+      createIntegrationStatusReader(
+        createIntegrationStatusProbes({
+          exec,
+          now: () => 1234,
+          readDiscord: () => ({ state: 'unavailable', reason: 'Unavailable' }),
+          readWebhook: () => ({ schemaVersion: 1 }),
+        }),
+      ),
+    );
+    const status = await read(
+      app,
+      `/api/integrations/status${metadata ? '?include=github-authentication' : ''}`,
+    );
+    const json = metadata ? ['--json', 'hosts'] : [];
+    expect(exec.mock.calls.map(([, args]) => args)).toEqual([
+      ['auth', 'status', '--hostname', 'github.com', ...json, '--no-refresh'],
+      ['auth', 'status', '--hostname', 'github.com', ...json],
+    ]);
+    expect(status.connections[0].actions[0].state).toBe('unverified');
+    expect(status.connections[0].authentication).toEqual(
+      metadata
+        ? {
+            state: 'signed-in',
+            observedAt: 1234,
+            account: 'older-gh-owner',
+            scopes: ['repo'],
+          }
+        : undefined,
+    );
+    expect(JSON.stringify(status)).not.toContain('private-token');
+  },
+);
+
+test.each([
+  [
+    'signed out',
+    { code: 4, stderr: 'You are not logged into any GitHub hosts.' },
+  ],
+  ['another unknown flag', { code: 1, stderr: 'unknown flag: --json' }],
+  [
+    'a killed probe naming the flag',
+    { code: 1, killed: true, stderr: 'unknown flag: --no-refresh' },
+  ],
+  [
+    'the flag named only inside other output',
+    { code: 1, stderr: 'error: unknown flag: --no-refresh-later' },
+  ],
+])(
+  'any other failure with --no-refresh is reported, never retried without it: %s',
+  async (_name, failure) => {
+    const exec = vi.fn<typeof execGitContextCommand>(async () => {
+      throw Object.assign(new Error('Command failed'), {
+        killed: false,
+        ...failure,
+      });
+    });
+    const app = route(
+      createIntegrationStatusReader(
+        createIntegrationStatusProbes({
+          exec,
+          now: () => 1234,
+          readDiscord: () => ({ state: 'unavailable', reason: 'Unavailable' }),
+          readWebhook: () => ({ schemaVersion: 1 }),
+        }),
+      ),
+    );
+    for (const path of [
+      '/api/integrations/status',
+      '/api/integrations/status?include=github-authentication',
+    ])
+      expect((await read(app, path)).connections[0].actions[0].state).toBe(
+        'failed',
+      );
+    expect(exec).toHaveBeenCalledTimes(2);
+    for (const [, args] of exec.mock.calls)
+      expect(args).toContain('--no-refresh');
+  },
+);

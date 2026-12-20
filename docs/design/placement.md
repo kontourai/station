@@ -56,10 +56,11 @@ The dated Coding sections below retain their original implementation limits.
 The current `resolveLayoutChatPlacement` returns `center` for the built-in
 Coding layout on every device, including phones and bottom-only tablets.
 The workbench owns Chat and suspends the ambient Chat surface; crossing 768px
-does not transfer Chat between those two owners. The wide presentation is
-selected by the 1280px viewport query outside the shared mobile predicate.
-Short coarse-pointer viewports retain the single-tool mobile presentation. Below it,
-tools are drill-ins; at or above it, the existing side/lower panels apply.
+does not transfer Chat between those two owners. Outside the shared mobile
+predicate, side and lower panels start at 1280px. The Chat workspace preview
+also enables them in [Book](../guides/responsive-ui.md#foldable-displays)
+when both sides have room and no side regions are visible. Short touch
+viewports keep one tool at a time.
 This source contract does not renew browser or native geometry qualification.
 
 Checkout file links in Coding's conversation open in the Coding workbench
@@ -156,7 +157,11 @@ grab moves the whole region. No surface reads its own placement (pinned by
 `region-surface-boundary.test.ts`).
 
 The eager region shell retains host registration and chrome while Chat's
-implementation loads through a retryable lazy boundary. Occupied collapsed
+implementation loads through a retryable lazy boundary. An open dock shows a
+**Loading Chat** placeholder meanwhile; a collapsed dock that is not being
+dragged open shows only its bar, because a placeholder there grew the bar while the module loaded and then
+shrank it, moving the page above it
+([RegionShells.tsx](../../src-ui/src/app-shell/RegionShells.tsx)). Occupied collapsed
 regions still mount their Chat pane; hiding the dock is not a reason to drop
 restored session state or defer its lifecycle.
 
@@ -1151,6 +1156,11 @@ child covers the chat, the dock header hides the parent's activity chip and
 the child's own "Subagent of …" row, since the header's breadcrumb (or the
 phone header's second line) is the way back.
 
+The chat inspector's running child work uses the same
+[delegated work card](../../src-ui/src/components/chat/DelegatedWorkCard.tsx)
+as the transcript. **Open chat** is available from the collapsed card when
+the child has a chat the reader can open. The title opens the child's details.
+
 **Implemented by #1969 (the Device pane), 2026-09-14.** A captured
 simulator or emulator screen as a dock tab (`device`, `exposure: 'catalog'`,
 no chord, dock regions only, `right` by default because a device screen is
@@ -1953,7 +1963,7 @@ session and its saved draft are.
 **#3040 and #3051, the next slice of the coding-layout revamp (#3039).
 Amends the stack above for a viewport at or past 1280px: the drill-in page
 becomes a side panel, the Terminal a lower panel, and both are remembered
-per conversation.** Below the fold nothing above changes.
+per conversation.** The Chat workspace Book exception is described above.
 
 - **The fold is a viewport query, 1280px**
   (`CODING_WIDE_MEDIA_QUERY`, [codingPanels.ts](../../src-ui/src/components/coding-layout/codingPanels.ts)).
@@ -1966,8 +1976,9 @@ per conversation.** Below the fold nothing above changes.
   A query rather than a measurement of the workbench because the layout host
   and the workbench must agree on it (the host decides where the Terminal
   renders by it) and a measured fold would move as the panels it governs
-  open. It applies only where the centre has Chat: a bottom-only device at
-  any width keeps the drill-in, as does every viewport below the fold.
+  open. It applies only where the centre has Chat. In Book the same host and
+  workbench use the shared workspace geometry. The crease replaces the
+  separator while the tool is open, preserving the saved panel width.
 - **The side panel is the same `?pane=`, written in place.** A rail pick
   past the fold calls `updateParams` (a `replaceState`), never
   `setActiveWorkspacePane` (a push): opening, switching and closing a tool
@@ -2243,44 +2254,46 @@ crowded and that nothing said what belonged in it. The rule:
 | In the bar | Where it went instead |
 | --- | --- |
 | Identity, one line: title, then agent and engine, muted. The engine is the one the chat's Session runs on, by the composer chip's rule ([chat composer §3.1](chat-composer.md#31-provider-and-model-picker)). When they do not all fit, the engine and then the agent step off the line (they wrap onto a clipped second line) before the title truncates; the title's tooltip names all three, and model and route are the context's tooltip. | Model and route: the composer's model picker names them. |
-| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Running rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows its background-task count as a dot, not a second number. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
+| Chat list toggle at the far left, before the region tabs or Coding breadcrumb, with the working chats' count (the inbox's Working rows) as a badge and unread as a dot; both are in its name. While it shows a number, the More trigger shows its background-task count as a dot, not a second number. | "N chats working" dropdown: the working chats are the More menu's first rows (with their ⌘1–9 chords); the unread pill: the toggle. |
 | Icon-only New chat. The start composer owns its Project choice. | Future-project selector: removed from an active conversation’s header. The chat’s fixed project and branch remain in session context. |
 | A Chat settings gear, then one overflow (⋯), in groups divided by a rule (`groupDockMoreActions`, 2026-11-15): the working chats and Open chat…; this chat's commands and panels (New Task from this, Changed files and Task context as checked toggles, History, coordinator, Background tasks, Chat inventory, Browse turns); the Copy rows; where the chat came from (a disabled note); and, where the region host offers its commands (`RegionMenu` in `RegionChromeSlots`), the region's Move to …, Add pane… and Maximize/Restore size. Open in Coding is a composer "+" action, beside Open terminal ([chat composer §3](chat-composer.md#3-target-composer)). What the This chat card carries leaves the menu while the card shows it (2026-11-16): beside the transcript, Background tasks, the Copy rows and the origin note are the card's (its Activity row, footer and From row; Chat inventory stays a row, since it opens the full reader and the card's footer link the compact view); folded behind the chip, the Copy rows and the origin note are the chip's sheet's while Background tasks keeps its row and its count on the trigger; a card that has not loaded leaves them all in the menu. A lone working chat stays behind the trigger, which carries its count. | Region Move, "+" and maximize buttons: rows of that menu. The bar drops its own buttons only while a pane absorbs the rows; other panes keep them. |
 | The region's ⋮⋮ grab (shown on hover or focus) and the show/hide chevron. | In a side region narrower than its 400px default, the grab and the agent avatar step aside and the spacing tightens, so the title keeps room beside the × (#4401); Move to … stays in the overflow. |
 | The "This chat" chip, only while the card is folded away. | — |
-| — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Conversation stats row. |
+| — | Context meter: an unboxed ring with its percentage inside, beside Send; on a phone, also the Actions sheet's Usage row. |
 
 ### Chat workspace preview
 
 The preview uses one header across the dock, the full-screen chat and phones.
-On desktop, the title, Chats button and **More → Chats** open the chat
-switcher. The switcher supports search and grouped chats. Section arrangement
-is available in the Chats column when the preview is off. On phones, Back
-opens the grouped Chats list. The status opens **This chat**, where you can
-see the workspace, branch, model, approvals, work and usage. The summary
-shows the chat's age with the absolute start time in a tooltip. The Changes
-button shows the visible conversation's changed-file count and opens its
-file list.
+On desktop, the Chats toggle shows the working count and unread indicator
+while the list is closed. A Chat pane at least 640 pixels wide can show the
+Chats column beside the conversation. Drag the divider or use its arrow
+keys to resize the column. Double-click the divider to reset it. Station
+remembers the width on this device. If a vertical display crease crosses the
+pane, it fixes the divider in place. In a narrower pane, Chats fills the
+conversation area and Back returns to the conversation. Phones use the
+grouped Chats list. Ctrl+O (Command+O on Mac) opens the chat palette.
 
-While a subagent is open on desktop, a breadcrumb replaces the title:
-Back, the parent chat, then the subagent. The parent's status and Changes
-step aside because they describe the chat underneath. Back, the parent crumb,
-Escape, or choosing any chat from Chats returns to it. Phones use the dock's
-phone header for a subagent, with its "Subagent of …" line.
+The header names the conversation and shows the visible conversation’s
+changed-file count. Changes opens the file list. **More → Details** shows
+the workspace, branch, model, approvals, work and Usage. In Chats, **More →
+Work** opens the inspector’s Work tab for editable local chats. On phones,
+choosing a message takes the reader back to the transcript. While a subagent is
+open on desktop, a breadcrumb takes the title’s place and leads back to the
+parent. Phones use the dock’s phone header for the child.
 
-The title area keeps at least 40% of the header. As the header narrows, the
-file count gets shorter, Maximize moves into More, the status text becomes
-a dot, and Changes and the Chats button move into More. The title remains
-available to open the switcher. The region header is the drag handle. More
-opens as a menu on desktop and a sheet on phones. The phone header keeps the
-full file count label until Changes moves into More. The sheet omits
-keyboard shortcut hints.
+Maximize stays visible wherever the region can change size. As the header
+narrows, Changes shortens its label and then moves into More. The bar’s
+empty space resizes the dock, and the placement grab moves the whole region
+and its panes. More uses a menu on desktop and a sheet on phones.
 
-The run strip appears below the header during a turn. Stop takes the Send
-position, and Queue submits the next message when the running chat can accept
-one. Latest returns to the bottom of the transcript. Message actions appear
-on hover or focus on desktop and remain visible on touch. Event replay is
-in More under Developer when Developer tools are enabled.
+The composer’s activity pill shows the turn status, current tool and elapsed
+time above the draft. Stop sits with the status. Approvals and input requests
+take priority over progress. The Agent and model control opens the chat’s
+setup choices. During a turn, the send-mode control switches between Queue
+and Steer when the engine supports both. The down arrow returns to the
+bottom of the transcript. On touch it has a 44-pixel target. Message actions
+appear on hover or focus on desktop and remain visible on touch. Event replay
+is in More under Developer when Developer tools are enabled.
 
 The preview is off by default. Turn it on in **Settings → Advanced → Feature
 previews → Chat workspace**.
@@ -2384,7 +2397,13 @@ server read beyond the pull request links Chat details already reads.
   matches the path itself.
 - **It fades; its column does not animate.** The card and its chip enter and
   leave with opacity and transform only and stay mounted for one motion beat
-  on the way out (`SESSION_CONTEXT_EXIT_MS`, paired with `--motion-base`).
+  on the way out (`SESSION_CONTEXT_EXIT`, the `--motion-base` token, which
+  `useExitTransition` reads at the close). Until the dock's first
+  measurement answers whether the card fits, neither the card nor its chip
+  shows, so a dock that opens wide enough does not paint the chip and fade
+  it straight out. While the card's chunk loads, an empty slot holds its
+  280px column, so the transcript takes its final width once; the desktop
+  inbox does the same with `ChatDockInboxSlot` at the inbox's width.
   The column itself appears and leaves in one step: the fit above is a
   measurement, and animating the column would feed it mid-flight. A regrow
   mounts the card in the same commit that starts the chip's exit (its

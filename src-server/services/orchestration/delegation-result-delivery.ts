@@ -73,11 +73,13 @@
  * named; if the parent has moved to another Session, the row is settled
  * `undeliverable` (possibly delivered) rather than started again.
  */
+
 import { createHash, randomUUID } from 'node:crypto';
 import {
   deliverSessionMessage,
   parseSessionDeliveryDecision,
   type SessionDeliveryBranch,
+  type SessionMessageDelivery,
   type SessionMessageDeliveryPorts,
   type SessionStartResult,
   type SessionSteerResult,
@@ -98,6 +100,12 @@ import {
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
 import type { PullRequestFeedbackObservation } from '@kontourai/station-contracts/pull-request-feedback';
+import {
+  PR_WAIT_EVENTS,
+  type PullRequestWaitOptions,
+  type PullRequestWaitResult,
+  pullRequestWaitStatus,
+} from '@kontourai/station-contracts/pull-request-watch';
 import type {
   CanonicalRuntimeEvent,
   RequestOpenedEvent,
@@ -109,6 +117,7 @@ import {
 } from '@kontourai/station-contracts/session-lifecycle';
 import { frameAgentMessage } from '@kontourai/station-shared/agent-message-frame';
 import { errorMessage } from '../../utils/error-message.js';
+import { isRecord } from '../../utils/is-record.js';
 import {
   sharedUntrustedContentLedger,
   type UntrustedContentLedger,
@@ -150,13 +159,25 @@ export type DelegationResultState =
   | 'delivered'
   | 'consumed'
   | 'cancelled'
-  /** The parent no longer belongs to the owner that delegated; never sent. */
+  /** The parent, child or source no longer authorizes this delivery. */
   | 'refused'
   /** Bounded attempts ran out; `result_json.reason` says whether it may have landed. */
   | 'undeliverable';
 
 /** The most children one Station tracks; arming past it is refused, not evicted. */
 const DELEGATION_RESULT_MAX_OWNERS = 10_000;
+const MAX_SOURCE_DIGESTS = 128;
+
+function validSourceDigests(values: unknown): values is string[] {
+  return (
+    Array.isArray(values) &&
+    values.length > 0 &&
+    values.length <= MAX_SOURCE_DIGESTS &&
+    values.every(
+      (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value),
+    )
+  );
+}
 /** Settled rows and idle owners are forgotten after this long. */
 const DELEGATION_RESULT_RETENTION_MS = 30 * 24 * 60 * 60 * 1000;
 /** The longest child output a delivery quotes; the rest stays in the child. */
@@ -190,9 +211,17 @@ export const DELEGATION_RESULT_DELIVERY_SCHEMA = `CREATE TABLE IF NOT EXISTS del
   owner_principal_json TEXT,
   child_agent TEXT,
   remote_environment_id TEXT,
+  remote_grant_binding TEXT,
+  remote_attempt_id TEXT,
+  remote_initial_turn_id TEXT,
   start_failure_reason TEXT,
   armed_at INTEGER NOT NULL,
   last_activity_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS delegation_result_knowledge (
+  child_conversation_id TEXT PRIMARY KEY,
+  source_digests TEXT NOT NULL,
+  updated_at INTEGER NOT NULL
 );
 CREATE TABLE IF NOT EXISTS delegation_result_session_watches (
   watch_id TEXT PRIMARY KEY,
@@ -357,6 +386,18 @@ function migrateDelegationResultSchemaNow(db: SqliteDatabase): void {
     db.exec(
       'ALTER TABLE delegation_result_owners ADD COLUMN remote_environment_id TEXT',
     );
+  if (!owners.has('remote_grant_binding'))
+    db.exec(
+      'ALTER TABLE delegation_result_owners ADD COLUMN remote_grant_binding TEXT',
+    );
+  if (!owners.has('remote_attempt_id'))
+    db.exec(
+      'ALTER TABLE delegation_result_owners ADD COLUMN remote_attempt_id TEXT',
+    );
+  if (!owners.has('remote_initial_turn_id'))
+    db.exec(
+      'ALTER TABLE delegation_result_owners ADD COLUMN remote_initial_turn_id TEXT',
+    );
   if (!owners.has('start_failure_reason'))
     db.exec(
       'ALTER TABLE delegation_result_owners ADD COLUMN start_failure_reason TEXT',
@@ -448,15 +489,26 @@ export interface DelegationResultOwner {
   readonly childAgent?: string;
   readonly armedAt: number;
   readonly remoteEnvironmentId?: string;
+  readonly remoteAttempt?: {
+    readonly attemptId: string;
+    readonly grantBinding: string;
+    readonly turnId: string;
+  };
   readonly startFailureReason?: string;
 }
 
-interface PullRequestWatchAuthorization {
+interface PullRequestWatchAuthorization extends PullRequestWaitOptions {
   readonly sourceConversationId: string;
   readonly projectId: string;
 }
 
 interface PullRequestWatchStatus {
+  readonly reviewIds?: string[];
+  readonly decision?: string;
+  readonly approvalRequired?: boolean;
+  readonly conflict?: boolean;
+  readonly checks?: 'passed' | 'failed' | 'pending';
+
   readonly state: PullRequestFeedbackObservation['state'];
   readonly head: string;
   readonly required?: 'failed' | 'passed';
@@ -486,6 +538,7 @@ export type DelegationResultArm = Pick<
   | 'parentConversationId'
   | 'actor'
   | 'remoteEnvironmentId'
+  | 'remoteAttempt'
 > & { readonly childAgent?: string };
 
 /**
@@ -544,7 +597,12 @@ function parsePrincipal(value: unknown): PrincipalRef | undefined {
   }
 }
 
-/** The durable records; every transition is one conditional UPDATE. */
+export type ConfirmedDelegationDelivery = Extract<
+  SessionMessageDelivery,
+  { outcome: 'started' | 'steered' }
+>;
+
+/** The durable delivery records and their conditional state transitions. */
 export function createSqliteDelegationResultStore(
   db: TransactionalSqliteDatabase,
   now: () => number = () => Date.now(),
@@ -567,6 +625,17 @@ export function createSqliteDelegationResultStore(
         : {}),
       ...(typeof row.remote_environment_id === 'string'
         ? { remoteEnvironmentId: row.remote_environment_id }
+        : {}),
+      ...(typeof row.remote_attempt_id === 'string' &&
+      typeof row.remote_grant_binding === 'string' &&
+      typeof row.remote_initial_turn_id === 'string'
+        ? {
+            remoteAttempt: {
+              attemptId: row.remote_attempt_id,
+              grantBinding: row.remote_grant_binding,
+              turnId: row.remote_initial_turn_id,
+            },
+          }
         : {}),
     };
   };
@@ -743,6 +812,24 @@ export function createSqliteDelegationResultStore(
          SELECT child_conversation_id FROM delegation_result_deliveries
          WHERE state IN ('pending', 'claimed'))`,
     ).run(cutoff);
+    // Manual reads can still project old events after the delivery owner
+    // expires. Keep the dependency until its conversation history is gone.
+    if (
+      db
+        .prepare(
+          "SELECT 1 FROM sqlite_schema WHERE name='orchestration_events'",
+        )
+        .get()
+    )
+      db.prepare(
+        `DELETE FROM delegation_result_knowledge WHERE updated_at < ?
+         AND NOT EXISTS (SELECT 1 FROM delegation_result_owners owner
+           WHERE owner.child_conversation_id = delegation_result_knowledge.child_conversation_id)
+         AND NOT EXISTS (SELECT 1 FROM orchestration_events event
+           WHERE event.thread_id = delegation_result_knowledge.child_conversation_id)
+         AND NOT EXISTS (SELECT 1 FROM orchestration_conversation_sessions session
+           WHERE session.conversation_id = delegation_result_knowledge.child_conversation_id)`,
+      ).run(cutoff);
     db.exec(`DELETE FROM delegation_result_pull_request_watches WHERE NOT EXISTS (
       SELECT 1 FROM delegation_result_owners WHERE child_conversation_id = watch_id
     )`);
@@ -751,7 +838,51 @@ export function createSqliteDelegationResultStore(
     )`);
   };
 
+  // A child may read a source before the dispatch receipt arms its parent.
+  // Track only registration digests. Never drop an earlier dependency to fit a new one.
+  const knowledgeReads = (id: string) => {
+    const row = db
+      .prepare(
+        'SELECT source_digests FROM delegation_result_knowledge WHERE child_conversation_id = ?',
+      )
+      .get(id) as { source_digests: string } | undefined;
+    if (!row) return [];
+    const parsed: unknown = JSON.parse(row.source_digests);
+    if (!validSourceDigests(parsed))
+      throw new Error('Invalid delegated source record.');
+    return parsed;
+  };
   return {
+    knowledgeReads,
+    rememberKnowledgeReads(id: string, digests: readonly string[]): boolean {
+      if (!id || !validSourceDigests(digests)) return false;
+      return atomically(() => {
+        const previous = knowledgeReads(id);
+        const combined = new Set([...previous, ...digests]);
+        if (combined.size > MAX_SOURCE_DIGESTS) return false;
+        if (combined.size === previous.length) return true;
+        if (!previous.length) {
+          const full = () =>
+            (
+              db
+                .prepare(
+                  'SELECT COUNT(*) AS total FROM delegation_result_knowledge',
+                )
+                .get() as { total: number }
+            ).total >= DELEGATION_RESULT_MAX_OWNERS;
+          if (full()) {
+            prune();
+            if (full()) return false;
+          }
+        }
+        db.prepare(
+          `INSERT INTO delegation_result_knowledge (child_conversation_id,source_digests,updated_at)
+           VALUES (?,?,?) ON CONFLICT(child_conversation_id) DO UPDATE SET
+           source_digests = excluded.source_digests, updated_at = excluded.updated_at`,
+        ).run(id, JSON.stringify([...combined]), now());
+        return true;
+      });
+    },
     /**
      * Record ownership once; a later arm of the same child keeps the first.
      * At the cap, expired owners are pruned first; still full is a refusal.
@@ -770,8 +901,9 @@ export function createSqliteDelegationResultStore(
         .prepare(
           `INSERT OR IGNORE INTO delegation_result_owners
              (child_conversation_id, task_id, parent_conversation_id, owner_user_id,
-              owner_attribution, owner_principal_json, child_agent, armed_at, last_activity_at, remote_environment_id)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+              owner_attribution, owner_principal_json, child_agent, armed_at, last_activity_at,
+              remote_environment_id, remote_attempt_id, remote_grant_binding, remote_initial_turn_id)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         )
         .run(
           owner.childConversationId,
@@ -784,6 +916,9 @@ export function createSqliteDelegationResultStore(
           at,
           at,
           owner.remoteEnvironmentId ?? null,
+          owner.remoteAttempt?.attemptId ?? null,
+          owner.remoteAttempt?.grantBinding ?? null,
+          owner.remoteAttempt?.turnId ?? null,
         );
       return changes(inserted) > 0 ? 'armed' : 'already-armed';
     },
@@ -935,7 +1070,9 @@ export function createSqliteDelegationResultStore(
                 .prepare(
                   `UPDATE delegation_result_pull_request_watches
                  SET authorization_json = ?, status_json = NULL, closed = 0, cancelled = 0
-                 WHERE watch_id = ? AND pr_key = ? AND cancelled = 1`,
+                 WHERE watch_id = ? AND pr_key = ? AND (cancelled = 1 OR closed = 1)
+                    AND NOT EXISTS (SELECT 1 FROM delegation_result_deliveries delivery
+                      WHERE delivery.child_conversation_id = watch_id AND delivery.state IN ('pending','claimed') AND delivery.fence IS NULL)`,
                 )
                 .run(binding, owner.childConversationId, prKey),
             )
@@ -953,6 +1090,26 @@ export function createSqliteDelegationResultStore(
             this.touchOwner(owner.childConversationId);
             return 'armed';
           }
+          const original = this.pullRequestWatchAuthorization(
+            owner.childConversationId,
+          );
+          if (
+            !original ||
+            db
+              .prepare(
+                'SELECT 1 FROM delegation_result_pull_request_watches WHERE watch_id = ? AND closed = 1',
+              )
+              .get(owner.childConversationId) ||
+            previous?.actor.userId !== owner.actor.userId ||
+            previous.parentConversationId !== owner.parentConversationId ||
+            original.sourceConversationId !==
+              authorization.sourceConversationId ||
+            original.projectId !== authorization.projectId ||
+            original.until !== authorization.until ||
+            JSON.stringify(original.notifyOn) !==
+              JSON.stringify(authorization.notifyOn)
+          )
+            return 'conflict' as const;
         }
         return result;
       });
@@ -962,7 +1119,7 @@ export function createSqliteDelegationResultStore(
     ): (PullRequestWatchAuthorization & { generation?: string }) | undefined {
       const row = db
         .prepare(
-          'SELECT authorization_json FROM delegation_result_pull_request_watches WHERE watch_id = ?',
+          'SELECT authorization_json FROM delegation_result_pull_request_watches WHERE watch_id = ? AND cancelled = 0',
         )
         .get(watchId) as { authorization_json: string | null } | undefined;
       if (!row?.authorization_json) return undefined;
@@ -977,6 +1134,8 @@ export function createSqliteDelegationResultStore(
       return {
         sourceConversationId: value.sourceConversationId,
         projectId: value.projectId,
+        ...(value.until ? { until: value.until } : {}),
+        ...(value.notifyOn ? { notifyOn: value.notifyOn } : {}),
         ...(value.generation ? { generation: value.generation } : {}),
       };
     },
@@ -987,6 +1146,33 @@ export function createSqliteDelegationResultStore(
             'SELECT 1 FROM delegation_result_pull_request_watches WHERE watch_id = ?',
           )
           .get(watchId),
+      );
+    },
+    activePullRequestWaits() {
+      const rows = db
+        .prepare(`SELECT w.pr_key, o.parent_conversation_id, o.armed_at,
+        json_extract(w.authorization_json,'$.sourceConversationId') AS source,
+        json_extract(w.authorization_json,'$.until') AS goal
+        FROM delegation_result_pull_request_watches w JOIN delegation_result_owners o
+        ON w.watch_id=o.child_conversation_id
+        WHERE w.cancelled=0 AND w.closed=0`)
+        .all();
+      return rows.flatMap((row) =>
+        isRecord(row) &&
+        typeof row.pr_key === 'string' &&
+        typeof row.parent_conversation_id === 'string' &&
+        typeof row.armed_at === 'number' &&
+        typeof row.source === 'string'
+          ? [
+              {
+                key: row.pr_key,
+                chat: row.parent_conversation_id,
+                source: row.source,
+                since: new Date(row.armed_at).toISOString(),
+                until: typeof row.goal === 'string' ? row.goal : 'status',
+              },
+            ]
+          : [],
       );
     },
     watchedPullRequests(): {
@@ -1015,7 +1201,7 @@ export function createSqliteDelegationResultStore(
       event: (
         prior: PullRequestWatchStatus | undefined,
         owner: DelegationResultOwner,
-      ) => boolean,
+      ) => boolean | 'finish',
     ): string[] {
       return atomically(() => {
         const rows = db
@@ -1035,13 +1221,14 @@ export function createSqliteDelegationResultStore(
           const prior = row.status_json
             ? (JSON.parse(row.status_json) as PullRequestWatchStatus)
             : undefined;
-          if (!event(prior, owner)) continue;
+          const outcome = event(prior, owner);
+          if (!outcome) continue;
           db.prepare(
             `UPDATE delegation_result_pull_request_watches SET status_json = ?, closed = ?
              WHERE watch_id = ?`,
           ).run(
             JSON.stringify(status),
-            Number(status.state !== 'OPEN'),
+            Number(outcome === 'finish' || status.state !== 'OPEN'),
             row.watch_id,
           );
           this.touchOwner(row.watch_id);
@@ -1294,12 +1481,21 @@ export function createSqliteDelegationResultStore(
          WHERE child_conversation_id = ? AND transition_key = ? AND state = 'claimed'`,
       ).run(decision, now(), ...rowKey(row));
     },
-    delivered(row: DelegationResultRow, result: unknown): void {
-      db.prepare(
-        `UPDATE delegation_result_deliveries
+    delivered(
+      row: DelegationResultRow,
+      result: ConfirmedDelegationDelivery,
+    ): boolean {
+      return (
+        changes(
+          db
+            .prepare(
+              `UPDATE delegation_result_deliveries
          SET state = 'delivered', result_json = ?, updated_at = ?
          WHERE child_conversation_id = ? AND transition_key = ? AND state = 'claimed'`,
-      ).run(JSON.stringify(result), now(), ...rowKey(row));
+            )
+            .run(JSON.stringify(result), now(), ...rowKey(row)),
+        ) > 0
+      );
     },
     /** A final state for a row that will not be sent (or not again). */
     settle(
@@ -1521,6 +1717,7 @@ export function openDelegationRequests(
 
 export interface DelegatedChildSettlement {
   readonly eventId: string;
+  readonly turnId?: string;
   readonly outcome: SessionSettledTurn['outcome'] | 'interrupted';
   readonly output: string;
   readonly outputIncomplete: boolean;
@@ -1554,6 +1751,9 @@ export function readRemoteDelegatedSettlement(
     return;
   return {
     eventId,
+    ...('turnId' in settlement && typeof settlement.turnId === 'string'
+      ? { turnId: settlement.turnId }
+      : {}),
     outcome,
     output: output.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS),
     outputIncomplete:
@@ -1603,6 +1803,13 @@ export interface DelegationResultDeliveryPorts {
   startDeadlineMs?: number;
   /** The Session's lifecycle fold events, oldest first (`ACTIVE_TURN_FOLD_METHODS`). */
   foldEvents(threadId: string): readonly SessionWaitFoldEvent[];
+  /** Reauthorize registrations a local child read before its result can leave. */
+  mayShareKnowledge?(
+    owner: DelegationResultOwner,
+    child: string,
+    parent: string,
+    digests: readonly string[],
+  ): boolean;
   mayReadPullRequestWatch?(
     owner: DelegationResultOwner,
     authorization: PullRequestWatchAuthorization,
@@ -1663,6 +1870,13 @@ export interface DelegationResultDeliveryPorts {
     readonly text: string;
     readonly clientInputId: string;
   }): Promise<SessionSteerResult>;
+  /** Publish a local result and commit the receipt before publishing it live. */
+  recordOutgoing?(
+    row: DelegationResultRow,
+    delivery: ConfirmedDelegationDelivery,
+    recipientAnchor: boolean,
+    markDelivered: () => boolean,
+  ): boolean;
   /** Called after each canonical event is persisted; returns the unsubscribe. */
   subscribe(
     listener: (event: { threadId: string; method: string }) => void,
@@ -1983,6 +2197,13 @@ export class DelegationResultDelivery {
     string,
     { owner: DelegationResultOwner; timer: ReturnType<typeof setTimeout> }
   >();
+  // Each child has one outstanding timer or queue entry. A slow remote
+  // Station can hold one slot while other Stations and local deadlines run.
+  private readonly dueChildPolls = new Map<
+    string | undefined,
+    Map<string, DelegationResultOwner>
+  >();
+  private readonly pollingRunners = new Set<string>();
   private readonly activeChildPolls = new Map<string, Promise<void>>();
 
   constructor(private readonly ports: DelegationResultDeliveryPorts) {}
@@ -2023,19 +2244,33 @@ export class DelegationResultDelivery {
    * Record that a caller's conversation owns a child's results, then look at
    * the child once: a child that settled before this ran is not missed.
    */
-  arm(owner: DelegationResultArm): void {
+  arm(
+    owner: DelegationResultArm,
+  ): 'armed' | 'already-armed' | 'capacity' | 'conflict' {
     const armed = this.ports.store.arm(owner);
     if (armed === 'capacity') {
       this.ports.logger.warn('delegation result ownership capacity reached', {
         limit: DELEGATION_RESULT_MAX_OWNERS,
       });
-      return;
+      return armed;
     }
+    const saved = this.ports.store.owner(owner.childConversationId);
+    if (
+      owner.remoteAttempt &&
+      (!saved ||
+        saved.remoteAttempt?.grantBinding !==
+          owner.remoteAttempt.grantBinding ||
+        saved.remoteAttempt?.turnId !== owner.remoteAttempt.turnId ||
+        saved.remoteAttempt?.attemptId !== owner.remoteAttempt.attemptId ||
+        saved.actor.userId !== owner.actor.userId ||
+        saved.parentConversationId !== owner.parentConversationId)
+    )
+      return 'conflict';
     this.evaluateChild(owner.childConversationId);
     this.observeStall(owner.childConversationId);
     this.driveChild(owner.childConversationId);
-    const saved = this.ports.store.owner(owner.childConversationId);
     if (saved) this.scheduleChildPoll(saved);
+    return armed;
   }
 
   recordStartFailure(childConversationId: string, reason: string): void {
@@ -2052,10 +2287,64 @@ export class DelegationResultDelivery {
       owner,
       prKey,
       identity,
-      authorization,
+      authorization.notifyOn
+        ? {
+            ...authorization,
+            notifyOn: [...new Set(authorization.notifyOn)].sort(),
+          }
+        : authorization,
     );
   }
 
+  // A scheduler tick can join the registration read. The registering call
+  // owns its first observation so a completed goal produces just one answer.
+  private readonly registeringWatches = new Map<string, string>();
+
+  async startPullRequestWatch(
+    owner: DelegationResultArm,
+    prKey: string,
+    identity: PullRequestLinkIdentity,
+    authorization: PullRequestWatchAuthorization,
+    read: () => Promise<PullRequestFeedbackObservation | undefined>,
+  ): Promise<PullRequestWaitResult | undefined> {
+    const id = owner.childConversationId;
+    const status = this.watchPullRequest(owner, prKey, identity, authorization);
+    if (status !== 'armed') return { id, status };
+    const generation =
+      this.ports.store.pullRequestWatchAuthorization(id)?.generation;
+    if (!generation) return;
+    this.registeringWatches.set(id, generation);
+    let observation: PullRequestFeedbackObservation | undefined;
+    try {
+      observation = await read();
+    } finally {
+      if (this.registeringWatches.get(id) === generation)
+        this.registeringWatches.delete(id);
+    }
+    if (this.stopped) return;
+    const stored = this.ports.store.owner(id);
+    if (
+      !stored ||
+      this.ports.store.pullRequestWatchAuthorization(id)?.generation !==
+        generation
+    )
+      return;
+    if (!this.mayReadPullRequestWatch(stored)) {
+      this.cancelWatch(id, owner.parentConversationId, owner.actor.userId);
+      return;
+    }
+    if (!observation) return { id, status };
+    const settled = this.observePullRequest(prKey, observation, id);
+    return {
+      id,
+      status: settled ? 'settled' : status,
+      baseline: pullRequestWaitStatus(observation),
+    };
+  }
+
+  activePullRequestWaits() {
+    return this.ports.store.activePullRequestWaits();
+  }
   watchedPullRequests() {
     return this.ports.store.watchedPullRequests();
   }
@@ -2063,26 +2352,29 @@ export class DelegationResultDelivery {
   observePullRequest(
     prKey: string,
     observation: PullRequestFeedbackObservation,
-  ): void {
+    registering?: string,
+  ) {
     if (this.stopped) return;
-    const requiredChecks = observation.checks.filter((check) => check.required);
-    const required = requiredChecks.some(
-      (check) =>
-        check.completed &&
-        check.conclusion !== null &&
-        !['SUCCESS', 'NEUTRAL', 'SKIPPED'].includes(check.conclusion),
-    )
-      ? 'failed'
-      : !observation.checksTruncated &&
-          requiredChecks.length > 0 &&
-          requiredChecks.every(
-            (check) => check.completed && check.conclusion !== null,
-          )
-        ? 'passed'
+    let settled = false;
+    const current = pullRequestWaitStatus(observation);
+    const required =
+      current.required && current.checks !== 'pending'
+        ? current.checks
         : undefined;
+    const reviewIds = [
+      ...observation.reviews.map((r) => [r.id, r.state].join('/')),
+      ...observation.threads
+        .filter((t) => !t.resolved && !t.outdated)
+        .map((t) => [t.id, t.comments.at(-1)?.id].join('/')),
+    ].sort();
     const landing = observation.snapshot?.landing;
     const removal = landing?.state === 'removed' ? landing : undefined;
     const status: PullRequestWatchStatus = {
+      reviewIds,
+      decision: current.review,
+      approvalRequired: current.approvalRequired,
+      conflict: current.conflict,
+      checks: current.checks,
       state: observation.state,
       head: observation.headSha,
       ...(required ? { required } : {}),
@@ -2092,10 +2384,13 @@ export class DelegationResultDelivery {
       prKey,
       status,
       (prior, owner) => {
+        if (this.registeringWatches.has(owner.childConversationId))
+          return false;
         if (!this.mayReadPullRequestWatch(owner)) return false;
-        const generation = this.ports.store.pullRequestWatchAuthorization(
+        const options = this.ports.store.pullRequestWatchAuthorization(
           owner.childConversationId,
-        )?.generation;
+        );
+        const generation = options?.generation;
         const identity = observation.identity;
         const record = (key: string, message: string, details?: string) => {
           const transitionKey = `pull_request:${generation ?? 'initial'}:${key}`;
@@ -2116,25 +2411,90 @@ export class DelegationResultDelivery {
             ].join('\n'),
           });
         };
+        const starting = owner.childConversationId === registering && !prior;
         if (status.state !== 'OPEN') {
-          record(status.state, status.state === 'MERGED' ? 'merged' : 'closed');
+          if (starting) settled = true;
+          else
+            record(
+              status.state,
+              status.state === 'MERGED' ? 'merged' : 'closed',
+            );
           return true;
         }
-        if (removal && prior && prior.removal !== removal.id)
-          record(
-            `queue:${removal.id}`,
-            'was removed from the merge queue',
-            removal.reason,
-          );
+        const until = options?.until;
+        const changedHead = prior?.head !== status.head;
+        const notify =
+          options?.notifyOn ??
+          (until ? PR_WAIT_EVENTS : (['queue-removal'] as const));
+        const wants = (event: (typeof PR_WAIT_EVENTS)[number]) =>
+          notify.some((key) => key === event);
+        const reviewed =
+          !!prior &&
+          ((!!current.review && current.review !== prior.decision) ||
+            (!!prior.reviewIds &&
+              reviewIds.some((id) => !prior.reviewIds?.includes(id))));
+        const reached =
+          until === 'checks'
+            ? current.checks !== 'pending'
+            : until === 'review'
+              ? reviewed || (!prior && !!current.review)
+              : until === 'ready'
+                ? current.ready
+                : false;
+        if (starting && reached) {
+          settled = true;
+          return 'finish';
+        }
+        const changes: string[] = [];
         if (
-          required &&
           prior &&
-          (prior.head !== status.head || prior.required !== required)
+          status.approvalRequired &&
+          (!prior.approvalRequired || changedHead) &&
+          wants('failure')
         )
-          record(
-            `checks:${status.head}:${required}:${observation.observedAt}`,
-            `required checks ${required}`,
+          changes.push('needs workflow approval');
+        if (
+          removal &&
+          prior &&
+          prior.removal !== removal.id &&
+          wants('queue-removal')
+        )
+          changes.push('was removed from the merge queue');
+        if (
+          prior &&
+          status.conflict &&
+          (!prior.conflict || changedHead) &&
+          wants('conflict')
+        )
+          changes.push('has a merge conflict');
+        if ((reviewed && wants('review')) || (until === 'review' && reached))
+          changes.push('has a review update');
+        if (until === 'ready' && reached)
+          changes.push('is ready for your review');
+        if (
+          (until === 'checks' && reached) ||
+          (prior &&
+            !until &&
+            required &&
+            (changedHead || prior.required !== required)) ||
+          (prior &&
+            wants('failure') &&
+            current.checks === 'failed' &&
+            (changedHead || prior.checks !== 'failed'))
+        )
+          changes.push(
+            (current.required ? 'required checks ' : 'checks ') +
+              current.checks,
           );
+        if (changes.length)
+          record(
+            `status:${status.head}:${observation.observedAt}:${changes.join(',')}`,
+            `${changes.join(', ')} on ${status.head.slice(0, 8)}`,
+            changes.includes('was removed from the merge queue')
+              ? removal?.reason
+              : undefined,
+          );
+        if (reached) return 'finish';
         return true;
       },
     );
@@ -2142,6 +2502,7 @@ export class DelegationResultDelivery {
       for (const row of this.ports.store.listForChild(watchId))
         if (row.state === 'pending' || row.state === 'claimed')
           this.drive(row, true);
+    return settled;
   }
 
   handlesApprovalWake(
@@ -2230,7 +2591,12 @@ export class DelegationResultDelivery {
     if (!owner || owner.parentConversationId !== input.readerConversationId)
       return false;
     if (owner.remoteEnvironmentId) {
-      if (!input.remoteSessionId || !input.remoteSettlement) return false;
+      if (
+        owner.remoteAttempt ||
+        !input.remoteSessionId ||
+        !input.remoteSettlement
+      )
+        return false;
       this.recordRemoteSettlement(
         owner,
         input.remoteSessionId,
@@ -2363,8 +2729,14 @@ export class DelegationResultDelivery {
   }
 
   private stopChildPoll(id: string): void {
-    clearTimeout(this.childPolls.get(id)?.timer);
+    const poll = this.childPolls.get(id);
+    if (!poll) return;
+    clearTimeout(poll.timer);
     this.childPolls.delete(id);
+    const runner = poll.owner.remoteEnvironmentId;
+    const due = this.dueChildPolls.get(runner);
+    due?.delete(id);
+    if (due?.size === 0) this.dueChildPolls.delete(runner);
   }
 
   private needsChildPoll(owner: DelegationResultOwner): boolean {
@@ -2399,58 +2771,93 @@ export class DelegationResultDelivery {
       !this.needsChildPoll(owner)
     )
       return;
-    const deadline =
-      owner.armedAt + (this.ports.startDeadlineMs ?? DEFAULT_START_DEADLINE_MS);
-    const poll = {
-      owner,
-      timer: setTimeout(
-        () => {
-          this.childPolls.delete(id);
-          if (!this.needsChildPoll(owner)) return;
-          if (this.activeChildPolls.size >= MAX_CONCURRENT_CHILD_POLLS) {
-            this.scheduleChildPoll(owner, CHILD_POLL_INTERVAL_MS);
-            return;
-          }
-          let retry = owner.remoteEnvironmentId !== undefined;
-          const pending = this.pollChild(owner, deadline)
-            .catch((error) => {
-              retry = true;
-              this.ports.logger.warn('delegated child observation failed', {
-                taskId: owner.taskId,
-                error: errorMessage(error),
-              });
-            })
-            .finally(() => {
-              this.activeChildPolls.delete(id);
-              if (retry && !this.stopped && this.ports.store.owner(id))
-                this.scheduleChildPoll(owner, CHILD_POLL_INTERVAL_MS);
-            });
-          this.activeChildPolls.set(id, pending);
-        },
-        delay ??
-          (owner.remoteEnvironmentId ? 0 : Math.max(0, deadline - Date.now())),
-      ),
-    };
-    poll.timer.unref();
-    this.childPolls.set(id, poll);
+    const runner = owner.remoteEnvironmentId;
+    const timer = setTimeout(
+      () => {
+        const due =
+          this.dueChildPolls.get(runner) ??
+          new Map<string, DelegationResultOwner>();
+        due.set(id, owner);
+        this.dueChildPolls.set(runner, due);
+        this.startDueChildPoll();
+      },
+      delay ??
+        (runner ? 0 : Math.max(0, this.startDeadline(owner) - Date.now())),
+    );
+    timer.unref();
+    this.childPolls.set(id, { owner, timer });
   }
 
-  private async pollChild(
-    owner: DelegationResultOwner,
-    deadline: number,
-  ): Promise<void> {
+  private startDeadline(owner: DelegationResultOwner): number {
+    return (
+      owner.armedAt + (this.ports.startDeadlineMs ?? DEFAULT_START_DEADLINE_MS)
+    );
+  }
+
+  private nextChildRunner(): string | undefined {
+    if (this.dueChildPolls.has(undefined)) return;
+    for (const runner of this.dueChildPolls.keys()) {
+      if (runner !== undefined && !this.pollingRunners.has(runner))
+        return runner;
+    }
+  }
+
+  // One timer firing or one completion opens at most one slot. Drain local
+  // deadlines first, then rotate runners with more than one child waiting.
+  private startDueChildPoll(): void {
+    if (
+      this.stopped ||
+      this.activeChildPolls.size >= MAX_CONCURRENT_CHILD_POLLS
+    )
+      return;
+    const runner = this.nextChildRunner();
+    const due = this.dueChildPolls.get(runner);
+    const owner = due?.values().next().value;
+    if (!owner || !due) return;
+    const id = owner.childConversationId;
+    this.stopChildPoll(id);
+    if (runner !== undefined) {
+      this.pollingRunners.add(runner);
+      if (due.size) {
+        this.dueChildPolls.delete(runner);
+        this.dueChildPolls.set(runner, due);
+      }
+    }
+    let retry = runner !== undefined;
+    const pending = this.pollChild(owner)
+      .catch((error) => {
+        retry = true;
+        this.ports.logger.warn('delegated child observation failed', {
+          taskId: owner.taskId,
+          error: errorMessage(error),
+        });
+      })
+      .finally(() => {
+        this.activeChildPolls.delete(id);
+        if (runner !== undefined) this.pollingRunners.delete(runner);
+        this.startDueChildPoll();
+        if (retry && !this.stopped && this.ports.store.owner(id))
+          this.scheduleChildPoll(owner, CHILD_POLL_INTERVAL_MS);
+      });
+    this.activeChildPolls.set(id, pending);
+  }
+
+  private async pollChild(owner: DelegationResultOwner): Promise<void> {
     const currentOwner = this.ports.store.owner(owner.childConversationId);
-    if (!currentOwner) return;
+    if (!currentOwner || !this.needsChildPoll(owner)) return;
     const child = await this.ports.readChild?.(currentOwner);
     if (!child || !this.needsChildPoll(owner)) return;
     const failure = this.ports.store.owner(
       owner.childConversationId,
     )?.startFailureReason;
-    if (owner.remoteEnvironmentId && child.settlement) {
+    if (owner.remoteAttempt) {
+      if (child.settlement?.turnId === owner.remoteAttempt.turnId)
+        this.recordRemoteSettlement(owner, child.sessionId, child.settlement);
+    } else if (owner.remoteEnvironmentId && child.settlement) {
       this.recordRemoteSettlement(owner, child.sessionId, child.settlement);
     } else if (
       (child.status === 'queued' || failure !== undefined) &&
-      Date.now() >= deadline
+      Date.now() >= this.startDeadline(owner)
     ) {
       this.recordObservation(
         owner,
@@ -2550,7 +2957,10 @@ export class DelegationResultDelivery {
   }
 
   /** A scoped task read can carry a verified settlement to its delegating Station. */
-  readChildSettlement(thread: string): DelegatedChildSettlement | undefined {
+  readChildSettlement(
+    thread: string,
+    turnId?: string,
+  ): DelegatedChildSettlement | undefined {
     const events = this.ports.foldEvents(thread);
     const { view, interrupted, lastTurnEndSequence } = evaluateSessionWait(
       {
@@ -2561,17 +2971,19 @@ export class DelegationResultDelivery {
       thread,
       'turn-settled',
       0,
-      { reportEngineExit: true },
+      { reportEngineExit: true, turnId },
     );
     if (view.state !== 'idle') return;
     const settled = view.settledTurn;
     if (
       interrupted &&
       interrupted.sequence === lastTurnEndSequence &&
+      (turnId === undefined || interrupted.turnId === turnId) &&
       (!settled || interrupted.sequence > settled.sequence)
     )
       return {
         eventId: interrupted.eventId,
+        ...(turnId ? { turnId } : {}),
         outcome: 'interrupted',
         output: '',
         outputIncomplete: false,
@@ -2579,6 +2991,7 @@ export class DelegationResultDelivery {
     if (
       !settled ||
       settled.sequence !== lastTurnEndSequence ||
+      (turnId !== undefined && settled.turnId !== turnId) ||
       !this.hasSettlementProof(thread, settled)
     )
       return;
@@ -2596,6 +3009,7 @@ export class DelegationResultDelivery {
       : { text: '', incomplete: false };
     return {
       eventId: terminal.eventId,
+      ...(turnId ? { turnId } : {}),
       outcome: settled.outcome,
       output: output.text.slice(0, DELEGATION_RESULT_OUTPUT_MAX_CHARS),
       outputIncomplete:
@@ -3081,7 +3495,8 @@ export class DelegationResultDelivery {
     } else if (row.state !== 'claimed') return;
     // An attempt that may have landed pins every later one to its branch and
     // Session; otherwise a claimed row re-drives its own recorded decision.
-    pinned = parseSessionDeliveryDecision(row.unconfirmed ?? row.decision);
+    const savedDecision = row.unconfirmed ?? row.decision;
+    pinned = parseSessionDeliveryDecision(savedDecision);
     const current = this.ports.currentSessionId(owner.parentConversationId);
     // Turn deduplication is per Session: an unconfirmed start re-driven into
     // a successor Session would start a second turn.
@@ -3110,8 +3525,15 @@ export class DelegationResultDelivery {
       row.transition === 'pull_request' || owner.remoteEnvironmentId
         ? undefined
         : this.ports.senderIdentity?.(row.childSessionId);
+    // A pre-upgrade receipt may already own an input with the legacy key.
+    const recipientAnchor = Boolean(
+      identity && this.ports.recordOutgoing && !savedDecision,
+    );
     const recorded: ClientOriginSender = {
       ...sender,
+      ...(recipientAnchor
+        ? { requestKey: `delegation-result:${row.deliveryId}` }
+        : {}),
       ...(identity?.title ? { title: identity.title } : {}),
       ...(!sender.agent && identity?.agent ? { agent: identity.agent } : {}),
       ...(identity ? { engine: identity.engine } : {}),
@@ -3179,6 +3601,25 @@ export class DelegationResultDelivery {
     )
       return store.settle(row, 'refused', 'resolved');
 
+    // Run after the last asynchronous read. An unavailable check withholds the
+    // result, including a queued result being recovered after restart.
+    if (!owner.remoteEnvironmentId && row.transition !== 'pull_request') {
+      let allowed = false;
+      try {
+        const reads = store.knowledgeReads(owner.childConversationId);
+        allowed =
+          !reads.length ||
+          this.ports.mayShareKnowledge?.(
+            owner,
+            row.childSessionId,
+            threadId,
+            reads,
+          ) === true;
+      } catch {
+        // A corrupt receipt cannot establish authority.
+      }
+      if (!allowed) return store.settle(row, 'refused', 'source-access-ended');
+    }
     if (carryUntrusted)
       for (const id of new Set([owner.parentConversationId, threadId]))
         ledger.markConversation(id, Promise.resolve(true));
@@ -3206,7 +3647,13 @@ export class DelegationResultDelivery {
     switch (delivery.outcome) {
       case 'started':
       case 'steered':
-        store.delivered(row, delivery);
+        if (
+          !identity ||
+          !this.ports.recordOutgoing?.(row, delivery, recipientAnchor, () =>
+            store.delivered(row, delivery),
+          )
+        )
+          store.delivered(row, delivery);
         this.clearRetry(row);
         return;
       case 'session_busy':

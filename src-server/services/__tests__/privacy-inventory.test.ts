@@ -165,6 +165,14 @@ describe('privacy inventory', () => {
     expect(policy).not.toContain('this repository is private');
   });
 
+  test('names the agent destination with the product noun Provider, not the retired Model connection (#5821)', () => {
+    for (const rendered of [renderPrivacyPolicy(), renderPlayDataSafety()])
+      expect(rendered).not.toMatch(/model connection/i);
+    expect(renderPrivacyPolicy()).toContain(
+      'selected context to the chosen Provider or engine.',
+    );
+  });
+
   test('declares the owner-linked private-memory preview and its pending exclusion', () => {
     const policy = renderPrivacyPolicy();
     expect(policy).toContain(
@@ -193,6 +201,18 @@ describe('privacy inventory', () => {
       expect(sections, render.name).toContain(render());
     }
     expect(reference).toContain(renderUsageTelemetryInventory());
+  });
+
+  test('declares opt-in installation continuity as linked usage in each draft', () => {
+    expect(renderPrivacyPolicy()).toContain(
+      '| `opt-in-installation-analytics` | Other Usage Data | true | false | Analytics |',
+    );
+    expect(renderPlayDataSafety()).toMatch(
+      /opt-in-installation-analytics[^\n]+Analytics \| Yes \| No \|/,
+    );
+    expect(renderPrivacyInfo()).toContain(
+      '<string>NSPrivacyCollectedDataTypeOtherUsageData</string><key>NSPrivacyCollectedDataTypeLinked</key><true/>',
+    );
   });
 
   test('covers the real telemetry inventory', () => {

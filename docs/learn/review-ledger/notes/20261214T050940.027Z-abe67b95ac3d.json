@@ -1,0 +1,7 @@
+{
+  "revision": "dedd68798dbf4d52760a2be6cb94b2afdab1a0bb",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Checked the public SDK client still exports readSessionAutomationHold with the same request scope, 404 fallback and response decoding. #5869","inputs":["packages/sdk/src/client/orchestration.ts"]}
+  ]
+}

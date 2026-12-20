@@ -491,19 +491,16 @@ test.describe('isolated remote plugin host security', () => {
     await expect
       .poll(() => observedExports)
       .toContainEqual(['undeclared-export']);
-    // Several alerts can be live (connection/compat chrome); assert the
-    // extension-load failure specifically rather than whichever renders first.
+    const failure = page.getByTestId('toast-card').filter({
+      has: page.getByText(`Couldn't load extensions: ${PLUGIN_NAME}.`, {
+        exact: true,
+      }),
+    });
+    await expect(failure).toBeVisible({ timeout: 20_000 });
+    await expect(failure.getByRole('img', { name: 'Warning' })).toBeVisible();
     await expect(
-      page
-        .getByRole('alert')
-        .filter({ hasText: 'could not load the extension bundle' }),
-    ).toContainText(
-      `Station could not load the extension bundle for ${PLUGIN_NAME}`,
-      // The gate suppresses capability banners for one cycle after a
-      // connection settles (`justReconnected`), and connection status polls
-      // every 10s - so this must outlast a poll cycle, not race it.
-      { timeout: 20_000 },
-    );
+      failure.getByRole('button', { name: 'Open Apps', exact: true }),
+    ).toBeVisible();
   });
 });
 
@@ -529,7 +526,10 @@ function runFrameConfirmJourney(label: string) {
 
     // Station's dialog, in Station's document, attributed to the plugin --
     // not a dialog the plugin drew for itself inside its own frame.
-    const dialog = page.getByRole('dialog');
+    const dialog = page.getByRole('dialog', {
+      name: `${PLUGIN_NAME}: Restart the runner`,
+      exact: true,
+    });
     await expect(dialog).toBeVisible({ timeout: 10_000 });
     await expect(dialog).toContainText(`${PLUGIN_NAME}: Restart the runner`);
     await expect(dialog).toContainText('This stops the run that is in flight.');

@@ -1,0 +1,9 @@
+{
+  "revision": "a29c0fcb2670c9ec51cf7d759a0dff89808e37d4",
+
+  "notes": [
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The session list route tests now check signal delivery as well as principal and purpose. The smoke evidence routes and status meanings are unchanged. The route suite passed.","inputs":["src-server/routes/orchestration/__tests__/orchestration.routes.test.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated and inspected the SessionQueryModule content on upgrades and worker isolation. The 141-topic corpus built and validated without changing tool names, search, or topic identifiers.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

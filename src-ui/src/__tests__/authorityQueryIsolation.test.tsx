@@ -22,7 +22,11 @@
  * @vitest-environment jsdom
  */
 
-import { useConnections } from '@kontourai/station-connect';
+import {
+  ConnectionStore,
+  ConnectionsProvider,
+  useConnections,
+} from '@kontourai/station-connect';
 import type { AuthorityObservation } from '@kontourai/station-contracts/authority-observation';
 import { useUserLookup } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
@@ -37,6 +41,7 @@ import {
   act,
   fireEvent,
   render,
+  renderHook,
   screen,
   waitFor,
 } from '@testing-library/react';
@@ -47,7 +52,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 // through (`api.ts` re-exports `./api-core`), so the global-origin hazard
 // under test is the real one.
 import { _getApiBase } from '../../../packages/sdk/src/api-core';
-import { ApiBaseProvider } from '../contexts/ApiBaseContext';
+import {
+  ApiBaseProvider,
+  useHostRequestAuthorityScope,
+} from '../contexts/ApiBaseContext';
 import {
   useAuthorityPersistence,
   useClientBootstrapReadiness,
@@ -75,7 +83,7 @@ import {
   QUERY_PERSISTENCE_STORAGE_KEY,
   queryPersistenceBuster,
 } from '../lib/queryPersistence';
-import { recordStationUse } from '../lib/stationSwitcher';
+import { recordStationUse } from '../lib/recentStations';
 
 vi.mock('../lib/local-ui-bootstrap', () => ({
   resolveLocalUiSession: vi.fn(async () => ({ kind: 'host-unavailable' })),
@@ -480,6 +488,48 @@ afterEach(async () => {
 });
 
 describe('authority query isolation (real provider tree, mocked wire)', () => {
+  it('re-renders host scopes without fetching dispatch credentials and retires a rotated scope', () => {
+    const values = new Map<string, string>();
+    const store = new ConnectionStore({
+      storage: {
+        get: (key) => values.get(key) ?? null,
+        set: (key, value) => {
+          values.set(key, value);
+        },
+        remove: (key) => {
+          values.delete(key);
+        },
+      },
+    });
+    const station = store.add('Home', 'https://scope.test');
+    store.setCredential(station.id, 'first');
+    const read = vi.spyOn(store, 'getCredential');
+    const generation = vi.spyOn(store, 'credentialGeneration');
+    const { result, rerender } = renderHook(
+      () => useHostRequestAuthorityScope(),
+      {
+        wrapper: ({ children }) => (
+          <ConnectionsProvider store={store} defaultUrl={station.url}>
+            {children}
+          </ConnectionsProvider>
+        ),
+      },
+    );
+    const initial = result.current;
+    if (!initial) throw new Error('missing host scope');
+    rerender();
+    expect(initial.isCurrent()).toBe(true);
+    expect(result.current).toBe(initial);
+    expect(read).not.toHaveBeenCalled();
+    expect(generation).not.toHaveBeenCalled();
+    act(() => {
+      store.setCredential(station.id, 'rotated');
+      expect(initial.isCurrent()).toBe(false);
+    });
+    expect(result.current?.isCurrent()).toBe(true);
+    expect(result.current?.authorityKey).not.toBe(initial.authorityKey);
+  });
+
   it('verifies the first authority with its captured scope and serves its data from a namespaced shelf', async () => {
     const harness = createHarness();
     harness.observationPlan.set('default', async () => OBS_DEFAULT);
@@ -611,7 +661,18 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       expect(probe().getAttribute('data-namespace')).toBe(NS_B),
     );
     expect(readTranscriptWindow(windowKey)).toBeUndefined();
+    // #6116: A's chat is put away, not listed on B.
+    expect(activeChatsStore.getSnapshot()[conversationId]).toBeUndefined();
+    // A chat for the same conversation id on B starts from none of A's
+    // records: a known record would otherwise be adopted as it opens.
+    activeChatsStore.initChat(conversationId, {
+      agentSlug: 'dev-agent',
+      agentName: 'Dev Agent',
+      title: 'Authority',
+      conversationId,
+    });
     const afterSwitch = activeChatsStore.getSnapshot()[conversationId];
+    expect(afterSwitch).toBeDefined();
     expect(afterSwitch?.conversationActivity).toBeUndefined();
     // Nothing of A's is left for the fallback clock or liveness to read.
     expect(afterSwitch?.openTurnStartedAt).toBeUndefined();
@@ -1868,7 +1929,7 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
     expect(listFetchesAfterReload).toBe(listFetchesAfterSave);
   });
 
-  it('a slow switch names the Station it is reaching, then offers retry, going back, and Manage Stations', async () => {
+  it('a slow switch names the Station it is reaching, then offers retry, going back, and Manage stations', async () => {
     const harness = createHarness();
     harness.observationPlan.set('default', async () => OBS_DEFAULT);
     const { unmount } = renderTree(harness);
@@ -1909,8 +1970,9 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
       const callsBefore = harness.observationCalls.filter(
         (call) => call.apiBase === urlB,
       ).length;
+      const retry = await screen.findByRole('button', { name: 'Try again' });
       await act(async () => {
-        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        fireEvent.click(retry);
       });
       // Retrying restarts the read and the wait.
       expect(
@@ -1921,13 +1983,13 @@ describe('authority query isolation (real provider tree, mocked wire)', () => {
         vi.advanceTimersByTime(7_000);
       });
 
-      // With Try again and Back to both offered, Manage Stations is the
+      // With Try again and Back to both offered, Manage stations is the
       // row's third action and waits in its menu (#3045).
       fireEvent.click(
-        screen.getByRole('button', { name: 'More Station actions' }),
+        await screen.findByRole('button', { name: 'More Station actions' }),
       );
       fireEvent.click(
-        await screen.findByRole('menuitem', { name: 'Manage Stations' }),
+        await screen.findByRole('menuitem', { name: 'Manage stations' }),
       );
       expect(opened).toEqual([{ mode: 'list' }]);
 

@@ -1,5 +1,8 @@
 import { describe, expect, test, vi } from 'vitest';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { ProviderService } from '../../../services/connections/provider-service.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   providerOps: { add: vi.fn() },
@@ -72,6 +75,8 @@ function createMockProviderService() {
   };
 }
 
+const makeTempDir = trackTempDirs();
+
 describe('Provider Routes', () => {
   test('GET / returns empty list', async () => {
     const app = createProviderRoutes(createMockProviderService() as any);
@@ -88,6 +93,40 @@ describe('Provider Routes', () => {
       body: JSON.stringify({ type: 'bedrock', name: 'Test', config: {} }),
     });
     expect(res.status).toBe(201);
+  });
+
+  test('POST / requires explicit Ollama capabilities before writing', async () => {
+    const service = new ProviderService(
+      new FileStorageAdapter(makeTempDir('station-provider-routes-')),
+      async () => ({
+        defaultModel: 'llama3.2',
+        invokeModel: 'llama3.2',
+        structureModel: 'llama3.2',
+      }),
+    );
+    const app = createProviderRoutes(service);
+    const post = (fields: { capabilities?: string[] }) =>
+      app.request('/', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          type: 'ollama',
+          name: 'Local Ollama',
+          config: {},
+          enabled: true,
+          ...fields,
+        }),
+      });
+    const refused = await post({});
+    expect(refused.status).toBe(400);
+    expect(await json(refused)).toMatchObject({ persisted: false });
+    expect(service.listProviderConnections()).toEqual([]);
+
+    const created = await post({ capabilities: [] });
+    expect(created.status).toBe(201);
+    expect(service.listProviderConnections()).toEqual([
+      expect.objectContaining({ type: 'ollama', capabilities: [] }),
+    ]);
   });
 
   test('keeps provider persistence inside the configuration mutation', async () => {
@@ -379,6 +418,7 @@ describe('Provider Routes', () => {
       body: JSON.stringify({
         type: 'ollama',
         name: 'Ollama (detected)',
+        capabilities: ['llm'],
         config: { baseUrl: 'http://127.0.0.1:11434' },
       }),
     });
@@ -417,6 +457,7 @@ describe('Provider Routes', () => {
         body: JSON.stringify({
           type: 'ollama',
           name: 'Ollama',
+          capabilities: ['llm'],
           config: { baseUrl: 'http://127.0.0.1:11434' },
         }),
       });

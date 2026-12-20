@@ -309,6 +309,7 @@ export async function migratePreIndexKnowledge(
 import type {
   KnowledgeAdapterDescriptor,
   KnowledgeRootScope,
+  KnowledgeRootValidation,
   KnowledgeStoreRoot,
   KnowledgeStoreRootView,
 } from '@kontourai/station-contracts/knowledge-store';
@@ -319,6 +320,8 @@ export interface CreateKnowledgeRootInput {
   scope: KnowledgeRootScope;
   /** Required by current Stations for Project registration; comparison only, not stored authority. */
   expectedProjectId?: string;
+  /** For live Markdown folders, return the identity observed during validation. */
+  expectedFolderIdentity?: string;
   adapterId: string;
   storeRoot?: string;
   displayName?: string;
@@ -333,10 +336,7 @@ export interface ValidateKnowledgeRootInput {
 /** Verbatim `{ ok, reason? }` passthrough of the adapter's own honest
  * `validateRoot` result — never rewritten/generalized (dishonest-validation
  * stop-short risk). */
-export interface ValidateKnowledgeRootResult {
-  ok: boolean;
-  reason?: string;
-}
+export type ValidateKnowledgeRootResult = KnowledgeRootValidation;
 
 /** `GET /api/knowledge/adapters` response shape — id/displayName only, the
  * route never leaks adapter internals (no `create`/`validateRoot` functions
@@ -444,7 +444,10 @@ import type {
 import { rethrowDeadline } from './request-deadline';
 
 /** Body for `POST /api/knowledge/roots/:rootId/records`. */
-export interface CreateKnowledgeRecordInput extends CreateInput {}
+export interface CreateKnowledgeRecordInput extends CreateInput {
+  /** Refuse a different registration even when the root ID was reused. */
+  expectedRegistrationId?: string;
+}
 
 /** Body for `POST /api/knowledge/roots/:rootId/records/:id/links`. */
 export interface LinkKnowledgeRecordInput {
@@ -522,6 +525,9 @@ export async function linkKnowledgeRecord(
 /** A wikilink-graph node — one per Kit record (module doc: built from
  * `listByType`, not a bare `KnowledgeIndexEntry`). */
 export interface KnowledgeGraphNode {
+  /** Creation agent and last change, available for a pinned graph. */
+  agent?: string;
+  updatedAt?: string;
   id: string;
   type: KitRecordType;
   title: string;
@@ -537,6 +543,10 @@ export interface KnowledgeGraphEdge {
 }
 
 export interface KnowledgeGraph {
+  /** Pinned graphs include only current records and resolved links. */
+  registrationId?: string;
+  partial?: boolean;
+  edgesTruncated?: boolean;
   nodes: KnowledgeGraphNode[];
   edges: KnowledgeGraphEdge[];
 }
@@ -547,16 +557,33 @@ export interface KnowledgeGraph {
 export async function getKnowledgeGraph(
   apiBase: string,
   rootId: string,
-  opts?: ClientRequestOptions,
+  opts?: ClientRequestOptions & { expectedRegistrationId?: string },
 ): Promise<KnowledgeGraph> {
+  const pin = opts?.expectedRegistrationId;
+  const query =
+    pin === undefined
+      ? ''
+      : `?expectedRegistrationId=${encodeURIComponent(pin)}`;
   const response = await getJson(
-    `${apiBase}/api/knowledge/roots/${encodeURIComponent(rootId)}/graph`,
+    `${apiBase}/api/knowledge/roots/${encodeURIComponent(rootId)}/graph${query}`,
     opts,
   );
-  return unwrapKnowledgeResponse<KnowledgeGraph>(response);
+  const graph = await unwrapKnowledgeResponse<KnowledgeGraph>(response);
+  if (pin !== undefined && (!pin || graph.registrationId !== pin))
+    throw new Error(
+      'Unable to verify the source. Refresh sources or update Station.',
+    );
+  return graph;
 }
 
 export interface SearchKnowledgeIndexOptions {
+  /** Direct text search. Pass one registration ID or up to 100 in rootIds order.
+   * Requires the enabled Scoped recall preview. No query goes to a model. */
+  localRegistrationId?: string | string[];
+  /** A single ID requires the index. An array opts into text + model search
+   * for up to 100 registrations in rootIds order. Only the query goes to the
+   * model. On model failure, inspect index.semanticUnavailable. */
+  indexedRegistrationId?: string | string[];
   query: string;
   topK?: number;
   rootIds?: string[];
@@ -578,6 +605,16 @@ export interface KnowledgeSearchResult {
 /** What `POST /api/knowledge/index/search` could not answer for the current
  * embedding connection (#2727, #2728). Only roots the caller may read appear. */
 export interface KnowledgeSearchIndexReport {
+  /** The search actually performed against the selected registrations. */
+  mode?: 'local' | 'indexed' | 'hybrid';
+  /** The requested model was unavailable. Results are from direct reads. */
+  semanticUnavailable?: boolean;
+  /** The index has no chunks for any of the selected registrations. */
+  emptyIndex?: boolean;
+  /** Accessible roots that direct search cannot inspect. */
+  skippedRoots?: string[];
+  /** Live folders searched only in part because some files could not be read. */
+  incompleteRoots?: string[];
   /** Roots indexed by another, or an unknown, embedding generation. Their
    * chunks are never searched until the root is reindexed. */
   staleRoots: Array<{
@@ -587,7 +624,7 @@ export interface KnowledgeSearchIndexReport {
   /** Records whose indexed excerpt no longer appears in the record; their
    * hits were withheld. Reindex to recover them. */
   staleRecords: number;
-  /** The server stopped reading the ranking before it found `topK` results. */
+  /** The direct scan or the index refill reached a limit. */
   scanLimitReached: boolean;
 }
 
@@ -597,10 +634,11 @@ export interface KnowledgeSearchWithReport {
   index: KnowledgeSearchIndexReport | null;
 }
 
-/** `POST /api/knowledge/index/search` — embeds `options.query` server-side and
- * searches the K3 index, scoped to `options.rootIds` when supplied. Returns the
- * `NO_EMBEDDER_ERROR` 400 convention (surfaced as a thrown Error, same as every
- * other fetcher in this file) when no embedding provider connection is configured.
+/** `POST /api/knowledge/index/search` — scope the query with `options.rootIds`.
+ * Scoped recall searches Markdown folders live. For unfiltered queries up to
+ * 1,024 characters it combines current Kit records with indexed matches.
+ * Without an embedder it searches eligible file records by text.
+ * With the preview off, a missing embedding connection raises a 400 error.
  * Use `searchKnowledgeIndexWithReport` to learn which roots need a reindex. */
 export async function searchKnowledgeIndex(
   apiBase: string,
@@ -622,7 +660,7 @@ export async function searchKnowledgeIndexWithReport(
     `${apiBase}/api/knowledge/index/search`,
     'POST',
     // POST because the query travels in the body, not because anything is
-    // written — the route only embeds the query and reads the index. Declared
+    // written. Search can read live records as well as the index. Declared
     // so a deadline miss (embedding a query through a cold provider is exactly
     // the slow call that misses one) is not reported as a possible change to
     // the user's knowledge base.

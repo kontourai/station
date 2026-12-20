@@ -51,3 +51,88 @@ that authorization was granted. The script deliberately propagates failures.
 Read [Agent development](../../docs/guides/agent-development.md),
 [the SDK reference](../../docs/reference/sdk.md#agent-development-entry), and
 [ADR 0021](../../docs/adr/0021-separate-plugin-and-agent-sdk-surfaces.md).
+
+## Invite a different Station to review one Task Plan
+
+[The review example](src/task-review.ts) is a second headless entry point.
+It uses the SDK's public `/client` and `/agent` exports and Node 24. It has no
+listener or delivery service. Each operator runs their own copy and supplies
+a confidential authenticated channel for the [signed packets](src/review-exchange.ts).
+Do not expose the local methods as remote procedures. Only the source's
+`release` takes a remote request. Signatures alone do not hide the Plan.
+
+On both Stations, enable **Task review** under **Settings → Advanced →
+Feature previews**. This example checks that switch before use. Its caller
+needs a local credential with access to the Task on A or permission to run
+and observe the chosen Agent on B. The usual Station access checks apply.
+Use a trusted Station origin and verify its Environment ID from
+`/.well-known/station/v1`. Each operator provisions a dedicated Ed25519 private
+key and a private, persistent SQLite database outside any Agent workspace.
+Keep both across restarts. Never exchange keys other than the public keys.
+
+1. Construct `taskReviewer({api, credential, environment, key, db})` on each
+   side. Use a Node private KeyObject and a DatabaseSync. Compare and pin
+   each other's `identity` (Environment ID and public key) through a trusted
+   channel before exchanging packets. This identifies an operator-controlled
+   signing key. It cannot verify who operates a machine or pays a provider.
+2. A calls `invite(taskId, pinnedB, expires, confirm)` with an expiry in epoch
+   milliseconds. Display the complete preview before returning true from each
+   confirmation callback. A publishes the entire selected Plan, up to 12,000
+   characters. Check it for secrets. The invitation carries its revision and
+   hash, both identities, a random ID, expiry, permitted reply, audience and
+   funding terms. A keeps the Task ID and creation time locally. Send B the
+   returned ID and signed packet. This grants no Project membership.
+3. B calls `start(packet, pinnedA, fetchPlan, {agent, cwd, funding}, confirm)`.
+   Use the exported `funding` declaration only after B agrees to cover a turn
+   on B's configured account. Station enforces local Agent admission. The
+   example sets no spend cap. Use a dedicated empty directory and an Agent
+   confined by policy to reading untrusted text. Prompt instructions alone
+   cannot restrict tools. B's provider can receive the Plan.
+4. For each signed request, `fetchPlan` sends just that packet to A's
+   `release(id, request)` and returns its signed response. Allow 30 seconds
+   per exchange and synchronize clocks. A must be reachable for preview and
+   again after B confirms. A can call `revoke(id)` locally even with the
+   preview off. Revocation, expiry and Plan replacement stop subsequent
+   releases and imports. They cannot retract delivered data, cancel a released
+   dispatch or undo a committed message. If dispatch or its acknowledgement
+   is lost, inspect B's Station before issuing another invitation. Neither
+   side automatically retries an uncertain execution.
+5. B calls `reply(id, {lines, uncertainty}, confirm)` to read the initial
+   turn. While it is pending, check again later. Only one complete answer
+   that fits on one event page can be returned. Inspect the full answer,
+   one-based Plan line numbers and uncertainty before signing. Keep the
+   returned packet for redelivery. B attests to the Agent and turn. A cannot
+   independently verify provider execution, funding or citation quality.
+6. A calls `publish(id, replyPacket, confirm)`. Review the exact text as
+   untrusted content. Everyone with present or future access to this Task
+   can read the imported message. A posts as the importing human, with B's
+   identity, Agent, turn, revision, citations, uncertainty and review digest
+   in the message. Reuse the same packet on acknowledgement loss. The Task
+   room deduplicates the proposal. The Plan check precedes the append, so a
+   concurrent edit can still leave a message about an older revision.
+   Import confers no approval, acceptance or Git permissions.
+7. A calls `decide(id, replyPacket, 'accept', confirm)` or uses `'reject'`.
+   Compare the Plan with the signed answer, cited lines and uncertainty.
+   Review the audience and the separate decision message. Only a confirmed
+   import of that exact packet is eligible. Recover a missing import receipt
+   by repeating step 6 first. A confirmed choice reserves one proposal in
+   A's journal. After a lost reply, reuse the same choice and packet with
+   the same database, while the invitation and Plan are still current.
+   A different choice is refused. The room records the human decision and
+   both digests. This records a judgment on the review alone. It leaves the
+   Task open and grants no execution or merge authority. As with import,
+   a simultaneous Plan edit can leave the decision about an older revision.
+
+For code review with a shared forge, [review the pull request](../../docs/user/pull-request-guides.md)
+using the forge account's permissions. This example reviews Plan text only.
+It transfers no repository or private transcript and grants no access to a
+different Station's working directory. Neither path requires Buzz.
+
+[The live exercise](../../tests/helpers/independent-task-review.ts) shows the
+calls in order. From the checkout root with Muse available, run
+`npm run test:e2e:smoke-live -- --spec=tests/portable-receiver-live-proof.spec.ts`.
+After the paired Git checks revoke the peer grant, two isolated Stations
+use distinct local credentials and a direct test callback for packet delivery.
+One operator controls both. Muse echo exercises transport without paid work.
+Independent administration, external delivery, actual costs and review
+quality still require separate qualification.

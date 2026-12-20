@@ -21,6 +21,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useKnowledgeSourceCapabilitiesQuery: () => ({
     isPlaceholderData: state.placeholderPermissions,
     data: {
@@ -186,6 +187,40 @@ test('Project identity survives a rename and excludes former or unbound registra
   expect(screen.getByText('Current source')).toBeTruthy();
   expect(screen.queryByText('Former private source')).toBeNull();
   expect(screen.queryByText('Unbound source')).toBeNull();
+});
+
+test('a read-only folder can coexist with a writable store for Task lessons', () => {
+  state.roots = [
+    {
+      id: 'notes',
+      projectId: 'project-demo',
+      adapterId: 'markdown-folder',
+      createdAt: '2026-10-03T00:00:00Z',
+      storeRoot: '/tmp/notes',
+      displayName: 'Team notes',
+      scope: { kind: 'project', projectSlug: 'demo' },
+    },
+  ];
+  const panel = <ProjectKnowledgeStores slug="demo" projectId="project-demo" />;
+  const view = render(panel);
+  expect(screen.getByText('Team notes')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Create library' }));
+  expect(state.create).toHaveBeenCalledWith({
+    scope: { kind: 'project', projectSlug: 'demo' },
+    expectedProjectId: 'project-demo',
+    adapterId: 'kit-default-store',
+  });
+  state.roots.push({
+    ...state.roots[0]!,
+    id: 'library',
+    adapterId: 'kit-default-store',
+    displayName: 'Lessons',
+  });
+  view.rerender(
+    <ProjectKnowledgeStores slug="demo" projectId="project-demo" />,
+  );
+  expect(screen.getByText('Lessons')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Create library' })).toBeNull();
 });
 
 test('a read-only Project connection does not offer store creation', () => {

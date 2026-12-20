@@ -16,14 +16,48 @@ For the topology vocabulary that keeps a physical machine, Station instance,
 Device, Project binding, room authority, and execution offer separate, see
 [Station topology](../design/station-topology.md).
 
+## Who can open, connect and run work
+
+If you open **Laptop** and **Studio** on your phone, each Station decides
+what you can see there. If you ask **Laptop** to send work to **Studio**,
+Studio receives requests from Laptop even after you close the phone app.
+Approval runs in one direction. A return connection needs its own approval.
+
+| Action | Who grants it | Where Station checks it and how to end it |
+| --- | --- | --- |
+| Open another Station | That Station approves the Device and its permissions. | The destination checks the credential, current scopes and any person or account restrictions. Forgetting the saved address affects this Device. Revoke the Device at the destination to end its access. |
+| Decide pending requests | The operator can promote an existing Device with `access:approve`. Host sessions and qualifying owner Devices have their own pairing rules. | The pairing service checks each action and any restrictions on the requested grant. Approval rights alone cannot invite another Device or manage existing Devices. Remove the permission to stop future decisions. |
+| Manage Devices | The operator grants or removes `access:devices`. The host browser and owner Devices can manage ordinary Devices within their limits. | The Station checks the type of credential, the permitted operation and the person's current group. Managing Devices does not grant the right to promote another administrator. |
+| Connect for tasks | The sending operator starts enrollment or approves the exact destination from a local sign-in with **Local task connections** enabled. The receiver approves separately. | The sender keeps the outbound credential. The receiver enforces its grant. Removing the saved destination stops the sender using that entry. Revoke the delegation on the receiver to end access there. Neither action confirms cancellation of running work. |
+| Use shared Project resources | The Project owner or an authorized administrator grants a role. The receiving owner separately offers resources for portable execution. | The Project home checks current membership. The runner checks the Project identity, local binding, offer and Agent on the portable path. Remove membership to end participation or withdraw the offer to stop new use of that capacity. |
+| Approve a tool | The receiving Station applies the Agent's tool rules and local policy. | Each Station reviews its own tool installation. The same Agent can run on both after local review. Replacing a reviewed tool requires review again. Choosing **Allow once** applies to that request. |
+| Read conversation history | The Station holding the history checks the caller and the conversation's ownership or sharing rules. | A personal home has its own sharing rules. A second address does not prove two people are the same. See the [cross-route decision](../design/principals.md#cross-route-conversation-access-546-owner-decision) for the optional revocable link. |
+| Use a shared model | The provider contributes a model and grants `inference:invoke`. | The provider checks the inference grant. Withdraw the contribution or revoke the grant to stop new requests. The requesting Station keeps control of files and tools. |
+
+**Why can I see a Station but not connect it for tasks?** Viewing
+connections through `access:manage`, administering a Project and approving
+requests on the receiver are separate permissions. For setup, use the
+sending operator credential or open the desktop app or launcher on that
+computer with **Local task connections** enabled. Verify the destination
+before approving. A saved browser address alone grants no task access.
+
+When investigating a refusal, check the selected Station and signed-in person
+first. Then check the requested action in **Devices with access**, any group
+limit under **People**, and the Project role and receiving Station's offer.
+A reachable address, spare disk space and an idle Agent say nothing about
+permission. When a transfer has an unknown outcome, check the original
+attempt before starting another copy.
+
 ## Device access and remote work
 
 **Connect another Station** identifies one destination, then lets you request
 Device access, Station peer access, or both. The grants have different holders
 and independent approval. Saving Device access preserves an existing selected
 Station; peer enrollment stores its credential only on the controlling server.
-The peer ceremony requires that server's operator authority and the receiver's
-trusted approval. It does not elevate an ordinary paired device.
+The sending operator can set up the connection directly. With **Local task
+connections** enabled, the operator can also review a destination in the
+desktop app or a browser opened by the local launcher. The receiver still
+approves independently. An ordinary paired device keeps its existing access.
 
 **Connect a device** — device reaches Station. Another device (a phone, a
 browser, a CLI) is granted a scoped credential and drives **this** Station.
@@ -31,6 +65,112 @@ You go work *on* this Station from that device: full interactivity, limited
 to the access you grant. Station never stores the other device's private
 key material. Revocation prevents future credential use; it does not undo
 already-completed effects or prove an active remote job was cancelled.
+
+With **Station Fleet** enabled in **Settings → Advanced → Feature previews**,
+choose **Manage fleet** in the Station menu or the **Runs on** list.
+Under **Add Station**, follow the arrow from the device or Station you want to use.
+
+- **Open another Station** lets you switch from this device to a saved Station.
+- **Connect for tasks** lets the current Station send work. If your sign-in
+  can request access, confirm the destination and ask its operator to
+  approve. Device access starts unchecked. A desktop or launcher sign-in
+  on a personal Station needs **Local task connections** enabled on the sender.
+
+You can also request task access from **Manage Station → Other Stations →
+Connect for tasks** without the Fleet preview.
+
+On the sender, **Task access saved** means the Station has a credential.
+On the receiver, **Task access granted** means that incoming grant is active.
+Station checks reachability separately. A reachable Station can still be read-only, and the destination
+checks the Project folder and Agent when you delegate. In Fleet, expand
+**Connection details** on a paired Station to see its saved address and what
+to check if it is offline or a different Station answers. For a direct
+connection, choose **Check connection** after you bring the destination back
+online. The sending Station checks the saved address without sending a
+credential. If the identity changed, verify the destination with its owner
+before sending work. The check leaves task permissions as they were.
+
+A saved permission can outlive its grant. The public reachability check
+cannot tell you whether the receiver has revoked access. To stop new use,
+[revoke the incoming grant on the receiver](connections.md#saved-station-addresses).
+The sender's operator can then remove its saved connection. Neither step
+deletes conversation history or cancels running work.
+
+**Disk space available** shows the space the current Station can use on the
+drive that stores its settings and history. Project folders can live on
+different drives. Only the owner sees this reading. A missing reading appears
+as **Not reported**. Task permissions alone do not share another Station’s
+storage or change where tasks run.
+
+In **Fleet**, choose **Graph**. The first link shows
+how this device reaches the Station you have open. Below it are the hosts
+that Station can reach through a saved connection or SSH. Select a Station
+to focus its card without switching Stations or changing your draft.
+Saving an address on this device alone does not add a task destination.
+
+**Incoming connections** lists grants on the receiving Station. Use
+**Review incoming access** to inspect or revoke them. An incoming grant
+doesn’t create a return route.
+
+### Choose a Station for a Project task
+
+Enable **Station Fleet** on the sender and on each receiver you want to
+compare. Choose **Find an available Station** in the delegation dialog.
+Select up to four paired Stations. **Check availability** sends the portable
+Project and folder identifiers to just those Stations. A folder identifier
+can include a private repository name. The prompt stays on the sender.
+
+The comparison checks the offered folder and selected worker. It recommends
+the Station with the fewest active incoming Project turns, breaking ties by
+known free slots and then list order. Review **Use** and the destination in
+the task summary. **Delegate** checks that destination again. No slot is
+reserved during comparison. If another task takes the last slot, keep the
+draft and check again. A lost response is a reason to look up the original
+attempt before retrying.
+
+After a peer accepts the task, choose **Open task** on the sending Station.
+You can also find it again in **Chats** by its task description. With
+**Paired Station chats** off, the task shows the receiving Station, status
+and read-only text replies. Long replies can show a partial answer.
+The receiver must still be reachable and allow
+the sender to read the task. To send work back, set up and approve a
+connection in the other direction.
+
+On the receiving Station, open **Fleet** and choose
+**Manage capacity**. Enter a whole number in **Simultaneous tasks** or
+clear the field for no limit. To pause new work, choose **Pause incoming
+work**. Choose **Save capacity** to apply the change. Existing turns can
+finish. An uncertain turn keeps its slot until
+Station knows how it ended. The setting survives restart and stays in force
+when the preview is off. Re-enable the preview to change it. This limit
+covers all offered Project folders on that Station. It does not limit local
+work or set a spending budget.
+
+### Assign a ready Flow issue
+
+Enable **Station Fleet** on both Stations. Sign in as the sending owner and
+open a Project with a local workspace. On its **Tasks** page, open
+**Assign to another Station**. Choose a
+ready GitHub issue, the destination Station, a folder if needed, and a worker.
+**Assign issue** sends the issue reference with instructions to the worker.
+The sender checks the Project again and claims the issue through Flow before
+sending. The receiving Station needs access to the repository and issue.
+
+The same GitHub issue may appear on several Project boards. This Station
+allows one open assignment for that issue across those boards. A local Task
+for the same verified issue also waits while the assignment is open. Cancel
+a waiting assignment before starting it locally. Other Stations with their
+own local Flow folders do not share this lock.
+
+When a Station is busy, paused or unreachable, the request can wait on the
+sender. Choose **Try sending** or **Cancel** while it is waiting. After the
+request leaves, use **Check status**. Closing the app, removing a connection
+or losing a reply does not release the claim. Station checks the original
+attempt and releases the claim after confirmed refusal or completion of the
+matching turn. If the grant changed, check the original receiver before
+starting another assignment. The assignment does not change the GitHub issue.
+
+### How execution works
 
 **Add a remote computer** — this Station reaches another Station and can
 **delegate execution** there. Enrolled peers use a scoped outbound credential;
@@ -81,15 +221,18 @@ public application, physical-device and release qualification limits.
 
 With the personal-host **Paired Station chats** Feature Preview enabled,
 New Chat can use a paired Station’s ordinary foreground chat API. Choose its
-Engine & model and explicitly choose a Project from its own list, or No project.
+Agent & model and explicitly choose a Project from its own list, or No project.
 The source keeps a dock tab; the receiver owns the conversation, providers and
 credits. Replies, Stop and request answers go to that receiver. The bridge uses
 its saved credential server-side and refuses agent-originated onward hops.
 
 The dock uses the ordinary conversation body and live receiver events. Its header
-says **Via <Station>**. A separately paired direct route is preferred for new chats;
-existing relay chats retain their principal and pending delivery keys. Attachments
-use receiver staging and a separate upload grant; they grant no wider access.
+says **Via <Station>**. New chats prefer a separately paired direct route.
+**Continue elsewhere** uses the connection between Stations to list Projects,
+import history and send replies, even if this device also has a direct
+sign-in. Existing relay chats keep their identity and pending delivery keys.
+Attachments use receiver staging and a separate upload grant. That grant
+covers only uploads.
 Full access, folder selection and local integrations are unavailable over relay.
 Turning the preview off retains readable text and drafts while stopping remote
 operations. Legacy chats require confirmed **Reconnect chat** before adoption.
@@ -113,8 +256,9 @@ That device can use the same commands remotely with `--station=<name>` and its
 own credential. Without a global install, prefix these with
 `npx @kontourai/station-cli@<tag>` (`nightly` for a nightly Station, otherwise
 `latest`); a full-access refusal's command already includes the prefix. A
-device paired by an older Station may also hold `access:manage`, which no device
-can be granted again; the first change removes it and says so:
+device may already hold `access:manage` from the historical default grant.
+The CLI drops it on a scope change and shows the result. Check the before
+and after values because you cannot add that grant back.
 
 ```bash
 station environment access devices
@@ -122,8 +266,10 @@ station environment access scope <device> --add approval:full-access
 station environment access scope <device> --remove approval:full-access
 ```
 
-The **Devices with access** panel (Station name, top right → **Devices with access** →
-the device → **Change access**) uses its authenticated credential. A client with
+Open the Station menu, choose **Manage Station → Devices with access** and
+choose **Change access** for the device. Changing the base level keeps extra
+permissions. **Participate in shared Projects** replaces them with read and
+operate only. The panel uses its authenticated credential. A client with
 **Manage device access** (`access:devices`) can administer devices remotely.
 Only the operator can grant or remove that permission; **Skip approval prompts**
 (`approval:full-access`) alone cannot change device grants. Operator passkey
@@ -141,7 +287,7 @@ use `coding:exec`, `approval:full-access`, `access:approve`, `access:devices` an
 back to Admin restores it. Moving a person to Member re-authenticates their
 devices' live terminal and voice connections and takes back any full access
 they had given, as removing the scope does. The operator changes a group
-under **People** on the Station page (open it from **Settings → Devices**) or with
+under **People** on the Station page (open it from **Settings → Pairing**) or with
 `PUT /api/pairing/people/:principalId/group`; there is no CLI command for it
 yet. When a Member's device asks for full access, the refusal says the group
 is what stops it and points the operator at People, adding the device's own
@@ -214,7 +360,7 @@ as a device, so revoking a device does not reset it.
 ### People, groups and access tokens
 
 A device approved with a person's verified identity or account is tied to that
-person (#3557). **People** on the Station page (open it from **Settings → Devices**), shown only to the operator,
+person (#3557). **People** on the Station page (open it from **Settings → Pairing**), shown only to the operator,
 lists everyone with a tied device, a group or a token, what each tied device
 may use, and their personal access tokens.
 
@@ -235,7 +381,7 @@ A **personal access token** (`stp_…`) lets a script or integration act as a
 person, with Read or Read & operate, expiring after 30 days, 90 days, a year, or
 never. It never exceeds what the person's group allows. The operator makes and
 revokes anyone's tokens on People; a person manages their own under **Settings
-→ Devices → Pairing → Your access tokens**, from a device tied to them (the
+→ Pairing → Your access tokens**, from a device tied to them (the
 panel does not appear on other devices). The secret is shown once, when the
 token is made. A person tied by a Station local account can hold tokens too
 (#3586): the token acts as the account without a browser session, sees only
@@ -305,6 +451,14 @@ documents. Current membership and publication are rechecked through response
 delivery. A collaborator does not need to contribute a computer, checkout, or
 provider credentials to read that shared work. A Commenter can also reply when
 their browser has the **Participate in shared Projects** grant.
+
+The optional [Shared Task presence preview](deployment-authentication.md#let-a-guest-show-who-is-here)
+lets a signed-in guest see who chose to appear in one publication. Showing
+their own label requires a participating browser. A Viewer can do this
+without gaining permission to post a message. One person on two approved
+browsers appears once while either visit is visible. Each visit starts with
+**Show when I’m typing** off. Only guests who can reply can turn it on.
+Hiding one tab leaves the other tab’s visibility and typing choice intact.
 
 The guest entry also mounts Project access controls. Administration requires
 the appropriate current membership plus a separately approved Device

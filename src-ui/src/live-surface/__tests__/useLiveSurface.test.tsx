@@ -10,6 +10,64 @@ import { expect, test, vi } from 'vitest';
 import { createLiveSurfaceStreamAdmission } from '../liveSurfaceStreamAdmission';
 import { liveSurfaceH264Declines, useLiveSurface } from '../useLiveSurface';
 
+test('a host refusing action version 2 falls back once to geometry without dropping the stream', async () => {
+  const urls: string[] = [];
+  const transport = vi.fn(async (input: RequestInfo | URL) => {
+    urls.push(String(input));
+    if (urls.length === 1)
+      return Response.json(
+        { code: 'invalid-request', field: 'agentActions' },
+        { status: 400 },
+      );
+    return new Response(
+      new ReadableStream({
+        start(controller) {
+          controller.enqueue(
+            encodeLiveSurfaceRecord({
+              kind: 'state',
+              state: {
+                surfaceId: 'device:legacy',
+                lease: {
+                  surfaceId: 'device:legacy',
+                  epoch: 0,
+                  holder: null,
+                  expiresAt: null,
+                },
+                effectiveParams: {
+                  maxFps: 10,
+                  quality: 70,
+                  maxWidth: 1280,
+                  maxHeight: 1280,
+                },
+              },
+            }),
+          );
+        },
+      }),
+    );
+  });
+  const { result, unmount } = renderHook(() =>
+    useLiveSurface({
+      apiBase: 'http://station.test',
+      surfaceId: 'device:legacy',
+      visibilityRef: createRef<Element>(),
+      onFrame: () => {},
+      transport,
+      agentActionsEnabled: true,
+    }),
+  );
+  try {
+    await waitFor(() => expect(result.current.status).toBe('live'), {
+      timeout: 3000,
+    });
+    expect(
+      urls.map((url) => new URL(url).searchParams.get('agentActions')),
+    ).toEqual(['2', '1']);
+  } finally {
+    unmount();
+  }
+});
+
 test('does not send queued input to a different surface after an old request settles', async () => {
   let resolveInput!: (response: Response) => void;
   const inputReply = new Promise<Response>((resolve) => {

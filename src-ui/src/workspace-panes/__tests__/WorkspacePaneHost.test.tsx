@@ -30,8 +30,6 @@ import {
   readFilePreviewPaneState,
   writeFilePreviewPaneState,
 } from '../filePreviewPaneStateStorage';
-import { RequiredSlotHost } from '../RequiredSlotHost';
-import { subscribeRequiredSlotFailures } from '../requiredSlotRecovery';
 import { WorkspacePaneHost } from '../WorkspacePaneHost';
 import {
   useWorkspacePaneHostOpenAction,
@@ -3148,15 +3146,15 @@ test('a Coding preview baseline delta preserves and persists unrelated panes and
   ).toEqual([one.instanceId, three.instanceId, four.instanceId]);
 });
 
-test('closing and reopening an occurrence discards its required-slot crash history', async () => {
-  const signal = vi.fn();
-  const unsubscribe = subscribeRequiredSlotFailures(signal);
+test('closing a failed pane lets the same instance reopen with its current content', async () => {
   const consoleError = vi
     .spyOn(console, 'error')
     .mockImplementation(() => undefined);
   let actions: WorkspacePaneHostOpenAction | null = null;
-  function Broken(): never {
-    throw new Error('required Home failed');
+  let broken = true;
+  function Pane() {
+    if (broken) throw new Error('First pane failed');
+    return <p>First pane recovered</p>;
   }
   try {
     render(
@@ -3167,7 +3165,7 @@ test('closing and reopening an occurrence discards its required-slot crash histo
         }}
         renderPane={(pane) =>
           pane.instanceId === one.instanceId ? (
-            <RequiredSlotHost slot="home" defaultContent={<Broken />} />
+            <Pane />
           ) : (
             <p>{pane.descriptorId} healthy</p>
           )
@@ -3175,35 +3173,19 @@ test('closing and reopening an occurrence discards its required-slot crash histo
       />,
     );
     await screen.findByRole('button', { name: 'Retry' });
-    expect(signal).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await screen.findByRole('button', { name: 'Retry' });
-    expect(signal).not.toHaveBeenCalled();
     await act(async () => {
       await actions?.close?.(one.instanceId);
     });
     await screen.findByText('Two healthy');
+    broken = false;
     let outcome: WorkspacePaneHostOpenOutcome | undefined;
     act(() => {
       outcome = actions?.open(one);
     });
     expect(outcome).toEqual({ ok: true });
-    await screen.findByRole('button', { name: 'Retry' });
-    // Reusing the identity must start at one catch, not diagnose the former occurrence's third.
-    expect(signal).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await screen.findByRole('button', { name: 'Retry' });
-    expect(signal).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    await waitFor(() =>
-      expect(signal).toHaveBeenCalledExactlyOnceWith({
-        slot: 'home',
-        defaultFiller: 'builtin:workspace-home',
-        reason: 'repeated-render-failure',
-      }),
-    );
+    await screen.findByText('First pane recovered');
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   } finally {
-    unsubscribe();
     consoleError.mockRestore();
   }
 });

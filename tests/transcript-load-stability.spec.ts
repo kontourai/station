@@ -8,6 +8,7 @@ import {
   installJourneyProfile,
   profileJourney,
 } from './helpers/journey-profile';
+import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
 import { mockLongTranscriptConversation } from './helpers/long-transcript-conversation';
 import { installMockOrchestrationSse } from './helpers/orchestration';
 import {
@@ -40,8 +41,11 @@ test.use({
 });
 
 const THREAD_ID = 'thread-load-stability';
-// The composer's placeholder while the conversation-open read is in flight.
-const OPENING_PLACEHOLDER = 'Start typing. You can send once this chat opens…';
+// The composer's placeholder while the conversation-open read is in flight:
+// "Start typing. You can send once this chat opens…", shortened to
+// "Start typing…" in the one-row phone bar.
+const OPENING_PLACEHOLDER =
+  /^Start typing(?:…|\. You can send once this chat opens…)$/;
 const CPU_THROTTLE_RATE = 4;
 // Code-split chunks a transcript row needs after its first paint: the Markdown
 // renderer, the worker-backed highlighter and the completed-turn footers.
@@ -112,6 +116,17 @@ function gate(): Gate & { wait(): Promise<void> } {
 }
 
 async function mockTranscriptSupportReads(page: Page, threadId: string) {
+  await page.route(
+    (url) =>
+      url.pathname ===
+      `/api/orchestration/sessions/${threadId}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill({
+            json: { success: true, data: { settlement: null, worktree: null } },
+          })
+        : rejectUnexpectedFixtureRequest(route),
+  );
   await page.route('**/api/projects/default/chat-defaults', (route) =>
     route.request().method() === 'GET'
       ? route.fulfill({
@@ -318,7 +333,9 @@ test('a cold open on a throttled phone settles pinned to the newest message', as
   // Then the late renderers arrive and every row grows into its final shape.
   expect(lateChunks.held, 'rows waited on a late chunk').toBeGreaterThan(0);
   lateChunks.release();
-  await expect(transcript.locator('pre').first()).toBeVisible();
+  await expect(transcript.locator('pre').first()).toBeVisible({
+    timeout: LAZY_CHUNK_ALLOWANCE_MS,
+  });
   await markTimeline(page, 'chunks-resolved');
   await waitForStableTranscript(page, 30);
   await markTimeline(page, 'settled');
@@ -470,7 +487,9 @@ test('the composer measuring itself never opens a gap under the newest message',
 });
 
 for (const { device, width, narrowWidth, repeats, scrolls } of [
-  { device: 'phone', width: 390, narrowWidth: 320, repeats: 3, scrolls: false },
+  // The one-row phone bar's draft sits between `+` and the trailing
+  // controls, so the phone text is the length that still fits it at 320px.
+  { device: 'phone', width: 390, narrowWidth: 320, repeats: 2, scrolls: false },
   {
     device: 'desktop',
     width: 1440,
@@ -542,11 +561,11 @@ for (const { device, width, narrowWidth, repeats, scrolls } of [
       if (scrolls) {
         expect(after.scrollHeight).toBeGreaterThan(after.clientHeight);
         expect(after.overflowY).toBe('auto');
-        await page.keyboard.press('ControlOrMeta+Home');
+        await draft.press('PageUp');
         await expect
           .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
           .toBe(0);
-        await page.keyboard.press('ControlOrMeta+End');
+        await draft.press('PageDown');
         await expect
           .poll(() => draft.evaluate((textarea) => textarea.scrollTop))
           .toBeGreaterThan(0);

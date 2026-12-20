@@ -1,0 +1,7 @@
+{
+  "owner": "@briananderson1222",
+  "introducedAt": "2026-12-12",
+  "reviewBy": "2027-01-26",
+  "promotionCriteria": "Verify guest opt-in on two computers, no automatic broadcast, prompt removal on exit or loss of access, expiry after a dropped connection and isolation after sharing again. Check the disabled state and keyboard and narrow screen flows.",
+  "extensions": []
+}

@@ -1,0 +1,27 @@
+{
+  "revision": "bd6782f6b77a6c0366a0447d33035b685a8bb096",
+
+  "notes": [
+    {"path":"docs/README.md","note":"The Device guide link still covers host choice and shared control. The picker checks both host and project before applying an Open result. Sorting the session confirmation import leaves the separate frame API untouched.","inputs":["docs/README.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0017-browser-preview-host.md","note":"The historical preview host decision remains accurate in context. Device session confirmation and focused capture commands still use the Device pane and do not change Browser adapter selection or state migration.","inputs":["docs/adr/0017-browser-preview-host.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Checked the live viewer, reconnect action and session controls. Device actions still use the existing surface connection. Moving the session confirmation import leaves the split from the multiplexed orchestration stream intact.","inputs":["docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","note":"The pane obtains host request authority before rendering Device content. The session confirmation hook and toolbar commands leave server-side Browser hosting and route admission unchanged.","inputs":["docs/adr/0019-host-the-browser-pane-server-side-behind-a-host-adapter.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the shared surface boundary. Device commands consult current input readiness and lease ownership before claiming or releasing control. The session confirmation import moved without changing the producer or authorizer.","inputs":["docs/architecture/module-map.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-host-spike.md","note":"The original desktop host spike remains historical. The merged Device picker rejects stale Open results and the toolbar uses the shared viewer. Neither changes the host experiment or provides fresh native evidence.","inputs":["docs/design/browser-preview-host-spike.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/design/browser-preview-pane-mvp.md","note":"Verified the Device toolbar and session confirmation remain separate from the historical Browser MVP. The import ordering change does not affect the implemented Browser state migration or its pointer to current guidance.","inputs":["docs/design/browser-preview-pane-mvp.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/glossary.md","note":"Checked the Device toolbar against the live surface and lease definitions. Focus registers commands while the lease holder and channel readiness still determine which control actions are available. Session confirmation remains separate.","inputs":["docs/glossary.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"The Browser guide still hands simulator users off to Device. Its picker, capture menu and end-session confirmation remain Device actions. The import order does not move those actions into Browser.","inputs":["docs/guides/browser-workspace.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the focused Device shortcut registration and cleanup. Screenshot keeps Mod+Shift+S, the other commands require the preview, and Back remains Android-only. The session confirmation hook still serves the same actions.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx","src-ui/src/workspace-panes/browser-pane/BrowserPane.tsx"]},
+
+    {"path":"docs/guides/mobile-device-workspace.md","note":"Reviewed the host and project guard for late Open results, Device Lab entry, capture and retry controls, and confirmation for ending or powering off a session. Sorting the hook import preserves these paths and their busy-state checks.","inputs":["docs/guides/mobile-device-workspace.md","src-ui/src/workspace-panes/DeviceWorkspacePane.tsx"]}
+  ]
+}

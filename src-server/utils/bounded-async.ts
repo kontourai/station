@@ -38,26 +38,36 @@ export async function raceWithSignal<T>(
   });
 }
 
-export async function withinDeadline<T, U>(
+/** Lets a caller release a result that arrives after its deadline. */
+export function withinDeadline<T, F>(
   operation: Promise<T>,
   timeoutMs: number,
-  onTimeout: () => U,
-): Promise<T | U> {
-  let timer: NodeJS.Timeout | undefined;
-  const deadline = new Promise<U>((resolve, reject) => {
-    timer = setTimeout(() => {
+  onTimeout: () => F | PromiseLike<F>,
+  options?: { onLate?: (value: T) => void; unref?: true },
+): Promise<T | F> {
+  return new Promise((resolve, reject) => {
+    let expired = false;
+    const timer = setTimeout(() => {
+      expired = true;
       try {
         resolve(onTimeout());
       } catch (error) {
         reject(error);
       }
     }, timeoutMs);
+    if (options?.unref) timer.unref?.();
+    operation.then(
+      (value) => {
+        clearTimeout(timer);
+        if (expired) options?.onLate?.(value);
+        else resolve(value);
+      },
+      (error) => {
+        clearTimeout(timer);
+        if (!expired) reject(error);
+      },
+    );
   });
-  try {
-    return await Promise.race([operation, deadline]);
-  } finally {
-    clearTimeout(timer);
-  }
 }
 
 export function awaitSettlementWithin(

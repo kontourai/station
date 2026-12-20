@@ -12,14 +12,16 @@ import {
   useState,
 } from 'react';
 import { Button } from '../components/Button';
+import { StationConnectingScreen } from '../components/StationConnectingScreen';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import {
   useApiBase,
   useHostRequestAuthorityScope,
 } from '../contexts/ApiBaseContext';
+import { initialStartupIsActive } from '../lib/startup-presentation';
+import { loadBuiltinChat, loadBuiltinHome } from './builtinViewLoaders';
+import { RequiredSlotRecoveryKernel } from './RequiredSlotRenderRecovery';
 import {
-  loadBuiltinChat,
-  loadBuiltinHome,
   SAFE_MODE_PATH,
   setShellPluginAdmission,
   shellNeedsCleanRecoveryDocument,
@@ -76,6 +78,7 @@ export function ShellBootBoundary({
   const recovery = useShellRecovery(scope);
   const connection = JSON.stringify([connectionId, apiBase]);
   const [openedConnection, setOpenedConnection] = useState<string>();
+  const [renderRecovery, setRenderRecovery] = useState(false);
   const previouslyAdmitted = admittedConnection === connection;
   const explicit = window.location.pathname === SAFE_MODE_PATH;
   const bootRequested =
@@ -86,8 +89,10 @@ export function ShellBootBoundary({
     staleTime: Infinity,
     enabled: !explicit && !bootRequested && !previouslyAdmitted,
   });
-  const safeMode = explicit || bootRequested || Boolean(defaults.data);
-  const needsFreshDocument = safeMode && shellNeedsCleanRecoveryDocument();
+  const safeMode =
+    explicit || bootRequested || Boolean(defaults.data) || renderRecovery;
+  const needsFreshDocument =
+    renderRecovery || (safeMode && shellNeedsCleanRecoveryDocument());
   const admitBundles =
     !safeMode &&
     (previouslyAdmitted || (defaults.isSuccess && recovery.isSuccess));
@@ -112,7 +117,8 @@ export function ShellBootBoundary({
     );
 
   const recoveryFailed = !previouslyAdmitted && recovery.isError;
-  const waitingForShell = defaults.isPending || (scope && recovery.isPending);
+  const checkingRecovery = Boolean(scope) && recovery.isPending;
+  const waitingForShell = defaults.isPending || checkingRecovery;
   const canOpenApp =
     previouslyAdmitted || (!recoveryFailed && !waitingForShell);
   const showApp = canOpenApp || openedConnection === connection;
@@ -120,21 +126,51 @@ export function ShellBootBoundary({
   if (canOpenApp && openedConnection !== connection)
     setOpenedConnection(connection);
 
-  if (!showApp && !recoveryFailed)
-    return <SkeletonBlock label="Loading Station" />;
+  // Loading Home and Chat, and at launch the recovery check too, are steps of
+  // opening Station like those before them: the launch splash keeps covering
+  // them, and offers a way out after the same delay. The recovery screen,
+  // with its way out at once, is for a failed check and for switching
+  // Stations, when no splash covers the wait.
+  if (
+    !showApp &&
+    !recoveryFailed &&
+    (!checkingRecovery || initialStartupIsActive())
+  )
+    return (
+      <StationConnectingScreen
+        key={connection}
+        step="Loading Station"
+        answered
+      />
+    );
+
+  if (!showApp)
+    return (
+      <StationConnectingScreen
+        key={connection}
+        recovery={
+          recoveryFailed
+            ? 'Unable to check Station recovery'
+            : 'Checking Station recovery…'
+        }
+        onRetry={recoveryFailed ? () => void recovery.refetch() : undefined}
+      />
+    );
 
   return (
     <>
       {recoveryFailed && (
         <ErrorState
-          variant={showApp ? 'compact' : 'prominent'}
+          variant="compact"
           title="Unable to check Station recovery"
           action={
             <Button onClick={() => void recovery.refetch()}>Retry</Button>
           }
         />
       )}
-      {showApp && children}
+      <RequiredSlotRecoveryKernel enterSafeMode={() => setRenderRecovery(true)}>
+        {children}
+      </RequiredSlotRecoveryKernel>
       {admitBundles && pluginBootstrap}
     </>
   );

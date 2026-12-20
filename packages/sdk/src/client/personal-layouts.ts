@@ -138,6 +138,84 @@ export async function addPluginLayoutApp(
   return (await unwrapOrThrow(response)) as LayoutConfig;
 }
 
+/**
+ * `POST /api/me/layouts/reorder` (#5463): stores the order of the caller's
+ * apps and answers every slug in its new order. Gate the call on the
+ * `personalAppOrder` capability.
+ */
+export async function reorderPersonalLayouts(
+  apiBase: string,
+  slugs: readonly string[],
+  opts?: ClientRequestOptions,
+): Promise<string[]> {
+  const response = await mutateJson(
+    `${apiBase}/api/me/layouts/reorder`,
+    'POST',
+    opts,
+    { slugs },
+  );
+  return (await unwrapOrThrow(response)) as string[];
+}
+
+/** One of the caller's apps named in the question before removing a plugin. */
+export interface PluginPaneAppBoard {
+  slug: string;
+  name: string;
+}
+
+/**
+ * The caller's apps made from a plugin's panes (#6086): `remove` lists the
+ * unchanged ones removing the plugin also takes away, `keep` the ones the
+ * person renamed or gave more tabs, which stay.
+ */
+export interface PluginPaneAppBoards {
+  plugin: string;
+  remove: PluginPaneAppBoard[];
+  keep: PluginPaneAppBoard[];
+}
+
+/** What `removePluginPaneApps` took away and what it left. */
+export interface PluginPaneAppRemoval {
+  plugin: string;
+  removed: string[];
+  kept: string[];
+}
+
+/**
+ * `GET /api/me/layouts/from-plugin-pane/boards?plugin=` (#6086). Gate the
+ * call on the `pluginPaneAppRemoval` capability.
+ */
+export async function listPluginPaneAppBoards(
+  apiBase: string,
+  plugin: string,
+  opts?: ClientRequestOptions,
+): Promise<PluginPaneAppBoards> {
+  const response = await getJson(
+    `${apiBase}/api/me/layouts/from-plugin-pane/boards?plugin=${encodeURIComponent(plugin)}`,
+    opts,
+  );
+  return (await unwrapOrThrow(response)) as PluginPaneAppBoards;
+}
+
+/**
+ * `POST /api/me/layouts/from-plugin-pane/remove` (#6086): remove the named
+ * apps made from a plugin's panes that are still unchanged. Gate the call on
+ * the `pluginPaneAppRemoval` capability.
+ */
+export async function removePluginPaneApps(
+  apiBase: string,
+  body: { plugin: string; slugs: string[] },
+  opts?: ClientRequestOptions,
+): Promise<PluginPaneAppRemoval> {
+  const response = await mutateJson(
+    `${apiBase}/api/me/layouts/from-plugin-pane/remove`,
+    'POST',
+    opts,
+    body,
+  );
+  return (await unwrapOrThrow(response)) as PluginPaneAppRemoval;
+}
+
 /** `PUT /api/me/layouts/:layoutSlug` — patch a Board; omitted fields stay. */
 export async function updatePersonalLayout(
   apiBase: string,

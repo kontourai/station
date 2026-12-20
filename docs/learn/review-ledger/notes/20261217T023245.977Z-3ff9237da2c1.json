@@ -1,0 +1,7 @@
+{
+  "revision": "e669b06f4913cbd8c63f5f8090d65ef6fc6e129d",
+
+  "notes": [
+    {"path":"docs/user/appearance.md","note":"Checked Ask an agent against the appearance tool descriptions, schema and person-only save, preview report and keep routes. The shorter instructions retain the revision, preview, render report and user decision. No change to the proposal payload, authority or user steps. The agent context budget test failed before the edit and passed afterward, along with the appearance tool, route, policy, error and event tests (25 tests). No additional device or Nightly coverage.","inputs":["src-server/tools/station-control-appearance-tools.ts"]}
+  ]
+}

@@ -40,11 +40,17 @@ import {
   deletePersonalLayout,
   getPersonalLayout,
   listPersonalLayouts,
+  listPluginPaneAppBoards,
   type PersonalLayoutCreateInput,
   type PersonalLayoutUpdateInput,
   type PluginLayoutAppInput,
+  type PluginPaneAppBoard,
+  type PluginPaneAppBoards,
   type PluginPaneAppInput,
+  type PluginPaneAppRemoval,
   promotePersonalLayout,
+  removePluginPaneApps,
+  reorderPersonalLayouts,
   updatePersonalLayout,
 } from '../client/personal-layouts';
 import { readPublicStationCapabilities } from '../client/publicStationCapabilities';
@@ -120,6 +126,58 @@ export function usePluginPaneAppsCapability(enabled = true) {
   );
 }
 
+/**
+ * Whether the host can name and remove a removed plugin's apps
+ * (`pluginPaneAppRemoval`, #6086). `null`: its handshake could not be read.
+ */
+export function usePluginPaneAppRemovalCapability(enabled = true) {
+  return useApiQuery(
+    ['me', 'layouts', 'plugin-pane-apps', 'removal-capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake
+        ? hasCapability(handshake, 'pluginPaneAppRemoval')
+        : null;
+    },
+    { staleTime: 5 * 60_000, retry: false, enabled },
+  );
+}
+
+/** The caller's apps made from `plugin`'s panes, for the remove question. */
+export function usePluginPaneAppBoardsQuery(
+  plugin: string,
+  config?: QueryConfig<PluginPaneAppBoards>,
+) {
+  return useApiQuery(
+    ['me', 'layouts', 'plugin-pane-apps', 'boards', plugin],
+    async () => listPluginPaneAppBoards(await _getApiBase(), plugin),
+    { refetchOnMount: 'always', retry: false, ...config },
+  );
+}
+
+/** Remove a removed plugin's named, unchanged apps (#6086). */
+export function useRemovePluginPaneAppsMutation(
+  options?: MutationOptions<
+    PluginPaneAppRemoval,
+    { plugin: string; slugs: string[] }
+  >,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (input: { plugin: string; slugs: string[] }) =>
+      removePluginPaneApps(await _getApiBase(), input),
+    onSuccess: (data, variables) => {
+      queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
+      options?.onSuccess?.(data, variables);
+    },
+    onError: (error, variables) => {
+      options?.onError?.(error as Error, variables);
+    },
+  });
+}
+
 /** Add an installed plugin's pane as the caller's own app (#6000). */
 export function useAddPluginPaneAppMutation(
   options?: MutationOptions<LayoutConfig, PluginPaneAppInput>,
@@ -169,6 +227,59 @@ export function useAddPluginLayoutAppMutation(
     },
     onError: (error, variables) => {
       options?.onError?.(error as Error, variables);
+    },
+  });
+}
+
+/** Whether the host stores the order of a person's apps (#5463). */
+export function usePersonalAppOrderCapability(enabled = true) {
+  return useApiQuery(
+    ['me', 'layouts', 'app-order', 'capability'],
+    async () => {
+      const handshake = await readPublicStationCapabilities(
+        await _getApiBase(),
+      );
+      return handshake ? hasCapability(handshake, 'personalAppOrder') : null;
+    },
+    { staleTime: 5 * 60_000, retry: false, enabled },
+  );
+}
+
+/**
+ * Store the order of the caller's apps (#5463). The list shows the new order
+ * at once and returns to the stored one if the host refuses it.
+ */
+export function useReorderPersonalLayoutsMutation(
+  options?: MutationOptions<string[], readonly string[]>,
+) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (slugs: readonly string[]) =>
+      reorderPersonalLayouts(await _getApiBase(), slugs),
+    onMutate: async (slugs: readonly string[]) => {
+      await queryClient.cancelQueries({ queryKey: personalLayoutsKey() });
+      const previous = queryClient.getQueryData(personalLayoutsKey());
+      queryClient.setQueryData(personalLayoutsKey(), (current: unknown) => {
+        if (!Array.isArray(current)) return current;
+        const rank = new Map(slugs.map((slug, index) => [slug, index]));
+        return [...current].sort(
+          (a: { slug: string }, b: { slug: string }) =>
+            (rank.get(a.slug) ?? slugs.length) -
+            (rank.get(b.slug) ?? slugs.length),
+        );
+      });
+      return { previous };
+    },
+    onSuccess: (data, variables) => {
+      options?.onSuccess?.(data, variables);
+    },
+    onError: (error, variables, context) => {
+      if (context)
+        queryClient.setQueryData(personalLayoutsKey(), context.previous);
+      options?.onError?.(error as Error, variables);
+    },
+    onSettled: () => {
+      queryClient.invalidateQueries({ queryKey: personalLayoutsKey() });
     },
   });
 }
@@ -261,5 +372,8 @@ export type {
   PersonalLayoutCreateInput,
   PersonalLayoutUpdateInput,
   PluginLayoutAppInput,
+  PluginPaneAppBoard,
+  PluginPaneAppBoards,
   PluginPaneAppInput,
+  PluginPaneAppRemoval,
 };

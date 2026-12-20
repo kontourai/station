@@ -4,6 +4,11 @@ import {
   type ExecutionResolutionReceipt,
   environmentId,
 } from '@kontourai/station-contracts/execution-target';
+import {
+  STATION_ENVELOPE_HEADER,
+  STATION_ENVELOPE_HEADER_VALUE,
+} from '@kontourai/station-contracts/http';
+import { MODEL_PROVIDER_AMBIGUOUS_CODE } from '@kontourai/station-contracts/model-provider-ambiguous';
 import type {
   ConversationInboxEntry,
   ConversationInboxQueuedReceipt,
@@ -91,6 +96,22 @@ export function conversationInboxQueuedReceiptEnvelope(
       conversationId: entry.conversationId,
       clientTurnId,
       entry,
+    },
+  };
+}
+
+/** The foreground route's authenticated refusal before provider work. */
+export function foregroundProviderAmbiguityRefusal(error: string) {
+  return {
+    status: 400,
+    headers: { [STATION_ENVELOPE_HEADER]: STATION_ENVELOPE_HEADER_VALUE },
+    json: {
+      success: false,
+      error,
+      code: MODEL_PROVIDER_AMBIGUOUS_CODE,
+      kind: 'model_unavailable',
+      failurePhase: 'refused',
+      retryable: false,
     },
   };
 }

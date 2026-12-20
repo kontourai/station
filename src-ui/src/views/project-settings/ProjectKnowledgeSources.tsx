@@ -1,6 +1,7 @@
 import {
   isProjectKnowledgeRoot,
   type KnowledgeStoreRoot,
+  MARKDOWN_FOLDER_ADAPTER_ID,
 } from '@kontourai/station-contracts/knowledge-store';
 import {
   useAttachKnowledgeRootProjectMutation,
@@ -15,10 +16,12 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { Select } from '@kontourai/ui/react';
 import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
+import { MarkdownFolderRow } from '../../components/MarkdownFolderRow';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
 import { ResponsiveSurfaceActions } from '../../components/ResponsiveDialogSurface';
 import { Empty, ErrorState, SkeletonBlock } from '../../components/state';
+import { ProjectDocumentImport } from './ProjectDocumentImport';
 import './ProjectSourcesSection.css';
 
 function libraryFormat(id: string, displayName: string) {
@@ -27,7 +30,7 @@ function libraryFormat(id: string, displayName: string) {
   return displayName;
 }
 
-export default function ProjectKnowledgeSources({
+export function ProjectKnowledgeSources({
   slug,
   projectId,
   authority,
@@ -65,8 +68,13 @@ export default function ProjectKnowledgeSources({
   const disconnect = useDeleteKnowledgeRootMutation(authority);
   const [path, setPath] = useState('');
   const [adapterId, setAdapterId] = useState('kit-default-store');
+  const folder = adapterId === MARKDOWN_FOLDER_ADAPTER_ID;
   const [name, setName] = useState('');
-  const [checked, setChecked] = useState<{ path: string; adapterId: string }>();
+  const [checked, setChecked] = useState<{
+    path: string;
+    adapterId: string;
+    folderIdentity?: string;
+  }>();
   const [selected, setSelected] = useState<KnowledgeStoreRoot>();
   const [legacy, setLegacy] = useState<KnowledgeStoreRoot>();
   const [error, setError] = useState<string>();
@@ -81,6 +89,9 @@ export default function ProjectKnowledgeSources({
   const projectRoots =
     currentRoots?.filter((root) => isProjectKnowledgeRoot(root, projectId)) ??
     [];
+  const importRoots = projectRoots.filter(
+    (root): root is KnowledgeStoreRoot => root.storeRoot !== undefined,
+  );
   const attachableLibraries =
     currentRoots?.filter(
       (root): root is KnowledgeStoreRoot =>
@@ -99,12 +110,23 @@ export default function ProjectKnowledgeSources({
         expectedProjectId: projectId,
         adapterId,
         storeRoot: path,
+        ...(folder ? { expectedFolderIdentity: checked?.folderIdentity } : {}),
         ...(name.trim() ? { displayName: name.trim() } : {}),
       });
-      setNotice(`Connected ${result.displayName}.`);
+      setNotice(
+        folder
+          ? `Connected ${result.displayName} for read-only search.`
+          : `Connected ${result.displayName}.`,
+      );
+      setName('');
       setChecked(undefined);
     } catch {
-      setError("Couldn't connect the library.");
+      if (folder) setChecked(undefined);
+      setError(
+        folder
+          ? 'Check the folder again before sharing.'
+          : "Couldn't connect the library.",
+      );
     }
   }
   async function check() {
@@ -113,8 +135,12 @@ export default function ProjectKnowledgeSources({
     const candidate = { path, adapterId };
     try {
       const result = await validate.mutateAsync({ adapterId, storeRoot: path });
-      if (result.ok) setChecked(candidate);
-      else
+      if (result.ok) {
+        if (folder && !result.folderIdentity)
+          setError('Update Station to verify this folder.');
+        else
+          setChecked({ ...candidate, folderIdentity: result.folderIdentity });
+      } else
         setError(
           "Station can't use this path as a library. Check the path and format.",
         );
@@ -159,6 +185,27 @@ export default function ProjectKnowledgeSources({
                   ({ id }) => id === root.adapterId,
                 )?.displayName;
                 const storeRoot = canManage ? root.storeRoot : undefined;
+                const disconnectControl = storeRoot &&
+                  root.adapterId !== 'conversation-store' && (
+                    <Button
+                      disabled={busy}
+                      onClick={() => {
+                        setSelected({ ...root, storeRoot });
+                        disconnect.reset();
+                      }}
+                    >
+                      Disconnect
+                    </Button>
+                  );
+                if (root.adapterId === MARKDOWN_FOLDER_ADAPTER_ID && storeRoot)
+                  return (
+                    <li key={root.id}>
+                      <MarkdownFolderRow
+                        root={{ ...root, storeRoot }}
+                        control={disconnectControl}
+                      />
+                    </li>
+                  );
                 return (
                   <li key={root.id}>
                     <div>
@@ -175,17 +222,7 @@ export default function ProjectKnowledgeSources({
                         </details>
                       )}
                     </div>
-                    {storeRoot && root.adapterId !== 'conversation-store' && (
-                      <Button
-                        disabled={busy}
-                        onClick={() => {
-                          setSelected({ ...root, storeRoot });
-                          disconnect.reset();
-                        }}
-                      >
-                        Disconnect
-                      </Button>
-                    )}
+                    {disconnectControl}
                   </li>
                 );
               })}
@@ -284,6 +321,12 @@ export default function ProjectKnowledgeSources({
                     }}
                   />
                 </label>
+                {folder && (
+                  <p className="project-sources__hint">
+                    Project members and agents with access can read Markdown and
+                    text files here, including future edits.
+                  </p>
+                )}
                 <ResponsiveSurfaceActions className="project-sources__actions">
                   <Button
                     disabled={
@@ -307,13 +350,14 @@ export default function ProjectKnowledgeSources({
                     }
                     onClick={() => void connect()}
                   >
-                    Connect library
+                    {folder ? 'Share folder' : 'Connect library'}
                   </Button>
                 </ResponsiveSurfaceActions>
                 {checked?.path === path && checked?.adapterId === adapterId && (
                   <p role="status">
-                    Ready to connect. Reading and indexing are checked
-                    separately.
+                    {folder
+                      ? 'Folder checked. Share it to enable read-only search.'
+                      : 'Ready to connect. Reading and indexing are checked separately.'}
                   </p>
                 )}
               </div>
@@ -342,6 +386,19 @@ export default function ProjectKnowledgeSources({
       )}
       {error && <ErrorState variant="compact" title={error} />}
       {notice && <p role="status">{notice}</p>}
+      <ProjectDocumentImport
+        key={JSON.stringify([
+          authority.apiBase,
+          authority.authorityKey,
+          projectId,
+        ])}
+        projectId={projectId}
+        roots={importRoots}
+        authority={authority}
+        sourcesAvailable={sourcesAvailable}
+        canManage={canManage}
+        permissionPending={checkingPermissions || roots.isFetching}
+      />
       <ConfirmModal
         isOpen={Boolean(legacy)}
         title="Attach this library?"
@@ -398,3 +455,5 @@ export default function ProjectKnowledgeSources({
     </PageSection>
   );
 }
+
+export default ProjectKnowledgeSources;

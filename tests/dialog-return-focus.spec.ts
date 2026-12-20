@@ -17,9 +17,8 @@
  * focus semantics under test (a hidden element refusing focus, focus falling
  * to `<body>`, a second dialog holding focus) are the browser's own.
  *
- * The harness passes `historyMode="none"`: `setContent` leaves the page on
- * `about:blank`, where `history.pushState` throws, and the dialog-history
- * entry is orthogonal to focus restoration.
+ * The harness passes `historyMode="none"` so the dialog-history entry is
+ * independent of focus restoration.
  */
 import http from 'node:http';
 import { dirname, resolve } from 'node:path';
@@ -27,6 +26,7 @@ import { fileURLToPath } from 'node:url';
 import { expect, type Page } from '@playwright/test';
 import { build } from 'esbuild';
 import { test } from './helpers/fixture-audit';
+import { workspaceConnectSource } from './helpers/workspace-connect-source';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -53,6 +53,7 @@ import { ResponsiveDialogSurface } from './src-ui/src/components/ResponsiveDialo
 import { ConnectionStore } from './packages/connect/src/core/ConnectionStore';
 import { ConnectionsProvider } from './packages/connect/src/react/ConnectionsContext';
 import { ConnectionManagerModalContent } from './packages/connect/src/react/ConnectionManagerModalContent';
+import { AutoSelectModal } from './packages/sdk/src/components/AutoSelectModal';
 
 /**
  * archive#1206 gap 2, the real shape: deleting the last row of a section that
@@ -296,6 +297,7 @@ function NestedDialogs() {
  */
 function ConnectModalHost() {
   const [open, setOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [connected, setConnected] = useState(false);
   const store = useRef(null);
   if (!store.current) {
@@ -329,6 +331,19 @@ function ConnectModalHost() {
               setConnected(true);
             }}
             checkHealth={async () => false}
+            listFooterContent={
+              <>
+                <button onClick={() => setPickerOpen(true)}>Open picker</button>
+                <AutoSelectModal
+                  isOpen={pickerOpen}
+                  title="Pick a conversation"
+                  items={[{ id: 'one', title: 'First conversation' }]}
+                  onSelect={() => setPickerOpen(false)}
+                  onClose={() => setPickerOpen(false)}
+                  showCancel
+                />
+              </>
+            }
           />
         </ConnectionsProvider>
       )}
@@ -372,15 +387,9 @@ createRoot(document.getElementById('root')).render(<Scenario />);
 `;
 
 let harnessScript = '';
+let harnessStyle = '';
 
-/**
- * A throwaway localhost origin for the `connect-modal` scenario only (the
- * same pattern `csp-shell.spec.ts` uses for its own server): real localhost
- * is a secure context (unlike a bare `about:blank` page — see `mount`
- * below) and carries no CSP, unlike the real app shell. The other scenarios
- * stay on `about:blank`, which their `historyMode="none"` choice depends on
- * (see the file docstring).
- */
+/** An isolated, secure origin for browser storage and ConnectionsProvider. */
 let blankOriginServer: http.Server;
 let blankOrigin = '';
 
@@ -394,12 +403,19 @@ test.beforeAll(async () => {
     bundle: true,
     format: 'iife',
     jsx: 'automatic',
-    define: { 'process.env.NODE_ENV': '"production"' },
-    loader: { '.css': 'empty' },
+    define: {
+      'process.env.NODE_ENV': '"production"',
+      'import.meta.env': '{"DEV":false}',
+    },
+    outdir: '/virtual',
     write: false,
     platform: 'browser',
+    plugins: [workspaceConnectSource],
   });
-  harnessScript = result.outputFiles[0].text;
+  harnessScript =
+    result.outputFiles.find((file) => file.path.endsWith('.js'))?.text ?? '';
+  harnessStyle =
+    result.outputFiles.find((file) => file.path.endsWith('.css'))?.text ?? '';
   // A bundle that silently resolved to nothing would make every assertion
   // below vacuous.
   expect(harnessScript).toContain('responsive-surface-panel');
@@ -424,21 +440,7 @@ test.afterAll(async () => {
 });
 
 async function mount(page: Page, scenario: Scenario) {
-  if (['connect-modal', 'approval'].includes(scenario)) {
-    // The real `ConnectionsProvider` this scenario mounts calls
-    // `crypto.randomUUID()` unguarded on its first render. That needs a
-    // secure context, and a fresh page's `about:blank` (what every other
-    // scenario mounts on, below) is not one in Chromium — no opener means
-    // `window.isSecureContext` is false there, so the call throws and the
-    // modal it renders never appears. The real app is always served from
-    // `localhost` or `https`, both secure, so land on a throwaway localhost
-    // origin first (`blankOrigin`, set up in `beforeAll`) rather than the
-    // actual app shell: that shell's CSP deliberately never exposes its
-    // nonce to page code (see the comment on `uiRequestHandler` in
-    // `packages/cli/src/commands/lifecycle.ts`), so there is no nonce this
-    // harness could legitimately reuse to inject its own script.
-    await page.goto(blankOrigin);
-  }
+  await page.goto(blankOrigin);
   await page.setContent('<div id="root"></div>');
   await page.evaluate((name) => {
     (window as unknown as { __scenario: string }).__scenario = name;
@@ -684,3 +686,58 @@ for (const width of [390, 1280]) {
     });
   });
 }
+
+test('the SDK picker traps focus above Connect and dismisses first', async ({
+  page,
+}) => {
+  await mount(page, 'connect-modal');
+  const trigger = page.getByRole('button', { name: 'Manage Stations' });
+  await trigger.click();
+  const outer = page.getByRole('dialog', { name: 'Stations', exact: true });
+  const launcher = outer.getByRole('button', { name: 'Open picker' });
+  await launcher.click();
+
+  const picker = page.getByRole('dialog', { name: 'Pick a conversation' });
+  const search = picker.getByRole('textbox');
+  const cancel = picker.getByRole('button', { name: 'Cancel' });
+  await expect(search).toBeFocused();
+  await page.keyboard.press('Shift+Tab');
+  await expect(cancel).toBeFocused();
+  await page.keyboard.press('Tab');
+  await expect(search).toBeFocused();
+
+  await page.keyboard.press('Escape');
+  await expect(picker).toHaveCount(0);
+  await expect(outer).toBeVisible();
+  await expect(launcher).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(outer).toHaveCount(0);
+  await expect(page.locator('#shell')).toBeFocused();
+});
+
+test('the SDK picker backdrop closes only the top dialog above Connect', async ({
+  page,
+}) => {
+  await mount(page, 'connect-modal');
+  await page.addStyleTag({ content: harnessStyle });
+  await page.getByRole('button', { name: 'Manage Stations' }).click();
+  const outer = page.getByRole('dialog', { name: 'Stations', exact: true });
+  const launcher = outer.getByRole('button', { name: 'Open picker' });
+  await launcher.click();
+
+  const picker = page.getByRole('dialog', { name: 'Pick a conversation' });
+  await expect(picker).toBeVisible();
+  const backdrops = page.locator('.station-dialog-backdrop');
+  await expect(backdrops).toHaveCount(2);
+
+  await picker.getByRole('heading').click();
+  await expect(picker).toBeVisible();
+  await backdrops.last().click({ position: { x: 4, y: 4 } });
+  await expect(picker).toHaveCount(0);
+  await expect(outer).toBeVisible();
+  await expect(launcher).toBeFocused();
+
+  await backdrops.first().click({ position: { x: 4, y: 4 } });
+  await expect(outer).toHaveCount(0);
+  await expect(page.locator('#shell')).toBeFocused();
+});

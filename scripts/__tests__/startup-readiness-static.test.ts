@@ -160,11 +160,16 @@ describe('desktop startup readiness static boundary', () => {
 
   it('source-only wiring: connects service convergence and failed-probe invalidation', () => {
     const tray = read('src-desktop/src/tray.rs');
+    const dispatch = rustBlock(tray, 'fn dispatch_server_control(');
+    expect(shape(dispatch)).toContain(
+      shape(`Ok(ServerControl::Installed(action, _)) => match context.service {
+        Some(service) => run_service_action(&app, action, service),`),
+    );
     const action = rustBlock(tray, 'fn run_service_action(');
     expect(shape(action)).toContain(
       shape(`converge_service_action(
-      || crate::invalidate_home_ownership(&app),
-      || { let _ = update_once(&app); },
+      || crate::invalidate_home_ownership(app),
+      || { let _ = update_once(app); },
       thread::sleep,
     );`),
     );
@@ -307,10 +312,10 @@ describe('desktop startup readiness static boundary', () => {
     const readinessManagement = lib.indexOf('app.manage(DesktopServerState {');
     const readinessSetup = lib.slice(
       readinessManagement,
-      lib.indexOf('tray::init(app.handle())?;', readinessManagement),
+      lib.indexOf('tray::init(app)?;', readinessManagement),
     );
     expect(readinessSetup).toContain(
-      'replay_native_startup_renderer_observations(app.handle());',
+      'replay_native_startup_renderer_observations(app);',
     );
     expect(lib).not.toContain('NATIVE_STARTUP_BOOTSTRAP_SCRIPT');
     expect(lib).not.toContain("invoke('renderer_startup_ready')");
@@ -396,7 +401,7 @@ describe('desktop startup readiness static boundary', () => {
     const readinessManagement = lib.indexOf('app.manage(DesktopServerState {');
     const replay = lib.lastIndexOf('replay_pending_main_window_activation(');
     const nativeRendererReplay = lib.lastIndexOf(
-      'replay_native_startup_renderer_observations(app.handle());',
+      'replay_native_startup_renderer_observations(app);',
     );
 
     expect(handler).toBeGreaterThanOrEqual(0);

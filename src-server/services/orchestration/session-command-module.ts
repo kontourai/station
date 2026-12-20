@@ -247,6 +247,13 @@ export type SessionCommandInternalOptions = {
    * (`ForegroundMessageInput.personChatStart`). Never accepted from a body.
    */
   personChatStart?: true;
+  /**
+   * #6583: start without the Project brief and memory a Session in a Project
+   * otherwise records for its first turn. Set only by a server owner whose
+   * Session must receive nothing beyond its own prompt (a benchmark arm).
+   * Never accepted from a command body.
+   */
+  omitProjectSessionContext?: true;
   /** Opaque controller capability; only the foreground route can carry it. */
 };
 

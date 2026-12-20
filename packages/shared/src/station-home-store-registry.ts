@@ -107,6 +107,7 @@ export const STATION_HOME_ROOTS: Readonly<
   // with notifications.json so a pruned dismissal is not delivered again.
   'notification-tombstones.json': 'state',
   'principal-notifications.json': 'state',
+  'open-factory': 'state',
   // Reviewed commands and started-effect receipts must survive maintenance.
   'operator-setup': 'state',
   'plugin-grants.json': 'state',
@@ -143,6 +144,7 @@ export const STATION_HOME_ROOTS: Readonly<
   'setup-imports.json': 'state',
   skills: 'state',
   'station-home-recovery.json': 'state',
+  'task-benchmark-runs.json': 'state',
   'task-captures': 'state',
   // #4508: recorded GitHub follow-ups and their cursors, per Task.
   'task-follow-ups': 'state',
@@ -157,10 +159,12 @@ export const STATION_HOME_ROOTS: Readonly<
   'terminal-sessions.json': 'state',
   'turn-checkpoints': 'state',
   'turn-checkpoints-evicted': 'state',
+  'turn-patch-comments': 'state',
   // #3483: durable untrusted-content marks per conversation. A protection,
   // so it is restored with the conversations it marks.
   'untrusted-conversation-marks.json': 'state',
   vectordb: 'state',
+  'work-follow-up.json': 'state',
   workflows: 'state',
   'workspace-home-role.json': 'state',
 

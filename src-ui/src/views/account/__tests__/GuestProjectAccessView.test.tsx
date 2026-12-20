@@ -198,13 +198,13 @@ test('an approved admin creates a manual invitation link stamped with the captur
   mount();
 
   expect((await screen.findAllByText('Guest Admin')).length).toBeGreaterThan(0);
-  expect(screen.getByText('can submit changes')).toBeTruthy();
-  fireEvent.click(screen.getByRole('button', { name: 'Create invitation' }));
+  expect(screen.getByText('Can manage')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Create link' }));
   const link = (await screen.findByDisplayValue(
     /\/account\/join#invitation=/,
   )) as HTMLInputElement;
   expect(link.value).toContain('/account/join#invitation=');
-  expect(screen.getByText(/Copy the link to share it/)).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Copy link' })).toBeTruthy();
   expect(stub.posts).toHaveLength(1);
   expect(stub.posts[0].body).toMatchObject({ expectedActor: admin.id });
 });
@@ -220,35 +220,71 @@ test('a read-only admin device inspects but cannot submit, with the operator-app
   mount();
 
   expect((await screen.findAllByText('Guest Admin')).length).toBeGreaterThan(0);
-  expect(screen.getByText('view-only')).toBeTruthy();
+  expect(screen.getByText('View only')).toBeTruthy();
   expect(
     screen.getByText(
-      'View only. To change people or invitations, ask the Station operator to approve this browser for managing collaborators.',
+      'Ask the operator to check “Participate in shared Projects” for this browser.',
     ),
   ).toBeTruthy();
   const create = screen.getByRole('button', {
-    name: 'Create invitation',
+    name: 'Create link',
   }) as HTMLButtonElement;
   expect(create.disabled).toBe(true);
   expect(stub.posts).toHaveLength(0);
 });
 
-test('a non-admin never sees the enable-sharing action after a 403', async () => {
+test('an unconfirmed browser prompts a refresh before suggesting any access change', async () => {
   const stub: Stub = {
     posts: [],
-    access: () => new Response('forbidden', { status: 403 }),
-    observe: () => observation(['orchestration:read', 'orchestration:operate']),
+    access: () => envelope(adminView()),
+    observe: () => new Response('offline', { status: 503 }),
     mutate: () => envelope({ changed: true }),
   };
   stubFetch(stub);
   const { onAccessLost } = mount();
-
-  expect(await screen.findByText(/limited to Project admins/)).toBeTruthy();
-  expect(
-    screen.queryByRole('button', { name: 'Enable Project sharing' }),
-  ).toBeNull();
+  await screen.findByText(
+    'Couldn’t check browser access. Refresh to try again.',
+  );
+  expect(screen.getByRole('button', { name: 'Create link' })).toHaveProperty(
+    'disabled',
+    true,
+  );
+  stub.observe = () =>
+    observation(['orchestration:read', 'orchestration:operate']);
+  fireEvent.click(
+    screen.getByRole('button', { name: 'Refresh people and access' }),
+  );
+  await screen.findByText('Can manage');
+  expect(screen.queryByText(/Participate in shared Projects/)).toBeNull();
+  expect(stub.posts).toEqual([]);
   expect(onAccessLost).not.toHaveBeenCalled();
 });
+
+test.each([false, true])(
+  'a non-admin with browser participation %s sees the role limit after a 403',
+  async (participates) => {
+    const stub: Stub = {
+      posts: [],
+      access: () => new Response('forbidden', { status: 403 }),
+      observe: () =>
+        observation(
+          participates
+            ? ['orchestration:read', 'orchestration:operate']
+            : ['orchestration:read'],
+        ),
+      mutate: () => envelope({ changed: true }),
+    };
+    stubFetch(stub);
+    const { onAccessLost } = mount();
+
+    expect(await screen.findByText(/limited to Project admins/)).toBeTruthy();
+    if (participates)
+      expect(screen.queryByText(/Participate in shared Projects/)).toBeNull();
+    else await screen.findByText(/Participate in shared Projects/);
+    expect(screen.queryByRole('button', { name: 'Enable sharing' })).toBeNull();
+    expect(onAccessLost).not.toHaveBeenCalled();
+  },
+);
 
 test('self-demotion acknowledges without content and hands back the view-only section without claiming a refresh', async () => {
   let demoted = false;
@@ -486,9 +522,7 @@ test('switching accounts clears the one-time invitation link', async () => {
       />
     </QueryClientProvider>,
   );
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Create invitation' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Create link' }));
   await screen.findByDisplayValue(/\/account\/join#invitation=/);
   rerender(
     <QueryClientProvider client={client}>

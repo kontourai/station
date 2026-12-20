@@ -285,11 +285,16 @@ export interface ProjectMetadata {
   layoutCount: number;
   /** A local document metadata file exists in the current or legacy layout. */
   hasKnowledge: boolean;
+  /** Saved approval settings for new chats. The caller's resolved mode is read separately. */
+  defaultApprovalMode?: ProjectChatApprovalPosture;
+  defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
   /** See {@link ProjectConfig.position}; the list route returns projects sorted by it. */
   position?: number;
   /** See {@link ProjectConfig.lifecycle}. */
   lifecycle?: ProjectLifecycle;
+  /** Global agents available for selection. Absent allows all, empty allows none. */
+  agents?: AgentId[];
 }
 
 /**
@@ -620,7 +625,7 @@ export interface RepositoryAcquisition {
   request: RepositoryAcquisitionRequest;
   phase: 'acquiring' | 'ready' | 'failed' | 'cancelled';
   attempt: number;
-  /** Owned directory, retained even after a failed or interrupted acquisition. */
+  /** Owned directory. Failures retain it for diagnosis until explicitly cancelled. Cancellation and interruption request cleanup. */
   checkoutPath: string;
   /** Verified starting directory within the owned checkout. */
   workingDirectory?: string;
@@ -628,6 +633,8 @@ export interface RepositoryAcquisition {
   canonicalRemote?: string;
   /** Fixed UI-safe summary; subprocess output is never returned here. */
   error?: string;
+  interrupted?: true;
+  cleanup?: 'pending';
   updatedAt: string;
 }
 

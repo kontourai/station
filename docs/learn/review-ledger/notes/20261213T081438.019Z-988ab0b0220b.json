@@ -1,0 +1,7 @@
+{
+  "revision": "5fa450edca1acda4ccad724e8d706376682b667e",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Checked Home and dock picks against the start selection and route tests. The chooser reads modes without starting a chat. Reset preserves the draft, and a Project first send can carry both workspace and private memory selections independently.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]}
+  ]
+}

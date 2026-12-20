@@ -1,0 +1,33 @@
+{
+  "revision": "13849a0ab0a4aaffc6c1ae20ba5c83f2db331a82",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"PR 6058 review round: added the loopback-only consent sentence (may share the tailnet address with the local network on any Wi-Fi the computer joins, as the switch's description now says) and replaced the five-second recheck claim with the actual cadence (5 s while advertised, 30 s while there is none) and the answered-versus-indeterminate withdrawal rule. Checked against LanDiscovery.observeAppOrigin/refreshAppOrigin/reconcile and IDLE_ORIGIN_TICKS, RoutePublications.nearbyAppOrigin, PublicIngressOriginResolver.ownedOriginsObservation and NearbyDiscovery.tsx; lan-discovery-lifecycle and route-publications tests cover each case.","inputs":["docs/guides/connections.md"]},
+
+    {"path":"docs/user/settings.md","note":"PR 6058 review round: added that turning the switch on for a local-only computer may share its tailnet address with the local network on any Wi-Fi it joins; matches NearbyDiscovery.tsx's localOnly description and its test. Other settings claims unchanged.","inputs":["docs/user/settings.md","src-server/services/connections/route-publications.ts","src-ui/src/views/station/NearbyDiscovery.tsx"]},
+
+    {"path":"docs/security/remote-access-threat-model.md","note":"PR 6058 review round: the Nearby section now says the tailnet name is shared on any Wi-Fi the computer joins, that withdrawal follows only an answered Tailscale lookup (failed, timed-out or offline lookups keep the current advertisement, so the hint can outlive a removed mapping or Funnel until Tailscale answers), and that Origin admission still reads ownership itself (1 s trust) and fails closed. Checked LanDiscovery and ownedForAdmission: admission's ownedOrigins still returns [] for every non-answered outcome.","inputs":["docs/security/remote-access-threat-model.md","src-server/services/connections/lan-discovery.ts","src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/design/station-routes.md","note":"PR 6058 review round: the TXT appOrigin refresh now says it follows Tailscale answers and that a lookup that cannot answer keeps the current hint, matching LanDiscovery.refreshAppOrigin's skip on an indeterminate observation. Route payload claims unchanged; RoutePublications.resolve is unchanged.","inputs":["docs/design/station-routes.md","src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/reference/config.md","note":"PR 6058 review round: lanDiscoveryStatus states and fields are unchanged by the indeterminate-lookup and backoff fix; withdrawal semantics are delegated to connections.md, which was updated. No prose change needed.","inputs":["docs/reference/config.md","src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/guides/deployment.md","note":"PR 6058 review round: RoutePublications.nearbyAppOrigin now distinguishes indeterminate lookups and the authority-less CLI reports unavailable; the deployment claims (single discovered app origin as an untrusted TXT hint, transport=https for loopback-only hosts, no trust conferred) remain accurate. resolve() is unchanged.","inputs":["docs/guides/deployment.md","src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"PR 6058 review round: route-publications change adds nearbyAppOrigin's indeterminate outcome and marks an absent/untrusted Tailscale CLI as unavailable; no environment variable behavior changed.","inputs":["docs/reference/env-vars.md","src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"PR 6058 review round: route-publications change affects only Nearby's app-address observation; approval origin resolution (resolve) and passkey flows are unchanged.","inputs":["docs/guides/operator-passkeys.md","src-server/services/connections/route-publications.ts"]},
+
+    {"path":"docs/reference/outside-agent-oauth.md","note":"PR 6058 review round: public-ingress-origin.ts gained an outcome on admission lookups and ownedOriginsObservation for Nearby; the outside-agent Serve sweep this page cites is a separate function and unchanged, and ownedOrigins still fails closed with [].","inputs":["docs/reference/outside-agent-oauth.md","src-server/services/tailscale/public-ingress-origin.ts"]},
+
+    {"path":"docs/design/outside-agent-mcp-r3-evidence.md","note":"PR 6058 review round: dated R3 evidence record; the public-ingress-origin change (admission lookup outcome, ownedOriginsObservation) does not touch the Serve sweep or OAuth admission it records. No change.","inputs":["docs/design/outside-agent-mcp-r3-evidence.md","src-server/services/tailscale/public-ingress-origin.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"PR 6058 review round: lan-discovery.ts gained exported AppOriginObservation/APP_ORIGIN_INDETERMINATE within the existing connections module; module ownership and navigation unchanged.","inputs":["docs/architecture/module-map.md","src-server/services/connections/lan-discovery.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"PR 6058 review round: connections.md edits are confined to the Nearby host section (consent wording, recheck cadence, indeterminate lookups); the machine-relationship links into connections.md still resolve and their claims are unaffected.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"PR 6058 review round: settings.md gained one consent sentence for local-only hosts; feature preview policy and the dynamic-route-publications entry are unchanged.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"PR 6058 review round: settings.md change is a Nearby consent sentence only; nothing this guide claims depends on it.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]}
+  ]
+}

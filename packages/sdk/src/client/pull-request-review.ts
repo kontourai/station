@@ -1,9 +1,12 @@
 import type {
+  PullRequestCheckDetails,
+  PullRequestCheckQuery,
   PullRequestMergeInput,
   PullRequestMergeResult,
   PullRequestResult,
   PullRequestReviewInput,
   PullRequestReviewOutcome,
+  PullRequestReviewPart,
   PullRequestReviewSnapshot,
 } from '@kontourai/station-contracts/pull-request-provider';
 import type { PullRequestReviewGuideResult } from '@kontourai/station-contracts/pull-request-review-guide';
@@ -75,9 +78,14 @@ export async function getPullRequestReview(
   apiBase: string,
   target: PullRequestReviewTarget,
   options?: ClientRequestOptions,
+  part?: PullRequestReviewPart,
 ): Promise<PullRequestResult<PullRequestReviewSnapshot>> {
+  const url = path(apiBase, target);
   const result = await read<PullRequestReviewSnapshot>(
-    await getJson(path(apiBase, target), options),
+    await getJson(
+      part ? `${url}&part=${encodeURIComponent(part)}` : url,
+      options,
+    ),
   );
   if (!result.available) return result;
   const snapshot = result.data;
@@ -92,6 +100,7 @@ export async function getPullRequestReview(
     !snapshot ||
     !/^[a-f0-9]{40,64}$/i.test(snapshot.headSha) ||
     !/^[a-f0-9]{40,64}$/i.test(snapshot.baseSha) ||
+    (snapshot.part !== undefined && snapshot.part !== part) ||
     !Array.isArray(snapshot.discussion) ||
     !snapshot.diff ||
     !['available', 'unavailable'].includes(snapshot.diff.state)
@@ -100,6 +109,39 @@ export async function getPullRequestReview(
       'The provider returned a review for a different or incomplete target.',
     );
   return result;
+}
+export async function getPullRequestCheckDetails(
+  apiBase: string,
+  target: PullRequestReviewTarget,
+  query: PullRequestCheckQuery,
+  options?: ClientRequestOptions,
+) {
+  const params = new URLSearchParams({
+    part: 'checks',
+    job: query.jobId,
+    head: query.headSha,
+    page: String(query.page),
+  });
+  const result = await read<PullRequestCheckDetails>(
+    await getJson(`${path(apiBase, target)}&${params}`, options),
+  );
+  const data = result.data;
+  if (
+    !result.available ||
+    !data ||
+    data.headSha !== query.headSha ||
+    data.jobId !== query.jobId ||
+    data.page !== query.page ||
+    !Array.isArray(data.failedSteps) ||
+    !data.failedSteps.every((step) => typeof step === 'string') ||
+    (data.needs !== undefined &&
+      (!Array.isArray(data.needs) ||
+        !data.needs.every((step) => typeof step === 'string'))) ||
+    (data.log !== undefined && typeof data.log !== 'string') ||
+    typeof data.earlier !== 'boolean'
+  )
+    throw Error('Job details unavailable for this commit.');
+  return data;
 }
 export async function submitPullRequestReview(
   apiBase: string,

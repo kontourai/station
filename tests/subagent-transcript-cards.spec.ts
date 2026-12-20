@@ -336,7 +336,9 @@ test.describe('subagent transcript cards', () => {
       });
       await card.getByRole('button', { expanded: false }).click();
       await expect(card.getByText('a.test.ts')).toHaveCount(1);
-      await expect(card.getByText('claude-opus-5-5')).toBeVisible();
+      await expect(
+        card.getByRole('button', { name: /Claude Code · Opus 5\.5/ }),
+      ).toBeVisible();
       const box = await group.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);
       expect(box!.x + box!.width).toBeLessThanOrEqual(390);
@@ -449,7 +451,7 @@ test.describe('subagent transcript cards', () => {
       });
     });
 
-  test('a spawned subagent gets one inline card that goes from Running to Completed and opens its result', async ({
+  test('a spawned subagent gets one inline card that goes from Working to Run finished and opens its result', async ({
     page,
   }, testInfo) => {
     // Tall enough that the dock's transcript shows the expanded card whole.
@@ -524,7 +526,7 @@ test.describe('subagent transcript cards', () => {
     await expect(card.getByText(runningChild.title)).toBeVisible();
     await expect(card.getByRole('img', { name: 'Claude Code' })).toBeVisible();
     await expect(card.locator('.brand-icon--claude svg')).toBeVisible();
-    await expect(card.getByText('Running')).toBeVisible();
+    await expect(card.getByText('Working', { exact: true })).toBeVisible();
     await expect(card.getByText('Reading the decision records')).toBeVisible();
     const activity = card.locator('.child-work-activity__tool');
     await expect(activity).toContainText('Read');

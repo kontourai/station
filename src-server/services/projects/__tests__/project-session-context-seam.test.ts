@@ -25,13 +25,24 @@ import {
 import { assembleTurnProvenanceEnvelopes } from '@kontourai/station-shared/turn-provenance-fold';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { withMemoryBriefRequest } from '../../../knowledge-store/memory-brief-provider.js';
+import {
+  claim,
+  OWNER,
+  seedConfirmedMemory,
+} from '../../../knowledge-store/__tests__/memory-claim-fixtures.js';
+import {
+  createMemoryBriefProvider,
+  withMemoryBriefRequest,
+} from '../../../knowledge-store/memory-brief-provider.js';
 import type {
   ProviderAdapterShape,
   ProviderSendTurnInput,
   ProviderSession,
   ProviderSessionStartInput,
 } from '../../../providers/adapter-shape.js';
+import { AcpAdapter } from '../../../providers/adapters/acp-adapter.js';
+import { ClaudeAdapter } from '../../../providers/adapters/claude-adapter.js';
+import { CodexAdapter } from '../../../providers/adapters/codex-adapter.js';
 import type {
   IEmbeddingProvider,
   IVectorDbProvider,
@@ -52,6 +63,12 @@ import type { ProjectMemoryStore } from '../project-memory-store.js';
 /** One engine of each family: Station's own, Claude Code, Codex, and an ACP engine. */
 const ENGINE_FAMILIES = ['station-agent', 'claude', 'codex', 'acp'] as const;
 type Engine = (typeof ENGINE_FAMILIES)[number];
+// Use the real adapters' capability metadata. Only the transport is scripted.
+const externalMetadata = {
+  claude: new ClaudeAdapter().metadata,
+  codex: new CodexAdapter().metadata,
+  acp: new AcpAdapter({ getConnections: async () => [] }).metadata,
+};
 
 class RecordingAdapter implements ProviderAdapterShape {
   readonly events = new AsyncEventQueue<CanonicalRuntimeEvent>();
@@ -132,7 +149,12 @@ class RecordingAdapter implements ProviderAdapterShape {
       capabilities: ['agent-runtime'],
       engineId: engineId(provider === 'station-agent' ? 'station' : provider),
       builtin: true,
-      ...(provider === 'station-agent' ? {} : { privateMemoryFirstTurn: true }),
+      ...(provider === 'station-agent'
+        ? {}
+        : {
+            privateMemoryFirstTurn:
+              externalMetadata[provider].privateMemoryFirstTurn,
+          }),
       modelLaunch: {
         defaultAtStart: 'engine-selected',
         omissionAtResume: 'engine-selected',
@@ -286,6 +308,7 @@ describe('a new Session in a Project starts with its brief and memory on every e
   });
 
   afterEach(async () => {
+    vi.unstubAllEnvs();
     await service.shutdown();
     eventStore.close?.();
   });
@@ -339,53 +362,85 @@ describe('a new Session in a Project starts with its brief and memory on every e
   }
 
   test.each(['claude', 'codex', 'acp'] as const)(
-    '%s gets private brief on its first owner turn without adding it to ambient replay',
+    '%s delivers confirmed private memory once to its owner, withholding it when disabled or revoked at delivery',
     async (engine) => {
-      const userId = 'human:owner';
-      const threadId = await startIn(engine, 'export', userId);
-      expect(service.sessionRecordedOwnerId(threadId)).toBe(userId);
-      const adapter = adapters.find((item) => item.provider === engine)!;
-      const text =
-        'Private background. Use the owner-specific release checklist.';
-      const delivered = vi.fn();
-      const read = vi.fn(async () => ({
-        text,
-        entries: 1,
-        delivered,
-        abandoned: () => {},
-        isCurrent: () => true,
-      }));
-      const send = (input: string) =>
-        withMemoryBriefRequest(read, () =>
-          service.dispatch(
-            { type: 'sendTurn', input: { threadId, input } },
-            { userId },
-            { personAuthored: true },
-          ),
-        );
-
-      await send('Start the export.');
-      const first = adapter.sendTurn.mock.calls[0]?.[0];
-      expect(read).toHaveBeenCalledWith(
-        expect.objectContaining({
-          relayOwner: userId,
-          conversationId: threadId,
+      const home = join(tmp, 'home');
+      vi.stubEnv('STATION_HOME', home);
+      const text = 'Use the owner-specific release checklist.';
+      const { authority, manager, review } = await seedConfirmedMemory(home, [
+        claim({
+          subject: 'Export',
+          property: 'process',
+          value: text,
+          excerpt: text,
         }),
-      );
-      expect(first?.input).toContain(text);
-      expect(first?.displayInput).toBe('Start the export.');
-      expect(first?.ambientContext ?? '').not.toContain(text);
-      expect(delivered).toHaveBeenCalledOnce();
-      await vi.waitFor(() =>
-        expect(
-          canonicalEvents(threadId).some((e) => e.method === 'turn.completed'),
-        ).toBe(true),
-      );
-      expect(JSON.stringify(canonicalEvents(threadId))).not.toContain(text);
-
-      await send('Continue the export.');
-      expect(adapter.sendTurn.mock.calls[1]?.[0].input).not.toContain(text);
-      expect(read).toHaveBeenCalledOnce();
+      ]);
+      const adapter = adapters.find((item) => item.provider === engine)!;
+      for (const mode of [
+        'enabled',
+        'disabled',
+        'revoked',
+        'paused',
+      ] as const) {
+        const threadId = await startIn(engine, 'export', OWNER);
+        const request = new Request('http://station.test/chat');
+        let mayRead = true;
+        let allowChat = true;
+        const provider = createMemoryBriefProvider({
+          manager,
+          review,
+          enabled: () => mode !== 'disabled',
+          authority: () => authority,
+          isRequestCurrent: () => true,
+          mayReadRoot: async () => mayRead,
+          sessionAllowsRead: () => allowChat,
+          guardReadResponse: async (_request, _roots, response) =>
+            mayRead ? response : new Response(null, { status: 403 }),
+        });
+        const read = vi.fn(async (session: Parameters<typeof provider>[1]) => {
+          const brief = await provider(request, session);
+          if (mode === 'revoked') mayRead = false;
+          return brief;
+        });
+        const send = async (input: string) => {
+          await withMemoryBriefRequest(read, () =>
+            service.dispatch(
+              { type: 'sendTurn', input: { threadId, input } },
+              { userId: OWNER },
+              {
+                personAuthored: true,
+                beforeProviderSend: () => {
+                  if (mode === 'paused') allowChat = false;
+                },
+              },
+            ),
+          );
+          return adapter.sendTurn.mock.calls.at(-1)![0];
+        };
+        const first = await send('Start the export.');
+        expect(read).toHaveBeenCalledWith(
+          expect.objectContaining({
+            relayOwner: OWNER,
+            conversationId: threadId,
+          }),
+        );
+        if (mode === 'paused' || mode === 'revoked')
+          expect((await read.mock.results[0]?.value)?.text).toContain(text);
+        if (mode === 'enabled') expect(first.input).toContain(text);
+        else expect(first.input, mode).not.toContain(text);
+        expect(first.displayInput).toBe('Start the export.');
+        expect(first.ambientContext ?? '').not.toContain(text);
+        await vi.waitFor(() =>
+          expect(
+            canonicalEvents(threadId).some(
+              (e) => e.method === 'turn.completed',
+            ),
+          ).toBe(true),
+        );
+        expect(JSON.stringify(canonicalEvents(threadId))).not.toContain(text);
+        expect((await send('Continue the export.')).input).not.toContain(text);
+        expect(read).toHaveBeenCalledOnce();
+      }
     },
   );
 

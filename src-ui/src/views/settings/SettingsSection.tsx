@@ -1,12 +1,19 @@
-import type { ReactNode } from 'react';
+import { createContext, type ReactNode } from 'react';
 import { PageSection } from '../../components/PageSection';
-import { SETTINGS_SECTIONS } from './settings-catalog';
+import {
+  SETTINGS_SECTIONS,
+  type SettingsCatalogEntry,
+} from './settings-catalog';
+
+type RowMatches = readonly SettingsCatalogEntry[] | null;
+export const SettingsRowMatches = createContext<RowMatches>(null);
 
 export function SettingsSection({
   id,
   icon,
   title,
   action,
+  matches = null,
   children,
 }: {
   id?: string;
@@ -17,6 +24,7 @@ export function SettingsSection({
    * a section without it renders exactly as before.
    */
   action?: ReactNode;
+  matches?: RowMatches;
   children: ReactNode;
 }) {
   const catalogTitle = SETTINGS_SECTIONS.find(
@@ -25,11 +33,7 @@ export function SettingsSection({
   return (
     <PageSection
       id={id}
-      className={
-        action
-          ? 'settings__section settings__section--with-action'
-          : 'settings__section'
-      }
+      className="settings__section"
       title={
         <>
           <span className="settings__section-icon" aria-hidden="true">
@@ -41,7 +45,9 @@ export function SettingsSection({
       bodyClassName="settings__section-body"
       {...(action ? { actions: action } : {})}
     >
-      {children}
+      <SettingsRowMatches.Provider value={matches}>
+        {children}
+      </SettingsRowMatches.Provider>
     </PageSection>
   );
 }

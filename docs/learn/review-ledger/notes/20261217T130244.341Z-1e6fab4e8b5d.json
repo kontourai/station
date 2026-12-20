@@ -1,0 +1,7 @@
+{
+  "revision": "cc14c8abaa049c59fd0d1e05bc131429d2df122c",
+
+  "notes": [
+    {"path":"docs/design/placement.md","note":"#5771 follow-up: ChatPaneLoading lost its unused export keyword (module-private now); no behaviour or placement change. Pages citing RegionShells.tsx make no claim about that export and stay accurate. No prose change.","inputs":["src-ui/src/app-shell/RegionShells.tsx"]}
+  ]
+}

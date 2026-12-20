@@ -49,6 +49,12 @@ Task, principal, capability, and policy revision. Grant shape is never treated
 as authority; discover, history-read, human write, lifecycle append, resolved
 link, and agent publish remain separate.
 
+In shared Task Chat the server labels a message **You** only when its
+recorded member account matches the verified reader, including on a second
+Device. Other people appear under anonymous participant codes. The list
+shortens unique codes and shows the full code for a collision. Names and
+codes never authorize a read or a reply. The full room keeps its own labels.
+
 The history interface also offers `findByProposal` for exact-proposal reconciliation,
 `readSourceSeal` to inspect a transfer seal, and `sealSource` with a
 `home-transfer` grant. The retained private local-owner adapter can invoke
@@ -106,6 +112,12 @@ remain v5 and older writers are refused. Existing records keep their bytes.
 The stored member principal carries the resolved principal and Device IDs, not
 an authorization grant. The personal room runtime separately checks the
 current share, membership revision and transport before effects and delivery.
+For signed members, history and live history updates omit shared agent
+answers before resolving labels. The [exact answer reader](../reference/api.md#shared-task-agent-requests)
+checks the current publication and execution permission again. A Contributor
+who becomes a Viewer can still read Task messages. They lose access to
+the published answers and [their comments](../reference/api.md#shared-answer-comments).
+The operator’s own room retains its full history.
 The ordinary message HTTP route does not yet accept structured mentions.
 
 Inputs and stored projections use an incremental JSON byte counter that

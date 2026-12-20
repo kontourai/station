@@ -1,0 +1,7 @@
+{
+  "revision": "d3c0245f8d6a1bf7bab1e5d6aa8ede7636e3d6fe",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the permission command test through its foreground registry and the closed reply picker. Opening from the command focuses the approvals button.","inputs":["src-ui/src/__tests__/ChatInputArea.test.tsx"]}
+  ]
+}

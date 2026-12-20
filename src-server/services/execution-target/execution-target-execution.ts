@@ -19,6 +19,7 @@ import type {
   ResolvedExecutionEngine,
   ResolvedWorkspaceTarget,
 } from '@kontourai/station-contracts/execution-target';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import {
   type ConversationHandoffEffectStatus,
   type ConversationInboxEntry,
@@ -42,6 +43,7 @@ import {
 import type { TurnDispatchOrigin } from '@kontourai/station-contracts/runtime-events';
 import type { SkillExperienceStartInputV1 } from '@kontourai/station-contracts/skill-experience';
 import type {
+  ParallelWriterDecision,
   WorkspaceIsolationConfig,
   WorktreeSessionMetadata,
 } from '@kontourai/station-contracts/workspace-isolation';
@@ -118,6 +120,7 @@ export async function provisionProjectWorktree(
     'provisionWorktree' | 'admitWorktreeProvisioning'
   >,
   signal?: AbortSignal,
+  options?: { excludeUncommittedSource?: true },
 ): Promise<WorktreeSessionMetadata | null> {
   await assertProjectWorktreeDirectory(workspace.projectSlug, workspace.cwd);
   const provision = () =>
@@ -127,6 +130,9 @@ export async function provisionProjectWorktree(
       providerKind,
       isolation: workspace.workspaceIsolation,
       signal,
+      ...(options?.excludeUncommittedSource
+        ? { excludeUncommittedSource: true as const }
+        : {}),
     });
   return await (deps.admitWorktreeProvisioning
     ? deps.admitWorktreeProvisioning(threadId, provision)
@@ -189,6 +195,9 @@ export interface ForegroundMessageInput
    * `authoredBy: 'person'`; absent everywhere else.
    */
   personAuthored?: true;
+  initialChatMemoryMode?: InitialChatMemoryMode;
+  /** Host-bound closure. Never forwarded as a provider option. */
+  initializeChatMemory?: (conversationId: string) => void;
   conversationId?: string;
   attachments?: ChatAttachmentInput[];
   stagedSubmission?: StagedTurnSubmission;
@@ -522,8 +531,29 @@ export interface ExecutionTargetExecutionDependencies
     context?: {
       resourceAdmissionIntent?: 'queued_background';
       pendingStartClientTurnId?: string;
+      /** #5960: recorded on the new Session's start (`placeNewWriter`). */
+      parallelWriterDecision?: ParallelWriterDecision;
     },
   ) => Promise<{ commandId: string; sessionId: string } | undefined>;
+  /**
+   * #5960: where a new conversation an agent Session started writes, when
+   * its Project resolves to a shared folder. Applies the Project's
+   * parallel-writer policy the way a delegated start does: another writer
+   * active there isolates it into its own worktree, warns, or refuses (by
+   * throwing). Supplied only for an agent-started new conversation, so a
+   * person's own start keeps the folder they chose.
+   */
+  placeNewWriter?: (
+    workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>,
+    sessionId: string,
+    writer: {
+      provider: EngineId;
+      modelOptions: Record<string, unknown> | undefined;
+    },
+  ) => Promise<{
+    workspace: Extract<ResolvedWorkspaceTarget, { kind: 'project' }>;
+    decision?: ParallelWriterDecision;
+  }>;
   sendTurn: (
     access: EnvironmentAccess,
     input: ProviderSendTurnInput,
@@ -945,15 +975,30 @@ export async function executeForegroundMessage(
     );
   }
   if (binding) {
-    validateContinuationWorkspace(
-      binding,
-      resolved.workspace,
-      // #3429: the request named its project and nothing more (the dock's
-      // follow-up), so it asks to continue the conversation where it is.
+    const projectOnly =
       input.target.workspace?.kind === 'project' &&
-        input.target.workspace.cwd === undefined &&
-        input.target.workspace.workspaceIsolation === undefined,
-    );
+      input.target.workspace.cwd === undefined &&
+      input.target.workspace.workspaceIsolation === undefined;
+    // A Project-only reply omits the first send's worktree choice. Keep
+    // validating today's repository root, but report and use the owned mode.
+    if (
+      projectOnly &&
+      binding.worktree &&
+      resolved.workspace?.kind === 'project'
+    ) {
+      const workspace = {
+        ...resolved.workspace,
+        workspaceIsolation: binding.workspaceIsolation ?? {
+          mode: 'worktree' as const,
+        },
+      };
+      resolved = {
+        ...resolved,
+        workspace,
+        receipt: { ...resolved.receipt, workspace },
+      };
+    }
+    validateContinuationWorkspace(binding, resolved.workspace, projectOnly);
   }
   // Resolution checks today's target; a validated continuation still executes
   // in its server-read binding. Keep worktree receipts' repository-root form.
@@ -1352,7 +1397,7 @@ export async function executeForegroundMessage(
       deps.getProviderAdapter(resolved.provider)?.metadata,
     )?.contextCarriage.history === 'station-memory' &&
     deps.nativeMemoryOwnsTranscript
-      ? undefined
+      ? initialContext?.checkpointContext
       : continuation?.transcriptSeed;
   const sendClientTurnId =
     effectiveClientTurnId ??
@@ -1388,6 +1433,20 @@ export async function executeForegroundMessage(
         input.personChatStart !== true))
   )
     throw new PersonAuthoredTurnRequiredError();
+  if (input.initialChatMemoryMode) {
+    if (
+      binding ||
+      resolved.access.kind !== 'current' ||
+      !input.personAuthored ||
+      !input.initializeChatMemory ||
+      input.delegation ||
+      input.automaticBackground
+    )
+      throw new Error(
+        'Private memory choices on send require a new personal chat on this Station.',
+      );
+    input.initializeChatMemory(conversationId);
+  }
   // #2436 MEDIUM-1: a carried pick is recorded before anything starts, so the
   // session this send starts (or continues) is already in it, and it is
   // ordered by this receipt against every other decision (compare-and-set).
@@ -1464,6 +1523,20 @@ export async function executeForegroundMessage(
       throw new FullAccessNotGrantedError();
     if (personal.outcome === 'recorded') approvalMode = personal.result;
   }
+  let parallelWriterDecision: ParallelWriterDecision | undefined;
+  if (
+    !binding &&
+    deps.placeNewWriter &&
+    resolved.workspace?.kind === 'project' &&
+    resolved.workspace.workspaceIsolation.mode === 'shared'
+  ) {
+    const placed = await deps.placeNewWriter(resolved.workspace, sessionId, {
+      provider: resolved.provider,
+      modelOptions: resolved.modelOptions,
+    });
+    resolved = { ...resolved, workspace: placed.workspace };
+    parallelWriterDecision = placed.decision;
+  }
   const conversationWorkspaceIsolation =
     binding?.workspaceIsolation ??
     (resolved.workspace?.kind === 'project'
@@ -1533,6 +1606,10 @@ export async function executeForegroundMessage(
             resolved.provider,
             deps,
             cancel?.signal,
+            // #5960: isolated from another writer, as a delegated writer is.
+            parallelWriterDecision?.policy === 'isolate'
+              ? { excludeUncommittedSource: true }
+              : undefined,
           );
         } catch (cause) {
           if (cancel?.signal.aborted && cause === cancel.signal.reason)
@@ -1678,6 +1755,7 @@ export async function executeForegroundMessage(
         ...(input.automaticBackground
           ? { resourceAdmissionIntent: 'queued_background' as const }
           : {}),
+        ...(parallelWriterDecision ? { parallelWriterDecision } : {}),
       };
       await markCreateRequestStarting(sessionId);
       const startReceipt = await (Object.keys(startContext).length > 0

@@ -2,334 +2,69 @@ import {
   AUTOPILOT_DEFAULT_DURATION_SECONDS,
   AUTOPILOT_PREVIEW_ID,
   type AutopilotGrant,
-  type AutopilotPosture,
 } from '@kontourai/station-contracts/autopilot';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
-import { authenticatedFetch, getJson } from '@kontourai/station-sdk/client';
+import { authenticatedFetch } from '@kontourai/station-sdk/client';
 import { Empty, Select } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '../../components/Button';
-import { ArrowDownGlyph } from '../../components/icons/Glyph';
-import { PageSection } from '../../components/PageSection';
 import {
-  ResponsiveDialogHeader,
-  ResponsiveDialogSurface,
-} from '../../components/ResponsiveDialogSurface';
+  CHAT_DURATION_OPTIONS,
+  formatAutopilotExpiry,
+} from '../../components/conversation/AutopilotPostureControl';
+import { InfoTip } from '../../components/InfoTip';
+import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import {
+  type GrantAuthority,
+  grantEndpoint,
+  grantListQuery,
+  useGrantPreviewEnabled,
+} from '../../hooks/useGrantAuthority';
 import { userFacingErrorMessage } from '../../utils/errorText';
-import './AutopilotPostureControl.css';
 
-const PATH = '/config/autopilot-grants';
-type Authority = NonNullable<ReturnType<typeof useHostRequestAuthorityScope>>;
-
-interface AutopilotListPayload {
-  data: AutopilotGrant[];
-  managedBlocked?: boolean;
-  ignoredEntries?: number;
-}
-
-interface AutopilotSessionPosturePayload {
-  data: AutopilotPosture;
-  managedBlocked?: boolean;
-}
-
-async function readAutopilotPayload<T>(request: Promise<Response>): Promise<T> {
-  const response = await request;
-  const result = await response.json();
-  if (!response.ok || !result.success) {
-    throw new Error(result.error ?? 'Unable to read autopilot grants.');
-  }
-  return result as T;
-}
-
-function useAutopilotPreviewEnabled(): boolean {
-  const previews = useFeaturePreviewsQuery();
-  return Boolean(
-    previews.data?.some(
-      ({ id, enabled }) => id === AUTOPILOT_PREVIEW_ID && enabled,
+export function useAutopilotStatus(canRead: boolean) {
+  const authority = useHostRequestAuthorityScope();
+  const grants = useQuery(
+    grantListQuery<AutopilotGrant>(
+      'autopilot',
+      canRead ? authority : undefined,
     ),
   );
-}
-
-function formatExpiry(expiresAt: number | null): string {
-  if (expiresAt === null) return 'Until restart';
-  return `Ends ${new Date(expiresAt).toLocaleTimeString()}`;
-}
-
-/** The chat-tree durations the composer offers; the default is marked. */
-const CHAT_DURATION_OPTIONS = [
-  { seconds: 3600, label: '1 hour' },
-  { seconds: 14_400, label: '4 hours' },
-  { seconds: 21_600, label: '6 hours' },
-  { seconds: 86_400, label: '24 hours' },
-] as const;
-
-function formatRemaining(expiresAt: number | null, now: number): string {
-  if (expiresAt === null) return 'until restart';
-  const minutes = Math.max(1, Math.ceil((expiresAt - now) / 60_000));
-  if (minutes < 60) return `${minutes}m left`;
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
-  return rest === 0 ? `${hours}h left` : `${hours}h ${rest}m left`;
-}
-
-/**
- * This chat's autopilot, as one compact composer control: a quiet chip that
- * says whether autopilot is on and for how long, and opens a small menu to
- * turn it on for a chosen time or stop it. Opening the menu never arms it;
- * picking a duration under the stated effect does.
- */
-export function AutopilotPostureControl({
-  apiBase,
-  sessionId,
-  conversationId,
-}: {
-  apiBase: string;
-  sessionId?: string;
-  conversationId?: string;
-}) {
-  const host = useHostRequestAuthorityScope();
-  const previewEnabled = useAutopilotPreviewEnabled();
-  const authority = host?.apiBase === apiBase ? host : undefined;
-  const targetId = sessionId ?? conversationId;
-  const [open, setOpen] = useState(false);
-  const trigger = useRef<HTMLButtonElement>(null);
-  const client = useQueryClient();
-
-  const postureKey = [
-    'autopilot-posture',
-    authority?.authorityKey,
-    targetId,
-  ] as const;
-
-  const query = useQuery({
-    enabled: Boolean(authority && targetId && previewEnabled),
-    queryKey: postureKey,
-    queryFn: async ({ signal }): Promise<AutopilotSessionPosturePayload> => {
-      if (!authority || !targetId) return { data: { active: false } };
-      return readAutopilotPayload<AutopilotSessionPosturePayload>(
-        getJson(
-          `${authority.apiBase}${PATH}/sessions/${encodeURIComponent(targetId)}`,
-          { requestScope: authority, signal },
-        ),
-      );
-    },
-    retry: false,
-    refetchInterval: 10_000,
-  });
-
-  const toggle = useMutation({
-    mutationFn: async (
-      action:
-        | { kind: 'enable'; rootConversationId: string; seconds: number }
-        | { kind: 'revoke'; grantId: string },
-    ) => {
-      if (!authority) return;
-      const endpoint =
-        action.kind === 'revoke'
-          ? `${authority.apiBase}${PATH}/${encodeURIComponent(action.grantId)}`
-          : `${authority.apiBase}${PATH}`;
-      const response = await authenticatedFetch(endpoint, {
-        method: action.kind === 'revoke' ? 'DELETE' : 'POST',
-        ...(action.kind === 'enable'
-          ? {
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                scope: {
-                  kind: 'conversation-tree',
-                  rootConversationId: action.rootConversationId,
-                },
-                expiry: { kind: 'duration', seconds: action.seconds },
-              }),
-            }
-          : {}),
-        requestScope: authority,
-      });
-      if (!response.ok) {
-        const failure = await response.json().catch(() => null);
-        throw new Error(
-          failure?.error ?? 'Unable to update autopilot mode for this chat.',
-        );
-      }
-    },
-    onSuccess: () => {
-      setOpen(false);
-      void client.invalidateQueries({ queryKey: postureKey });
-      void client.invalidateQueries({ queryKey: ['autopilot-grants'] });
-    },
-  });
-
-  if (
-    !authority ||
-    !previewEnabled ||
-    !targetId ||
-    query.isError ||
-    !query.data
-  )
-    return null;
-
-  const posture = query.data.data;
-  const rootId = conversationId ?? sessionId;
-  if (!posture.active && (query.data.managedBlocked || !rootId)) return null;
-
-  const close = () => {
-    setOpen(false);
-    toggle.reset();
-  };
-  const remaining = posture.active
-    ? formatRemaining(posture.expiresAt, Date.now())
-    : undefined;
-  const scopeLabel = posture.active
-    ? posture.scope.kind === 'user'
-      ? 'All chats'
-      : 'This chat & spawned work'
-    : undefined;
-
-  return (
-    <>
-      <button
-        ref={trigger}
-        type="button"
-        className="choice-trigger autopilot-chip"
-        data-active={posture.active || undefined}
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-label={
-          posture.active ? `Autopilot on, ${remaining}` : 'Autopilot off'
-        }
-        title={
-          posture.active
-            ? `Autopilot · ${scopeLabel} · ${formatExpiry(posture.expiresAt)}`
-            : 'Autopilot'
-        }
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        <span className="autopilot-chip__dot" aria-hidden="true" />
-        <span className="autopilot-chip__label" aria-hidden="true">
-          Autopilot
-          {posture.active && (
-            <span className="autopilot-chip__remaining">{` · ${remaining}`}</span>
-          )}
-        </span>
-        <ArrowDownGlyph className="choice-caret" />
-      </button>
-      {open && (
-        <ResponsiveDialogSurface
-          layer="popover"
-          ariaLabel="Autopilot"
-          onClose={close}
-          historyMode="entry"
-          returnFocusTarget={trigger.current}
-          anchorRef={trigger}
-          // Anchored to the chip's trailing edge, like the composer's other
-          // right-hand menus; without an alignment variant the panel falls
-          // back to the overlay's bottom-left corner.
-          overlayClassName="composer-popover-overlay composer-popover-overlay--end"
-          panelClassName="composer-popover-panel composer-actions-menu__panel autopilot-menu"
-        >
-          <ResponsiveDialogHeader
-            title={posture.active ? 'Autopilot is on' : 'Autopilot'}
-            closeLabel="Close autopilot menu"
-            onClose={close}
-          />
-          <div className="composer-mode-sheet__notes autopilot-menu__notes">
-            {posture.active ? (
-              <>
-                <span>{scopeLabel}</span>
-                <span>{`${formatExpiry(posture.expiresAt)} · ${remaining}`}</span>
-              </>
-            ) : (
-              <span>
-                Auto-allows routine prompts in this chat and the work it starts.
-                The workspace sandbox stays on.
-              </span>
-            )}
-          </div>
-          <div
-            className="composer-actions-menu__list"
-            role="menu"
-            aria-label="Autopilot"
-          >
-            {posture.active ? (
-              <button
-                type="button"
-                role="menuitem"
-                className="composer-actions-menu__item"
-                data-tone="danger"
-                disabled={toggle.isPending}
-                onClick={() =>
-                  toggle.mutate({ kind: 'revoke', grantId: posture.grantId })
-                }
-              >
-                Stop autopilot
-              </button>
-            ) : (
-              rootId &&
-              CHAT_DURATION_OPTIONS.map((option) => (
-                <button
-                  key={option.seconds}
-                  type="button"
-                  role="menuitem"
-                  className="composer-actions-menu__item"
-                  aria-label={`Turn on autopilot for ${option.label}`}
-                  disabled={toggle.isPending}
-                  onClick={() =>
-                    toggle.mutate({
-                      kind: 'enable',
-                      rootConversationId: rootId,
-                      seconds: option.seconds,
-                    })
-                  }
-                >
-                  <span aria-hidden="true">{`For ${option.label}`}</span>
-                  {option.seconds === AUTOPILOT_DEFAULT_DURATION_SECONDS && (
-                    <span
-                      className="composer-actions-menu__item-hint"
-                      aria-hidden="true"
-                    >
-                      Default
-                    </span>
-                  )}
-                </button>
-              ))
-            )}
-          </div>
-          {toggle.isError && (
-            <ErrorState
-              variant="compact"
-              title={userFacingErrorMessage(toggle.error)}
-            />
-          )}
-        </ResponsiveDialogSurface>
-      )}
-    </>
-  );
+  if (!canRead) return 'Owner only';
+  if (!authority || grants.isError) return 'Unavailable';
+  if (!grants.data) return <SkeletonBlock label="Reading Autopilot status" />;
+  if (grants.data.managedBlocked) return 'Managed';
+  return grants.data.data.length > 0 ? 'On' : 'Off';
 }
 
 export function AutopilotGrantSettings() {
   const authority = useHostRequestAuthorityScope();
-  const previewEnabled = useAutopilotPreviewEnabled();
+  const previewEnabled = useGrantPreviewEnabled(AUTOPILOT_PREVIEW_ID);
   return authority ? (
-    <AutopilotControls authority={authority} previewEnabled={previewEnabled} />
+    <AutopilotControls
+      key={JSON.stringify([authority.apiBase, authority.authorityKey])}
+      authority={authority}
+      previewEnabled={previewEnabled}
+    />
   ) : null;
 }
 
 const DURATION_OPTIONS = [
-  { value: '3600', label: '1 hour' },
-  { value: '14400', label: '4 hours' },
-  { value: '21600', label: '6 hours' },
-  { value: '86400', label: '24 hours' },
+  ...CHAT_DURATION_OPTIONS.map(({ seconds, label }) => ({
+    value: String(seconds),
+    label,
+  })),
   { value: 'until-restart', label: 'Until restart' },
-] as const;
+];
 
 function AutopilotControls({
   authority,
   previewEnabled,
 }: {
-  authority: Authority;
+  authority: GrantAuthority;
   previewEnabled: boolean;
 }) {
   const [duration, setDuration] = useState<string>(
@@ -338,22 +73,9 @@ function AutopilotControls({
   const [confirmingUser, setConfirmingUser] = useState(false);
   const durationId = useId();
   const client = useQueryClient();
-  const key = [
-    'autopilot-grants',
-    authority.apiBase,
-    authority.authorityKey,
-  ] as const;
-  const endpoint = `${authority.apiBase}${PATH}`;
-
-  const grants = useQuery({
-    queryKey: key,
-    queryFn: ({ signal }) =>
-      readAutopilotPayload<AutopilotListPayload>(
-        getJson(endpoint, { requestScope: authority, signal }),
-      ),
-    retry: false,
-    refetchInterval: 10_000,
-  });
+  const endpoint = grantEndpoint(authority, 'autopilot');
+  const list = grantListQuery<AutopilotGrant>('autopilot', authority);
+  const grants = useQuery({ ...list, refetchInterval: 10_000 });
 
   const mutate = useMutation({
     mutationFn: async (
@@ -391,7 +113,7 @@ function AutopilotControls({
     },
     onSuccess: () => {
       setConfirmingUser(false);
-      void client.invalidateQueries({ queryKey: key });
+      void client.invalidateQueries({ queryKey: list.queryKey });
       void client.invalidateQueries({ queryKey: ['autopilot-posture'] });
     },
   });
@@ -405,7 +127,15 @@ function AutopilotControls({
   }
 
   return (
-    <PageSection title="Autopilot mode">
+    <PageSection
+      headingAs="h5"
+      title={
+        <>
+          Autopilot{' '}
+          <InfoTip label="Autopilot">Grant full access for a set time.</InfoTip>
+        </>
+      }
+    >
       {grants.isPending && <SkeletonBlock />}
       {grants.isError && previewEnabled && (
         <ErrorState
@@ -434,7 +164,7 @@ function AutopilotControls({
               : `Chat tree · ${grant.scope.rootConversationId}`}
           </h4>
           <StatusChip tone="caution">
-            {formatExpiry(grant.expiresAt)}
+            {formatAutopilotExpiry(grant.expiresAt)}
           </StatusChip>
           <Button
             disabled={mutate.isPending}

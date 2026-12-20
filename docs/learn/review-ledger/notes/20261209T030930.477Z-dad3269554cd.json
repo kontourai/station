@@ -1,0 +1,7 @@
+{
+  "revision": "062b855d2aed81eea7661b439e96feeddc2653fe",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Checked that the phone toast displays the full provider cause and resolves the recovery action against its Station. The push alert and other toast layouts keep their existing presentation.","inputs":["src-ui/src/components/notifications/NotificationContainer.tsx"]}
+  ]
+}

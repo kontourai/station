@@ -1,16 +1,14 @@
 import type { ReactNode } from 'react';
 import { useCoarsePointer } from '../../hooks/useCoarsePointer';
-import { BranchGlyph, CopyGlyph, RefreshGlyph } from '../icons/Glyph';
+import { BranchGlyph, CopyGlyph } from '../icons/Glyph';
 import './MessageActionBar.css';
 
 export function MessageActionBar({
   copy,
-  regenerate,
   fork,
   children,
 }: {
   copy?: { label: string; onSelect: () => void };
-  regenerate?: () => void;
   fork?: () => void;
   children?: ReactNode;
 }) {
@@ -29,16 +27,6 @@ export function MessageActionBar({
           onClick={copy.onSelect}
         >
           <CopyGlyph />
-        </button>
-      )}
-      {regenerate && (
-        <button
-          type="button"
-          aria-label="Regenerate"
-          title="Regenerate"
-          onClick={regenerate}
-        >
-          <RefreshGlyph />
         </button>
       )}
       {fork && (

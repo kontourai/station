@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { agentId } from '@kontourai/station-contracts/agent-identity';
+import { AUTOMATION_CHAT_HELD_MESSAGE } from '@kontourai/station-contracts/automation';
 import { CONVERSATION_FORK_REFUSAL_CODES } from '@kontourai/station-contracts/orchestration';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import {
@@ -14,6 +15,7 @@ import { afterEach, describe, expect, test, vi } from 'vitest';
 import { createForkContextWriter } from '../../../__test-utils__/fork-context-writer.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { createAutomationChatHold } from '../../../services/automation/automation-chat-hold.js';
 import { resolvePrincipal } from '../../../services/identity/principal-resolver.js';
 import {
   FileConversationAcknowledgementStore,
@@ -1196,7 +1198,12 @@ describe('Conversation Routes', () => {
     });
     expect(reader.listConversationHistoryPage).toHaveBeenLastCalledWith(
       expect.objectContaining({ mode: 'personal' }),
-      { agentSlug: 'station', limit: 1, cursor: continuation },
+      {
+        signal: expect.any(AbortSignal),
+        agentSlug: 'station',
+        limit: 1,
+        cursor: continuation,
+      },
     );
   });
 
@@ -1314,7 +1321,12 @@ describe('Conversation Routes', () => {
     const body = await json(await app.request('/claude/conversations'));
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
-      { agentSlug: 'claude', cursor: undefined, limit: 100 },
+      {
+        signal: expect.any(AbortSignal),
+        agentSlug: 'claude',
+        cursor: undefined,
+        limit: 100,
+      },
     );
     expect(reader.listSessionConversations).not.toHaveBeenCalled();
     expect(body.data.items).toEqual([
@@ -1401,7 +1413,12 @@ describe('Conversation Routes', () => {
     expect(adapter.getMessages).not.toHaveBeenCalled();
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       alphaAuthority(),
-      { agentSlug: 'station', cursor: undefined, limit: 100 },
+      {
+        signal: expect.any(AbortSignal),
+        agentSlug: 'station',
+        cursor: undefined,
+        limit: 100,
+      },
     );
     expect(reader.readSessionMessages).toHaveBeenCalledWith(
       'alpha-thread',
@@ -3302,8 +3319,11 @@ describe('Global Conversation Routes', () => {
     const invalid = await json(await app.request('/?limit=101'));
     expect(invalid).toMatchObject({ success: false });
 
+    const controller = new AbortController();
     const response = await json(
-      await app.request('/?limit=2&cursor=opaque-current-cursor'),
+      await app.request('/?limit=2&cursor=opaque-current-cursor', {
+        signal: controller.signal,
+      }),
     );
     expect(response).toEqual({
       success: true,
@@ -3315,7 +3335,18 @@ describe('Global Conversation Routes', () => {
     });
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'alpha-user', mode: 'hosted' }),
-      { limit: 2, cursor: 'opaque-current-cursor' },
+      {
+        signal: expect.objectContaining({ aborted: false }),
+        limit: 2,
+        cursor: 'opaque-current-cursor',
+      },
+    );
+    controller.abort();
+    expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'alpha-user', mode: 'hosted' }),
+      expect.objectContaining({
+        signal: expect.objectContaining({ aborted: true }),
+      }),
     );
   });
 
@@ -3358,7 +3389,7 @@ describe('Global Conversation Routes', () => {
     expect(adapter.getConversation).not.toHaveBeenCalled();
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       alphaAuthority(),
-      { limit: 100, cursor: undefined },
+      { signal: expect.any(AbortSignal), limit: 100, cursor: undefined },
     );
     expect(reader.readSessionConversation).toHaveBeenCalledWith(
       'alpha-thread',
@@ -3538,7 +3569,7 @@ describe('Global Conversation Routes', () => {
     // session leg, which is where the ACL check (`canReadSession`) lives.
     expect(reader.listConversationHistoryPage).toHaveBeenCalledWith(
       expect.objectContaining({ userId: 'bound-user', mode: 'personal' }),
-      { limit: 100, cursor: undefined },
+      { signal: expect.any(AbortSignal), limit: 100, cursor: undefined },
     );
     expect(adapter.queryConversations).toHaveBeenCalledWith({
       userId: 'bound-user',
@@ -5131,5 +5162,148 @@ describe('pre-fix failed-turn marker is never served verbatim', () => {
     expect(served).toContain(
       '[SYSTEM_EVENT] [CHAT_ERROR] The response stream failed.',
     );
+  });
+});
+
+/**
+ * #5869: a chat an automation rule started is never forked: not as a fork,
+ * a side chat or an edit and resend, by a person or by an Agent's fork tool.
+ * The rule's approval and budget apply to that one conversation. The decision
+ * reads the chat's Task, never a preview.
+ */
+describe('a chat an automation rule started (#5869)', () => {
+  const chats = {
+    held: { createdBy: 'automation-rule' },
+    'workflow-run': { createdBy: 'automation-rule' },
+    'person-task': { createdBy: 'user' },
+  } as const;
+  function forkApp(conversationId: string) {
+    const source = createMockAdapter();
+    source.getMessages.mockResolvedValue(completedForkTranscript());
+    source.getConversation.mockResolvedValue({
+      id: conversationId,
+      title: 'Automation',
+      metadata: { projectSlug: 'private-project' },
+    });
+    const target = createMockAdapter();
+    const eventStore = {
+      appendConversationFork: vi.fn(),
+      readConversationForkProvenance: vi.fn(() => ({ forkedTo: [] })),
+    };
+    const chat = chats[conversationId as keyof typeof chats];
+    const hold = createAutomationChatHold({
+      conversationForSession: () => undefined,
+      conversationSessions: () => [],
+      ruleStartFor: (sessionId) =>
+        sessionId === conversationId && chat?.createdBy === 'automation-rule'
+          ? { taskId: `task-${sessionId}` }
+          : undefined,
+    });
+    const createTargetConversation = vi.fn(ensureChatConversation);
+    const app = createForkConversationRoutes(
+      new Map([
+        ['default', source],
+        ['codex', target],
+      ]) as any,
+      mockLogger,
+      undefined,
+      undefined,
+      { loadAgent: vi.fn().mockResolvedValue({ slug: 'codex' }) } as any,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => 'fork-user',
+      undefined,
+      undefined,
+      eventStore,
+      () => true,
+      createTargetConversation,
+      { getProject: () => ({ agents: [agentId('codex')] }) },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      () => true,
+      { select: ({ enabled }: { enabled: () => boolean }) => enabled() } as any,
+      undefined,
+      // No checkpoint preview; the held chat reader is last.
+      undefined,
+      hold,
+    );
+    return { app, eventStore, createTargetConversation, source };
+  }
+  const fork = (
+    app: ReturnType<typeof createConversationRoutes>,
+    id: string,
+    body = {},
+  ) =>
+    app.request(`/station/conversations/${id}/fork`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ targetAgent: 'codex', ...body }),
+    });
+
+  test.each([
+    ['a fork', {}],
+    ['a side chat', { relation: 'side-chat' }],
+    [
+      'an edit and resend, a fork before the message',
+      { branchPointTurnId: 't1' },
+    ],
+  ])(
+    '%s of a held chat is refused once the caller has read it, and nothing is copied',
+    async (_name, body) => {
+      const { app, eventStore, createTargetConversation, source } =
+        forkApp('held');
+      const response = await fork(app, 'held', body);
+      expect(response.status).toBe(403);
+      expect(await json(response)).toEqual({
+        success: false,
+        code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
+        error: AUTOMATION_CHAT_HELD_MESSAGE,
+      });
+      // The source was read as this caller first, so the refusal tells a
+      // caller who may read it nothing new.
+      expect(source.getMessages).toHaveBeenCalled();
+      expect(createTargetConversation).not.toHaveBeenCalled();
+      expect(eventStore.appendConversationFork).not.toHaveBeenCalled();
+    },
+  );
+
+  test('a caller who cannot read a held chat is told it is not found, not that it is held', async () => {
+    const { app, createTargetConversation, source } = forkApp('held');
+    source.getMessages.mockResolvedValue([]);
+    source.getConversation.mockResolvedValue(null);
+    const response = await fork(app, 'held');
+    expect(response.status).toBe(404);
+    expect(await json(response)).toMatchObject({
+      code: CONVERSATION_FORK_REFUSAL_CODES.sourceNotFound,
+    });
+    expect(createTargetConversation).not.toHaveBeenCalled();
+  });
+
+  test("a workflow-run rule's chat, which no outside author can start, is held too", async () => {
+    const { app, eventStore } = forkApp('workflow-run');
+    const response = await fork(app, 'workflow-run');
+    expect(response.status).toBe(403);
+    expect(await json(response)).toMatchObject({
+      code: CONVERSATION_FORK_REFUSAL_CODES.automationHeld,
+    });
+    expect(eventStore.appendConversationFork).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['a chat of a Task a person started', 'person-task'],
+    ['an ordinary chat', 'ordinary'],
+  ])('%s still forks', async (_name, id) => {
+    const { app, eventStore } = forkApp(id);
+    const response = await fork(app, id);
+    expect(response.status).toBe(200);
+    expect(eventStore.appendConversationFork).toHaveBeenCalledOnce();
   });
 });

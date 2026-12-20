@@ -1,0 +1,21 @@
+{
+  "revision": "87bfe4ccdfef8e4b8dc3b5df78fb19454eb183b3",
+
+  "notes": [
+    {"path":"docs/privacy-policy.md","note":"Reviewed response handling against the consent, API and privacy descriptions. A 202 must confirm the pending event UUID and a 200 must confirm erasure with boolean true. Non-record bodies fail closed. The outbound data, opt-in, retention and retry windows are unchanged.","inputs":["src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed response handling against the consent, API and privacy descriptions. A 202 must confirm the pending event UUID and a 200 must confirm erasure with boolean true. Non-record bodies fail closed. The outbound data, opt-in, retention and retry windows are unchanged.","inputs":["src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed response handling against the consent, API and privacy descriptions. A 202 must confirm the pending event UUID and a 200 must confirm erasure with boolean true. Non-record bodies fail closed. The outbound data, opt-in, retention and retry windows are unchanged.","inputs":["src-server/services/installation-analytics.ts"]},
+
+    {"path":"docs/guides/release-rings.md","note":"Verified the real sender against an isolated receiver through a lost reply, a mismatched event ID and an unconfirmed deletion. The pending event and deletion state survive until confirmed. This is local evidence only. Packaged host qualification remains required.","inputs":["deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Verified the real sender against an isolated receiver through a lost reply, a mismatched event ID and an unconfirmed deletion. The pending event and deletion state survive until confirmed. This is local evidence only. Packaged host qualification remains required.","inputs":["deploy/telemetry-worker/test/station-sender.test.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the shared error component and Settings query after a failed read. Retry refetches status within the current authority scope and leaves opt-in and deletion actions separate.","inputs":["src-ui/src/views/settings/InstallationAnalytics.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the shared error component and Settings query after a failed read. Retry refetches status within the current authority scope and leaves opt-in and deletion actions separate.","inputs":["src-ui/src/views/settings/InstallationAnalytics.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"The new regression test reproduced a failed status render, then passed with the SDK Retry action. Both calls are status reads. No consent or delivery settings change.","inputs":["src-ui/src/views/settings/__tests__/InstallationAnalytics.test.tsx"]}
+  ]
+}

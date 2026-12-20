@@ -186,10 +186,9 @@ their search terms and `highlight=` links still land.
 
 ## Density and motion
 
-The Appearance page's Display section holds two more choices (#4692), saved
-like the mode: in the device envelope, or in the signed-in person's account
-preferences, which keep them in the same sibling file as the color theme so
-an older server never parses them.
+**Appearance → Layout and motion** includes Density and Motion (#4692).
+Like Mode, both are saved on the device or in the signed-in person’s account
+preferences, in the same file as the color theme.
 
 - **Density.** Comfortable, the default, sets a 13px body size: `--st-body`,
   which reads the shared kit's `--k-text-sm`. Compact is the kit's 12.5px body; `--st-meta`
@@ -211,7 +210,20 @@ an older server never parses them.
   can settle. [`prefersReducedMotion()`](../../src-ui/src/lib/reduced-motion.ts)
   reports the preference to script-driven motion. Component stylesheets that
   key their own rules directly on the media query still follow only the device.
-  There is no choice that overrides a device asking for reduced motion.
+  The shared kit's `--k-dur*` tokens (from `@kontourai/ui` 1.21) collapse
+  under both triggers as well.
+  Expressive sets `data-motion="expressive"`. It is offered to everyone and,
+  only while the device does not ask for reduced motion, adds the page and
+  component transitions
+  ([motion](../design/motion.md#expressive-component-transitions)):
+  [`applyMotion`](../../src-ui/src/lib/display-preferences.ts) fetches their
+  stylesheet and scripts the first time Expressive applies, every rule in it and in
+  `app-shell/view-transitions.css` sits inside
+  `prefers-reduced-motion: no-preference`, and
+  [`prefersExpressiveMotion()`](../../src-ui/src/lib/reduced-motion.ts)
+  answers script the same way. With the Notification inbox preview it also
+  adds extra feedback on alerts. The setting is saved with the account. No
+  choice overrides a device asking for reduced motion.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) stamps both before
 first paint, from the same envelope or account cache as the mode, and
@@ -221,7 +233,9 @@ with the color theme, keeps them following the settings store. Evidence:
 measures the applied sizes and the startup stamp in Chromium;
 [AppearancePage.test.tsx](../../src-ui/src/__tests__/AppearancePage.test.tsx)
 and [appearance-page-keyboard.test.ts](../../src-ui/src/__tests__/appearance-page-keyboard.test.ts)
-cover the controls, keyboard use, 44px hit areas and a reload.
+cover the controls, keyboard use, 44px hit areas and a reload; the keyboard
+suite also chooses Expressive and checks that the device's reduced-motion
+request turns its transitions off and back on.
 
 ## Text size and fonts
 
@@ -267,11 +281,14 @@ account file and no server state, so an older server is unaffected.
   stack, so kit components follow. With no choice nothing is set on the root
   and each keeps its own face: Station's chrome is DM Sans and
   JetBrains Mono, while kit components still read the kit's Hanken Grotesk and
-  IBM Plex Mono, an existing difference this setting does not remove. A custom
-  name is validated, never escaped: letters, digits, spaces and `. _ + -`, up
-  to 64 characters, and it is applied inside quotes with a generic fallback.
-  Anything else is the default. The terminal view draws on a canvas with its own
-  font and is not affected.
+  IBM Plex Mono, an existing difference this setting does not remove. Each of
+  those four faces has a metric-matched local fallback second in its stack
+  ([fonts.css](../../src-ui/src/fonts.css)), so its swap keeps line heights
+  and moves text width only slightly; tokens.css restates the kit stacks to
+  add them. A custom name is validated, never escaped: letters, digits, spaces
+  and `. _ + -`, up to 64 characters, and it is applied inside quotes with a
+  generic fallback. Anything else is the default. The terminal view draws on a
+  canvas with its own font and is not affected.
 
 [startup-theme.js](../../src-ui/public/startup-theme.js) applies all three before
 first paint from the device envelope (the account appearance cache holds
@@ -313,9 +330,12 @@ disabled label can vanish); the agent guide asks for both.
 measures the guard, the palette over a named theme, suspension, the keep bar
 against hostile CSS and the countdown in Chromium.
 
-Appearance studio adds typed visual settings through a separate generated sheet
-([visual-css.ts](../../src-ui/src/lib/custom-appearance/visual-css.ts)). Its
-background is validated raster data, never an arbitrary URL. That sheet pauses
+The [visual sheet](../../src-ui/src/lib/custom-appearance/visual-css.ts)
+supports a plain workspace, a validated raster or a built-in scene.
+The desktop welcome and new homes share [River valley](../../src-ui/src/components/StationLandscape.tsx).
+[Beacon coast and Moonlit dunes](../../src-ui/src/components/StationScenes.tsx)
+use the same sky and derive their colors from the same theme tokens. The workspace loads the artwork on demand and keeps
+it hidden until the visual sheet enables it. That sheet pauses
 with CSS during decisions and is omitted from palette contrast measurements.
 The existing free-form CSS sandbox keeps its no-fetch policy and 50,000-character
 limit. The studio editor and saved library reuse the protected preview bar;
@@ -438,6 +458,8 @@ one), `--st-line`, `--st-radius-card` and `--st-elev-2`. That includes every
 feature-specific dialog skin, such as New Project, the automation form's host
 and the request and handoff dialogs: a skin sets its own width and layout, never
 its own fill, line, radius or shadow.
+The phone New Chat project picker uses the same fill and line with rounded top
+corners and `--st-elev-sheet`, which casts its shadow upward from the docked edge.
 [menu-overlay-surface.chromium.test.tsx](../../src-ui/src/__tests__/menu-overlay-surface.chromium.test.tsx)
 reads every `panelClassName` a component hands to a dialog surface and checks the
 computed result in a real engine, in both themes, so a new skin that repaints

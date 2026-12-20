@@ -1,0 +1,19 @@
+{
+  "revision": "1f92ce66ebd110babd817934996ee6d49840d652",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the StartComposer ownership and the Home and New chat model-label contracts. Sharing the ready-Agent check preserves the model and effort labels, the accessible Not reported fallback, and the picker behavior. The desktop New chat layout is unchanged by this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the StartComposer ownership and the Home and New chat model-label contracts. Sharing the ready-Agent check preserves the model and effort labels, the accessible Not reported fallback, and the picker behavior. The desktop New chat layout is unchanged by this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed the StartComposer ownership and the Home and New chat model-label contracts. Sharing the ready-Agent check preserves the model and effort labels, the accessible Not reported fallback, and the picker behavior. The desktop New chat layout is unchanged by this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed the StartComposer ownership and the Home and New chat model-label contracts. Sharing the ready-Agent check preserves the model and effort labels, the accessible Not reported fallback, and the picker behavior. The desktop New chat layout is unchanged by this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed the StartComposer ownership and the Home and New chat model-label contracts. Sharing the ready-Agent check preserves the model and effort labels, the accessible Not reported fallback, and the picker behavior. The desktop New chat layout is unchanged by this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed the StartComposer ownership and the Home and New chat model-label contracts. Sharing the ready-Agent check preserves the model and effort labels, the accessible Not reported fallback, and the picker behavior. The desktop New chat layout is unchanged by this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the StartComposer ownership and the Home and New chat model-label contracts. Sharing the ready-Agent check preserves the model and effort labels, the accessible Not reported fallback, and the picker behavior. The desktop New chat layout is unchanged by this follow-up.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

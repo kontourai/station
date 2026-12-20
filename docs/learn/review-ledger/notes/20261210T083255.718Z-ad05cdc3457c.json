@@ -1,0 +1,107 @@
+{
+  "revision": "13d340221d87c2cf153d91f849551e2f626ecfd7",
+
+  "notes": [
+    {"path":"docs/guides/commands.md","note":"Reviewed Usage and its hidden alias against the shared command handler, relay composer gate, ACP command catalog, and the canonical chat route. The operation clears the submitted composer text and opens the selected chat without emitting a transcript item. Checked the legacy address in browser history and the retained context-compaction and authored-command entries.","inputs":["docs/guides/commands.md","src-ui/src/hooks/useSlashCommandHandler.ts","src-ui/src/hooks/useSlashCommands.ts","src-ui/src/slashCommands/usage.ts","src-ui/src/__tests__/slash-usage.test.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced the phone Actions row and context ring through ChatDock’s Usage target. The row still reports the same context share and the Usage tab replaces the Stats dialog. Existing composer focus, draft, and event ownership apply.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockContentArea.tsx","src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/contexts/navigation-store.ts","src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the new Usage route, ambient dock suppression, and the mobile inspector with the existing display and history owners. The Context meter still opens from its current placement. The action row’s label now matches the Usage destination.","inputs":["docs/design/placement.md","src-ui/src/App.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Verified the Context and cache diagnostics still use the same scoped API and poll while the chat’s Usage view is open. This correction changes the entry point. Checked that engine compaction remains preview-gated and the existing preview can display context diagnostics without measuring absent values.","inputs":["docs/guides/agent-efficiency.md","src-ui/src/components/conversation-stats/ContextCacheInspector.tsx","src-ui/src/slashCommands/builtins.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Checked the overview’s links to the maintained command guide. The guide carries the dedicated Usage action, the hidden compatibility alias and the ACP exception, with the existing API boundary.","inputs":["docs/guides/commands.md"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced the extra address into the existing fullscreen Chats outlet and verified its ambient dock suppression. The legacy path change preserves an existing URL hash and the scoped notification link handling still precedes chat hydration.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Traced the extra address into the existing fullscreen Chats outlet and verified its ambient dock suppression. The legacy path change preserves an existing URL hash and the scoped notification link handling still precedes chat hydration.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Traced the extra address into the existing fullscreen Chats outlet and verified its ambient dock suppression. The legacy path change preserves an existing URL hash and the scoped notification link handling still precedes chat hydration.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/guides/web-push-notifications.md","note":"Traced the extra address into the existing fullscreen Chats outlet and verified its ambient dock suppression. The legacy path change preserves an existing URL hash and the scoped notification link handling still precedes chat hydration.","inputs":["src-ui/src/App.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/modality-ladder.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/pane-or-shell.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the additive Usage route and Stats alias in the resolver. Existing destination paths, legacy connection and project routes, and app-shell navigation choices continue through their original handlers. The compatibility path retains the chat selector.","inputs":["src-ui/src/app-shell/routing.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the inspector selection, ring and phone menu routing, and chat scope used by the Usage tab. Session storage, workspace preview assumptions for the Chats address, Project selection, connection authority and dependent panes still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the inspector selection, ring and phone menu routing, and chat scope used by the Usage tab. Session storage, workspace preview assumptions for the Chats address, Project selection, connection authority and dependent panes still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the inspector selection, ring and phone menu routing, and chat scope used by the Usage tab. Session storage, workspace preview assumptions for the Chats address, Project selection, connection authority and dependent panes still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the inspector selection, ring and phone menu routing, and chat scope used by the Usage tab. Session storage, workspace preview assumptions for the Chats address, Project selection, connection authority and dependent panes still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the inspector selection, ring and phone menu routing, and chat scope used by the Usage tab. Session storage, workspace preview assumptions for the Chats address, Project selection, connection authority and dependent panes still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the inspector selection, ring and phone menu routing, and chat scope used by the Usage tab. Session storage, workspace preview assumptions for the Chats address, Project selection, connection authority and dependent panes still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the inspector selection, ring and phone menu routing, and chat scope used by the Usage tab. Session storage, workspace preview assumptions for the Chats address, Project selection, connection authority and dependent panes still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the inspector selection, ring and phone menu routing, and chat scope used by the Usage tab. Session storage, workspace preview assumptions for the Chats address, Project selection, connection authority and dependent panes still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the inspector selection, ring and phone menu routing, and chat scope used by the Usage tab. Session storage, workspace preview assumptions for the Chats address, Project selection, connection authority and dependent panes still use their existing owners.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the replacement of the obsolete modal-open flag with the existing ring action callback. Chat selection and transcript rendering still follow the same body boundary.","inputs":["src-ui/src/components/chat-dock/ChatDockContentArea.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Usage row’s accessible name, visibility and action against the current ring facts and mobile sheet. The same observed percentage remains in the row.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the Usage row’s accessible name, visibility and action against the current ring facts and mobile sheet. The same observed percentage remains in the row.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the Usage row’s accessible name, visibility and action against the current ring facts and mobile sheet. The same observed percentage remains in the row.","inputs":["src-ui/src/components/chat-dock/ChatDockMobileOverflowSheet.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Traced removal of the old Stats modal state from production callers and retained composer ring ownership. The change introduces no route action in the reader body, and the paired Station and retained snapshot selection still come from the existing connection owner.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced removal of the old Stats modal state from production callers and retained composer ring ownership. The change introduces no route action in the reader body, and the paired Station and retained snapshot selection still come from the existing connection owner.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Traced removal of the old Stats modal state from production callers and retained composer ring ownership. The change introduces no route action in the reader body, and the paired Station and retained snapshot selection still come from the existing connection owner.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced removal of the old Stats modal state from production callers and retained composer ring ownership. The change introduces no route action in the reader body, and the paired Station and retained snapshot selection still come from the existing connection owner.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Traced removal of the old Stats modal state from production callers and retained composer ring ownership. The change introduces no route action in the reader body, and the paired Station and retained snapshot selection still come from the existing connection owner.","inputs":["src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"Checked that a compatibility redirect replaces the old path while preserving the fragment, route queries and history entry. Existing guard, focus restore and navigation owner boundaries still apply.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked that a compatibility redirect replaces the old path while preserving the fragment, route queries and history entry. Existing guard, focus restore and navigation owner boundaries still apply.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/design/placement.md","note":"Checked that a compatibility redirect replaces the old path while preserving the fragment, route queries and history entry. Existing guard, focus restore and navigation owner boundaries still apply.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked that a compatibility redirect replaces the old path while preserving the fragment, route queries and history entry. Existing guard, focus restore and navigation owner boundaries still apply.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked that a compatibility redirect replaces the old path while preserving the fragment, route queries and history entry. Existing guard, focus restore and navigation owner boundaries still apply.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked that a compatibility redirect replaces the old path while preserving the fragment, route queries and history entry. Existing guard, focus restore and navigation owner boundaries still apply.","inputs":["src-ui/src/contexts/navigation-store.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the local Usage action’s dispatch before relay passthrough, and the chat’s normal turn and composer persistence path after it. Engine sends, Skill body reads, and runtime binding ownership still follow their original seams.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the local Usage action’s dispatch before relay passthrough, and the chat’s normal turn and composer persistence path after it. Engine sends, Skill body reads, and runtime binding ownership still follow their original seams.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the local Usage action’s dispatch before relay passthrough, and the chat’s normal turn and composer persistence path after it. Engine sends, Skill body reads, and runtime binding ownership still follow their original seams.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Reviewed the local Usage action’s dispatch before relay passthrough, and the chat’s normal turn and composer persistence path after it. Engine sends, Skill body reads, and runtime binding ownership still follow their original seams.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the local Usage action’s dispatch before relay passthrough, and the chat’s normal turn and composer persistence path after it. Engine sends, Skill body reads, and runtime binding ownership still follow their original seams.","inputs":["src-ui/src/hooks/useChatInput.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Reviewed the canonical Usage command in both the Station and ACP catalog groups and hidden legacy alias. The projection keeps existing engine capability gates and Skill diagnostics.","inputs":["src-ui/src/hooks/useSlashCommands.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the canonical Usage command in both the Station and ACP catalog groups and hidden legacy alias. The projection keeps existing engine capability gates and Skill diagnostics.","inputs":["src-ui/src/hooks/useSlashCommands.ts"]}
+  ]
+}

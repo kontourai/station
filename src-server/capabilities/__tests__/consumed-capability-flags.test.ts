@@ -74,7 +74,10 @@ import { ProjectService } from '../../services/projects/project-service.js';
 import { ReadMarkerService } from '../../services/read-markers/read-marker-service.js';
 import { FileReadMarkerStore } from '../../services/read-markers/read-marker-store.js';
 import { createRemoteStationForwarder } from '../../services/remote-stations/remote-station-forwarder.js';
-import { EnvironmentSecurityService } from '../../services/ssh/environment-security-service.js';
+import {
+  EnvironmentSecurityService,
+  HOST_STATION_COMPATIBILITY,
+} from '../../services/ssh/environment-security-service.js';
 import {
   resolveStationCapabilityFlags,
   STATION_CAPABILITY_FLAGS,
@@ -188,7 +191,11 @@ const CONSUMED_FLAGS: Record<
                 },
               }
             : {
+                schemaVersion: 1,
                 environmentId: 'receiver',
+                authentication: { scheme: 'bearer', protocolVersion: 1 },
+                transports: { http: 1, sse: 1, websocket: 1 },
+                compatibility: HOST_STATION_COMPATIBILITY,
                 capabilities: { delegationLocalConversationV1: true },
               },
         ),
@@ -246,7 +253,11 @@ const CONSUMED_FLAGS: Record<
               },
             )
           : Response.json({
+              schemaVersion: 1,
               environmentId: 'receiver',
+              authentication: { scheme: 'bearer', protocolVersion: 1 },
+              transports: { http: 1, sse: 1, websocket: 1 },
+              compatibility: HOST_STATION_COMPATIBILITY,
               capabilities: { conversationStationHandoff: true },
             }),
       );
@@ -264,6 +275,7 @@ const CONSUMED_FLAGS: Record<
           : { select: (branches) => branches.enabled() },
         handoff: {
           readSource: async () => ({
+            isCurrent: () => true,
             agentSlug: 'helper',
             title: 'Plan',
             messages: [
@@ -285,6 +297,63 @@ const CONSUMED_FLAGS: Record<
     } finally {
       fetch.mockRestore();
     }
+  },
+  conversationStationCheckpoint: async ({ hosted }) => {
+    const peer = {
+      environmentId: 'receiver',
+      apiBase: 'https://receiver.test',
+      credential: 'peer-credential-for-test',
+      scope: 'orchestration:read orchestration:operate',
+      label: 'Receiver',
+      createdAt: 1,
+      updatedAt: 1,
+    };
+    const peers = { get: () => peer };
+    const patch = 'diff --git a/file b/file\n@@ -1 +1 @@\n-before\n+after\n';
+    const app = createPeerChatRoutes({
+      peers,
+      remote: createRemoteStationForwarder({
+        peers,
+        ssh: { list: () => [], connect: vi.fn() },
+      }),
+      current: () => true,
+      owner: () => true,
+      preview: hosted
+        ? undefined
+        : { select: (branches) => branches.enabled() },
+      handoff: {
+        readSource: async () => ({
+          agentSlug: 'helper',
+          title: 'Plan',
+          isCurrent: () => true,
+          messages: [
+            { id: 'm1', role: 'user', parts: [{ type: 'text', text: 'Hi' }] },
+          ],
+          completedTurn: {
+            threadId: 's1',
+            turnId: 't1',
+            checkpoint: [{ sessionId: 's1', sequence: 2 }],
+          },
+        }),
+        patchPreview: { select: (branches) => branches.enabled() },
+        readPatch: async () => ({
+          patch,
+          revision: 'a'.repeat(64),
+          current: () => true,
+        }),
+      },
+    });
+    const reply = await app.request('/receiver/conversation-handoffs', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        reviewKey: 'inspect',
+        conversationId: 'one',
+        targetAgent: 'helper',
+      }),
+    });
+    const body = (await reply.json()) as { data?: { patch?: string } };
+    return reply.status === 200 && body.data?.patch === patch;
   },
   delegationLocalConversationV1: async (deployment) => {
     let submitted = false;
@@ -318,6 +387,38 @@ const CONSUMED_FLAGS: Record<
       body: JSON.stringify({ kind: 'follow-up', key: 'one', message: 'Hello' }),
     });
     return submitted;
+  },
+  delegationAttemptSettlement: async (deployment) => {
+    const attemptId = '57b79656-4ca1-4274-b4e4-624f0cf98332';
+    const taskId = 'task:6350406b-51fa-4a6a-8c28-604e39745b6b';
+    const turnId = 'accepted-turn';
+    const routes = orchestrationRoutes(
+      deployment,
+      {},
+      {
+        resolveInboundDelegationDevice: () => ({ id: 'original-grant' }),
+        lookupDelegationAttempt: async () => ({
+          attemptId,
+          state: 'accepted',
+          taskId,
+          turnId,
+        }),
+        observeDelegatedTask: async (input: { settlementTurnId?: string }) => ({
+          taskId,
+          resultSettlement: { turnId: input.settlementTurnId },
+        }),
+      },
+    );
+    const response = await routes.request(
+      `/delegations/${encodeURIComponent(taskId)}?includeSettlement=1&settlementAttemptId=${attemptId}`,
+    );
+    if (response.status === 403) return false;
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      success: true,
+      data: { taskId, resultSettlement: { turnId } },
+    });
+    return true;
   },
   // GET /api/knowledge/memory/queue answers only where the Private memory
   // preview is bound, which is personal hosts; hosted deployments never bind it.
@@ -1375,6 +1476,94 @@ const CONSUMED_FLAGS: Record<
     });
     return response.status === 201;
   },
+  // POST /api/me/layouts/reorder stores the caller's app order, with the
+  // Plugin apps preview on, and the list answers in it.
+  personalAppOrder: async () => {
+    const home = makeTempDir('app-order-flag-');
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+      },
+    );
+    const post = (path: string, body: unknown) =>
+      routes.request(path, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    await post('/layouts', { slug: 'alpha', name: 'Alpha' });
+    await post('/layouts', { slug: 'bravo', name: 'Bravo' });
+    const response = await post('/layouts/reorder', {
+      slugs: ['bravo', 'alpha'],
+    });
+    const listed = (await (await routes.request('/layouts')).json()) as {
+      data: Array<{ slug: string }>;
+    };
+    return (
+      response.status === 200 &&
+      listed.data.map((item) => item.slug).join() === 'bravo,alpha'
+    );
+  },
+  // GET /api/me/layouts/from-plugin-pane/boards names an app Add to my apps
+  // made, and POST /api/me/layouts/from-plugin-pane/remove takes it away.
+  pluginPaneAppRemoval: async () => {
+    const home = makeTempDir('pane-app-removal-flag-');
+    const routes = createPersonalLayoutRoutes(
+      ownedLayoutStore(new FileStorageAdapter(home)),
+      {
+        resolvePrincipal: () => humanPrincipal('test', 'owner', 'Owner'),
+        listAgents: async () => [],
+        paneAppsEnabled: () => true,
+      },
+    );
+    await routes.request('/layouts', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        slug: 'drops',
+        name: 'Drops',
+        config: {
+          plugin: 'drops',
+          paneApp: {
+            plugin: 'drops',
+            paneId: 'drops-workspace',
+            component: 'drops-workspace',
+            name: 'Drops',
+          },
+          tabs: [
+            {
+              id: 'main',
+              label: 'Drops',
+              component: { kind: 'plugin-component', name: 'drops-workspace' },
+            },
+          ],
+        },
+      }),
+    });
+    const listed = await routes.request(
+      '/layouts/from-plugin-pane/boards?plugin=drops',
+    );
+    const named = (await listed.json()) as {
+      data?: { remove?: { slug: string }[] };
+    };
+    const removal = await routes.request('/layouts/from-plugin-pane/remove', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        plugin: 'drops',
+        slugs: (named.data?.remove ?? []).map((board) => board.slug),
+      }),
+    });
+    const removed = (await removal.json()) as { data?: { removed?: string[] } };
+    return (
+      listed.status === 200 &&
+      removal.status === 200 &&
+      removed.data?.removed?.[0] === 'drops'
+    );
+  },
   // POST /api/diagnostics/troubleshoot/prepare writes a run and answers the
   // seed wherever the runtime mounts it with a troubleshoot service.
   troubleshootPrepare: async () => {
@@ -1482,7 +1671,9 @@ describe('consumed capability flags match what their routes serve', () => {
   const EXPECTED: Record<string, Record<'personal' | 'hosted', boolean>> = {
     peerChatTunnelV1: { personal: true, hosted: false },
     delegationLocalConversationV1: { personal: true, hosted: false },
+    delegationAttemptSettlement: { personal: true, hosted: false },
     conversationStationHandoff: { personal: true, hosted: false },
+    conversationStationCheckpoint: { personal: true, hosted: false },
     childWorkSteering: { personal: true, hosted: true },
     privateMemoryReview: { personal: true, hosted: false },
     privateOperationalOutcomes: { personal: true, hosted: true },
@@ -1513,7 +1704,9 @@ describe('consumed capability flags match what their routes serve', () => {
     pluginAgentEngines: { personal: true, hosted: true },
     pluginRegistryAgentEngines: { personal: true, hosted: true },
     pluginPaneApps: { personal: true, hosted: true },
+    personalAppOrder: { personal: true, hosted: true },
     pluginLayoutApps: { personal: true, hosted: true },
+    pluginPaneAppRemoval: { personal: true, hosted: true },
   };
 
   test('every flag a deployment withdraws has a row', () => {

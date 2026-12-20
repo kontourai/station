@@ -10,11 +10,13 @@
  */
 
 import { execFileSync } from 'node:child_process';
+import { hash } from 'node:crypto';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { CheckpointIndexStore } from '../checkpoint-index-store.js';
 import { listThreadRecordsWithObjectStatus } from '../checkpoint-read.js';
@@ -22,6 +24,7 @@ import {
   type CheckpointCaptureResult,
   CheckpointRefStore,
 } from '../checkpoint-ref-store.js';
+import { CheckpointRestoreService } from '../checkpoint-restore.js';
 import {
   createThreadWorkingDirectoryResolver,
   TurnCheckpointCaptureCoordinator,
@@ -30,6 +33,7 @@ import {
 } from '../turn-checkpoint-capture.js';
 
 const tempDirs: string[] = [];
+const makeTempDir = trackTempDirs();
 
 function newIndexStore(): CheckpointIndexStore {
   const dir = mkdtempSync(join(tmpdir(), 'station-turn-cp-'));
@@ -39,6 +43,7 @@ function newIndexStore(): CheckpointIndexStore {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 afterAll(() => {
@@ -672,6 +677,145 @@ describe('createThreadWorkingDirectoryResolver', () => {
   });
 });
 
+describe('turn patches from real Git checkpoints', () => {
+  it('isolates edits to the same file, a rename, and a delete across two recorded turns', async () => {
+    const repo = makeTempDir('station-turn-patch-repo-');
+    const home = makeTempDir('station-turn-patch-home-');
+    const globalConfig = join(home, 'empty.gitconfig');
+    writeFileSync(globalConfig, '');
+    vi.stubEnv('GIT_CONFIG_GLOBAL', globalConfig);
+    const git = (...args: string[]) =>
+      execFileSync('git', args, { cwd: repo, windowsHide: true });
+    const shared = join(repo, 'shared.txt');
+    const deleted = join(repo, 'delete.txt');
+    git('init', '-q', '-b', 'main');
+    writeFileSync(shared, 'original\nkeep\noriginal tail\n');
+    writeFileSync(deleted, 'remove me\n');
+    writeFileSync(join(repo, 'old.txt'), 'rename me\n');
+    git('add', '-A');
+    git(
+      '-c',
+      'user.name=Checkpoint test',
+      '-c',
+      'user.email=checkpoint@test.invalid',
+      '-c',
+      'commit.gpgsign=false',
+      'commit',
+      '-qm',
+      'initial',
+    );
+    writeFileSync(join(repo, 'existing-local.txt'), 'already dirty\n');
+
+    const threadId = 'agent:1794521333066:2';
+    const indexStore = new CheckpointIndexStore(home);
+    const refStore = new CheckpointRefStore();
+    const service = new CheckpointRestoreService(indexStore, refStore, home);
+    const eventBus = new EventBus();
+    const logger = { debug: () => {}, warn: () => {} };
+    const coordinator = new TurnCheckpointCaptureCoordinator({
+      refStore,
+      indexStore,
+      resolveWorkingDirectory: () => repo,
+      logger,
+    });
+    const unsubscribe = wireTurnCheckpointCapture(
+      eventBus,
+      coordinator,
+      logger,
+    );
+
+    async function captureBoundary(
+      turnId: string,
+      method: 'turn.started' | 'turn.completed',
+    ) {
+      emitTurnEvent(eventBus, { method, threadId, turnId });
+      const phase = method === 'turn.started' ? 'baseline' : 'settle';
+      const record = await vi.waitFor(
+        () => {
+          const recorded = indexStore.readTurn(threadId, turnId)?.[phase];
+          expect(recorded).toBeDefined();
+          return recorded;
+        },
+        { timeout: 10_000 },
+      );
+      expect(record?.status).toBe('captured');
+    }
+
+    try {
+      // Wait for each observation so this test measures patch selection
+      // independently of the engine-to-capture timing tracked by #2737.
+      await captureBoundary('first', 'turn.started');
+      writeFileSync(shared, 'first turn\nkeep\noriginal tail\n');
+      git('mv', 'old.txt', 'renamed.txt');
+      await captureBoundary('first', 'turn.completed');
+
+      await captureBoundary('second', 'turn.started');
+      writeFileSync(shared, 'second turn\nkeep\nsecond tail\n');
+      rmSync(deleted);
+      await captureBoundary('second', 'turn.completed');
+    } finally {
+      unsubscribe();
+    }
+
+    writeFileSync(shared, 'later working tree\n');
+    writeFileSync(join(repo, 'unrelated.txt'), 'later file\n');
+
+    // A normal UI Session id is encoded only in Git and filenames. A raw
+    // request naming the encoded path cannot access another chat's data.
+    const restarted = new CheckpointIndexStore(home);
+    expect(restarted.listThread(threadId).map((turn) => turn.threadId)).toEqual(
+      [threadId, threadId],
+    );
+    expect(restarted.listThread(`+${hash('sha256', threadId)}`)).toEqual([]);
+    expect(restarted.listThread(threadId.toUpperCase())).toEqual([]);
+    expect(restarted.listThreadDiscovery(threadId)).toMatchObject({
+      status: 'ok',
+      records: [{ threadId }, { threadId }],
+    });
+    const patches = await Promise.all(
+      ['first', 'second'].map((turnId) =>
+        service.readTurnDiff({ threadId, turnId }),
+      ),
+    );
+    // Object ID abbreviations can vary with repository configuration.
+    expect(patches.map((patch) => patch.replace(/^index .*\n/gm, ''))).toEqual([
+      [
+        'diff --git a/old.txt b/renamed.txt',
+        'similarity index 100%',
+        'rename from old.txt',
+        'rename to renamed.txt',
+        'diff --git a/shared.txt b/shared.txt',
+        '--- a/shared.txt',
+        '+++ b/shared.txt',
+        '@@ -1,3 +1,3 @@',
+        '-original',
+        '+first turn',
+        ' keep',
+        ' original tail',
+        '',
+      ].join('\n'),
+      [
+        'diff --git a/delete.txt b/delete.txt',
+        'deleted file mode 100644',
+        '--- a/delete.txt',
+        '+++ /dev/null',
+        '@@ -1 +0,0 @@',
+        '-remove me',
+        'diff --git a/shared.txt b/shared.txt',
+        '--- a/shared.txt',
+        '+++ b/shared.txt',
+        '@@ -1,3 +1,3 @@',
+        '-first turn',
+        '+second turn',
+        ' keep',
+        '-original tail',
+        '+second tail',
+        '',
+      ].join('\n'),
+    ]);
+  }, 30_000);
+});
+
 describe('turn checkpoints in a repository that defines a filter (#2410)', () => {
   it('captures nothing, runs nothing, logs once, and tells the chat why', async () => {
     const repo = mkdtempSync(join(tmpdir(), 'station-turn-cp-filter-'));
@@ -683,7 +827,7 @@ describe('turn checkpoints in a repository that defines a filter (#2410)', () =>
     git('config', 'user.name', 'checkpoint test');
     writeFileSync(join(repo, 'committed.md'), 'base\n');
     git('add', '-A');
-    git('commit', '-q', '-m', 'base');
+    git('-c', 'commit.gpgsign=false', 'commit', '-q', '-m', 'base');
     const marker = `${repo}.clean-filter-ran`;
     tempDirs.push(marker);
     git('config', 'filter.marker.clean', `sh -c 'touch "${marker}"; cat'`);

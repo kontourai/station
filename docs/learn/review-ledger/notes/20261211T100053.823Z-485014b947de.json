@@ -1,0 +1,23 @@
+{
+  "revision": "454d5f87ed4efc8fe21c19aa7b28ff1bfaccdb0d",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Verified Return in chat belongs to the dock gear’s Chat settings dialog. Run settings owns Agent and model choices, including the empty reply trigger and the start model button when only the Agent is reported.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the Return in chat path against ChatSettingsPanel and the unrelated Agent and Model paths against Run settings.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/StartComposerParity.test.tsx","src-ui/src/components/chat-start/StartComposer.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed start captures and composer ownership. The known Agent is now announced when a model is not reported. The launch, route and existing captured visuals are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed start captures and composer ownership. The known Agent is now announced when a model is not reported. The launch, route and existing captured visuals are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-after.png","note":"Reviewed start captures and composer ownership. The known Agent is now announced when a model is not reported. The launch, route and existing captured visuals are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/new-chat-start-before.png","note":"Reviewed start captures and composer ownership. The known Agent is now announced when a model is not reported. The launch, route and existing captured visuals are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Reviewed start captures and composer ownership. The known Agent is now announced when a model is not reported. The launch, route and existing captured visuals are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Reviewed start captures and composer ownership. The known Agent is now announced when a model is not reported. The launch, route and existing captured visuals are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed start captures and composer ownership. The known Agent is now announced when a model is not reported. The launch, route and existing captured visuals are unchanged.","inputs":["src-ui/src/components/chat-start/StartComposer.tsx"]}
+  ]
+}

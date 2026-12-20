@@ -1,0 +1,19 @@
+{
+  "revision": "003f14de04d6bd9fce8af5106b8255b592c1f56e",
+
+  "notes": [
+    {"path":"docs/decisions/rc-promotion-provenance.md","note":"Checked all six telemetry files against the ordinary Vitest group and ran them with the workflow contract tests. The focused command is local guidance. The packaged-host checklist, RC archive identity and promotion attestations are unchanged.","inputs":["docs/guides/release-rings.md"]},
+
+    {"path":".veritas/README.md","note":"The workflow matches main again. The ordinary shards include all six telemetry files, so full qualification covers them without a separate conditional step. Checked the workflow guard and the existing class, reuse and promotion descriptions.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/code-quality.md","note":"The workflow matches main again. The ordinary shards include all six telemetry files, so full qualification covers them without a separate conditional step. Checked the workflow guard and the existing class, reuse and promotion descriptions.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/development.md","note":"The workflow matches main again. The ordinary shards include all six telemetry files, so full qualification covers them without a separate conditional step. Checked the workflow guard and the existing class, reuse and promotion descriptions.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/release-rings.md","note":"The workflow matches main again. The ordinary shards include all six telemetry files, so full qualification covers them without a separate conditional step. Checked the workflow guard and the existing class, reuse and promotion descriptions.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/releasing.md","note":"The workflow matches main again. The ordinary shards include all six telemetry files, so full qualification covers them without a separate conditional step. Checked the workflow guard and the existing class, reuse and promotion descriptions.","inputs":[".github/workflows/full-regression.yml"]},
+
+    {"path":"docs/guides/testing.md","note":"The workflow matches main again. The ordinary shards include all six telemetry files, so full qualification covers them without a separate conditional step. Checked the workflow guard and the existing class, reuse and promotion descriptions.","inputs":[".github/workflows/full-regression.yml"]}
+  ]
+}

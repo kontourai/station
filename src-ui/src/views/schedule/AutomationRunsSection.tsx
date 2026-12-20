@@ -1,24 +1,21 @@
 import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { useMemo, useRef, useState } from 'react';
 import { Button } from '../../components/Button';
-import {
-  CheckGlyph,
-  CloseGlyph,
-  TimeGlyph,
-  WarningGlyph,
-} from '../../components/icons/Glyph';
+import { CheckGlyph, WarningGlyph } from '../../components/icons/Glyph';
+import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { JobDetail } from '../../components/scheduler/JobDetail';
 import { useDeepLinkRunFocus } from '../../components/scheduler/useDeepLinkRunFocus';
 import {
   Empty,
-  HeldReadNote,
   ReadFailure,
   SkeletonBlock,
   useRetainedReadFailure,
 } from '../../components/state';
+import { LiveStatusGlyph } from '../../components/status/LiveStatusGlyph';
 import { useRunsQuery } from '../../hooks/useScheduler';
 import { durationText } from '../../utils/runTime';
+import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { runMoment } from './AutomationFacts';
 import {
   type AutomationRun,
@@ -39,13 +36,14 @@ const OUTCOME_WORDS: Record<AutomationRun['outcome'], string> = {
   failed: 'Failed',
   skipped: 'Skipped',
   unknown: 'Outcome unknown',
-  running: 'Running',
+  running: WORK_STATUS_WORDS.working,
 };
 
 function RunOutcomeGlyph({ outcome }: { outcome: AutomationRun['outcome'] }) {
   if (outcome === 'worked') return <CheckGlyph />;
-  if (outcome === 'failed') return <CloseGlyph />;
-  if (outcome === 'running') return <TimeGlyph />;
+  if (outcome === 'failed')
+    return <LiveStatusGlyph kind="failed" animate={false} />;
+  if (outcome === 'running') return <LiveStatusGlyph kind="working" />;
   // A routine skip is not an alarm: it is the strip's own muted cell.
   if (outcome === 'skipped')
     return (
@@ -198,10 +196,15 @@ export function AutomationRunsSection({
     />
   ) : null;
   const heldNote = (
-    <HeldReadNote
+    <HideableHeldReadNote
       className="automation-page__notice"
       since={query.dataUpdatedAt}
       failed={Boolean(failure)}
+      warning={{
+        id: 'automation-runs',
+        label: 'Runs could not be refreshed',
+        facts: [failure?.detail],
+      }}
       retrying={failure?.retrying ?? false}
       onRefresh={failure?.retryable ? () => void query.refetch() : undefined}
     />

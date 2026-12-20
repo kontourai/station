@@ -2,6 +2,8 @@
  * @vitest-environment jsdom
  */
 
+import type { RequestOpenedEvent } from '@kontourai/station-contracts/runtime-events';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import {
   act,
   cleanup,
@@ -79,31 +81,42 @@ const BROWSER_TOOL =
   'Allow all station-browser.browser_click calls for this session';
 const BROWSER_SERVER = 'Allow the Station browser for this session';
 
-/** A Bash prefix suggestion, as Claude Code sends it with an ask. */
-const rule = (ruleContent: string) => ({
-  type: 'addRules',
-  rules: [{ toolName: 'Bash', ruleContent }],
-  behavior: 'allow',
-  destination: 'localSettings',
-});
+const bashWithPrefix = {
+  payload: { toolName: 'Bash', toolInput: { command: 'npm ls react' } },
+  allowedDecisions: approvalDecisions({
+    sessionGrantLabel: WHOLE_BASH,
+    ruleGrantLabel: PREFIX,
+  }),
+};
+const bashWithoutPrefix = {
+  payload: bashWithPrefix.payload,
+  allowedDecisions: approvalDecisions({ sessionGrantLabel: WHOLE_BASH }),
+};
+const browserWithServerGrant = {
+  payload: {
+    toolName: 'mcp__station-browser__browser_click',
+    toolInput: { ref: 'e1' },
+  },
+  allowedDecisions: approvalDecisions({
+    sessionGrantLabel: BROWSER_TOOL,
+    serverGrantLabel: BROWSER_SERVER,
+  }),
+};
+const browserWithoutServerGrant = {
+  payload: browserWithServerGrant.payload,
+  allowedDecisions: approvalDecisions({ sessionGrantLabel: BROWSER_TOOL }),
+};
+const planExit = {
+  payload: { toolName: 'ExitPlanMode', toolInput: { plan: 'Step 1' } },
+  allowedDecisions: approvalDecisions(),
+};
 
-/** A plain Claude Bash ask, as the Claude adapter publishes it. */
-const claudeBash = (suggestions: unknown[]) => ({
-  toolName: 'Bash',
-  toolInput: { command: 'npm ls react' },
-  decisionReason: 'This command requires approval',
-  claudeAsk: { decisionReasonType: 'other' },
-  suggestions,
-});
+type PublishedApproval = Pick<
+  RequestOpenedEvent,
+  'payload' | 'allowedDecisions'
+>;
 
-/** A Station browser call; `stationBrowserServer` is the adapter's finding. */
-const browserCall = (authentic: boolean) => ({
-  toolName: 'mcp__station-browser__browser_click',
-  toolInput: { ref: 'e1' },
-  ...(authentic ? { stationBrowserServer: true } : {}),
-});
-
-function raise(payload: Record<string, unknown>, requestId = 'req-1') {
+function raise(approval: PublishedApproval, requestId = 'req-1') {
   handleRequestOpenedEvent('http://localhost:1', {
     eventId: `evt-${requestId}`,
     provider: 'claude',
@@ -113,12 +126,12 @@ function raise(payload: Record<string, unknown>, requestId = 'req-1') {
     requestId,
     requestType: 'approval',
     title: 'Allow a tool',
-    payload,
-  } as unknown as Parameters<typeof handleRequestOpenedEvent>[1]);
+    ...approval,
+  });
 }
 
-function openRequest(payload: Record<string, unknown>) {
-  raise(payload);
+function openRequest(approval: PublishedApproval) {
+  raise(approval);
   render(<NotificationContainer />);
   const cards = screen.getAllByTestId('toast-card');
   expect(cards).toHaveLength(1);
@@ -177,34 +190,30 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
     act(() => toastStore.clear());
   });
 
-  test('a Claude Bash ask with a prefix shows two labelled buttons, and the prefix and whole-tool grants in the menu', async () => {
-    const card = openRequest(claudeBash([rule('npm ls *')]));
+  test('a published Bash prefix grant shows two labelled buttons, and the prefix and whole-tool grants in the menu', async () => {
+    const card = openRequest(bashWithPrefix);
     expect(labelledButtons(card)).toEqual(['Deny', 'Allow once']);
     expect(await menuItems(card)).toEqual([PREFIX, WHOLE_BASH]);
   });
 
-  test('an authentic Station browser call shows the per-tool and browser grants in the menu', async () => {
-    const card = openRequest(browserCall(true));
+  test('a published Station browser grant shows the per-tool and browser grants in the menu', async () => {
+    const card = openRequest(browserWithServerGrant);
     expect(labelledButtons(card)).toEqual(['Deny', 'Allow once']);
     expect(await menuItems(card)).toEqual([BROWSER_TOOL, BROWSER_SERVER]);
   });
 
   test.each([
     [
-      'an exact-command suggestion offers no prefix grant',
-      claudeBash([rule('npm --version')]),
+      'a whole-tool grant alone offers no prefix grant',
+      bashWithoutPrefix,
       [WHOLE_BASH],
     ],
     [
-      'a browser call the adapter did not find authentic offers no browser grant',
-      browserCall(false),
+      'a published browser tool grant alone offers no browser server grant',
+      browserWithoutServerGrant,
       [BROWSER_TOOL],
     ],
-    [
-      'a plan exit offers no session grant, and so no menu',
-      { toolName: 'ExitPlanMode', toolInput: { plan: 'Step 1' } },
-      [],
-    ],
+    ['a plan exit offers no session grant, and so no menu', planExit, []],
   ] as const)('%s', async (_case, payload, grants) => {
     const card = openRequest(payload);
     expect(labelledButtons(card)).toEqual(['Deny', 'Allow once']);
@@ -212,7 +221,7 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
   });
 
   test('Deny is drawn in the danger tone, as the card and the sheet draw it', () => {
-    const card = openRequest(claudeBash([rule('npm ls *')]));
+    const card = openRequest(bashWithPrefix);
     const deny = within(card).getByRole('button', { name: 'Deny' });
     expect(deny.classList.contains('button--danger')).toBe(true);
     expect(
@@ -223,18 +232,18 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
   });
 
   test('a request joining the queue closes an open menu without answering anything', async () => {
-    const card = openRequest(claudeBash([rule('npm ls *')]));
+    const card = openRequest(bashWithPrefix);
     fireEvent.click(within(card).getByRole('button', { name: MENU }));
     expect(await screen.findAllByRole('menuitem')).toHaveLength(2);
-    act(() => raise(browserCall(true), 'req-2'));
+    act(() => raise(browserWithServerGrant, 'req-2'));
     expect(screen.getAllByTestId('toast-card')).toHaveLength(2);
     expect(screen.queryAllByRole('menuitem')).toHaveLength(0);
     expect(resolveOrchestrationRequest).not.toHaveBeenCalled();
   });
 
   test('a request leaving the queue closes the menu and returns focus to its own trigger', async () => {
-    raise(claudeBash([rule('npm ls *')]), 'req-1');
-    raise(browserCall(true), 'req-2');
+    raise(bashWithPrefix, 'req-1');
+    raise(browserWithServerGrant, 'req-2');
     render(<NotificationContainer />);
     const card = screen
       .getAllByTestId('toast-card')
@@ -257,7 +266,7 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
   });
 
   test('Escape closes an open menu first, keeping the queue open and focus on the trigger; the next Escape closes the queue', async () => {
-    const card = openRequest(claudeBash([rule('npm ls *')]));
+    const card = openRequest(bashWithPrefix);
     const queue = screen.getByRole('button', { name: '1 pending approval' });
     fireEvent.click(queue);
     expect(queue.getAttribute('aria-expanded')).toBe('true');
@@ -275,7 +284,7 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
   });
 
   test("the menu's Escape is marked handled, so a listener running after it can leave it alone", async () => {
-    const card = openRequest(claudeBash([rule('npm ls *')]));
+    const card = openRequest(bashWithPrefix);
     fireEvent.click(within(card).getByRole('button', { name: MENU }));
     const [first] = await screen.findAllByRole('menuitem');
     const press = new KeyboardEvent('keydown', {
@@ -291,7 +300,7 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
   });
 
   test('the queue leaves an Escape something already handled, even with no menu open', () => {
-    openRequest(claudeBash([rule('npm ls *')]));
+    openRequest(bashWithPrefix);
     const queue = screen.getByRole('button', { name: '1 pending approval' });
     fireEvent.click(queue);
     expect(queue.getAttribute('aria-expanded')).toBe('true');
@@ -310,7 +319,7 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
   });
 
   test('an outside press with a menu open closes only the menu; the next one closes the queue', async () => {
-    const card = openRequest(claudeBash([rule('npm ls *')]));
+    const card = openRequest(bashWithPrefix);
     const queue = screen.getByRole('button', { name: '1 pending approval' });
     fireEvent.click(queue);
     fireEvent.click(within(card).getByRole('button', { name: MENU }));
@@ -332,12 +341,12 @@ describe('chat-14: the approval toast offers Allow once, Deny and one menu of se
   });
 
   test.each([
-    ['Allow once', claudeBash([rule('npm ls *')]), 'accept', undefined],
-    ['Deny', claudeBash([rule('npm ls *')]), 'decline', undefined],
-    [PREFIX, claudeBash([rule('npm ls *')]), 'acceptForSession', 'rule'],
-    [WHOLE_BASH, claudeBash([rule('npm ls *')]), 'acceptForSession', undefined],
-    [BROWSER_TOOL, browserCall(true), 'acceptForSession', undefined],
-    [BROWSER_SERVER, browserCall(true), 'acceptForSession', 'server'],
+    ['Allow once', bashWithPrefix, 'accept', undefined],
+    ['Deny', bashWithPrefix, 'decline', undefined],
+    [PREFIX, bashWithPrefix, 'acceptForSession', 'rule'],
+    [WHOLE_BASH, bashWithPrefix, 'acceptForSession', undefined],
+    [BROWSER_TOOL, browserWithServerGrant, 'acceptForSession', undefined],
+    [BROWSER_SERVER, browserWithServerGrant, 'acceptForSession', 'server'],
   ] as const)(
     '"%s" sends its own decision and scope',
     async (label, payload, decision, scope) => {

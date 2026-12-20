@@ -1,0 +1,33 @@
+{
+  "revision": "2878e3e9c1a4f43928b51c60ce749e9d193a6438",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"#6081 follow-up: the required-name refusal moved from createMCPTransport into the shared stdio pre-spawn plan as UnsavedToolServerSecureFieldError. The overview's tool-server row is unchanged and still accurate.","inputs":["docs/architecture.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"#6081 follow-up: the shared stdio plan now also refuses an unsaved required secure field for both the managed and workload-owned (Strands) launch; the workload process fixture's ?owned=1 case runs the shipping workload-owned transport through the real scope launcher. Module ownership and custody claims are unchanged.","inputs":["docs/architecture/module-map.md","packages/shared/src/mcp-connection.ts","src-server/services/infra/__tests__/workload-resources.process.test.ts"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"#2901 follow-up: the catalogue now refuses a plugin pane or layout tab whose descriptor id is a Kit pane's and resolves Kit occurrences from the Kit lifecycle record first. Plugin visibility still comes only from the server's caller-bound grant policy; the context's claims remain accurate.","inputs":["docs/contexts/workspace-surfaces/CONTEXT.md","src-server/services/projects/workspace-pane-catalog.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"#6081 follow-up touches only the stdio pre-spawn checks in mcp-connection.ts; resource loading, CSP and transcript preview claims are unaffected.","inputs":["docs/design/mcp-ui-host.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"#2901: the workspace pane catalogue preflight now also reports a manifest pane id in the reserved Kit namespace (pane:plugin%3A<name>:portable:<view>), which the install transaction refuses like any catalogue conflict, and detectPluginConflicts reports a legacy layout slug portable. The lifecycle stages and conflict handling this design describes are otherwise unchanged.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/plugin-source.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"#6081 follow-up: an argument naming a declared secure field that was never saved is refused before launch on both runtimes and now reports Station's own message (Save the secure environment fields before checking the tool server.) instead of a generic connection failure. The guide's secure reference workflow and missing-value instruction remain accurate.","inputs":["docs/guides/connections.md","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"#6081 follow-up: tool-server-oauth.ts now passes UnsavedToolServerSecureFieldError through its failure capture like the other Station-owned argument errors. The advisory's OAuth issuer-binding and override claims are unchanged; the Strands stdio caller uses the patched client 2.4.0 transport.","inputs":["docs/guides/dependency-security.md","packages/shared/src/mcp-connection.ts","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/guides/development.md","note":"#6081 follow-up: the workload process fixture's MCP leader case now runs the shipping workload-owned stdio transport (?owned=1) with a secure argument reference instead of the v1 SDK transport. The fixture remains a Linux systemd process fixture, not a cross-platform qualification receipt, as the guide says.","inputs":["docs/guides/development.md","packages/shared/src/mcp-connection.ts","src-server/services/infra/__tests__/workload-resources.process.test.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"#2901: added that the layout slug portable is reserved for Kit panes, the preview reports it, and a colliding tab pane is left out of the catalogue; checked against plugin-source.ts and workspace-pane-catalog.ts. #6081 follow-up error pass-through does not change plugin guidance.","inputs":["docs/guides/plugins.md","packages/shared/src/mcp-connection.ts","src-server/services/plugins/plugin-source.ts","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"#6081 follow-up adapts one case of workload-resources.process.test.ts (?legacy=1 to ?owned=1). Lanes, classification and the fixture's Linux-only scope are unchanged.","inputs":["docs/guides/testing.md","src-server/services/infra/__tests__/workload-resources.process.test.ts"]},
+
+    {"path":"docs/guides/workspace-pane-authoring.md","note":"#2901 follow-up: Kit pane identity is reserved in the catalogue; a plugin pane with a Kit pane id is refused rather than merged or thrown. The guide's portable pane declarations and examples do not use the portable group, so no prose change.","inputs":["docs/guides/workspace-pane-authoring.md","src-server/services/projects/workspace-pane-catalog.ts"]},
+
+    {"path":"docs/reference/config.md","note":"#6081 follow-up: the Strands loader also passes requiredEnvNames to the custody; no configuration key or default changed.","inputs":["docs/reference/config.md","src-server/runtime/frameworks/strands-tool-loader.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"#6081 follow-up: documented UnsavedToolServerSecureFieldError for a reference to an unsaved requiredEnvNames field, and the required option of createWorkloadOwnedStdioTransport; checked against mcp-connection.ts and the Strands loader.","inputs":["docs/reference/shared.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"#2901: added that the portable group and layout slug are reserved for Kit panes and that Station refuses a plugin pane with that id shape; regenerated station-docs-content.ts. Checked against isPortableKitPaneId and the install preflight.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

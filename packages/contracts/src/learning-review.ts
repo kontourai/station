@@ -288,8 +288,40 @@ export type LearningReviewSourceSelection =
       turnId: string;
       ratingId: string;
     };
+/** The exact source line in a Task brief, without its Markdown quote marker. */
+export function formatLearningCitation(ref: LearningReviewRevisionRef): string {
+  return `Source: ${ref.authority}, learning ${ref.id}, revision ${ref.revision}`;
+}
+
+/** Only the reviewed wording and attribution cross the owner review boundary. */
+export interface PublishedLessonSummary {
+  ref: LearningReviewRevisionRef;
+  title: string;
+}
+export interface PublishedLesson extends PublishedLessonSummary {
+  body: string;
+  publishedAt: string;
+  curator: string;
+  author: string;
+  source: {
+    taskId: string;
+    recordKind: 'decision' | 'dead-end';
+    version: number;
+    revision: string;
+  };
+  replaces: LearningReviewRevisionRef[];
+}
+export interface PublishedLessonsView {
+  projectId: string;
+  lessons: PublishedLessonSummary[];
+  selected?: PublishedLesson;
+}
+
 export interface LearningReviewProposalInput {
-  expectedSourceRef?: LearningReviewRevisionRef;
+  /** Bind publication to this proposal. Activation must confirm the same audience. */
+  publishToProject?: true;
+  /** Exact reference returned by preparing the source in this Project. */
+  expectedSourceRef: LearningReviewRevisionRef;
   intentId: string;
   learningId: string;
   source: LearningReviewSourceSelection;
@@ -308,7 +340,7 @@ export type LearningReviewIntentInput = {
       evidence: LearningReviewRevisionRef[];
     }
   | { action: 'approve' | 'reject'; rationale: string }
-  | { action: 'activate' }
+  | { action: 'activate'; publishToProject?: true }
   | {
       action: 'observe-effect';
       assessment: LearningReviewEffectObservation['assessment'];

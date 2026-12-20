@@ -42,3 +42,18 @@ export function freeAutomationName(
   }
   return undefined;
 }
+
+export function suggestAutomationName(prompt: string): string {
+  const first = prompt.trim().split(/[.!?](?:\s|$)|\r?\n/, 1)[0];
+  const words = first
+    .replace(/^please\b[\s,:-]*/i, '')
+    .trim()
+    .split(/\s+/);
+  const short = words.slice(0, 6).join(' ');
+  const capped =
+    short.length > 48
+      ? short.slice(0, 49).replace(/\S+$/, '').trimEnd()
+      : short;
+  const name = capped.replace(/[\p{P}\s]+$/u, '');
+  return name ? name[0].toLocaleUpperCase() + name.slice(1) : '';
+}

@@ -228,6 +228,34 @@ describe('extension notification bindings', () => {
         observedAgainst: ['acp-adapter-events'],
         evidence: 'station-session-source-emitter',
       },
+      {
+        namespace: 'claude-transcript',
+        type: 'background-task-finished',
+        consumer: 'transcript.marker',
+        observedAgainst: ['claude-transcript-session-source'],
+        evidence: 'station-session-source-emitter',
+      },
+      {
+        namespace: 'claude-transcript',
+        type: 'background-task-failed',
+        consumer: 'transcript.marker',
+        observedAgainst: ['claude-transcript-session-source'],
+        evidence: 'station-session-source-emitter',
+      },
+      {
+        namespace: 'claude-transcript',
+        type: 'background-task-stopped',
+        consumer: 'transcript.marker',
+        observedAgainst: ['claude-transcript-session-source'],
+        evidence: 'station-session-source-emitter',
+      },
+      {
+        namespace: 'claude-transcript',
+        type: 'background-task-update',
+        consumer: 'transcript.marker',
+        observedAgainst: ['claude-transcript-session-source'],
+        evidence: 'station-session-source-emitter',
+      },
       // Engine-extension rows whose consumer is implemented today: the
       // canonical-event consumers the ACP mapper publishes, and the
       // notifications Station accepts as host chrome.

@@ -1,0 +1,7 @@
+{
+  "revision": "a0e23151778911dc8eed22e59f09baa2ebf4e66d",
+
+  "notes": [
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the responsive and touch-target guidance after the remaining wrapped settings comment was updated. There is no CSS rule change.","inputs":["src-ui/src/components/control-surfaces.css"]}
+  ]
+}

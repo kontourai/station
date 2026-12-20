@@ -2,6 +2,8 @@ export const INVITATION_STATE_KEY = 'station-pending-project-invitation';
 export interface SharedWorkDestination {
   projectId: string;
   shareId?: string;
+  discussion?: string;
+  accepted?: string;
 }
 
 function boundedId(value: unknown): string | undefined {
@@ -10,14 +12,55 @@ function boundedId(value: unknown): string | undefined {
     : undefined;
 }
 
-export function rememberSharedWork(destination?: SharedWorkDestination) {
+export function sharedWorkDestination(
+  fragment: URLSearchParams,
+): SharedWorkDestination | undefined {
+  const projectId = boundedId(fragment.get('project'));
+  const shareId = boundedId(fragment.get('share'));
+  const discussion = fragment.get('discussion');
+  // A discussion link carries exactly project, share and discussion, so it
+  // never combines with an accepted-answer link.
+  if (
+    discussion !== null &&
+    (!shareId || fragment.size !== 3 || !/^[0-9a-f]{64}$/.test(discussion))
+  )
+    return undefined;
+  const accepted = fragment.get('accepted');
+  if (
+    !projectId ||
+    fragment.getAll('project').length !== 1 ||
+    (accepted !== null &&
+      (!shareId ||
+        !/^[0-9a-f]{64}$/.test(accepted) ||
+        fragment.getAll('accepted').length !== 1)) ||
+    (fragment.has('share') &&
+      (!shareId || fragment.getAll('share').length !== 1))
+  )
+    return undefined;
+  return {
+    projectId,
+    shareId,
+    ...(discussion ? { discussion } : {}),
+    ...(accepted ? { accepted } : {}),
+  };
+}
+
+export function sharedWorkPath(destination?: SharedWorkDestination) {
   const fragment = new URLSearchParams();
   if (destination) fragment.set('project', destination.projectId);
   if (destination?.shareId) fragment.set('share', destination.shareId);
+  if (destination?.shareId && destination.discussion)
+    fragment.set('discussion', destination.discussion);
+  if (destination?.accepted && destination.shareId)
+    fragment.set('accepted', destination.accepted);
+  return `/account${fragment.size ? `#${fragment}` : ''}`;
+}
+
+export function rememberSharedWork(destination?: SharedWorkDestination) {
   window.history.replaceState(
     window.history.state,
     '',
-    `/account${fragment.size ? `#${fragment}` : ''}`,
+    sharedWorkPath(destination),
   );
 }
 
@@ -31,7 +74,17 @@ export function readAccountEntryContinuation() {
     query.delete('error_description');
     query.delete('error_uri');
   }
-  const provided = fragment.get('invitation');
+  const discussionLink =
+    window.location.pathname === '/account' && fragment.has('discussion');
+  const provided = discussionLink ? null : fragment.get('invitation');
+  const memberLink =
+    provided === null &&
+    window.location.pathname === '/account' &&
+    (fragment.has('project') ||
+      fragment.has('share') ||
+      fragment.has('accepted') ||
+      discussionLink);
+  const destination = memberLink ? sharedWorkDestination(fragment) : undefined;
   let invitation: string | undefined;
   let shareId = boundedId(fragment.get('share'));
   if (provided && /^[A-Za-z0-9_-]{43}$/.test(provided)) {
@@ -48,8 +101,8 @@ export function readAccountEntryContinuation() {
     } catch {
       /* The open page still carries this in memory. */
     }
-  } else if (provided !== null) {
-    // An invalid new link must never silently select a previous invitation.
+  } else if (provided !== null || memberLink) {
+    // Explicit member links and invalid invitations both supersede a pending invite.
     try {
       sessionStorage.removeItem(INVITATION_STATE_KEY);
     } catch {
@@ -85,19 +138,17 @@ export function readAccountEntryContinuation() {
     candidate && /^[A-Za-z0-9_-]{16,256}$/.test(candidate)
       ? candidate
       : undefined;
-  if (provided || candidate || authenticationError)
+  const invalidDiscussion = discussionLink && !destination;
+  if (provided || candidate || authenticationError || invalidDiscussion)
     window.history.replaceState(
       null,
       '',
       window.location.pathname + (query.toString() ? `?${query}` : ''),
     );
-  const projectId =
-    !invitation && provided === null && window.location.pathname === '/account'
-      ? boundedId(fragment.get('project'))
-      : undefined;
   return {
     ...(invitation && shareId ? { invitationShareId: shareId } : {}),
-    ...(projectId ? { destination: { projectId, shareId } } : {}),
+    ...(destination ? { destination } : {}),
+    ...(invalidDiscussion ? { invalidDiscussion: true } : {}),
     invitation,
     resetToken,
     ...(authenticationError ? { authenticationError: true } : {}),

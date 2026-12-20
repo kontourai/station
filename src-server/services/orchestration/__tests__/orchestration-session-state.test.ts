@@ -77,11 +77,33 @@ const OBSERVATION: SessionAnswerabilityObservation = {
 const recoveryTemp = trackTempDirs();
 
 test.each([
-  'withdrawn source',
-  'corrupt policy',
-  'missing definition',
-  'unsupported approval',
-])('recovery refuses %s without starting the engine', async (failure) => {
+  {
+    failure: 'withdrawn source',
+    projectName: undefined,
+    message: /^This project doesn't allow reports\.$/,
+  },
+  {
+    failure: 'withdrawn source',
+    projectName: 'Research',
+    message: /^Research doesn't allow reports\.$/,
+  },
+  {
+    failure: 'corrupt policy',
+    projectName: undefined,
+    message: 'permissions could not be verified',
+  },
+  {
+    failure: 'missing definition',
+    projectName: undefined,
+    message: 'could not be resolved',
+  },
+  {
+    failure: 'unsupported approval',
+    projectName: undefined,
+    message: "can't ask before running this agent's tools.",
+  },
+])('recovery refuses $failure ($projectName)', async (row) => {
+  const { failure, projectName, message } = row;
   const home = recoveryTemp('recovered-tool-policy-');
   const policy = new ToolLibraryService(home);
   await policy.bindAgent('analyst', 'design-id', 'design', async () => {});
@@ -110,7 +132,7 @@ test.each([
     resolveToolServer: async () => null,
     resolveSkillDir: async () => null,
     validateProjectTools: async (slug, spec) =>
-      policy.assertAgent(slug, spec, 'design-id'),
+      policy.assertAgent(slug, spec, 'design-id', [], projectName),
   });
   const session: ProviderSession = {
     provider,
@@ -151,15 +173,7 @@ test.each([
         resolveSessionAgent: resolver,
       },
     }),
-  ).rejects.toThrow(
-    failure === 'withdrawn source'
-      ? 'does not allow reports'
-      : failure === 'corrupt policy'
-        ? 'permissions could not be verified'
-        : failure === 'missing definition'
-          ? 'could not be resolved'
-          : 'cannot enforce',
-  );
+  ).rejects.toThrow(message);
   expect(startSession).not.toHaveBeenCalled();
 });
 
@@ -4123,6 +4137,7 @@ describe('terminal attribution projection (station#4054 slice 2)', () => {
     expect(summary(events).terminalAttribution).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: The retry was refused.',
+      turnId: 'turn-2',
     });
   });
 
@@ -4150,6 +4165,7 @@ describe('terminal attribution projection (station#4054 slice 2)', () => {
     expect(summary(events).terminalAttribution).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: The model refused this request.',
+      turnId: 'turn-1',
     });
   });
 
@@ -4286,6 +4302,7 @@ describe('terminal attribution projection (station#4054 slice 2)', () => {
     expect(attribution).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: The engine rejected the request.',
+      turnId: 'turn-1',
     });
   });
 
@@ -4307,6 +4324,7 @@ describe('terminal attribution projection (station#4054 slice 2)', () => {
     expect(attribution).toEqual({
       kind: 'runtime_error',
       detail: 'The engine reported an error: First sentence. Second sentence.',
+      turnId: 'turn-1',
     });
   });
 });

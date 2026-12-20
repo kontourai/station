@@ -1,0 +1,11 @@
+{
+  "revision": "cb565088bd2990378ca25d884f113f1cae410b9e",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"Checked the settings.md citation: the only change there is the new Log requests in chat paragraph, its public link and the removed chat-server-log-approval preview row. This document makes no claim about server log approvals, so it stays accurate.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the settings.md citation: the only change there is the new Log requests in chat paragraph, its public link and the removed chat-server-log-approval preview row. This guide makes no claim about server log approvals, so it stays accurate.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the settings.md citation: the Feature previews table lost only the chat-server-log-approval row, which docs:feature-previews:check confirms matches the 130 bound previews. The guide's own new paragraph on retired preview choices was reviewed earlier in this branch.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]}
+  ]
+}

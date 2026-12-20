@@ -1,25 +1,49 @@
-import { useContext } from 'react';
-import { AgentToolLibrary } from './AgentToolLibrary';
-import {
-  StationToolLibraryProvider,
-  ToolLibraryClientContext,
-} from './ToolLibraryContext';
-import type { AgentEditorFormProps } from './types';
-export function AgentToolPicker(
-  props: Pick<
-    AgentEditorFormProps,
-    'form' | 'setForm' | 'availableTools' | 'integrationTools'
-  > & {
-    engineId: string;
-    initialSourceId?: string;
-    onConnectionDirtyChange?: (dirty: boolean) => void;
-  },
-) {
-  const client = useContext(ToolLibraryClientContext);
-  if (client) return <AgentToolLibrary {...props} />;
+import type { ToolLibrarySource } from '@kontourai/station-contracts/tool-library';
+import { Button } from '../../components/Button';
+import { Dialog } from '../../components/Dialog';
+import { PageGroupList } from '../../components/PageGroup';
+import { PageRow } from '../../components/PageRow';
+import { StatusChip } from '../../components/StatusChip';
+import { Empty } from '../../components/state';
+import type { ToolServerStatus } from '../integrations/toolServerStatus';
+
+export function AgentToolPicker({
+  sources,
+  statusFor,
+  onAdd,
+  onClose,
+}: {
+  sources: readonly ToolLibrarySource[];
+  statusFor: (source: ToolLibrarySource) => ToolServerStatus;
+  onAdd: (source: ToolLibrarySource) => void;
+  onClose: () => void;
+}) {
   return (
-    <StationToolLibraryProvider>
-      <AgentToolLibrary {...props} />
-    </StationToolLibraryProvider>
+    <Dialog
+      title="Add tool server"
+      closeLabel="Close tool servers"
+      onClose={onClose}
+      footer={<Button onClick={onClose}>Cancel</Button>}
+    >
+      {sources.length === 0 ? (
+        <Empty variant="compact" label="Nothing to add" />
+      ) : (
+        <PageGroupList>
+          {sources.map((source) => {
+            const status = statusFor(source);
+            return (
+              <PageRow
+                key={source.id}
+                title={source.name}
+                status={
+                  <StatusChip tone={status.tone}>{status.label}</StatusChip>
+                }
+                onSelect={() => onAdd(source)}
+              />
+            );
+          })}
+        </PageGroupList>
+      )}
+    </Dialog>
   );
 }

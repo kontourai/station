@@ -2,9 +2,13 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
-import { scrollBrowserFixture } from './scroll-browser-fixture';
+import { waitForPickerPaint } from './approval-picker-fixture';
+import {
+  captureSettledScreenshot,
+  scrollBrowserFixture,
+} from './scroll-browser-fixture';
 
-// The production Run setup and approval picker, opened from their real
+// The production Agent & model and approval picker, opened from their real
 // triggers in a chat column that has panes on both sides, as on a wide
 // desktop window.
 const fixture = `
@@ -40,7 +44,7 @@ createRoot(document.getElementById('root')).render(
   <DialogHistoryHostBoundary><AccountPreferencesContext.Provider value={account}><Host/></AccountPreferencesContext.Provider></DialogHistoryHostBoundary>);
 `;
 
-test('the approval picker replaces Run setup and stays inside the chat column on a wide window', async () => {
+test('the approval picker replaces Agent & model and stays inside the chat column on a wide window', async () => {
   const { browser, page, errors } = await scrollBrowserFixture(fixture);
   try {
     await page.addStyleTag({
@@ -69,7 +73,8 @@ test('the approval picker replaces Run setup and stays inside the chat column on
       await page.setViewportSize({ width, height: 1100 });
       await page.getByTestId('run-setup-trigger').click();
       const runSetup = page.getByRole('dialog', {
-        name: 'Agent & model',
+        name: 'Run settings',
+        exact: true,
       });
       await runSetup.waitFor();
       const approval = runSetup.getByRole('button', {
@@ -87,10 +92,11 @@ test('the approval picker replaces Run setup and stays inside the chat column on
       await approval.click({ force: width === 390 });
       const sheet = page.getByRole('dialog', { name: 'Approval mode' });
       await sheet.getByRole('radiogroup').waitFor();
-      await page.evaluate(() =>
-        Promise.all(document.getAnimations().map((a) => a.finished)),
+      await waitForPickerPaint(page);
+      await captureSettledScreenshot(
+        page,
+        `${out}/approval-${width}-${theme}.png`,
       );
-      await page.screenshot({ path: `${out}/approval-${width}-${theme}.png` });
       if (width >= 1440) {
         const geometry = await page.evaluate(() => {
           const box = (el: Element) => el.getBoundingClientRect();
@@ -126,7 +132,7 @@ test('the approval picker replaces Run setup and stays inside the chat column on
           };
         });
         const where = `${width}px ${theme}`;
-        // One surface: Run setup is hidden while the picker is open.
+        // One surface: Agent & model is hidden while the picker is open.
         expect(geometry.runVisibility, where).toBe('hidden');
         // Inside the chat column, not over the panes beside it.
         expect(geometry.sheet.left, where).toBeGreaterThanOrEqual(
@@ -143,8 +149,8 @@ test('the approval picker replaces Run setup and stays inside the chat column on
         expect(geometry.checkboxBox.width, where).toBe(18);
         expect(geometry.checkboxRow.height, where).toBeGreaterThanOrEqual(36);
       }
-      // Escape goes back to Run setup, with focus on the chip it opened from,
-      // so a second Escape closes Run setup too.
+      // Escape goes back to Agent & model, with focus on the chip it opened from,
+      // so a second Escape closes Agent & model too.
       await page.keyboard.press('Escape');
       await sheet.waitFor({ state: 'hidden' });
       await expect
@@ -156,7 +162,7 @@ test('the approval picker replaces Run setup and stays inside the chat column on
         .toBe('Approval mode:');
       await page.keyboard.press('Escape');
       await page
-        .getByRole('dialog', { name: 'Agent & model' })
+        .getByRole('dialog', { name: 'Run settings', exact: true })
         .waitFor({ state: 'hidden' });
     }
     expect(errors).toEqual([]);
@@ -200,18 +206,15 @@ test('the Codex reviewer disclosure is visible and keyboard-accessible in the ap
           'Codex approval reviewer: Automatic.',
         );
         await disclosure.waitFor({ state: 'visible' });
-        await page.evaluate(() =>
-          Promise.all(
-            document.getAnimations().map((animation) => animation.finished),
-          ),
+        await waitForPickerPaint(page);
+        await captureSettledScreenshot(
+          page,
+          `${output}/codex-reviewer-${width}-${theme}.png`,
         );
         const box = await disclosure.boundingBox();
         expect(box).not.toBeNull();
         expect(box!.x).toBeGreaterThanOrEqual(0);
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-        await page.screenshot({
-          path: `${output}/codex-reviewer-${width}-${theme}.png`,
-        });
         await page.keyboard.press('Escape');
         await sheet.waitFor({ state: 'hidden' });
         await expect

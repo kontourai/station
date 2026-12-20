@@ -20,6 +20,8 @@ export function resolveHomeDir(): string {
 export function expandTilde(p: string): string {
   if (p === '~') return homedir();
   if (p.startsWith('~/')) return join(homedir(), p.slice(2));
+  if (process.platform === 'win32' && p.startsWith('~\\'))
+    return join(homedir(), p.slice(2));
   return p;
 }
 

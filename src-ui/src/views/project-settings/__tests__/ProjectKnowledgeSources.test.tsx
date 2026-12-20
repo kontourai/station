@@ -30,6 +30,9 @@ const root = {
   storeRoot: '/host/notes',
   createdAt: '2026-10-22T00:00:00Z',
 };
+vi.mock('../ProjectDocumentImport', () => ({
+  ProjectDocumentImport: () => null,
+}));
 vi.mock('@kontourai/station-sdk', () => ({
   useAttachKnowledgeRootProjectMutation: () => ({
     mutateAsync: state.attach,
@@ -49,7 +52,10 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useKnowledgeRootsQuery: () => ({ data: state.roots, refetch: vi.fn() }),
   useKnowledgeAdaptersQuery: () => ({
-    data: [{ id: 'kit-default-store', displayName: 'Station file library' }],
+    data: [
+      { id: 'kit-default-store', displayName: 'Default store' },
+      { id: 'markdown-folder', displayName: 'Markdown folder · read only' },
+    ],
   }),
   useCreateKnowledgeRootMutation: () => ({
     mutateAsync: state.create,
@@ -99,6 +105,115 @@ test('editing an existing source invalidates validation before connection', asyn
       expectedProjectId: 'project-acme',
       adapterId: 'kit-default-store',
       storeRoot: '/host/second',
+    }),
+  );
+});
+
+test('sharing a folder names the audience and requires a new check after switching formats', async () => {
+  state.create.mockResolvedValue({ ...root, adapterId: 'markdown-folder' });
+  render(
+    <ProjectKnowledgeSources
+      slug="acme"
+      projectId="project-acme"
+      authority={authority}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Path on the Station host'), {
+    target: { value: '/host/notes' },
+  });
+  const check = screen.getByRole('button', { name: 'Check library' });
+  fireEvent.click(check);
+  await waitFor(() =>
+    expect(
+      screen
+        .getByRole('button', { name: 'Connect library' })
+        .hasAttribute('disabled'),
+    ).toBe(false),
+  );
+  fireEvent.change(screen.getByLabelText('Library format'), {
+    target: { value: 'markdown-folder' },
+  });
+  expect(
+    screen.getByText(/Project members and agents with access/),
+  ).toBeTruthy();
+  const share = screen.getByRole('button', { name: 'Share folder' });
+  expect(share.hasAttribute('disabled')).toBe(true);
+  fireEvent.click(check);
+  await screen.findByText('Update Station to verify this folder.');
+  expect(share.hasAttribute('disabled')).toBe(true);
+  state.validate.mockResolvedValueOnce({
+    ok: true,
+    folderIdentity: 'checked-folder',
+  });
+  fireEvent.click(check);
+  await waitFor(() => expect(share.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(share);
+  expect(state.create).toHaveBeenCalledWith({
+    scope: { kind: 'project', projectSlug: 'acme' },
+    expectedProjectId: 'project-acme',
+    adapterId: 'markdown-folder',
+    expectedFolderIdentity: 'checked-folder',
+    storeRoot: '/host/notes',
+  });
+  await screen.findByText('Connected Notes for read-only search.');
+  expect(screen.queryByText(/You can add documents/)).toBeNull();
+});
+
+test('a rejected folder share keeps the draft and requires a fresh folder check', async () => {
+  state.validate
+    .mockResolvedValueOnce({ ok: true, folderIdentity: 'original' })
+    .mockResolvedValueOnce({ ok: true, folderIdentity: 'replacement' });
+  state.create
+    .mockRejectedValueOnce(
+      Object.assign(new Error('Folder changed.'), {
+        status: 409,
+        stationEnvelope: true,
+      }),
+    )
+    .mockResolvedValueOnce({
+      ...root,
+      adapterId: 'markdown-folder',
+      displayName: 'Team notes',
+    });
+  render(
+    <ProjectKnowledgeSources
+      slug="acme"
+      projectId="project-acme"
+      authority={authority}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText('Library format'), {
+    target: { value: 'markdown-folder' },
+  });
+  const path = screen.getByLabelText('Path on the Station host');
+  const name = screen.getByLabelText('Library name (optional)');
+  fireEvent.change(path, { target: { value: '/host/notes' } });
+  fireEvent.change(name, { target: { value: 'Team notes' } });
+  const check = screen.getByRole('button', { name: 'Check library' });
+  const share = screen.getByRole('button', { name: 'Share folder' });
+  fireEvent.click(check);
+  await screen.findByText(/Folder checked/);
+  fireEvent.click(share);
+  await screen.findByText('Check the folder again before sharing.');
+  expect(state.create).toHaveBeenCalledWith(
+    expect.objectContaining({ expectedFolderIdentity: 'original' }),
+  );
+  expect(share).toHaveProperty('disabled', true);
+  expect(screen.queryByText(/Folder checked/)).toBeNull();
+  expect(path).toHaveProperty('value', '/host/notes');
+  expect(name).toHaveProperty('value', 'Team notes');
+  fireEvent.click(share);
+  expect(state.create).toHaveBeenCalledTimes(1);
+  fireEvent.click(check);
+  await screen.findByText(/Folder checked/);
+  expect(screen.queryByRole('alert')).toBeNull();
+  fireEvent.click(share);
+  await screen.findByText('Connected Team notes for read-only search.');
+  expect(state.create).toHaveBeenLastCalledWith(
+    expect.objectContaining({
+      expectedFolderIdentity: 'replacement',
+      storeRoot: '/host/notes',
+      displayName: 'Team notes',
     }),
   );
 });

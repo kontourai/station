@@ -24,6 +24,7 @@ import {
   CheckGlyph,
   glyph,
 } from '../../components/icons/Glyph';
+import { LazyTaskMarkdown } from '../../components/LazyTaskMarkdown';
 import { PageFrameActions, usePageHeader } from '../../components/page-frame';
 import { Empty, SkeletonBlock, SkeletonList } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -33,6 +34,7 @@ import { describeStationFailure } from '../../utils/stationFailure';
 import { ProjectTaskRoomPresence } from '../../workspace-panes/ProjectTaskRoomPresence';
 import { ProjectTaskSharingControl } from '../project-page/ProjectTaskSharingControl';
 import { TaskOutputRow } from './TaskOutputsSection';
+import { taskPlan } from './task-plan';
 
 const ChecklistBoxGlyph = glyph('M3 3h10v10H3Z');
 const ChecklistBulletGlyph = glyph('M7 8a1 1 0 1 0 2 0 1 1 0 1 0-2 0');
@@ -230,12 +232,12 @@ export function TaskRoomHeader({
           { key: 'details', label: 'Task details', onSelect: onDetails },
           {
             key: 'copy',
-            label: 'Copy link',
+            label: 'Copy personal Task link',
             onSelect: () => {
               void copyToClipboard(window.location.href).then((copied) =>
                 setNotice(
                   copied
-                    ? 'Task link copied.'
+                    ? 'Personal Task link copied.'
                     : 'The Task link could not be copied.',
                 ),
               );
@@ -410,39 +412,8 @@ export function TaskRoomRail({
       ? document.data.text
       : '';
   const source = (text || task.description || '').trim();
-  const lines = source.split('\n');
-  const section = (name: string) => {
-    const start = lines.findIndex((line) =>
-      new RegExp(`^#{1,6}\\s+${name}\\s*#*\\s*$`, 'i').test(line),
-    );
-    if (start < 0) return undefined;
-    const following = lines.slice(start + 1);
-    const end = following.findIndex((line) => /^#{1,6}\s/.test(line));
-    return following
-      .slice(0, end < 0 ? undefined : end)
-      .join('\n')
-      .trim();
-  };
-  const goalSection = section('Goal');
-  const doneSection = section('Done when') ?? section('Checklist');
-  const firstHeading = lines.findIndex((line) => /^#{1,6}\s/.test(line));
-  const prose = lines
-    .slice(0, firstHeading < 0 ? undefined : firstHeading)
-    .join('\n')
-    .trim();
-  const goal = (goalSection ?? prose).split(/\n\s*\n/)[0];
-  const checklist = (doneSection ?? '').split('\n').flatMap((line) => {
-    const match = /^\s*(?:[-*+]|\d+\.)\s+(?:\[([ xX])\]\s+)?(.+)$/.exec(line);
-    return match
-      ? [
-          {
-            done:
-              match[1] === undefined ? null : match[1].toLowerCase() === 'x',
-            text: match[2],
-          },
-        ]
-      : [];
-  });
+  const PlanMarkdown = task.workItemRef ? LazyTaskMarkdown : LazyMarkdown;
+  const { goal, section, checklist, doneSection } = taskPlan(source);
   return (
     <div className="task-room-rail-content">
       <section>
@@ -450,11 +421,11 @@ export function TaskRoomRail({
         <h3>Goal</h3>
         {goal ? (
           <div className="task-room-goal">
-            <LazyMarkdown
+            <PlanMarkdown
               loadingProjection={<SkeletonBlock label="Loading brief" />}
             >
               {goal}
-            </LazyMarkdown>
+            </PlanMarkdown>
           </div>
         ) : document.isLoading ? (
           <SkeletonBlock label="Loading brief" />
@@ -490,16 +461,16 @@ export function TaskRoomRail({
                   )}
                   {item.done && <CheckGlyph />}
                 </span>
-                <LazyMarkdown>{item.text}</LazyMarkdown>
+                <PlanMarkdown>{item.text}</PlanMarkdown>
               </li>
             ))}
           </ul>
         ) : doneSection ? (
-          <LazyMarkdown
+          <PlanMarkdown
             loadingProjection={<SkeletonBlock label="Loading brief" />}
           >
             {doneSection}
-          </LazyMarkdown>
+          </PlanMarkdown>
         ) : (
           <p>Add a checklist in the plan.</p>
         )}
@@ -508,7 +479,7 @@ export function TaskRoomRail({
         <section key={name}>
           <h3>{name}</h3>
           {section(name) ? (
-            <LazyMarkdown>{section(name)!}</LazyMarkdown>
+            <PlanMarkdown>{section(name)!}</PlanMarkdown>
           ) : (
             <p>None recorded.</p>
           )}

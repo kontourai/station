@@ -29,6 +29,7 @@ import {
   AGENT_WAKE_UP_MAX_PENDING_PER_CONVERSATION,
   AGENT_WAKE_UP_MIN_DELAY_MS,
   AGENT_WAKE_UP_NOTE_MAX_CHARS,
+  type AgentJobProposal,
   type AgentJobProposalJob,
   type AgentJobProposalRefusalCode,
   type AgentWakeUpFailureCode,
@@ -146,7 +147,8 @@ const wakeUpBodySchema = z
  */
 const jobProposalBodySchema = z
   .object({
-    name: z.string(),
+    name: z.string().optional(),
+    displayName: z.string().optional(),
     schedule: z.unknown(),
     prompt: z.string(),
     agent: z.string().min(1).optional(),
@@ -206,6 +208,12 @@ export interface AgentScheduleRoutesDeps {
   ): Promise<StationControlResolvedDispatchTarget | undefined>;
   /** The `project-schedules` preview; absent or off refuses `projectId`. */
   projectSchedulesEnabled?(): boolean;
+  mayApproveProjectJob?(projectId: string, personId: string): boolean;
+  readProposalReceipt?(
+    proposalId: string,
+    personId: string,
+    key: string,
+  ): { name: string; jobId: string } | undefined;
   /**
    * A hosted Station: proposals are refused, since the scheduler that
    * would approve them is not offered there.
@@ -408,6 +416,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
     const job = parsed.success
       ? addJobSchema.safeParse({
           name: parsed.data.name,
+          displayName: parsed.data.displayName,
           schedule: parsed.data.schedule,
           prompt: parsed.data.prompt,
           ...(parsed.data.agent ? { agent: parsed.data.agent } : {}),
@@ -419,7 +428,7 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
           success: false,
           code: 'job_proposal_invalid',
           error:
-            'propose_job needs a name (lowercase letters, digits, hyphens), a schedule (cron, every or at) and a prompt.',
+            'propose_job needs a display name or slug, a schedule (cron, every or at), and a prompt.',
         },
         400,
         NO_STORE,
@@ -460,8 +469,8 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
         return proposalRefusal(c, 'job_proposal_project_out_of_scope', 403);
     }
     const proposedJob: AgentJobProposalJob = {
-      // The proposal body requires a slug; the create schema's is optional.
-      name: parsed.data.name,
+      ...(job.data.name ? { name: job.data.name } : {}),
+      ...(job.data.displayName ? { displayName: job.data.displayName } : {}),
       schedule: job.data.schedule as AgentJobProposalJob['schedule'],
       prompt: job.data.prompt,
       ...(job.data.agent ? { agent: job.data.agent } : {}),
@@ -557,17 +566,62 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
       // field out so the chat does not claim there are none.
       automations = undefined;
     }
+    const reader = requestMayBeAnAgent(c.req.raw) ? undefined : deps.person(c);
+    const store = deps.store;
+    const mayReadResult = (
+      proposal: AgentJobProposal,
+      person: AgentSchedulePerson,
+    ) => {
+      if (!mayActOnJobProposal(proposal, person)) return false;
+      const claim = store?.jobProposalApproval(proposal.id);
+      if (claim && claim.personId !== person.userId) return false;
+      const project = proposal.job.projectId;
+      return (
+        !project ||
+        (deps.projectSchedulesEnabled?.() === true &&
+          deps.mayApproveProjectJob?.(project, person.userId) === true)
+      );
+    };
+    if (store && reader && deps.readProposalReceipt) {
+      for (const proposal of store.openJobProposals(conversationId)) {
+        if (!proposal.approvalPending || !mayReadResult(proposal, reader))
+          continue;
+        const claim = store.jobProposalApproval(proposal.id);
+        if (claim?.personId !== reader.userId) continue;
+        try {
+          // The immutable receipt was inserted only after exact-body admission.
+          // Checking it can settle that claim without issuing a scheduler write.
+          const receipt = deps.readProposalReceipt(
+            proposal.id,
+            reader.userId,
+            claim.key,
+          );
+          if (receipt)
+            store.settleJobProposal(
+              proposal.id,
+              reader.userId,
+              claim.key,
+              receipt,
+              now(),
+            );
+        } catch {
+          // The claim stays pending until a receipt can be read.
+        }
+      }
+    }
     const data: ConversationAgentSchedule = {
-      wakeUps:
-        deps.store?.pendingWakeUps(conversationId).map(publicWakeUp) ?? [],
+      wakeUps: store?.pendingWakeUps(conversationId).map(publicWakeUp) ?? [],
       jobProposals:
-        deps.store?.openJobProposals(conversationId).map(publicJobProposal) ??
-        [],
-      jobs:
-        deps.store?.approvedJobs(
+        store?.openJobProposals(conversationId).map(publicJobProposal) ?? [],
+      jobs: (
+        store?.approvedJobs(
           conversationId,
           CONVERSATION_SCHEDULED_JOBS_LIMIT,
-        ) ?? [],
+        ) ?? []
+      ).filter((job) => {
+        const proposed = store?.jobProposal(job.proposalId);
+        return Boolean(proposed && reader && mayReadResult(proposed, reader));
+      }),
       ...(usageLimitResume ? { usageLimitResume } : {}),
       ...(automations ? { automations } : {}),
       ...(automationProposals ? { automationProposals } : {}),
@@ -670,9 +724,22 @@ export function createAgentScheduleRoutes(deps: AgentScheduleRoutesDeps) {
   return app;
 }
 
+function mayActOnJobProposal(
+  proposal: AgentJobProposal,
+  person: AgentSchedulePerson,
+): boolean {
+  const canAct = (conversationId: string) =>
+    person.mayRead(conversationId) && person.mayMutate(conversationId);
+  const destination = proposal.job.target?.conversationId;
+  return (
+    canAct(proposal.conversationId) && (!destination || canAct(destination))
+  );
+}
+
 /** The fields an approval body may carry: exactly the proposed job's. */
 const APPROVABLE_FIELDS: ReadonlySet<string> = new Set([
   'name',
+  'displayName',
   'schedule',
   'prompt',
   'agent',
@@ -692,11 +759,10 @@ const APPROVABLE_FIELDS: ReadonlySet<string> = new Set([
 export function createJobProposalApproval(deps: {
   store: AgentScheduleStore | undefined;
   person(c: Context): AgentSchedulePerson | undefined;
-  logger?: { warn(message: string, meta?: Record<string, unknown>): void };
   now?: () => number;
 }): JobProposalApproval {
   return {
-    admit(c, proposalId, body) {
+    admit(c, proposalId, body, requestKey) {
       if (requestMayBeAnAgent(c.req.raw))
         return {
           ok: false,
@@ -713,13 +779,13 @@ export function createJobProposalApproval(deps: {
       const proposal = deps.store?.jobProposal(proposalId);
       if (!proposal) return notFound;
       const person = deps.person(c);
-      if (!person?.mayMutate(proposal.conversationId)) return notFound;
-      if (proposal.state !== 'open')
+      if (!person || !mayActOnJobProposal(proposal, person)) return notFound;
+      if (proposal.state === 'declined')
         return {
           ok: false,
           status: 409,
           code: 'job_proposal_settled',
-          error: `This proposal was already ${proposal.state}.`,
+          error: 'This proposal was already declined.',
         };
       const extra = Object.keys(body).some(
         (key) => body[key] !== undefined && !APPROVABLE_FIELDS.has(key),
@@ -733,16 +799,19 @@ export function createJobProposalApproval(deps: {
         };
       const store = deps.store!;
       const at = () => deps.now?.() ?? Date.now();
+      const key = requestKey ?? `proposal:${proposal.id}`;
+      const claimed =
+        proposal.state === 'open' &&
+        store.claimJobProposal(proposal.id, person.userId, key, at());
+      const state = store.jobProposalState(proposal.id);
+      const existing = store.jobProposalApproval(proposal.id);
       if (
-        !store.transitionJobProposal(
-          proposal.id,
-          'open',
-          'approving',
-          person.userId,
-          at(),
-        )
+        !claimed &&
+        (!requestKey ||
+          existing?.personId !== person.userId ||
+          existing.key !== key ||
+          (state !== 'approving' && state !== 'approved'))
       ) {
-        const state = store.jobProposalState(proposal.id);
         return {
           ok: false,
           status: 409,
@@ -755,38 +824,32 @@ export function createJobProposalApproval(deps: {
       }
       return {
         ok: true,
-        commit: () => {
-          // The job exists now. A claim reopened underneath it (startup
-          // reopens claims older than the process) is still this approval.
-          const committed =
-            store.transitionJobProposal(
-              proposal.id,
-              'approving',
-              'approved',
-              person.userId,
-              at(),
-            ) ||
-            store.transitionJobProposal(
-              proposal.id,
-              'open',
-              'approved',
-              person.userId,
-              at(),
-            );
-          if (!committed)
-            deps.logger?.warn('approved job proposal could not be recorded', {
-              proposalId: proposal.id,
-              state: store.jobProposalState(proposal.id) ?? 'removed',
-            });
+        binding: {
+          id: proposal.id,
+          personId: person.userId,
+          key,
+          replayOnly: state === 'approved',
         },
-        revert: () => {
-          store.transitionJobProposal(
+        commit: (result) => {
+          const committed = store.settleJobProposal(
             proposal.id,
-            'approving',
-            'open',
-            null,
+            person.userId,
+            key,
+            result,
             at(),
           );
+          if (!committed && store.jobProposalState(proposal.id) !== 'approved')
+            throw new Error('Could not confirm the automation proposal.');
+        },
+        revert: () => {
+          if (claimed)
+            store.settleJobProposal(
+              proposal.id,
+              person.userId,
+              key,
+              undefined,
+              at(),
+            );
         },
       };
     },

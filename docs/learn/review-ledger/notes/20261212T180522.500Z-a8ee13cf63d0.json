@@ -1,0 +1,17 @@
+{
+  "revision": "0f0d61ccc521d7a04f6b794d7114421ecbde5bb7",
+
+  "notes": [
+    {"path":"docs/guides/feature-previews.md","note":"Corrected the #6204 catalog and Settings wording after tracing InboxGroupList and the approval row. Chat workspace changes row details and wide dock placement. Eligible inline approvals work in both modes. The preview identity, selector, access requirements and default are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Corrected the #6204 catalog and Settings wording after tracing InboxGroupList and the approval row. Chat workspace changes row details and wide dock placement. Eligible inline approvals work in both modes. The preview identity, selector, access requirements and default are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Corrected the #6204 catalog and Settings wording after tracing InboxGroupList and the approval row. Chat workspace changes row details and wide dock placement. Eligible inline approvals work in both modes. The preview identity, selector, access requirements and default are unchanged.","inputs":["src-server/services/feature-previews/feature-preview-registry.ts"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the catalog route test against the Settings text. It asserts the off default and distinguishes the two layout changes from existing inline approvals.","inputs":["src-server/routes/system/__tests__/feature-previews.routes.test.ts"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Reviewed the Settings preview table against the chat row control, dock layout and approval row. The change describes the existing preview scope. It adds no settings, persistence or engine behavior.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Reviewed the Settings preview table against the chat row control, dock layout and approval row. The change describes the existing preview scope. It adds no settings, persistence or engine behavior.","inputs":["docs/user/settings.md"]}
+  ]
+}

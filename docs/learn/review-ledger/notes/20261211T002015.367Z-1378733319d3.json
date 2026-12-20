@@ -1,0 +1,35 @@
+{
+  "revision": "e685477fbec40396d28309fa8907fbe7c4450128",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Task overview and UI work labels against the contract and its callers. The two consumers share the existing Working text through the status vocabulary. Session lifecycle derivation and labels, Project grouping, and API projections retain their behavior.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/glossary.md","note":"Reviewed the Task overview and UI work labels against the contract and its callers. The two consumers share the existing Working text through the status vocabulary. Session lifecycle derivation and labels, Project grouping, and API projections retain their behavior.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed the Task overview and UI work labels against the contract and its callers. The two consumers share the existing Working text through the status vocabulary. Session lifecycle derivation and labels, Project grouping, and API projections retain their behavior.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Reviewed the Task overview and UI work labels against the contract and its callers. The two consumers share the existing Working text through the status vocabulary. Session lifecycle derivation and labels, Project grouping, and API projections retain their behavior.","inputs":["packages/contracts/src/session-attention.ts"]},
+
+    {"path":"docs/design/answer-share-permalinks.md","note":"Compared the entry and provider tree with share-link routing, native startup and recovery, responsive device styles, theme application, API base selection and SDK boot. The analytics provider now mounts inside the lazy Profile route with its existing consumers. The surrounding shell mounts and boot order retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"Compared the entry and provider tree with share-link routing, native startup and recovery, responsive device styles, theme application, API base selection and SDK boot. The analytics provider now mounts inside the lazy Profile route with its existing consumers. The surrounding shell mounts and boot order retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Compared the entry and provider tree with share-link routing, native startup and recovery, responsive device styles, theme application, API base selection and SDK boot. The analytics provider now mounts inside the lazy Profile route with its existing consumers. The surrounding shell mounts and boot order retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Compared the entry and provider tree with share-link routing, native startup and recovery, responsive device styles, theme application, API base selection and SDK boot. The analytics provider now mounts inside the lazy Profile route with its existing consumers. The surrounding shell mounts and boot order retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Compared the entry and provider tree with share-link routing, native startup and recovery, responsive device styles, theme application, API base selection and SDK boot. The analytics provider now mounts inside the lazy Profile route with its existing consumers. The surrounding shell mounts and boot order retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Compared the entry and provider tree with share-link routing, native startup and recovery, responsive device styles, theme application, API base selection and SDK boot. The analytics provider now mounts inside the lazy Profile route with its existing consumers. The surrounding shell mounts and boot order retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Compared the entry and provider tree with share-link routing, native startup and recovery, responsive device styles, theme application, API base selection and SDK boot. The analytics provider now mounts inside the lazy Profile route with its existing consumers. The surrounding shell mounts and boot order retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the entry and provider tree with share-link routing, native startup and recovery, responsive device styles, theme application, API base selection and SDK boot. The analytics provider now mounts inside the lazy Profile route with its existing consumers. The surrounding shell mounts and boot order retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/user/native-recovery.md","note":"Compared the entry and provider tree with share-link routing, native startup and recovery, responsive device styles, theme application, API base selection and SDK boot. The analytics provider now mounts inside the lazy Profile route with its existing consumers. The surrounding shell mounts and boot order retain their behavior.","inputs":["src-ui/src/main.tsx"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Checked the Profile usage, achievements and provider fixture placement against the monitoring guide and shared-provider example. Profile now owns the existing analytics provider. Its readers, refresh and rescan actions, routes and permissions retain their behavior.","inputs":["src-ui/src/pages/ProfilePage.tsx"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked the Profile usage, achievements and provider fixture placement against the monitoring guide and shared-provider example. Profile now owns the existing analytics provider. Its readers, refresh and rescan actions, routes and permissions retain their behavior.","inputs":["src-ui/src/pages/ProfilePage.tsx"]}
+  ]
+}

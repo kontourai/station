@@ -129,6 +129,7 @@ function setup(
     taskView: 'review',
     reviewKind: null,
     reviewItem: null,
+    inboxReview: null,
   });
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -1023,4 +1024,32 @@ test('capture picker survives malformed URLs and distinguishes same-host paths a
       'review screen.html',
     ]),
   );
+});
+
+test('Inbox focuses only the requested open review version without writing to it', async () => {
+  const { client, writes } = setup();
+  await screen.findByRole('button', { name: 'Expand thread 1' });
+  const route = (events: number) =>
+    navigationStore.updateParams({
+      reviewKind: 'plan',
+      reviewItem: 'plan',
+      inboxReview: JSON.stringify([task.createdAt, 'one', events]),
+    });
+  act(() => {
+    client.setQueryData(
+      ['feature-previews', 'default'],
+      [{ id: 'task-inbox-actions', enabled: true }],
+    );
+    route(2);
+  });
+  await screen.findByText(/That review thread changed/);
+  expect(document.activeElement?.id).not.toBe('review-thread-one');
+  act(() => {
+    route(1);
+  });
+  await waitFor(() =>
+    expect(document.activeElement?.id).toBe('review-thread-one'),
+  );
+  expect(screen.queryByText(/That review thread changed/)).toBeNull();
+  expect(writes).toEqual([]);
 });

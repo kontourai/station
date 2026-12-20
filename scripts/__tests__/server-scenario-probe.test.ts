@@ -111,7 +111,8 @@ process.on('message', (message) => {
   }
   if (message?.type !== 'fixture-block') return;
   const started = performance.now();
-  while (performance.now() - started < 80) {}
+  if (message.long) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1050);
+  else while (performance.now() - started < 80) {}
   process.send({
     type: 'fixture-block-complete', id: message.id,
     actionMs: performance.now() - started,
@@ -229,7 +230,7 @@ try {
   if (reset.error) throw Error(reset.error);
   const actionStarted = performance.now();
   const blocked = await response('fixture-block-complete', 2, () => child.send({
-    type: 'fixture-block', id: 2,
+    type: 'fixture-block', id: 2, long: mode === 'long-stall',
   }));
   const actionRoundTripMs = performance.now() - actionStarted;
   receipt.actionMs = blocked.actionMs;
@@ -342,6 +343,16 @@ async function runProtocolFixture(
   });
   return receipt;
 }
+
+test(
+  'probe counts a single gap above one second in the serving process',
+  async () => {
+    const receipt = await runProtocolFixture('long-stall');
+    expect(receipt.actionMs).toBeGreaterThan(1000);
+    expect(receipt.sample.eventLoopDelayMs.stallsOverOneSecond).toBe(1);
+  },
+  FIXTURE_TEST_TIMEOUT_MS,
+);
 
 test.each([
   { label: 'zero', input: { value: 0 } },

@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
+import { foldSplitWithin, type NativeFoldSnapshot } from '../foldGeometry';
 import {
-  foldSplitWithin,
   geometryFromNativeSnapshot,
   geometryFromViewportSegments,
-  type NativeFoldSnapshot,
   parseNativeFoldSnapshot,
-} from '../foldGeometry';
+} from '../foldReadings';
 import {
   bookSnapshot,
   flatSnapshot,

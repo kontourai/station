@@ -159,11 +159,9 @@ describe('applyOrchestrationSnapshot reconnect-fallback refetch (station#1225)',
       },
       { apiBase: 'http://api' },
     );
-    expect(showToast).toHaveBeenCalledWith(
-      'Approval waiting for request req-1',
-      'thread-1',
-      0,
-    );
+    expect(showToast).toHaveBeenCalledWith('Approval waiting', 'thread-1', 0);
+    // No raw request id in the words the person reads.
+    expect(showToast.mock.calls.flat().join(' ')).not.toContain('req-1');
     await vi.waitFor(() =>
       expect(hydrateOpenApprovalToasts).toHaveBeenCalled(),
     );

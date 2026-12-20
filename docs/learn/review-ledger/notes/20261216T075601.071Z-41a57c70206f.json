@@ -1,0 +1,7 @@
+{
+  "revision": "37fb6a5fa6c8287577f29a18ee51c9ee6acfd9dc",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Traced the Task collaboration flag from ChatMessageList to the settled assistant row and its original Agent ID. The profile test opens the attributed answer on the current host and verifies that a read-only record removes the trigger and dialog. Replay and host checks are unchanged after removing two casts.","inputs":["docs/user/settings.md","src-ui/src/components/chat/ChatMessageList.tsx"]}
+  ]
+}

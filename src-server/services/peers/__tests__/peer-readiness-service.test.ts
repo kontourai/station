@@ -82,6 +82,36 @@ describe('PeerReadinessService', () => {
     expect(box.seen.headers[0]).not.toHaveProperty('cookie');
   });
 
+  test('projects only known software facts from a complete matching handshake', async () => {
+    const body = {
+      schemaVersion: 1,
+      environmentId: 'env-b',
+      authentication: { scheme: 'bearer', protocolVersion: 1 },
+      transports: { http: 1, sse: 1, websocket: 1 },
+      compatibility: {
+        protocolVersion: 1,
+        minClientProtocol: 1,
+        serverVersion: '0.2.0',
+      },
+      capabilities: {
+        portableExecutionOffers: true,
+        delegationAttemptClaims: false,
+        unrelated: true,
+      },
+    };
+    const box = await peer(() => ({ status: 200, body: JSON.stringify(body) }));
+    const read = (environmentId: string) =>
+      new PeerReadinessService().probe({ environmentId, apiBase: box.apiBase });
+    expect((await read('env-b')).software).toEqual({
+      version: '0.2.0',
+      portableExecutionOffers: true,
+      delegationAttemptClaims: false,
+    });
+    expect((await read('another')).software).toBeUndefined();
+    body.compatibility.serverVersion = 'untrusted message';
+    expect((await read('env-b')).software).toBeUndefined();
+  });
+
   test.each([503, 504])(
     'the Station UI proxy unavailable envelope (%i) is recovering',
     async (status) => {
@@ -224,13 +254,13 @@ describe('PeerReadinessService', () => {
     );
     const hits = box.seen.hits;
     // Within its TTL the stored answer is served without probing again.
-    clock += 5_000;
+    clock += 4_000;
     expect(fresh.snapshot([target])[0]?.status).toBe('online');
     expect(box.seen.hits).toBe(hits);
-    // Past it, the stale answer is still served at once, and refreshed.
+    // Past it, stale positive evidence is hidden during refresh.
     answer = { status: 503, body: PROXY_UNAVAILABLE };
     clock += 10_000;
-    expect(fresh.snapshot([target])[0]?.status).toBe('online');
+    expect(fresh.snapshot([target])[0]).toBeUndefined();
     await vi.waitFor(() =>
       expect(fresh.snapshot([target])[0]?.status).toBe('recovering'),
     );
@@ -271,4 +301,47 @@ describe('PeerReadinessService', () => {
     expect(again).toBe(all[0]);
     expect(peak).toBeLessThanOrEqual(2);
   });
+});
+
+test('overlapping inventories, dispatch and live checks share one limit and coalesce the same target', async () => {
+  let release!: () => void;
+  const held = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let active = 0;
+  let peak = 0;
+  const calls: string[] = [];
+  const service = new PeerReadinessService({
+    concurrency: 2,
+    fetch: async (input) => {
+      const id = new URL(String(input)).hostname.split('.')[0]!;
+      calls.push(id);
+      active += 1;
+      peak = Math.max(peak, active);
+      await held;
+      active -= 1;
+      return Response.json({ schemaVersion: 1, environmentId: id });
+    },
+  });
+  const target = (environmentId: string) => ({
+    environmentId,
+    apiBase: `https://${environmentId}.test`,
+  });
+  const first = service.probeAll([target('a'), target('b')]);
+  const other = service.probeAll([target('c'), target('d')]);
+  const dispatch = service.probe(target('e'), { revalidateFailures: true });
+  const same = service.checkNow(target('a'));
+  const queued = service.checkNow(target('c'));
+  const extra = service.checkNow(target('x'));
+  release();
+  expect(same).toBeDefined();
+  expect(queued).toBeUndefined();
+  expect(extra).toBeUndefined();
+  const [a, b, e, joined] = await Promise.all([first, other, dispatch, same]);
+  expect(joined).toBe(a[0]);
+  expect([...a, ...b, e].map((answer) => answer.status)).toEqual(
+    Array(5).fill('online'),
+  );
+  expect(calls.sort()).toEqual(['a', 'b', 'c', 'd', 'e']);
+  expect(peak).toBe(2);
 });

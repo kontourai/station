@@ -334,6 +334,10 @@ const knowledgeRootSchema = z
       .strict()
       .optional(),
     registrationId: z.string().uuid().optional(),
+    folderIdentity: z
+      .string()
+      .regex(/^[a-f0-9]{64}$/)
+      .optional(),
     adapterId: nonEmptyString,
     storeRoot: nonEmptyString,
     displayName: nonEmptyString,

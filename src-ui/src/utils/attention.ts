@@ -1,16 +1,15 @@
 import {
   isAcknowledgeableAttentionKind,
+  isNeedsYouAttentionItem,
   isPendingAttentionItem,
 } from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import { ENGINE_SIGN_IN_REQUIRED_CODE } from '@kontourai/station-contracts/provider';
 import type {
   ApprovalAttentionItem,
   AttentionItem,
-  NeedsInputAttentionItem,
-  ReviewPendingAttentionItem,
   SessionFailedAttentionItem,
 } from '@kontourai/station-sdk';
-import { notificationCategoryLabel } from './notificationLabels';
 import { describeProviderDefaultFailure } from './providerDefaultFailure';
 import { NO_FAILURE_DETAIL_RECORDED } from './sessionFailure';
 
@@ -24,18 +23,6 @@ export function isFlowGateKind(kind: AttentionItem['kind']): boolean {
     kind === 'gate-blocked' ||
     kind === 'gate-exception'
   );
-}
-
-/**
- * Single source of truth for attention-item badge copy. Gate kinds use
- * verdict vocabulary — route-back / gate blocked / exception pending — and
- * must never say "approval": an approval request allows an action, a review
- * decides on output, a gate verdict evaluates evidence (root CONTEXT.md
- * ~624). Shared between AttentionCard and AttentionHistoryItem so the two
- * surfaces can't drift.
- */
-export function attentionKindLabel(kind: AttentionItem['kind']): string {
-  return notificationCategoryLabel(kind);
 }
 
 /**
@@ -112,6 +99,19 @@ export function countPendingAttention(items: AttentionItem[]): number {
   return pendingAttentionItems(items).length;
 }
 
+/** Shared by the Inbox page, the bell list and the bell badge. */
+export function needsYouAttentionTotal(
+  attention:
+    | { items: readonly AttentionItem[]; needsYouCount?: number }
+    | undefined,
+): number {
+  return (
+    attention?.needsYouCount ??
+    attention?.items.filter(isNeedsYouAttentionItem).length ??
+    0
+  );
+}
+
 /**
  * Activity notifications that merely restate an attention item already on the
  * projection, suppressed in ONE place (#765 D5, archive#1780).
@@ -132,6 +132,11 @@ export function suppressMirroredNotifications<T extends { id: string }>(
   notifications: T[],
   items: AttentionItem[],
 ): T[] {
+  const mirrored = mirroredNotificationIds(items);
+  return notifications.filter((notification) => !mirrored.has(notification.id));
+}
+
+function mirroredNotificationIds(items: readonly AttentionItem[]) {
   const mirrored = new Set<string>();
   for (const item of items) {
     if (item.kind === 'approval') {
@@ -144,7 +149,7 @@ export function suppressMirroredNotifications<T extends { id: string }>(
       mirrored.add(item.source.notificationId);
     }
   }
-  return notifications.filter((notification) => !mirrored.has(notification.id));
+  return mirrored;
 }
 
 /**
@@ -229,14 +234,27 @@ export interface SessionFailureExplanation {
   cause: string;
   /** The recorded text, only when `cause` is a translation of it. */
   details?: string;
-  action?: { label: string; href: string };
+  recovery?: 'providers';
+  signInEngine?: string;
 }
 
 export function explainSessionFailure(
   item: SessionFailedAttentionItem,
 ): SessionFailureExplanation {
-  const provider = item.body ? describeProviderDefaultFailure(item.body) : null;
-  if (!provider || !item.body) {
+  const engine = item.engine && engineDisplayLabel(item.engine);
+  if (
+    item.failureCode === ENGINE_SIGN_IN_REQUIRED_CODE &&
+    item.engine &&
+    engine
+  ) {
+    return {
+      cause: `${engine} isn't signed in.`,
+      details: item.body,
+      signInEngine: item.engine,
+    };
+  }
+  const provider = describeProviderDefaultFailure(item.body ?? '', item.code);
+  if (!provider) {
     if (
       item.body &&
       /^Claude model "[^"]+" failed: Claude Code process exited with code \d+$/.test(
@@ -251,117 +269,15 @@ export function explainSessionFailure(
     return { cause: sessionFailureCause(item) };
   }
   return {
-    cause: provider.summary,
+    cause: provider.body,
     details: item.body,
-    action: { label: provider.actionLabel, href: provider.actionHref },
+    recovery: provider.recovery,
   };
 }
-
-/**
- * archive#3203: the identity line that makes three failed sessions tellable
- * apart — the engine that ran it and the agent it was assigned to, both read
- * straight off the projection. `engine` arrives as the raw provider id and is
- * labelled HERE, through the same `engineDisplayLabel` every other engine
- * chip uses, falling back to the observed id for a provider this build does
- * not know (that helper's `null` contract).
- *
- * `null` when the projection carried neither, so a row with no recorded
- * engine or agent renders nothing rather than an empty separator asserting
- * structure the data does not have.
- */
-export function sessionFailedIdentity(
-  item: SessionFailedAttentionItem,
-): string | null {
-  const parts = [
-    item.engine ? (engineDisplayLabel(item.engine) ?? item.engine) : null,
-    item.agent ?? null,
-  ].filter((part): part is string => Boolean(part));
-  return parts.length > 0 ? parts.join(' · ') : null;
-}
-
-/**
- * A waiting item whose task runs on a PAIRED Station. The server derives
- * `environmentKind` from the session's own delegation record — the same
- * field `isPeerDelegationRecord` reads in the Activity detail — so the inbox
- * and the detail apply one rule. Its thread id names this Station's lifecycle
- * record only, so no surface may offer a local reply for it.
- */
-export function isPeerHostedAttentionItem(item: AttentionItem): item is (
-  | NeedsInputAttentionItem
-  | ReviewPendingAttentionItem
-) & {
-  environmentKind: 'peer';
-} {
+export function isPendingPairingRequest(item: AttentionItem): boolean {
   return (
-    (item.kind === 'needs_input' || item.kind === 'review_pending') &&
-    item.environmentKind === 'peer'
+    item.kind === 'device-pairing' &&
+    item.viewerCanDecide &&
+    isNeedsYouAttentionItem(item)
   );
-}
-
-/** Where a peer-hosted item is answered. Shared by the inbox, bell and detail. */
-export function peerAttentionElsewhereText(environmentName?: string): string {
-  return environmentName
-    ? `Answer this on ${environmentName}, the paired Station that runs the task.`
-    : 'Answer this on the paired Station that runs the task.';
-}
-
-type PeerRequestReference = NonNullable<
-  (NeedsInputAttentionItem | ReviewPendingAttentionItem)['peerRequestReference']
->;
-
-/**
- * What the inbox may offer for a paired-Station item:
- * - `decide` (Allow/Deny) for an approval or permission request;
- * - `answer` (a reply bound to the request) for an input question the
- *   paired Station reported with its event identity, which only a Station
- *   that enforces bound answers reports;
- * - otherwise the note.
- * Either needs this Station's own gates to pass for the reader
- * (`viewerCanRespond`, absent = unknown = no) and the paired Station not to
- * have said it would refuse (`callerCanRespond: false`; absent means it did
- * not say, and its refusal is shown if it comes).
- */
-export function peerRequestDecision(
-  item: NeedsInputAttentionItem | ReviewPendingAttentionItem,
-):
-  | { kind: 'decide'; reference: PeerRequestReference }
-  | {
-      kind: 'answer';
-      reference: PeerRequestReference & {
-        threadId: string;
-        requestEventId: string;
-      };
-    }
-  | { kind: 'note'; reason?: string } {
-  const reference = item.peerRequestReference;
-  if (!reference) return { kind: 'note' };
-  const decidable =
-    reference.requestType === 'approval' ||
-    reference.requestType === 'permission';
-  const answerable =
-    reference.requestType === 'input' &&
-    reference.threadId !== undefined &&
-    reference.requestEventId !== undefined;
-  if (!decidable && !answerable) return { kind: 'note' };
-  if (item.viewerCanRespond !== true)
-    return {
-      kind: 'note',
-      reason:
-        "Your access to this Station doesn't allow answering paired-Station requests from here.",
-    };
-  if (reference.callerCanRespond === false)
-    return {
-      kind: 'note',
-      reason:
-        "The paired Station doesn't allow this Station to answer its requests.",
-    };
-  if (decidable) return { kind: 'decide', reference };
-  return {
-    kind: 'answer',
-    reference: {
-      ...reference,
-      threadId: reference.threadId as string,
-      requestEventId: reference.requestEventId as string,
-    },
-  };
 }

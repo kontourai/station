@@ -1,0 +1,7 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Added pullRequestWording to the conversation-pull-request-links compatibility paragraph; checked it against packages/contracts/src/conversation-pull-request-links.ts and its test.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

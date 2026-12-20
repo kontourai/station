@@ -1,4 +1,9 @@
 import { describe, expect, test } from 'vitest';
+import {
+  conversationReferenceLinkTargets,
+  conversationReferenceUrl,
+  parseConversationReferenceIds,
+} from '../conversation-reference.js';
 import { activityDeepLink, surfaceDeepLink } from '../surface-deep-link.js';
 
 describe('Activity surface deep links', () => {
@@ -12,12 +17,12 @@ describe('Activity surface deep links', () => {
     expect(activityDeepLink({ sessionId: 'x&y=z' })).toBe(
       '/?surface=chat&session=x%26y%3Dz',
     );
-    expect(activityDeepLink({ focus: 'evidence' })).toBe('/notifications');
+    expect(activityDeepLink({ focus: 'evidence' })).toBe('/inbox');
     expect(
       activityDeepLink({
         messageAnchor: { direction: 'sent', requestKey: 'k' },
       }),
-    ).toBe('/notifications');
+    ).toBe('/inbox');
     expect(
       activityDeepLink({
         sessionId: 's',
@@ -52,4 +57,58 @@ test('a delegated child URL preserves both parent and child session identity', (
   ).toBe(
     '/?surface=chat&session=parent&childSession=child%2Fone&childTitle=Review',
   );
+});
+
+describe('conversation reference links (#5900)', () => {
+  test('the reference URL is the Chat deep link for that conversation', () => {
+    for (const id of ['conv:1', 'conversation/a b', 'x&y=z']) {
+      expect(conversationReferenceUrl(id)).toBe(
+        surfaceDeepLink({ surfaceId: 'chat', sessionId: id }),
+      );
+    }
+  });
+
+  test('reads the current link, decoded', () => {
+    expect(
+      parseConversationReferenceIds(
+        `See [A chat](${conversationReferenceUrl('conv:1')}) and [B](${conversationReferenceUrl('conversation/a b')}).`,
+      ),
+    ).toEqual(['conv:1', 'conversation/a b']);
+  });
+
+  test('still reads the legacy /activity link already-sent messages carry', () => {
+    expect(
+      parseConversationReferenceIds(
+        'See [A chat](/activity?session=conv%3A1) and [B](/activity?session=conv-2).',
+      ),
+    ).toEqual(['conv:1', 'conv-2']);
+  });
+
+  test('matches identities, not prefixes, bare URLs, other surfaces or undecodable targets', () => {
+    const ids = parseConversationReferenceIds(
+      [
+        '[x](/activity?session=abcd)',
+        '/activity?session=bare',
+        '/?surface=chat&session=bare2',
+        '[y](/activity?session=%E0%A4%A)',
+        '[z](/?surface=chat&session=%E0%A4%A)',
+        '[w](/?surface=notes&session=other)',
+        '[v](https://evil.test/?surface=chat&session=offsite)',
+      ].join(' '),
+    );
+    expect(ids).toEqual(['abcd']);
+  });
+
+  test('each link target is a substring of the link it narrows to', () => {
+    const id = 'conversation/a b';
+    const [current, legacy] = conversationReferenceLinkTargets(id);
+    const currentLink = `[t](${conversationReferenceUrl(id)})`;
+    const legacyLink = `[t](/activity?session=${encodeURIComponent(id)})`;
+    expect(currentLink).toContain(current);
+    expect(legacyLink).toContain(legacy);
+    expect(parseConversationReferenceIds(currentLink)).toEqual([id]);
+    expect(parseConversationReferenceIds(legacyLink)).toEqual([id]);
+    // A longer id sharing the prefix does not contain the target.
+    expect(`[t](${conversationReferenceUrl(`${id}0`)})`).not.toContain(current);
+  });
 });

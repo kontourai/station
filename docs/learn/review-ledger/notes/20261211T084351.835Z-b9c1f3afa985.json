@@ -1,0 +1,15 @@
+{
+  "revision": "a24ea78924d4c03a2850bbb13441abc2c9d4d417",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Checked the Safe mode operator flow, the required Home recovery boundary, and Home's Close Home destination. The failure and retry checks still exercise the real boot and recovery paths. The test supplies an empty Project list for the fallback-to-Settings assertion so a previous spec cannot select a continuation. Observed Board then Safe mode go to the leftover Project before the change, and the same selection reach Settings afterward.","inputs":["tests/shell-safe-mode.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the Safe mode operator flow, the required Home recovery boundary, and Home's Close Home destination. The failure and retry checks still exercise the real boot and recovery paths. The test supplies an empty Project list for the fallback-to-Settings assertion so a previous spec cannot select a continuation. Observed Board then Safe mode go to the leftover Project before the change, and the same selection reach Settings afterward.","inputs":["tests/shell-safe-mode.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked Settings navigation and section query restoration after a full browser reload and browser Back. The reload waits for the named Settings navigation to mount before asserting the same section is in the viewport. This is Chromium coverage, including a control that delays real Station identity data during reload.","inputs":["tests/settings.spec.ts"]},
+
+    {"path":"docs/design/station-connection.md","note":"Checked paired-Station chat qualification and the preview-off and preview-on reload sequence. The test waits for the real Send control to be enabled after re-enabling the preview, then uses the same composer to exercise receiver refusal. The change retains the existing persisted draft and authority assertions and relies on the disposable paired Stations used by the previous case.","inputs":["tests/station-connection-chat.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked paired-Station chat qualification and the preview-off and preview-on reload sequence. The test waits for the real Send control to be enabled after re-enabling the preview, then uses the same composer to exercise receiver refusal. The change retains the existing persisted draft and authority assertions and relies on the disposable paired Stations used by the previous case.","inputs":["tests/station-connection-chat.spec.ts"]}
+  ]
+}

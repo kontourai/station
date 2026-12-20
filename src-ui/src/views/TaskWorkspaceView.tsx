@@ -6,6 +6,7 @@ import {
 import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
 import {
   gitHubIssueUrlFromWorkItemRef,
+  trackerIssueUrl,
   WORK_ITEM_OBSERVATION_LIMITS,
 } from '@kontourai/station-contracts/work-item-provider';
 import { createWorkspacePaneHostBaselineDocument } from '@kontourai/station-contracts/workspace-pane-host';
@@ -35,13 +36,20 @@ import {
   useRef,
   useState,
 } from 'react';
+import { AutomationChatMarker } from '../components/AutomationChatMarker';
 import {
   AutomationStepList,
+  TeamRunDetails,
   WhenAutomationSteps,
 } from '../components/AutomationStepList';
+import { useAutomationNewItemsEnabled } from '../components/automationNewItems';
 import { Button } from '../components/Button';
 import { DiffPanel } from '../components/coding-layout/DiffPanel';
 import { FileContentViewer } from '../components/coding-layout/FileContentViewer';
+import { useAutomationChatHold } from '../components/conversation/ConversationConnectionContext';
+import { TrackerBrand, trackerFromUrl } from '../components/icons/TrackerBrand';
+import { LazyBoundary } from '../components/LazyBoundary';
+import { LazyTaskMarkdown } from '../components/LazyTaskMarkdown';
 import { usePageHeader } from '../components/page-frame';
 import {
   Empty,
@@ -76,13 +84,17 @@ import {
   WorkspacePaneHostOpenContext,
 } from '../workspace-panes/WorkspacePaneHostOpenContext';
 import { WorkspacePaneHostRuntime } from '../workspace-panes/workspacePaneHostRuntime';
+import { PublishedLessons } from './learning-review/PublishedLessons';
+import { IssueTrackerButton } from './project-page/IssueTrackerButton';
 import { TaskPullRequestRollup } from './project-page/TaskPullRequestRollup';
+import { automationApprovalWords } from './settings/automationReasons';
 import {
   observeTaskExperienceAvailability,
   type ResolvedTaskExperience,
   resolveTaskExperiences,
   type TaskExperienceId,
 } from './task-experiences';
+import { automationItemRows } from './task-workspace/AutomationItemDetails';
 import { AutomationStepChoices } from './task-workspace/AutomationStepChoices';
 import { TaskCapabilityPath } from './task-workspace/TaskCapabilityPath';
 import { TaskLearningPanel } from './task-workspace/TaskLearningPanel';
@@ -93,6 +105,7 @@ import {
 } from './task-workspace/TaskOutputsSection';
 import { TaskPullRequestWatchPanel } from './task-workspace/TaskPullRequestWatchPanel';
 import { TaskRelationships } from './task-workspace/TaskRelationships';
+import { TaskRemoteDelegationSection } from './task-workspace/TaskRemoteDelegationSection';
 import { TaskResumeSection } from './task-workspace/TaskResumeSection';
 import {
   TaskRoomHeader,
@@ -104,6 +117,7 @@ import { TaskSupervisionPanel } from './task-workspace/TaskSupervisionPanel';
 import { TaskTurnReferenceView } from './task-workspace/TaskTurnReferenceView';
 import { TaskUserInputReferences } from './task-workspace/TaskUserInputReferences';
 import { TaskWriteBackSection } from './task-workspace/TaskWriteBackSection';
+import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './page-layout.css';
 import './TaskWorkspaceView.css';
 
@@ -117,6 +131,19 @@ const TASK_VIEWS = {
 } as const;
 
 type ReferenceKind = 'artifact' | 'receipt' | 'file' | 'external';
+
+const LazyTaskBenchmarkPanel = lazy(() =>
+  import('./task-workspace/TaskBenchmarkPanel').then(
+    ({ TaskBenchmarkPanel }) => ({
+      default: TaskBenchmarkPanel,
+    }),
+  ),
+);
+
+const loadFactoryRunPanel = () =>
+  import('./task-workspace/TaskOpenFactoryRunPanel').then((module) => ({
+    default: module.TaskOpenFactoryRunPanel,
+  }));
 
 const LazyTaskBasisWorkspacePane = lazy(() =>
   import('../workspace-panes/BasisWorkspacePane').then(
@@ -248,12 +275,14 @@ function isTaskNotFound(error: unknown): boolean {
 export function TaskWorkspaceView({ taskId }: { taskId: string }) {
   const previews = useSurfaceVisibilityFlags();
   const reviewEnabled = previews.has('task-review');
-  const chatAppsEnabled = previews.has('chat-apps');
   const { apiBase } = useApiBase();
   const requestScope = useHostRequestAuthorityScope();
   // Navigation survives authority verification remounts; protected pane state does not.
   const requestedView = useNavigation(() =>
     new URLSearchParams(window.location.search).get('taskView'),
+  );
+  const question = useNavigation(() =>
+    new URLSearchParams(window.location.search).get('taskQuestion'),
   );
   const threadId = useNavigation(() =>
     new URLSearchParams(window.location.search).get('thread'),
@@ -327,9 +356,13 @@ export function TaskWorkspaceView({ taskId }: { taskId: string }) {
           graph={graph}
           projectSlug={taskProject.slug}
           projectId={taskProject.id}
+          question={
+            tab === 'Plan' && previews.has('task-inbox-actions')
+              ? question
+              : null
+          }
           reviewEnabled={reviewEnabled}
           collaborationEnabled={previews.has('task-collaboration')}
-          chatAppsEnabled={chatAppsEnabled}
           tab={tab}
           setTab={setTab}
           threadAddress={{
@@ -556,7 +589,7 @@ function TaskWorkspaceContent({
   projectId,
   reviewEnabled,
   collaborationEnabled,
-  chatAppsEnabled,
+  question,
   tab,
   setTab,
   threadAddress,
@@ -567,7 +600,7 @@ function TaskWorkspaceContent({
   projectId: string;
   reviewEnabled: boolean;
   collaborationEnabled: boolean;
-  chatAppsEnabled: boolean;
+  question: string | null;
   tab: string;
   setTab: (tab: string) => void;
   threadAddress: { id: string | undefined; open(id: string | undefined): void };
@@ -661,9 +694,12 @@ function TaskWorkspaceContent({
   const integrations = references.filter(
     (reference) => reference.kind === 'external',
   );
-  const showPullRequestRollup = useSurfaceVisibilityFlags().has(
-    'pull-request-agent-feedback',
-  );
+  const flags = useSurfaceVisibilityFlags();
+  const canSendGitHubUpdate =
+    flags.has('github-task-updates') &&
+    graph.task.workItemProvenance === 'project-board' &&
+    !!graph.task.workItemRef?.startsWith('github:');
+  const showPullRequestRollup = flags.has('pull-request-agent-feedback');
   const tabStripRef = useRef<HTMLDivElement>(null);
   const revealTab = useCallback((button: HTMLElement) => {
     const strip = tabStripRef.current;
@@ -789,17 +825,58 @@ function TaskWorkspaceContent({
       >
         {/* #4003: what a Session dispatched for this Task is briefed with:
             the linked item, the Task document, and Task memory. */}
-        {graph.task.workItemRef ? (
+        {graph.task.workItemRef && trackerIssueUrl(graph.task.workItemRef) ? (
+          <section
+            className="task-workspace__work-item"
+            aria-label="Linked issue"
+          >
+            <a
+              href={trackerIssueUrl(graph.task.workItemRef)}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <TrackerBrand
+                name={
+                  graph.task.workItemRef.startsWith('jira:') ? 'Jira' : 'Linear'
+                }
+              />{' '}
+              {graph.task.workItemRef.split('/')[1]}
+            </a>
+            {flags.has('tracker-issues') && graph.task.workItemNativeId && (
+              <IssueTrackerButton
+                slug={graph.task.projectId}
+                taskId={taskId}
+                initial={
+                  graph.task.workItemRef.startsWith('jira:') ? 'jira' : 'linear'
+                }
+              />
+            )}
+          </section>
+        ) : graph.task.workItemRef ? (
           <TaskWorkItemHeader
             taskId={graph.task.id}
             workItemRef={graph.task.workItemRef}
           />
         ) : null}
-        <TaskRoomEditorPane taskId={taskId} startInPreview />
+        <TaskRoomEditorPane
+          taskId={taskId}
+          startInPreview
+          BriefMarkdown={graph.task.workItemRef ? LazyTaskMarkdown : undefined}
+        />
         <TaskMemoryPanel
           taskId={graph.task.id}
+          target={
+            question ? { createdAt: graph.task.createdAt, question } : undefined
+          }
           automationSteps={graph.task.automation?.steps}
         />
+        {tab === 'Plan' && supervisionAuthority && (
+          <PublishedLessons
+            slug={projectSlug}
+            projectId={projectId}
+            authority={supervisionAuthority}
+          />
+        )}
         {graph.task.status === 'done' ? (
           <TaskLearningPanel
             taskId={graph.task.id}
@@ -808,6 +885,12 @@ function TaskWorkspaceContent({
             taskCreatedAt={graph.task.createdAt}
             authority={supervisionAuthority ?? undefined}
           />
+        ) : null}
+        {graph.task.status === 'done' &&
+        flags.has('open-factory-benchmarks') ? (
+          <Suspense fallback={<SkeletonBlock label="Loading benchmark case" />}>
+            <LazyTaskBenchmarkPanel task={graph.task} />
+          </Suspense>
         ) : null}
       </div>
       <div
@@ -839,6 +922,20 @@ function TaskWorkspaceContent({
           </WhenAutomationSteps>
         ) : null}
         <TaskRoomRail task={graph.task} onBrief={() => setTab('Plan')} />
+        {/* Keep cancellation available on rehearsal Tasks even with the preview off. */}
+        {graph.task.createdBy === 'open-factory' && (
+          <LazyBoundary
+            key={`${graph.task.id}:${graph.task.createdAt}`}
+            load={loadFactoryRunPanel}
+            surface={{ id: 'task-factory-run', label: 'the factory run' }}
+            pending={<SkeletonBlock label="Loading factory run" />}
+            componentProps={{
+              projectId,
+              task: graph.task,
+              visible: tab === 'Overview',
+            }}
+          />
+        )}
         {tab === 'Overview' && (
           <TaskCapabilityPath
             taskId={graph.task.id}
@@ -890,11 +987,22 @@ function TaskWorkspaceContent({
             />
           </Suspense>
         )}
+        {tab === 'Overview' && (
+          <TaskRemoteDelegationSection task={graph.task} />
+        )}
         <TaskResumeSection task={graph.task} />
         <AutomationRunHistory links={graph.links} />
         <TaskRelationships task={graph.task} kind="children" />
         <div id="task-deliverables">
           <TaskRoomResults task={graph.task} />
+          {flags.has('work-follow-up') && tab === 'Overview' && (
+            <LazyWorkMap
+              task={{
+                taskId: graph.task.id,
+                taskCreatedAt: graph.task.createdAt,
+              }}
+            />
+          )}
           <TaskPullRequestWatchPanel task={graph.task} />
         </div>
       </div>
@@ -914,16 +1022,22 @@ function TaskWorkspaceContent({
         id="task-panel-Details"
         aria-labelledby="task-tab-Details"
       >
-        {chatAppsEnabled && tab === 'Details' && (
-          <TaskWriteBackSection
-            taskId={taskId}
-            taskCreatedAt={graph.task.createdAt}
-          />
-        )}
+        {(canSendGitHubUpdate ||
+          (flags.has('tracker-issues') && graph.task.workItemNativeId)) &&
+          tab === 'Details' && (
+            <TaskWriteBackSection
+              canSend={canSendGitHubUpdate}
+              taskId={taskId}
+              taskCreatedAt={graph.task.createdAt}
+            />
+          )}
         {/* #4511: why an automation started (and stopped) this Task is shown
           outright, not folded into the record details. */}
         {graph.task.automation ? (
-          <AutomationMandateSection automation={graph.task.automation} />
+          <AutomationMandateSection
+            automation={graph.task.automation}
+            sessionId={graph.task.sessionId}
+          />
         ) : null}
         <details className="task-workspace__record-details">
           <summary>Task identity and workspace</summary>
@@ -1363,6 +1477,7 @@ function TaskWorkItemHeader({
   const { data, error, isLoading } = useTaskWorkItemQuery(taskId);
   const observation = data?.status === 'observed' ? data.observation : null;
   const url = observation?.url ?? gitHubIssueUrlFromWorkItemRef(workItemRef);
+  const vendor = url && trackerFromUrl(url);
   const newComments =
     observation && data?.commentsSince !== undefined
       ? (observation.comments?.length ?? 0)
@@ -1386,6 +1501,11 @@ function TaskWorkItemHeader({
           target="_blank"
           rel="noreferrer"
         >
+          {vendor && (
+            <>
+              <TrackerBrand name={vendor} markOnly />{' '}
+            </>
+          )}
           {workItemRef}
         </a>
       ) : (
@@ -1462,13 +1582,27 @@ function TaskIdentitySection({ task }: { task: TaskRecord }) {
  */
 function AutomationMandateSection({
   automation,
+  sessionId,
 }: {
   automation: NonNullable<TaskRecord['automation']>;
+  sessionId?: string;
 }) {
   const { mandate } = automation;
+  // #5869: whether the chat is held, read from its own Station.
+  const { apiBase } = useApiBase();
+  const requestScope = useHostRequestAuthorityScope();
+  const heldReason = useAutomationChatHold(sessionId, {
+    apiBase,
+    ...(requestScope ? { requestScope } : {}),
+  });
   const fields = mandate.event.fields;
   const action = mandate.action;
+  const team =
+    action.kind === 'dispatch-task' ? action.responsibility : undefined;
   const runUrl = fields['run.html_url'];
+  // #5869: a new issue or pull request run shows its item, with the preview on.
+  const newItems = useAutomationNewItemsEnabled();
+  const itemRows = newItems ? automationItemRows(mandate) : undefined;
   return (
     <section
       className="task-workspace__section"
@@ -1490,12 +1624,24 @@ function AutomationMandateSection({
           A person took over this Task’s chat using their own permissions.
         </p>
       ) : null}
+      <AutomationChatMarker held={Boolean(heldReason)} />
       {automation.steps ? (
         <AutomationStepChoices steps={automation.steps} showQuestion />
       ) : null}
       <dl className="task-workspace__details">
         <TaskDetail label="Rule" value={mandate.ruleName} />
         <TaskDetail label="Rule ID" value={mandate.ruleId} />
+        {team && mandate.teamRun ? (
+          <WhenAutomationSteps>
+            <TeamRunDetails
+              action={action}
+              trigger={mandate.event.type}
+              sourceId={mandate.sourceId}
+              facts={mandate.teamRun}
+              task
+            />
+          </WhenAutomationSteps>
+        ) : null}
         <TaskDetail
           label="Policy version at start"
           value={mandate.policyFingerprint.slice(0, 12)}
@@ -1504,22 +1650,33 @@ function AutomationMandateSection({
         {mandate.retry ? (
           <TaskDetail label="Operator retry" value={String(mandate.retry)} />
         ) : null}
-        <TaskDetail label="Repository" value={fields.repository} />
-        <TaskDetail label="Workflow" value={fields['workflow.path']} />
-        <TaskDetail label="Run" value={fields['run.id']} />
-        <TaskDetail label="Conclusion" value={fields['run.conclusion']} />
-        <div className="task-workspace__detail">
-          <dt>Run link</dt>
-          <dd>
-            {runUrl?.startsWith('https://github.com/') ? (
-              <a href={runUrl} target="_blank" rel="noreferrer">
-                {runUrl}
-              </a>
+        {itemRows ? (
+          itemRows.map((row) =>
+            row.link ? (
+              <TaskDetailLink
+                key={row.label}
+                label={row.label}
+                href={row.href}
+              />
             ) : (
-              unavailable(runUrl)
-            )}
-          </dd>
-        </div>
+              <TaskDetail key={row.label} label={row.label} value={row.value} />
+            ),
+          )
+        ) : (
+          <>
+            <TaskDetail label="Repository" value={fields.repository} />
+            <TaskDetail label="Workflow" value={fields['workflow.path']} />
+            <TaskDetail label="Run" value={fields['run.id']} />
+            <TaskDetail label="Conclusion" value={fields['run.conclusion']} />
+            <TaskDetailLink
+              label="Run link"
+              href={
+                runUrl?.startsWith('https://github.com/') ? runUrl : undefined
+              }
+              shown={runUrl}
+            />
+          </>
+        )}
         <TaskDetail
           label="Action"
           value={`${action.kind} · Agent ${action.agentId}`}
@@ -1529,15 +1686,19 @@ function AutomationMandateSection({
             <TaskDetail
               label="Approval"
               value={
-                // #5869: a run in steps answers in text; it asks for no approval.
-                action.steps
-                  ? 'None: answers in text, no tools'
-                  : (action.approvalMode ?? 'Agent default')
+                // #5869: with new items on, the rule row's words, which read an
+                // omitted mode as ask, the way the runtime does.
+                newItems
+                  ? automationApprovalWords(action)
+                  : // A run in steps answers in text; it asks for no approval.
+                    action.steps
+                    ? 'None: answers in text, no tools'
+                    : (action.approvalMode ?? 'Agent default')
               }
             />
             <TaskDetail
               label="Budget"
-              value={`${action.budget.maxTurns} turns · ${action.budget.maxTokens.toLocaleString()} tokens · ${Math.round(action.budget.maxWallRuntimeMs / 60_000)} min`}
+              value={`${action.budget.maxTurns} turns · ${action.budget.maxTokens.toLocaleString()} tokens · ${team ? `${action.budget.maxWallRuntimeMs / 1000} s` : `${Math.round(action.budget.maxWallRuntimeMs / 60_000)} min`}`}
             />
           </>
         ) : null}
@@ -1996,6 +2157,35 @@ function TaskDetail({ label, value }: { label: string; value?: string }) {
     <div className="task-workspace__detail">
       <dt>{label}</dt>
       <dd>{unavailable(value)}</dd>
+    </div>
+  );
+}
+
+/**
+ * A detail row whose value is a GitHub link; without one, `shown` as plain
+ * text, or "Unavailable".
+ */
+function TaskDetailLink({
+  label,
+  href,
+  shown,
+}: {
+  label: string;
+  href?: string;
+  shown?: string;
+}) {
+  return (
+    <div className="task-workspace__detail">
+      <dt>{label}</dt>
+      <dd>
+        {href ? (
+          <a href={href} target="_blank" rel="noreferrer">
+            {href}
+          </a>
+        ) : (
+          unavailable(shown)
+        )}
+      </dd>
     </div>
   );
 }

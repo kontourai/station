@@ -1,0 +1,9 @@
+{
+  "revision": "a6072b057d959842ff1aae623a024de374d43da6",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Checked the codex-adapter.test.ts change: the assertion on the global quota read's first argument now reads it through a cast to unknown[], so the server tests typecheck. It is a type-level change to one test line, with no change to behavior or to any claim this guide makes about Codex accounts, programs or environment.","inputs":["docs/guides/connections.md","src-server/providers/__tests__/codex-adapter.test.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the codex-adapter.test.ts change: a type cast on one assertion in a Codex adapter test so typecheck:server-tests passes. The development workflow this guide describes does not depend on it.","inputs":["docs/guides/development.md","src-server/providers/__tests__/codex-adapter.test.ts"]}
+  ]
+}

@@ -174,7 +174,7 @@ test('creates a named Board at a free address and opens it after the form closes
   });
   denied = true;
   fireEvent.click(screen.getByRole('button', { name: 'Create Board' }));
-  await screen.findByText(/Station didn't accept this message/);
+  await screen.findByText(/Station refused to create the board\./);
   expect(screen.queryByText(/Private backend diagnostic/)).toBeNull();
   expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
     'Daily',
@@ -208,7 +208,7 @@ test('edits metadata without replacing the layout config or changing its address
   });
   denied = true;
   fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
-  await screen.findByText(/Station didn't accept this message/);
+  await screen.findByText(/Station refused to save the app details\./);
   expect(screen.queryByText(/Private backend diagnostic/)).toBeNull();
   expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe(
     'Release desk',
@@ -239,7 +239,7 @@ test('requires deletion confirmation and retains the Board when authority refuse
   );
   expect(requests.some((entry) => entry.method === 'DELETE')).toBe(false);
   fireEvent.click(screen.getByRole('button', { name: 'Delete Board' }));
-  await screen.findByText("Station didn't accept this message.");
+  await screen.findByText('Station refused to delete the board.');
   expect(screen.queryByText(/Private backend diagnostic/)).toBeNull();
   expect(boards.some((board) => board.slug === 'daily')).toBe(true);
   denied = false;
@@ -356,12 +356,13 @@ function Launcher() {
       <button type="button" onClick={() => setOpened(true)}>
         Browse apps
       </button>
+      <main>Home</main>
       {opened && <AppsLibrary onClose={() => setOpened(false)} onOpen={open} />}
     </>
   );
 }
 
-test('returns keyboard focus to the launcher after visiting a child dialog', async () => {
+test('returns focus to Browse apps when both dialogs close before the next frame', async () => {
   mount(<Launcher />);
   const trigger = screen.getByRole('button', { name: 'Browse apps' });
   trigger.focus();
@@ -371,11 +372,20 @@ test('returns keyboard focus to the launcher after visiting a child dialog', asy
   });
   const create = screen.getByRole('button', { name: 'New Board' });
   create.focus();
-  fireEvent.click(create);
-  fireEvent.keyDown(screen.getByRole('dialog', { name: 'New Board' }), {
-    key: 'Escape',
+  vi.useFakeTimers({
+    toFake: ['requestAnimationFrame', 'cancelAnimationFrame'],
   });
-  const library = await screen.findByRole('dialog', { name: 'Apps' });
-  fireEvent.keyDown(library, { key: 'Escape' });
-  await waitFor(() => expect(document.activeElement).toBe(trigger));
+  try {
+    fireEvent.click(create);
+    const editor = screen.getByRole('dialog', { name: 'New Board' });
+    fireEvent.keyDown(editor, { key: 'Escape' });
+    const library = screen.getByRole('dialog', { name: 'Apps' });
+    expect(document.activeElement).toBe(library);
+    fireEvent.keyDown(library, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    act(() => vi.advanceTimersToNextFrame());
+    expect(document.activeElement).toBe(trigger);
+  } finally {
+    vi.useRealTimers();
+  }
 });

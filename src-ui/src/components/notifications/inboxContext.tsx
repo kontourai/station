@@ -14,7 +14,10 @@ import {
   useMemo,
 } from 'react';
 import { useAgents } from '../../contexts/AgentsContext';
-import { useApiBase } from '../../contexts/ApiBaseContext';
+import {
+  useApiBase,
+  useHostRequestAuthorityScope,
+} from '../../contexts/ApiBaseContext';
 import { useProjects } from '../../contexts/ProjectsContext';
 import { sessionsByThreadId } from '../../utils/answerability';
 import { notificationSessionTitle } from '../../utils/notifications';
@@ -48,6 +51,7 @@ export interface InboxContextPart {
   brief?: string;
   agent?: ComponentProps<typeof AgentIcon>['agent'];
   projectIcon?: string;
+  projectSlug?: string;
 }
 
 const PART_LABEL: Record<InboxContextPart['kind'], string> = {
@@ -81,7 +85,7 @@ interface ContextFacts {
   engine?: string;
   agent?: string;
   agentIdentity?: ComponentProps<typeof AgentIcon>['agent'];
-  projectIdentity?: { name: string; icon?: string };
+  projectIdentity?: { name: string; slug: string; icon?: string };
   /** This Station's own name, for work that runs here. */
   localStationName?: string;
 }
@@ -127,8 +131,14 @@ export function inboxContextParts(facts: ContextFacts): InboxContextPart[] {
       (session ? sessionProjectLabel(session) : null),
   );
   const project = parts.at(-1);
-  if (project?.kind === 'project')
+  if (project?.kind === 'project') {
     project.projectIcon = facts.projectIdentity?.icon;
+    project.projectSlug =
+      facts.projectIdentity?.slug ??
+      facts.projectSlug ??
+      session?.delegation?.projectSlug ??
+      session?.projectSlug;
+  }
   const chat = facts.chatTitle ?? (session ? sessionTitle(session) : undefined);
   if (chat && chat !== facts.title && !facts.body?.includes(`“${chat}”`))
     push('chat', chat);
@@ -186,7 +196,12 @@ function metadataString(
  * the answerability annotation reads, so the inbox costs no extra fetch.
  */
 export function useInboxContext() {
-  const sessionsQuery = useOrchestrationSessionsQuery();
+  const authority = useHostRequestAuthorityScope();
+  const current = !!authority?.isCurrent();
+  const sessionsQuery = useOrchestrationSessionsQuery(
+    { enabled: current },
+    authority ?? null,
+  );
   const agents = useAgents();
   const { projects } = useProjects();
   const identities = useCallback(
@@ -213,6 +228,7 @@ export function useInboxContext() {
         agentIdentity: agents.find((candidate) => candidate.slug === agentSlug),
         projectIdentity: project && {
           name: project.name,
+          slug: project.slug,
           icon: displayableProjectIcon(
             project.icon ??
               (project.iconDisabled ? undefined : project.derivedIcon),
@@ -227,8 +243,8 @@ export function useInboxContext() {
   const { apiBase } = useApiBase();
   const device = useDevicePresentation(apiBase);
   const sessions = useMemo(
-    () => sessionsByThreadId(sessionsQuery.data ?? []),
-    [sessionsQuery.data],
+    () => sessionsByThreadId(current ? (sessionsQuery.data ?? []) : []),
+    [current, sessionsQuery.data],
   );
   const localStationName = device?.hostName;
   const forAttention = useCallback(
@@ -294,22 +310,17 @@ export function InboxContextLine({
 }: {
   parts: readonly InboxContextPart[];
   className?: string;
-  /**
-   * The tray shows the work’s identity and names a Station when it runs remotely. The page
-   * shows every part.
-   */
+  /** The tray shows project, machine, agent and engine. */
   compact?: boolean;
 }) {
   const agent = allParts.find((part) => part.kind === 'agent');
   const parts = compact
-    ? allParts.filter(
-        (part) =>
-          part.kind === 'project' ||
-          part.kind === 'chat' ||
-          part.kind === 'agent' ||
-          (part.kind === 'engine' &&
-            (part.brief ?? part.value) !== agent?.value) ||
-          (part.kind === 'station' && part.remote),
+    ? (['project', 'station', 'agent', 'engine'] as const).flatMap((kind) =>
+        allParts.filter(
+          (part) =>
+            part.kind === kind &&
+            (kind !== 'engine' || (part.brief ?? part.value) !== agent?.value),
+        ),
       )
     : allParts;
   if (parts.length === 0) return null;

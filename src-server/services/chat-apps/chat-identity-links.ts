@@ -22,18 +22,36 @@ export class ChatIdentityLinks {
   constructor(
     private readonly store: ChatAppStore,
     private readonly adapters: ChatChannelAdapterRegistry,
+    private readonly customAdapterDisabledIn: (
+      db: DatabaseSync,
+      app: ChatAppId,
+    ) => boolean,
   ) {}
 
   // UNWIRED(#4143): callers supply the authenticated principal and proof of external identity.
-  link(link: ChatIdentityLink, beforeCommit: () => boolean): void {
+  async link(
+    link: ChatIdentityLink,
+    beforeCommit: () => boolean,
+  ): Promise<void> {
     const parsed = parseChatIdentityLink(link);
     if (!parsed || parsed.provenance || parsed.revokedAt !== undefined)
       throw new Error('Invalid chat identity link');
-    this.store.transaction((db) => this.appendIn(db, parsed), beforeCommit);
+    const admission = await this.adapters.admit(parsed.app);
+    if (!admission) throw new Error('Chat app is unavailable');
+    this.store.transaction(
+      (db) => {
+        if (this.customAdapterDisabledIn(db, parsed.app))
+          throw new Error('Chat app is unavailable');
+        this.appendIn(db, parsed);
+      },
+      () => beforeCommit() && admission.isCurrent(),
+    );
   }
 
   // UNWIRED(#4143): lane 3C exposes the operator's link projection.
-  lookup(app: ChatAppId, externalUserId: string): LinkLookup {
+  async lookup(app: ChatAppId, externalUserId: string): Promise<LinkLookup> {
+    const admission = await this.adapters.admit(app);
+    if (!admission?.isCurrent()) return { state: 'unlinked' };
     return this.store.read((db) => this.lookupIn(db, app, externalUserId));
   }
 
@@ -42,7 +60,6 @@ export class ChatIdentityLinks {
     app: ChatAppId,
     externalUserId: string,
   ): LinkLookup {
-    if (!this.adapters.has(app)) return { state: 'unlinked' };
     const record = readChatRecord<ChatIdentityLink>(
       db
         .prepare(
@@ -61,22 +78,22 @@ export class ChatIdentityLinks {
 
   appendIn(db: DatabaseSync, link: ChatIdentityLink): void {
     parseStoredLink(link);
-    if (!this.adapters.has(link.app))
-      throw new Error('Chat app is unavailable');
     db.prepare(
       'INSERT INTO chat_identity_links(app, external_user_id, record) VALUES (?,?,?)',
     ).run(link.app, link.externalUserId, JSON.stringify(link));
   }
 
   // UNWIRED(#4143): lane 3C supplies the authenticated operator management seam.
-  revoke(
+  async revoke(
     app: ChatAppId,
     externalUserId: string,
     revokedAt: string,
     beforeCommit: () => boolean,
-  ): boolean {
+  ): Promise<boolean> {
     if (!Number.isFinite(Date.parse(revokedAt)))
       throw new Error('Invalid revocation time');
+    // Revocation must remain available when an adapter cannot be admitted.
+    if (!this.adapters.isConfigured(app)) return false;
     return this.store.transaction((db) => {
       const current = this.lookupIn(db, app, externalUserId);
       if (current.state === 'unlinked') return false;

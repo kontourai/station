@@ -44,6 +44,10 @@ const CAPABILITY_FIXTURE: Record<
   },
   'desktop-tray': { state: 'enabled', reason: 'Desktop tray is enabled.' },
   'host-event-bridge': { state: 'enabled', reason: 'Host events are enabled.' },
+  'audio-input-activity': {
+    state: 'unsupported',
+    reason: 'Microphone activity requires a supported desktop host.',
+  },
   'local-browser-preview': {
     state: 'disabled',
     reason: 'Desktop browser preview is not configured.',
@@ -320,7 +324,7 @@ describe('native platform boundary', () => {
     expect(unlistened).toBe(true);
   });
 
-  test('subscribes to only the five closed tray destinations and unlistens exactly once', async () => {
+  test('subscribes to only the six closed tray destinations and unlistens exactly once', async () => {
     // #963 moved tray navigation from direct payload delivery to a native
     // replay the renderer must take and acknowledge, so the payload no longer
     // carries the destination. The closed set is now enforced against the
@@ -332,7 +336,8 @@ describe('native platform boundary', () => {
       { id: 3, destination: 'coreUpdates' },
       { id: 4, destination: 'desktopUpdates' },
       { id: 5, destination: 'serverUpdates' },
-      { id: 6, destination: '/settings' },
+      { id: 6, destination: 'stationOverview' },
+      { id: 7, destination: '/settings' },
     ];
     let eventName = '';
     let wake: TauriEventHandler<unknown> | undefined;
@@ -365,6 +370,7 @@ describe('native platform boundary', () => {
       'coreUpdates',
       'desktopUpdates',
       'serverUpdates',
+      'stationOverview',
     ]) {
       wake?.({ payload: null });
       await vi.waitFor(() => expect(received).toContain(expected));
@@ -383,6 +389,7 @@ describe('native platform boundary', () => {
       'coreUpdates',
       'desktopUpdates',
       'serverUpdates',
+      'stationOverview',
     ]);
     expect(unlisten).toHaveBeenCalledOnce();
   });
@@ -581,36 +588,40 @@ describe('native platform boundary', () => {
     expect(nativeErrors).toEqual(['share-too-large']);
   });
 
-  test('reads and validates a full bundled-server status snapshot', async () => {
-    // This is the exact camel-cased shape emitted by Rust's
-    // `BundledServerStatus` writer (`#[serde(rename_all = "camelCase")]`),
-    // including nullable fields serialized as `null` rather than omitted.
-    const running = {
-      phase: 'running',
-      attempt: 0,
-      maxAttempts: 5,
-      apiBase: 'http://127.0.0.1:3142',
-      port: 3142,
-      lastExitCode: null,
-      nextRetryInMs: null,
-      logPath: '/home/user/.station/station-server.log',
-      errorLogPath: null,
-      desktopLogPath: null,
-      ownership: 'sidecar',
-      canRunInBackground: true,
-      failClosed: false,
-      message: 'Station is running.',
-      detail: null,
-    } as const;
-    const adapter = new TauriNativePlatformAdapter({
-      invoke: async <T>() => running as T,
-      listen: async () => () => undefined,
-    });
-    await expect(adapter.getBundledServerStatus()).resolves.toEqual({
-      status: 'ok',
-      value: running,
-    });
-  });
+  test.each([true, false, 'true', 1, undefined])(
+    'only a literal true identifies a managed server (received %j)',
+    async (managedHost) => {
+      // This is the exact camel-cased shape emitted by Rust's
+      // `BundledServerStatus` writer (`#[serde(rename_all = "camelCase")]`),
+      // including nullable fields serialized as `null` rather than omitted.
+      const running = {
+        phase: 'running',
+        attempt: 0,
+        maxAttempts: 5,
+        apiBase: 'http://127.0.0.1:3142',
+        port: 3142,
+        lastExitCode: null,
+        nextRetryInMs: null,
+        logPath: '/home/user/.station/station-server.log',
+        errorLogPath: null,
+        desktopLogPath: null,
+        ownership: 'sidecar',
+        canRunInBackground: true,
+        failClosed: false,
+        message: 'Station is running.',
+        detail: null,
+      } as const;
+      const adapter = new TauriNativePlatformAdapter({
+        invoke: async <T>() => ({ ...running, managedHost }) as T,
+        listen: async () => () => undefined,
+      });
+      await expect(adapter.getBundledServerStatus()).resolves.toStrictEqual({
+        status: 'ok',
+        value:
+          managedHost === true ? { ...running, managedHost: true } : running,
+      });
+    },
+  );
 
   test('accepts nullable bundled-server fields and a present detail tail', async () => {
     const failed = {

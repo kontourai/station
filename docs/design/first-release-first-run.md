@@ -4,9 +4,11 @@ Status: agreed design; delivery in progress under [#5386](https://github.com/kon
 
 Part of the [first-release design](first-release.md). The numbered changes on each screen are the acceptance criteria for the slices that deliver them. Slice numbers refer to [the execution plan](../plans/first-release-ui.md).
 
-Home becomes the only first-run screen, with no wizard, and connecting a phone takes one scan.
+After [connecting to Station](../user/getting-started.md), a new user starts on Home. The design also covers pairing a phone by scanning a code.
 
 ## What is wrong today
+
+These observations describe the fresh install reviewed on 2026-11-21. See the [execution plan](../plans/first-release-ui.md) for the changes they prompted.
 
 - Five first-run mechanisms overlap on one Home: a setup launcher card, a Finish setup dialog, a three-step tour, a re-entry card, and engine setup inside New Chat. The launcher hides whenever any engine is ready, so the path differs from machine to machine.
 - On a fresh install with eight engines found, the wizard pre-checks all 8 with "Connect and set up X" rows. In code, "Set up" means creating an Agent for that engine. That is housekeeping that a person cannot decide.
@@ -19,7 +21,7 @@ Home becomes the only first-run screen, with no wizard, and connecting a phone t
 
 ## Agreed structure
 
-- Home is the first-run surface. There is no wizard, no tour, no launcher card and no re-entry card.
+- Home handles first run once the client is connected. There is no wizard, no tour, no launcher card and no re-entry card.
 - Home shows the composer plus a short list of what Station found on the computer. Each row offers one step the person takes, such as Add or Sign in. Nothing found is configured until the person adds it.
 - Customize › Overview, and the "what can run now" table at the top of Customize › Engines, is where setup lives afterwards.
 - Station saves a Default for new chats: the first signed-in engine, in fixed order (Claude Code, Codex, then the others), using that engine's current model. It never changes because another engine becomes ready.
@@ -115,13 +117,13 @@ On a phone: The product's shared dialog, which every Station dialog uses on a ph
 1. **Titled "Import your Codex prompts as skills".** That is all the importer does. There is no Claude Code import, and drawing one would be invented. _(copy; slice 1.11)_
 2. **Nothing is pre-selected (two are shown picked), and a name conflict is solved inline.** _(new screen state; slice 1.11)_
 3. **The copy promises "undo the whole import".** The rollback exists in the product. Undo is offered in the dialog until it closes, because nothing lists past imports to undo later. _(copy; slice 1.11)_
-4. **The entry point is the Skills page, under its other ways to import a skill, and it is offered once on a fresh Home, as the card under the composer after usage sharing and before the apps tip, with Import… and dismiss. Closing its import dialog, with or without an import, also ends the offer. Amended while building: the person has seen the preview, and Skills keeps the entry. Amended while building: the Skills entry is slice 1.11; the Home offer is slice 1.8, which owns that card slot and its dismissal.** When the Skills page gains its New skill menu, the entry becomes that menu's Import from Codex… item, so the page keeps one button. It is offered only where a preview can read the folder. Looking for sources is a bounded check of the Codex home and its prompts folder on the host (that neither is a symbolic link), with no listing of their contents, so it is cheap when Home first paints. It needs the operator's setup-import permission, so the offer stays hidden for anyone else. _(layout, backend check first; slice 1.11)_
+4. **The entry point is the Skills page, under its other ways to import a skill, and it is offered once on a fresh Home, as the card under the composer after usage sharing and before the phone’s apps tip, with Import… and dismiss. Closing its import dialog, with or without an import, also ends the offer. Amended while building: the person has seen the preview, and Skills keeps the entry. Amended while building: the Skills entry is slice 1.11; the Home offer is slice 1.8, which owns that card slot and its dismissal.** When the Skills page gains its New skill menu, the entry becomes that menu's Import from Codex… item, so the page keeps one button. It is offered only where a preview can read the folder. Looking for sources is a bounded check of the Codex home and its prompts folder on the host (that neither is a symbolic link), with no listing of their contents, so it is cheap when Home first paints. It needs the operator's setup-import permission, so the offer stays hidden for anyone else. _(layout, backend check first; slice 1.11)_
 
 ### `first-run-09` Unpaired device, connect screen
 
 On a phone: A sticky 48px Connect button, a 10-box code field (one text input), and the steps above the fold.
 
-1. **One primary route: scan the QR with the phone's own camera. The link carries the pairing offer and the existing deep-link exchange does the rest.** Today Pair with a code opens on a camera error. The in-app camera is never the first thing shown. Amended while building: the first step reads "open the Station menu at the top right and choose Connect a device" on every width; the mobile render's "Connections → Devices" is superseded. _(layout; slice 2.6)_
+1. **One primary route: scan the QR with the phone's own camera. The link carries the pairing offer and the existing deep-link exchange does the rest.** Today Pair with a code opens on a camera error. The in-app camera is never the first thing shown. Amended (#6048): the native phone welcome leads with the Camera app steps, then the inline Enter a pairing code card, then Scan a QR code (Station's own scanner), Find nearby Stations and the sample link. Amended while building: the first step reads "open the Station menu at the top right and choose Connect a device" on every width; the mobile render's "Connections → Devices" is superseded. _(layout; slice 2.6)_
 2. **A typed code plus address is the fallback.** A code alone cannot locate a Station, and today the address is hidden under "Enter manually". _(layout; slice 2.6)_
 3. **"Ask for access" moves to a secondary row.** On a fresh install, Request access failed with "This Station does not allow access requests from this app address." _(layout; slice 2.6)_
 4. **The sample workspace is a single text link, in the native phone app only, and without its tour.** It exists for App Store review. It is useless in a desktop browser. _(layout; slice 2.6)_
@@ -136,7 +138,7 @@ On a phone: The "Found Studio Mac…" sentence wraps as one sentence.
 ### `first-run-11` Address blocked
 
 1. **The headline says what is wrong and that the code is unused.** Today the only message is "This Station does not allow access requests from this app address.", and its only remedy is a command-line flag. Amended while building: the headline is "This Station can’t accept this page yet"; the check never names the Station, so it cannot be named here. The render's "Connections → Devices → Allowed addresses" reads "Station › Devices with access › Allowed addresses". _(copy; slice 2.6)_
-2. **Two fixes: scan the QR, or allow this address on the host under Station › Devices with access › Allowed addresses.** Scanning opens Station from its own address. The allowed-address list is set only through environment variables or the command line today. A host screen for it is new, and needs a backend check. _(new screen state, server work, backend check first; slice 2.6)_
+2. **Two fixes: scan the QR, or allow this address on the host under Station › Devices with access › Allowed addresses.** Scanning opens Station from its own address. Amended (#6048): the QR code is a link for the Station app, so the fix reads "Or use the Station app. Scan the QR code on the computer with your phone’s Camera app"; the app is not limited by the page's address list. The allowed-address list is set only through environment variables or the command line today. A host screen for it is new, and needs a backend check. _(new screen state, server work, backend check first; slice 2.6)_
 3. **A copy-this-address row, so the person can complete the second fix.** _(new screen state; slice 2.6)_
 
 ### `first-run-12` Device connected

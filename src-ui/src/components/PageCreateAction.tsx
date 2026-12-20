@@ -17,34 +17,42 @@ import './PageCreateAction.css';
  * A page that has room for the action in its own flow passes
  * `phone="inline"`: on a phone it is then the same labelled button, on a line
  * of its own where it is mounted, and nothing floats over the page's content.
+ * Use `phone="header"` where the action fits beside the title at every width.
  */
 export function PageCreateAction({
   label,
+  headerLabel,
+  headerClassName,
   onClick,
   disabled = false,
   disabledReason,
   phone = 'floating',
 }: {
   label: string;
+  /** Short visible text in the header. The full label stays accessible. */
+  headerLabel?: string;
+  headerClassName?: string;
   onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   disabled?: boolean;
   /** Shown as the control's title when `disabled`, so the refusal says why. */
   disabledReason?: string;
-  phone?: 'floating' | 'inline';
+  phone?: 'floating' | 'inline' | 'header';
 }) {
   const isMobile = useIsMobile();
   const title = disabled && disabledReason ? disabledReason : undefined;
-  if (!isMobile)
+  if (!isMobile || phone === 'header')
     return (
       <PageFrameActions>
         <Button
           variant="primary"
-          size="sm"
+          size={phone === 'header' ? 'md' : 'sm'}
+          className={headerClassName}
+          aria-label={headerLabel ? label : undefined}
           disabled={disabled}
           title={title}
           onClick={onClick}
         >
-          {label}
+          {headerLabel ?? label}
         </Button>
       </PageFrameActions>
     );

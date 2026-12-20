@@ -60,10 +60,6 @@
 
     "src-ui/src/components/chat/ChatInputArea.tsx",
 
-    "src-ui/src/components/chat/FileMentionAutocomplete.tsx",
-
-    "src-ui/src/components/chat/SessionReferencePicker.tsx",
-
     "src-ui/src/components/chat/composer-mention-wire.ts",
 
     "src-ui/src/components/chat/composer-mentions.ts",
@@ -105,6 +101,12 @@
     "src-ui/src/views/ProjectPage.css",
 
     "src-ui/src/views/ProjectPage.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkFollowUp.tsx",
+
+    "src-ui/src/views/work-follow-up/WorkDetail.tsx",
+
+    "tests/work-follow-up.spec.ts",
 
     "src-ui/src/views/ScheduleView.css",
 
@@ -174,6 +176,8 @@
 
     "src-ui/src/hooks/useRecentAgents.ts",
 
+    "src-ui/src/views/project-settings/AgentsSection.tsx",
+
     "src-server/services/projects/project-service.ts",
 
     "packages/contracts/src/project.ts",
@@ -205,6 +209,36 @@
     "src-ui/src/components/chat/TaskShapingComposer.tsx",
 
     "src-ui/src/components/chat/TaskProposalCard.tsx",
+
+    "src-ui/src/views/project-page/GitHubIssueImport.tsx",
+
+    "src-ui/src/views/project-page/IssueReference.tsx",
+
+    "src-ui/src/views/project-page/IssueSearches.tsx",
+
+    "src-ui/src/__tests__/ProjectTasksSection.test.tsx",
+
+    "src-ui/src/views/project-page/IssueRefinement.tsx",
+
+    "src-ui/src/views/task-workspace/TrackerDelivery.tsx",
+
+    "src-ui/src/views/task-workspace/TaskWriteBackSection.tsx",
+
+    "src-ui/src/views/task-workspace/__tests__/TaskWriteBackSection.test.tsx",
+
+    "src-ui/src/components/TaskMarkdown.tsx",
+
+    "src-ui/src/components/TaskMarkdown.css",
+
+    "src-ui/src/components/LazyTaskMarkdown.tsx",
+
+    "src-ui/src/views/project-page/GitHubIssueImport.css",
+
+    "src-ui/src/views/task-workspace/TaskWriteBackSection.css",
+
+    "src-ui/src/__tests__/TaskRoomEditorPane.test.tsx",
+
+    "src-ui/src/__tests__/TaskProposalFlow.test.tsx",
 
     "packages/contracts/src/task-graph.ts",
 
@@ -264,6 +298,8 @@
 
     "src-ui/src/components/chat-dock/useInboxGroups.ts",
 
+    "src-ui/src/components/chat-dock/useFilteredInboxGroups.ts",
+
     "src-ui/src/components/chat-dock/InboxScopeFilter.tsx",
 
     "src-ui/src/utils/inbox-dismissal-store.ts",
@@ -310,6 +346,10 @@
 
     "src-ui/src/components/TaskPlanProgress.tsx",
 
+    "src-ui/src/components/home/HomeWorkRow.tsx",
+
+    "src-ui/src/components/home/__tests__/HomeWorkRow.planProgress.test.tsx",
+
     "src-ui/src/components/room/RoomComposer.tsx",
 
     "src-ui/src/components/room/RoomConversation.tsx",
@@ -346,7 +386,73 @@
 
     "src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx",
 
-    "src-ui/src/views/project-settings/ChatDefaultsSection.tsx"
+    "src-ui/src/components/ConnectionGraph.tsx",
+
+    "src-ui/src/components/chat/SessionOutline.tsx",
+
+    "src-ui/src/components/chat/ConversationTimeline.tsx",
+
+    "src-ui/src/__tests__/ConversationTimeline.test.tsx",
+
+    "src-ui/src/components/chat/ChatWork.tsx",
+
+    "src-ui/src/components/chat-dock/chatHeaderActions.ts",
+
+    "src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx",
+
+    "src-ui/src/components/home/found-engines.ts",
+
+    "src-ui/src/components/home/__tests__/found-engines.test.ts",
+
+    "src-ui/src/components/home/__tests__/FoundEngines.test.tsx",
+
+    "src-ui/src/components/home/first-run-start.tsx",
+
+    "src-ui/src/components/chat-dock/ConversationStationHandoff.tsx",
+
+    "src-ui/src/__tests__/ConversationStationHandoff.test.tsx",
+
+    "tests/station-conversation-handoff.spec.ts",
+
+    "src-ui/src/components/chat-dock/InboxGroupList.tsx",
+
+    "src-ui/src/components/chat-dock/TaskInboxAttention.tsx",
+
+    "src-ui/src/views/task-workspace/TaskMemoryPanel.tsx",
+
+    "src-ui/src/views/task-workspace/review/TaskReviewTab.tsx",
+
+    "src-ui/src/components/first-run/DesktopSetup.tsx",
+
+    "src-ui/src/components/first-run/DesktopConnectionStartup.tsx",
+
+    "src-ui/src/views/station/StationIdentityLine.tsx",
+
+    "src-ui/src/views/station/__tests__/StationOverview.test.tsx",
+
+    "src-ui/src/pages/NotificationInbox.tsx",
+
+    "src-ui/src/pages/notificationRows.ts",
+
+    "src-ui/src/components/notifications/ToastSettings.tsx",
+
+    "src-ui/src/components/notifications/toast-plan.ts",
+
+    "tests/notifications-attention.spec.ts",
+
+    "src-ui/src/components/notifications/PersonMentionsSection.tsx",
+
+    "src-ui/src/views/account/GuestTaskHistory.tsx",
+
+    "src-ui/src/components/chat-dock/InboxTaskRow.tsx",
+
+    "src-ui/src/components/chat-dock/InboxDetailsActions.tsx",
+
+    "src-ui/src/components/project-sidebar/SidebarSections.tsx",
+
+    "src-ui/src/components/chat/MentionAutocomplete.tsx",
+
+    "src-ui/src/components/chat/chatMentionCandidates.ts"
   ],
 
   "checks": [

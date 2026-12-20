@@ -1,13 +1,16 @@
 import './ShortcutsCheatsheet.css';
 import { terminalViewShortcuts } from '@kontourai/station-sdk/terminal-view';
 import {
-  findShortcutConflicts,
   formatShortcutChord,
   useShortcutRegistry,
 } from '../contexts/KeyboardShortcutsContext';
 import { listedShortcuts } from '../contexts/listedShortcuts';
 import { Dialog } from './Dialog';
-import { groupShortcuts } from './shortcuts-cheatsheet-utils';
+import { Keycap } from './Keycap';
+import {
+  findShortcutConflicts,
+  groupShortcuts,
+} from './shortcuts-cheatsheet-utils';
 import { Empty } from './state';
 
 interface ShortcutsCheatsheetProps {
@@ -87,9 +90,7 @@ export function ShortcutsCheatsheet({
                     <span className="shortcuts-cheatsheet__desc">
                       {shortcut.description}
                     </span>
-                    <kbd className="shortcuts-cheatsheet__kbd">
-                      {getDisplay(shortcut.id)}
-                    </kbd>
+                    <Keycap>{getDisplay(shortcut.id)}</Keycap>
                   </div>
                 ))}
               </div>
@@ -105,13 +106,13 @@ export function ShortcutsCheatsheet({
                 <span className="shortcuts-cheatsheet__desc">
                   {shortcut.description}
                 </span>
-                <kbd className="shortcuts-cheatsheet__kbd">
+                <Keycap>
                   {shortcut.chords
                     .map((chord) =>
                       formatShortcutChord(chord.modifiers, chord.key, isMac),
                     )
                     .join(' then ')}
-                </kbd>
+                </Keycap>
               </div>
             ))}
           </div>

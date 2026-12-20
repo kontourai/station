@@ -391,8 +391,8 @@ describe('Project Routes', () => {
     }
   });
 
-  function createTempProjectHome() {
-    const dir = mkdtempSync(join(tmpdir(), 'station-project-routes-'));
+  function createTempProjectHome(base = tmpdir()) {
+    const dir = mkdtempSync(join(base, 'station-project-routes-'));
     tempDirs.push(dir);
     return dir;
   }
@@ -444,6 +444,8 @@ describe('Project Routes', () => {
       description: 'Shared workspace',
       workingDirectory,
       defaultProviderId: 'provider-a',
+      defaultApprovalMode: 'auto',
+      defaultApprovalModeSelection: 'last-used',
       position: 0,
       createdAt: '2026-08-01T00:00:00.000Z',
       updatedAt: '2026-08-01T00:00:00.000Z',
@@ -503,6 +505,8 @@ describe('Project Routes', () => {
           layoutCount: 1,
           hasKnowledge: true,
           defaultProviderId: 'provider-a',
+          defaultApprovalMode: 'auto',
+          defaultApprovalModeSelection: 'last-used',
           position: 0,
         },
         {
@@ -788,6 +792,26 @@ describe('Project Routes', () => {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(body),
       });
+
+    test('Project defaults refuse Station Control before writing and accept ordinary sources', async () => {
+      const { service, app } = await seeded();
+      const reserved = await put(app, {
+        toolDefaults: { mcpServers: ['station-control'] },
+      });
+      expect(reserved.status).toBe(400);
+      expect(await reserved.text()).toMatch(
+        /Station Control is provided by Station/,
+      );
+      expect(service.updateProject).not.toHaveBeenCalled();
+      expect(
+        (await put(app, { toolDefaults: { mcpServers: ['reports'] } })).status,
+      ).toBe(200);
+      expect(service.updateProject).toHaveBeenLastCalledWith(
+        'atlas',
+        { toolDefaults: { mcpServers: ['reports'] } },
+        expect.anything(),
+      );
+    });
 
     test('default Agent IDs are validated before writing; null explicitly clears the preference', async () => {
       const { service, app } = await seeded();
@@ -1807,8 +1831,11 @@ describe('Project Routes', () => {
   });
 
   test('GET /:slug/panes derives Files and Diff context from the configured Project workspace', async () => {
-    const workspace = createTempProjectHome();
-    const gitWorkspace = createTempProjectHome();
+    // The runner may set TMPDIR inside the checkout. The non-Git workspace
+    // must live outside it, so the probe cannot find the worktree's .git.
+    const scratch = process.platform === 'win32' ? tmpdir() : '/tmp';
+    const workspace = createTempProjectHome(scratch);
+    const gitWorkspace = createTempProjectHome(scratch);
     mkdirSync(join(gitWorkspace, '.git'));
     const project = (workingDirectory?: string) => ({
       id: 'project-internal-id',

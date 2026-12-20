@@ -1,0 +1,9 @@
+{
+  "revision": "af0e9052e1e395b1c133b96e20409c3a2bea4d2d",
+
+  "notes": [
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Only the mocked refusal string changed, to the shorter copy. No claim on this page changes.","inputs":["src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Only the mocked refusal string changed, to the shorter copy. No claim on this page changes.","inputs":["src-ui/src/components/__tests__/DesktopSetup.browser.test.tsx"]}
+  ]
+}

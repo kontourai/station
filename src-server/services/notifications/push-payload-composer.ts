@@ -24,7 +24,10 @@
  * Returns `null` when nothing in `pending` classifies to a known outcome
  * (defensive — `WebPushChannel.accepts` already filters before calling this).
  */
-import type { Notification } from '@kontourai/station-contracts/notification';
+import {
+  type Notification,
+  notificationApprovalDecisionIds,
+} from '@kontourai/station-contracts/notification';
 import {
   classifyNotificationCategory,
   NOTIFICATION_TTL_MS,
@@ -66,6 +69,7 @@ export function composeWebPushPayload(
     .filter((entry): entry is RankableNotification => entry !== null);
   const [lead] = rankNotificationContent(rankable);
   if (!lead) return null;
+  const allowedDecisions = notificationApprovalDecisionIds(lead.notification);
 
   return {
     payload: {
@@ -73,6 +77,7 @@ export function composeWebPushPayload(
       body: osNotificationBody(lead.notification.body),
       category: lead.notification.category,
       notificationId: lead.notification.id,
+      ...(allowedDecisions ? { allowedDecisions } : {}),
       url: notificationOpenLink(lead.notification, stationId),
     },
     ttlSeconds: Math.round(NOTIFICATION_TTL_MS[lead.outcome] / 1000),

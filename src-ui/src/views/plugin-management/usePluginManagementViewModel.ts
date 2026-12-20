@@ -1,3 +1,4 @@
+import { pluginProposalInstance } from '@kontourai/station-contracts/attention-request-instance';
 import {
   type PermissionTier,
   PLUGIN_PROPOSAL_QUERY_KEY,
@@ -24,6 +25,7 @@ import {
   usePluginUpdateCheckQuery,
   usePluginUpdateMutation,
   useReloadPluginsMutation,
+  useRemovePluginPaneAppsMutation,
   useRevokePluginPermissionMutation,
   waitForAgentHealth,
 } from '@kontourai/station-sdk';
@@ -41,9 +43,14 @@ import {
   describePermission,
   revokeNeedsConfirmation,
 } from '../../core/permission-vocabulary';
+import {
+  publishInboxDecision,
+  useRecordInboxDecision,
+} from '../../hooks/useRecordInboxDecision';
 import { useUrlSelection } from '../../hooks/useUrlSelection';
 import { installMatchesProposal } from '../../utils/pluginProposal';
 import { type AppPlacement, usePlaceInstalledApp } from './appPlacement';
+import { appsKeptMessage } from './RemovePluginModal';
 import {
   installedDependencyPermissions,
   isRejectedPlugin,
@@ -53,6 +60,7 @@ import {
   type ReadyPlugin,
   type ReinstallFromSource,
 } from './types';
+import { useInstalledAppPlacements } from './useInstalledAppPlacements';
 import {
   buildPluginListItems,
   consentFailureMessage,
@@ -92,6 +100,23 @@ function readRequestedProposalId(): string | null {
 }
 
 export function usePluginManagementViewModel() {
+  const recordDecision = useRecordInboxDecision();
+  const captureProposal = (id: string | undefined) => {
+    if (!id) return undefined;
+    const record = recordDecision(pluginProposalInstance(id), 'Completed.');
+    return (result: object) => {
+      const proposal = 'proposal' in result ? result.proposal : undefined;
+      if (
+        proposal &&
+        typeof proposal === 'object' &&
+        'id' in proposal &&
+        proposal.id === id &&
+        'status' in proposal &&
+        proposal.status === 'completed'
+      )
+        record();
+    };
+  };
   const { apiBase } = useApiBase();
   const { setLayout, updateParams } = useNavigation();
   const queryClient = useQueryClient();
@@ -196,10 +221,16 @@ export function usePluginManagementViewModel() {
     ? preferredLocalSource(localSources, selectedReady.name)
     : undefined;
 
-  const { data: settingsData } = usePluginSettingsQuery(selectedReady?.name, {
+  const placements = useInstalledAppPlacements(
+    selectedReady,
+    soleLayoutTargetProject(projects),
+    !!plugins.length,
+  );
+  const settings = usePluginSettingsQuery(selectedReady?.name, {
     enabled: !!selectedReady?.hasSettings,
   });
 
+  const settingsData = settings.isError ? undefined : settings.data;
   const { data: changelogData } = usePluginChangelogQuery(selectedReady?.name, {
     enabled: !!selectedReady?.git,
   });
@@ -233,6 +264,7 @@ export function usePluginManagementViewModel() {
   } | null>(null);
   const updateMutation = usePluginUpdateMutation();
   const removeMutation = usePluginRemoveMutation();
+  const removeAppsMutation = useRemovePluginPaneAppsMutation();
   const toggleProviderMutation = usePluginProviderToggleMutation();
 
   const { data: providerDetails, isLoading: loadingProviderDetails } =
@@ -525,7 +557,8 @@ export function usePluginManagementViewModel() {
     const proposalId = installMatchesProposal(activeProposal, source)
       ? activeProposal?.id
       : undefined;
-    installMutation.mutate(
+    const confirmProposal = captureProposal(proposalId);
+    const mutation = installMutation.mutateAsync(
       {
         source,
         ...(proposalId ? { proposalId } : {}),
@@ -740,6 +773,7 @@ export function usePluginManagementViewModel() {
         },
       },
     );
+    publishInboxDecision(mutation, confirmProposal);
   }
 
   /**
@@ -816,7 +850,9 @@ export function usePluginManagementViewModel() {
 
   function updatePlugin(name: string, proposalId?: string) {
     setMessage(null);
-    updateMutation.mutate(proposalId ? { name, proposalId } : name, {
+    const confirmProposal = captureProposal(proposalId);
+    const target = proposalId ? { name, proposalId } : name;
+    const mutation = updateMutation.mutateAsync(target, {
       onSuccess: (data) => {
         const unapplied = pluginLifecycleUnapplied(data);
         if (unapplied) {
@@ -842,6 +878,7 @@ export function usePluginManagementViewModel() {
       },
       onError: (error) => setMessage({ type: 'error', text: error.message }),
     });
+    publishInboxDecision(mutation, confirmProposal);
   }
 
   /** #2323 S5: the open update proposal the person confirmed. */
@@ -858,14 +895,17 @@ export function usePluginManagementViewModel() {
     setActiveProposal(null);
   }
 
-  function remove(name: string) {
+  /** `appSlugs`: the apps the remove question said go with the plugin. */
+  function remove(name: string, appSlugs: readonly string[] = []) {
     setRemoveConfirm(null);
     const proposalId =
       activeProposal?.kind === 'remove' && activeProposal.pluginName === name
         ? activeProposal.id
         : undefined;
     if (activeProposal?.kind === 'remove') setActiveProposal(null);
-    removeMutation.mutate(proposalId ? { name, proposalId } : name, {
+    const confirmProposal = captureProposal(proposalId);
+    const target = proposalId ? { name, proposalId } : name;
+    const mutation = removeMutation.mutateAsync(target, {
       onSuccess: async (result) => {
         // Short on purpose: the toast sits over the top of a phone's list and
         // must stay within two lines at 320px so it covers no control.
@@ -894,10 +934,19 @@ export function usePluginManagementViewModel() {
           );
         } else setMessage(removed);
         deselectPlugin();
+        if (appSlugs.length > 0)
+          removeAppsMutation.mutate(
+            { plugin: name, slugs: [...appSlugs] },
+            {
+              onError: () =>
+                setMessage({ type: 'error', text: appsKeptMessage(name) }),
+            },
+          );
         await reloadClientPluginRegistry();
       },
       onError: (error) => setMessage({ type: 'error', text: error.message }),
     });
+    publishInboxDecision(mutation, confirmProposal);
   }
 
   async function revokePermission(pluginName: string, permission: string) {
@@ -1113,6 +1162,8 @@ export function usePluginManagementViewModel() {
     installSource,
     isLoading,
     items,
+    ...placements,
+    retrySettings: settings.isError ? () => void settings.refetch() : undefined,
     layoutAssignment,
     loadingProviderDetails,
     message,

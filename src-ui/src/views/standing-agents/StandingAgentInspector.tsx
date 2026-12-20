@@ -1,17 +1,27 @@
-import type {
-  StandingAgentInventory,
-  StandingAgentRecord,
-  StandingAgentRoutineRun,
+import {
+  ORBIT_PATCHES,
+  type StandingAgentInventory,
+  type StandingAgentPlacement,
+  type StandingAgentRecord,
+  type StandingAgentRoutineRun,
 } from '@kontourai/station-contracts/standing-agents';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
-import { Field } from '@kontourai/ui/react';
-import { useId, useState } from 'react';
+import { Field, Select } from '@kontourai/ui/react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { TrashGlyph } from '../../components/icons/Glyph';
+import { PageRow } from '../../components/PageRow';
+import { PageSection } from '../../components/PageSection';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
+import { cronToHuman } from '../../lib/scheduleSentence';
 import { describeStationFailure } from '../../utils/stationFailure';
+import { patchVariant } from './OrbitPatch';
+import { PatchChoice } from './OrbitSetup';
+import { StandingAgentChannels } from './StandingAgentChannels';
 import {
+  useStandingAgentDetails,
   useStandingAgentMutation,
   useStandingAgentRoutines,
 } from './useStandingAgents';
@@ -20,11 +30,13 @@ export function StandingAgentInspector({
   scope,
   agent,
   peers,
+  supportsPatches,
   onDirty,
   onDelete,
 }: {
   scope: ApiRequestScope;
   agent: StandingAgentRecord;
+  supportsPatches?: boolean;
   peers: StandingAgentInventory['peers'];
   onDirty(dirty: boolean): void;
   onDelete(): void;
@@ -32,24 +44,39 @@ export function StandingAgentInspector({
   const id = useId();
   const [edited, setEdited] =
     useState<
-      Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory' | 'channels'>
+      Pick<StandingAgentRecord, 'name' | 'instructions' | 'memory' | 'patch'>
     >();
   const fields = edited ?? agent;
+  const [draftRoutine, setDraftRoutine] = useState(false);
+  const focusAfterEdit = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    if (focusAfterEdit.current) {
+      document.getElementById(focusAfterEdit.current)?.focus();
+      focusAfterEdit.current = null;
+    }
+  });
   const mutation = useStandingAgentMutation(scope);
   const hostId = agent.host.kind === 'peer' ? agent.host.stationId : null;
   const hostName = hostId
     ? (peers.find((peer) => peer.id === hostId)?.name ?? hostId)
     : 'This Station';
 
+  const placement = useStandingAgentDetails(
+    scope,
+    agent.id,
+    'placement',
+    hostId !== null,
+  );
+
   const edit = (next: Partial<typeof fields>) => {
-    const { name, instructions, memory, channels } = fields;
-    setEdited({ name, instructions, memory, channels, ...next });
+    const { name, instructions, memory, patch } = fields;
+    setEdited({ name, instructions, memory, patch, ...next });
     onDirty(true);
   };
 
   return (
     <aside
-      aria-label="Standing Agent inspector"
+      aria-label="Orbit agent setup"
       className="standing-agent-inspector standing-agent-panel content-stack"
     >
       <form
@@ -62,7 +89,7 @@ export function StandingAgentInspector({
             {
               onSuccess: () => {
                 setEdited(undefined);
-                onDirty(false);
+                onDirty(draftRoutine);
               },
             },
           );
@@ -70,8 +97,17 @@ export function StandingAgentInspector({
       >
         <section className="content-stack">
           <h2>Instructions</h2>
+          {supportsPatches ? (
+            <PatchChoice
+              patch={
+                fields.patch ?? ORBIT_PATCHES[patchVariant(agent)] ?? 'orbit'
+              }
+              choose={(patch) => edit({ patch })}
+            />
+          ) : null}
           <Field label="Name" htmlFor={`${id}-name`}>
             <input
+              className="editor-input"
               id={`${id}-name`}
               required
               maxLength={100}
@@ -84,6 +120,7 @@ export function StandingAgentInspector({
             htmlFor={`${id}-instructions`}
           >
             <textarea
+              className="editor-textarea"
               id={`${id}-instructions`}
               rows={5}
               maxLength={12000}
@@ -93,125 +130,98 @@ export function StandingAgentInspector({
           </Field>
         </section>
         <section className="content-stack">
-          <h2>Runs on</h2>
-          <p>{hostName}</p>
-          <p>{agent.agentSlug}</p>
+          <PageRow
+            label="Runs on"
+            status={
+              <>
+                <span>{hostName}</span> · <span>{agent.agentSlug}</span>
+              </>
+            }
+            statusPlacement="label"
+          />
+          {hostId && placement.isPending ? <SkeletonList /> : null}
+          {placement.data?.status === 'peer_authorized' ? (
+            <p role="status">Connected to peer</p>
+          ) : null}
+          {placement.isError ? (
+            <ErrorState
+              title="Could not check peer Station"
+              variant="compact"
+              action={
+                <Button onClick={() => void placement.refetch()}>Retry</Button>
+              }
+            />
+          ) : null}
         </section>
-        <section className="content-stack">
-          <h2>Memory</h2>
+        <PageSection
+          title="Memory"
+          className="page-section--embedded"
+          description="Background for each routine in the home chat."
+          actions={
+            <Button
+              id={`${id}-add`}
+              disabled={fields.memory.length >= 16 || mutation.isPending}
+              onClick={() => {
+                const noteId = randomCorrelationId();
+                focusAfterEdit.current = `${id}-note-${noteId}`;
+                edit({ memory: [...fields.memory, { id: noteId, text: '' }] });
+              }}
+            >
+              Add note
+            </Button>
+          }
+        >
           {fields.memory.map((note, index) => (
-            <div className="content-stack" key={note.id}>
-              <Field
-                label={`Memory note ${index + 1}`}
-                htmlFor={`${id}-note-${note.id}`}
-              >
-                <textarea
-                  id={`${id}-note-${note.id}`}
-                  required
-                  value={note.text}
-                  rows={3}
-                  maxLength={8000}
-                  onChange={(event) =>
+            <PageRow
+              key={note.id}
+              className="page-row--control-inline"
+              label={
+                <label htmlFor={`${id}-note-${note.id}`}>
+                  Memory note {index + 1}
+                </label>
+              }
+              control={
+                <Button
+                  variant="ghost"
+                  title="Remove note"
+                  aria-label={`Remove memory note ${index + 1}`}
+                  disabled={mutation.isPending}
+                  onClick={() => {
+                    const next =
+                      fields.memory[index + 1] ?? fields.memory[index - 1];
+                    focusAfterEdit.current = next
+                      ? `${id}-note-${next.id}`
+                      : `${id}-add`;
                     edit({
-                      memory: fields.memory.map((row) =>
-                        row.id === note.id
-                          ? { ...row, text: event.target.value }
-                          : row,
-                      ),
-                    })
-                  }
-                />
-              </Field>
-              <Button
-                aria-label={`Remove memory note ${index + 1}`}
-                onClick={() =>
+                      memory: fields.memory.filter((row) => row.id !== note.id),
+                    });
+                  }}
+                >
+                  <TrashGlyph />
+                </Button>
+              }
+            >
+              <textarea
+                className="editor-textarea"
+                id={`${id}-note-${note.id}`}
+                required
+                disabled={mutation.isPending}
+                value={note.text}
+                rows={2}
+                maxLength={8000}
+                onChange={(event) =>
                   edit({
-                    memory: fields.memory.filter((row) => row.id !== note.id),
+                    memory: fields.memory.map((row) =>
+                      row.id === note.id
+                        ? { ...row, text: event.target.value }
+                        : row,
+                    ),
                   })
                 }
-              >
-                Remove note
-              </Button>
-            </div>
+              />
+            </PageRow>
           ))}
-          <Button
-            disabled={fields.memory.length >= 16}
-            onClick={() =>
-              edit({
-                memory: [
-                  ...fields.memory,
-                  { id: randomCorrelationId(), text: '' },
-                ],
-              })
-            }
-          >
-            Add memory note
-          </Button>
-        </section>
-        <section className="content-stack">
-          <h2>Reach from</h2>
-          <p>Saved channel references</p>
-          {fields.channels.map((channel, index) => (
-            <div className="content-stack" key={index}>
-              <Field
-                label={`Channel ${index + 1} type`}
-                htmlFor={`${id}-channel-kind-${index}`}
-              >
-                <input
-                  id={`${id}-channel-kind-${index}`}
-                  required
-                  maxLength={100}
-                  value={channel.kind}
-                  onChange={(event) =>
-                    edit({
-                      channels: fields.channels.map((row, i) =>
-                        i === index
-                          ? { ...row, kind: event.target.value }
-                          : row,
-                      ),
-                    })
-                  }
-                />
-              </Field>
-              <Field
-                label={`Channel ${index + 1} reference`}
-                htmlFor={`${id}-channel-ref-${index}`}
-              >
-                <input
-                  id={`${id}-channel-ref-${index}`}
-                  required
-                  maxLength={512}
-                  value={channel.id}
-                  onChange={(event) =>
-                    edit({
-                      channels: fields.channels.map((row, i) =>
-                        i === index ? { ...row, id: event.target.value } : row,
-                      ),
-                    })
-                  }
-                />
-              </Field>
-              <Button
-                aria-label={`Remove channel reference ${index + 1}`}
-                onClick={() =>
-                  edit({
-                    channels: fields.channels.filter((_, i) => i !== index),
-                  })
-                }
-              >
-                Remove channel
-              </Button>
-            </div>
-          ))}
-          <Button
-            disabled={fields.channels.length >= 16}
-            onClick={() =>
-              edit({ channels: [...fields.channels, { kind: '', id: '' }] })
-            }
-          >
-            Add channel reference
-          </Button>
-        </section>
+        </PageSection>
         {mutation.error ? (
           <ErrorState
             title="Could not save changes"
@@ -227,8 +237,19 @@ export function StandingAgentInspector({
           Save changes
         </Button>
       </form>
-      <StandingAgentRoutines scope={scope} agent={agent} />
-      <Button onClick={onDelete}>Remove standing agent</Button>
+      <div className="content-stack content-stack--sections">
+        <StandingAgentRoutines
+          scope={scope}
+          agent={agent}
+          placement={placement.data}
+          onDraft={(value) => {
+            setDraftRoutine(value);
+            onDirty(value || !!edited);
+          }}
+        />
+        <StandingAgentChannels scope={scope} agent={agent} />
+        <Button onClick={onDelete}>Remove from Orbit</Button>
+      </div>
     </aside>
   );
 }
@@ -236,19 +257,35 @@ export function StandingAgentInspector({
 function StandingAgentRoutines({
   scope,
   agent,
+  placement,
+  onDraft,
 }: {
+  onDraft: (value: boolean) => void;
   scope: ApiRequestScope;
   agent: StandingAgentRecord;
+  placement?: StandingAgentPlacement;
 }) {
   const id = useId();
   const [showForm, setShowForm] = useState(false);
   const [name, setName] = useState('');
   const [cron, setCron] = useState('');
+  const [trigger, setTrigger] = useState('schedule');
+  const [tokenId, setTokenId] = useState('');
   const [prompt, setPrompt] = useState('');
   const [feedback, setFeedback] =
     useState<StandingAgentRoutineRun['outcome']>();
   const available = agent.home.started && agent.host.kind === 'local';
+  const unavailableReason =
+    agent.host.kind === 'peer'
+      ? placement?.reason
+      : 'Start the home chat to add routines.';
   const query = useStandingAgentRoutines(scope, agent.id, available);
+  const eventSources = useStandingAgentDetails(
+    scope,
+    agent.id,
+    'event-sources',
+    available && showForm,
+  );
   const mutation = useStandingAgentMutation<StandingAgentRoutineRun | null>(
     scope,
   );
@@ -275,7 +312,20 @@ function StandingAgentRoutines({
               className="standing-agent-routine content-stack"
             >
               <strong>{routine.name}</strong>
-              {routine.cron ? <p>{routine.cron} UTC</p> : null}
+              {routine.cron ? (
+                <p>
+                  {cronToHuman(routine.cron, { timezone: routine.timezone }) ??
+                    `${routine.cron} ${routine.timezone ?? 'UTC'}`}
+                </p>
+              ) : null}
+              {routine.eventTrigger ? (
+                <dl>
+                  <dt>Webhook credential</dt>
+                  <dd>{routine.eventTrigger.tokenId}</dd>
+                  <dt>Routine ID</dt>
+                  <dd>{routine.id}</dd>
+                </dl>
+              ) : null}
               <ActionRow
                 overflowLabel={`Routine actions for ${routine.name}`}
                 overflow={[
@@ -294,7 +344,7 @@ function StandingAgentRoutines({
                   },
                 ]}
                 secondary={
-                  <label>
+                  <label className="orbit-toggle">
                     <input
                       type="checkbox"
                       checked={routine.enabled}
@@ -307,7 +357,7 @@ function StandingAgentRoutines({
                         });
                       }}
                     />
-                    Scheduled
+                    {routine.eventTrigger ? 'Enabled' : 'Scheduled'}
                   </label>
                 }
                 primary={
@@ -355,16 +405,31 @@ function StandingAgentRoutines({
           {showForm ? (
             <form
               className="content-stack"
+              onChange={() => onDraft(true)}
               onSubmit={(event) => {
                 event.preventDefault();
                 setFeedback(undefined);
                 mutation.mutate(
-                  { method: 'POST', path, body: { name, cron, prompt } },
+                  {
+                    method: 'POST',
+                    path,
+                    body:
+                      trigger === 'webhook'
+                        ? {
+                            name,
+                            prompt,
+                            eventTrigger: { kind: 'inbound-webhook', tokenId },
+                          }
+                        : { name, cron, prompt },
+                  },
                   {
                     onSuccess: () => {
                       setShowForm(false);
+                      onDraft(false);
                       setName('');
                       setCron('');
+                      setTokenId('');
+                      setTrigger('schedule');
                       setPrompt('');
                     },
                   },
@@ -380,21 +445,64 @@ function StandingAgentRoutines({
                   onChange={(event) => setName(event.target.value)}
                 />
               </Field>
-              <Field label="Cron schedule (UTC)" htmlFor={`${id}-cron`}>
-                <input
-                  id={`${id}-cron`}
-                  required
-                  maxLength={200}
-                  placeholder="0 9 * * 1-5"
-                  value={cron}
-                  onChange={(event) => setCron(event.target.value)}
+              {eventSources.isError ? (
+                <ErrorState
+                  title="Webhook sources unavailable"
+                  variant="compact"
+                  action={
+                    <Button onClick={() => void eventSources.refetch()}>
+                      Retry
+                    </Button>
+                  }
                 />
-              </Field>
+              ) : null}
+              {eventSources.data?.length ? (
+                <Field label="Trigger" htmlFor={`${id}-trigger`}>
+                  <Select
+                    id={`${id}-trigger`}
+                    value={trigger}
+                    onChange={(event) => setTrigger(event.target.value)}
+                  >
+                    <option value="schedule">Schedule</option>
+                    <option value="webhook">Signed webhook</option>
+                  </Select>
+                </Field>
+              ) : null}
+              {trigger === 'webhook' ? (
+                <Field label="Webhook credential" htmlFor={`${id}-token`}>
+                  <Select
+                    id={`${id}-token`}
+                    value={tokenId}
+                    required
+                    onChange={(event) => setTokenId(event.target.value)}
+                  >
+                    <option value="">Choose a credential</option>
+                    {eventSources.data?.map(({ id, name }) => (
+                      <option key={id} value={id}>
+                        {name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              ) : (
+                <Field label="Cron schedule (UTC)" htmlFor={`${id}-cron`}>
+                  <input
+                    id={`${id}-cron`}
+                    required
+                    maxLength={200}
+                    placeholder="0 9 * * 1-5"
+                    value={cron}
+                    onChange={(event) => setCron(event.target.value)}
+                  />
+                </Field>
+              )}
+
               <Field
                 label="What should this routine do?"
                 htmlFor={`${id}-prompt`}
               >
                 <textarea
+                  className="editor-textarea"
                   id={`${id}-prompt`}
                   required
                   rows={3}
@@ -407,7 +515,10 @@ function StandingAgentRoutines({
                 overflowLabel="Routine setup actions"
                 secondary={
                   <Button
-                    onClick={() => setShowForm(false)}
+                    onClick={() => {
+                      setShowForm(false);
+                      onDraft(false);
+                    }}
                     disabled={mutation.isPending}
                   >
                     Cancel
@@ -425,16 +536,18 @@ function StandingAgentRoutines({
               />
             </form>
           ) : (
-            <Button onClick={() => setShowForm(true)}>Add routine</Button>
+            <Button
+              onClick={() => {
+                setShowForm(true);
+              }}
+            >
+              Add routine
+            </Button>
           )}
         </>
-      ) : (
-        <p>
-          {agent.host.kind === 'peer'
-            ? 'Manage routines on the Station that owns this chat.'
-            : 'Start the home chat to add routines.'}
-        </p>
-      )}
+      ) : unavailableReason ? (
+        <p>{unavailableReason}</p>
+      ) : null}
     </section>
   );
 }

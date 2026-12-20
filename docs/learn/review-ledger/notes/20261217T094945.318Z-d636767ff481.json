@@ -1,0 +1,7 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked module-map's Task review entry: the selection's Comment C hint renders the shared Keycap; selection and comment behavior are unchanged.","inputs":["src-ui/src/views/task-workspace/review/ReviewDocumentView.tsx"]}
+  ]
+}

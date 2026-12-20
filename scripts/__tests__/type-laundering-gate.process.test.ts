@@ -20,6 +20,7 @@ import {
   mkdirSync,
   readFileSync,
   realpathSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -58,6 +59,12 @@ function spacedCheckout(source: string): string {
   const base = realpathSync(makeTempDir('station-type-laundering-entry-'));
   const checkout = join(base, 'checkout with space');
   mkdirSync(join(checkout, 'scripts', 'lib'), { recursive: true });
+  mkdirSync(join(base, 'node_modules'));
+  symlinkSync(
+    realpathSync('node_modules/typescript-api'),
+    join(base, 'node_modules/typescript-api'),
+    process.platform === 'win32' ? 'junction' : 'dir',
+  );
   copyFileSync(GATE, join(checkout, 'scripts', 'type-laundering-gate.mjs'));
   copyFileSync(
     ENTRY_HELPER,
@@ -78,10 +85,10 @@ function spacedCheckout(source: string): string {
   return checkout;
 }
 
-function runGate(checkout: string) {
+function runGate(checkout: string, ...args: string[]) {
   const script = join(checkout, 'scripts', 'type-laundering-gate.mjs');
   expect(script).toContain(' ');
-  const result = spawnSync(process.execPath, [script], {
+  const result = spawnSync(process.execPath, [script, ...args], {
     cwd: checkout,
     encoding: 'utf8',
     // Below the case timeout, so a hung gate surfaces as a spawn error.
@@ -133,6 +140,7 @@ describe('type-laundering baseline growth is judged against the merge base', () 
   const castA = 'export const a = payload as any;';
   const castB = 'export const b = payload as any;';
   const castC = 'export const c = payload as any;';
+  const duplicateCasts = `namespace A {\n${castA}\n}\nnamespace B {\n${castA}\n}\n`;
   const entry = (file: string, line: string) => ({
     file,
     rule: 'as-any',
@@ -201,6 +209,77 @@ describe('type-laundering baseline growth is judged against the merge base', () 
     expect(output).not.toContain('baseline entry cannot be added');
     expect(output).toContain('[type-laundering] PASS');
     expect(status, output).toBe(0);
+  });
+
+  it('charges one baseline entry per occurrence, including during update', {
+    timeout: CASE_TIMEOUT,
+  }, () => {
+    const { checkout } = repo();
+    const source = join(checkout, 'src-server', 'sample.ts');
+    const baseline = join(checkout, 'scripts', 'type-laundering-baseline.json');
+    const before = readFileSync(baseline, 'utf8');
+    writeFileSync(source, duplicateCasts);
+    const check = runGate(checkout);
+    expect(check.output).toContain('as-any at src-server/sample.ts:5');
+    expect(check.status, check.output).toBe(1);
+    const update = runGate(checkout, '--update');
+    expect(update.status, update.output).toBe(1);
+    expect(readFileSync(baseline, 'utf8')).toBe(before);
+  });
+
+  it('rejects copying both a cast and its allowance', {
+    timeout: CASE_TIMEOUT,
+  }, () => {
+    const { checkout, write } = repo();
+    const allowance = entry('src-server/sample.ts', castA);
+    write({ 'sample.ts': duplicateCasts }, [
+      allowance,
+      allowance,
+      entry('src-server/b.ts', castB),
+    ]);
+    const check = runGate(checkout);
+    expect(check.output).toContain(
+      'baseline entry cannot be added: src-server/sample.ts',
+    );
+    expect(check.status, check.output).toBe(1);
+  });
+
+  it('drops only resolved copies of an inherited cast on update', {
+    timeout: CASE_TIMEOUT,
+  }, () => {
+    const { checkout, git, write } = repo();
+    const allowance = entry('src-server/sample.ts', castA);
+    const other = entry('src-server/b.ts', castB);
+    const base = write({ 'sample.ts': duplicateCasts }, [
+      allowance,
+      allowance,
+      other,
+    ]);
+    git('update-ref', 'refs/remotes/origin/main', base);
+    writeFileSync(join(checkout, 'src-server', 'sample.ts'), castA);
+    const check = runGate(checkout);
+    expect(check.output).toContain(
+      'stale baseline entry for src-server/sample.ts',
+    );
+    expect(check.status, check.output).toBe(1);
+    const update = runGate(checkout, '--update');
+    expect(update.status, update.output).toBe(0);
+    const baseline = join(checkout, 'scripts', 'type-laundering-baseline.json');
+    expect(JSON.parse(readFileSync(baseline, 'utf8')).entries).toEqual([
+      allowance,
+      other,
+    ]);
+  });
+
+  it('refuses to approve allowances without upstream evidence', {
+    timeout: CASE_TIMEOUT,
+  }, () => {
+    const { checkout, git } = repo();
+    git('update-ref', '-d', 'refs/remotes/origin/main');
+    const check = runGate(checkout);
+    expect(check.status, check.output).toBe(1);
+    expect(check.output).toContain('origin/main');
+    expect(check.output).not.toContain('[type-laundering] PASS');
   });
 
   it('still refuses a branch that adds a baseline entry (exit 1)', {

@@ -22,6 +22,11 @@ import { TurnProvenanceCard } from '../components/chat/TurnProvenanceCard';
  * checkably distinct, both in text and in class.
  */
 
+const navigate = vi.fn();
+vi.mock('../contexts/NavigationContext', () => ({
+  useNavigationOptional: () => ({ navigate }),
+}));
+
 const gap = { state: 'unavailable', reason: 'not-reported-by-engine' } as const;
 const stationGap = {
   state: 'unavailable',
@@ -1060,6 +1065,9 @@ describe('TurnProvenanceCard', () => {
             },
             projectRules: { approxTokens: 15 },
             guidelines: { reinforce: 2, avoid: 1, approxTokens: 40 },
+            projectBrief: { approxTokens: 22 },
+            projectMemory: { entries: 2, approxTokens: 28 },
+            memoryBrief: { entries: 1, approxTokens: 12 },
             workflowSteering: { approxTokens: 17 },
             conversationFeedback: { flaggedMessages: 1, approxTokens: 23 },
             ambient: { approxTokens: 9 },
@@ -1068,8 +1076,11 @@ describe('TurnProvenanceCard', () => {
       );
 
       const summary = screen.getByRole('button', {
-        name: /Added context · 6 items/,
+        name: /Added context · 9 items.*Private memory.*Project sources/,
       });
+      expect(
+        screen.queryByRole('group', { name: 'Context controls' }),
+      ).toBeNull();
       expect(summary.tagName).toBe('BUTTON');
       expect(summary.getAttribute('aria-expanded')).toBe('false');
       const detailsId = summary.getAttribute('aria-controls');
@@ -1083,7 +1094,19 @@ describe('TurnProvenanceCard', () => {
 
       expect(summary.getAttribute('aria-expanded')).toBe('true');
       expect(document.getElementById(detailsId!)).toBeTruthy();
-      expect(screen.getAllByRole('term')).toHaveLength(6);
+      expect(screen.getAllByRole('term')).toHaveLength(9);
+      expect(
+        screen
+          .getByRole('group', { name: 'Context controls' })
+          .querySelectorAll('button'),
+      ).toHaveLength(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Manage memories' }));
+      expect(navigate).toHaveBeenCalledWith('/settings', { view: 'knowledge' });
+      fireEvent.click(screen.getByRole('button', { name: 'Search sources' }));
+      expect(navigate).toHaveBeenCalledWith('/customize/knowledge');
+      expect(screen.getByText('Project brief')).toBeTruthy();
+      expect(screen.getByText('2 note titles, as background')).toBeTruthy();
+      expect(screen.getByText('1 reviewed memory, as background')).toBeTruthy();
       expect(screen.getByText('Project knowledge')).toBeTruthy();
       expect(screen.getByText('Project rules')).toBeTruthy();
       expect(screen.getByText('Behavior guidelines')).toBeTruthy();

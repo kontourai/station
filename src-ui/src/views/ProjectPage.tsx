@@ -1,13 +1,16 @@
 import type { MemberProjectView } from '@kontourai/station-contracts/project';
+import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import {
   useKnowledgeDocsQuery,
   useKnowledgeNamespacesQuery,
   useKnowledgeStatusQuery,
   useProjectLayoutsQuery,
 } from '@kontourai/station-sdk';
+import { useState } from 'react';
 import { Button } from '../components/Button';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { PageSection } from '../components/PageSection';
+import { useStationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { ErrorState, SkeletonBlock } from '../components/state';
 import { useNavigation } from '../contexts/NavigationContext';
 import {
@@ -17,7 +20,16 @@ import {
 import { useForegroundProject } from '../hooks/projectForeground';
 import { useGitStatus } from '../hooks/useGitStatus';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useSurfaceVisibilityFlags } from '../hooks/useSurfaceVisibilityFlags';
 import { errorText } from '../utils/errorText';
+import { describeStationFailure } from '../utils/stationFailure';
+import { ProjectWorkspacePaneModal } from '../workspace-panes/ProjectWorkspacePaneCatalog';
+import { useResolvedWorkspacePaneCatalog } from '../workspace-panes/resolvedWorkspacePaneCatalog';
+import type { WorkspacePaneAvailabilityCatalogEntry } from '../workspace-panes/workspacePaneAvailabilityPresentation';
+import {
+  workspacePaneDirectRoute,
+  workspacePaneRequiresLayoutIdentity,
+} from '../workspace-panes/workspacePaneDirectRoute';
 import { MemberProjectPage } from './project-page/MemberProjectPage';
 import { ProjectFrame } from './project-page/ProjectFrame';
 import { ProjectHeldBanner } from './project-page/ProjectHeldBanner';
@@ -30,6 +42,7 @@ import { useProjectDestination } from './project-page/ProjectNavigation';
 import { ProjectOverviewSection } from './project-page/ProjectOverviewSection';
 import { ProjectRoom } from './project-page/ProjectRoom';
 import { ProjectSourcesSection } from './project-settings/ProjectSourcesSection';
+import { LazyWorkMap } from './work-follow-up/LazyWorkMap';
 import './project-page-frame.css';
 import './ProjectPage.css';
 
@@ -65,6 +78,7 @@ export function ProjectPage({
       <MemberProjectPage
         project={projectQuery.data as MemberProjectView}
         requestScope={requestScope}
+        supportsPublishedLessons={!selectedNativeRelay}
       />
     );
   }
@@ -105,16 +119,32 @@ function ProjectOperatorPage({
     ReturnType<typeof useScopedProjectPageViewQuery>['requestScope']
   >;
 }) {
-  const { navigate } = useNavigation();
+  const { setLayout, navigate } = useNavigation();
   useForegroundProject(project.id);
   const { destination, room, openRoom, openThread, leaveRoom } =
     useProjectDestination(slug);
   const roomScreen = useIsMobile() && destination === 'room';
   const overview = page === 'overview' && destination !== 'room';
-  const { data: layouts = [] } = useProjectLayoutsQuery(slug, {
-    enabled: overview,
+  const workMap = useSurfaceVisibilityFlags().has('work-follow-up');
+  const extensionAccess = useStationExtensionsAccess();
+  // #801: the page renders as soon as the *project* query settles, so a
+  // layouts fetch still in flight used to reach the section as an empty array
+  // and render the empty state for a project that has layouts.
+  const {
+    data: layouts = [],
+    isLoading: layoutsLoading,
+    isFetching: layoutsFetching,
+    isError: layoutsError,
+  } = useProjectLayoutsQuery(slug, {
+    // IndexedDB can still hold the list from before an applied layout.
     refetchOnMount: 'always',
   });
+  const layoutsPending = layoutsLoading || layoutsFetching;
+  const layoutOpenNotice = layoutsPending
+    ? 'Layouts are still loading.'
+    : layoutsError
+      ? "Couldn't load layouts. Close this picker and retry."
+      : undefined;
   const git = useGitStatus(slug, project.workingDirectory);
   const gitStatus = git.isError ? undefined : git.data;
   const {
@@ -132,6 +162,74 @@ function ProjectOperatorPage({
     enabled: page === 'files',
   });
   const namespaces = namespacesQuery.data ?? [];
+  const paneCatalog = useResolvedWorkspacePaneCatalog(slug);
+
+  const [showAddPane, setShowAddPane] = useState(false);
+  const [layoutOpenBlocked, setLayoutOpenBlocked] = useState(false);
+  function openPane(entry: WorkspacePaneAvailabilityCatalogEntry) {
+    if (!entry.instance) return;
+    const requiresLayout = workspacePaneRequiresLayoutIdentity(
+      entry.descriptor,
+    );
+    if (requiresLayout && layoutOpenNotice) {
+      setLayoutOpenBlocked(true);
+      return;
+    }
+    setShowAddPane(false);
+    // Every renderer in today's closed `requiresLayout` set reads Coding
+    // layout configuration, so Coding is the intentional host capability.
+    // Making this generic requires a versioned descriptor field naming its
+    // accepted layout type(s), plus parser and retained-LayoutTab adaptation
+    // checks so contributed routing metadata cannot bypass integrity checks.
+    const hostingLayout = requiresLayout
+      ? layouts.find(
+          (layout: { slug: string; type?: string }) => layout.type === 'coding',
+        )
+      : undefined;
+    const directRoute = workspacePaneDirectRoute(
+      slug,
+      entry.descriptor,
+      entry.instance,
+      hostingLayout?.slug,
+    );
+    if (!directRoute) {
+      // Layout-bound panes cannot manufacture workspace identity. Start the
+      // existing layout creation flow instead of advertising a route that is
+      // guaranteed to reject the user on its next screen.
+      setLayoutOpenBlocked(true);
+      return;
+    }
+    if (hostingLayout && requiresLayout) {
+      setLayout(slug, hostingLayout.slug);
+    }
+    navigate(directRoute);
+  }
+
+  function canExecutePaneAction(
+    _entry: WorkspacePaneAvailabilityCatalogEntry,
+    action: WorkspacePaneAvailabilityAction,
+  ) {
+    return (
+      action.code === 'retry-availability-check' ||
+      action.code === 'enable-distribution'
+    );
+  }
+
+  function handlePaneAction(
+    _entry: WorkspacePaneAvailabilityCatalogEntry,
+    action: WorkspacePaneAvailabilityAction,
+  ): string {
+    if (action.code === 'retry-availability-check') {
+      void paneCatalog.refetch();
+      return 'Checking the current pane availability.';
+    }
+    if (action.code === 'enable-distribution') {
+      navigate('/registry/layouts');
+      return 'Opening Browse layouts to review distribution.';
+    }
+    return 'This build can explain the requirement but cannot complete that step from the pane catalog.';
+  }
+
   return (
     <ProjectFrame
       project={project}
@@ -152,6 +250,7 @@ function ProjectOperatorPage({
             <ProjectHeldBanner slug={slug} lifecycle={project.lifecycle} />
           )}
           <section className="project-page__content">
+            {overview && workMap && <LazyWorkMap slug={slug} />}
             {overview && (
               <ProjectOverviewSection
                 project={project}
@@ -191,17 +290,22 @@ function ProjectOperatorPage({
                   folder={project.workingDirectory}
                   branch={gitStatus?.isRepo ? gitStatus.branch : undefined}
                   actions={
-                    <Button
-                      disabled={!project.workingDirectory}
-                      onClick={() =>
-                        navigate('/chats', {
-                          project: slug,
-                          inspector: 'files',
-                        })
-                      }
-                    >
-                      Browse files
-                    </Button>
+                    <>
+                      <Button onClick={() => setShowAddPane(true)}>
+                        Add a pane
+                      </Button>
+                      <Button
+                        disabled={!project.workingDirectory}
+                        onClick={() =>
+                          navigate('/chats', {
+                            project: slug,
+                            inspector: 'files',
+                          })
+                        }
+                      >
+                        Browse files
+                      </Button>
+                    </>
                   }
                 />
                 <LazyBoundary
@@ -280,6 +384,30 @@ function ProjectOperatorPage({
               </section>
             )}
           </section>
+          {extensionAccess.dialog}
+          <ProjectWorkspacePaneModal
+            show={showAddPane}
+            notice={layoutOpenBlocked ? layoutOpenNotice : undefined}
+            entries={paneCatalog.entries}
+            loading={paneCatalog.isLoading}
+            error={paneCatalog.isError}
+            projectSlug={slug}
+            projectName={project.name}
+            retainedAt={paneCatalog.dataUpdatedAt}
+            failure={
+              paneCatalog.error
+                ? describeStationFailure(paneCatalog.error).title
+                : undefined
+            }
+            hasData={paneCatalog.data !== undefined}
+            retrying={paneCatalog.isFetching}
+            onRetry={() => void paneCatalog.refetch()}
+            onSelect={openPane}
+            onAction={handlePaneAction}
+            canExecuteAction={canExecutePaneAction}
+            onReviewExtensions={extensionAccess.review}
+            onClose={() => setShowAddPane(false)}
+          />
         </div>
       </div>
     </ProjectFrame>

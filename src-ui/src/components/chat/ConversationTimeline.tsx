@@ -13,6 +13,7 @@ import {
 import { describeStationFailure } from '../../utils/stationFailure';
 import { ArrowLeftGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import { type ForkTurnSource, forkTurnSource } from './fork-turn-source';
+import { SessionOutline } from './SessionOutline';
 import './ConversationTimeline.css';
 
 function tapeDateRange(
@@ -38,7 +39,9 @@ function tapeDateRange(
 export function ConversationTimeline({
   sessionId,
   onForkFromTurn,
+  showOutline,
 }: {
+  showOutline?: boolean;
   sessionId: string;
   onForkFromTurn?: (source: ForkTurnSource) => void;
 }) {
@@ -78,12 +81,15 @@ export function ConversationTimeline({
     const landmark = landmarks[index];
     if (landmark) replay.player.seek(landmark.endFrame);
   };
-  const seekFromControl = (index: number) => {
+  const cancelScrub = () => {
     if (scrubFrame.current !== undefined) {
       cancelAnimationFrame(scrubFrame.current);
       scrubFrame.current = undefined;
       pendingScrubIndex.current = undefined;
     }
+  };
+  const seekFromControl = (index: number) => {
+    cancelScrub();
     seek(index);
   };
   const scheduleSeek = (index: number) => {
@@ -183,6 +189,19 @@ export function ConversationTimeline({
         )}
         {switchError && <span role="alert">{switchError}</span>}
       </div>
+      {showOutline && landmarks.length > 0 && (
+        <SessionOutline
+          key={sessionId}
+          frames={replay.player.frames}
+          turns={landmarks}
+          active={activeIndex}
+          seek={seekFromControl}
+          seekFrame={(index) => {
+            cancelScrub();
+            replay.player.seek(index);
+          }}
+        />
+      )}
       <label className="conversation-timeline__map">
         <span className="conversation-timeline__map-label">
           Turn {activeIndex + 1}: {active?.label ?? 'No turns recorded'}

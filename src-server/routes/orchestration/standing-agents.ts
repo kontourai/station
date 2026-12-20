@@ -1,4 +1,10 @@
-import { STANDING_AGENT_PREVIEW } from '@kontourai/station-contracts/standing-agents';
+import { isInboundWebhookTokenId } from '@kontourai/station-contracts/inbound-webhook';
+import {
+  isOrbitDashboard,
+  ORBIT_PATCHES,
+  type OrbitDashboard,
+  STANDING_AGENT_PREVIEW,
+} from '@kontourai/station-contracts/standing-agents';
 import { type Context, Hono } from 'hono';
 import { z } from 'zod';
 import { readBoundedRequestBody } from '../../security/bounded-request-body.js';
@@ -21,6 +27,7 @@ const id = z.string().trim().min(1).max(512);
 const instructions = z.string().trim().max(12_000);
 const create = z.strictObject({
   name,
+  patch: z.enum(ORBIT_PATCHES).optional(),
   agentSlug: z.string().trim().min(1).max(200),
   instructions,
   host: z.discriminatedUnion('kind', [
@@ -28,9 +35,12 @@ const create = z.strictObject({
     z.strictObject({ kind: z.literal('peer'), stationId: id }),
   ]),
   conversationId: id.optional(),
+  createRequestId: z.uuid().optional(),
 });
 const update = z.strictObject({
+  dashboard: z.custom<OrbitDashboard>(isOrbitDashboard).optional(),
   name: name.optional(),
+  patch: z.enum(ORBIT_PATCHES).optional(),
   instructions: instructions.optional(),
   memory: z
     .array(z.strictObject({ id, text: z.string().trim().min(1).max(8000) }))
@@ -39,22 +49,32 @@ const update = z.strictObject({
       (notes) => new Set(notes.map((note) => note.id)).size === notes.length,
     )
     .optional(),
-  channels: z
-    .array(z.strictObject({ kind: name, id }))
-    .max(16)
-    .optional(),
 });
-const routine = z.strictObject({
+const channel = z.strictObject({ kind: name, id });
+const routineFields = {
   name,
   prompt: instructions.min(1),
-  cron: z.string().trim().min(1).max(200),
-});
+};
+const routine = z.union([
+  z.strictObject({
+    ...routineFields,
+    cron: z.string().trim().min(1).max(200),
+    timezone: z.string().trim().min(1).max(100).optional(),
+  }),
+  z.strictObject({
+    ...routineFields,
+    eventTrigger: z.strictObject({
+      kind: z.literal('inbound-webhook'),
+      tokenId: z.string().refine(isInboundWebhookTokenId),
+    }),
+  }),
+]);
 const action = z.enum(['enable', 'disable', 'run', 'delete']);
 
 async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   const raw = await readBoundedRequestBody(c.req.raw, 600_000);
   if (raw.status !== 'ok')
-    throw new StandingAgentError(400, 'Invalid Standing Agent request body.');
+    throw new StandingAgentError(400, 'Invalid Orbit request body.');
   let value: unknown;
   try {
     value = JSON.parse(raw.body);
@@ -63,7 +83,7 @@ async function body<T>(c: Context, schema: z.ZodType<T>): Promise<T> {
   }
   const parsed = schema.safeParse(value);
   if (!parsed.success)
-    throw new StandingAgentError(400, 'Invalid Standing Agent fields.');
+    throw new StandingAgentError(400, 'Invalid Orbit agent fields.');
   return parsed.data;
 }
 
@@ -76,11 +96,7 @@ export function createStandingAgentRoutes(deps: {
 }) {
   const app = new Hono();
   const checkPreview = () =>
-    requireFeaturePreview(
-      deps.preview,
-      STANDING_AGENT_PREVIEW,
-      'Standing Agents',
-    );
+    requireFeaturePreview(deps.preview, STANDING_AGENT_PREVIEW, 'Orbit');
   const route =
     (
       operation: (
@@ -88,6 +104,7 @@ export function createStandingAgentRoutes(deps: {
         service: StandingAgentsService,
         person: NonNullable<ReturnType<typeof deps.person>> & {
           recheck(): void;
+          operator(): boolean;
         },
       ) => unknown,
       status: 200 | 201 = 200,
@@ -99,13 +116,13 @@ export function createStandingAgentRoutes(deps: {
         if (!deps.service)
           throw new StandingAgentError(
             503,
-            'Standing Agents are unavailable on this Station.',
+            'Orbit is unavailable on this Station.',
           );
         const person = deps.person(c);
         if (!person || requestMayBeAnAgent(c.req.raw))
           throw new StandingAgentError(
             403,
-            'Sign in as a person to manage Standing Agents.',
+            'Sign in as a person to manage Orbit.',
           );
         const recheck = () => {
           checkPreview();
@@ -118,7 +135,11 @@ export function createStandingAgentRoutes(deps: {
         return c.json(
           {
             success: true,
-            data: await operation(c, deps.service, { ...person, recheck }),
+            data: await operation(c, deps.service, {
+              ...person,
+              recheck,
+              operator: () => deps.operator(c.req.raw),
+            }),
           },
           status,
         );
@@ -127,7 +148,7 @@ export function createStandingAgentRoutes(deps: {
           return c.json(error.refusal, 404);
         if (error instanceof StandingAgentError)
           return c.json(
-            { success: false, error: error.publicMessage },
+            { success: false, error: error.publicMessage, code: error.code },
             error.status,
           );
         if (!(error instanceof GrantsStoreUnavailableError))
@@ -138,7 +159,7 @@ export function createStandingAgentRoutes(deps: {
           {
             success: false,
             error:
-              'Standing Agent operation unavailable. Check the selected Agent, conversation and Station, then try again.',
+              'Orbit is unavailable. Check the selected Agent, conversation and Station, then try again.',
           },
           503,
         );
@@ -156,6 +177,21 @@ export function createStandingAgentRoutes(deps: {
     '/',
     route((c, service, person) =>
       service.inventory(person.userId, deps.operator(c.req.raw)),
+    ),
+  );
+  app.get(
+    '/agenda',
+    route((_c, service, person) => service.agenda(person)),
+  );
+  app.get(
+    '/:id/routines/:name/receipts/:logId',
+    route((c, service, person) =>
+      service.receipt(
+        person,
+        c.req.param('id') ?? '',
+        c.req.param('name') ?? '',
+        c.req.param('logId') ?? '',
+      ),
     ),
   );
   app.get(
@@ -199,6 +235,37 @@ export function createStandingAgentRoutes(deps: {
       service.routines(person, c.req.param('id') ?? ''),
     ),
   );
+  app.get(
+    '/:id/placement',
+    route((c, service, person) =>
+      service.placement(person, c.req.param('id') ?? ''),
+    ),
+  );
+  app.get(
+    '/:id/event-sources',
+    route((c, service, person) => {
+      service.read(person.userId, c.req.param('id') ?? '');
+      return service.webhookSources(person);
+    }),
+  );
+  app.get(
+    '/:id/channels',
+    route((c, service, person) =>
+      service.channels(person, c.req.param('id') ?? ''),
+    ),
+  );
+  const changeChannel = (bind: boolean) =>
+    route(async (c, service, person) => {
+      await service.changeChannel(
+        person,
+        c.req.param('id') ?? '',
+        await body(c, channel),
+        bind,
+      );
+      return null;
+    });
+  app.post('/:id/channels', changeChannel(true));
+  app.delete('/:id/channels', changeChannel(false));
   app.post(
     '/:id/routines',
     route(async (c, service, person) => {

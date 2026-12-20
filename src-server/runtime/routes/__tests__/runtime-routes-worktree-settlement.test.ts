@@ -497,6 +497,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     repo: string,
     path: string,
     createdAt = new Date().toISOString(),
+    projectSlug = 'one',
   ) {
     store.upsertSession({
       threadId: id,
@@ -516,12 +517,117 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       createdAt,
       metadata: {
         userId: LOCAL_OPERATOR_PRINCIPAL_ID,
-        localProjectId: 'project-one',
-        projectSlug: 'one',
+        localProjectId: `project-${projectSlug}`,
+        projectSlug,
         worktree: { mode: 'worktree', path, branch: id, repoPath: repo },
       },
     });
   }
+
+  test('list and sizes share a Git scan until worktree activity changes', async () => {
+    const { call, projects, store, previews, orchestration } = await setup();
+    const repo = createRepository();
+    const checkout = join(repo, '..', 'kept');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    recordWorktree(store, 'kept', repo, checkout);
+    await previews.setEnabled('kept-worktree-sizes', true);
+    const scan = vi.spyOn(verifiedWorktrees, 'readVerifiedWorktrees');
+    const route = '/api/projects/one/worktrees';
+    const list = async () => {
+      expect(await call(OPERATE, 'GET', route)).toMatchObject({
+        status: 200,
+        json: {
+          data: { kept: [{ conversationId: 'kept', folderState: 'present' }] },
+        },
+      });
+    };
+    await list();
+    expect(await call(OPERATE, 'GET', `${route}/sizes`)).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          sizes: [
+            {
+              conversationId: 'kept',
+              size: { state: 'not-measured', reason: 'queued' },
+            },
+          ],
+        },
+      },
+    });
+    expect(scan).toHaveBeenCalledTimes(1);
+
+    await list();
+    expect(scan).toHaveBeenCalledTimes(2);
+    expect(
+      orchestration.publishDurableStationEvent({
+        eventId: 'kept:turn-started',
+        threadId: 'kept',
+        provider: 'station-agent',
+        method: 'turn.started',
+        createdAt: new Date().toISOString(),
+        turnId: 'kept-turn',
+        prompt: 'Fixture only',
+      }),
+    ).toBe(true);
+    expect(await call(OPERATE, 'GET', `${route}/sizes`)).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          sizes: [
+            {
+              conversationId: 'kept',
+              size: { state: 'not-measured', reason: 'turn-running' },
+            },
+          ],
+        },
+      },
+    });
+    expect(scan).toHaveBeenCalledTimes(3);
+  });
+
+  test('checks the Git registration again before measuring a previously listed checkout', async () => {
+    const { call, projects, store, previews } = await setup();
+    const repo = createRepository();
+    const checkout = join(repo, '..', 'kept');
+    const replacement = join(repo, '..', 'replacement');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'kept', checkout);
+    const registration = git(checkout, 'rev-parse', '--absolute-git-dir');
+    mkdirSync(replacement);
+    writeFileSync(join(replacement, '.git'), `gitdir: ${registration}\n`);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    recordWorktree(store, 'kept', repo, checkout);
+    await previews.setEnabled('kept-worktree-sizes', true);
+    const route = '/api/projects/one/worktrees';
+    const scan = vi.spyOn(verifiedWorktrees, 'readVerifiedWorktrees');
+    expect(await call(READ_ONLY, 'GET', route)).toMatchObject({
+      status: 200,
+      json: {
+        data: { kept: [{ conversationId: 'kept', folderState: 'present' }] },
+      },
+    });
+    writeFileSync(
+      join(registration, 'gitdir'),
+      `${join(replacement, '.git')}\n`,
+    );
+    expect(git(repo, 'worktree', 'list', '--porcelain')).toContain(
+      '/replacement',
+    );
+    expect(await call(READ_ONLY, 'GET', `${route}/sizes`)).toMatchObject({
+      status: 200,
+      json: { data: { sizes: [], complete: true } },
+    });
+    expect(scan).toHaveBeenCalledTimes(1);
+  });
 
   test('refuses sizes with the preview off before any worktree filesystem call', async () => {
     const { call, projects, store, previews } = await setup();
@@ -1489,6 +1595,48 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     ]);
   });
 
+  test('withholds a checkout bound to an unstarted Task while listing an unrelated checkout', async () => {
+    const { call, projects, homeDir, store } = await setup();
+    const repo = createRepository();
+    const taskCheckout = join(repo, '..', 'task checkout');
+    const unrelated = join(repo, '..', 'unrelated checkout');
+    for (const path of [taskCheckout, unrelated])
+      git(repo, 'worktree', 'add', '--quiet', '--detach', path);
+    const taskDirectory = join(taskCheckout, 'task folder');
+    mkdirSync(taskDirectory);
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+
+    const route = '/api/projects/one/worktrees';
+    expect(await call(OPERATE, 'GET', route)).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          unrecorded: expect.arrayContaining([
+            expect.objectContaining({ path: realpathSync(taskCheckout) }),
+            expect.objectContaining({ path: realpathSync(unrelated) }),
+          ]),
+        },
+      },
+    });
+    const task = await new TaskGraphService(homeDir, {
+      resolveProjectWorkspace: () => taskDirectory,
+    }).createTask({ projectId: 'project-one', title: 'Unstarted Task' });
+    expect(task.workspaceBinding?.workingDirectory).toBe(
+      realpathSync(taskDirectory),
+    );
+    expect(task.sessionId).toBeUndefined();
+    expect(store.listWorktreeCheckoutDirectories()).toEqual([]);
+    const result = await call(OPERATE, 'GET', route);
+    expect(result.status).toBe(200);
+    expect(result.json.data.unrecorded).toEqual([
+      expect.objectContaining({ path: realpathSync(unrelated) }),
+    ]);
+  });
+
   test.skipIf(process.platform === 'win32')(
     'shows paths with shell punctuation without a copyable command',
     async () => {
@@ -1664,6 +1812,96 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
       store.listWorktreeStartRecords('project-one').records[0]?.threadId,
     ).toBe('newest');
   });
+
+  test('a reassigned chat cannot take a slot from the Project that did not start its worktree', async () => {
+    const { call, projects, store } = await setup();
+    const repo = createRepository();
+    const otherRepo = createRepository();
+    projects.set('one', {
+      id: 'project-one',
+      slug: 'one',
+      workingDirectory: repo,
+    });
+    projects.set('two', {
+      id: 'project-two',
+      slug: 'two',
+      workingDirectory: otherRepo,
+    });
+    const oldestPath = join(repo, '..', 'oldest');
+    const reassignedPath = join(otherRepo, '..', 'reassigned');
+    git(repo, 'worktree', 'add', '--quiet', '-b', 'oldest', oldestPath);
+    git(
+      otherRepo,
+      'worktree',
+      'add',
+      '--quiet',
+      '-b',
+      'reassigned',
+      reassignedPath,
+    );
+    recordWorktree(store, 'oldest', repo, oldestPath, '2026-08-01T00:00:00Z');
+    for (let index = 0; index < 1023; index++)
+      recordWorktree(
+        store,
+        `filler-${index}`,
+        repo,
+        join(repo, '..', 'missing'),
+        '2026-08-02T00:00:00Z',
+      );
+    recordWorktree(
+      store,
+      'reassigned',
+      otherRepo,
+      reassignedPath,
+      '2026-08-03T00:00:00Z',
+      'two',
+    );
+    store.appendEvent({
+      eventId: 'reassigned:configured',
+      threadId: 'reassigned',
+      sessionId: 'reassigned',
+      provider: 'station-agent',
+      method: 'session.configured',
+      createdAt: '2026-08-04T00:00:00Z',
+      metadata: {
+        userId: LOCAL_OPERATOR_PRINCIPAL_ID,
+        localProjectId: 'project-one',
+        projectSlug: 'one',
+        worktree: {
+          mode: 'worktree',
+          path: reassignedPath,
+          branch: 'reassigned',
+          repoPath: otherRepo,
+        },
+      },
+    });
+
+    const target = await call(READ_ONLY, 'GET', '/api/projects/one/worktrees');
+    expect(target.status).toBe(200);
+    expect(target.json.data.inventoryLimited).toBe(false);
+    const kept = target.json.data.kept;
+    expect(kept).toHaveLength(1024);
+    expect(kept).toContainEqual(
+      expect.objectContaining({
+        conversationId: 'oldest',
+        folderState: 'present',
+      }),
+    );
+    expect(kept).not.toContainEqual(
+      expect.objectContaining({ conversationId: 'reassigned' }),
+    );
+    expect(
+      await call(READ_ONLY, 'GET', '/api/projects/two/worktrees'),
+    ).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          kept: [{ conversationId: 'reassigned', folderState: 'present' }],
+          inventoryLimited: false,
+        },
+      },
+    });
+  }, 20_000);
 
   test('a request arriving during a Git read receives the next snapshot', async () => {
     const { call, projects } = await setup();
@@ -2024,7 +2262,7 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     });
   });
 
-  test('checkpoint diffs require mutation authority and Undo rechecks both the preview and caller at confirmation', async () => {
+  test('checkpoint patches and line comments require mutation authority and Undo rechecks the preview and caller', async () => {
     const { orchestration, call, homeDir, previews } = await setup();
     const repo = createRepository();
     const threadId = 'checkpoint-session';
@@ -2082,6 +2320,69 @@ describe('worktree settlement through the runtime route composition (#4771)', ()
     });
     expect(patch.json.data.patch).not.toContain('\u001b');
     expect(patch.json.data.patch).toContain('+settle');
+
+    const review = `${diff}&review=1`;
+    const comments = `${checkpoints}/${turnId}/comments`;
+    expect(await call(OPERATE, 'GET', review)).toMatchObject({
+      status: 404,
+      json: { code: 'feature_preview_disabled', previewId: 'chat-workspace' },
+    });
+    await previews.setEnabled('chat-workspace', true);
+    const observed = await call(OPERATE, 'GET', review);
+    expect(observed).toMatchObject({
+      status: 200,
+      json: {
+        data: {
+          revision: expect.stringMatching(/^[a-f0-9]{64}$/),
+          comments: [],
+        },
+      },
+    });
+    const input = {
+      revision: observed.json.data.revision,
+      filePath: 'README.md',
+      side: 'additions',
+      lineNumber: 1,
+      body: 'Preserve the original wording.',
+      authorId: 'untrusted-author',
+    };
+    await previews.setEnabled('chat-workspace', false);
+    expect(await call(OPERATE, 'POST', comments, input)).toMatchObject({
+      status: 404,
+      json: { code: 'feature_preview_disabled', previewId: 'chat-workspace' },
+    });
+    expect(existsSync(join(homeDir, 'turn-patch-comments'))).toBe(false);
+    await previews.setEnabled('chat-workspace', true);
+    expect(
+      await call(OPERATE, 'POST', comments, { ...input, lineNumber: 2 }),
+    ).toMatchObject({ status: 409 });
+    expect(
+      await call(OPERATE, 'POST', comments, {
+        ...input,
+        revision: '0'.repeat(64),
+      }),
+    ).toMatchObject({ status: 409 });
+    const created = await call(OPERATE, 'POST', comments, input);
+    expect(created).toMatchObject({
+      status: 201,
+      json: {
+        data: { authorId: LOCAL_OPERATOR_PRINCIPAL_ID, body: input.body },
+      },
+    });
+    expect(await call(OPERATE, 'GET', review)).toMatchObject({
+      status: 200,
+      json: { data: { comments: [created.json.data] } },
+    });
+    const denyComment = vi
+      .spyOn(orchestration, 'canUserMutateSession')
+      .mockReturnValue(false);
+    try {
+      expect(await call(OPERATE, 'POST', comments, input)).toMatchObject({
+        status: 404,
+      });
+    } finally {
+      denyComment.mockRestore();
+    }
 
     const preview = await call(
       OPERATE,

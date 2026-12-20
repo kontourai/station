@@ -13,6 +13,14 @@
   display: none;
 }
 
+/* The panel takes focus from script (`tabIndex={-1}`) so the sheet is
+   announced; it is a container, not a control, so it paints no ring of its own.
+   Focus rings belong to the controls inside, which keep theirs. */
+.mobile-inbox:focus,
+.mobile-inbox:focus-visible {
+  outline: none;
+}
+
 /* The header's "Chats" title is the page's name: it never gives ground to the
    tools beside it, and never truncates. */
 /* The second selector outranks the header's own `flex: 1 1 0; min-width: 0`

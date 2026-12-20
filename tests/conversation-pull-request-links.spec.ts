@@ -64,7 +64,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
                 DeviceSettingsContext:
                   "export const useDeviceSettings=()=>({diffStyle:'unified',diffWrap:true});export const useDeviceSettingsActions=()=>({setDeviceSetting:()=>{}});",
                 NavigationContext:
-                  "export const useNavigation=selector=>selector({activeChat:'conv-1'});",
+                  "export const useNavigation=selector=>selector({activeChat:'conv-1'});export const useNavigationActions=()=>({});",
                 ActiveChatsContext:
                   "const chats={'agent:1':{input:'',conversationId:'conv-1'}};export const activeChatsStore={getSnapshot:()=>chats,getChatKeyForExecutionSession:(id)=>chats[id]?id:Object.keys(chats).find((k)=>chats[k].conversationId===id)};export const useActiveChatActions=()=>({getDraft:()=>'',setDraft:()=>{},updateChat:()=>{}});",
               } as Record<string, string>
@@ -78,7 +78,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   const paneStyles = await build({
     stdin: {
       contents:
-        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/editor-controls.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/pull-requests/pull-request-chips.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/coding-layout/CodingDiffPaneBody.css";@import "./src-ui/src/components/coding-layout/BranchToolbar.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/coding-layout/PullRequestsPanel.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";',
+        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/editor-controls.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/chat/chat.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/coding-layout/CodingDiffPaneBody.css";@import "./src-ui/src/components/coding-layout/BranchToolbar.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/SplitPaneLayout.css";@import "./src-ui/src/components/coding-layout/PullRequestsPanel.css";@import "./src-ui/src/components/StatusSummary.css";@import "./src-ui/src/views/page-layout.css";@import "./src-ui/src/components/coding-layout/PullRequestReviewPanel.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";',
       resolveDir: ROOT,
       loader: 'css',
     },
@@ -150,7 +150,7 @@ createRoot(document.getElementById('root')).render(<QueryClientProvider client={
   const styles = await build({
     stdin: {
       contents:
-        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/pull-requests/pull-request-chips.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/pull-requests/ConversationPullRequestLinks.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";main{padding:0 12px;box-sizing:border-box}',
+        '@import "./src-ui/src/index.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/pull-requests/PullRequestRow.css";@import "./src-ui/src/components/pull-requests/LinkPullRequestField.css";@import "./src-ui/src/components/pull-requests/ConversationPullRequestLinks.css";@import "./src-ui/src/components/coding-layout/PullRequestDependencyStacks.css";main{padding:0 12px;box-sizing:border-box}',
       resolveDir: ROOT,
       loader: 'css',
     },
@@ -267,7 +267,9 @@ test('keeps same-number links distinct and shows explicit, derived and Task prov
   const mutations = await mount(page);
   await expect(page.getByText('one.test/team/repo #17')).toBeVisible();
   await expect(page.getByText('two.test/another/repo #17')).toHaveCount(2);
-  await expect(page.getByText('from branch', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText("from this Task's branch", { exact: true }),
+  ).toBeVisible();
   await expect(page.getByText('from a Task', { exact: true })).toBeVisible();
   await expect(page.getByText(/permission expired/).first()).toBeVisible();
   // The explicit link's Unlink is in its row menu; the Task-declared link
@@ -414,7 +416,7 @@ const paneEnvelope = (data: unknown) => ({
 });
 
 /** The Diff pane body at a width, with a dirty tree and two pull requests. */
-async function mountPane(page: Page) {
+async function mountPane(page: Page, workspace = false) {
   const json = (route: Route, body: unknown) =>
     route.fulfill({
       contentType: 'application/json',
@@ -423,6 +425,16 @@ async function mountPane(page: Page) {
   await page.route(
     'http://station.test/api/**',
     rejectUnexpectedFixtureRequest,
+  );
+  await page.route('http://station.test/api/feature-previews', (route) =>
+    route.request().method() === 'GET'
+      ? json(route, {
+          success: true,
+          data: workspace
+            ? [{ id: 'pull-request-workspace', enabled: true }]
+            : [],
+        })
+      : rejectUnexpectedFixtureRequest(route),
   );
   await page.route('http://station.test/', (route) =>
     route.fulfill({
@@ -502,7 +514,7 @@ async function mountPane(page: Page) {
       json(
         r,
         paneEnvelope([
-          panePullRequest(),
+          panePullRequest(workspace ? { snapshot: { checks: 'failing' } } : {}),
           panePullRequest({
             ref: '40',
             nativeId: '40',
@@ -572,3 +584,254 @@ test('at phone width every Diff pane control has a 44px target of its own, in bo
   ).toBeLessThanOrEqual(390);
   await page.screenshot({ path: testInfo.outputPath('pane-pulls-390.png') });
 });
+
+for (const width of [390, 1440]) {
+  for (const theme of ['dark', 'light'] as const) {
+    test(`PR workspace opens failed checks before files at ${width} in ${theme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme: theme });
+      const reads: string[] = [];
+      await mountPane(page, true);
+      await page.route(
+        '**/api/pull-requests/github/github.com/lantern/lantern/42/review?**',
+        (route) => {
+          const params = new URL(route.request().url()).searchParams;
+          const part = params.get('part');
+          if (
+            params.get('job') === '123' &&
+            params.get('head') === 'a'.repeat(40) &&
+            part === 'checks'
+          ) {
+            const page = Number(params.get('page'));
+            reads.push(`job-${page}`);
+            return route.fulfill({
+              json: paneEnvelope({
+                headSha: 'a'.repeat(40),
+                jobId: '123',
+                page,
+                failedSteps: ['Run tests'],
+                earlier: page === 0,
+                log:
+                  page === 0
+                    ? 'Assertion failed at health.test.ts:24'
+                    : 'Starting tests',
+              }),
+            });
+          }
+          if (
+            route.request().method() !== 'GET' ||
+            (part !== 'checks' && part !== 'files')
+          )
+            return rejectUnexpectedFixtureRequest(route);
+          reads.push(part);
+          return route.fulfill({
+            json: paneEnvelope({
+              part,
+              pullRequest: panePullRequest(),
+              headSha: 'a'.repeat(40),
+              baseSha: 'b'.repeat(40),
+              observedAt: new Date().toISOString(),
+              discussion: [],
+              discussionPartial: true,
+              ...(part === 'checks'
+                ? {
+                    checks: {
+                      state: 'available',
+                      partial: false,
+                      checks: [
+                        {
+                          name: 'Unit tests',
+                          jobId: '123',
+                          state: 'failure',
+                          required: true,
+                          excerpt: 'Expected uptime to be positive',
+                        },
+                        {
+                          name: 'Package',
+                          state: 'pending',
+                          blockedBy: ['Unit tests'],
+                        },
+                        { name: 'Lint', state: 'success' },
+                      ],
+                    },
+                  }
+                : {}),
+              diff:
+                part === 'files'
+                  ? {
+                      state: 'available',
+                      patch: PANE_PATCH,
+                      completeness: 'provider-output',
+                    }
+                  : { state: 'unavailable', reason: 'Open Files' },
+            }),
+          });
+        },
+      );
+      await page.evaluate(
+        (mode) => document.documentElement.setAttribute('data-theme', mode),
+        theme,
+      );
+      await page.getByRole('button', { name: 'Pull requests' }).click();
+      const row = page.getByRole('button', {
+        name: /Report uptime from the health endpoint, Open/,
+      });
+      await row.click();
+      const review = page.getByRole('region', { name: 'Pull request review' });
+      await expect(
+        review.getByRole('tabpanel', { name: 'Checks' }),
+      ).toBeVisible();
+      await expect(row).toBeVisible({ visible: width > 800 });
+      // Agent feedback is off here, so Head review is not offered as a tab.
+      await expect(review.getByRole('tab')).toHaveText([
+        'Conversation',
+        'Files',
+        'Checks',
+        'Guide',
+      ]);
+      expect(reads).toEqual(['checks']);
+      await review.getByText('Details', { exact: true }).click();
+      await expect(
+        review.getByText('Expected uptime to be positive'),
+      ).toBeVisible();
+      await expect(review.getByText(/Waiting on Unit tests/)).toBeVisible();
+      await expect(
+        review.getByText('Assertion failed at health.test.ts:24'),
+      ).toBeVisible();
+      expect(reads).toEqual(['checks', 'job-0']);
+      if (width === 390) {
+        const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+        expect(audit.unreachable).toEqual([]);
+        expect(audit.small).toEqual([]);
+        expect(audit.overlaps).toEqual([]);
+      }
+      expect(
+        await review.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({
+        path: testInfo.outputPath(`checks-${width}-${theme}.png`),
+      });
+      await review.getByRole('button', { name: 'Earlier output' }).click();
+      await expect(review.getByText('Starting tests')).toBeVisible();
+      await review.getByRole('tab', { name: 'Files' }).click();
+      await expect(
+        review.getByRole('heading', { name: 'Changed files' }),
+      ).toBeVisible();
+      expect(reads).toEqual(['checks', 'job-0', 'job-1', 'files']);
+      await review
+        .getByRole('button', { name: 'Back to pull requests' })
+        .click();
+      await expect(row).toBeFocused();
+    });
+  }
+}
+
+for (const width of [390, 1440]) {
+  for (const theme of ['dark', 'light'] as const) {
+    test(`with the PR workspace and agent feedback off, a review is the legacy whole pane at ${width} in ${theme}`, async ({
+      page,
+    }, testInfo) => {
+      await page.setViewportSize({ width, height: 844 });
+      await page.emulateMedia({ colorScheme: theme });
+      const reads: string[] = [];
+      // The catalog answers no enabled preview, so neither the workspace nor
+      // pull request agent feedback is on; any feedback or job read would be
+      // an unmodeled request and fail the fixture audit.
+      await mountPane(page);
+      await page.route(
+        '**/api/pull-requests/github/github.com/lantern/lantern/42/review?**',
+        (route) => {
+          const params = new URL(route.request().url()).searchParams;
+          if (
+            route.request().method() !== 'GET' ||
+            params.has('part') ||
+            params.has('job')
+          )
+            return rejectUnexpectedFixtureRequest(route);
+          reads.push('full');
+          return route.fulfill({
+            json: paneEnvelope({
+              pullRequest: panePullRequest(),
+              headSha: 'a'.repeat(40),
+              baseSha: 'b'.repeat(40),
+              observedAt: new Date().toISOString(),
+              discussion: [],
+              discussionPartial: false,
+              checks: {
+                state: 'available',
+                partial: false,
+                // The server strips job ids while the preview is off.
+                checks: [
+                  {
+                    name: 'Unit tests',
+                    state: 'failure',
+                    required: true,
+                    excerpt: 'Expected uptime to be positive',
+                  },
+                  { name: 'Lint', state: 'success' },
+                ],
+              },
+              diff: {
+                state: 'available',
+                patch: PANE_PATCH,
+                completeness: 'provider-output',
+              },
+            }),
+          });
+        },
+      );
+      await page.evaluate(
+        (mode) => document.documentElement.setAttribute('data-theme', mode),
+        theme,
+      );
+      await page.getByRole('button', { name: 'Pull requests' }).click();
+      await expect(
+        page.getByRole('searchbox', { name: 'Search loaded pull requests' }),
+      ).toHaveCount(0);
+      const row = page.getByRole('button', {
+        name: 'Report uptime from the health endpoint',
+        exact: true,
+      });
+      await row.click();
+      const review = page.getByRole('region', { name: 'Pull request review' });
+      await expect(
+        review.getByRole('tabpanel', { name: 'Review' }),
+      ).toBeVisible();
+      await expect(review.getByRole('tab')).toHaveText(['Review', 'Guide']);
+      // One page: checks, their forge excerpt and the changed files together.
+      await expect(review.getByText('Unit tests')).toBeVisible();
+      await review.getByText('Details', { exact: true }).click();
+      await expect(
+        review.getByText('Expected uptime to be positive'),
+      ).toBeVisible();
+      await expect(
+        review.getByRole('heading', { name: 'Changed files' }),
+      ).toBeVisible();
+      // The whole pane: the list does not stay beside the review at any width.
+      await expect(row).toHaveCount(0);
+      expect(reads).toEqual(['full']);
+      if (width === 390) {
+        const audit = (await page.evaluate(HIT_TARGET_AUDIT)) as HitTargetAudit;
+        expect(audit.unreachable).toEqual([]);
+        expect(audit.small).toEqual([]);
+        expect(audit.overlaps).toEqual([]);
+      }
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth),
+      ).toBeLessThanOrEqual(width);
+      expect(
+        await review.evaluate((node) => node.scrollWidth - node.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      await page.screenshot({
+        path: testInfo.outputPath(`legacy-review-${width}-${theme}.png`),
+      });
+      await review
+        .getByRole('button', { name: 'Back to pull requests' })
+        .click();
+      await expect(row).toBeFocused();
+      expect(reads).toEqual(['full']);
+    });
+  }
+}

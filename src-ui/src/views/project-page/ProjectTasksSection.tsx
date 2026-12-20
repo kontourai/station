@@ -24,9 +24,14 @@ import {
   useWorkItemClaimQuery,
   useWorkItemsQuery,
 } from '@kontourai/station-sdk';
+import { StationHttpError } from '@kontourai/station-sdk/client';
 import type { FormEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
+import { useAutomationNewItemsEnabled } from '../../components/automationNewItems';
 import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
+import { RefreshGlyph } from '../../components/icons/Glyph';
+import { HideableHeldReadNote } from '../../components/notifications/HideableHeldReadNote';
 import { PageSection } from '../../components/PageSection';
 import { ProjectTaskBoard } from '../../components/ProjectTaskBoard';
 import {
@@ -38,9 +43,10 @@ import {
 } from '../../components/refresh/ListRefresh';
 import {
   describeReadFailure,
+  describeWriteFailure,
   Empty,
   ErrorState,
-  HeldReadNote,
+  READ_FAILURE_FALLBACK,
   readFailureRetryable,
   SkeletonBlock,
   SkeletonList,
@@ -59,6 +65,11 @@ import { requestTaskShaping } from '../../lib/task-shaping';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { openSessionFromSummary } from '../../utils/openSession';
 import { absoluteTime } from '../../utils/relativeTime';
+import { describeStationFailure } from '../../utils/stationFailure';
+import { STATION_FLEET_PREVIEW } from '../station/station-sections';
+import { FlowFleetDispatch } from './FlowFleetDispatch';
+import { GitHubIssueImport } from './GitHubIssueImport';
+import { IssueTrackerButton } from './IssueTrackerButton';
 import {
   LocalTaskDetail,
   ProviderItemDetail,
@@ -134,10 +145,59 @@ function externalProviderItems(
     );
 }
 
+function taskWorktreeDispatchFailure(error: unknown) {
+  if (
+    !(error instanceof StationHttpError) ||
+    !error.code?.startsWith('task-worktree-')
+  )
+    return undefined;
+  const details =
+    error.details && typeof error.details === 'object' ? error.details : {};
+  const path =
+    'worktreePath' in details && typeof details.worktreePath === 'string'
+      ? details.worktreePath
+      : undefined;
+  const changedPaths =
+    error.code === 'task-worktree-project-dirty' &&
+    'changedPaths' in details &&
+    Array.isArray(details.changedPaths)
+      ? details.changedPaths
+          .filter((path): path is string => typeof path === 'string')
+          .slice(0, 3)
+      : [];
+  const remainingChangedPathCount =
+    'remainingChangedPathCount' in details &&
+    typeof details.remainingChangedPathCount === 'number' &&
+    Number.isSafeInteger(details.remainingChangedPathCount)
+      ? details.remainingChangedPathCount
+      : 0;
+  return {
+    path,
+    parentPath:
+      'worktreeParentPath' in details &&
+      typeof details.worktreeParentPath === 'string'
+        ? details.worktreeParentPath
+        : undefined,
+    message: error.message,
+    changedPaths,
+    remainingChangedPathCount,
+  };
+}
+
+function taskDispatchErrorMessage(
+  error: unknown,
+  worktree: ReturnType<typeof taskWorktreeDispatchFailure>,
+): string {
+  if (worktree) return worktree.message;
+  const detail = describeWriteFailure(error, 'start the Task');
+  return detail === READ_FAILURE_FALLBACK ? 'Couldn’t start the Task.' : detail;
+}
+
 export function ProjectTasksSection({
   slug,
   active = true,
   projectId,
+  projectName,
   projectWorkingDirectory,
   gitStatus,
   agents,
@@ -147,6 +207,7 @@ export function ProjectTasksSection({
   slug: string;
   active?: boolean;
   projectId?: string;
+  projectName?: string;
   projectWorkingDirectory?: string;
   gitStatus?: GitStatusResult | null;
   agents?: string[];
@@ -158,6 +219,7 @@ export function ProjectTasksSection({
   const showSurface = useShowSurface();
   const openPullRequest = useOpenPullRequestInRegion();
   const agentSummaries = useAgents();
+  const automationNewItems = useAutomationNewItemsEnabled();
   const starterId =
     typeof window !== 'undefined'
       ? new URLSearchParams(window.location.search).get('starter')
@@ -193,9 +255,9 @@ export function ProjectTasksSection({
       (!tasksData?.length || presentation === 'board' || tasksAccessRefused),
   );
   const sortedTasks = sortTasks(tasks);
-  const showPullRequestRollup = useSurfaceVisibilityFlags().has(
-    'pull-request-agent-feedback',
-  );
+  const flags = useSurfaceVisibilityFlags();
+  const [importProject, setImportProject] = useState<string>();
+  const showPullRequestRollup = flags.has('pull-request-agent-feedback');
   const board = useTaskBoardModel({
     projectSlug: slug,
     tasks,
@@ -391,7 +453,7 @@ export function ProjectTasksSection({
         });
       } catch (error) {
         setStarterLaunchProblem('unavailable');
-        setStarterLaunchReason(describeReadFailure(error));
+        setStarterLaunchReason(describeWriteFailure(error, 'start the Task'));
         return;
       }
       if (launched.state !== 'started') {
@@ -460,6 +522,17 @@ export function ProjectTasksSection({
     };
   }
 
+  const selectedDispatchError =
+    dispatchTaskMutation.variables?.taskId === selectedTask?.id
+      ? dispatchTaskMutation.error
+      : undefined;
+  const worktreeFailure = taskWorktreeDispatchFailure(selectedDispatchError);
+  const visibleTaskDetails = useRef<string | undefined>(undefined);
+  visibleTaskDetails.current =
+    presentation === 'list' && showRecordDetails && !selectedProviderItem
+      ? selectedTask?.id
+      : undefined;
+
   /** Dispatch for a Task, or null: the one eligibility decision. */
   function dispatchable(task: TaskRecord) {
     return dispatchTarget(
@@ -482,9 +555,12 @@ export function ProjectTasksSection({
   async function dispatchSelectedTask() {
     const target = selectedTask && dispatchable(selectedTask);
     if (!target) return;
-    const result = await dispatchTaskMutation.mutateAsync(
-      dispatchInput(target),
-    );
+    let result: Awaited<ReturnType<typeof dispatchTaskMutation.mutateAsync>>;
+    try {
+      result = await dispatchTaskMutation.mutateAsync(dispatchInput(target));
+    } catch {
+      return; // The selected Task displays the mutation's refusal below.
+    }
     selectLocalTask(result.task.id);
     await invalidateTasks(result.task.id);
   }
@@ -545,9 +621,20 @@ export function ProjectTasksSection({
           }
           await invalidateTasks(taskId);
         } catch (error) {
-          toastStore.show(
-            `${action.kind === 'mark-done' ? 'Couldn’t mark the Task done.' : 'Couldn’t start the Task.'} ${describeReadFailure(error)}`,
-          );
+          if (action.kind === 'dispatch') {
+            if (visibleTaskDetails.current === taskId) return;
+            const worktreeFailure = taskWorktreeDispatchFailure(error);
+            const guidance = worktreeFailure?.path
+              ? 'Couldn’t start the Task. Open Details for the worktree path.'
+              : worktreeFailure?.changedPaths.length
+                ? 'Couldn’t start the Task. Open Details for the changed files.'
+                : taskDispatchErrorMessage(error, worktreeFailure);
+            toastStore.show(guidance);
+          } else {
+            toastStore.show(
+              `Couldn’t mark the Task done. ${describeWriteFailure(error, 'mark the Task done')}`,
+            );
+          }
         } finally {
           setPendingTaskIds((ids) => {
             const next = new Set(ids);
@@ -565,7 +652,10 @@ export function ProjectTasksSection({
    * the Task with the item's body and latest comments as its brief, or answers
    * with the item's open Task, which this opens instead.
    */
-  async function startTaskFromProviderItem(item: ProviderWorkItem) {
+  async function startTaskFromProviderItem(
+    item: Pick<ProviderWorkItem, 'workItemRef'>,
+    githubIssueImport = false,
+  ) {
     if (!item.workItemRef) return;
     setStartFromWorkItemError('');
     let result: Awaited<
@@ -575,7 +665,9 @@ export function ProjectTasksSection({
       result = await startFromWorkItemMutation.mutateAsync({
         projectId: slug,
         workItemRef: item.workItemRef,
-        agentId: agents?.[0],
+        ...(githubIssueImport
+          ? { githubIssueImport: true as const }
+          : { agentId: agents?.[0] }),
         workspaceBinding: {
           workingDirectory: projectWorkingDirectory,
           repoRoot: gitStatus?.isRepo ? gitStatus.repoRoot : undefined,
@@ -585,7 +677,7 @@ export function ProjectTasksSection({
         },
       });
     } catch (error) {
-      setStartFromWorkItemError(describeReadFailure(error));
+      setStartFromWorkItemError(describeWriteFailure(error, 'start the Task'));
       return;
     }
     // The item's open Task is in another Project: say so here, and stay on
@@ -604,6 +696,7 @@ export function ProjectTasksSection({
         undefined,
         12_000,
       );
+    if (githubIssueImport) setImportProject(undefined);
     await invalidateTasks(result.task.id);
     navigate(`/tasks/${encodeURIComponent(result.task.id)}`);
   }
@@ -620,6 +713,13 @@ export function ProjectTasksSection({
   }
 
   const links = taskGraph?.links ?? [];
+  const canImport =
+    active && hasLocalWorkspace && flags.has('github-issue-import');
+  const importScope = JSON.stringify([
+    namespace,
+    slug,
+    projectWorkingDirectory,
+  ]);
 
   return (
     <PageSection
@@ -670,7 +770,31 @@ export function ProjectTasksSection({
               />
             </>
           ) : (
-            <Button onClick={() => void refetchTasks()}>Refresh Tasks</Button>
+            <IconButton
+              aria-label="Refresh Tasks"
+              onClick={() => void refetchTasks()}
+            >
+              <RefreshGlyph />
+            </IconButton>
+          )}
+          {active && hasLocalWorkspace && flags.has('tracker-issues') && (
+            <IssueTrackerButton
+              slug={slug}
+              onOpen={(id) => {
+                void invalidateTasks(id);
+                navigate(`/tasks/${encodeURIComponent(id)}`);
+              }}
+            />
+          )}
+          {canImport && (
+            <Button
+              onClick={() => {
+                setStartFromWorkItemError('');
+                setImportProject(importScope);
+              }}
+            >
+              Import issue
+            </Button>
           )}
           {/* The starter form replaces New Task, except when its own record is
               unreadable: then New Task is the way forward the message names. */}
@@ -689,6 +813,35 @@ export function ProjectTasksSection({
         </>
       }
     >
+      {canImport && importProject === importScope && (
+        <GitHubIssueImport
+          key={importScope}
+          namespace={namespace}
+          projectSlug={slug}
+          tasks={tasks}
+          pending={startFromWorkItemMutation.isPending}
+          error={startFromWorkItemError}
+          onClose={() => {
+            setImportProject(undefined);
+            setStartFromWorkItemError('');
+          }}
+          onImport={(item) => void startTaskFromProviderItem(item, true)}
+          onOpen={(id) => {
+            setImportProject(undefined);
+            navigate(`/tasks/${encodeURIComponent(id)}`);
+          }}
+        />
+      )}
+      {active &&
+        projectId &&
+        hasLocalWorkspace &&
+        flags.has(STATION_FLEET_PREVIEW) && (
+          <FlowFleetDispatch
+            slug={slug}
+            localProjectId={projectId}
+            items={providerItems}
+          />
+        )}
       {presentation === 'board' && showPullRequestRollup && (
         <ProjectPullRequestRollup entries={board.pullRequests.entries} />
       )}
@@ -811,9 +964,18 @@ export function ProjectTasksSection({
                 shared note ("From {time} · Refresh"), or "Offline · from
                 {time}" with no action while there is no network. */}
             {presentation === 'list' && !taskReadFailed && (
-              <HeldReadNote
+              <HideableHeldReadNote
                 since={tasksUpdatedAt}
                 failed={Boolean(tasksError)}
+                warning={{
+                  id: `project-tasks:${projectId ?? slug}`,
+                  label: `Tasks for ${projectName ?? 'this Project'} could not be refreshed`,
+                  facts: [
+                    tasksError
+                      ? describeStationFailure(tasksError).title
+                      : undefined,
+                  ],
+                }}
                 retrying={tasksFetching}
                 onRefresh={
                   readFailureRetryable(tasksError)
@@ -1067,6 +1229,50 @@ export function ProjectTasksSection({
             ) : selectedTask ? (
               <LocalTaskDetail
                 task={selectedTask}
+                automationNewItems={automationNewItems}
+                dispatchError={
+                  selectedDispatchError ? (
+                    <>
+                      <div>
+                        {taskDispatchErrorMessage(
+                          selectedDispatchError,
+                          worktreeFailure,
+                        )}
+                      </div>
+                      {worktreeFailure?.parentPath && (
+                        <div>
+                          <div>Worktree parent folder</div>
+                          <code dir="ltr">{worktreeFailure.parentPath}</code>
+                        </div>
+                      )}
+                      {worktreeFailure?.path && worktreeFailure.parentPath ? (
+                        <div>
+                          <div>Previous worktree</div>
+                          <code dir="ltr">{worktreeFailure.path}</code>
+                        </div>
+                      ) : (
+                        worktreeFailure?.path && (
+                          <code dir="ltr">{worktreeFailure.path}</code>
+                        )
+                      )}
+                      {worktreeFailure &&
+                        worktreeFailure.changedPaths.length > 0 && (
+                          <ul>
+                            {worktreeFailure.changedPaths.map((path) => (
+                              <li key={path}>
+                                <code dir="ltr">{path}</code>
+                              </li>
+                            ))}
+                            {worktreeFailure.remainingChangedPathCount > 0 && (
+                              <li>
+                                {worktreeFailure.remainingChangedPathCount} more
+                              </li>
+                            )}
+                          </ul>
+                        )}
+                    </>
+                  ) : undefined
+                }
                 slug={slug}
                 projectId={projectId}
                 claim={taskClaim}
@@ -1111,7 +1317,10 @@ function TaskDerivedBadge({
 }) {
   if (!presentation) return null;
   return (
-    <StatusChip tone={TASK_TONE[presentation.tone].badge}>
+    <StatusChip
+      tone={TASK_TONE[presentation.tone].badge}
+      workStatus={presentation.word}
+    >
       {presentation.detail
         ? `${presentation.word} · ${presentation.detail}`
         : presentation.word}

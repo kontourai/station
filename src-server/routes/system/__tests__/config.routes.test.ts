@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 import { pluginTelemetryPublisherId } from '@kontourai/station-shared/plugin-telemetry';
 import { Hono } from 'hono';
@@ -7,9 +8,17 @@ import { withOperatorPrincipal } from '../../../__test-utils__/operator-principa
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { replaceRuntimeTemplateVariables } from '../../../runtime/agents/runtime-template-variables.js';
+import { listenDirect } from '../../../runtime/bootstrap/supervisor-link.js';
 import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
 import { setGrantedPairingScope } from '../../../security/pairing-route-scopes.js';
-import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
+import {
+  bindRuntimeLocalOperator,
+  isBoundRuntimeOwner,
+  setRuntimeAuthenticatedRequestPrincipal,
+} from '../../../security/runtime-request-security.js';
+import { lanListenersFor } from '../../../services/connections/lan-listener.js';
+import type { LanNetworkObservation } from '../../../services/connections/lan-network.js';
+import { RoutePublications } from '../../../services/connections/route-publications.js';
 
 vi.mock('../../../telemetry/metrics.js', () => ({
   configOps: { add: vi.fn() },
@@ -316,6 +325,228 @@ describe('Config Routes', () => {
       body: JSON.stringify({ lanDiscoveryEnabled: 'true' }),
     });
     expect(invalid.status).toBe(400);
+  });
+
+  test('#6048: only the local operator turns the Wi-Fi listener on or confirms its network; any owner turns it off; the preview and the managed policy decide first', async () => {
+    const loader = createMockConfigLoader();
+    const wifi = (gatewayMac: string) => ({
+      kind: 'usable' as const,
+      network: {
+        interface: 'en0',
+        address: '192.168.50.124',
+        subnet: '192.168.50.0/24',
+        gateway: '192.168.50.1',
+        gatewayMac,
+      },
+    });
+    let network: LanNetworkObservation = wifi('04:42:1a:91:79:90');
+    const listeners = lanListenersFor(loader, {
+      network: async () => network,
+      intervalMs: 25,
+    });
+    let previewOn = false;
+    listeners.setPreview(() => previewOn);
+    // A loopback API listener; each Wi-Fi listener binds an ephemeral
+    // loopback port in its place, since this test cannot own the address.
+    const primary = createServer();
+    await listenDirect(primary, { port: 0, host: '127.0.0.1' });
+    await listeners.attach({
+      primary,
+      createServer,
+      listen: (server) => listenDirect(server, { port: 0, host: '127.0.0.1' }),
+    });
+
+    // The principals the auth boundary stamps, bound by its one write point.
+    const principals = {
+      // The desktop app's local grant: home possession.
+      operator: {
+        kind: 'credential',
+        credential: 'desktop',
+        authority: 'device-credential',
+        source: 'bearer',
+        deviceId: 'desktop',
+        locality: 'home-possession',
+        mintKind: 'local-grant',
+      },
+      // The owner's own phone, over a tailnet, the relay or this Wi-Fi.
+      ownerDevice: {
+        kind: 'credential',
+        credential: 'phone',
+        authority: 'device-credential',
+        source: 'bearer',
+        deviceId: 'phone',
+        standing: 'owner-device',
+      },
+      // Station's internal token carries home possession, and is an agent.
+      agent: {
+        kind: 'internal',
+        credential: 'internal',
+        authority: undefined,
+        source: 'bearer',
+        locality: 'home-possession',
+      },
+      // A paired device that is not the owner's.
+      visitor: {
+        kind: 'credential',
+        credential: 'guest',
+        authority: 'device-credential',
+        source: 'bearer',
+        deviceId: 'guest',
+      },
+    } as const;
+    const as = (who: keyof typeof principals) => {
+      const app = new Hono();
+      app.use('*', async (c, next) => {
+        setRuntimeAuthenticatedRequestPrincipal(c.req.raw, principals[who]);
+        bindRuntimeLocalOperator(c.req.raw);
+        await next();
+      });
+      app.route(
+        '/',
+        createConfigRoutes(
+          loader as any,
+          mockLogger,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          undefined,
+          // Production's contribution gate: the owner, at the host or
+          // through one of their own devices.
+          (request) => isBoundRuntimeOwner(request),
+        ),
+      );
+      return app;
+    };
+    const put = (who: keyof typeof principals, enabled: unknown) =>
+      as(who).request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ lanListenerEnabled: enabled }),
+      });
+    const confirmNetwork = (who: keyof typeof principals) =>
+      as(who).request('/lan-listener/network', { method: 'POST' });
+    const status = async () =>
+      (await json(await as('operator').request('/app'))).data.lanListenerStatus;
+    const recorded = join(
+      loader.getProjectHomeDir(),
+      'config',
+      'lan-listener-network.json',
+    );
+    const recordedNetwork = () => {
+      try {
+        return JSON.parse(readFileSync(recorded, 'utf8'));
+      } catch {
+        return undefined;
+      }
+    };
+
+    try {
+      // Preview off: no status, and turning it on is the typed refusal.
+      expect(
+        (await json(await as('operator').request('/app'))).data,
+      ).not.toHaveProperty('lanListenerStatus');
+      const offPreview = await put('operator', true);
+      expect(offPreview.status).toBe(404);
+      expect(await json(offPreview)).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'lan-listener',
+      });
+      expect((await confirmNetwork('operator')).status).toBe(404);
+      expect(loader.updateAppConfig).not.toHaveBeenCalled();
+
+      previewOn = true;
+      // The owner's own device and an agent with home possession are
+      // refused; nothing is saved and no network is recorded.
+      for (const who of ['ownerDevice', 'agent', 'visitor'] as const) {
+        const refused = await put(who, true);
+        expect(refused.status, who).toBe(403);
+        expect((await json(refused)).error, who).toBe(
+          'Only this Station’s local operator can let devices on this Wi-Fi connect.',
+        );
+      }
+      expect(loader.updateAppConfig).not.toHaveBeenCalled();
+      expect(recordedNetwork()).toBeUndefined();
+      expect((await put('operator', 'true')).status).toBe(400);
+      // Nothing to confirm while it is off.
+      expect((await confirmNetwork('operator')).status).toBe(409);
+
+      const saved = await put('operator', true);
+      expect(saved.status).toBe(200);
+      expect((await json(saved)).data.lanListenerEnabled).toBe(true);
+      // Turning it on recorded this network, and the listener opened there.
+      expect(recordedNetwork()).toEqual({
+        interface: 'en0',
+        subnet: '192.168.50.0/24',
+        gatewayMac: '04:42:1a:91:79:90',
+      });
+      expect(await status()).toMatchObject({
+        state: 'listening',
+        addresses: ['192.168.50.124'],
+      });
+
+      // The same subnet behind another router: paused, and only the local
+      // operator may confirm it.
+      network = wifi('aa:bb:cc:00:00:01');
+      await vi.waitFor(async () =>
+        expect(await status()).toEqual({
+          state: 'paused',
+          message: 'Paused: this computer is on a different network.',
+        }),
+      );
+      for (const who of ['ownerDevice', 'agent'] as const) {
+        const refused = await confirmNetwork(who);
+        expect(refused.status, who).toBe(403);
+        expect((await json(refused)).error).toBe(
+          'Only this Station’s local operator can let devices on this Wi-Fi connect.',
+        );
+      }
+      expect(recordedNetwork().gatewayMac).toBe('04:42:1a:91:79:90');
+      expect((await status()).state).toBe('paused');
+      const confirmed = await confirmNetwork('operator');
+      expect(confirmed.status).toBe(200);
+      expect((await json(confirmed)).data).toMatchObject({
+        state: 'listening',
+        addresses: ['192.168.50.124'],
+      });
+      expect(recordedNetwork().gatewayMac).toBe('aa:bb:cc:00:00:01');
+
+      // A device that is not the owner's cannot turn it off; the owner's
+      // own device can, with the preview off too, and the network is
+      // forgotten.
+      const visitorOff = await put('visitor', false);
+      expect(visitorOff.status).toBe(403);
+      expect((await json(visitorOff)).error).toBe(
+        'Only this Station’s operator can change Wi-Fi connections.',
+      );
+      previewOn = false;
+      expect((await put('ownerDevice', false)).status).toBe(200);
+      previewOn = true;
+      expect((await status()).state).toBe('disabled');
+      expect(listeners.servers().size).toBe(0);
+      expect(recordedNetwork()).toBeUndefined();
+
+      listeners.refuseByManagedPolicy("Acme's policy manages remote access.");
+      for (const response of [
+        await put('operator', true),
+        await confirmNetwork('operator'),
+      ]) {
+        expect(response.status).toBe(403);
+        expect(await json(response)).toMatchObject({
+          success: false,
+          code: 'managed-policy-remote-clients',
+          error: "Acme's policy manages remote access.",
+        });
+      }
+      expect(await status()).toMatchObject({
+        state: 'disabled',
+        managedPolicy: true,
+      });
+    } finally {
+      await listeners.detach();
+      await new Promise<void>((resolve) => primary.close(() => resolve()));
+    }
   });
 
   test('log-level edit requires revision and idempotency, deduplicates replay, and conflicts on stale revision', async () => {
@@ -670,7 +901,7 @@ describe('Config Routes', () => {
     }
     const loader = createMockConfigLoader();
     const app = createConfigRoutes(loader as any, mockLogger);
-    const saved = await app.request('/app', {
+    const saved = await withOperatorPrincipal(app).request('/app', {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
@@ -1497,6 +1728,93 @@ describe('Config Routes', () => {
 // (the on-load purge in `loadAppConfigFile`, the null-clearing merge in
 // `mergeAppConfigUpdate`) — a mock loader can't exercise either.
 describe('Config Routes (real ConfigLoader + filesystem)', () => {
+  test('the operator can clear a saved approval origin with Dynamic HTTPS routes off, so it does not come back with the preview', async () => {
+    const home = makeTempDir('station-config-approval-origin-');
+    const loader = new ConfigLoader({
+      projectHomeDir: home,
+      watchFiles: false,
+    });
+    const SAVED = 'https://approvals.example.test';
+    const LEGACY = 'https://legacy.example.test';
+    let previewOn = true;
+    let operator = true;
+    const args: Parameters<typeof createConfigRoutes> = [loader, mockLogger];
+    args[8] = () => operator;
+    args[13] = () => previewOn;
+    const app = withOperatorPrincipal(createConfigRoutes(...args));
+    const put = (body: object) =>
+      app.request('/app', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const stored = () =>
+      JSON.parse(readFileSync(join(home, 'config', 'app.json'), 'utf8'))
+        .trustedConsentOrigin;
+    // The runtime's owner reads the saved value the same way, per request.
+    const publications = new RoutePublications({
+      appPorts: [5284],
+      consentPort: 3285,
+      enabled: () => previewOn,
+      configuredOrigin: async () =>
+        (await loader.loadAppConfig()).trustedConsentOrigin,
+      legacyOrigin: LEGACY,
+      cli: async (args) => ({
+        exitCode: 0,
+        stdout: JSON.stringify(
+          args[0] === 'status'
+            ? { Self: { DNSName: 'station.example.ts.net.', Online: true } }
+            : { TCP: {}, Web: {} },
+        ),
+      }),
+    });
+    try {
+      expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
+      expect((await publications.resolve()).consentOrigin).toBe(SAVED);
+
+      previewOn = false;
+      // Saving a different origin still needs the preview.
+      const changed = await put({
+        trustedConsentOrigin: 'https://other.example.test',
+      });
+      expect(changed.status).toBe(404);
+      expect(await json(changed)).toMatchObject({
+        code: 'feature_preview_disabled',
+        previewId: 'dynamic-route-publications',
+      });
+      // Clearing it is still the operator's alone.
+      operator = false;
+      expect((await put({ trustedConsentOrigin: null })).status).toBe(403);
+      expect(stored()).toBe(SAVED);
+      operator = true;
+      // Reset Station settings clears it with its other keys, preview off.
+      const reset = await put({
+        trustedConsentOrigin: null,
+        lanDiscoveryEnabled: null,
+      });
+      expect(reset.status).toBe(200);
+      expect(stored()).toBeUndefined();
+      // Turning the preview back on uses the legacy startup origin, not the
+      // origin that was cleared.
+      previewOn = true;
+      expect(await publications.resolve()).toMatchObject({
+        consentOrigin: LEGACY,
+        source: 'configured',
+        status: 'ready',
+      });
+
+      // With the preview on, clearing works the same way.
+      expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
+      expect((await publications.resolve()).consentOrigin).toBe(SAVED);
+      expect((await put({ trustedConsentOrigin: null })).status).toBe(200);
+      expect(stored()).toBeUndefined();
+      expect((await publications.resolve()).consentOrigin).toBe(LEGACY);
+      // Any other value that is not a string is still refused.
+      expect((await put({ trustedConsentOrigin: 7 })).status).toBe(400);
+    } finally {
+      loader.dispose();
+    }
+  });
   test('the settings round trip keeps engine environment values off responses and logs', async () => {
     const home = makeTempDir('station-config-engine-env-');
     const loader = new ConfigLoader({

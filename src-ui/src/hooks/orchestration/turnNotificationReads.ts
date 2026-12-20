@@ -2,6 +2,7 @@ import {
   type Notification,
   TURN_COMPLETION_NOTIFICATION_SOURCE,
 } from '@kontourai/station-contracts/notification';
+import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { markNotificationRead } from '@kontourai/station-sdk/notification-read';
 import { readNotificationEnvelope } from '@kontourai/station-shared/notification-envelope';
 import { activeChatsStore } from '../../contexts/active-chats-store';
@@ -9,6 +10,7 @@ import { navigationStore } from '../../contexts/NavigationContext';
 import { CLIENT_DOCUMENT_SESSION_ID } from '../clientDocumentSession';
 import { FOCUS_INPUT_RECENCY_MS } from '../focusReporter';
 import { isChatInForeground } from './chatForeground';
+import { NOTIFICATION_READ_INPUT_EVENTS } from './openedNotificationRead';
 
 /**
  * A turn-completion record is read once the person attends to its chat: the
@@ -38,14 +40,6 @@ import { isChatInForeground } from './chatForeground';
 const TURN_COMPLETION_SOURCE = TURN_COMPLETION_NOTIFICATION_SOURCE;
 /** Bounds the ids already asked for; the oldest is forgotten first. */
 const REQUESTED_LIMIT = 500;
-/** Input that also counts as attention (the focus reporter's set). */
-const INPUT_EVENTS = [
-  'pointerdown',
-  'pointermove',
-  'keydown',
-  'wheel',
-  'touchstart',
-] as const;
 /**
  * Input re-checks the list at most this often: at once on the first input,
  * then once more when the window closes if input arrived inside it.
@@ -133,11 +127,18 @@ export function createTurnNotificationReader(deps: {
  * for a record an opened OS alert named (`openedNotificationRead.ts`), and a
  * stop.
  */
-export function startTurnNotificationReads(): TurnNotificationReader & {
-  markOpened(notificationId: string): void;
+export type OpenedNotificationRead = {
+  id: string;
+  authority: ApiRequestScope & { isCurrent: () => boolean };
+};
+
+export function startTurnNotificationReads(
+  initialInputAt = Number.NEGATIVE_INFINITY,
+): TurnNotificationReader & {
+  markOpened(target: OpenedNotificationRead): void;
   stop(): void;
 } {
-  let lastInputAt = Number.NEGATIVE_INFINITY;
+  let lastInputAt = initialInputAt;
   let lastRecheckAt = Number.NEGATIVE_INFINITY;
   let trailing: ReturnType<typeof setTimeout> | undefined;
   const markRead = (id: string) =>
@@ -172,21 +173,26 @@ export function startTurnNotificationReads(): TurnNotificationReader & {
   const unsubscribe = navigationStore.subscribe(reader.evaluate);
   window.addEventListener('focus', reader.evaluate);
   document.addEventListener('visibilitychange', reader.evaluate);
-  for (const type of INPUT_EVENTS)
+  for (const type of NOTIFICATION_READ_INPUT_EVENTS)
     window.addEventListener(type, onInput, { passive: true, capture: true });
   return {
     ...reader,
     // Opened explicitly: read whatever the record is, input or not. A failed
     // mark leaves it unread, and its escalation proceeds.
-    markOpened(notificationId) {
-      void markRead(notificationId).catch(() => undefined);
+    markOpened({ id, authority }) {
+      if (!authority.isCurrent()) return;
+      void markNotificationRead({
+        id,
+        clientSessionId: CLIENT_DOCUMENT_SESSION_ID,
+        requestScope: authority,
+      }).catch(() => undefined);
     },
     stop() {
       if (trailing !== undefined) clearTimeout(trailing);
       unsubscribe();
       window.removeEventListener('focus', reader.evaluate);
       document.removeEventListener('visibilitychange', reader.evaluate);
-      for (const type of INPUT_EVENTS)
+      for (const type of NOTIFICATION_READ_INPUT_EVENTS)
         window.removeEventListener(type, onInput, { capture: true });
     },
   };

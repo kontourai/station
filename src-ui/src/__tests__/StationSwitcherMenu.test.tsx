@@ -31,6 +31,10 @@ import {
 } from '../../../tests/helpers/css-cascade-fixture';
 import { StationSwitcherMenu } from '../components/header/StationSwitcherMenu';
 
+const previews = vi.hoisted(() => new Set<string>());
+vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
+  useSurfaceVisibilityFlags: () => previews,
+}));
 // #4519: the managed limit, set per test.
 const managed = vi.hoisted(() => ({
   limit: undefined as ManagedPolicySummary | undefined,
@@ -125,11 +129,11 @@ import { navigationStore } from '../contexts/navigation-store';
 import { toastStore } from '../contexts/ToastContext';
 import { MOBILE_MEDIA_QUERY } from '../hooks/useIsMobile';
 import { stationQueryDefaults } from '../lib/queryDefaults';
+import { recordStationUse } from '../lib/recentStations';
 import {
   forgetStationProbe,
   isProbeable,
   probeStation,
-  recordStationUse,
 } from '../lib/stationSwitcher';
 
 const station: SavedConnection = {
@@ -228,6 +232,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', fetchMock);
   window.localStorage.clear();
   navigation.navigate.mockClear();
+  previews.clear();
   access.grant = undefined;
   access.hold = false;
   access.release = undefined;
@@ -364,7 +369,7 @@ test('names the active seeded Station the way the chip does', () => {
 test('Switch to says how many Stations this browser saved, and lists only the others', () => {
   openMenu([station, laptop, extras[0]]);
   const scope = document.querySelector('.station-switcher__scope');
-  expect(scope?.textContent).toBe('Switch toon this device · 2');
+  expect(scope?.textContent).toBe('Switch to on this device · 2');
   expect(stationRows()).toEqual(['Laptop', 'Build box']);
 });
 
@@ -382,7 +387,7 @@ test('a row ends with one state word: Checking… until it answers, then Online'
     'Online',
   );
   // No health sentence, no age: the Station page has the reasons.
-  expect(online.textContent).toBe('LaptopOnline');
+  expect(online.textContent).toBe('Laptop Online');
   expect(screen.queryByText(/checked/)).toBeNull();
   // The active Station is not probed: its own status is already live.
   expect(fetchMock).toHaveBeenCalledOnce();
@@ -393,6 +398,7 @@ test('an unreachable Station reads Unreachable, greyed out, and is never switche
   const down = await screen.findByRole('menuitem', {
     name: 'Laptop, Unreachable',
   });
+  expect(down.textContent).toBe('Laptop Unreachable');
   expect((down as HTMLButtonElement).disabled).toBe(true);
   fireEvent.click(down);
   expect(select).not.toHaveBeenCalled();
@@ -405,6 +411,7 @@ test('a Station whose host is down behind its UI proxy reads Unreachable and is 
   const recovering = await screen.findByRole('menuitem', {
     name: 'Laptop, Unreachable',
   });
+  expect(recovering.textContent).toBe('Laptop Unreachable');
   expect(recovering.querySelector('[aria-label="error"]')).not.toBeNull();
   fireEvent.click(recovering);
   expect(select).not.toHaveBeenCalled();
@@ -475,7 +482,38 @@ test('a Station this page cannot probe shows no state it has not learned', () =>
   expect(fetchMock).not.toHaveBeenCalled();
 });
 
-test('offers Connect a device and Manage Station, and nothing else beside the Stations', async () => {
+test('Manage fleet opens the current Station’s Fleet without switching profiles', () => {
+  previews.add('station-fleet-dashboard');
+  const { close, select } = openMenu([station]);
+  fireEvent.click(row('Manage fleet'));
+  expect(navigationStore.getSnapshot().pathname).toBe('/station/fleet');
+  expect(close).toHaveBeenCalledOnce();
+  expect(select).not.toHaveBeenCalled();
+});
+
+test('Manage fleet explains why it kept a draft on Home', () => {
+  previews.add('station-fleet-dashboard');
+  const toast = vi.spyOn(toastStore, 'upsert');
+  const block = (event: WindowEventMap['station:manage-fleet']) => {
+    event.preventDefault();
+    event.detail.blocked = 'project';
+  };
+  window.addEventListener('station:manage-fleet', block);
+  try {
+    openMenu([station]);
+    const before = navigationStore.getSnapshot().pathname;
+    fireEvent.click(row('Manage fleet'));
+    expect(navigationStore.getSnapshot().pathname).toBe(before);
+    expect(toast).toHaveBeenCalledWith({
+      message: 'Check the Project for this draft before opening Fleet.',
+    });
+  } finally {
+    window.removeEventListener('station:manage-fleet', block);
+    toast.mockRestore();
+  }
+});
+
+test('with Fleet off, offers only Connect a device and Manage Station beside the Stations', async () => {
   const connect = vi.fn();
   access.grant = { kind: 'operator' };
   // The test now waits for the eligibility answer, long enough for the Laptop
@@ -492,7 +530,7 @@ test('offers Connect a device and Manage Station, and nothing else beside the St
   expect(
     within(menu)
       .getAllByRole('menuitem')
-      .map((item) => item.textContent?.replace(/(Checking…|Online)$/, '')),
+      .map((item) => item.textContent?.replace(/ (Checking…|Online)$/, '')),
   ).toEqual(['Laptop', 'Connect a device', 'Manage Station']);
   fireEvent.click(screen.getByRole('menuitem', { name: 'Connect a device' }));
   expect(connect).toHaveBeenCalledOnce();
@@ -739,7 +777,7 @@ test('a phone that is itself a device says its access in place of how it is reac
     'This phone’s access: Standard',
   );
   expect(document.querySelector('.station-switcher__scope')?.textContent).toBe(
-    'Switch toon this device · 1',
+    'Switch to on this device · 1',
   );
   expect(
     screen.queryByRole('menuitem', { name: 'Connect a device' }),

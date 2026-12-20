@@ -1,0 +1,11 @@
+{
+  "revision": "675731ada01ebcebc19fba72aa544ccf2512a976",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the affected browser journeys and their current entry points. Skills, Plan, composer, Station notices, and notification tests still reach their existing documented behaviors through their current controls and responses.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/coding-layout-plan-panel.spec.ts","tests/helpers/task-first-home.ts","tests/root-route-restore.spec.ts","tests/skills.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the Station toolbar and Skills references against the browser assertions. The Station name, capped badge and phone reachability remain covered, as do the Skills detail header action limits at both widths.","inputs":["docs/guides/responsive-ui.md","tests/toolbar-reachability.spec.ts"]},
+
+    {"path":"docs/guides/monitoring.md","note":"Reviewed notification evidence after subscribing to the shared orchestration event stream. The fixtures observe the stream connection before scheduling through Station and still check delivery and its View action.","inputs":["docs/guides/monitoring.md","tests/profile.spec.ts"]}
+  ]
+}

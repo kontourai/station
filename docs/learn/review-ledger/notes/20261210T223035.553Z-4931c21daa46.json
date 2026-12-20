@@ -1,0 +1,7 @@
+{
+  "revision": "e16035c3119be150396bf29eddcc381a97b772c2",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Rechecked the composer after the Usage merge. Setup keeps the default Current Agent fallback, the picker test matches the exact legend with the supported role query, and the shared estimated-cost setting preserves reported amounts in both Details and the reply signature.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/__tests__/NewChatModalEngineChips.test.tsx"]}
+  ]
+}

@@ -19,6 +19,7 @@ const makeTempDir = trackTempDirs();
 const failure = new Error('injected upload I/O failure');
 let failAt: 'writeFile' | 'sync' | 'close' | undefined;
 let beforeExclusiveOpen: (() => Promise<void>) | undefined;
+let afterExclusiveOpen: (() => Promise<void>) | undefined;
 
 vi.mock('../project-library-directory.js', async (importOriginal) => {
   const real = await importOriginal<typeof pinned>();
@@ -34,6 +35,7 @@ vi.mock('../project-library-directory.js', async (importOriginal) => {
             async createUpload() {
               await beforeExclusiveOpen?.();
               const handle = await directory.createUpload();
+              await afterExclusiveOpen?.();
               if (!failAt) return handle;
               const method = failAt;
               return {
@@ -54,6 +56,7 @@ vi.mock('../project-library-directory.js', async (importOriginal) => {
 afterEach(() => {
   failAt = undefined;
   beforeExclusiveOpen = undefined;
+  afterExclusiveOpen = undefined;
 });
 
 test.each(['writeFile', 'sync', 'close'] as const)(
@@ -112,6 +115,55 @@ test('a changed upload folder leaves no temporary files beside the independent f
   );
   expect(await readdir(parked)).toEqual(['report.txt']);
 });
+
+test.skipIf(process.platform === 'win32')(
+  'staging follows the held Library directory during a folder move and is cleared on refusal',
+  async () => {
+    const library = new ProjectLibraryUploads({
+      homeDir: makeTempDir('library-held-staging-'),
+    });
+    await library.write(
+      'project',
+      'notes/report.txt',
+      Buffer.from('Saved report'),
+    );
+    const root = library.folderFor('project');
+    const parent = join(root, 'notes');
+    const parked = join(root, 'parked');
+    let duringStaging: string[] = [];
+    beforeExclusiveOpen = async () => {
+      await rename(parent, parked);
+      await mkdir(parent);
+      await writeFile(join(parent, 'keep.txt'), 'Independent file');
+    };
+    afterExclusiveOpen = async () => {
+      duringStaging = await readdir(parked);
+    };
+
+    await expect(
+      library.write(
+        'project',
+        'notes/report.txt',
+        Buffer.from('Unpublished replacement'),
+      ),
+    ).rejects.toBeInstanceOf(ProjectLibraryPathError);
+
+    expect(duringStaging).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^\.upload-.*\.tmp$/),
+        'report.txt',
+      ]),
+    );
+    expect(await readdir(parked)).toEqual(['report.txt']);
+    expect(await readFile(join(parked, 'report.txt'), 'utf8')).toBe(
+      'Saved report',
+    );
+    expect(await readdir(parent)).toEqual(['keep.txt']);
+    expect(await readFile(join(parent, 'keep.txt'), 'utf8')).toBe(
+      'Independent file',
+    );
+  },
+);
 
 test('an upload whose parent disappears during exclusive open returns a Library refusal', async () => {
   const homeDir = makeTempDir('library-missing-parent-');

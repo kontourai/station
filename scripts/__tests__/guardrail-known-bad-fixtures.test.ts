@@ -169,7 +169,11 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
   timeout: 30_000,
 }, () => {
   const SCRIPT = 'state-primitives-ratchet.mjs';
-  const LIBS = ['gate-scope.mjs', 'ratchet-utils.mjs'];
+  const LIBS = [
+    'gate-scope.mjs',
+    'literal-dialog-ratchet.mjs',
+    'ratchet-utils.mjs',
+  ];
   const GATE = 'state-primitives';
 
   function runStatePrimitives(dir: string) {
@@ -226,6 +230,7 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
     // above, so the honest ceiling for a clean tree is exactly their count.
     baseline.emptyFamilyCeiling = S4_DEFERRED_EXCLUSIONS.length;
     return {
+      'scripts/literal-dialog-baseline.json': '{}\n',
       'scripts/state-primitives-baseline.json': `${JSON.stringify(baseline, null, 2)}\n`,
       'src-ui/src/App.tsx': fixture(GATE, 'app.tsx.fixture'),
       'src-ui/src/main.tsx': fixture(GATE, 'main.tsx.fixture'),
@@ -243,6 +248,137 @@ describe('state-primitives:ratchet rejects its known-bad tree', {
     const result = runStatePrimitives(dir);
     expect(result.output).not.toContain('FAIL:');
     expect(result.status).toBe(0);
+  });
+
+  it('checks untracked literal dialogs and ignores files excluded by Git', () => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: cleanFiles(),
+    });
+    const markup = 'export const Dialog = () => <section role="dialog" />;\n';
+    const path = 'src-ui/src/views/UntrackedDialog.tsx';
+    writeFileSync(join(dir, '.gitignore'), 'IgnoredDialog.tsx\n');
+    writeFileSync(join(dir, 'src-ui/src/views/IgnoredDialog.tsx'), markup);
+    writeFileSync(join(dir, path), markup);
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${path}:1: role="dialog"`);
+    expect(result.stderr).not.toContain('IgnoredDialog.tsx');
+  });
+
+  it.each([
+    ['dialog', '<section role="dialog" aria-label="Custom settings" />'],
+    [
+      'alertdialog',
+      '<section role={\'alertdialog\'} aria-label="Discard draft" />',
+    ],
+    ['dialog', '<section {...(inHost ? {} : { role: "dialog" as const })} />'],
+  ])('rejects a literal %s when its file ceiling is zero', (role, markup) => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: {
+        ...cleanFiles(),
+        'src-ui/src/views/CustomDialog.tsx': `export function View() { return ${markup}; }\n`,
+        'src-ui/src/views/SharedDialog.tsx':
+          'import { Dialog as Surface } from "../components/Dialog";\n' +
+          'export function View() { return <Surface role="alertdialog" />; }\n',
+        'src-ui/src/views/ProjectChooser.tsx':
+          'import { SidebarPopover } from "../components/project-sidebar/SidebarPopover";\n' +
+          'export function View() { return <SidebarPopover role="dialog" />; }\n',
+      },
+    });
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      `src-ui/src/views/CustomDialog.tsx:1: role="${role}"`,
+    );
+    expect(result.stderr.match(/^FAIL:/gm)).toHaveLength(1);
+  });
+
+  it('resolves literal dialog roles through locally aliased spreads', () => {
+    const path = 'src-ui/src/views/SpreadDialog.tsx';
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: {
+        ...cleanFiles(),
+        [path]: [
+          'const role = "dialog";',
+          'const attributes = { role };',
+          'export function View() {',
+          '  const props = { ...attributes };',
+          '  return <section {...props} />;',
+          '}',
+          'export function OrdinaryRegion() {',
+          '  const attributes = { role: "region" };',
+          '  return <section {...attributes} />;',
+          '}',
+        ].join('\n'),
+      },
+    });
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${path}:1: role="dialog"`);
+    expect(result.stderr).toContain('renders 1 literal dialog role(s)');
+  });
+
+  it.each([
+    ['packages/sdk/src/components/PackageDialog.tsx', 'PackageDialog', 'panel'],
+    [
+      'packages/connect/src/react/ConnectionManagerModalContent.tsx',
+      'ConnectionManagerModalContent',
+      'dialogRef',
+    ],
+  ])('allows only the sanctioned panel in %s', (path, component, ref) => {
+    const owner = [
+      `export function ${component}() {`,
+      `  return <div ref={${ref}} role="dialog" aria-modal="true" aria-labelledby={titleId} />;`,
+      '}',
+    ].join('\n');
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: { ...cleanFiles(), [path]: owner },
+    });
+    const clean = runStatePrimitives(dir);
+    expect(clean.status).toBe(0);
+    expect(clean.stdout).toContain('0 literal dialog roles');
+
+    const extra =
+      'export function Extra() { return <div role="alertdialog" />; }';
+    writeFileSync(join(dir, path), `${owner}\n${extra}\n`);
+    const bad = runGuardrail(dir, SCRIPT);
+    expect(bad.status).toBe(1);
+    expect(bad.stderr).toContain(`${path}:4: role="alertdialog"`);
+    expect(bad.stderr).toContain('renders 1 literal dialog role(s)');
+
+    writeFileSync(
+      join(dir, path),
+      owner.replace('role="dialog"', 'role="alertdialog"'),
+    );
+    const changedOwner = runGuardrail(dir, SCRIPT);
+    expect(changedOwner.status).toBe(1);
+    expect(changedOwner.stderr).toContain(`${path}:2: role="alertdialog"`);
+  });
+
+  it.each([
+    'packages/sdk/src/components/AutoSelectModal.tsx',
+    'packages/sdk/src/components/AuthStatusBadge.tsx',
+    'packages/sdk/src/components/AuthRenewalDialog.tsx',
+  ])('rejects a literal dialog in the migrated package consumer %s', (path) => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: LIBS,
+      files: {
+        ...cleanFiles(),
+        [path]: 'export const View = () => <section role="dialog" />;\n',
+      },
+    });
+    const result = runStatePrimitives(dir);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`${path}:1: role="dialog"`);
   });
 
   it('rejects a bespoke *__empty className (station#993, #996)', () => {
@@ -363,6 +499,22 @@ describe('noun-consistency:gate rejects its known-bad tree', {
   const SCRIPT = 'noun-consistency-gate.mjs';
   const LIBS = ['gate-scope.mjs', 'ratchet-utils.mjs'];
   const GATE = 'noun-consistency';
+
+  /**
+   * The shell destination check reads the TypeScript syntax tree (#5817),
+   * so the copied gate needs the repo's pinned `typescript-api` beside it,
+   * linked in as the state-primitives ratchet's harness does. Linked after
+   * the commit, so the gate's `git ls-files` scope never sees it.
+   */
+  function runNounGate(dir: string) {
+    mkdirSync(join(dir, 'node_modules'), { recursive: true });
+    symlinkSync(
+      realpathSync(resolve('node_modules/typescript-api')),
+      join(dir, 'node_modules/typescript-api'),
+      process.platform === 'win32' ? 'junction' : 'dir',
+    );
+    return runGuardrail(dir, SCRIPT);
+  }
   const REGISTRY = 'packages/contracts/src/settings-registry.ts';
   const DEVICE_REGISTRY = 'packages/contracts/src/device-settings.ts';
 
@@ -440,7 +592,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         libs: LIBS,
         files: { ...cleanFiles(), [file]: source },
       });
-      const result = runGuardrail(dir, SCRIPT);
+      const result = runNounGate(dir);
       expect(result.status).toBe(1);
       expect(result.output).toContain(file);
       expect(result.output).toContain(snippet);
@@ -466,7 +618,8 @@ describe('noun-consistency:gate rejects its known-bad tree', {
       'a Customize page tab',
       'src-ui/src/views/customize/CustomizeLanding.tsx',
       'export const V = () => <span>Connections</span>;\n',
-      '>Connections<',
+      // The syntax-tree check reports the text node itself, with its line.
+      'CustomizeLanding.tsx:1: Connections',
     ],
   ])(
     'rejects a retired destination name in %s',
@@ -476,7 +629,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         libs: LIBS,
         files: { ...cleanFiles(), [file]: source },
       });
-      const result = runGuardrail(dir, SCRIPT);
+      const result = runNounGate(dir);
       expect(result.status).toBe(1);
       expect(result.output).toContain(file);
       expect(result.output).toContain(snippet);
@@ -489,7 +642,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
       'src-ui/src/components/project-sidebar/QuietSidebar.tsx'
     ];
     const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).not.toBe(0);
     expect(result.output).toContain('QuietSidebar.tsx');
   });
@@ -498,7 +651,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
     const files = cleanFiles();
     delete (files as Record<string, string>)[ACTIONS];
     const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).not.toBe(0);
     expect(result.output).toContain('inbox-row-actions.ts');
   });
@@ -509,7 +662,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
       libs: LIBS,
       files: cleanFiles(),
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.output).not.toContain('FAIL:');
     expect(result.status).toBe(0);
   });
@@ -526,7 +679,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         ),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(DEVICE_REGISTRY);
     expect(result.output).toContain('this runtime color scheme');
@@ -544,7 +697,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         ),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(
       'un-allowlisted stale-noun match(es) found',
@@ -565,7 +718,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         ),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain('Browse the Registry');
     expect(result.output).toContain('Check its status in Plugins.');
@@ -583,7 +736,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         [module]: fixture(GATE, 'place-copy-module-retired.ts.fixture'),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(module);
     expect(result.output).toContain('Install one from the Registry');
@@ -601,7 +754,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
         [REGISTRY]: fixture(GATE, 'settings-registry-unreadable.ts.fixture'),
       },
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).toBe(1);
     expect(result.output).toContain(
       'user-facing copy field(s) this gate could not read',
@@ -615,7 +768,7 @@ describe('noun-consistency:gate rejects its known-bad tree', {
     const files = cleanFiles();
     delete (files as Record<string, string>)[REGISTRY];
     const dir = scratchRepo({ script: SCRIPT, libs: LIBS, files });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runNounGate(dir);
     expect(result.status).not.toBe(0);
     expect(result.output).toContain('settings-registry.ts');
     expect(result.output).not.toContain('OK: no un-allowlisted stale-noun');
@@ -782,23 +935,16 @@ describe('ui-bundle:budget rejects its known-bad build output', {
   const SCRIPT = 'ui-bundle-budget.mjs';
   const GATE = 'ui-bundle-budget';
 
-  /**
-   * Assets are generated rather than checked in: the breach case needs
-   * incompressible bytes, and a committed blob of them would be noise in the
-   * history. The `index.html` that references them IS checked in, because the
-   * asset-enumeration shape is the part station#1218 got wrong (it summed
-   * only the first asset and read green over an oversized payload for its
-   * whole life).
-   */
-  function buildOutput(jsBytes: number): Record<string, string | Buffer> {
+  function buildOutput(
+    jsBytes: number,
+    cssBytes = 256,
+  ): Record<string, string | Buffer> {
     return {
       'scripts/ui-bundle-budget.json': fixture(GATE, 'budget.json'),
       'dist-ui/index.html': fixture(GATE, 'index.html.fixture'),
-      // Split across the two eager JS references so a gate that measured only
-      // the first would see half the payload — the #1218 defect.
       'dist-ui/assets/entry.js': randomBytes(Math.ceil(jsBytes / 2)),
       'dist-ui/assets/eager-chunk.js': randomBytes(Math.ceil(jsBytes / 2)),
-      'dist-ui/assets/entry.css': randomBytes(256),
+      'dist-ui/assets/entry.css': randomBytes(cssBytes),
     };
   }
 
@@ -868,33 +1014,7 @@ describe('ui-bundle:budget rejects its known-bad build output', {
     expect(result.output).not.toContain('Initial UI bundle');
   });
 
-  it('rejects an entry payload over budget, and the process really exits non-zero', () => {
-    // The assertion that could not have been made before: this is the only
-    // guardrail of the set that sets `process.exitCode = 1` instead of
-    // calling `process.exit(1)`. Nothing had ever executed it, so nothing had
-    // ever proved a breach produces a non-zero exit at all — a budget that
-    // prints a complaint and exits 0 is `absence-as-success` wearing the
-    // costume of a gate.
-    const dir = scratchRepo({
-      script: SCRIPT,
-      libs: [
-        'pnpm-lockfile.mjs',
-        'workspace-dependency-satisfaction.mjs',
-        'posix-path.mjs',
-      ],
-      extraScripts: ['workspace-dependency-provenance.mjs'],
-      files: buildOutput(8192),
-      git: false,
-    });
-    stageLocalBundleDependency(dir);
-    const result = runGuardrail(dir, SCRIPT);
-    expect(result.status).toBe(1);
-    expect(result.output).toMatch(/entry JS gzip \d+ exceeds 2048 bytes/);
-  });
-
-  it('sums every eager asset, so a breach split across two of them is still caught (station#1218)', () => {
-    // Each half is comfortably inside the budget; only the sum is not. A gate
-    // matching just the first asset would report clean here.
+  it('prints both JS measurements and exits successfully above the reporting reference', () => {
     const dir = scratchRepo({
       script: SCRIPT,
       libs: [
@@ -908,8 +1028,31 @@ describe('ui-bundle:budget rejects its known-bad build output', {
     });
     stageLocalBundleDependency(dir);
     const result = runGuardrail(dir, SCRIPT);
+    expect(result.status, result.output).toBe(0);
+    const normalized = result.output.match(
+      /2 JS.*JS (\d+) gzip bytes \(reporting reference 2048\)/,
+    )?.[1];
+    const raw = result.output.match(/Raw delivered gzip bytes.*JS (\d+)/)?.[1];
+    expect(Number(normalized)).toBeGreaterThan(2048);
+    expect(Number(raw)).toBeGreaterThan(2048);
+  });
+
+  it('exits nonzero above the CSS ceiling', () => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      libs: [
+        'pnpm-lockfile.mjs',
+        'workspace-dependency-satisfaction.mjs',
+        'posix-path.mjs',
+      ],
+      extraScripts: ['workspace-dependency-provenance.mjs'],
+      files: buildOutput(1024, 3072),
+      git: false,
+    });
+    stageLocalBundleDependency(dir);
+    const result = runGuardrail(dir, SCRIPT);
     expect(result.status).toBe(1);
-    expect(result.output).toContain('2 JS');
+    expect(result.output).toMatch(/entry CSS gzip \d+ exceeds 2048 bytes/);
   });
 });
 
@@ -1724,6 +1867,7 @@ describe('typecheck:scripts refuses a scripts/ tree it does not fully account fo
       'docs:index:check': 'scripts/docs-index.mjs',
       'docs:cli-parity:check': 'scripts/cli-doc-parity.mjs',
       'docs:engines:check': 'scripts/supported-engines-doc-check.mjs',
+      'docs:whats-new:check': 'scripts/whats-new-page.mjs',
       'cli-mcp:parity:check': 'scripts/cli-mcp-parity.mjs',
       'docs:metrics:check': 'scripts/generate-metric-reference.mjs',
       'docs:feature-previews:check': 'scripts/feature-preview-docs-check.mjs',

@@ -34,9 +34,15 @@ import {
 import { getConversationPullRequestLinks } from '@kontourai/station-sdk/conversation-pull-request-links';
 import { useSessionInventoryQuery } from '@kontourai/station-sdk/session-inventory';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InboxRow } from '../components/chat-dock/ChatDockInboxRows';
 import { HomeRecentWorkSection } from '../components/home/HomeRecentWorkSection';
 import {
@@ -44,6 +50,7 @@ import {
   type HomeWorkItem,
 } from '../views/home/home-view-model';
 import { useHomeWorkLanes } from '../views/home/useHomeWorkLanes';
+import { buildWorkFacts, type WorkFacts } from '../views/home/work-facts';
 
 vi.mock(
   '@kontourai/station-sdk',
@@ -170,7 +177,11 @@ const queryClient = new QueryClient({
 function renderRow(
   item: HomeWorkItem,
   cwd?: string,
-  project: { projectAccent?: string; projectIcon?: string } = {},
+  options: {
+    projectAccent?: string;
+    projectIcon?: string;
+    facts?: WorkFacts;
+  } = {},
 ) {
   return render(
     <QueryClientProvider client={queryClient}>
@@ -183,7 +194,7 @@ function renderRow(
         gitLocation={
           cwd ? { projectSlug: 'station', workingDir: cwd } : undefined
         }
-        {...project}
+        {...options}
       />
     </QueryClientProvider>,
   );
@@ -223,6 +234,58 @@ beforeEach(() => {
     observedAt: '2026-09-13T11:00:00.000Z',
     links: [],
   });
+});
+
+afterEach(() => vi.restoreAllMocks());
+
+describe('turn durations in the row and its hover card', () => {
+  it.each([
+    ['Working', '22m', false],
+    ['No progress', '22m · quiet 5m', true],
+  ] as const)(
+    'shows matching compact time for %s',
+    async (status, duration, quiet) => {
+      vi.spyOn(Date, 'now').mockReturnValue(NOW);
+      const lastProgress = new Date(NOW - 325_000).toISOString();
+      renderRow(
+        workItem({
+          lifecycleLabel: 'Running',
+          failureNotice: undefined,
+          turnProgress: quiet
+            ? {
+                lastProgressEventAt: lastProgress,
+                progressSilence: {
+                  detectedAt: new Date(NOW).toISOString(),
+                  silentSinceEventAt: lastProgress,
+                  windowMs: 180_000,
+                  provider: 'claude',
+                },
+              }
+            : undefined,
+        }),
+        undefined,
+        {
+          facts: {
+            activity: {
+              turnStartedAt: new Date(NOW - 1_355_000).toISOString(),
+            },
+          },
+        },
+      );
+
+      const row = within(screen.getByTestId('inbox-row'));
+      expect(row.getByText(status)).toBeTruthy();
+      const rowTime = row.getByText(duration);
+      hoverRow();
+
+      const card = within(await screen.findByTestId('inbox-row-hover-card'));
+      const cardStatus = card.getByText('Status').nextElementSibling;
+      const cardTime = card.getByText(duration);
+      expect(cardStatus?.textContent).toContain(`${status} · `);
+      expect(cardTime.closest('dd')).toBe(cardStatus);
+      expect(cardTime.textContent).toBe(rowTime.textContent);
+    },
+  );
 });
 
 describe('inbox hover card opening (through the real row)', () => {
@@ -552,9 +615,11 @@ describe('the git section on Home', () => {
 
   async function openHomeCard(session: OrchestrationSessionSummary) {
     // The server's session list, as the dock and Home both read it.
-    vi.mocked(useOrchestrationSessionsQuery).mockReturnValue({
-      data: [session],
-    } as never);
+    vi.mocked(useOrchestrationSessionsQuery).mockImplementation(((config?: {
+      select?: (rows: OrchestrationSessionSummary[]) => unknown;
+    }) => ({
+      data: config?.select ? config.select([session]) : [session],
+    })) as never);
     render(
       <QueryClientProvider client={queryClient}>
         <HomeRows items={buildOrchestrationItems([session], [])} />
@@ -576,6 +641,29 @@ describe('the git section on Home', () => {
       workingDir: '/repo/station-worktrees/release-gate',
     });
     expect(card.textContent).toContain('feat/release-gate');
+  });
+
+  it('keeps the sender record readable without looking up the receiver conversation on the host', async () => {
+    const session = homeSession({
+      conversationId: 'conv-1',
+      delegation: {
+        taskId: 'task:remote',
+        environmentKind: 'peer',
+        environmentId: 'remote',
+        environmentName: 'Anderson',
+      },
+    });
+    const items = buildOrchestrationItems([session], []);
+    const item = items[0]!;
+    const facts = buildWorkFacts({ items, sessions: [session] }).get(item.id);
+    expect(item.conversationId).toBe('conv-1');
+    expect(facts?.station?.label).toBe('Anderson');
+    renderRow(item, session.cwd, { facts });
+    await userEvent.setup().tab();
+    const card = await screen.findByTestId('inbox-row-hover-card');
+    expect(getConversationPullRequestLinks).not.toHaveBeenCalled();
+    expect(vi.mocked(useGitStatusQuery).mock.calls.at(-1)?.[0]).toBeNull();
+    expect(card.textContent).not.toContain('Pull requests');
   });
 
   it('a Home row whose session names no Project reads no git', async () => {

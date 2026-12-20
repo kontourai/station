@@ -11,6 +11,7 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import kontour from '../../../../../examples/registry/kontour.json';
 import type { RegistryItem } from '../../../components/registry/registryCatalogModel';
 import exampleCatalog from './fixtures/example-catalog.json';
 
@@ -54,7 +55,17 @@ const state = vi.hoisted(() => ({
   error: null as Error | null,
   loading: false,
   refetch: vi.fn(),
+  libraryError: false,
+  retryLibrary: vi.fn(),
   previewCalls: [] as string[],
+  previewName: undefined as string | undefined,
+  library: [] as Array<{
+    name: string;
+    version?: string;
+    status?: 'rejected';
+    retainedOnRemoval?: boolean;
+    installationReadiness?: { state: 'pending' };
+  }>,
   pluginCalls: [] as Array<Record<string, unknown>>,
   sourceActions: [] as unknown[],
   sources: [] as unknown[],
@@ -75,6 +86,23 @@ const state = vi.hoisted(() => ({
     failedPluginNames: [] as string[],
     failure: undefined as string | undefined,
   },
+  /** Enabled feature previews, as `/api/feature-previews` lists them. */
+  previews: [] as Array<{ id: string; enabled: boolean }>,
+  /** The host's `pluginPaneAppRemoval` flag. */
+  appRemoval: true as boolean | null,
+  /** `GET /api/me/layouts/from-plugin-pane/boards`, by plugin. */
+  apps: {} as Record<
+    string,
+    {
+      remove: Array<{ slug: string; name: string }>;
+      keep: Array<{ slug: string; name: string }>;
+    }
+  >,
+  appsQueried: [] as string[],
+  /** Every call in order: the uninstall, then the apps' removal. */
+  calls: [] as string[],
+  removeAppsCalls: [] as unknown[],
+  removeAppsFails: false,
 }));
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -85,7 +113,6 @@ vi.mock('@kontourai/station-sdk', () => ({
   useAddProjectLayoutFromPluginMutation: () => ({ mutateAsync: vi.fn() }),
   usePluginLayoutAppsCapability: () => ({ data: true }),
   usePluginPaneAppsCapability: () => ({ data: true }),
-  useFeaturePreviewsQuery: () => ({ data: [] }),
   useRegistryItemsQuery: () => ({
     data: state.loading ? undefined : state.error ? undefined : state.rows,
     error: state.error,
@@ -108,7 +135,11 @@ vi.mock('@kontourai/station-sdk', () => ({
       state.previewCalls.push(id);
       callbacks.onSuccess({
         valid: true,
-        manifest: { name: id, displayName: 'Knowledge Docs', version: '1.0.0' },
+        manifest: {
+          name: state.previewName ?? id,
+          displayName: 'Knowledge Docs',
+          version: '1.0.0',
+        },
         components: [
           { type: 'layout', id: 'knowledge-docs' },
           ...state.previewAgents,
@@ -136,12 +167,16 @@ vi.mock('@kontourai/station-sdk', () => ({
       },
     ) => {
       state.pluginCalls.push(variables);
+      state.calls.push(`plugin:${String(variables.action)}`);
       if (state.installError) {
         callbacks.onError(state.installError);
         return;
       }
       // The server after a removal: the app is no longer installed.
       if (variables.action === 'uninstall') {
+        state.library = state.library.filter(
+          (row) => row.name !== variables.id,
+        );
         state.installed = state.installed.filter(
           (row) => (row as { id: string }).id !== variables.id,
         );
@@ -152,6 +187,35 @@ vi.mock('@kontourai/station-sdk', () => ({
         );
       }
       callbacks.onSuccess({ success: true });
+    },
+  }),
+  useFeaturePreviewsQuery: () => ({ data: state.previews, isLoading: false }),
+  usePluginPaneAppRemovalCapability: (enabled: boolean) => ({
+    isPending: false,
+    data: enabled ? state.appRemoval : undefined,
+  }),
+  usePluginPaneAppBoardsQuery: (
+    plugin: string,
+    config: { enabled?: boolean },
+  ) => {
+    if (!config.enabled) return { isPending: true, isError: false };
+    state.appsQueried.push(plugin);
+    return {
+      isPending: false,
+      isError: false,
+      data: { plugin, ...(state.apps[plugin] ?? { remove: [], keep: [] }) },
+      refetch: vi.fn(),
+    };
+  },
+  useRemovePluginPaneAppsMutation: () => ({
+    mutate: (
+      input: unknown,
+      callbacks?: { onError?: (error: Error) => void },
+    ) => {
+      state.removeAppsCalls.push(input);
+      state.calls.push('apps:remove');
+      if (state.removeAppsFails)
+        callbacks?.onError?.(new Error('Could not remove'));
     },
   }),
   useRegistryAgentActionMutation: () => ({ isPending: false, mutate: vi.fn() }),
@@ -184,13 +248,16 @@ vi.mock('@kontourai/station-sdk', () => ({
   }),
   useReloadPluginsMutation: () => ({ mutateAsync: async () => undefined }),
   usePluginsQuery: () => ({
-    data: [],
-    refetch: () =>
-      Promise.resolve(
-        state.pluginsReadable
-          ? { isError: false, data: state.pluginRows }
-          : { isError: true, data: undefined },
-      ),
+    data: state.libraryError ? undefined : state.library,
+    isError: state.libraryError,
+    refetch: state.libraryError
+      ? state.retryLibrary
+      : () =>
+          Promise.resolve(
+            state.pluginsReadable
+              ? { isError: false, data: state.pluginRows }
+              : { isError: true, data: undefined },
+          ),
   }),
   useRegistrySourcesQuery: () => ({
     data: state.sources,
@@ -249,6 +316,11 @@ import { DiscoverView } from '../DiscoverView';
 afterEach(() => {
   state.rows = catalogRows();
   state.installed = [];
+  state.library = [];
+  state.libraryError = false;
+  state.retryLibrary.mockReset();
+  state.previewName = undefined;
+  state.installError = null;
   state.error = null;
   state.loading = false;
   state.refetch.mockReset();
@@ -266,6 +338,13 @@ afterEach(() => {
     failedPluginNames: [],
     failure: undefined,
   };
+  state.previews = [];
+  state.appRemoval = true;
+  state.apps = {};
+  state.appsQueried.length = 0;
+  state.calls.length = 0;
+  state.removeAppsCalls.length = 0;
+  state.removeAppsFails = false;
 });
 state.rows = catalogRows();
 
@@ -288,6 +367,153 @@ function expectFacets(group: string, names: string[]) {
 }
 
 describe('Apps › Discover', () => {
+  test('mixed sources offer examples on demand and a source of examples stays browsable', () => {
+    const examples = catalogRows().map((entry) => ({
+      ...entry,
+      tags: ['example'],
+    }));
+    state.rows = [
+      ...examples,
+      { id: 'digest', displayName: 'Team digest', tags: ['reports'] },
+    ];
+    state.sources = [
+      {
+        id: 'bundled',
+        displayName: 'Tutorials',
+        kind: 'plugins',
+        origin: 'user',
+        adapter: 'directory',
+        enabled: true,
+        status: 'ready',
+      },
+    ];
+    render(<DiscoverView />);
+    const toggle = screen.getByRole('checkbox', { name: 'Show examples' });
+    const search = screen.getByRole('searchbox');
+    expect(screen.getByText('Team digest')).toBeTruthy();
+    expect(screen.queryByText('Works with')).toBeNull();
+    fireEvent.change(search, { target: { value: 'Knowledge Docs Starter' } });
+    expect(screen.queryByText('Knowledge Docs Starter')).toBeNull();
+    fireEvent.click(toggle);
+    expect(screen.getByText('Knowledge Docs Starter')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Knowledge [0-9]/ }));
+    fireEvent.click(toggle);
+    fireEvent.change(search, { target: { value: '' } });
+    expect(screen.getByText('Team digest')).toBeTruthy();
+    const tutorials = screen.getByRole('button', {
+      name: 'Tutorials',
+      pressed: false,
+    });
+    const all = screen.getByRole('button', {
+      name: 'All sources',
+      pressed: true,
+    });
+    fireEvent.click(tutorials);
+    expect(tutorials.getAttribute('aria-pressed')).toBe('true');
+    expect(all.getAttribute('aria-pressed')).toBe('false');
+    expect(screen.queryByText('Show examples')).toBeNull();
+    expect(screen.getByText('Knowledge Docs Starter')).toBeTruthy();
+    expect(screen.queryByText('Team digest')).toBeNull();
+    fireEvent.click(all);
+    expect(all.getAttribute('aria-pressed')).toBe('true');
+    expect(cardNames()).toEqual(['Team digest']);
+  });
+
+  test('the folded phone menu names the active source and restores its selection', () => {
+    state.phone = true;
+    state.sources = [
+      {
+        id: 'bundled',
+        displayName: 'Bundled examples',
+        kind: 'plugins',
+        origin: 'station',
+        adapter: 'manifest',
+        enabled: true,
+        status: 'ready',
+      },
+      {
+        id: 'other',
+        displayName: 'Other',
+        kind: 'plugins',
+        origin: 'user',
+        adapter: 'directory',
+        enabled: false,
+        status: 'ready',
+      },
+    ];
+    render(<DiscoverView />);
+    const more = screen.getByRole('button', { name: 'More filters' });
+    fireEvent.click(more);
+    expect(
+      screen.getByRole('button', { name: 'Other (disabled)' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Bundled examples' }));
+    const sheet = screen.getByRole('dialog', { name: 'More filters' });
+    fireEvent.click(
+      within(sheet).getByRole('button', {
+        name: `Show ${catalogRows().length} apps`,
+      }),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: 'More filters · Bundled examples',
+        expanded: false,
+      }),
+    ).toBe(more);
+    fireEvent.click(more);
+    expect(
+      screen.getByRole('button', { name: 'Bundled examples', pressed: true }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'All sources' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close filters' }));
+    expect(screen.getByRole('button', { name: 'More filters' })).toBe(more);
+  });
+
+  test('a publisher walkthrough explains setup before any package review or install', () => {
+    state.rows = [
+      ...catalogRows(),
+      {
+        id: 'catalog.selection',
+        displayName: 'Team digest',
+        catalogSourceName: 'Team catalog',
+        showcase: {
+          cover: 'broken',
+          alt: 'A report grouped by owner',
+          steps: [
+            { title: 'Gather', detail: 'Choose a Project.' },
+            { title: 'Share', detail: 'Review each handoff.' },
+          ],
+          setup: 'Connect a calendar.',
+        },
+      },
+    ];
+    render(<DiscoverView />);
+    expect(cardNames()[0]).toBe('Team digest');
+    fireEvent.error(screen.getByAltText('A report grouped by owner'));
+    const open = screen.getByRole('button', {
+      name: 'How it works for Team digest',
+    });
+    fireEvent.click(open);
+    const dialog = screen.getByRole('dialog', { name: 'Team digest' });
+    expect(within(dialog).getByText('Review each handoff.')).toBeTruthy();
+    expect(within(dialog).getByText('Connect a calendar.')).toBeTruthy();
+    expect(within(dialog).queryByRole('img')).toBeNull();
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Close walkthrough' }),
+    );
+    expect(state.previewCalls).toEqual([]);
+    fireEvent.click(open);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review installation' }),
+    );
+    expect(state.previewCalls).toEqual(['catalog.selection']);
+    expect(state.pluginCalls).toEqual([]);
+    expect(
+      screen.getByRole('dialog', { name: 'Install preview' }),
+    ).toBeTruthy();
+  });
+
   test('offers only the facets the example manifests declare, with their counts', () => {
     render(<DiscoverView />);
 
@@ -392,6 +618,162 @@ describe('Apps › Discover', () => {
     expect(cardNames()).not.toContain('Smart Routing');
   });
 
+  describe('an app installed outside this listing', () => {
+    beforeEach(() => {
+      const drops = kontour.plugins.find((entry) => entry.id === 'drops')!;
+      state.rows = [
+        {
+          ...drops,
+          id: 'catalog.selection',
+          installed: false,
+          catalog: {
+            sourceId: 'kontour',
+            itemId: drops.id,
+            kind: 'plugins',
+            revision: 'b'.repeat(64),
+          },
+        },
+      ];
+      state.library = [
+        { name: 'drops', version: '0.2.0', retainedOnRemoval: true },
+      ];
+      state.previewName = 'drops';
+    });
+
+    test('a failed Library check explains why review is unavailable and retries the read', () => {
+      state.libraryError = true;
+      const view = render(<DiscoverView />);
+      expect(screen.getByText(/Couldn’t check the apps/)).toBeTruthy();
+      const review = screen.getByRole('button', { name: 'Review Drops' });
+      expect(review.textContent).toBe('Unavailable');
+      fireEvent.click(review);
+      expect(state.previewCalls).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(state.retryLibrary).toHaveBeenCalledOnce();
+      state.libraryError = false;
+      view.rerender(<DiscoverView />);
+      expect(screen.getByText('In library')).toBeTruthy();
+      expect(review.textContent).toBe('Review');
+    });
+
+    test('the real Drops listing links to the local copy without claiming ownership or removing it by catalog ID', () => {
+      render(<DiscoverView />);
+      expect(screen.getByText('In library')).toBeTruthy();
+      expect(screen.getByText(/drops v0.2.0/)).toBeTruthy();
+      expect(screen.queryByText('Added')).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Remove Drops' })).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Manage drops' }));
+      expect(state.navigate).toHaveBeenCalledWith('/apps/library/drops');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'How it works for Drops' }),
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Manage app' }));
+      expect(state.navigate).toHaveBeenCalledTimes(2);
+      expect(state.previewCalls).toEqual([]);
+      expect(state.pluginCalls).toEqual([]);
+    });
+
+    test('checks the resolved manifest, confirms removal separately, and requires a fresh install decision', async () => {
+      state.library = [
+        { name: 'actual-app', version: '0.1.0', retainedOnRemoval: true },
+      ];
+      state.previewName = 'actual-app';
+      render(<DiscoverView />);
+      const review = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
+      const removal = () =>
+        fireEvent.click(screen.getByRole('button', { name: 'Review removal' }));
+      review();
+      expect(screen.getByText(/actual-app v0.1.0/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Install' })).toBeNull();
+      removal();
+      expect(screen.getByText(/Remove “actual-app”.*stored data/)).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+      expect(state.pluginCalls).toEqual([]);
+      review();
+      removal();
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      });
+      expect(state.pluginCalls).toEqual([
+        { id: 'actual-app', action: 'uninstall' },
+      ]);
+      expect(screen.getByText(/Review Drops again/)).toBeTruthy();
+      review();
+      expect(state.previewCalls).toEqual(Array(3).fill('catalog.selection'));
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: 'Install' }));
+      });
+      expect(state.pluginCalls[1]).toMatchObject({
+        id: 'catalog.selection',
+        action: 'install',
+        consent: { contentDigest: 'sha256:digest' },
+      });
+    });
+
+    test('a failed removal keeps the existing copy manageable and never starts a replacement', () => {
+      state.installError = new Error('Removal refused');
+      render(<DiscoverView />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Review removal' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+      expect(screen.getByText('Removal refused')).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Manage drops' })).toBeTruthy();
+      expect(state.pluginCalls).toEqual([{ id: 'drops', action: 'uninstall' }]);
+    });
+
+    test('the installed listing takes precedence over an unrelated Library name match', () => {
+      state.installed = [
+        {
+          id: 'catalog.selection',
+          installed: true,
+          installedPluginName: 'actual-plugin',
+        },
+      ];
+      render(<DiscoverView />);
+      expect(screen.getByText('Added')).toBeTruthy();
+      expect(screen.queryByText('In library')).toBeNull();
+      fireEvent.click(screen.getByRole('button', { name: 'Manage Drops' }));
+      expect(state.navigate).toHaveBeenCalledWith(
+        '/apps/library/actual-plugin',
+      );
+      expect(state.pluginCalls).toEqual([]);
+    });
+
+    test('a catalog ID matching another plugin cannot block a different manifest or target that plugin for removal', () => {
+      state.previewName = 'other-app';
+      render(<DiscoverView />);
+      fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
+      expect(
+        screen.getByRole('dialog', { name: 'Install preview' }),
+      ).toBeTruthy();
+      expect(
+        screen.queryByRole('button', { name: 'Review removal' }),
+      ).toBeNull();
+      expect(state.pluginCalls).toEqual([]);
+    });
+
+    test.each([
+      { status: 'rejected' as const },
+      { installationReadiness: { state: 'pending' as const } },
+    ])(
+      'routes an unhealthy installation to Library for recovery (%o)',
+      (row) => {
+        state.library = [{ name: 'drops', ...row }];
+        render(<DiscoverView />);
+        fireEvent.click(screen.getByRole('button', { name: 'Review Drops' }));
+        expect(
+          screen.queryByRole('button', { name: 'Review removal' }),
+        ).toBeNull();
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Open in library' }),
+        );
+        expect(state.navigate).toHaveBeenCalledWith('/apps/library/drops');
+        expect(state.pluginCalls).toEqual([]);
+      },
+    );
+  });
+
   test('Added means installed: an installed app is managed in Library and can be removed', () => {
     state.installed = [{ id: 'knowledge-docs-starter', installed: true }];
     state.rows = catalogRows().map((row) =>
@@ -465,6 +847,104 @@ describe('Apps › Discover', () => {
     ).toBeNull();
   });
 
+  describe('the apps Add to my apps made from it (#6086)', () => {
+    const installKnowledgeDocs = () => {
+      state.installed = [{ id: 'knowledge-docs-starter', installed: true }];
+      state.rows = catalogRows().map((row) =>
+        row.id === 'knowledge-docs-starter'
+          ? {
+              ...row,
+              installed: true,
+              installedPluginName: 'knowledge-docs-starter',
+            }
+          : row,
+      );
+      state.apps['knowledge-docs-starter'] = {
+        remove: [
+          { slug: 'docs', name: 'Docs' },
+          { slug: 'docs-2', name: 'Glossary' },
+        ],
+        keep: [{ slug: 'docs-3', name: 'My notes' }],
+      };
+    };
+    const openRemove = () => {
+      render(<DiscoverView />);
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Remove Knowledge Docs Starter' }),
+      );
+      return screen.getByRole('dialog', { name: 'Remove plugin' });
+    };
+
+    test('the question names the apps it removes and the changed ones it keeps; Remove takes them after the plugin', async () => {
+      state.previews = [{ id: 'pane-apps', enabled: true }];
+      installKnowledgeDocs();
+      const dialog = openRemove();
+      expect(state.appsQueried).toContain('knowledge-docs-starter');
+      expect(within(dialog).getByTestId('remove-plugin-apps').textContent).toBe(
+        'Also removes Docs and Glossary from your apps.',
+      );
+      expect(within(dialog).getByTestId('remove-plugin-kept').textContent).toBe(
+        'You changed My notes, so it stays in your apps and shows as unavailable.',
+      );
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+      });
+      expect(state.calls).toEqual(['plugin:uninstall', 'apps:remove']);
+      expect(state.removeAppsCalls).toEqual([
+        { plugin: 'knowledge-docs-starter', slugs: ['docs', 'docs-2'] },
+      ]);
+    });
+
+    test('Cancel removes neither the plugin nor its apps', () => {
+      state.previews = [{ id: 'pane-apps', enabled: true }];
+      installKnowledgeDocs();
+      const dialog = openRemove();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+      expect(state.calls).toEqual([]);
+    });
+
+    test('says so when the plugin went and its apps could not', async () => {
+      state.previews = [{ id: 'pane-apps', enabled: true }];
+      state.removeAppsFails = true;
+      installKnowledgeDocs();
+      const dialog = openRemove();
+      await act(async () => {
+        fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
+      });
+      expect(
+        screen.getByText(
+          'Removed Knowledge Docs Starter. Its apps are still in your sidebar.',
+        ),
+      ).toBeTruthy();
+    });
+
+    test.each([
+      ['the Plugin apps preview is off', [], true],
+      [
+        'the host cannot remove apps',
+        [{ id: 'pane-apps', enabled: true }],
+        false,
+      ],
+    ])(
+      'with %s, the question names no apps and Remove takes only the plugin',
+      async (_label, previews, appRemoval) => {
+        state.previews = previews;
+        state.appRemoval = appRemoval;
+        installKnowledgeDocs();
+        const dialog = openRemove();
+        expect(within(dialog).queryByTestId('remove-plugin-apps')).toBeNull();
+        expect(within(dialog).queryByTestId('remove-plugin-kept')).toBeNull();
+        expect(state.appsQueried).toEqual([]);
+        await act(async () => {
+          fireEvent.click(
+            within(dialog).getByRole('button', { name: 'Remove' }),
+          );
+        });
+        expect(state.calls).toEqual(['plugin:uninstall']);
+      },
+    );
+  });
+
   test('Review installs through the preview with the decision attached, then points at Library', () => {
     render(<DiscoverView />);
     fireEvent.click(
@@ -484,6 +964,44 @@ describe('Apps › Discover', () => {
         }),
       }),
     ]);
+  });
+
+  test('Review shows the Engine row for a contributed Agent and installs on the engine picked', () => {
+    state.previewAgents = [
+      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
+    ];
+    render(<DiscoverView />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+    );
+    const engine = screen.getByRole('combobox', {
+      name: 'Engine',
+    }) as HTMLSelectElement;
+    expect(engine.value).toBe('claude');
+    fireEvent.change(engine, { target: { value: 'codex' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Install$/ }));
+    expect(state.pluginCalls).toEqual([
+      expect.objectContaining({
+        id: 'knowledge-docs-starter',
+        action: 'install',
+        agentEngines: { drops: 'codex' },
+      }),
+    ]);
+  });
+
+  test('a host whose registry install ignores the engine shows no Engine row and is sent none', () => {
+    state.previewAgents = [
+      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
+    ];
+    state.registryAgentEngines = false;
+    render(<DiscoverView />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
+    );
+    expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Install$/ }));
+    expect(state.pluginCalls).toHaveLength(1);
+    expect(state.pluginCalls[0]).not.toHaveProperty('agentEngines');
   });
 
   describe('an install whose answer never came', () => {
@@ -597,44 +1115,6 @@ describe('Apps › Discover', () => {
     });
   });
 
-  test('Review shows the Engine row for a contributed Agent and installs on the engine picked', () => {
-    state.previewAgents = [
-      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
-    ];
-    render(<DiscoverView />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
-    );
-    const engine = screen.getByRole('combobox', {
-      name: 'Engine',
-    }) as HTMLSelectElement;
-    expect(engine.value).toBe('claude');
-    fireEvent.change(engine, { target: { value: 'codex' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
-    expect(state.pluginCalls).toEqual([
-      expect.objectContaining({
-        id: 'knowledge-docs-starter',
-        action: 'install',
-        agentEngines: { drops: 'codex' },
-      }),
-    ]);
-  });
-
-  test('a host whose registry install ignores the engine shows no Engine row and is sent none', () => {
-    state.previewAgents = [
-      { type: 'agent', id: 'drops', engine: { defaultConnectionId: 'claude' } },
-    ];
-    state.registryAgentEngines = false;
-    render(<DiscoverView />);
-    fireEvent.click(
-      screen.getByRole('button', { name: 'Review Knowledge Docs Starter' }),
-    );
-    expect(screen.queryByRole('combobox', { name: 'Engine' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Install' }));
-    expect(state.pluginCalls).toHaveLength(1);
-    expect(state.pluginCalls[0]).not.toHaveProperty('agentEngines');
-  });
-
   test('facet counts follow the search and the other facet, and a chosen value stays to be cleared', () => {
     render(<DiscoverView />);
     fireEvent.change(screen.getByLabelText('Search apps'), {
@@ -741,7 +1221,7 @@ describe('Apps › Discover', () => {
     fireEvent.click(
       within(facetGroup('Opens as')).getByRole('button', { name: /A pane/ }),
     );
-    fireEvent.click(toggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Show 1 app' }));
     expect(screen.queryByRole('group', { name: 'Opens as' })).toBeNull();
     expect(
       screen.getByRole('button', { name: 'More filters · A pane' }),
@@ -749,26 +1229,24 @@ describe('Apps › Discover', () => {
     expect(cardNames()).toEqual(['Session Activity Pane']);
   });
 
-  test('ends the sentence before the Skills and Tools links, which open Skills and the Customize Tools item', () => {
+  test('a phone exposes Skills and Tools navigation when More filters opens', () => {
+    state.phone = true;
     render(<DiscoverView />);
-    const moreFilters = screen.getByRole('complementary', {
-      name: 'More filters',
-    });
-    // The sentence ends before the links, which stand on their own row after
-    // it, so no word or full stop can be stranded beside a link.
-    const sentence = within(moreFilters).getByText(
-      'Skills and tool servers are found where you use them.',
+    expect(
+      screen.queryByRole('navigation', { name: 'Explore more' }),
+    ).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
+    const links = within(
+      screen.getByRole('navigation', { name: 'Explore more' }),
     );
-    expect(sentence.tagName).toBe('P');
-    expect(within(sentence).queryAllByRole('button')).toHaveLength(0);
-    const skills = within(moreFilters).getByRole('button', { name: 'Skills' });
-    const tools = within(moreFilters).getByRole('button', { name: 'Tools' });
-    expect(skills.parentElement).toBe(tools.parentElement);
-    expect(skills.parentElement?.textContent).toBe('SkillsTools');
+    const skills = links.getByRole('button', { name: 'Skills' });
+    const tools = links.getByRole('button', { name: 'Tools' });
     fireEvent.click(skills);
-    expect(state.navigate).toHaveBeenLastCalledWith('/guidance?tab=skills');
+    expect(state.navigate).toHaveBeenLastCalledWith('/skills');
     fireEvent.click(tools);
-    expect(state.navigate).toHaveBeenLastCalledWith('/customize/tools');
+    expect(state.navigate).toHaveBeenLastCalledWith(
+      '/customize/tools/new?from=list',
+    );
   });
 
   test('a search that matches nothing keeps both filter groups in place', () => {
@@ -852,16 +1330,13 @@ describe('Apps › Discover', () => {
       },
     ];
     render(<DiscoverView />);
-    const picker = screen.getByLabelText('Show apps from') as HTMLSelectElement;
-    const local = [...picker.options].find((o) => o.value === 'bundled')!;
-    expect(local.textContent).toBe('Station');
+    const local = screen.getByRole('button', { name: 'Station' });
     expect(local.title).toBe('~/station/examples/registry/default.json');
-    // A repository is not a path: its address still tells sources apart.
-    const repo = [...picker.options].find((o) => o.value === 'repo')!;
-    expect(repo.textContent).toBe(
-      'Team apps — github.com/example-org/example-apps/apps @ main',
-    );
-    expect(repo.title).toBe('');
+    expect(
+      screen.getByRole('button', {
+        name: 'Team apps github.com/example-org/example-apps/apps @ main',
+      }),
+    ).toBeTruthy();
   });
 
   test('Manage sources lists every source, so one Discover does not browse can still be removed', () => {
@@ -898,12 +1373,11 @@ describe('Apps › Discover', () => {
       },
     ];
     render(<DiscoverView />);
-    // The picker offers only what Discover shows.
-    const picker = screen.getByLabelText('Show apps from') as HTMLSelectElement;
-    expect([...picker.options].map((option) => option.value)).toEqual([
-      'all',
-      'apps',
-    ]);
+    const picker = within(
+      screen.getByRole('region', { name: 'Discover sources' }),
+    );
+    expect(picker.getByRole('button', { name: 'App catalog' })).toBeTruthy();
+    expect(picker.queryByRole('button', { name: 'Agent catalog' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Manage sources (2)' }));
     const dialog = screen.getByRole('dialog', { name: 'Manage sources' });
     expect(within(dialog).getByText('Agent catalog')).toBeTruthy();

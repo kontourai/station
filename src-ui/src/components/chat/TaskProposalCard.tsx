@@ -2,6 +2,7 @@ import {
   type TaskProposal,
   taskProposalBrief,
 } from '@kontourai/station-contracts/task-graph';
+import { proposalGitHubIssueRef } from '@kontourai/station-contracts/work-item-provider';
 import {
   StationHttpError,
   taskQueries,
@@ -13,7 +14,13 @@ import { useState } from 'react';
 import { activeChatsStore } from '../../contexts/active-chats-store';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useProjects } from '../../contexts/ProjectsContext';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { TrackerBrand } from '../icons/TrackerBrand';
+import { LazyTaskMarkdown } from '../LazyTaskMarkdown';
+import { ErrorState } from '../state';
+import { TaskProposalDetails } from './TaskProposalDetails';
 import './TaskShaping.css';
 
 export function TaskProposalCard({
@@ -30,12 +37,25 @@ export function TaskProposalCard({
   conversationId?: string;
 }) {
   const create = useCreateTaskMutation();
+  const importEnabled = useSurfaceVisibilityFlags().has('github-issue-import');
+  const relations = useSessionRelationsQuery(sessionId);
+  const proposed = proposalGitHubIssueRef(proposal.goal);
+  const original = relations.data?.shapingIssueRef;
+  const issueRef = importEnabled && projectId ? (original ?? proposed) : null;
+  const mismatch = !!issueRef && issueRef !== proposed;
+  const [choice, setChoice] = useState<{ key: string; link: boolean }>();
+  const choiceKey = JSON.stringify([sessionId, turnId, issueRef, proposed]);
+  const linkIssue =
+    choice?.key === choiceKey ? choice.link : mismatch ? undefined : true;
+  const needsSource =
+    importEnabled &&
+    !!projectId &&
+    (!relations.data || !!relations.error || linkIssue === undefined);
   const queryClient = useQueryClient();
   const { navigate } = useNavigation();
   const { projects } = useProjects();
   const [selectedProject, setSelectedProject] = useState(projectId ?? '');
   const [acceptedId, setAcceptedId] = useState<string>();
-  const relations = useSessionRelationsQuery(sessionId);
   const priorId = relations.data?.links.find(
     (link) =>
       link.sourceType === 'task' &&
@@ -54,7 +74,7 @@ export function TaskProposalCard({
       navigate(`/tasks/${encodeURIComponent(taskId)}`);
       return;
     }
-    if (!selectedProject) return;
+    if (!selectedProject || needsSource) return;
     setFailure(undefined);
     const brief = taskProposalBrief(proposal);
     if (brief.length > 12_000) {
@@ -71,6 +91,9 @@ export function TaskProposalCard({
         proposalBrief: brief,
         createdBy: 'user',
         shapingSource: { sessionId, turnId },
+        ...(issueRef && linkIssue
+          ? { githubIssueImport: true as const, workItemRef: issueRef }
+          : {}),
       });
       setAcceptedId(task.id);
       for (const [key, chat] of Object.entries(
@@ -93,6 +116,24 @@ export function TaskProposalCard({
       });
       navigate(`/tasks/${encodeURIComponent(task.id)}`);
     } catch (error) {
+      if (
+        error instanceof StationHttpError &&
+        error.code === 'work_item_has_open_task'
+      ) {
+        setFailure(
+          'This issue has an open Task. Open it from the Project’s Tasks.',
+        );
+        return;
+      }
+      if (
+        issueRef &&
+        linkIssue &&
+        error instanceof StationHttpError &&
+        [403, 404, 422].includes(error.status)
+      ) {
+        setFailure(describeStationFailure(error).body);
+        return;
+      }
       // A capacity refusal after the Task was created names it (#4007):
       // offer to open it rather than a retry that cannot succeed.
       const createdTaskId =
@@ -123,17 +164,50 @@ export function TaskProposalCard({
           ? 'Task proposal · Accepted'
           : 'Task proposal · Review before creating'}
       </span>
-      <h3>{proposal.title}</h3>
-      <h4>Goal</h4>
-      <p>{proposal.goal}</p>
-      <h4>Done when</h4>
-      <ul>
-        {proposal.doneWhen.map((item, index) => (
-          <li key={index}>{item}</li>
-        ))}
-      </ul>
-      <h4>Suggested first step</h4>
-      <p>{proposal.firstStep}</p>
+      <TaskProposalDetails proposal={proposal} Text={LazyTaskMarkdown} />
+      {!taskId && issueRef && (
+        <div>
+          {mismatch && (
+            <p>
+              {proposed
+                ? 'The proposal names a different issue.'
+                : 'The proposal omits the original issue.'}{' '}
+              Choose how to save this Task.
+            </p>
+          )}
+          <label>
+            <input
+              type={mismatch ? 'radio' : 'checkbox'}
+              checked={linkIssue === true}
+              disabled={create.isPending}
+              onChange={(event) =>
+                setChoice({ key: choiceKey, link: event.target.checked })
+              }
+            />
+            <TrackerBrand name="GitHub" markOnly /> Link this Task to{' '}
+            {issueRef.slice(7)}
+          </label>
+          {mismatch && (
+            <label>
+              <input
+                type="radio"
+                checked={linkIssue === false}
+                disabled={create.isPending}
+                onChange={() => setChoice({ key: choiceKey, link: false })}
+              />{' '}
+              Create without an issue link
+            </label>
+          )}
+        </div>
+      )}
+      {!taskId && importEnabled && projectId && !!relations.error && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t check the original issue"
+          onRetry={() => void relations.refetch()}
+          retrying={relations.isFetching}
+        />
+      )}
       {!projectId && (
         <label>
           Project
@@ -158,7 +232,7 @@ export function TaskProposalCard({
       {failure && <p role="alert">{failure}</p>}
       <Button
         variant="primary"
-        disabled={!selectedProject && !taskId}
+        disabled={(!selectedProject || needsSource) && !taskId}
         pending={create.isPending}
         pendingLabel="Creating Task…"
         onClick={() => void accept()}

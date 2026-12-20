@@ -27,6 +27,7 @@ export function SectionNavigation({
   phonePresentation?: 'picker' | 'list';
 }) {
   const pickerId = useId();
+  const selectedKey = showSelection ? activeKey : '';
   const phoneList = useIsMobile() && phonePresentation === 'list';
   return (
     <div className="section-navigation section-nav--rail">
@@ -62,11 +63,11 @@ export function SectionNavigation({
             <label htmlFor={pickerId}>{pickerLabel}</label>
             <Select
               id={pickerId}
-              value={activeKey}
+              value={selectedKey}
               onChange={(event) => onNavigate(event.target.value)}
             >
-              {!items.some((item) => item.key === activeKey) && (
-                <option value={activeKey}>All sections</option>
+              {!items.some((item) => item.key === selectedKey) && (
+                <option value={selectedKey}>All sections</option>
               )}
               {items.map((item) => (
                 <option key={item.key} value={item.key}>
@@ -79,7 +80,7 @@ export function SectionNavigation({
             className="section-navigation__links section-nav--rail"
             aria-label={label}
             items={items}
-            activeKey={showSelection ? activeKey : ''}
+            activeKey={selectedKey}
             onNavigate={onNavigate}
           />
         </>

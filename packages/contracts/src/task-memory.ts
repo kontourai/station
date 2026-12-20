@@ -192,6 +192,10 @@ export interface TaskSummaryHistoryView {
  */
 export interface TaskMemoryAttention {
   readonly openQuestionCount: number;
+  /** A failed projection, distinct from a successful read with no questions. */
+  readonly openQuestionCountUnavailable?: true;
+  /** With Task Inbox actions, the exact automation waits counted for this reader. */
+  readonly openAutomationWaitIds?: readonly string[];
 }
 
 /** The longest {@link TaskLatestReport.text} the Tasks list carries. */
@@ -519,6 +523,8 @@ export interface TaskLearningCandidate {
 /** A Project knowledge store a candidate can be promoted into. */
 export interface TaskLearningStore {
   readonly rootId: string;
+  /** Opaque identity of this connection, absent on older stores and hosts. */
+  readonly registrationId?: string;
   readonly displayName: string;
 }
 
@@ -545,6 +551,8 @@ export interface TaskLearningPromotion {
   /** The version the person reviewed; a newer version is refused. */
   readonly version: number;
   readonly rootId: string;
+  /** Return the selected store's registration when offered. A changed destination requires review. */
+  readonly expectedRegistrationId?: string;
   readonly title: string;
   /** The person's edited text: the knowledge record's body. */
   readonly text: string;

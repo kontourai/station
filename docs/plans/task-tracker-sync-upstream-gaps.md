@@ -1,4 +1,41 @@
-# Task tracker sync: published-contract gaps
+# Task tracker sync and published provider support
+
+## Flow Agents 11.4.0
+
+[Flow Agents #1668](https://github.com/kontourai/flow-agents/pull/1668)
+combines both GitHub status label edits in one command. Station checks
+the command against the reviewed issue and labels, then reads the issue
+again to confirm the new status. The release also adds account checks
+and mutation response validation for Linear and Jira Cloud.
+
+## Flow Agents 11.3.0
+
+[Flow Agents #1665](https://github.com/kontourai/flow-agents/pull/1665)
+delivered exact GitHub issue observations, label status reads, Projects v2
+target resolution, read-only change observation and Linear and Jira Cloud
+adapters. Station uses the published change observer for GitHub.com in
+[Task close-out](../../src-server/services/projects/task-close-out.ts).
+The Task keeps its existing opt-in, read bounds and final check under the
+Task graph lock. Unsupported providers retain the exact detail path.
+Conversation refresh, checks and reviews continue through Station's PR provider.
+
+For [Station #3703](https://github.com/kontourai/station/issues/3703),
+the separate [GitHub Task updates preview](../design/tracker-backed-tasks.md#reviewing-a-github-update)
+requires individual approval and records delivery outcomes. Linear and Jira
+need separate account and Project verification. GitHub sign-in cannot
+authorize either provider.
+
+The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
+adds verified account binding, issue import and reviewed changes for
+[Station #3703](https://github.com/kontourai/station/issues/3703).
+The [route tests](../../src-server/services/projects/__tests__/tracker-work.test.ts)
+exercise the published package with simulated provider responses. Live
+provider and physical device qualification remain separate.
+
+## Historical investigation, October 2026
+
+The sections below describe the earlier package versions and the original
+requests. The upstream blockers and evidence limits refer to those versions.
 
 Status: blocked on upstream contracts, inspected 2026-10-15 against Station
 `6b4e443ae26` and the installed `@kontourai/flow-agents@6.5.1`. This is a

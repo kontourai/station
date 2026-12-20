@@ -1,0 +1,11 @@
+{
+  "revision": "3feffe9c23d84d56d6417f7de2997bebef5f8ff5",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the held and staged server paths through finish_check and reserve against both saved policies. Under Ask me a changed or expired offer needs another confirmation. Restart when idle authorizes compatible staging independently. Neither setting retries a failed trial automatically. The expanded Rust test covers both policies. Host custody, admission, rollback and the signed app feed limitation are unchanged.","inputs":["docs/guides/desktop-build.md","src-desktop/src/managed_update.rs"]},
+
+    {"path":"docs/decisions/desktop-host-lifecycle.md","note":"Reviewed the held and staged server paths through finish_check and reserve against both saved policies. Under Ask me a changed or expired offer needs another confirmation. Restart when idle authorizes compatible staging independently. Neither setting retries a failed trial automatically. The expanded Rust test covers both policies. Host custody, admission, rollback and the signed app feed limitation are unchanged.","inputs":["docs/decisions/desktop-host-lifecycle.md","docs/guides/desktop-build.md"]},
+
+    {"path":"docs/decisions/process-supervisor.md","note":"Reviewed the held and staged server paths through finish_check and reserve against both saved policies. Under Ask me a changed or expired offer needs another confirmation. Restart when idle authorizes compatible staging independently. Neither setting retries a failed trial automatically. The expanded Rust test covers both policies. Host custody, admission, rollback and the signed app feed limitation are unchanged.","inputs":["docs/decisions/process-supervisor.md"]}
+  ]
+}

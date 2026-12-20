@@ -36,6 +36,18 @@ async function seedReplayShell(page: Page) {
     );
   });
   await page.route(
+    '**/api/orchestration/sessions/conv-running/worktree-settlement',
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({
+              success: true,
+              data: { settlement: null, worktree: null },
+            }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
+  await page.route(
     '**/api/orchestration/session-reads/conv-running/turn-directory*',
     (route) => {
       const url = new URL(route.request().url());

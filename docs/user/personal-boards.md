@@ -8,9 +8,11 @@ Tasks, approvals or conversations into it.
 ## Browse Apps
 
 Enable **Apps library** in **Settings → Advanced → Feature previews**, then
-choose **Browse apps** in the **Apps** section. On a phone, open the
-navigation drawer first. The collapsed rail has no **Browse apps** button:
-**Discover** is how apps are added.
+choose **Your apps** in the **Apps** section. On a phone, open the
+navigation drawer first. Expand the rail to see **Your apps**. Use
+**Discover** to add apps. Turning the preview off closes Apps and removes
+**Your apps**. Your Boards and their details stay under **Apps**, and Apps
+stays closed when you turn the preview on again.
 
 The Apps launcher searches your personal layouts by name, description, address
 and plugin. **Your Boards** lists records without a plugin source; **Plugin
@@ -58,8 +60,9 @@ note offers **Refresh**.
 
 Use **Edit Board** to change its name and description, add or remove sections,
 move sections up or down, and choose half or full width. Live sections can show
-Tasks, items needing attention, recent Station work, or available Projects. Task,
-attention and recent-work sections can filter by Project; list sections have an
+Tasks, items that need you, recent Station work, or available Projects. New
+attention sections start with the title **Needs you**. You can edit the title.
+Task, attention and recent-work sections can filter by Project; list sections have an
 item limit. Notes contain your own text. Links accept Station paths and HTTP or
 HTTPS addresses.
 
@@ -79,14 +82,11 @@ while this device's Flow preview is on. A Board never approves work on your beha
 ## Build through chat
 
 Choose **Build with chat**. Station opens its new-chat picker without a Project
-and offers the Board context as a removable draft. Choose an Agent allowed to
-use Station Control, with `list_personal_boards`, `get_personal_board` and the
-mutating `propose_personal_board` action enabled. In the Agent's **Tools**
-section, choose **Add tools**, search for `propose_personal_board`, then open
-the matching source to select its actions and review their approval choices.
-Send your request after choosing the Agent.
-If Station Control is unavailable to your Agent, use the visual editor.
-The built-in Station assistant exposes these tools when ready and authorized.
+and offers the Board context as a removable draft. Choose Station Assistant
+when its runtime is ready and your chat can use Station Control. The chat
+uses `list_personal_boards`, `get_personal_board` and
+`propose_personal_board` to prepare changes for your review. Use the visual
+editor if those tools are unavailable.
 For example:
 
 > Make this my morning dashboard: pending decisions, active Tasks across my
@@ -125,6 +125,20 @@ newer contents. Apply or dismiss a pending proposal before moving; unpublished
 content cannot travel into a Project. Saved dashboard sections and existing
 Layout tabs render in Main, a docked region, and the destination Project.
 
+With the **Plugin apps** preview on, the menu is an app's menu instead:
+**Open**, **Open beside chat**, **Move up** and **Move down**, **Rename** and
+**Remove…**. Your own Board keeps **Move to project…**; an installed app offers
+**Add to a project as a view…** and **About** instead. Station keeps the order
+you choose for you alone, across devices. **Remove…** asks first and offers
+**Undo** like **Delete**; removing an installed app's Board leaves the app
+installed.
+
+Open **About** to check an installed app’s permissions and setup. If the
+app needs a model, choose **Connect a model**. Adding a Project view keeps
+your personal entry. The app controls where its records are saved.
+For example, [Meeting Notes](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#kontour-ai) lets you
+choose a store before saving the transcript.
+
 After you confirm **Delete**, or choose a Project in **Move to project…**, the
 Board leaves the sidebar and a notice offers **Undo**. **⌘Z** on macOS or
 **Ctrl+Z** on Windows and Linux also undoes the latest one. Station deletes or
@@ -140,7 +154,8 @@ dashboard. A plugin pane you added with **Add to my apps** (the **Plugin apps**
 preview; see [plugins](https://github.com/kontourai/station/blob/main/docs/guides/plugins.md#let-a-pane-be-an-app-of-its-own))
 is a Board with one tab that renders the pane and no Project. It is listed
 under **Apps** like any Board and offers no **Build dashboard**, because the
-screen is the plugin's. Arbitrary plugin-pane composition still follows the existing Layout
+screen is the plugin's. Removing that plugin also removes the app, unless you
+renamed it or added tabs. Arbitrary plugin-pane composition still follows the existing Layout
 and Workspace Pane contracts; the dashboard editor offers the bounded built-in
 sections above. Instance-wide shared Boards are not part of this feature.
 

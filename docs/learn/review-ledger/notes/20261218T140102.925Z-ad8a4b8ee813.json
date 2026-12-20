@@ -1,0 +1,7 @@
+{
+  "revision": "01bf7f48ed7176a7294522ab73820cb5041c379b",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Verified the public barrel classification against the Task list and response modules. The public domain check now exercises fetchTasks, useTasksQuery, the destination error and the list types at the SDK root. The shared envelope reader remains internal to the query modules. All 15 public barrel checks passed and no SDK entry point changed.","inputs":["docs/reference/sdk.md","packages/sdk/src/__tests__/publicBarrel.test.ts"]}
+  ]
+}

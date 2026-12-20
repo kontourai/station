@@ -9,7 +9,14 @@
  *
  * TTY-free: no `readline`/`node:tty`/`node:http`/`fetch` imports here.
  */
-import type { KeyInfo } from './types.js';
+
+import type { AllowedApprovalDecision } from '@kontourai/station-contracts/input-request';
+import { approvalChoicesOutsideOwnerChat } from '@kontourai/station-contracts/input-request';
+import {
+  APPROVAL_SESSION_GRANTS_MENU_LABEL,
+  approvalDecisions,
+} from '@kontourai/station-shared/input-request';
+import type { ApprovalDecision, KeyInfo } from './types.js';
 
 export type OperateKeyBinding =
   | 'cycle-focus-next'
@@ -22,6 +29,32 @@ export type OperateKeyBinding =
   | 'cancel'
   | 'refresh'
   | 'quit';
+
+export const APPROVAL_DECISION_BY_BINDING: Partial<
+  Record<OperateKeyBinding, ApprovalDecision>
+> = {
+  accept: 'accept',
+  'accept-for-session': 'acceptForSession',
+  decline: 'decline',
+  cancel: 'cancel',
+};
+
+export interface PublishedApprovalChoices {
+  allowedDecisions?: AllowedApprovalDecision[];
+}
+
+export function terminalApprovalDecisions(source?: PublishedApprovalChoices) {
+  if (source)
+    return (
+      approvalChoicesOutsideOwnerChat(source.allowedDecisions)?.filter(
+        (choice) => choice.decision === 'cancel' || !choice.sessionGrantScope,
+      ) ?? []
+    );
+  return approvalDecisions({
+    sessionGrantLabel: APPROVAL_SESSION_GRANTS_MENU_LABEL,
+    includeCancel: true,
+  });
+}
 
 export interface OperateKeybindingDescriptor {
   keys: string;

@@ -3,6 +3,7 @@ import type {
   WorkspacePaneInstance,
   WorkspacePaneRendererCandidate,
 } from '@kontourai/station-contracts';
+import { WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID } from '@kontourai/station-contracts/workspace-coding-panels';
 import { withWorkspacePaneInstanceLayoutBinding } from '@kontourai/station-contracts/workspace-pane';
 import type { WorkspacePaneAvailabilityAction } from '@kontourai/station-contracts/workspace-pane-availability';
 import { matchesLegacyProjectLayoutPaneId } from '@kontourai/station-contracts/workspace-pane-layout-adapter';
@@ -13,6 +14,7 @@ import { ErrorState, SkeletonList } from '../components/state';
 import { useConfig } from '../contexts/ConfigContext';
 import { useNavigation } from '../contexts/NavigationContext';
 import { LayoutRenderer } from '../layouts';
+import { describeStationFailure } from '../utils/stationFailure';
 import { getBuiltinWorkspacePaneRenderer } from './builtinWorkspacePaneRegistry';
 import { trackMcpAppDisplayModeDecision } from './mcpAppDisplayModeTelemetry';
 import { PluginWorkspacePaneSDKBoundary } from './PluginWorkspacePaneSDKBoundary';
@@ -89,11 +91,13 @@ function declaredStandardDataAlternative(
 
 export function WorkspacePaneRouteView({
   projectSlug,
+  projectName,
   layoutSlug,
   descriptorId,
   instanceId,
 }: {
   projectSlug: string;
+  projectName?: string;
   layoutSlug?: string;
   descriptorId: string;
   instanceId: string;
@@ -213,12 +217,22 @@ export function WorkspacePaneRouteView({
 
   // #2345: the pane below comes from a catalog whose refresh just failed.
   // It still works, so it stays mounted, marked as possibly out of date.
-  const refreshNotice = catalog.isRefetchError ? (
-    <WorkspacePaneCatalogRefreshNotice
-      onRetry={() => void catalog.refetch()}
-      retrying={catalog.isFetching}
-    />
-  ) : null;
+  const refreshNotice =
+    catalog.data === undefined ? null : (
+      <WorkspacePaneCatalogRefreshNotice
+        projectSlug={projectSlug}
+        projectName={projectName}
+        retainedAt={catalog.dataUpdatedAt}
+        failed={catalog.isRefetchError}
+        failure={
+          catalog.error
+            ? describeStationFailure(catalog.error).title
+            : undefined
+        }
+        onRetry={() => void catalog.refetch()}
+        retrying={catalog.isFetching}
+      />
+    );
 
   // The states below are facts about the catalog too ("unavailable",
   // "cannot mount"), so a failed refresh qualifies them the same way.
@@ -380,10 +394,13 @@ export function WorkspacePaneRouteView({
     boundInstance &&
     catalog.projectId
   ) {
+    const fill =
+      entry.descriptor.id === WORKSPACE_CODING_TERMINAL_PANE_DESCRIPTOR_ID;
     return (
       <section
         className="project-page"
         data-workspace-pane-route=""
+        data-workspace-pane-fill={fill || undefined}
         aria-label={entry.descriptor.name}
       >
         <div className="project-page__inner">
@@ -391,6 +408,7 @@ export function WorkspacePaneRouteView({
           <WorkspacePaneFrame
             instanceId={boundInstance.instanceId}
             paneName={entry.descriptor.name}
+            fill={fill}
           >
             <Pane descriptor={entry.descriptor} instance={boundInstance} />
           </WorkspacePaneFrame>

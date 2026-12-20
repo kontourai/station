@@ -6,7 +6,12 @@ import {
 } from '@kontourai/station-contracts/tenancy';
 import { Agent } from '@voltagent/core';
 import { MockLanguageModelV3 } from 'ai/test';
-import { describe, expect, test, vi } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import type {
+  NativeInvocationIndeterminateError as NativeInvocationIndeterminateErrorClass,
+  sendMessage as SendMessage,
+} from '../../../../packages/sdk/src/api-agent-runtime.js';
+import type { _setApiBase as SetApiBase } from '../../../../packages/sdk/src/api-core.js';
 import { readJson as json } from '../../../__test-utils__/read-json.js';
 import { createAgentHooks } from '../../../runtime/agents/agent-hooks.js';
 import { VoltAgentFramework } from '../../../runtime/frameworks/voltagent-adapter.js';
@@ -1173,7 +1178,7 @@ describe('Invoke Routes', () => {
         args: { taskId: 'task-1', requestId: 'request-1', decision: 'accept' },
         caller: 'bound',
         answer: { status: 403, body: guardRefusal },
-        sentence: 'could not resolve the delegated task request',
+        sentence: GUARD_SENTENCE,
         code: 'station_control_caller_required',
         reason: 'station_control_caller_required',
       },
@@ -1469,31 +1474,132 @@ describe('Invoke Routes', () => {
   });
 });
 
-test('global structured invoke reaches the real VoltAgent model through its framework wrapper', async () => {
+function voltInvocation(onGenerate?: () => void) {
   const model = new MockLanguageModelV3({
-    doGenerate: async (options) => ({
-      content: [
-        {
-          type: 'text',
-          text:
-            options.responseFormat?.type === 'json'
-              ? '{"result":"structured"}'
-              : 'Primary answer.',
+    doGenerate: async (options) => {
+      onGenerate?.();
+      return {
+        content: [
+          {
+            type: 'text',
+            text:
+              options.responseFormat?.type === 'json'
+                ? '{"result":"structured"}'
+                : 'Primary answer.',
+          },
+        ],
+        finishReason: { unified: 'stop', raw: 'stop' },
+        usage: {
+          inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+          outputTokens: { total: 1, text: 1, reasoning: 0 },
         },
-      ],
-      finishReason: { unified: 'stop', raw: 'stop' },
-      usage: {
-        inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
-        outputTokens: { total: 1, text: 1, reasoning: 0 },
-      },
-      warnings: [],
-    }),
+        warnings: [],
+      };
+    },
   });
   const framework = new VoltAgentFramework();
   vi.spyOn(framework, 'createModel').mockResolvedValue(model);
   const runtime = createMockCtx({ framework });
+  let enabled = false;
+  const app = createInvokeRoutes(runtime as any, {
+    visualAssistance: {
+      select: (branches) =>
+        enabled ? branches.enabled() : branches.disabled(),
+    },
+  });
+  return {
+    app,
+    model,
+    enable: (value = true) => {
+      enabled = value;
+    },
+  };
+}
+
+test('visual guidance is gated on every request and sends image data without tools to the model', async () => {
+  const { app, model, enable } = voltInvocation();
+  const send = (changes: object = {}) =>
+    app.request('/invoke', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        prompt: 'Which control?',
+        visual: { mode: 'guide', frames: ['data:image/jpeg;base64,/9j/2Q=='] },
+        ...changes,
+      }),
+    });
+  const disabled = await send();
+  expect(disabled.status).toBe(404);
+  expect(await json(disabled)).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: 'visual-assistance',
+  });
+  enable();
+  for (const invalid of [
+    { tools: ['bash'] },
+    { maxSteps: 5 },
+    { model: 'other' },
+    { schema: {} },
+    { system: 'override' },
+    { prompt: ' ' },
+    { visual: { mode: 'act', frames: ['data:image/jpeg;base64,/9j/2Q=='] } },
+    {
+      visual: {
+        mode: 'ask',
+        frames: Array(5).fill('data:image/jpeg;base64,/9j/2Q=='),
+      },
+    },
+  ]) {
+    expect((await send(invalid)).status).toBe(400);
+  }
+  expect(
+    (
+      await send({
+        visual: { mode: 'guide', frames: ['https://example.test/image'] },
+      })
+    ).status,
+  ).toBe(400);
+  expect(model.doGenerateCalls).toHaveLength(0);
+  const response = await send();
+  expect(await json(response)).toMatchObject({
+    success: true,
+    response: 'Primary answer.',
+    runId: 'invoke:test-1',
+  });
+  expect(model.doGenerateCalls).toHaveLength(1);
+  const call = model.doGenerateCalls[0]!;
+  expect(call.tools ?? []).toHaveLength(0);
+  expect(call.prompt.at(-1)).toMatchObject({
+    role: 'user',
+    content: [
+      { type: 'file', mediaType: 'image/jpeg', data: '/9j/2Q==' },
+      { type: 'text', text: 'Which control?' },
+    ],
+  });
+});
+
+test('revoking visual assistance while answering withholds the answer', async () => {
+  const { app, model, enable } = voltInvocation(() => enable(false));
+  enable();
+  const response = await app.request('/invoke', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      prompt: 'What is visible?',
+      visual: { mode: 'ask', frames: ['data:image/jpeg;base64,/9j/2Q=='] },
+    }),
+  });
+  expect(model.doGenerateCalls).toHaveLength(1);
+  expect(response.status).toBe(404);
+  expect(await json(response)).toMatchObject({
+    code: 'feature_preview_disabled',
+  });
+});
+
+test('global structured invoke reaches the real VoltAgent model through its framework wrapper', async () => {
+  const { app, model } = voltInvocation();
   const nativeObject = vi.spyOn(Agent.prototype, 'generateObject');
-  const response = await createInvokeRoutes(runtime as any).request('/invoke', {
+  const response = await app.request('/invoke', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
@@ -1644,5 +1750,77 @@ describe('invoke routes under the managed engine allow list (#4515)', () => {
     } finally {
       install(null);
     }
+  });
+});
+
+describe('the public SDK sendMessage through the production invoke route', () => {
+  const API_BASE = 'https://station.example.test';
+
+  async function sdkAgainst(app: ReturnType<typeof createInvokeRoutes>) {
+    // The public root at runtime, so the request is the one plugins send.
+    // Typed from the SDK modules: the root's React types need the SDK's JSX
+    // typecheck, not this server program's.
+    const sdk = await vi.importActual<{
+      _setApiBase: typeof SetApiBase;
+      sendMessage: typeof SendMessage;
+      NativeInvocationIndeterminateError: typeof NativeInvocationIndeterminateErrorClass;
+    }>('@kontourai/station-sdk');
+    const routed = vi.fn<typeof fetch>((input, init) =>
+      Promise.resolve(app.fetch(new Request(input, init))),
+    );
+    vi.stubGlobal('fetch', routed);
+    sdk._setApiBase(API_BASE);
+    return { sdk, routed };
+  }
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  test('the route reads the input and model the SDK sends, and the SDK returns its reply', async () => {
+    const ctx = createMockCtx();
+    const { sdk, routed } = await sdkAgainst(createInvokeRoutes(ctx as any));
+
+    await expect(
+      sdk.sendMessage('station', 'Hello', { model: 'fixture-model' }),
+    ).resolves.toEqual({ text: 'Hello from agent', runId: 'invoke:test-1' });
+
+    expect(String(routed.mock.calls[0]?.[0])).toBe(
+      `${API_BASE}/agents/station/invoke`,
+    );
+    expect(ctx.framework.createModel).toHaveBeenCalledWith(
+      expect.objectContaining({ model: 'fixture-model' }),
+      expect.anything(),
+    );
+    expect(ctx.activeAgents.get('default')!.generateText).toHaveBeenCalledWith(
+      'Hello',
+      expect.objectContaining({ model: 'selected-model' }),
+    );
+  });
+
+  test('the route’s 404 for an unknown Agent is an ordinary SDK error', async () => {
+    const { sdk } = await sdkAgainst(
+      createInvokeRoutes(createMockCtx() as any),
+    );
+
+    const error: unknown = await sdk
+      .sendMessage('nonexistent', 'Hello')
+      .catch((caught: unknown) => caught);
+    expect(error).not.toBeInstanceOf(sdk.NativeInvocationIndeterminateError);
+    expect((error as Error).message).toBe('Agent not found');
+  });
+
+  test('the route’s indeterminate receipt reaches the caller with its run id', async () => {
+    const ctx = createMockCtx();
+    ctx.activeAgents
+      .get('default')!
+      .generateText.mockRejectedValueOnce(new Error('provider failure'));
+    const { sdk } = await sdkAgainst(createInvokeRoutes(ctx as any));
+
+    await expect(sdk.sendMessage('station', 'Hello')).rejects.toMatchObject({
+      name: 'NativeInvocationIndeterminateError',
+      runId: 'invoke:test-1',
+      retryable: false,
+    });
   });
 });

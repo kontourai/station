@@ -18,9 +18,9 @@ import { useDecisionSurface } from '../../lib/custom-appearance/decision-surface
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import {
   APPROVAL_MODE_OPTIONS,
-  approvalModeDescription,
   approvalModeLabel,
 } from '../../utils/approvalMode';
+import { approvalModeDescription } from '../../utils/approvalModeDescription';
 import { connectionEngineId } from '../../utils/execution';
 import { AboutYouSettings } from './AboutYouSettings';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
@@ -121,6 +121,18 @@ export function AccountPreferencesSection() {
       title="Your account preferences"
       id="section-account-preferences"
     >
+      <PageRow
+        {...settingsRow('account-status')}
+        status={
+          account.status === 'account'
+            ? 'Signed in'
+            : account.status === 'device'
+              ? 'On this device'
+              : account.status === 'loading'
+                ? 'Loading'
+                : 'Unavailable'
+        }
+      />
       <div className="settings__account-help">
         <details>
           <summary>About these preferences</summary>

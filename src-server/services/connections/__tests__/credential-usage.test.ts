@@ -157,10 +157,12 @@ describe('credential usage — Claude', () => {
     );
     expect(usage.status).toBe('ok');
     if (usage.status !== 'ok') return;
-    expect(usage.windows.map((w) => [w.id, w.label, w.usedPercent])).toEqual([
-      ['five-hour', '5-hour limit', 20],
-      ['seven-day', '7-day limit', 24],
-      ['weekly-Fable', '7-day Fable', 10],
+    expect(
+      usage.windows.map((w) => [w.id, w.label, w.usedPercent, w.scope]),
+    ).toEqual([
+      ['five-hour', '5-hour limit', 20, 'account'],
+      ['seven-day', '7-day limit', 24, 'account'],
+      ['weekly-Fable', '7-day Fable', 10, undefined],
     ]);
     expect(usage.windows[0]?.resetsAt).toBe('2026-08-20T18:49:59.611Z');
     expect(usage.exhausted).toBe(false);
@@ -214,6 +216,11 @@ describe('credential usage — Codex', () => {
     expect(usage.status).toBe('ok');
     if (usage.status !== 'ok') return;
     expect(usage.planLabel).toBe('Pro');
+    expect(usage.windows.map((window) => window.scope)).toEqual([
+      'account',
+      undefined,
+      undefined,
+    ]);
     expect(usage.windows.map((w) => [w.label, w.usedPercent])).toEqual([
       ['Primary limit', 100],
       ['GPT-5.3-Codex-Spark · primary', 0],
@@ -544,6 +551,7 @@ test('preserves weekly-only Codex buckets, account credits and model metadata wi
   expect(usage.windows).toEqual([
     {
       id: 'primary',
+      scope: 'account',
       label: 'Weekly limit',
       usedPercent: 42,
       durationSeconds: 604800,

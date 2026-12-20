@@ -1,3 +1,7 @@
+import {
+  requestReportProblem,
+  requestTroubleshoot,
+} from '../../lib/troubleshootEvents';
 import { ArrowRightGlyph, InfoGlyph, SearchGlyph } from '../icons/Glyph';
 import { HelpMenuSurface } from './HelpMenuSurface';
 import type { HeaderHelpPrompt } from './help-prompts';
@@ -60,10 +64,7 @@ export function HelpMenu({
           className="menu-row"
           onClick={() => {
             onClose();
-            // Inline literal for the same entry-chunk reason as the report
-            // row below; `HelpMenu.troubleshoot.test.tsx` binds it to
-            // `OPEN_TROUBLESHOOT_EVENT` behaviorally.
-            window.dispatchEvent(new CustomEvent('station:open-troubleshoot'));
+            requestTroubleshoot();
           }}
         >
           <span className="menu-row__glyph" aria-hidden="true">
@@ -76,17 +77,7 @@ export function HelpMenu({
           className="menu-row"
           onClick={() => {
             onClose();
-            // Inline literal, not `requestReportProblem` from
-            // `lib/reportProblemEvents`: this menu is its own lazy chunk, and
-            // importing that module here (it is also used inside the deferred
-            // overlays chunk) hoists it into a shared chunk whose filename
-            // costs the ENTRY chunk a preload-map record (~36 gzip bytes,
-            // measured — the DeferredAppOverlays boundary comment documents
-            // the mechanism). `HelpMenu.report-problem.test.tsx` binds this
-            // literal to the constant behaviorally, so they cannot drift.
-            window.dispatchEvent(
-              new CustomEvent('station:open-report-problem'),
-            );
+            requestReportProblem();
           }}
         >
           <span className="menu-row__glyph" aria-hidden="true">

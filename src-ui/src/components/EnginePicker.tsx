@@ -51,7 +51,10 @@ import {
 } from '../utils/engineBinding';
 import { joinNames } from '../utils/joinNames';
 import { Button } from './Button';
-import { ResponsiveSurfaceActions } from './ResponsiveDialogSurface';
+import {
+  ResponsiveDialogSurface,
+  ResponsiveSurfaceActions,
+} from './ResponsiveDialogSurface';
 import './EnginePicker.css';
 
 /**
@@ -294,31 +297,34 @@ export function EnginePicker({
         {panelTestId ? <div data-testid={panelTestId}>{body}</div> : body}
       </div>
     ) : (
-      <div className="engine-picker" data-testid="engine-picker">
-        <div className="engine-picker__backdrop" />
-        <div
-          className="engine-picker__panel"
-          {...(panelTestId ? { 'data-testid': panelTestId } : {})}
-          role="dialog"
-          aria-labelledby="engine-picker-title"
-        >
-          <div className="engine-picker__eyebrow">{eyebrow}</div>
-          <div className="engine-picker__header">
-            <div className="engine-picker__title" id="engine-picker-title">
-              {resolvedTitle}
-            </div>
-            <button
-              type="button"
-              aria-label="Dismiss engine picker"
-              onClick={onDismiss}
-              className="engine-picker__dismiss"
-            >
-              ×
-            </button>
+      <ResponsiveDialogSurface
+        layer="dialog"
+        ariaLabelledBy="engine-picker-title"
+        onClose={onDismiss}
+        historyMode="none"
+        overlayClassName="engine-picker engine-picker__backdrop"
+        overlayStyle={{ position: 'fixed' }}
+        panelClassName="engine-picker__panel"
+        panelAttributes={{ 'data-testid': panelTestId ?? 'engine-picker' }}
+        dismissOnBackdrop={false}
+        sheetGesture={false}
+      >
+        <div className="engine-picker__eyebrow">{eyebrow}</div>
+        <div className="engine-picker__header">
+          <div className="engine-picker__title" id="engine-picker-title">
+            {resolvedTitle}
           </div>
-          {body}
+          <button
+            type="button"
+            aria-label="Dismiss engine picker"
+            onClick={onDismiss}
+            className="engine-picker__dismiss"
+          >
+            ×
+          </button>
         </div>
-      </div>
+        {body}
+      </ResponsiveDialogSurface>
     );
 
   if (options.length === 0) {

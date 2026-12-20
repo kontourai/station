@@ -9,6 +9,150 @@
     "src-ui/src/components/ServerOlderLaunchCheck.tsx"
   ],
   "screens": {
+    "project-factory-dark-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+      "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
+    ],
+    "project-factory-dark-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+      "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
+    ],
+    "project-factory-light-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+      "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
+    ],
+    "project-factory-light-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactorySection.css",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryInventory.tsx",
+      "src-ui/src/views/project-settings/projectOpenFactoryClient.ts"
+    ],
+    "project-factory-off-dark-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "project-factory-off-dark-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "project-factory-off-light-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "project-factory-off-light-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "factory-rehearsal-off-dark-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "factory-rehearsal-off-dark-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "factory-rehearsal-off-light-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "factory-rehearsal-off-light-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
+    "factory-rehearsal-project-dark-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+      "src-ui/src/views/project-settings/openFactoryRunClient.ts"
+    ],
+    "factory-rehearsal-project-dark-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+      "src-ui/src/views/project-settings/openFactoryRunClient.ts"
+    ],
+    "factory-rehearsal-project-light-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+      "src-ui/src/views/project-settings/openFactoryRunClient.ts"
+    ],
+    "factory-rehearsal-project-light-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+      "src-ui/src/views/project-settings/openFactoryRunClient.ts"
+    ],
+    "factory-rehearsal-task-dark-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+      "src-ui/src/views/project-settings/openFactoryRunClient.ts",
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskOpenFactoryRunPanel.tsx"
+    ],
+    "factory-rehearsal-task-dark-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+      "src-ui/src/views/project-settings/openFactoryRunClient.ts",
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskOpenFactoryRunPanel.tsx"
+    ],
+    "factory-rehearsal-task-light-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+      "src-ui/src/views/project-settings/openFactoryRunClient.ts",
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskOpenFactoryRunPanel.tsx"
+    ],
+    "factory-rehearsal-task-light-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx",
+      "src-ui/src/views/project-settings/ProjectOpenFactoryRunsSection.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRehearsalSetup.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunDetail.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRunParts.tsx",
+      "src-ui/src/views/project-settings/OpenFactoryRuns.css",
+      "src-ui/src/views/project-settings/openFactoryRunClient.ts",
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskOpenFactoryRunPanel.tsx"
+    ],
+    "station-overview-dark-desktop": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
+    "station-overview-light-desktop": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
+    "station-overview-dark-mobile": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
+    "station-overview-light-mobile": [
+      "src-ui/src/views/station/StationOverview.tsx"
+    ],
     "connect-request-waiting-dark-desktop": [
       "src-ui/src/components/OnboardingGate.tsx"
     ],
@@ -327,6 +471,74 @@
       "src-ui/src/components/project-sidebar/ProjectSidebar.tsx",
       "src-ui/src/views/apps/AppsLibrary.css"
     ],
+    "task-benchmark-replay-dark-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkReplay.css",
+      "src-ui/src/views/task-workspace/taskBenchmarkRequest.ts"
+    ],
+    "task-benchmark-replay-dark-mobile": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkReplay.css",
+      "src-ui/src/views/task-workspace/taskBenchmarkRequest.ts"
+    ],
+    "task-benchmark-replay-light-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkReplay.css",
+      "src-ui/src/views/task-workspace/taskBenchmarkRequest.ts"
+    ],
+    "task-benchmark-replay-light-mobile": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkReplay.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkReplay.css",
+      "src-ui/src/views/task-workspace/taskBenchmarkRequest.ts"
+    ],
+    "task-benchmark-off-dark-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-off-dark-mobile": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-off-light-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-off-light-mobile": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-dark-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-dark-mobile": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-light-desktop": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
+    "task-benchmark-light-mobile": [
+      "src-ui/src/views/TaskWorkspaceView.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.tsx",
+      "src-ui/src/views/task-workspace/TaskBenchmarkPanel.css"
+    ],
     "task-capabilities-dark-desktop": [
       "src-ui/src/views/TaskWorkspaceView.tsx"
     ],
@@ -422,14 +634,19 @@
       "src-ui/src/views/connections-hub/ConnectStationDialog.tsx"
     ],
     "home": ["src-ui/src/views/HomeView.tsx"],
-    "agents": ["src-ui/src/views/AgentsView.tsx"],
+    "agents": [
+      "src-ui/src/views/AgentsView.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.css"
+    ],
     "skills": [
-      "src-ui/src/views/GuidanceView.tsx",
+      "src-ui/src/views/SkillsPage.tsx",
       "src-ui/src/views/SkillsView.tsx"
     ],
     "registry": [
       "src-ui/src/views/apps/AppsView.tsx",
       "src-ui/src/views/apps/DiscoverView.tsx",
+      "src-ui/src/views/apps/AppShowcase.tsx",
       "src-ui/src/views/apps/AppsLoadFailure.tsx"
     ],
     "connections": [
@@ -473,15 +690,26 @@
     "agent-editor": ["src-ui/src/views/AgentsView.tsx"],
     "agent-editor-not-runnable": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-home": ["src-ui/src/views/HomeView.tsx"],
-    "mobile-agents": ["src-ui/src/views/AgentsView.tsx"],
+    "mobile-agents": [
+      "src-ui/src/views/AgentsView.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.css"
+    ],
     "mobile-agent-editor-save-footer": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-agent-editor-project-control": ["src-ui/src/views/AgentsView.tsx"],
     "mobile-settings-overview": ["src-ui/src/views/SettingsView.tsx"],
-    "agents-empty": ["src-ui/src/views/AgentsView.tsx"],
+    "agents-empty": [
+      "src-ui/src/views/AgentsView.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.tsx",
+      "src-ui/src/views/agent-editor/AgentsListPage.css"
+    ],
     "command-palette-empty": ["src-ui/src/views/HomeView.tsx"],
     "motion-reduced-navigation": ["src-ui/src/views/AgentsView.tsx"],
     "motion-reduced-schedule-loading": ["src-ui/src/views/ScheduleView.tsx"],
-    "motion-reduced-schedule-modal": ["src-ui/src/views/ScheduleView.tsx"],
+    "motion-reduced-schedule-modal": [
+      "src-ui/src/views/ScheduleView.tsx",
+      "src-ui/src/components/scheduler/SchedulerJobDialog.tsx"
+    ],
     "motion-reduced-notification": ["src-ui/src/views/HomeView.tsx"],
     "motion-reduced-mobile-chat": [
       "src-ui/src/views/HomeView.tsx",
@@ -502,7 +730,10 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/modals/NewProjectModal.tsx"
     ],
-    "overlay-add-job-modal": ["src-ui/src/views/ScheduleView.tsx"],
+    "overlay-add-job-modal": [
+      "src-ui/src/views/ScheduleView.tsx",
+      "src-ui/src/components/scheduler/SchedulerJobDialog.tsx"
+    ],
     "overlay-confirm-dialog": ["src-ui/src/views/ScheduleView.tsx"],
     "overlay-mobile-sheet": [
       "src-ui/src/views/HomeView.tsx",
@@ -528,8 +759,16 @@
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
     ],
-    "overlay-toast": ["src-ui/src/views/HomeView.tsx"],
-    "overlay-toast-action": ["src-ui/src/views/HomeView.tsx"],
+    "overlay-toast": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.css"
+    ],
+    "overlay-toast-action": [
+      "src-ui/src/views/HomeView.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.tsx",
+      "src-ui/src/components/notifications/NotificationContainer.css"
+    ],
     "mobile-chat-dock-header-320": [
       "src-ui/src/views/HomeView.tsx",
       "src-ui/src/components/chat-dock/ChatDock.tsx"
@@ -1413,12 +1652,18 @@
       "src-ui/src/views/project-page/ProjectWaitingOnYouSource.tsx",
       "packages/contracts/src/task-overview.ts"
     ],
+    "project-overview-settings-dark-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
     "project-overview-groups-dark-mobile": [
       "src-ui/src/views/project-page/ProjectOverviewSection.tsx",
       "src-ui/src/views/project-page/ProjectOverviewSection.css",
       "src-ui/src/views/project-page/project-overview-model.ts",
       "src-ui/src/views/project-page/ProjectWaitingOnYouSource.tsx",
       "packages/contracts/src/task-overview.ts"
+    ],
+    "project-overview-settings-dark-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
     ],
     "project-overview-groups-light-desktop": [
       "src-ui/src/views/project-page/ProjectOverviewSection.tsx",
@@ -1427,12 +1672,18 @@
       "src-ui/src/views/project-page/ProjectWaitingOnYouSource.tsx",
       "packages/contracts/src/task-overview.ts"
     ],
+    "project-overview-settings-light-desktop": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
+    ],
     "project-overview-groups-light-mobile": [
       "src-ui/src/views/project-page/ProjectOverviewSection.tsx",
       "src-ui/src/views/project-page/ProjectOverviewSection.css",
       "src-ui/src/views/project-page/project-overview-model.ts",
       "src-ui/src/views/project-page/ProjectWaitingOnYouSource.tsx",
       "packages/contracts/src/task-overview.ts"
+    ],
+    "project-overview-settings-light-mobile": [
+      "src-ui/src/views/ProjectSettingsView.tsx"
     ],
     "project-row-actions-light-desktop": [
       "src-ui/src/components/project-sidebar/ProjectSidebarRow.tsx",

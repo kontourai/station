@@ -635,17 +635,17 @@ test("the chat workspace header names an open subagent as its parent chat's chil
                 title="Parent chat"
                 isMobile={false}
                 fullscreen
-                paletteOpen={false}
-                paletteId="chat-palette"
                 paletteAnchor={createRef()}
-                onSwitchChat={vi.fn()}
-                onBack={vi.fn()}
+                inbox={{
+                  column: true,
+                  open: false,
+                  needsYou: 0,
+                  working: 0,
+                  unread: 0,
+                  trigger: createRef(),
+                  onToggle: vi.fn(),
+                }}
                 details={{
-                  status: {
-                    word: '1 sub-agent',
-                    text: '1 sub-agent',
-                    tone: 'active',
-                  },
                   open: false,
                   trigger: createRef(),
                   onOpen: vi.fn(),
@@ -664,11 +664,9 @@ test("the chat workspace header names an open subagent as its parent chat's chil
     document.querySelector<HTMLElement>(
       '.chat-workspace-header',
     ) as HTMLElement;
+  expect(within(header()).getByText('Parent chat')).toBeTruthy();
   expect(
-    within(header()).getByRole('button', { name: 'Switch chat: Parent chat' }),
-  ).toBeTruthy();
-  expect(
-    within(header()).getByRole('button', { name: /^Details/ }),
+    within(header()).getByRole('button', { name: /^Changes/ }),
   ).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Open nested' }));
   const trail = await within(header()).findByRole('navigation', {
@@ -732,13 +730,7 @@ test("the chat workspace header names an open subagent as its parent chat's chil
   } finally {
     await browser.close();
   }
-  // The parent's title switcher, status and changes describe the chat underneath.
-  expect(
-    within(header()).queryByRole('button', { name: /^Switch chat/ }),
-  ).toBeNull();
-  expect(
-    within(header()).queryByRole('button', { name: /^Details/ }),
-  ).toBeNull();
+  // Changes belong to the parent beneath the subagent.
   expect(
     within(header()).queryByRole('button', { name: /^Changes/ }),
   ).toBeNull();
@@ -748,11 +740,9 @@ test("the chat workspace header names an open subagent as its parent chat's chil
   expect(
     screen.queryByRole('navigation', { name: 'Chat breadcrumb' }),
   ).toBeNull();
+  expect(within(header()).getByText('Parent chat')).toBeTruthy();
   expect(
-    within(header()).getByRole('button', { name: 'Switch chat: Parent chat' }),
-  ).toBeTruthy();
-  expect(
-    within(header()).getByRole('button', { name: /^Details/ }),
+    within(header()).getByRole('button', { name: /^Changes/ }),
   ).toBeTruthy();
 });
 
@@ -843,8 +833,16 @@ test('mid-run user records stay in the run as muted notices, and a result with n
     return button;
   });
   fireEvent.click(summary);
-  const activity = await screen.findByRole('dialog');
-  expect(await within(activity).findByText(/Tool result/)).toBeTruthy();
+  const activity = document.getElementById(
+    summary.getAttribute('aria-controls') ?? '',
+  );
+  if (!activity || !transcript.contains(activity)) {
+    throw new Error('Expected tool activity inside the child transcript');
+  }
+  const result = await within(activity).findByText(/Tool result/, {
+    selector: '.tool-call__label',
+  });
+  expect(result.closest('.tool-call')).toBeTruthy();
   const prose = [
     ...transcript.querySelectorAll(
       '[data-message-role="assistant"] .markdown-content, [data-message-role="assistant"] p:not(.message-notice)',

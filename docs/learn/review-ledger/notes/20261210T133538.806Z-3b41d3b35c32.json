@@ -1,0 +1,25 @@
+{
+  "revision": "486d87d95319a426f11d020604db022dfcdbc302",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Home error boundary configuration. Home still uses the same pane and continuation route. Retry stays available as the primary recovery, and Close Home still navigates to the continuation or Settings. Home data reads, permission checks and transfer behavior are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Reviewed the Home error boundary configuration. Home still uses the same pane and continuation route. Retry stays available as the primary recovery, and Close Home still navigates to the continuation or Settings. Home data reads, permission checks and transfer behavior are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/home-transfer-controller.md","note":"Reviewed the Home error boundary configuration. Home still uses the same pane and continuation route. Retry stays available as the primary recovery, and Close Home still navigates to the continuation or Settings. Home data reads, permission checks and transfer behavior are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/private-runner-partition.md","note":"Reviewed the Home error boundary configuration. Home still uses the same pane and continuation route. Retry stays available as the primary recovery, and Close Home still navigates to the continuation or Settings. Home data reads, permission checks and transfer behavior are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/product-law-authoring.md","note":"Reviewed the Home error boundary configuration. Home still uses the same pane and continuation route. Retry stays available as the primary recovery, and Close Home still navigates to the continuation or Settings. Home data reads, permission checks and transfer behavior are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/repository-layout.md","note":"Reviewed the Home error boundary configuration. Home still uses the same pane and continuation route. Retry stays available as the primary recovery, and Close Home still navigates to the continuation or Settings. Home data reads, permission checks and transfer behavior are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Reviewed the Home error boundary configuration. Home still uses the same pane and continuation route. Retry stays available as the primary recovery, and Close Home still navigates to the continuation or Settings. Home data reads, permission checks and transfer behavior are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/work-board-security.md","note":"Reviewed the Home error boundary configuration. Home still uses the same pane and continuation route. Retry stays available as the primary recovery, and Close Home still navigates to the continuation or Settings. Home data reads, permission checks and transfer behavior are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/workspace-packages.md","note":"Reviewed the Home error boundary configuration. Home still uses the same pane and continuation route. Retry stays available as the primary recovery, and Close Home still navigates to the continuation or Settings. Home data reads, permission checks and transfer behavior are unchanged.","inputs":["src-ui/src/views/HomeView.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Checked the optional recovery preference used by Home. The shared failure card still renders ErrorState, technical details and the configured actions. The default back or retry behavior remains the same for other panes.","inputs":["src-ui/src/workspace-panes/WorkspacePaneFailure.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "de6936119e4b78f5129cfcd8c54a27ac6e79f56c",
+
+  "notes": [
+    {"path":"README.md","note":"Checked the contributor receipt link in the README. Masking applies to captured text and leaves commit binding, workspace digests and reuse eligibility unchanged.","inputs":["docs/reference/verification-receipts.md"]}
+  ]
+}

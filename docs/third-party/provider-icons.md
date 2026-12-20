@@ -1,7 +1,11 @@
 # Provider and integration icons
 
 `BrandIcon` renders bundled provider marks. Claude Code, Codex/OpenAI, Pi,
-Kiro and OpenCode use inline paths from the lazy-loaded `BrandMarks.tsx`.
+Kiro and OpenCode use inline paths from the lazy-loaded `BrandMarks.tsx`. The
+first-run engine cards on Home fetch it only after the first view
+(`markAfterHomePaint`): once Home's start composer has painted when the page
+opened on it, and at once when it opened on a chat or the open dock. Their
+tiles keep their size until the marks arrive.
 Muse Code, Cursor, Goose and Qwen Code use local SVG image assets under
 `src-ui/public/provider-icons/`. The Claude, Codex, Pi, Kiro, and OpenCode path data is taken from
 each provider's own published asset, retrieved 2026-09-25:
@@ -57,6 +61,17 @@ Hermes Agent uses `website/static/img/favicon.svg` from the
 `NousResearch/hermes-agent` repository at commit
 `05348a3094a2356b9a271a2f22cdd6711c9952b8`.
 
+The issue importer and Task views use the GitHub, Jira and Linear marks from
+the same Simple Icons 16.28.0 revision cited above (`icons/github.svg`,
+`icons/jira.svg`, `icons/linear.svg`, CC0-1.0). Station bundles these files
+locally and renders them as foreground masks alongside text. A vendor mark
+identifies the source of a link. It does not establish account access.
+
+The remote access guide uses the Tailscale, Caddy and Cloudflare marks from
+the same Simple Icons 16.28.0 revision (CC0-1.0). The bundled files match
+`icons/tailscale.svg`, `icons/caddy.svg` and `icons/cloudflare.svg` there.
+Choosing a provider displays setup guidance locally and makes no provider request.
+
 The names and marks remain the property of their respective owners; their use
 identifies compatible engines and does not imply endorsement or identical
 capabilities.
@@ -72,6 +87,6 @@ and serves `X-Content-Type-Options: nosniff`. Missing or rejected assets return
 no image and the shared renderer deterministically uses a bundled mark or
 initials instead.
 
-The composer Run setup trigger requests the generic Agent glyph instead of
+The composer settings trigger requests the generic Agent glyph instead of
 initials when Agent artwork and a bundled mark are unavailable. Other callers
 retain their existing fallback. Matching Agent and engine marks appear once.

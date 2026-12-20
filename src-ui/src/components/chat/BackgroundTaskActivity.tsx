@@ -248,13 +248,13 @@ export function backgroundStripLabel({
  * already show, all in one card.
  *
  * Each running task appears once in the transcript. A task the transcript
- * already shows (`shownTaskIds`: a subagent card, or a running call in a
+ * already shows (a subagent card, or a running call in a
  * tool batch) is counted "above" and not listed again here.
  */
 export function ChatBackgroundStrip({
   chatThreadId,
   source,
-  shownTaskIds,
+  collectShownTaskIds,
   localTasks,
   serverCount,
   liveStatusUnavailable,
@@ -266,7 +266,7 @@ export function ChatBackgroundStrip({
    * Running work the transcript already shows: subagent cards (child and
    * spawning call ids) and the tool calls of its batches.
    */
-  shownTaskIds?: ReadonlySet<string>;
+  collectShownTaskIds: () => ReadonlySet<string>;
   /** The chat's own engine children (`ChatSession.backgroundTasks`). */
   localTasks: readonly ChatBackgroundTask[];
   /** Station's count of the conversation's running child work. */
@@ -280,7 +280,13 @@ export function ChatBackgroundStrip({
   // The pill names the same work: with no child known here or to Station,
   // nothing continues in the background (a lone running call shows in its
   // batch).
-  if (!namedBackgroundWork(work) && serverCount === 0) return null;
+  const visible = serverCount > 0 || work.some(isChildWork);
+  const needsIds = visible && work.length > 0;
+  const shownTaskIds = useMemo(
+    () => (needsIds ? collectShownTaskIds() : undefined),
+    [needsIds, collectShownTaskIds],
+  );
+  if (!visible) return null;
   const shownAbove = (entry: BackgroundTaskEntry) =>
     shownTaskIds?.has(entry.id) === true;
   const current = backgroundStripLabel({ work, shownAbove, serverCount });

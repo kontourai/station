@@ -1,24 +1,21 @@
-import {
-  agentId,
-  engineConnectionId,
-} from '@kontourai/station-contracts/agent-identity';
 import { STAGED_CONVERSATION_HANDOFF_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import type { ClientRequestOptions } from '@kontourai/station-sdk/client';
-import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useRef, useState } from 'react';
 import {
   activeChatsStore,
   useActiveChatActions,
 } from '../../contexts/ActiveChatsContext';
 import type { AgentData } from '../../contexts/AgentsContext';
-import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';
-import type { useChatInput } from '../../hooks/useChatInput';
 import type { StagedHandoffAttempt } from '../../lib/staged-handoff-attempt-store';
 import { stagedHandoffRecovery } from '../../lib/staged-handoff-recovery';
 import type { ChatSession } from '../../types';
 import { describeStationFailure } from '../../utils/stationFailure';
+import type {
+  StagedAgentComposer,
+  StagedAgentSelection,
+} from './stagedAgentSubmission';
 
 function isStationRefusal(error: unknown, status?: number): boolean {
   return (
@@ -32,15 +29,6 @@ function isStationRefusal(error: unknown, status?: number): boolean {
     (!('outcome' in error) || error.outcome !== 'indeterminate')
   );
 }
-
-type Selection = {
-  agent: AgentData;
-  executionAgent?: AgentData;
-  connectionId?: string;
-  sourceSessionId: string;
-  modelId?: string;
-  options: Record<string, unknown>;
-};
 
 export function useStagedAgentChange({
   apiBase,
@@ -56,14 +44,7 @@ export function useStagedAgentChange({
 }: {
   apiBase: string;
   chat: ChatSession | null;
-  composer: Pick<
-    ReturnType<typeof useChatInput>,
-    | 'prepareOutgoingText'
-    | 'attachments'
-    | 'attachmentStages'
-    | 'handleClearInput'
-    | 'cancelAttachmentStage'
-  >;
+  composer: StagedAgentComposer;
   scope: ClientRequestOptions['requestScope'];
   scopeIsCurrent?: () => boolean;
   recoveryAuthority?: string;
@@ -95,7 +76,10 @@ export function useStagedAgentChange({
     chat?.conversationId && recoveryAuthority
       ? stagedHandoffRecovery.read(key)
       : undefined;
-  const [plan, setPlan] = useState<{ key: string; selection: Selection }>();
+  const [plan, setPlan] = useState<{
+    key: string;
+    selection: StagedAgentSelection;
+  }>();
   const [attemptState, setAttemptState] = useState<{
     key: string;
     sending: boolean;
@@ -294,11 +278,11 @@ export function useStagedAgentChange({
       const [
         { createStagedHandoffTransport },
         { outboundDispatch },
-        { acceptConversationHandoffUiState },
+        { prepareStagedAgentSubmission, acceptStagedAgentSubmission },
       ] = await Promise.all([
         import('../conversation/conversation-transport'),
         import('../../lib/outboundQueue'),
-        import('./conversationHandoffUiState'),
+        import('./stagedAgentSubmission'),
       ]);
       const transport = createStagedHandoffTransport(
         apiBase,
@@ -358,87 +342,15 @@ export function useStagedAgentChange({
       let submission = retry;
       if (!submission) {
         if (!selected) return;
-        const prepared = await composer.prepareOutgoingText();
-        if (!prepared) return;
-        if ('refused' in prepared) {
-          report(prepared.refused);
-          return;
-        }
-        const { attachments, attachmentStages } = composer;
-        if (
-          attachments.some((file) => !file.data) ||
-          attachmentStages.some(
-            (stage) =>
-              stage.state !== 'complete' ||
-              !attachments.some(
-                (file) => file.id === stage.clientAttachmentId && file.data,
-              ),
-          )
-        ) {
-          report(
-            'Reattach the files in this draft before sending to the new Agent.',
-          );
-          return;
-        }
-        const { inlineComposerAttachments } = await import(
-          '../../lib/attachment-staging-queue'
-        );
-        if (!prepared.text.trim() && !attachments.length) return;
-        if (prepared.draft.startsWith('/')) {
-          report('Undo the Agent change before sending a command.');
-          return;
-        }
-        const idempotencyKey = randomCorrelationId();
-        const model = {
-          override: selected.modelId,
-          options: Object.keys(selected.options).length
-            ? selected.options
-            : undefined,
-        };
-        submission = {
+        submission = await prepareStagedAgentSubmission({
+          selected,
+          composer,
           key,
-          draft: prepared.draft,
-          quotes: prepared.quotes,
-          attachmentIds: attachments.map((file) => file.id),
-          request: {
-            idempotencyKey,
-            clientTurnId: `handoff:${idempotencyKey}`,
-            message: prepared.text,
-            ambientContext,
-            attachments: inlineComposerAttachments(attachments),
-            stagedHandoff: {
-              expectedCurrentSessionId: selected.sourceSessionId,
-              contextPolicy: 'continue-from-history',
-            },
-            target: {
-              environment: { kind: 'current' },
-              agent: selected.executionAgent
-                ? {
-                    kind: 'agent-execution-override',
-                    agent: selected.agent.slug,
-                    executionAgent: selected.executionAgent.slug,
-                    expectedDefinitionFingerprint:
-                      selected.agent.definitionFingerprint,
-                  }
-                : agentId(selected.agent.slug),
-              expectedEngine: selected.connectionId
-                ? {
-                    kind: 'connection',
-                    connectionId: engineConnectionId(selected.connectionId),
-                  }
-                : { kind: 'station' },
-              model,
-              ...(chat.projectSlug
-                ? {
-                    workspace: {
-                      kind: 'project',
-                      projectSlug: chat.projectSlug,
-                    },
-                  }
-                : {}),
-            },
-          },
-        };
+          projectSlug: chat.projectSlug,
+          ambientContext,
+          report,
+        });
+        if (!submission) return;
       }
       const exact = submission;
       const result = await outboundDispatch.fenceConversationHandoff(
@@ -487,60 +399,14 @@ export function useStagedAgentChange({
         return;
       }
       if (!scopeIsCurrent()) return;
-      const state = activeChatsStore.getSnapshot()[chat.id];
-      const receipt = result.value.handoff;
-      if (state?.currentSessionId === receipt.predecessorSessionId) {
-        updateChat(
-          chat.id,
-          acceptConversationHandoffUiState(
-            state,
-            agents.find((agent) => agent.slug === receipt.target.agentId),
-            receipt,
-            agents.find(
-              (agent) => agent.slug === receipt.target.executionAgentId,
-            ),
-          ),
-        );
-      }
-      if (
-        state?.currentSessionId !== receipt.predecessorSessionId &&
-        state?.currentSessionId !== receipt.currentSessionId
-      ) {
-        await clearAttempt(exact.request.idempotencyKey);
-        setPlan(undefined);
-        onAccepted();
-        return;
-      }
-      const quotes = chatDraftsStore.getQuotes(chat.id);
-      if (
-        state?.input === exact.draft &&
-        quotes.every((quote) => exact.quotes.includes(quote))
-      ) {
-        composer.handleClearInput();
-      }
-      chatDraftsStore.consumeQuotes(chat.id, exact.quotes);
-      if (state && exact.attachmentIds.length) {
-        const consumed = new Set(
-          state.attachments
-            .filter((file) =>
-              exact.attachmentIds.some(
-                (id, index) =>
-                  id === file.id &&
-                  exact.request.attachments?.[index]?.dataUrl === file.data,
-              ),
-            )
-            .map((file) => file.id),
-        );
-        for (const id of consumed) void composer.cancelAttachmentStage(id);
-        updateChat(chat.id, {
-          attachments: state.attachments.filter(
-            (file) => !consumed.has(file.id),
-          ),
-          attachmentStages: (state.attachmentStages ?? []).filter(
-            (stage) => !consumed.has(stage.clientAttachmentId),
-          ),
-        });
-      }
+      acceptStagedAgentSubmission({
+        chatId: chat.id,
+        composer,
+        exact,
+        receipt: result.value.handoff,
+        agents,
+        updateChat,
+      });
       await clearAttempt(exact.request.idempotencyKey);
       setPlan(undefined);
       onAccepted();

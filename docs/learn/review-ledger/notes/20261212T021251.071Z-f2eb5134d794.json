@@ -1,0 +1,7 @@
+{
+  "revision": "0b4840cfaaaf078050209e36c09b8811b375a376",
+
+  "notes": [
+    {"path":"packages/monument/CONTEXT.md","note":"#6292 adds a read of unresolved request.opened events to the Session wait route (session-agent-control.ts) and tests for it. Monument's waiting-input retirement and delivery claims are unchanged: the route only reads the existing request state, it never records, retires or answers a request.","inputs":["packages/monument/CONTEXT.md","src-server/routes/orchestration/session-agent-control.ts","src-server/runtime/routes/__tests__/runtime-routes-station-control-session-control.test.ts"]}
+  ]
+}

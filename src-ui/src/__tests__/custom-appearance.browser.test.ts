@@ -47,8 +47,11 @@ function App() {
     React.createElement('svg', { width: 20, height: 20 },
       React.createElement('path', { id: 'probe-path', d: 'M0 0 L10 10' })),
     React.createElement('aside', { 'data-region': 'right' },
-      React.createElement('div', { className: 'chat-dock__content-area' },
-        React.createElement('div', { id: 'dock-transcript', 'data-surface': 'transcript' }, 'Conversation'))),
+      React.createElement('div', { className: 'chat-dock__workspace' },
+        React.createElement('aside', { className: 'chat-dock-inbox' }, 'Inbox'),
+        React.createElement('div', { className: 'chat-dock__content-area' },
+          React.createElement('div', { id: 'dock-transcript', 'data-surface': 'transcript' }, 'Conversation')),
+        React.createElement('aside', { className: 'session-context-card' }, 'This chat'))),
     open && React.createElement(PermissionRequestModal, {
       request: { pluginName: 'demo', permissions: [] },
       onApprove: () => events.push('approve'),
@@ -193,11 +196,141 @@ describe('custom appearance in Chromium', () => {
     expect(await bodySize()).not.toBe('18px');
   });
 
+  test('the dock keeps the page covered while its inline panes share a background', async () => {
+    const base = await page.addStyleTag({
+      content: `:root { --k-bg: #101820; --k-panel: #16212c }
+        .chat-dock-inbox, .session-context-card { background-color: var(--k-panel); }`,
+    });
+    const colors = () =>
+      page
+        .locator('.chat-dock-inbox, .session-context-card')
+        .evaluateAll((panes) =>
+          panes.map((pane) => getComputedStyle(pane).backgroundColor),
+        );
+    const solid = ['rgb(22, 33, 44)', 'rgb(22, 33, 44)'];
+    try {
+      expect(await colors()).toEqual(solid);
+      await harness('setVisual', { landscape: 1, panelOpacity: 0.5 });
+      const tint = await colors();
+      expect(tint).toHaveLength(2);
+      expect(tint[0]).toBe(tint[1]);
+      expect(tint[0]).toMatch(/0\.3\)$/);
+      expect(
+        await page
+          .locator('.chat-dock__workspace')
+          .evaluate((el) => getComputedStyle(el).backgroundColor),
+      ).toBe('rgb(16, 24, 32)');
+      await harness('showApproval', true);
+      expect(await colors()).toEqual(solid);
+      await harness('showApproval', false);
+      expect(await colors()).toEqual(tint);
+      await harness('setActive', null);
+      expect(await colors()).toEqual(solid);
+    } finally {
+      await harness('showApproval', false);
+      await harness('setActive', null);
+      await base.evaluate((element) =>
+        element.parentNode?.removeChild(element),
+      );
+    }
+  });
+
+  test('photos leave gaps visible and protect reading surfaces across theme switches', async () => {
+    const style = await page.addStyleTag({
+      content: `${readFileSync(resolve(REPO_ROOT, 'src-ui/src/tokens.css'), 'utf8')}
+        ${readFileSync(resolve(REPO_ROOT, 'src-ui/src/components/inbox-row/InboxRow.css'), 'utf8')}
+        :root { --k-bg:#0a0e13; --k-panel:#101820; --bg-tertiary:#283040; }
+        :root.light-photo { --k-bg:#f5f4ef; --k-panel:#ffffff; }`,
+    });
+    const dock = page.locator('.chat-dock__workspace');
+    const rows = dock.locator('[data-photo-probe]');
+    const colors = () =>
+      rows.evaluateAll((elements) =>
+        elements.map((el) => getComputedStyle(el).backgroundColor),
+      );
+    const photo = () =>
+      dock.evaluate((el) => getComputedStyle(el).backgroundImage);
+    try {
+      const dataUrl = await dock.evaluate((el) => {
+        for (const [parent, name] of [
+          ['.chat-dock-inbox', 'inbox-row'],
+          ['#dock-transcript', 'message-row'],
+          ['.session-context-card', 'session-context-card__rows'],
+        ] as const) {
+          const row = document.createElement('div');
+          row.dataset.photoProbe = '';
+          row.className = name;
+          if (name === 'message-row') row.dataset.surface = 'message';
+          el.querySelector(parent)!.append(row);
+        }
+        const canvas = document.createElement('canvas');
+        canvas.width = 2;
+        canvas.height = 1;
+        const context = canvas.getContext('2d')!;
+        context.fillRect(0, 0, 1, 1);
+        context.fillStyle = 'white';
+        context.fillRect(1, 0, 1, 1);
+        return canvas.toDataURL();
+      });
+      await harness('setVisual', {
+        background: { dataUrl, size: 'tile', position: 'center', dim: 0 },
+        panelOpacity: 0.5,
+      });
+      expect(await photo()).toContain(dataUrl);
+      expect(await colors()).toEqual([
+        'rgb(16, 24, 32)',
+        'rgb(10, 14, 19)',
+        'rgb(16, 24, 32)',
+      ]);
+      const inboxRow = dock.locator('.inbox-row[data-photo-probe]');
+      await inboxRow.evaluate((el) =>
+        el.classList.add('inbox-row--touch', 'is-current'),
+      );
+      expect((await colors())[0]).toBe('rgb(40, 48, 64)');
+      await inboxRow.evaluate((el) => el.classList.remove('is-current'));
+      await page.evaluate(() =>
+        document.documentElement.classList.add('light-photo'),
+      );
+      expect(await colors()).toEqual([
+        'rgb(255, 255, 255)',
+        'rgb(245, 244, 239)',
+        'rgb(255, 255, 255)',
+      ]);
+      await page.emulateMedia({ contrast: 'more' });
+      expect(await photo()).toBe('none');
+      await page.emulateMedia({
+        contrast: 'no-preference',
+        forcedColors: 'active',
+      });
+      expect(await photo()).toBe('none');
+      await page.emulateMedia({ forcedColors: 'none' });
+      expect(await photo()).toContain(dataUrl);
+      await harness('setVisual', { landscape: 0.65 });
+      expect(await colors()).toEqual(Array(3).fill('rgba(0, 0, 0, 0)'));
+    } finally {
+      await page.emulateMedia({
+        contrast: 'no-preference',
+        forcedColors: 'none',
+      });
+      await harness('setActive', null);
+      await rows.evaluateAll((elements) =>
+        elements.forEach((el) => el.remove()),
+      );
+      await page.evaluate(() =>
+        document.documentElement.classList.remove('light-photo'),
+      );
+      await style.evaluate((element) =>
+        element.parentNode?.removeChild(element),
+      );
+    }
+  });
+
   test('a typed raster background remains visible in a sibling dock when mobile hides main content', async () => {
     const image =
       'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jU1sAAAAASUVORK5CYII=';
     const backdrop = await page.addStyleTag({
-      content: ':root {--k-bg:#101820;--k-panel:#16212c}',
+      content: `:root {--k-bg:#101820;--k-panel:#16212c}
+        .chat-dock__content-area, #dock-transcript {background-color: var(--k-panel)}`,
     });
     try {
       await page.setViewportSize({ width: 390, height: 844 });
@@ -214,15 +347,31 @@ describe('custom appearance in Chromium', () => {
         (element as HTMLElement).style.display = 'none';
       });
       expect(await page.locator('#dock-transcript').isVisible()).toBe(true);
+      const surfaceColors = () =>
+        page
+          .locator('.chat-dock__content-area, #dock-transcript')
+          .evaluateAll((elements) =>
+            elements.map(
+              (element) => getComputedStyle(element).backgroundColor,
+            ),
+          );
+      expect(await surfaceColors()).toEqual([
+        'rgba(0, 0, 0, 0)',
+        'rgba(0, 0, 0, 0)',
+      ]);
       expect(
         await page
-          .locator('#dock-transcript')
+          .locator('.chat-dock__workspace')
           .evaluate((element) => getComputedStyle(element).backgroundImage),
       ).toContain('data:image/png;base64,');
       await harness('showApproval', true);
+      expect(await surfaceColors()).toEqual([
+        'rgb(22, 33, 44)',
+        'rgb(22, 33, 44)',
+      ]);
       expect(
         await page
-          .locator('#dock-transcript')
+          .locator('.chat-dock__workspace')
           .evaluate((element) => getComputedStyle(element).backgroundImage),
       ).toBe('none');
       await harness('showApproval', false);
@@ -247,12 +396,10 @@ describe('custom appearance in Chromium', () => {
       property,
     );
   const harness = <T>(fn: string, ...args: unknown[]) =>
-    page.evaluate(
-      ({ fn, args }) =>
-        // biome-ignore lint/suspicious/noExplicitAny: fixture bridge.
-        (window as any).harness[fn](...args) as T,
-      { fn, args },
-    );
+    page.evaluate(({ fn, args }) => (window as any).harness[fn](...args) as T, {
+      fn,
+      args,
+    });
 
   test('the guard drops escaped, obfuscated and indirect fetches and keeps the rest', async () => {
     const hostile = [

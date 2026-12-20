@@ -23,21 +23,30 @@
  *  - `viewers-desk` b-project, audience: role `viewer` only        -> hidden
  *  - `elsewhere`   a-project, audience: members holding `view`     -> hidden
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  writeFileSync,
+} from 'node:fs';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { serve } from '@hono/node-server';
 import { AGENT_AUDIENCE_VERSION } from '@kontourai/station-contracts/agent';
+import { engineConnectionId } from '@kontourai/station-contracts/agent-identity';
 import {
   DEPLOYMENT_AUTHENTICATION_VERSION,
   type DeploymentAuthenticationProvider,
 } from '@kontourai/station-contracts/deployment-authentication';
+import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
 import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { ensureStationHomeSchemaSync } from '../../../domain/home-schema-gate.js';
 import { __resetStationServerSelfAttestationForTests } from '../../../security/station-server-scope.js';
 import { AgentService } from '../../../services/agents/agent-service.js';
 import {
@@ -45,6 +54,7 @@ import {
   wireApprovalInboxNotifications,
 } from '../../../services/approvals/approval-inbox.js';
 import { ApprovalRegistry } from '../../../services/approvals/approval-registry.js';
+import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import {
   DeploymentAuthenticationService,
   deploymentAccountPrincipal,
@@ -63,6 +73,7 @@ import {
   api,
   withStationControlCallerContext,
 } from '../../../tools/station-control-shared.js';
+import { createLogger } from '../../../utils/logger.js';
 import {
   agentCatalogForCaller,
   installAgentAudienceGate,
@@ -78,9 +89,10 @@ const support = vi.hoisted(() => ({
   notifications: undefined as Record<string, unknown> | undefined,
 }));
 
-vi.mock('../runtime-route-support.js', () => {
+vi.mock('../runtime-route-support.js', async (importOriginal) => {
   const stub = new Proxy({}, { get: () => () => undefined });
   return {
+    ...(await importOriginal<typeof import('../runtime-route-support.js')>()),
     configureRuntimeSupportServices: () => ({
       schedulerService: stub,
       notificationService: stub,
@@ -89,7 +101,6 @@ vi.mock('../runtime-route-support.js', () => {
       webPushEnabled: false,
       ...support.notifications,
     }),
-    createRuntimeSystemRouteDeps: () => stub,
   };
 });
 
@@ -136,6 +147,7 @@ const AGENTS = {
     name: 'Ops only',
     prompt: 'OPS-PRIVATE-PROMPT',
     project: 'b-project',
+    execution: { agentConnectionId: 'missing-engine' },
   },
   'viewers-desk': {
     name: 'Viewers desk',
@@ -172,7 +184,8 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
 
   async function setup(memberRole: 'contributor' | 'admin' = 'contributor') {
     __resetStationServerSelfAttestationForTests();
-    const home = makeTempDir('station-agent-audience-');
+    const home = realpathSync(makeTempDir('station-agent-audience-'));
+    ensureStationHomeSchemaSync(home);
 
     // Real session records: each session's owner is its start record.
     const store = new EventStore(join(home, 'orchestration.sqlite'));
@@ -339,6 +352,10 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     const mcpProbe = vi.fn();
     const context = deepStub({
       approvalRegistry,
+      featurePreviews: new FeaturePreviewRegistry(
+        home,
+        createLogger({ name: 'agent-audience-test' }),
+      ),
       projectMembership: membership.service,
       projectSharedTasks: membership.sharedTasks,
       deploymentAuthentication: {
@@ -361,20 +378,32 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
       agentService,
+      getAgentConfigurationRevision: () => 1,
       getVoltAgent: () => ({ getAgents: async () => [] }),
       applyAgentConfigurationMutation: undefined,
       getLiveAppConfig: () => ({}),
       providerService: deepStub({ listProviderConnections: () => [] }),
       connectionService: deepStub({
         checkGatedModelConnectionIds: () => new Set<string>(),
-        listRuntimeConnections: async () => [
+        listRuntimeConnections: async (): Promise<AgentConnectionView[]> => [
           {
-            id: 'claude',
+            id: engineConnectionId('claude'),
             name: 'Claude Code',
-            engineId: 'claude',
             kind: 'agent',
+            type: 'claude',
             enabled: true,
             capabilities: ['agent-runtime'],
+            config: { engineId: 'claude' },
+            status: 'ready',
+            prerequisites: [],
+            setup: { state: 'ready', detected: true, configured: true },
+          },
+        ],
+        listEngineConnectionIdentities: async () => [
+          {
+            id: engineConnectionId('claude'),
+            engineId: 'claude',
+            type: 'claude',
           },
         ],
       }),
@@ -674,19 +703,28 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
         404,
         'Agent not found',
       ]);
-      const chat = await asAccount(
-        base,
+      for (const path of [
         '/api/orchestration/chat',
-        json({
-          target: { environment: { kind: 'current' }, agent: slug },
-          input: 'hello',
-        }),
-      );
-      expect([slug, chat.status, chat.body?.error]).toEqual([
-        slug,
-        404,
-        'Agent not found',
-      ]);
+        '/api/orchestration/chat/with-private-memory',
+      ]) {
+        const chat = await asAccount(
+          base,
+          path,
+          json({
+            target: { environment: { kind: 'current' }, agent: slug },
+            message: 'hello',
+            ...(path.endsWith('/with-private-memory')
+              ? { initialChatMemoryMode: 'temporary' }
+              : {}),
+          }),
+        );
+        expect([path, slug, chat.status, chat.body?.error]).toEqual([
+          path,
+          slug,
+          404,
+          'Agent not found',
+        ]);
+      }
     }
     const invokeAdmitted = await asAccount(
       base,
@@ -783,6 +821,57 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     expect(slugs((await asAccount(base, '/api/agents')).body)).toEqual([]);
     expect((await asAccount(base, '/api/agents/concierge')).status).toBe(404);
     expect(slugs((await asTool('b-agent', '/agents')).body)).toEqual([]);
+  });
+
+  test('Agent tool review uses the signed-in person on create, edit and attach', async () => {
+    const { base, configLoader } = await setup('admin');
+    for (const id of ['reports', 'notes']) {
+      await configLoader.saveIntegration(id, {
+        id,
+        kind: 'mcp',
+        transport: 'stdio',
+        command: 'node',
+        enabled: true,
+      });
+    }
+    const write = (body: unknown, method = 'POST') => ({
+      method,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    const create = write({
+      slug: 'review-helper',
+      name: 'Review helper',
+      prompt: 'Help review changes.',
+      tools: { mcpServers: ['reports'] },
+    });
+    // A Project admin has no Station-wide Agent editing rights.
+    expect((await asAccount(base, '/agents', create)).status).toBe(403);
+    const saved = await asOperator(base, '/agents', create);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(201);
+    expect(saved.body.data.tools.askBeforeUse).toContain('mcp/reports/*');
+    const path = '/agents/review-helper';
+    const edited = await asOperator(
+      base,
+      path,
+      write(
+        {
+          tools: { mcpServers: ['notes'] },
+        },
+        'PUT',
+      ),
+    );
+    expect(edited.status, JSON.stringify(edited.body)).toBe(200);
+    expect(edited.body.data.tools.askBeforeUse).toContain('mcp/notes/*');
+    const attached = await asOperator(
+      base,
+      `${path}/tools`,
+      write({ toolId: 'reports' }),
+    );
+    expect(attached.status, JSON.stringify(attached.body)).toBe(200);
+    expect(
+      (await configLoader.loadAgent('review-helper'))?.tools?.mcpServers,
+    ).toEqual(['notes', 'reports']);
   });
 
   test('the operator’s own requests are unchanged: every Agent, through the Agent routes', async () => {
@@ -958,6 +1047,10 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     expect(boot.body.sections.agents).toEqual({
       data: { success: true, data: [memberConcierge] },
     });
+    // A failed capabilities read would leave part of this disclosure check empty.
+    expect(boot.body.sections.capabilities.data?.runtime).toEqual(
+      expect.any(String),
+    );
     // No hidden Agent's name, and no Agent's prompt or tools, anywhere in it.
     expect(JSON.stringify(boot.body)).not.toMatch(
       /PRIVATE-PROMPT|private-crm|Ops only|Viewers desk|Elsewhere/,
@@ -970,6 +1063,18 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
       ['concierge', 'elsewhere', 'ops-only', 'viewers-desk'].sort(),
     );
     expect(catalog.some((agent) => agent.kind === 'member-agent')).toBe(false);
+    const live = await asOperator(base, '/api/agents');
+    expect(live.status).toBe(200);
+    const unavailable = catalog.find((agent) => agent.slug === 'ops-only');
+    expect(unavailable).toMatchObject({
+      available: false,
+      unavailableReason: expect.any(String),
+    });
+    expect(unavailable).toEqual(
+      live.body.data.find(
+        (agent: { slug: string }) => agent.slug === 'ops-only',
+      ),
+    );
   });
 
   test('a member’s /api/boot carries the member Project catalogue that GET /api/projects gives it; the operator’s boot is unchanged', async () => {
@@ -1122,6 +1227,18 @@ describe('configureRuntimeRoutes: an Agent is listed and usable only by its audi
     );
     expect([answered.status, answered.body]).toEqual([200, { success: true }]);
     expect(approvalRegistry.has('live-approval')).toBe(false);
+  });
+
+  test('a Project member cannot obtain Inbox reply or approval controls before sending anything', async () => {
+    const { base } = await setup();
+    for (const resource of ['input-requests', 'requests']) {
+      const read = await asAccount(
+        base,
+        `/api/orchestration/sessions/fixture-thread/${resource}/fixture-request?eventId=fixture-event`,
+      );
+      expect(read.status).toBe(403);
+      expect(read.body?.code).toBe('member_agent_turns_unavailable');
+    }
   });
 
   test('an account whose authentication is unavailable is refused before boot or the Agent list answers', async () => {

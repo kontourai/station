@@ -4,9 +4,9 @@ import {
   describeReadFailure,
   describeReadFailureDetail,
   READ_FAILURE_FALLBACK,
-  READ_FAILURE_UNREACHABLE,
-  READ_FAILURE_UNREADABLE,
-} from '../describeReadFailure';
+  STATION_FAILURE_UNREACHABLE,
+  STATION_FAILURE_UNREADABLE,
+} from '../../../utils/stationFailure';
 
 /**
  * One derivation for one fact: review found the same "error drawn as
@@ -14,10 +14,13 @@ import {
  * allowed to show lives here rather than being retyped per view.
  */
 describe('describeReadFailure', () => {
-  test('uses target context for an access refusal without leaking the machine code', () => {
+  test('says a refused read (403) refused this device access, without calling it a message or leaking the machine code', () => {
     expect(
       describeReadFailure(new ChatHttpError(403, 'insufficient_scope')),
-    ).toBe("Station didn't accept this message.");
+    ).toBe('Station refused this device access.');
+    expect(
+      describeReadFailureDetail(new ChatHttpError(403, 'insufficient_scope')),
+    ).toBe('Station refused this device access.');
   });
   test('keeps an unknown diagnostic out of user copy', () => {
     expect(describeReadFailure(new Error('skills read failed'))).toBe(
@@ -40,7 +43,7 @@ describe('describeReadFailure', () => {
     const parse = new SyntaxError(
       `Failed to execute 'json' on 'Response': Unexpected token '<', "<!DOCTYPE "... is not valid JSON`,
     );
-    expect(describeReadFailure(parse)).toBe(READ_FAILURE_UNREADABLE);
+    expect(describeReadFailure(parse)).toBe(STATION_FAILURE_UNREADABLE);
     // Older WebKit rejects with a DOMException named SyntaxError, which is
     // not an instance of the JS SyntaxError.
     expect(
@@ -50,7 +53,7 @@ describe('describeReadFailure', () => {
           'SyntaxError',
         ),
       ),
-    ).toBe(READ_FAILURE_UNREADABLE);
+    ).toBe(STATION_FAILURE_UNREADABLE);
   });
 
   test('names a request that never reached Station', () => {
@@ -60,7 +63,7 @@ describe('describeReadFailure', () => {
       'NetworkError when attempting to fetch resource.',
     ]) {
       expect(describeReadFailure(new TypeError(message))).toBe(
-        READ_FAILURE_UNREACHABLE,
+        STATION_FAILURE_UNREACHABLE,
       );
     }
     // A native transport's own phrase (src-desktop), on a plain Error.
@@ -70,7 +73,7 @@ describe('describeReadFailure', () => {
           'Native Station request failed: Station refused the connection',
         ),
       ),
-    ).toBe(READ_FAILURE_UNREACHABLE);
+    ).toBe(STATION_FAILURE_UNREACHABLE);
     // Any other TypeError is a real message and stays.
     expect(describeReadFailure(new TypeError('agents is not iterable'))).toBe(
       READ_FAILURE_FALLBACK,
@@ -92,6 +95,6 @@ describe('describeReadFailureDetail', () => {
       describeReadFailure(refused),
     );
     const outage = new TypeError('Failed to fetch');
-    expect(describeReadFailureDetail(outage)).toBe(READ_FAILURE_UNREACHABLE);
+    expect(describeReadFailureDetail(outage)).toBe(STATION_FAILURE_UNREACHABLE);
   });
 });

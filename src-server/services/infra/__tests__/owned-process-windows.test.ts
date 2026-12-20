@@ -57,6 +57,10 @@ function simulateWindows(): { localAppData: string; registryDir: string } {
 }
 
 const ENGINE_BIRTH = '2026-10-31T10:00:00.1234560Z';
+const syntheticPidBase =
+  process.pid >= 2_000_000_000 && process.pid < 2_000_000_100
+    ? 2_000_000_100
+    : 2_000_000_000;
 
 describe('Windows registry trust policy (#3873)', () => {
   const directory = { isDirectory: () => true, isSymbolicLink: () => false };
@@ -145,16 +149,17 @@ describe('Windows registry trust policy (#3873)', () => {
 
 describe('verifiedWindowsProcessTree (#3873)', () => {
   const engineUs = windowsBirthMicroseconds(ENGINE_BIRTH)!;
-  const engine = 40_000;
+  const engine = syntheticPidBase + 30;
+  const parent = syntheticPidBase + 40;
   const table: WindowsProcessEntry[] = [
-    { pid: engine, ppid: 4, createdUs: engineUs },
+    { pid: engine, ppid: parent, createdUs: engineUs },
     { pid: engine + 1, ppid: engine, createdUs: engineUs + 5n },
     { pid: engine + 3, ppid: engine + 1, createdUs: engineUs + 9n },
     // Its parent pid named an earlier process that held `engine`'s pid: it
     // predates the engine, so it was never the engine's child.
     { pid: engine + 2, ppid: engine, createdUs: engineUs - 1_000_000n },
     { pid: engine + 4, ppid: engine + 2, createdUs: engineUs + 20n },
-    { pid: 77, ppid: 4, createdUs: engineUs + 1n },
+    { pid: syntheticPidBase + 41, ppid: parent, createdUs: engineUs + 1n },
   ];
 
   test('includes only descendants born after the parent they name', () => {
@@ -179,19 +184,20 @@ describe('verifiedWindowsProcessTree (#3873)', () => {
 describe('Windows owned-process registry (#3873)', () => {
   test('records and forgets an engine in the trusted per-user directory', () => {
     const { registryDir } = simulateWindows();
+    const enginePid = syntheticPidBase + 1;
     const owner = {
-      pid: 41_000,
+      pid: syntheticPidBase + 42,
       instanceId: 'windows-instance',
       bootId: 'windows-boot',
       birth: ENGINE_BIRTH,
     };
-    recordOwnedProcess(2_000_000_001, owner, 'engine', { registryDir });
-    const file = join(registryDir, 'engine-2000000001.json');
+    recordOwnedProcess(enginePid, owner, 'engine', { registryDir });
+    const file = join(registryDir, `engine-${enginePid}.json`);
     expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
-      enginePid: 2_000_000_001,
+      enginePid,
       owner,
     });
-    forgetOwnedProcess(2_000_000_001, { registryDir });
+    forgetOwnedProcess(enginePid, { registryDir });
     expect(existsSync(file)).toBe(false);
   });
 
@@ -199,13 +205,14 @@ describe('Windows owned-process registry (#3873)', () => {
     simulateWindows();
     const outside = tempDir('station-outside-registry-');
     const log = vi.fn();
+    const enginePid = syntheticPidBase + 2;
     recordOwnedProcess(
-      2_000_000_002,
-      { pid: 41_001, instanceId: 'x', bootId: 'y', birth: null },
+      enginePid,
+      { pid: syntheticPidBase + 43, instanceId: 'x', bootId: 'y', birth: null },
       'engine',
       { registryDir: outside, log },
     );
-    expect(existsSync(join(outside, 'engine-2000000002.json'))).toBe(false);
+    expect(existsSync(join(outside, `engine-${enginePid}.json`))).toBe(false);
     expect(log).toHaveBeenCalledWith(
       expect.stringContaining('%LOCALAPPDATA%'),
       expect.objectContaining({ reason: 'outside-user-profile' }),
@@ -215,8 +222,10 @@ describe('Windows owned-process registry (#3873)', () => {
   test('reaps an orphaned engine and its verified descendants only, never with /t', async () => {
     const { registryDir } = simulateWindows();
     mkdirSync(registryDir, { recursive: true });
-    const enginePid = 2_000_000_010;
-    const ownerPid = 2_000_000_009;
+    const enginePid = syntheticPidBase + 10;
+    const ownerPid = syntheticPidBase + 9;
+    const childPid = syntheticPidBase + 11;
+    const preBirthPid = syntheticPidBase + 12;
     const file = join(registryDir, `engine-${enginePid}.json`);
     writeFileSync(
       file,
@@ -250,13 +259,13 @@ describe('Windows owned-process registry (#3873)', () => {
         probeIdentity,
         listWindowsProcesses: async () => [
           { pid: enginePid, ppid: ownerPid, createdUs: engineUs },
-          { pid: 500, ppid: enginePid, createdUs: engineUs + 1n },
-          { pid: 501, ppid: enginePid, createdUs: engineUs - 1n },
+          { pid: childPid, ppid: enginePid, createdUs: engineUs + 1n },
+          { pid: preBirthPid, ppid: enginePid, createdUs: engineUs - 1n },
         ],
         killWindowsProcesses,
       });
       expect(result.reaped).toEqual([enginePid]);
-      expect(killWindowsProcesses).toHaveBeenCalledWith([enginePid, 500]);
+      expect(killWindowsProcesses).toHaveBeenCalledWith([enginePid, childPid]);
       expect(existsSync(file)).toBe(false);
       expect(kill).not.toHaveBeenCalled();
     } finally {
@@ -275,7 +284,7 @@ describe('Windows owned-process registry (#3873)', () => {
     async (failure) => {
       const { registryDir } = simulateWindows();
       mkdirSync(registryDir, { recursive: true });
-      const enginePid = 2_000_000_020;
+      const enginePid = syntheticPidBase + 20;
       const file = join(registryDir, `engine-${enginePid}.json`);
       writeFileSync(
         file,
@@ -284,7 +293,7 @@ describe('Windows owned-process registry (#3873)', () => {
           enginePid,
           engineBirth: ENGINE_BIRTH,
           owner: {
-            pid: 2_000_000_019,
+            pid: syntheticPidBase + 19,
             instanceId: 'g',
             bootId: 'g',
             birth: null,

@@ -1,6 +1,9 @@
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import type { StationConnection } from '../../connections/station-connection';
 import { useConversationStartTarget } from '../../hooks/useConversationStartTarget';
+import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import './TaskChatStart.css';
+import type { InitialChatMemoryMode } from '@kontourai/station-contracts/knowledge-memory';
 import type { ProjectRunLocations } from '@kontourai/station-contracts/project';
 import type { InstalledSkillExperienceV1 } from '@kontourai/station-contracts/skill-experience';
 import {
@@ -31,19 +34,19 @@ import type { AgentData } from '../../contexts/AgentsContext';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useConfig } from '../../contexts/ConfigContext';
+import { useOptionalShortcutRegistry } from '../../contexts/KeyboardShortcutsContext';
 import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import {
   resolveStartContextFromProjectSlug,
+  useStartWorkspaceChoice,
   useWorktreeBaseRefresh,
   worktreeBaseNoteForStation,
 } from '../../hooks/startContext';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
-import {
-  effectiveExecutionStationId,
-  useExecutionStations,
-} from '../../hooks/useExecutionStationCatalog';
+import { effectiveExecutionStationId } from '../../hooks/useExecutionStationCatalog';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useNewChatSelectionModel } from '../../hooks/useNewChatSelectionModel';
 import { usePromptLinkActions } from '../../hooks/usePromptLinkActions';
 import {
@@ -55,10 +58,7 @@ import {
   useBindStartProject,
   useStartSelection,
 } from '../../hooks/useStartSelection';
-import {
-  useSurfaceVisibilityFlags,
-  VISUAL_SKILLS_PREVIEW_ID,
-} from '../../hooks/useSurfaceVisibilityFlags';
+import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import {
   accountBindingRefusal,
@@ -70,21 +70,23 @@ import {
 } from '../../lib/newChatIntent';
 import type { SkillExperienceDraft } from '../../lib/skill-experience-draft';
 import { TASK_SHAPING_INSTRUCTION } from '../../lib/task-shaping';
-import type { ApprovalMode } from '../../utils/approvalMode';
+import { type ApprovalMode } from '../../utils/approvalMode';
 import { userFacingErrorMessage } from '../../utils/errorText';
 import {
   type EffectiveModelSource,
   modelResetSourceLabel,
 } from '../../utils/execution';
 import {
-  modelOptionLabel,
   type NewChatModelChoice,
   resolveModelChoice,
-  type SelectableModel,
   sanitizeRuntimeOptionsForModel,
   updateModelRuntimeOption,
 } from '../../utils/modelCapabilities';
 import { sanitizeChatInput } from '../../utils/sanitizeChatInput';
+import {
+  STATION_FLEET_PATH,
+  STATION_PATH,
+} from '../../views/station/station-sections';
 import {
   type AgentFixRoute,
   AgentReadinessCell,
@@ -92,6 +94,7 @@ import {
 } from '../AgentReadinessCell';
 import { agentRunnability } from '../agent-runnability';
 import { Button } from '../Button';
+import { FullAccessRefusalCard } from '../chat/FullAccessRefusalCard';
 import {
   AgentPickerGroups,
   NO_AGENT_SETUP_HINT,
@@ -102,24 +105,29 @@ import {
   CwdBreadcrumb,
   contextGlyph,
 } from '../chat-start/ContextPickerOptions';
-import { SeveralModelApprovalSummary } from '../chat-start/SeveralModelApprovalSummary';
+import { SeveralModelStartNote } from '../chat-start/SeveralModelApprovalSummary';
 import {
   ExtraModelChip,
   SeveralModelRow,
 } from '../chat-start/SeveralModelStartControls';
-import { startApprovalControl } from '../chat-start/StartApprovalSummary';
+import { useStartApproval } from '../chat-start/StartApprovalSummary';
 import {
   type StartAgentChip,
   StartComposer,
   type StartProjectChip,
 } from '../chat-start/StartComposer';
 import type { StartPickerMenu } from '../chat-start/StartPickerMenus';
-import { StartStationControl } from '../chat-start/StartStationControl';
+import {
+  StationChoiceTrigger,
+  useStartStationChoice,
+} from '../chat-start/StartStationControl';
 import {
   MAX_START_MODELS,
   readStartChatSelection,
   type SeveralModelStart,
+  type StartAnother,
   type StartChatArguments,
+  startEffort,
 } from '../chat-start/startChatSelection';
 import { useAgentEnable } from '../chat-start/useAgentEnable';
 import {
@@ -131,6 +139,7 @@ import {
   type CodingChatContextDraft,
   composeStartMessage,
 } from '../coding-layout/chatContextDraft';
+import { LazyBoundary } from '../LazyBoundary';
 import '../chat-start/ChatStart.css';
 import { useDialogHistoryHost } from '../DialogHistoryHost';
 import { registerDialogHistory } from '../dialog-history';
@@ -151,6 +160,7 @@ import {
   NO_PROJECT_LABEL,
   newChatProjectModelNote,
   resolveNewChatAgentEnable,
+  resolveNewChatAgentUnavailability,
   resolveNewChatInitialContext,
   resolveNewChatWorkspaceHint,
   scheduleSelectedAgentVisibility,
@@ -161,6 +171,13 @@ import {
   type NewChatSetupAuthority,
   useNewChatSetupReturn,
 } from './useNewChatSetupReturn';
+import {
+  addedModelKey,
+  startModelKey,
+  startModelLabel,
+  useSeveralModelChoices,
+} from './useSeveralModelChoices';
+import { useStartAnother } from './useStartAnother';
 
 const ChatSetupHelper = React.lazy(() =>
   import('../chat-start/ChatSetupHelper').then((module) => ({
@@ -187,22 +204,21 @@ const StartPickerMenus = React.lazy(() =>
 /** Re-exported for callers that imported it from here before it moved. */
 export { ContextPickerOptions };
 
+const loadChatMemory = () => import('../chat-dock/ChatMemoryDialog');
 const NO_PROJECT_ACCENTS: ReadonlyMap<string, string> = new Map();
+const START_ANOTHER_SHORTCUT = 'chat.startAnother';
+const UNCONFIRMED_START_REASON =
+  'This start was not confirmed. Check the chat before sending again.';
 
-function startModelKey(
-  model: Pick<SelectableModel, 'id' | 'providerId' | 'executionAgentId'>,
-): string {
-  return JSON.stringify([model.executionAgentId, model.providerId, model.id]);
-}
-
-function startModelLabel(
-  model: Pick<SelectableModel, 'executionAgentId' | 'engineName'> &
-    ({ label: string } | Pick<SelectableModel, 'name' | 'catalogRoute'>),
-): string {
-  const label = 'label' in model ? model.label : modelOptionLabel(model);
-  return model.executionAgentId && model.engineName
-    ? `${label} · ${model.engineName}`
-    : label;
+function StartAnotherShortcut({ onSend }: { onSend: () => boolean }) {
+  useKeyboardShortcut(
+    START_ANOTHER_SHORTCUT,
+    'Enter',
+    ['cmd', 'shift'],
+    'Send and start another',
+    onSend,
+  );
+  return null;
 }
 
 function startTailFor(
@@ -213,12 +229,16 @@ function startTailFor(
     files,
     ambientContext,
     approval,
+    workspaceMode,
+    memoryMode,
   }: {
     experience?: SkillExperienceDraft;
     send: boolean;
     files?: File[];
     ambientContext?: string;
     approval?: ApprovalMode;
+    workspaceMode?: WorkspaceIsolationMode;
+    memoryMode?: InitialChatMemoryMode;
   },
 ) {
   const tail: [
@@ -230,6 +250,9 @@ function startTailFor(
     files?: File[],
     ambientContext?: string,
     approval?: ApprovalMode,
+    autopilot?: import('../../lib/newChatIntent').StartAutopilot,
+    workspaceMode?: WorkspaceIsolationMode,
+    memoryMode?: InitialChatMemoryMode,
   ] =
     choice?.environmentId === 'current'
       ? [
@@ -254,6 +277,8 @@ function startTailFor(
   if (files?.length) tail[5] = files;
   if (ambientContext) tail[6] = ambientContext;
   if (approval) tail[7] = approval;
+  if (workspaceMode) tail[9] = workspaceMode;
+  if (memoryMode) tail[10] = memoryMode;
   return tail;
 }
 
@@ -265,6 +290,11 @@ interface NewChatModalProps {
   onSelectSeveral?: (
     starts: SeveralModelStart[],
     draftText: string,
+  ) => void | Promise<void>;
+  onStartAnother?: (
+    starts: SeveralModelStart[],
+    draftText: string,
+    another: StartAnother,
   ) => void | Promise<void>;
   onClose: () => void;
   /** The person navigated away mid-setup: the draft is left, not dismissed. */
@@ -348,6 +378,8 @@ interface NewChatModalProps {
    * collapsed dock keeps it mounted but hidden; it then holds no Back entry.
    */
   historyActive?: boolean;
+  /** A layout's default draft stays interactive but has no view to go back to. */
+  holdBackEntry?: boolean;
   canFocusDraft?: () => boolean;
   returnFocusOverride?: React.RefObject<HTMLElement[] | null>;
   /** The draft came back from a setup journey: show it again. */
@@ -361,6 +393,7 @@ export function NewChatModal({
   activeProjectSlug,
   onSelect,
   onSelectSeveral,
+  onStartAnother,
   onClose,
   onLeave,
   onTaskStarted,
@@ -386,6 +419,7 @@ export function NewChatModal({
   projectIconBySlug,
   projectRunLocations,
   historyActive = true,
+  holdBackEntry = true,
   canFocusDraft,
   returnFocusOverride,
   onReturnFromSetup,
@@ -398,19 +432,20 @@ export function NewChatModal({
     startSelection?.approvalMode,
   );
   const automaticMode = startWithDefault && !showChatOptions;
-  // Visual skills are a Feature Preview: off, nothing here offers or fetches them.
   const previewFlags = useSurfaceVisibilityFlags();
-  const visualSkillsEnabled = previewFlags.has(VISUAL_SKILLS_PREVIEW_ID);
+  const chatWorkspace = previewFlags.has('chat-workspace');
   const experienceInventory = useSkillExperienceInventoryQuery({
-    enabled: visualSkillsEnabled && !automaticMode,
+    enabled: !automaticMode,
     refetchOnMount: 'always',
   });
   const [skillsOpen, setSkillsOpen] = useState(false);
-  const [chosenExperience, setExperience] =
+  const [experience, setExperience] =
     useState<InstalledSkillExperienceV1 | null>(null);
-  // Turning the preview off mid-draft drops the chosen skill from the chip,
-  // the start check and the draft alike, not only from the pickers.
-  const experience = visualSkillsEnabled ? chosenExperience : null;
+  // The visual-skill entry points appear once one is installed (or chosen),
+  // so a Station without visual skills keeps its plain composer.
+  const offersVisualSkills =
+    Boolean(experience) ||
+    (experienceInventory.data?.experiences.length ?? 0) > 0;
   const [experienceInputs, setExperienceInputs] = useState<
     Record<string, string>
   >({});
@@ -438,9 +473,11 @@ export function NewChatModal({
   const [prompt, setPrompt] = useState(initialPrompt ?? '');
   const [shaping, setShaping] = useState(taskShaping);
   const [startFiles, setStartFiles] = useState<File[]>(initialFiles ?? []);
-  const startVoice = useStartDictation((text) =>
-    setPrompt((current) => appendDictation(current, text)),
-  );
+  const sendingAnother = useRef(false);
+  const startVoice = useStartDictation((text) => {
+    if (!sendingAnother.current)
+      setPrompt((current) => appendDictation(current, text));
+  });
   const reportDraft = useEffectEvent((text: string, hasFiles: boolean) =>
     onDraftChange?.(text, hasFiles),
   );
@@ -540,8 +577,6 @@ export function NewChatModal({
   const contextRef = useRef<HTMLDivElement>(null);
   const contextSelectionTouchedRef = useRef(Boolean(startSelection));
   const contextButtonRef = useRef<HTMLButtonElement>(null);
-  const contextSheetPanelRef = useRef<HTMLDivElement>(null);
-  const contextSheetWasOpenRef = useRef(false);
   const agentInputRef = useRef<HTMLInputElement>(null);
   const selectedAgentRef = useCallback((element: HTMLButtonElement | null) => {
     scheduleSelectedAgentVisibility(element);
@@ -603,18 +638,9 @@ export function NewChatModal({
     scopedAgents = [],
     compatibilityMessage,
   } = viewModel;
-  const stationChoices = useExecutionStations({
-    projectSelected: Boolean(selectedProject),
-  });
   // The composer's chips: the same selection Home's composer derives.
   const start = useStartSelection(selectionModel, selectedContext);
   const draftAgent = start.agent;
-  const [extraModels, setExtraModels] = useState<SelectableModel[]>([]);
-  const [extraModelAgent, setExtraModelAgent] = useState(draftAgent?.slug);
-  if (extraModelAgent !== draftAgent?.slug) {
-    setExtraModelAgent(draftAgent?.slug);
-    setExtraModels([]);
-  }
   const promptLinkActions = usePromptLinkActions({
     prompt,
     context: selectedContext,
@@ -622,6 +648,12 @@ export function NewChatModal({
   const startEnvironmentId = draftAgent
     ? start.modelChoiceFor(draftAgent)?.environmentId
     : undefined;
+  const stationChoices = useStartStationChoice({
+    environmentId: startEnvironmentId,
+    defaultEnvironment: selectedProject?.defaultEnvironment,
+    canChoose: Boolean(draftAgent),
+    projectSelected: Boolean(selectedProject),
+  });
   const targetStart = useConversationStartTarget(
     startEnvironmentId,
     previewFlags.has('paired-station-chats') &&
@@ -647,7 +679,7 @@ export function NewChatModal({
     authority: requestAuthority,
     collapseDockForSetup: true,
     readyToResume:
-      startWithDefault &&
+      automaticMode &&
       !runtimeFetching &&
       !modelsFetching &&
       !setupFetching &&
@@ -667,12 +699,12 @@ export function NewChatModal({
       ),
     onCancel: onClose,
     onLeave,
-    allowedPaths: ['/apps', '/registry', '/customize', '/agents'],
+    allowedPaths: ['/apps', '/registry', '/customize', '/agents', STATION_PATH],
     revalidate: async () => {
       // Visual skills can show in the composer (opened there, or handed
       // over from Home with a message), so a Registry round trip refetches
       // them whenever this is not a fork.
-      if (visualSkillsEnabled) await experienceInventory.refetch();
+      await experienceInventory.refetch();
       if (refreshSetup) await refreshSetup();
       else
         await Promise.all([
@@ -774,14 +806,14 @@ export function NewChatModal({
   });
   // Close context dropdown on outside click
   useEffect(() => {
-    if (!contextOpen) return;
+    if (!contextOpen || isMobile) return;
     const handler = (e: MouseEvent) => {
       if (contextRef.current && !contextRef.current.contains(e.target as Node))
         setContextOpen(false);
     };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
-  }, [contextOpen]);
+  }, [contextOpen, isMobile]);
 
   // Focus agent input on mount and when context dropdown closes
   useEffect(() => {
@@ -797,27 +829,6 @@ export function NewChatModal({
       else agentInputRef.current?.focus();
     }
   }, [canFocusDraft, contextOpen, isMobile, showStart]);
-
-  // Mobile sheet focus management. The sheet is a DOM sibling of the trigger
-  // button (both children of `contextRef`), not a descendant of it, and
-  // mobile deliberately skips autofocusing the filter input (see above) to
-  // avoid a keyboard-driven viewport jump. Without an explicit focus move,
-  // keyboard focus stays on the trigger button when the sheet opens, so
-  // Escape bubbles straight past the sheet's own handler to the draft
-  // surface's Escape and dismisses the whole draft instead of just the sheet. Move focus onto the sheet
-  // panel itself (not the filter input) on open, and explicitly return it to
-  // the trigger button on close rather than relying on browser default focus
-  // (which would otherwise fall back to <body>).
-  useEffect(() => {
-    if (!isMobile) return;
-    if (contextOpen) {
-      contextSheetWasOpenRef.current = true;
-      contextSheetPanelRef.current?.focus();
-    } else if (contextSheetWasOpenRef.current) {
-      contextSheetWasOpenRef.current = false;
-      contextButtonRef.current?.focus();
-    }
-  }, [contextOpen, isMobile]);
 
   // Keyed on the item ids: the dock builds a new draft object every render,
   // and re-selecting on each one would bring back a chip the user removed.
@@ -876,33 +887,103 @@ export function NewChatModal({
     setSelectFeedback,
   ]);
 
-  const addedModelBlockReason = (model: SelectableModel, owner: AgentData) =>
-    approvalPick &&
-    !startApprovalControl(
-      model.executionAgentId
-        ? agents.find(({ slug }) => slug === model.executionAgentId)
-        : owner,
-      acpConnections,
-    ).supported
-      ? 'Cannot use these permissions'
-      : undefined;
-
   const stationIdForEnvironment = (environmentId: string | undefined) =>
     effectiveExecutionStationId(
       environmentId,
       selectedProject?.defaultEnvironment,
     );
+  const [memoryMode, setMemoryMode] = useState<InitialChatMemoryMode>();
+  const [memoryTrigger, setMemoryTrigger] = useState<HTMLElement>();
+  const memoryAvailable =
+    previewFlags.has('private-memory') &&
+    requestAuthority?.isCurrent() &&
+    !shaping &&
+    !experience &&
+    stationIdForEnvironment(startEnvironmentId) === 'current';
+  const memoryBlocked =
+    memoryMode && !memoryAvailable
+      ? 'Choose a chat on this Station or reset private memory.'
+      : undefined;
+  const workspaceEnabled = previewFlags.has('start-workspace-choice');
+  const workspace = useStartWorkspaceChoice(
+    JSON.stringify([namespace, selectedContext]),
+    workspaceEnabled,
+    selectionModel.projectChatDefaults,
+    startSelection?.context === selectedContext
+      ? startSelection?.workspaceMode
+      : undefined,
+  );
+  const workspaceModeFor = (environmentId: string | undefined) =>
+    !targetStart.active &&
+    !shaping &&
+    !experience &&
+    stationIdForEnvironment(environmentId) === 'current'
+      ? workspaceEnabled
+        ? workspace.mode
+        : startSelection?.context === selectedContext
+          ? startSelection.workspaceMode
+          : undefined
+      : undefined;
   const worktreeBaseNoteForEnvironment = (environmentId: string | undefined) =>
     worktreeBaseNoteForStation(
       selectionModel.projectChatDefaults,
       stationIdForEnvironment(environmentId),
+      workspaceModeFor(environmentId),
     );
+
+  const approvalSources = {
+    acpConnections,
+    projectDefault: selectionModel.projectChatDefaults?.approvalMode.resolved,
+    projectDefaultUnavailable: selectionModel.projectChatDefaultsUnavailable,
+    pick: approvalPick,
+  };
+  const inheritedApproval = useStartApproval(
+    { ...approvalSources, pick: undefined },
+    agents,
+  );
+  const {
+    begin: beginStartAnother,
+    resetFeedback: resetStartFeedback,
+    announcement: startAnnouncement,
+    recovery: startRecovery,
+    unconfirmedPrompt,
+  } = useStartAnother({
+    prompt,
+    approvalPick,
+    inheritedMode: (slug) => inheritedApproval(slug).startMode,
+    isDraftCurrent: () => requestActive.current,
+    unlockDraft: () => {
+      submitInFlight.current = false;
+      sendingAnother.current = false;
+      setSubmitting(false);
+    },
+    updateFeedback: setSelectFeedback,
+    resetApproval: (reason) =>
+      setApprovalPick(
+        reason === 'accepted' &&
+          (startSelection?.approvalMode === 'ask' ||
+            startSelection?.approvalMode === 'connection-default')
+          ? startSelection.approvalMode
+          : undefined,
+      ),
+    clearDraft: () => {
+      setMemoryMode(undefined);
+      setPrompt('');
+      setStartFiles([]);
+      setSelectedDraftContextIds([]);
+      setSelectFeedback(null);
+    },
+    focusDraft: () => {
+      if (!isMobile && canFocusDraft?.() !== false) promptRef.current?.focus();
+    },
+  });
 
   const handleSelect = (
     agent: AgentData,
     options: {
       /** Started from the composer: its prompt and context are the message. */
       composer?: boolean;
+      another?: boolean;
       /** Home's Model choice, used as given (a start from Home). */
       choice?: NewChatModelChoice;
       /** Called once with whether the dock accepted the start (its handler resolved). */
@@ -922,6 +1003,17 @@ export function NewChatModal({
     // the new chat's composer to review, as an Agent-row start always did.
     const sendInitialMessage =
       composer && Boolean(prompt.trim()) && !experience;
+    if (
+      memoryMode &&
+      (memoryBlocked ||
+        stationIdForEnvironment(choice?.environmentId) !== 'current')
+    ) {
+      setSelectFeedback(
+        'Choose a chat on this Station or reset private memory.',
+      );
+      return;
+    }
+    if (options.another && (!startAnotherOffered || !canStart)) return;
     if (composer && addedModels.length && !sendInitialMessage) return;
     if (
       !requestActive.current ||
@@ -978,7 +1070,8 @@ export function NewChatModal({
         return;
       }
       setSelectFeedback(
-        agent.unavailableReason ?? NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
+        resolveNewChatAgentUnavailability(agent)?.description ??
+          NEW_CHAT_AGENT_UNAVAILABLE_FALLBACK,
       );
       return;
     }
@@ -1002,6 +1095,13 @@ export function NewChatModal({
       if (startFiles.length > 0) {
         setSelectFeedback(
           'This remote start takes text only. Remove the files, or choose an engine on this Station.',
+        );
+        setShowChatOptions(true);
+        return;
+      }
+      if (startSelection?.autopilot) {
+        setSelectFeedback(
+          'Autopilot is set for a chat on this Station. Choose an engine here to start.',
         );
         setShowChatOptions(true);
         return;
@@ -1067,26 +1167,16 @@ export function NewChatModal({
         providerId: choice?.providerId || model.providerId,
         executionAgentId: choice?.executionAgentId,
       });
-    const requested = composer && sendInitialMessage ? addedModels : [];
-    const selected: SelectableModel[] = [];
-    for (const model of requested) {
-      const current = startModels.find(
-        (candidate) =>
-          startModelKey(candidate) === startModelKey(model) &&
-          candidate.available !== false,
-      );
-      if (!current) {
-        setSelectFeedback(
-          `${startModelLabel(model)} is unavailable. Remove it to start.`,
-        );
-        return;
-      }
-      if (addedModelBlockReason(current, agent)) {
-        setSelectFeedback('Remove models that cannot use these permissions.');
-        return;
-      }
-      selected.push(current);
+    const validated = validateAddedModels(
+      composer && sendInitialMessage ? addedModels : [],
+      startModels,
+      agent,
+    );
+    if ('reason' in validated) {
+      setSelectFeedback(validated.reason);
+      return;
     }
+    const selected = validated.models;
     if (
       choice?.modelId &&
       (returnedFromSetup || options.choice !== undefined
@@ -1166,9 +1256,17 @@ export function NewChatModal({
         if (composer && submitInFlight.current) return;
         if (composer) {
           submitInFlight.current = true;
+          sendingAnother.current = options.another === true;
+          resetStartFeedback();
+          if (
+            options.another &&
+            (startVoice?.state === 'listening' ||
+              startVoice?.state === 'transcribing')
+          )
+            startVoice.onStop();
           setSubmitting(true);
         }
-        startedRef.current = true;
+        startedRef.current = !options.another;
         const argsFor = (
           model: string | undefined,
           source: EffectiveModelSource,
@@ -1205,58 +1303,81 @@ export function NewChatModal({
             files: startFiles,
             ambientContext,
             approval: approvalPick,
+            memoryMode,
+            workspaceMode: workspaceModeFor(choice?.environmentId),
           }),
         );
-        void Promise.resolve(
-          onSelectSeveral && selected.length
-            ? onSelectSeveral(
-                [
-                  {
-                    selection: readStartChatSelection(args),
-                    label: draftModelLabel ?? defaultEffectiveModel.label,
-                  },
-                  ...selected.map((model) => {
-                    const modelChoice = {
-                      modelId: model.id,
-                      providerId: model.providerId,
-                      providerType: model.providerType,
-                      providerOptions: sanitizeRuntimeOptionsForModel(
-                        model,
-                        {},
-                      ),
-                      executionAgentId: model.executionAgentId,
-                      expectedDefinitionFingerprint:
-                        model.expectedDefinitionFingerprint,
-                      environmentId: choice?.environmentId,
-                    };
-                    const engine = agents.find(
-                      ({ slug }) => slug === model.executionAgentId,
-                    );
-                    return {
-                      selection: readStartChatSelection(
-                        argsFor(
-                          model.id,
-                          'session override',
-                          modelChoice,
-                          startTailFor(modelChoice, {
-                            send: true,
-                            ambientContext,
-                            approval: approvalPick,
-                          }),
-                          engine
-                            ? defaultEffectiveModelForAgent(engine)
-                            : defaultEffectiveModel,
+        const startSequence =
+          options.another || (onSelectSeveral && selected.length);
+        const starts = startSequence
+          ? [
+              {
+                selection: readStartChatSelection(args),
+                label: draftModel
+                  ? startModelLabel(
+                      draftModel,
+                      startEffort(choice?.providerOptions),
+                    )
+                  : defaultEffectiveModel.label,
+              },
+              ...selected.map((model) => {
+                const modelChoice = {
+                  modelId: model.id,
+                  providerId: model.providerId,
+                  providerType: model.providerType,
+                  providerOptions: sanitizeRuntimeOptionsForModel(
+                    model,
+                    model.effort ? { effort: model.effort } : {},
+                  ),
+                  executionAgentId: model.executionAgentId,
+                  expectedDefinitionFingerprint:
+                    model.expectedDefinitionFingerprint,
+                  environmentId: choice?.environmentId,
+                };
+                const engine = agents.find(
+                  ({ slug }) => slug === model.executionAgentId,
+                );
+                return {
+                  selection: readStartChatSelection(
+                    argsFor(
+                      model.id,
+                      'session override',
+                      modelChoice,
+                      startTailFor(modelChoice, {
+                        send: true,
+                        ambientContext,
+                        approval: approvalPick,
+                        memoryMode,
+                        workspaceMode: workspaceModeFor(
+                          modelChoice.environmentId,
                         ),
-                      ),
-                      label: startModelLabel(model),
-                    };
-                  }),
-                ],
+                      }),
+                      engine
+                        ? defaultEffectiveModelForAgent(engine)
+                        : defaultEffectiveModel,
+                    ),
+                  ),
+                  label: startModelLabel(model, model.effort),
+                };
+              }),
+            ]
+          : undefined;
+        let admitted = !options.another;
+        void Promise.resolve(
+          options.another && onStartAnother && starts
+            ? onStartAnother(
+                starts,
                 prompt,
+                beginStartAnother(starts, (accepted) => {
+                  admitted = accepted;
+                }),
               )
-            : onSelect(...args),
+            : onSelectSeveral && starts
+              ? onSelectSeveral(starts, prompt)
+              : onSelect(...args),
         )
           .then(() => {
+            if (!admitted) return;
             options.onOutcome?.(true);
             // A chat was started on this engine: if a held start for it did not
             // go earlier, the ordinary default rule applies to it again.
@@ -1275,6 +1396,7 @@ export function NewChatModal({
           .catch((error) => {
             options.onOutcome?.(false);
             submitInFlight.current = false;
+            sendingAnother.current = false;
             startedRef.current = false;
             setSubmitting(false);
             console.error('New chat start failed:', error);
@@ -1285,6 +1407,7 @@ export function NewChatModal({
       } catch (error) {
         options.onOutcome?.(false);
         submitInFlight.current = false;
+        sendingAnother.current = false;
         startedRef.current = false;
         setSubmitting(false);
         console.error('New chat start failed:', error);
@@ -1622,19 +1745,24 @@ export function NewChatModal({
   const runHandoffRepair = useEffectEvent(
     (agent: AgentData, route: AgentFixRoute) => repairAgent(agent, route),
   );
-  const runHandoffSetup = useEffectEvent(() =>
-    beginSetup('/customize/engines'),
-  );
+  const runHandoffSetup = useEffectEvent(beginSetup);
   useEffect(() => {
     if (!handoff || handoffRan.current || !showStart) return;
+    if (handoff.kind === 'memory') {
+      handoffRan.current = true;
+      if (promptRef.current) setMemoryTrigger(promptRef.current);
+      return;
+    }
     if (handoff.kind === 'skills') {
       handoffRan.current = true;
       setSkillsOpen(true);
       return;
     }
-    if (handoff.kind === 'connections') {
+    if (handoff.kind === 'connections' || handoff.kind === 'fleet') {
       handoffRan.current = true;
-      runHandoffSetup();
+      runHandoffSetup(
+        handoff.kind === 'fleet' ? STATION_FLEET_PATH : '/customize/engines',
+      );
       return;
     }
     if (runtimeLoading || modelsLoading || contextPending) return;
@@ -1663,12 +1791,6 @@ export function NewChatModal({
   const accents = projectAccentBySlug;
   const draftModel = draftAgent ? start.modelFor(draftAgent) : undefined;
   const draftModelLabel = draftModel && startModelLabel(draftModel);
-  const approvalSources = {
-    acpConnections,
-    projectDefault: selectionModel.projectChatDefaults?.approvalMode.resolved,
-    projectDefaultUnavailable: selectionModel.projectChatDefaultsUnavailable,
-    pick: approvalPick,
-  };
   const agentChip: StartAgentChip =
     runtimeLoading ||
     modelsLoading ||
@@ -1708,17 +1830,23 @@ export function NewChatModal({
             selectionModel.projectChatDefaultsUnavailable,
           approvalPick,
           approvalConnections: acpConnections,
-          onApprovalPick: setApprovalPick,
+          onApprovalPick: sendingAnother.current ? undefined : setApprovalPick,
         };
   const draftChoice = draftAgent && start.modelChoiceFor(draftAgent);
   const worktreeBase = selectionModel.projectChatDefaults?.worktreeBase;
+  const workspaceMode = workspaceModeFor(startEnvironmentId);
+  const availability = workspaceEnabled
+    ? selectionModel.projectChatDefaults?.workspaceChoice
+    : undefined;
   const severalModelsOffered = Boolean(
     onSelectSeveral &&
       draftAgent &&
       agentChip.status === 'ready' &&
       selectedProject &&
-      worktreeBase !== undefined &&
-      worktreeBase !== 'no-commits' &&
+      (availability
+        ? (workspaceMode ?? availability.defaultMode) === 'worktree' &&
+          availability.worktreeBase === 'commit'
+        : worktreeBase !== undefined && worktreeBase !== 'no-commits') &&
       stationIdForEnvironment(startEnvironmentId) === 'current' &&
       !startFiles.length &&
       !sanitizeChatInput(prompt).trimStart().startsWith('/') &&
@@ -1735,16 +1863,23 @@ export function NewChatModal({
       draftChoice?.providerId ??
       (draftAgent && defaultEffectiveModelForAgent(draftAgent).providerId),
   };
-  const mainModelKey = startModelKey(mainModel);
-  const addedModels =
-    severalModelsOffered && draftAgent && extraModelAgent === draftAgent.slug
-      ? extraModels.filter((model) => startModelKey(model) !== mainModelKey)
-      : [];
+  const mainEffort = startEffort(draftChoice?.providerOptions);
+  const {
+    addedModels,
+    addedModelBlocked,
+    addModel,
+    removeModel,
+    validateAddedModels,
+  } = useSeveralModelChoices({
+    agent: draftAgent,
+    agents,
+    offered: severalModelsOffered,
+    mainModel,
+    mainEffort,
+    approvalSources,
+  });
   const modelCount = 1 + addedModels.length;
   const startSeveral = modelCount > 1;
-  const addedModelBlocked =
-    draftAgent &&
-    addedModels.some((model) => addedModelBlockReason(model, draftAgent));
   const addModelMenuAvailable =
     severalModelsOffered && chipMenu?.agentSlug === draftAgent?.slug;
   useEffect(() => {
@@ -1803,7 +1938,9 @@ export function NewChatModal({
     selectionModel.refetchProjectChatDefaults,
   );
   const canStart =
+    !memoryBlocked &&
     !worktreeBaseNote &&
+    unconfirmedPrompt !== prompt &&
     (Boolean(prompt.trim()) || Boolean(experience) || contextSelected) &&
     (!startSeveral || Boolean(prompt.trim())) &&
     !addedModelBlocked &&
@@ -1827,6 +1964,35 @@ export function NewChatModal({
     !modelsFetching &&
     projectCatalogResolved &&
     (!targetStart.active || targetStart.ready);
+  const startAnotherOffered = Boolean(
+    onStartAnother &&
+      showStart &&
+      draftAgent &&
+      agentChip.status === 'ready' &&
+      stationIdForEnvironment(startEnvironmentId) === 'current' &&
+      !experience &&
+      !startBinding &&
+      !startBindingInvalid &&
+      !shaping &&
+      !targetStart.active,
+  );
+  const canStartAnother = canStart && Boolean(prompt.trim()) && !submitting;
+  const sendAndStartAnother = () => {
+    if (startAnotherOffered && canStartAnother && draftAgent)
+      handleSelect(draftAgent, { composer: true, another: true });
+  };
+  const shortcutRegistry = useOptionalShortcutRegistry();
+  const startAnotherChord = shortcutRegistry?.getDisplay(
+    START_ANOTHER_SHORTCUT,
+  );
+  const startAnotherShortcut =
+    startAnotherChord === 'Not set' ? undefined : startAnotherChord;
+  const startAnotherAriaShortcut = startAnotherShortcut
+    ?.replace('⌘', 'Meta+')
+    .replace('⌃', 'Control+')
+    .replace('⇧', 'Shift+')
+    .replace('⌥', 'Alt+')
+    .replace('Ctrl+', 'Control+');
   const chooseContext = (value: string) => {
     contextSelectionTouchedRef.current = true;
     setContextChosen(true);
@@ -1841,6 +2007,70 @@ export function NewChatModal({
   const closeChatRequest = () => {
     if (setupReturn.close()) requestActive.current = false;
   };
+
+  const pickerInRunSetup =
+    !isMobile &&
+    severalModelsOffered &&
+    (chipMenu?.kind === 'add-model' ||
+      (chipMenu?.kind === 'model' &&
+        chipMenu.trigger?.closest('.composer-run-panel')));
+  const startPicker = showStart &&
+    chipMenu &&
+    (chipMenu.kind !== 'add-model' || addModelMenuAvailable) && (
+      <React.Suspense fallback={null}>
+        <StartPickerMenus
+          menu={chipMenu}
+          setMenu={setChipMenu}
+          layer="popover"
+          selection={selectionModel}
+          start={start}
+          context={selectedContext}
+          search={agentSearch}
+          onSearch={setAgentSearch}
+          onFeedbackClear={() => setSelectFeedback(null)}
+          onSetup={(kind) =>
+            beginSetup(kind === 'fleet' ? STATION_FLEET_PATH : '/customize')
+          }
+          onRepair={repairAgent}
+          enablePending={enableInFlight}
+          interactionDisabled={checkingSetup || setupReturn.pending}
+          onChooseProject={chooseContext}
+          addModel={chipMenu.kind === 'add-model' ? addModel : undefined}
+          projectOverride={
+            targetStart.active
+              ? {
+                  options: targetStart.options,
+                  context: targetStart.context ?? '',
+                  workspaceHint: targetStart.project?.workingDirectory
+                    ? {
+                        kind: 'unverified',
+                        path: targetStart.project.workingDirectory,
+                      }
+                    : {
+                        kind: 'unchecked',
+                        reason:
+                          'The selected Station chooses the folder when the chat starts.',
+                      },
+                  folderlessHint: {
+                    kind: 'unchecked',
+                    reason:
+                      'The selected Station chooses the folder when the chat starts.',
+                  },
+                  icons: new Map(
+                    (targetStart.projects.data ?? []).flatMap((project) =>
+                      project.icon ? [[project.slug, project.icon]] : [],
+                    ),
+                  ),
+                  accents: NO_PROJECT_ACCENTS,
+                  onChoose: targetStart.choose,
+                }
+              : undefined
+          }
+          icons={projectIconBySlug}
+          accents={accents}
+        />
+      </React.Suspense>
+    );
 
   if (setupReturn.suspended) return null;
 
@@ -1873,7 +2103,7 @@ export function NewChatModal({
     return (
       <NewChatDraftSurface
         ariaLabel="New chat"
-        historyActive={historyActive}
+        historyActive={historyActive && holdBackEntry}
         returnFocusOverride={returnFocusOverride}
         startedRef={startedRef}
         onClose={closeChatRequest}
@@ -1960,6 +2190,11 @@ export function NewChatModal({
               </p>
               <AgentReadinessCell
                 agent={needsAttention}
+                environmentId={
+                  targetStart.active
+                    ? (targetStart.connection?.environmentId ?? null)
+                    : undefined
+                }
                 devicePresentation={devicePresentation}
                 onFix={(route) => repairAgent(needsAttention, route)}
               />
@@ -1996,7 +2231,7 @@ export function NewChatModal({
       // it covered the dock; the plain draft focuses on desktop only (the
       // effect above), so a phone keyboard waits for a tap.
       initialFocusRef={taskShaping ? promptRef : undefined}
-      historyActive={historyActive}
+      historyActive={historyActive && holdBackEntry}
       returnFocusOverride={returnFocusOverride}
       startedRef={startedRef}
       onDropFiles={
@@ -2009,8 +2244,22 @@ export function NewChatModal({
       }
       onClose={closeChatRequest}
     >
+      {startAnotherOffered && historyActive && shortcutRegistry && (
+        <StartAnotherShortcut
+          onSend={() => {
+            if (
+              !canStartAnother ||
+              promptRef.current?.ownerDocument.activeElement !==
+                promptRef.current
+            )
+              return false;
+            sendAndStartAnother();
+            return true;
+          }}
+        />
+      )}
       <div className="new-chat-modal__header">
-        {visualSkillsEnabled &&
+        {offersVisualSkills &&
           !showStart &&
           !startWithDefault &&
           !initialPrompt && (
@@ -2122,48 +2371,35 @@ export function NewChatModal({
               </div>
             )}
             {contextOpen && isMobile && (
-              <div
-                className="new-chat-modal__context-sheet-overlay"
-                role="presentation"
-                onPointerDown={(e) => {
-                  if (e.target === e.currentTarget) setContextOpen(false);
-                }}
+              <ResponsiveDialogSurface
+                layer="dialog"
+                historyMode="none"
+                sheetGesture={false}
+                onClose={() => setContextOpen(false)}
+                overlayClassName="new-chat-modal__context-sheet-overlay responsive-sheet"
+                panelClassName="new-chat-modal__context-sheet"
+                ariaLabel="Select project"
+                returnFocusTarget={contextButtonRef.current}
               >
-                <div
-                  ref={contextSheetPanelRef}
-                  className="new-chat-modal__context-sheet"
-                  role="dialog"
-                  aria-modal="true"
-                  aria-label="Select project"
-                  tabIndex={-1}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Escape') {
-                      e.preventDefault();
-                      e.stopPropagation();
+                <div className="new-chat-modal__context-sheet-list">
+                  <ContextPickerOptions
+                    folderlessHint={folderlessHint}
+                    contextSearch={contextSearch}
+                    onContextSearchChange={setContextSearch}
+                    autoFocusFilter={false}
+                    onEscape={() => setContextOpen(false)}
+                    filteredContextOptions={filteredContextOptions}
+                    selectedContext={selectedContext}
+                    onSelectContext={(value) => {
+                      contextSelectionTouchedRef.current = true;
+                      preservedAgentSlug.current = undefined;
+                      setSelectedContext(value);
                       setContextOpen(false);
-                    }
-                  }}
-                >
-                  <div className="new-chat-modal__context-sheet-list">
-                    <ContextPickerOptions
-                      folderlessHint={folderlessHint}
-                      contextSearch={contextSearch}
-                      onContextSearchChange={setContextSearch}
-                      autoFocusFilter={false}
-                      onEscape={() => setContextOpen(false)}
-                      filteredContextOptions={filteredContextOptions}
-                      selectedContext={selectedContext}
-                      onSelectContext={(value) => {
-                        contextSelectionTouchedRef.current = true;
-                        preservedAgentSlug.current = undefined;
-                        setSelectedContext(value);
-                        setContextOpen(false);
-                        setSelectedAgentIndex(0);
-                      }}
-                    />
-                  </div>
+                      setSelectedAgentIndex(0);
+                    }}
+                  />
                 </div>
-              </div>
+              </ResponsiveDialogSurface>
             )}
           </div>
         )}
@@ -2243,6 +2479,22 @@ export function NewChatModal({
         )}
       </div>
 
+      {showStart && memoryTrigger && memoryAvailable && requestAuthority && (
+        <LazyBoundary
+          load={loadChatMemory}
+          componentProps={{
+            authority: requestAuthority,
+            returnFocusTarget: memoryTrigger,
+            draft: {
+              mode: memoryMode ?? 'normal',
+              onPick: (choice) =>
+                setMemoryMode(choice === 'normal' ? undefined : choice),
+            },
+            onClose: () => setMemoryTrigger(undefined),
+          }}
+          pending={null}
+        />
+      )}
       {showStart ? (
         <>
           <div className="chat-start__body new-chat-draft__body">
@@ -2308,6 +2560,38 @@ export function NewChatModal({
             )}
             {/* setupError covers the project list too: a failed read is said,
               never shown as a guessed project chip. */}
+            {onStartAnother && (
+              <p
+                role="status"
+                aria-label="Start result"
+                aria-atomic="true"
+                className={
+                  startAnnouncement?.permissions
+                    ? 'start-composer__note'
+                    : 'sr-only'
+                }
+              >
+                <span className="sr-only">
+                  {startAnnouncement?.sent}
+                  {startAnnouncement?.permissions ? ' ' : null}
+                </span>
+                {startAnnouncement?.permissions}
+              </p>
+            )}
+            {startRecovery?.fullAccess && (
+              <FullAccessRefusalCard
+                notice={{ ...startRecovery.fullAccess, draftRestored: true }}
+              />
+            )}
+            {startRecovery?.action && (
+              <Button
+                variant="ghost"
+                tone="link"
+                onClick={startRecovery.action.onClick}
+              >
+                {startRecovery.action.label}
+              </Button>
+            )}
             {(selectFeedback || returnError || setupError) && (
               // The same alert the Home composer draws: warning tone, and a
               // retry for a failed read (a choice's own feedback has none).
@@ -2354,6 +2638,11 @@ export function NewChatModal({
                   }
                   connections={agentConnections}
                   devicePresentation={devicePresentation}
+                  environmentId={
+                    targetStart.active
+                      ? (targetStart.connection?.environmentId ?? null)
+                      : undefined
+                  }
                   busy={
                     enableInFlight ||
                     setupFetching ||
@@ -2384,6 +2673,14 @@ export function NewChatModal({
           </div>
           <StartComposer
             layout="draft"
+            workspace={
+              !targetStart.active &&
+              !shaping &&
+              !experience &&
+              stationIdForEnvironment(startEnvironmentId) === 'current'
+                ? workspace.control
+                : undefined
+            }
             heading={shaping ? 'Shape a Task' : undefined}
             compact={taskShaping}
             placeholder={shaping ? 'Describe the idea…' : undefined}
@@ -2398,20 +2695,24 @@ export function NewChatModal({
                 agentSlug: draftAgent?.slug,
               })
             }
+            closeRunSetupForModel={severalModelsOffered && isMobile}
             modelRow={
               severalModelsOffered
-                ? (control) => (
-                    <SeveralModelRow
-                      control={control}
-                      count={modelCount}
-                      onAdd={(trigger) =>
-                        setChipMenu({
-                          kind: 'add-model',
-                          trigger,
-                          agentSlug: draftAgent?.slug,
-                        })
-                      }
-                    />
+                ? (control, pickerAnchor) => (
+                    <>
+                      <SeveralModelRow
+                        control={control}
+                        count={modelCount}
+                        onAdd={(trigger) =>
+                          setChipMenu({
+                            kind: 'add-model',
+                            trigger: pickerAnchor(trigger),
+                            agentSlug: draftAgent?.slug,
+                          })
+                        }
+                      />
+                      {pickerInRunSetup && startPicker}
+                    </>
                   )
                 : undefined
             }
@@ -2419,33 +2720,17 @@ export function NewChatModal({
               addedModels.length > 0
                 ? addedModels.map((model) => (
                     <ExtraModelChip
-                      key={startModelKey(model)}
-                      label={startModelLabel(model)}
-                      onRemove={() =>
-                        setExtraModels((models) =>
-                          models.filter(
-                            (entry) =>
-                              startModelKey(entry) !== startModelKey(model),
-                          ),
-                        )
-                      }
+                      key={addedModelKey(model)}
+                      label={startModelLabel(model, model.effort)}
+                      onRemove={() => removeModel(model)}
                     />
                   ))
                 : undefined
             }
             startLabel={startSeveral ? `Start ${modelCount} chats` : undefined}
             stationControl={
-              <StartStationControl
-                environmentId={
-                  draftAgent
-                    ? start.modelChoiceFor(draftAgent)?.environmentId
-                    : undefined
-                }
-                defaultEnvironment={
-                  viewModel.selectedProject?.defaultEnvironment
-                }
-                canChoose={Boolean(draftAgent)}
-                projectSelected={Boolean(viewModel.selectedProject)}
+              <StationChoiceTrigger
+                {...stationChoices}
                 disabled={
                   submitting ||
                   Boolean(experience) ||
@@ -2474,8 +2759,36 @@ export function NewChatModal({
             onOpenProject={(trigger) =>
               setChipMenu({ kind: 'project', trigger })
             }
+            memory={
+              memoryMode
+                ? { mode: memoryMode, onRemove: () => setMemoryMode(undefined) }
+                : undefined
+            }
             overflowActions={[
-              ...(visualSkillsEnabled
+              ...(memoryAvailable
+                ? [
+                    {
+                      key: 'private-memory',
+                      label: 'Private memory',
+                      haspopup: 'dialog' as const,
+                      onSelect: (trigger: HTMLElement) =>
+                        setMemoryTrigger(trigger),
+                    },
+                  ]
+                : []),
+              ...(startAnotherOffered && isMobile
+                ? [
+                    {
+                      key: 'start-another',
+                      label: 'Send and start another',
+                      shortcut: startAnotherShortcut,
+                      ariaKeyShortcuts: startAnotherAriaShortcut,
+                      disabled: !canStartAnother,
+                      onSelect: sendAndStartAnother,
+                    },
+                  ]
+                : []),
+              ...(offersVisualSkills || skillsOpen
                 ? [
                     {
                       key: 'skills',
@@ -2509,51 +2822,71 @@ export function NewChatModal({
               )
             }
             canStart={canStart}
-            startUnavailableReason={worktreeBaseNote}
+            startUnavailableReason={
+              memoryBlocked ??
+              worktreeBaseNote ??
+              (unconfirmedPrompt === prompt
+                ? UNCONFIRMED_START_REASON
+                : undefined)
+            }
             pending={submitting}
+            promptReadOnly={
+              onStartAnother ? submitting && sendingAnother.current : undefined
+            }
+            startAction={
+              startAnotherOffered && !isMobile ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={!canStartAnother}
+                  title={startAnotherShortcut || undefined}
+                  aria-keyshortcuts={startAnotherAriaShortcut}
+                  onClick={sendAndStartAnother}
+                >
+                  Send and start another
+                </Button>
+              ) : undefined
+            }
             onStart={() => {
               if (draftAgent) handleSelect(draftAgent, { composer: true });
             }}
             files={{
               list: startFiles,
-              onAdd: (files) =>
-                setStartFiles((current) => [...current, ...files]),
+              onAdd: (files) => {
+                if (!sendingAnother.current)
+                  setStartFiles((current) => [...current, ...files]);
+              },
               onRemove: (index) =>
                 setStartFiles((current) =>
                   current.filter((_, position) => position !== index),
                 ),
             }}
-            voice={startVoice}
+            voice={
+              submitting && sendingAnother.current ? undefined : startVoice
+            }
             note={
-              worktreeBaseNote ? undefined : addedModelBlocked ? (
-                'Remove models that cannot use these permissions.'
-              ) : startSeveral && !prompt.trim() ? (
-                'Write a message to start these chats.'
-              ) : startSeveral && draftAgent ? (
-                <>
-                  Station checks each worktree before the next start. Each chat
-                  bills separately.
-                  <SeveralModelApprovalSummary
-                    models={[
-                      {
-                        label: draftModelLabel ?? mainModel.id,
-                        agentSlug:
-                          mainModel.executionAgentId ?? draftAgent.slug,
-                      },
-                      ...addedModels.map((model) => ({
-                        label: startModelLabel(model),
-                        agentSlug: model.executionAgentId ?? draftAgent.slug,
-                      })),
-                    ]}
-                    {...approvalSources}
-                  />
-                </>
+              worktreeBaseNote ? undefined : startSeveral && draftAgent ? (
+                <SeveralModelStartNote
+                  blocked={addedModelBlocked}
+                  hasPrompt={Boolean(prompt.trim())}
+                  mainModel={{
+                    label: draftModel
+                      ? startModelLabel(draftModel, mainEffort)
+                      : mainModel.id,
+                    agentSlug: mainModel.executionAgentId ?? draftAgent.slug,
+                  }}
+                  extraModels={addedModels.map((model) => ({
+                    label: startModelLabel(model, model.effort),
+                    agentSlug: model.executionAgentId ?? draftAgent.slug,
+                  }))}
+                  approvalSources={approvalSources}
+                />
               ) : !prompt.trim() && contextSelected && !experience ? (
                 'With no message, Start puts this context in the new chat’s composer for you to send.'
               ) : undefined
             }
           >
-            {visualSkillsEnabled && (skillsOpen || experience) && (
+            {(skillsOpen || experience) && (
               <SkillExperiencePicker
                 query={experienceInventory}
                 selected={experience}
@@ -2722,100 +3055,7 @@ export function NewChatModal({
           )}
         </div>
       )}
-      {showStart &&
-        chipMenu &&
-        (chipMenu.kind !== 'add-model' || addModelMenuAvailable) && (
-          <React.Suspense fallback={null}>
-            <StartPickerMenus
-              menu={chipMenu}
-              setMenu={setChipMenu}
-              layer="popover"
-              selection={selectionModel}
-              start={start}
-              context={selectedContext}
-              search={agentSearch}
-              onSearch={setAgentSearch}
-              onFeedbackClear={() => setSelectFeedback(null)}
-              onSetup={() => beginSetup('/customize')}
-              onRepair={repairAgent}
-              enablePending={enableInFlight}
-              interactionDisabled={checkingSetup || setupReturn.pending}
-              onChooseProject={chooseContext}
-              addModel={
-                chipMenu.kind === 'add-model'
-                  ? {
-                      unavailableReason: (model) => {
-                        if (
-                          startModelKey(model) === mainModelKey ||
-                          addedModels.some(
-                            (entry) =>
-                              startModelKey(entry) === startModelKey(model),
-                          )
-                        )
-                          return 'Already chosen';
-                        return (
-                          draftAgent && addedModelBlockReason(model, draftAgent)
-                        );
-                      },
-                      onChoose: (model) => {
-                        if (
-                          !draftAgent ||
-                          addedModelBlockReason(model, draftAgent)
-                        )
-                          return;
-                        setExtraModels((models) => {
-                          const current = models.filter(
-                            (entry) => startModelKey(entry) !== mainModelKey,
-                          );
-                          if (
-                            current.length + 1 >= MAX_START_MODELS ||
-                            current.some(
-                              (entry) =>
-                                startModelKey(entry) === startModelKey(model),
-                            )
-                          )
-                            return models;
-                          return [...current, model];
-                        });
-                      },
-                    }
-                  : undefined
-              }
-              projectOverride={
-                targetStart.active
-                  ? {
-                      options: targetStart.options,
-                      context: targetStart.context ?? '',
-                      workspaceHint: targetStart.project?.workingDirectory
-                        ? {
-                            kind: 'unverified',
-                            path: targetStart.project.workingDirectory,
-                          }
-                        : {
-                            kind: 'unchecked',
-                            reason:
-                              'The selected Station chooses the folder when the chat starts.',
-                          },
-                      folderlessHint: {
-                        kind: 'unchecked',
-                        reason:
-                          'The selected Station chooses the folder when the chat starts.',
-                      },
-                      icons: new Map(
-                        (targetStart.projects.data ?? []).flatMap((project) =>
-                          project.icon ? [[project.slug, project.icon]] : [],
-                        ),
-                      ),
-                      accents: NO_PROJECT_ACCENTS,
-                      onChoose: targetStart.choose,
-                    }
-                  : undefined
-              }
-              icons={projectIconBySlug}
-              accents={accents}
-            />
-          </React.Suspense>
-        )}
+      {!pickerInRunSetup && startPicker}
       {remoteLaunch && taskScope && (
         <React.Suspense
           fallback={<SkeletonList count={1} label="Loading task placement" />}
@@ -2874,6 +3114,7 @@ export function NewChatModal({
               <SessionModelPicker
                 returnFocusTarget={modelPickerTrigger.current}
                 models={modelPickerModels}
+                agentEngineScoped={chatWorkspace}
                 loading={modelPickerLoading}
                 providers={pickerProviders}
                 currentProviderId={

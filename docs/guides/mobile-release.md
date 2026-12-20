@@ -107,8 +107,10 @@ action must be a `store-page` URL on `https://apps.apple.com`, and that origin
 must appear in the explicit action allowlist.
 
 When present, the feed is provider-hosted JSON with `channel`, `version` and
-`releaseUrl` fields. The [mobile reader](../../src-ui/src/components/CoreUpdateLaunchCheck.tsx)
-pins the feed request/response to the configured provider origin and checks the
+`releaseUrl` fields. The [launch check](../../src-ui/src/components/CoreUpdateLaunchCheck.tsx)
+loads the [feed reader](../../src-ui/src/lib/nativeUpdateFeed.ts) only on mobile
+with a configured feed. The reader pins the request and response to the
+configured provider origin and checks the
 channel and version. It requires an HTTPS release URL but does not require that
 link to use the feed's origin or apply the publisher's action-origin allowlist.
 The `testflight-update-authority.json` provider
@@ -195,13 +197,17 @@ manually when ready.
 The macOS job builds an unsigned iOS 26.5 simulator app, installs it on an
 iPhone 17 Pro simulator, and uses native XCUITest against the packaged
 WKWebView accessibility tree. A clean install must leave the startup surface
-and expose **Scan pairing QR code** within the existing 90-second startup
-budget. The smoke checks that QR/manual welcome actions are hittable, at least
-44 points tall and inside the viewport, while protected workspace navigation is
-absent. It opens **Enter a pairing code**, checks the real address/code fields
-and title geometry before/after keyboard focus, closes that surface, then follows
-**More ways to connect → Manage Stations → Connect a Station**. The
-existing address/title horizontal containment and focus-scale checks remain.
+and expose the welcome's first card, **Scan the code on your computer with
+your phone’s Camera app**, within the existing 90-second startup budget, while
+protected workspace navigation is absent. The smoke checks that the inline
+**Enter a pairing code** card follows it with the real **Pairing code** and
+**Station address** fields, and that focusing the address keeps them and the
+steps inside the viewport at the same scale. It then scrolls to the quieter
+routes and checks that **Scan a QR code** (Station's own scanner) and **Find
+nearby Stations** are hittable, at least 44 points tall and inside the
+viewport, then follows **More ways to connect → Manage Stations → Connect a
+Station**. The existing address/title horizontal containment and focus-scale
+checks remain.
 It submits no pairing request and does not prove camera capture, host approval,
 credential persistence or physical-device behavior. Notification-sheet discovery
 and dismissal share a two-second budget; the test reactivates Station only after a sheet was actually dismissed.
@@ -554,7 +560,12 @@ APNs delivered the push; an extension's presence is not remote-delivery proof.
 The app's exported entitlements include production push and two keychain
 groups, in order: its default group, then `<team>.<app id>.agentactivity`.
 Both extensions share only that second group and do not receive the app's push
-entitlement. The workflow audits the expected extension set, bundle IDs and
+entitlement. In these builds each binary's exported entitlements are a closed
+set: its application and team identifiers, its keychain groups,
+`get-task-allow` set to false and, optionally, TestFlight's
+`beta-reports-active`, plus push for the app. Any other key fails the
+[check](../../scripts/ios-exported-entitlements.mjs). A Stable build with its
+push switch off still uses the older open check for the app. The workflow audits the expected extension set, bundle IDs and
 versions, profile UUIDs, and exported entitlements. It also checks the app's
 Swift `AgentActivityPlugin` class with `otool -oV`; the stripped init symbol
 cannot establish that the plugin shipped.

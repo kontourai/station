@@ -2,19 +2,26 @@
 import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/orchestration';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { fireEvent, render, screen } from '@testing-library/react';
+import type { ComponentProps } from 'react';
 import { expect, test, vi } from 'vitest';
+import type { HomeStartComposer } from '../components/home/HomeStartComposer';
 import { NavigationProvider } from '../contexts/NavigationContext';
 import { navigationStore } from '../contexts/navigation-store';
 import { ProjectOverviewSection } from '../views/project-page/ProjectOverviewSection';
 
-const fixture = vi.hoisted(() => ({
-  tasks: [] as TaskRecord[],
-  sessions: [] as OrchestrationSessionSummary[],
-  shape: vi.fn(),
-  readPullRequestFacts: vi.fn(() => ({ data: { tasks: {} } })),
-}));
+const fixture = vi.hoisted(() => {
+  const tasks: TaskRecord[] = [];
+  const sessions: OrchestrationSessionSummary[] = [];
+  return {
+    tasks,
+    sessions,
+    shape: vi.fn(),
+    readPullRequestFacts: vi.fn(() => ({ data: { tasks: {} } })),
+  };
+});
 vi.mock('@kontourai/station-sdk', async (load) => ({
   ...(await load<typeof import('@kontourai/station-sdk')>()),
+  useFeaturePreviewsQuery: () => ({ data: [] }),
   useTasksQuery: () => ({ data: fixture.tasks, isSuccess: true }),
   useOrchestrationSessionsQuery: () => ({
     data: fixture.sessions,
@@ -32,18 +39,16 @@ vi.mock('../components/home/HomeStartComposer', () => ({
     projectPrompt,
     projectFocus,
     onShapeTask,
-  }: {
-    projectPrompt: string;
-    projectFocus?: number;
-    onShapeTask?: (prompt: string) => void;
-  }) => (
-    <>
-      <textarea placeholder={projectPrompt} data-focus={projectFocus} />
-      <button type="button" onClick={() => onShapeTask?.('Plan the docs')}>
-        {onShapeTask ? 'Create task' : 'Start'}
-      </button>
-    </>
-  ),
+    renderProjectLayout,
+  }: ComponentProps<typeof HomeStartComposer>) =>
+    renderProjectLayout?.(
+      <>
+        <textarea placeholder={projectPrompt} data-focus={projectFocus} />
+        <button type="button" onClick={() => onShapeTask?.('Plan the docs')}>
+          {onShapeTask ? 'Create task' : 'Start'}
+        </button>
+      </>,
+    ),
 }));
 vi.mock('../lib/task-shaping', () => ({ requestTaskShaping: fixture.shape }));
 

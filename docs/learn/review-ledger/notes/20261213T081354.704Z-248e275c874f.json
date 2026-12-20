@@ -1,0 +1,9 @@
+{
+  "revision": "d5c98909860f2c5913058c99c196f83629ecf6ba",
+
+  "notes": [
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the Project checkout rules against the real Git route fixture. A Temporary start with an explicit worktree on a shared-default Project refuses before dispatch when workspace choice is disabled. When enabled, it initializes the chosen memory mode and starts from the same commit in a separate checkout.","inputs":["docs/design/isolated-agent-runs.md","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the destination authorization claims against the runtime Agent audience test. Both ordinary and private-memory foreground sends return Agent not found to an excluded account. The additional local route grants no Device, peer, Project or Agent access.","inputs":["docs/guides/machine-relationships.md","src-server/runtime/routes/__tests__/runtime-routes-agent-audience.test.ts"]}
+  ]
+}

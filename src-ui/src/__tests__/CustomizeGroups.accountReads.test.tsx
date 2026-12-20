@@ -2,9 +2,8 @@
  * @vitest-environment jsdom
  *
  * Who pays for the account reads. A proxied engine's accounts are read only by
- * a view that draws the Providers subscriptions or their count; the quiet
- * sidebar and its pinned rows ask the shared groups hook for the attention
- * inputs alone, so a page like Settings makes no accounts request.
+ * a view that draws the Providers subscriptions or their count; pinned
+ * rows use the groups without requesting provider counts.
  */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, waitFor } from '@testing-library/react';
@@ -63,15 +62,15 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
 
 import { useCustomizeGroups } from '../views/customize/useCustomizeGroups';
 
-/** What QuietSidebar and PinnedRows do: the groups, for their dots. */
-function SidebarProbe() {
+/** Pinned rows use the groups for their dots. */
+function PinnedRowsProbe() {
   useCustomizeGroups();
   return null;
 }
 
 let seen: boolean | undefined;
 
-/** The sidebar's dot input: the Providers item is still in the groups. */
+/** Pinned rows can still find Providers in the groups. */
 function AttentionProbe() {
   seen = useCustomizeGroups().some((group) =>
     group.items.some((item) => item.id === 'providers'),
@@ -100,8 +99,8 @@ beforeEach(() => {
 });
 
 describe('who reads a proxied engine’s accounts (review round 3, item 2)', () => {
-  test('the sidebar and pinned rows make no accounts request, so a page like Settings makes none', async () => {
-    mount(<SidebarProbe />);
+  test('groups for pinned rows make no accounts request', async () => {
+    mount(<PinnedRowsProbe />);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(accountReads).toEqual([]);
   });
@@ -116,7 +115,7 @@ describe('who reads a proxied engine’s accounts (review round 3, item 2)', () 
     );
   });
 
-  test('the sidebar still gets the attention inputs it had', async () => {
+  test('groups for pinned rows still include Providers', async () => {
     seen = undefined;
     mount(<AttentionProbe />);
     expect(seen).toBe(true);

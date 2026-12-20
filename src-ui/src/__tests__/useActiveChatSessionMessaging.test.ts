@@ -5,14 +5,23 @@ import { readFileSync } from 'node:fs';
 import { URL as NodeURL } from 'node:url';
 import type { SkillExperienceDefinitionV1 } from '@kontourai/station-contracts/skill-experience';
 import { projectChatDefaultsQueryKey } from '@kontourai/station-sdk';
-import { ForegroundMessageQueuedError } from '@kontourai/station-sdk/client';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  authenticatedFetch,
+  ForegroundMessageQueuedError,
+  getJson,
+} from '@kontourai/station-sdk/client';
+import {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} from '@tanstack/react-query';
 import {
   act,
   fireEvent,
   render,
   renderHook,
   screen,
+  waitFor,
 } from '@testing-library/react';
 import { createElement, useState } from 'react';
 import {
@@ -26,6 +35,19 @@ import {
 } from 'vitest';
 import { resetAttachmentObjectUrls } from '../components/chat/attachment-object-urls';
 import { SkillExperienceForm } from '../components/skill-experiences/SkillExperienceForm';
+
+const memoryNotice = vi.hoisted(() => ({
+  showToast: vi.fn(),
+  navigate: vi.fn(),
+}));
+vi.mock('../contexts/ToastContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/ToastContext')>()),
+  useToast: () => memoryNotice,
+}));
+vi.mock('../contexts/NavigationContext', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../contexts/NavigationContext')>()),
+  useNavigationOptional: () => memoryNotice,
+}));
 
 const authorityFixture = vi.hoisted(() => ({
   namespace: 'authority-1',
@@ -47,6 +69,7 @@ vi.mock('../contexts/ApiBaseContext', async (importOriginal) => ({
 const accountPreferenceFixture = vi.hoisted(() => ({
   status: 'account',
   saving: false,
+  savingNonPickerPreferences: undefined as boolean | undefined,
   whenSaved: undefined as undefined | (() => Promise<boolean>),
   requestScope: undefined as
     | { apiBase: string; authorityKey: string; isCurrent: () => boolean }
@@ -130,6 +153,8 @@ const queueExecutionMessageMock = vi.fn().mockImplementation(
 );
 vi.mock('@kontourai/station-sdk/client', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@kontourai/station-sdk/client')>()),
+  getJson: vi.fn(),
+  authenticatedFetch: vi.fn(),
   sendExecutionMessage: (...args: unknown[]) =>
     sendExecutionMessageMock(...args),
   queueExecutionMessage: (...args: unknown[]) =>
@@ -209,6 +234,8 @@ const sessionCache = new QueryClient({
 // expectedEngine precondition against.
 let cachedAgentCatalog: unknown;
 const queryClientMock = {
+  getQueryState: sessionCache.getQueryState.bind(sessionCache),
+  invalidateQueries: sessionCache.invalidateQueries.bind(sessionCache),
   getQueryData: (key: unknown[]) =>
     JSON.stringify(key) === JSON.stringify(['agents'])
       ? cachedAgentCatalog
@@ -386,6 +413,8 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     return storage;
   }
   beforeEach(() => {
+    accountPreferenceFixture.saving = false;
+    accountPreferenceFixture.savingNonPickerPreferences = undefined;
     accountPreferenceFixture.requestScope = undefined;
     accountPreferenceFixture.saving = false;
     accountPreferenceFixture.whenSaved = undefined;
@@ -419,6 +448,135 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     _resetOutboundQueueStorage();
     activeChatsStore.removeChat(sessionId);
   });
+
+  it.each(['pending', 'absent', 'changed Station'] as const)(
+    'offers review only for a current pending private memory (%s)',
+    async (mode) => {
+      const apiBase = 'http://api.test';
+      let current = true;
+      accountPreferenceFixture.requestScope = {
+        apiBase,
+        authorityKey: 'owner',
+        isCurrent: () => current,
+      };
+      activeChatsStore.updateChat(sessionId, { projectSlug: undefined });
+      sendExecutionMessageMock.mockImplementationOnce(async () => {
+        if (mode === 'changed Station') current = false;
+        return {
+          ...successReceipt(),
+          ...(mode === 'absent' ? {} : { privateMemory: 'pending-review' }),
+        };
+      });
+      const { result } = renderHook(() => useSendMessage(apiBase));
+      await act(async () => {
+        expect(
+          await result.current(
+            sessionId,
+            'codex',
+            undefined,
+            'Remember: release day = Friday',
+          ),
+        ).toBe(true);
+      });
+      expect(sendExecutionMessageMock).toHaveBeenCalledOnce();
+      const keys = invalidateMock.mock.calls
+        .map(([key]) => key)
+        .filter(([kind]) => kind === 'memory');
+      if (mode !== 'pending') {
+        expect(memoryNotice.showToast).not.toHaveBeenCalled();
+        expect(keys).toEqual([]);
+        return;
+      }
+      expect(keys).toEqual(
+        ['queue', 'recall', 'proposals'].map((key) => [
+          'memory',
+          key,
+          apiBase,
+          'owner',
+        ]),
+      );
+      expect(memoryNotice.showToast).toHaveBeenCalledExactlyOnceWith(
+        'Ready for review in Your knowledge.',
+        undefined,
+        expect.any(Number),
+        [
+          expect.objectContaining({
+            label: 'Review',
+            onClick: expect.any(Function),
+          }),
+        ],
+      );
+      const open = memoryNotice.showToast.mock.calls[0]![3][0].onClick;
+      open();
+      expect(memoryNotice.navigate).toHaveBeenCalledExactlyOnceWith(
+        '/settings',
+        { view: 'knowledge' },
+      );
+      current = false;
+      open();
+      expect(memoryNotice.navigate).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(['allowed', 'refused', 'changed Station'] as const)(
+    'requires a %s Autopilot grant for the exact conversation before its first send',
+    async (outcome) => {
+      const scope = {
+        apiBase: 'http://api.test',
+        authorityKey: 'owner-pairing',
+        isCurrent: () => true,
+      };
+      const stationKey = JSON.stringify([scope.apiBase, scope.authorityKey]);
+      accountPreferenceFixture.requestScope = scope;
+      activeChatsStore.updateChat(sessionId, {
+        startAutopilot: {
+          stationKey:
+            outcome === 'changed Station' ? 'old-pairing' : stationKey,
+          seconds: 14_400,
+        },
+      });
+      vi.mocked(getJson)
+        .mockReset()
+        .mockResolvedValueOnce(Response.json({ success: true, data: [] }));
+      vi.mocked(authenticatedFetch)
+        .mockReset()
+        .mockResolvedValueOnce(
+          outcome === 'refused'
+            ? Response.json({ error: 'Autopilot is managed.' }, { status: 403 })
+            : Response.json({ success: true }, { status: 201 }),
+        );
+      const { result } = renderHook(() => useSendMessage(scope.apiBase));
+
+      await act(async () => {
+        await result.current(sessionId, 'codex', undefined, 'hello');
+      });
+
+      if (outcome === 'changed Station') {
+        expect(vi.mocked(authenticatedFetch)).not.toHaveBeenCalled();
+        expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+        return;
+      }
+      const request = vi.mocked(authenticatedFetch).mock.calls[0];
+      expect(request?.[0]).toBe(`${scope.apiBase}/config/autopilot-grants`);
+      expect(JSON.parse(String(request?.[1]?.body))).toEqual({
+        scope: { kind: 'conversation-tree', rootConversationId: sessionId },
+        expiry: { kind: 'duration', seconds: 14_400 },
+      });
+      if (outcome === 'refused') {
+        expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+        expect(
+          activeChatsStore.getSnapshot()[sessionId]?.startAutopilot?.seconds,
+        ).toBe(14_400);
+        return;
+      }
+      expect(sendExecutionMessageMock.mock.calls[0]?.[1].conversationId).toBe(
+        sessionId,
+      );
+      expect(
+        vi.mocked(authenticatedFetch).mock.invocationCallOrder[0],
+      ).toBeLessThan(sendExecutionMessageMock.mock.invocationCallOrder[0]!);
+    },
+  );
 
   const authoredAgent = {
     slug: 'codex',
@@ -1605,6 +1763,25 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
       expect(body).not.toHaveProperty('setApprovalMode');
     });
 
+    it('sends the chosen model while the picker history is saving', async () => {
+      accountPreferenceFixture.saving = true;
+      accountPreferenceFixture.savingNonPickerPreferences = false;
+      const body = await bodyAfterSend();
+      expect(body.target.model?.override).toBe('gpt-5.6-codex-requested');
+    });
+
+    it('holds the first send while personal approval defaults are saving', async () => {
+      accountPreferenceFixture.saving = true;
+      accountPreferenceFixture.savingNonPickerPreferences = true;
+      const { result } = renderHook(() => useSendMessage('http://api.test'));
+      await act(async () => {
+        expect(await result.current(sessionId, 'codex', undefined, 'go')).toBe(
+          false,
+        );
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+    });
+
     it('sends a saved personal default as a hint on the first interactive send only, never as a pick', async () => {
       const requestScope = {
         apiBase: 'http://api.test',
@@ -2086,6 +2263,139 @@ describe('useSendMessage canonical ExecutionTarget path', () => {
     expect(sendExecutionMessageMock).toHaveBeenCalledTimes(1);
     expect(onAdmission.mock.calls).toEqual([['not-invoked'], ['accepted']]);
   });
+
+  it.each(['current', 'historical'] as const)(
+    'refreshes a %s execution Session’s patch review after inbox placement',
+    async (reviewedSession) => {
+      const executionSessionId = 'current-execution-after-handoff';
+      const conversationId = 'original-conversation';
+      const historicalSessionId = 'prior-execution-before-handoff';
+      const clientTurnId = 'queued-patch-comment';
+      const scope = {
+        apiBase: 'http://api.test',
+        authorityKey: 'patch-review-owner',
+        isCurrent: () => true,
+      };
+      accountPreferenceFixture.requestScope = scope;
+      activeChatsStore.updateChat(sessionId, {
+        status: 'sending',
+        orchestrationSessionStarted: true,
+        conversationId,
+        currentSessionId: executionSessionId,
+        messages: [
+          {
+            role: 'assistant',
+            content: 'Earlier reply',
+            sessionId: historicalSessionId,
+          },
+        ],
+      });
+      const unrelatedKeys = [
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          scope.authorityKey,
+          executionSessionId,
+          'reviewed-turn',
+          false,
+        ],
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          scope.authorityKey,
+          'other-session',
+          'turn',
+          true,
+        ],
+        [
+          'turn-checkpoint-diff',
+          scope.apiBase,
+          'other-authority',
+          executionSessionId,
+          'turn',
+          true,
+        ],
+        [
+          'turn-checkpoint-diff',
+          'http://other-station.test',
+          scope.authorityKey,
+          executionSessionId,
+          'turn',
+          true,
+        ],
+        [
+          'conversation-transcript',
+          scope.apiBase,
+          scope.authorityKey,
+          executionSessionId,
+        ],
+      ];
+      for (const key of unrelatedKeys) sessionCache.setQueryData(key, {});
+      let sentWith: string | undefined;
+      const readReview = vi.fn(async () => ({ sentWith }));
+      const review = renderHook(() =>
+        useQuery(
+          {
+            queryKey: [
+              'turn-checkpoint-diff',
+              scope.apiBase,
+              scope.authorityKey,
+              reviewedSession === 'current'
+                ? executionSessionId
+                : historicalSessionId,
+              'reviewed-turn',
+              true,
+            ],
+            queryFn: readReview,
+            staleTime: Infinity,
+          },
+          sessionCache,
+        ),
+      );
+      await waitFor(() =>
+        expect(review.result.current.data).toEqual({ sentWith: undefined }),
+      );
+      const message = 'Please review.\n\nPatch comment fixture';
+      queueExecutionMessageMock.mockImplementationOnce(async () => {
+        sentWith = clientTurnId;
+        return {
+          outcome: 'queued',
+          conversationId,
+          clientTurnId,
+          entry: {
+            conversationId,
+            clientTurnId,
+            message,
+            kind: 'follow-up',
+            state: 'queued',
+          },
+        };
+      });
+      const { result } = renderHook(() => useSendMessage(scope.apiBase));
+      await act(async () => {
+        expect(
+          await result.current(
+            sessionId,
+            'codex',
+            conversationId,
+            message,
+            undefined,
+            undefined,
+            clientTurnId,
+            { queueOnBusy: true },
+          ),
+        ).toBe(true);
+      });
+      expect(sendExecutionMessageMock).not.toHaveBeenCalled();
+      expect(queueExecutionMessageMock).toHaveBeenCalledOnce();
+      await waitFor(() =>
+        expect(review.result.current.data).toEqual({ sentWith: clientTurnId }),
+      );
+      for (const key of unrelatedKeys) {
+        expect(sessionCache.getQueryState(key)?.isInvalidated).toBe(false);
+      }
+    },
+  );
 
   it('reports busy form follow-up inbox admission', async () => {
     activeChatsStore.updateChat(sessionId, { status: 'sending' });

@@ -15,13 +15,19 @@ import type {
   UsageRollupGroupBy,
   UsageTaskOutcome,
 } from '@kontourai/station-contracts/usage-rollup';
+import { sanitizeFreeText } from '@kontourai/station-shared/redaction';
 import {
   foldUsageReceipts,
   USAGE_ROLLUP_MAX_PAGE_SIZE,
+  usageReceiptsInWindow,
 } from '@kontourai/station-shared/usage-rollup';
+import { z } from 'zod/v3';
 import { usageCredentialAccountKey } from '../providers/app-home/app-home-profiles.js';
 
 const USAGE_ROLLUP_MAX_SOURCES = 3;
+// Three 1,024-character source cursors, including JSON escaping and base64 expansion.
+const MAX_ROLLUP_CURSOR_CHARS = 32 * 1024;
+const MAX_SOURCE_CURSOR_CHARS = 1024;
 const USAGE_ROLLUP_SOURCE_DEADLINE_MS = 3_000;
 
 export interface UsageRollupRequest {
@@ -159,6 +165,8 @@ export class UsageRollupService {
     const sourceCursors = decodeRollupCursor(request.cursor);
     const results = await Promise.all(
       this.sources.map(async (source) => {
+        const prior = sourceCursors[source.stationId];
+        const drilldown = request.drilldown !== false && !prior?.exhausted;
         const controller = new AbortController();
         let timer: ReturnType<typeof setTimeout> | undefined;
         try {
@@ -169,9 +177,9 @@ export class UsageRollupService {
             source.read(
               {
                 ...request,
-                cursor: sourceCursors[source.stationId]?.cursor,
-                pageSize,
-                drilldown: !sourceCursors[source.stationId]?.exhausted,
+                cursor: prior?.cursor,
+                pageSize: prior?.pageSize ?? pageSize,
+                drilldown,
               },
               authority,
               controller.signal,
@@ -183,11 +191,26 @@ export class UsageRollupService {
               }, USAGE_ROLLUP_SOURCE_DEADLINE_MS);
             }),
           ]);
-          return sourceCursors[source.stationId]?.exhausted
-            ? { ...result, receipts: [] }
-            : result;
+          if (
+            result.nextCursor &&
+            result.nextCursor.length > MAX_SOURCE_CURSOR_CHARS
+          )
+            throw new Error('Usage source cursor exceeds the transfer limit');
+          const page = drilldown
+            ? usageReceiptsInWindow(
+                result.receipts.filter(matches),
+                request,
+              ).slice(prior?.consumed ?? 0)
+            : [];
+          return {
+            ...result,
+            page,
+            nextCursor: drilldown ? result.nextCursor : undefined,
+          };
         } catch (error) {
           return {
+            page: [],
+            nextCursor: undefined,
             receipts: [],
             coverage: sourceFailure(
               source,
@@ -195,7 +218,7 @@ export class UsageRollupService {
               controller.signal.aborted
                 ? 'deadline'
                 : error instanceof Error
-                  ? error.message.slice(0, 120)
+                  ? sanitizeFreeText(error.message, 120)
                   : 'unavailable',
             ),
           };
@@ -208,7 +231,13 @@ export class UsageRollupService {
       foldUsageReceipts({
         ...request,
         pageSize,
-        receipts: results.flatMap((result) => result.receipts).filter(matches),
+        // A filtered-out page can hide earlier matches on its next page.
+        // Only advance the empty sources until all active heads are known.
+        receipts: results.some(
+          (result) => result.page.length === 0 && result.nextCursor,
+        )
+          ? []
+          : results.flatMap((result) => result.page),
         aggregateReceipts: results
           .flatMap((result) => result.aggregateReceipts ?? result.receipts)
           .filter(matches),
@@ -239,13 +268,32 @@ export class UsageRollupService {
           ...this.unqueriedCoverage,
         ],
       });
-    const tasks = new Map<string, { stationId: string; taskId: string }>();
-    for (const receipt of canonicalAggregateReceipts ?? []) {
-      if (receipt.taskId)
-        tasks.set(usageTaskOutcomeKey(receipt.stationId, receipt.taskId), {
-          stationId: receipt.stationId,
-          taskId: receipt.taskId,
-        });
+    const tasks = new Map<
+      string,
+      {
+        identity: { stationId: string; taskId: string };
+        receiptCount: number;
+        money: Map<string, number>;
+      }
+    >();
+    for (const {
+      taskId,
+      stationId,
+      reportedCost,
+    } of canonicalAggregateReceipts ?? []) {
+      if (!taskId) continue;
+      const key = usageTaskOutcomeKey(stationId, taskId);
+      const task = tasks.get(key) ?? {
+        identity: { stationId, taskId },
+        receiptCount: 0,
+        money: new Map<string, number>(),
+      };
+      task.receiptCount++;
+      if (reportedCost) {
+        const { currency, amount } = reportedCost;
+        task.money.set(currency, (task.money.get(currency) ?? 0) + amount);
+      }
+      tasks.set(key, task);
     }
     let outcomes: Awaited<ReturnType<UsageTaskOutcomeSource['read']>> =
       new Map();
@@ -255,7 +303,7 @@ export class UsageRollupService {
       try {
         outcomes = await Promise.race([
           this.taskOutcomes.read(
-            [...tasks.values()],
+            [...tasks.values()].map((task) => task.identity),
             authority,
             controller.signal,
           ),
@@ -272,41 +320,51 @@ export class UsageRollupService {
         if (timer) clearTimeout(timer);
       }
     }
-    const taskOutcomes: UsageTaskOutcome[] = [...tasks].map(([key, task]) => {
-      const receipts = (canonicalAggregateReceipts ?? []).filter(
-        (receipt) =>
-          receipt.stationId === task.stationId &&
-          receipt.taskId === task.taskId,
-      );
-      const money = new Map<string, number>();
-      for (const receipt of receipts) {
-        if (receipt.reportedCost)
-          money.set(
-            receipt.reportedCost.currency,
-            (money.get(receipt.reportedCost.currency) ?? 0) +
-              receipt.reportedCost.amount,
-          );
+    const taskOutcomes: UsageTaskOutcome[] = [...tasks].map(([key, task]) => ({
+      ...task.identity,
+      receiptCount: task.receiptCount,
+      reportedCostBuckets: [...task.money].map(([currency, amount]) => ({
+        currency,
+        amount,
+      })),
+      ...(outcomes.get(key) ?? { state: 'unavailable' as const }),
+    }));
+    // An opaque source cursor advances a whole page. When only a prefix
+    // fitted, replay that bounded page and skip just the rows already served.
+    // Stop at the last known item of a source with another page. Its unseen
+    // successor may sort before the other sources' remaining candidates.
+    const servedByStation = new Map<string, number>();
+    const limits = new Map(
+      results.map(({ page, nextCursor }, index) => [
+        this.sources[index]!.stationId,
+        nextCursor ? page.length : undefined,
+      ]),
+    );
+    for (const [index, receipt] of result.receipts.entries()) {
+      const served = (servedByStation.get(receipt.stationId) ?? 0) + 1;
+      servedByStation.set(receipt.stationId, served);
+      if (served === limits.get(receipt.stationId)) {
+        result.receipts = result.receipts.slice(0, index + 1);
+        break;
       }
-      return {
-        ...task,
-        receiptCount: receipts.length,
-        reportedCostBuckets: [...money].map(([currency, amount]) => ({
-          currency,
-          amount,
-        })),
-        ...(outcomes.get(key) ?? { state: 'unavailable' as const }),
-      };
-    });
+    }
     const next = Object.fromEntries(
-      results.map((result, index) => {
+      results.map(({ page, nextCursor }, index) => {
         const stationId = this.sources[index]!.stationId;
         const prior = sourceCursors[stationId];
-        return [
-          stationId,
-          result.nextCursor
-            ? { cursor: result.nextCursor, exhausted: false }
-            : { cursor: prior?.cursor, exhausted: true },
-        ];
+        const served = servedByStation.get(stationId) ?? 0;
+        const position: SourceCursor =
+          served < page.length
+            ? {
+                cursor: prior?.cursor,
+                consumed: (prior?.consumed ?? 0) + served,
+                pageSize: prior?.pageSize ?? pageSize,
+                exhausted: false,
+              }
+            : nextCursor
+              ? { cursor: nextCursor, exhausted: false }
+              : { exhausted: true };
+        return [stationId, position] as const;
       }),
     );
     const hasRemaining = Object.values(next).some((value) => !value.exhausted);
@@ -451,18 +509,26 @@ export class RemoteStationUsageReceiptSource implements UsageReceiptSource {
   }
 }
 
-type SourceCursor = { cursor?: string; exhausted: boolean };
+type SourceCursor = {
+  cursor?: string;
+  exhausted: boolean;
+  consumed?: number;
+  pageSize?: number;
+};
 
 function encodeRollupCursor(source: Record<string, SourceCursor>): string {
-  return Buffer.from(JSON.stringify({ version: 2, source })).toString(
+  const cursor = Buffer.from(JSON.stringify({ version: 2, source })).toString(
     'base64url',
   );
+  if (cursor.length > MAX_ROLLUP_CURSOR_CHARS)
+    throw new Error('Usage cursor exceeds the transfer limit');
+  return cursor;
 }
 
 function decodeRollupCursor(
   cursor: string | undefined,
 ): Record<string, SourceCursor> {
-  if (!cursor || cursor.length > 4096) return {};
+  if (!cursor || cursor.length > MAX_ROLLUP_CURSOR_CHARS) return {};
   try {
     const value = JSON.parse(
       Buffer.from(cursor, 'base64url').toString('utf8'),
@@ -477,14 +543,28 @@ function decodeRollupCursor(
     return Object.fromEntries(
       Object.entries(value.source).flatMap(([stationId, raw]) => {
         if (typeof stationId !== 'string') return [];
-        if (typeof raw === 'string' && raw.length <= 1024)
+        if (typeof raw === 'string' && raw.length <= MAX_SOURCE_CURSOR_CHARS)
           return [[stationId, { cursor: raw, exhausted: false }]];
         if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return [];
         const item = raw as Record<string, unknown>;
         if (typeof item.exhausted !== 'boolean') return [];
         if (
           item.cursor !== undefined &&
-          (typeof item.cursor !== 'string' || item.cursor.length > 1024)
+          (typeof item.cursor !== 'string' ||
+            item.cursor.length > MAX_SOURCE_CURSOR_CHARS)
+        )
+          return [];
+        const { consumed, pageSize } = item;
+        if (
+          (consumed !== undefined || pageSize !== undefined) &&
+          (typeof consumed !== 'number' ||
+            !Number.isSafeInteger(consumed) ||
+            consumed < 0 ||
+            consumed > 500 ||
+            typeof pageSize !== 'number' ||
+            !Number.isSafeInteger(pageSize) ||
+            pageSize < 1 ||
+            pageSize > USAGE_ROLLUP_MAX_PAGE_SIZE)
         )
           return [];
         return [
@@ -493,6 +573,9 @@ function decodeRollupCursor(
             {
               ...(typeof item.cursor === 'string'
                 ? { cursor: item.cursor }
+                : {}),
+              ...(typeof consumed === 'number' && typeof pageSize === 'number'
+                ? { consumed, pageSize }
                 : {}),
               exhausted: item.exhausted,
             },
@@ -578,7 +661,8 @@ function parseUsageRollupBody(
   const nextCursor = record.nextCursor;
   if (
     nextCursor !== undefined &&
-    (typeof nextCursor !== 'string' || nextCursor.length > 4096)
+    (typeof nextCursor !== 'string' ||
+      nextCursor.length > MAX_SOURCE_CURSOR_CHARS)
   )
     throw new Error('malformed peer cursor');
   return {
@@ -589,242 +673,138 @@ function parseUsageRollupBody(
   };
 }
 
+// A peer supplies evidence, never local connection identities or reviewed
+// tariffs. Project only the wire fields we understand, including nested data.
+const nonBlank = z.string().refine((value) => value.trim().length > 0);
+const observedDate = z
+  .string()
+  .refine((value) => Number.isFinite(Date.parse(value)));
+const amount = z.number().finite().nonnegative();
+const cost = z.object({ amount, currency: nonBlank });
+const peerReceipt = z.object({
+  id: nonBlank,
+  stationId: nonBlank,
+  provider: nonBlank,
+  sourceEventId: z.string().optional(),
+  sourceSequence: z.number().int().safe().positive().optional(),
+  model: z.string().optional(),
+  accountKey: z.string().optional(),
+  threadId: z.string().optional(),
+  turnId: z.string().optional(),
+  conversationId: z.string().optional(),
+  taskId: z.string().optional(),
+  agentId: z.string().optional(),
+  agentName: z.string().optional(),
+  projectSlug: z.string().optional(),
+  occurredAt: observedDate.optional(),
+  observedAt: observedDate.optional(),
+  inputTokens: amount.optional(),
+  outputTokens: amount.optional(),
+  cacheReadTokens: amount.optional(),
+  cacheWriteTokens: amount.optional(),
+  reasoningTokens: amount.optional(),
+  servedModelObservation: z
+    .object({
+      source: z.literal('opencode-step-started'),
+      assistantMessageId: nonBlank,
+      providerId: nonBlank,
+      modelId: nonBlank,
+    })
+    .optional(),
+  route: z
+    .object({
+      id: nonBlank,
+      modelRevision: nonBlank,
+      tariffId: nonBlank,
+      provenance: z.object({
+        authority: z.enum(['provider-reported', 'host-observed']),
+        sourceRef: nonBlank,
+      }),
+    })
+    .optional(),
+  reportedCost: cost.optional(),
+  estimatedCost: cost
+    .extend({
+      pricingSnapshotId: nonBlank,
+      pricingSnapshotObservedAt: observedDate.optional(),
+      pricingSnapshotSource: nonBlank.optional(),
+    })
+    .optional(),
+  pricing: z
+    .object({
+      status: z.enum(['priced', 'partial', 'unpriced']),
+      pricingSnapshotId: nonBlank.optional(),
+      pricingSnapshotCapturedAt: observedDate.optional(),
+      pricingSnapshotSource: nonBlank.optional(),
+      provider: nonBlank.optional(),
+      model: nonBlank.optional(),
+      currency: nonBlank.optional(),
+    })
+    .default({ status: 'unpriced' }),
+});
+
 function parseReceipt(value: unknown, stationId: string): UsageReceipt {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('malformed usage receipt');
-  const receipt = value as Record<string, unknown>;
-  if (
-    typeof receipt.id !== 'string' ||
-    typeof receipt.stationId !== 'string' ||
-    receipt.stationId !== stationId ||
-    typeof receipt.provider !== 'string' ||
-    receipt.id.length === 0 ||
-    receipt.provider.length === 0 ||
-    !validIsoDate(receipt.observedAt) ||
-    !validIsoDate(receipt.occurredAt)
-  )
+  const result = peerReceipt.safeParse(value);
+  if (!result.success || result.data.stationId !== stationId)
     throw new Error('mismatched usage receipt');
+  const { pricing, estimatedCost, provider, model } = result.data;
   if (
-    receipt.sourceSequence !== undefined &&
-    (!Number.isSafeInteger(receipt.sourceSequence) ||
-      Number(receipt.sourceSequence) < 1)
-  )
-    throw new Error('invalid usage source sequence');
-  for (const key of [
-    'inputTokens',
-    'outputTokens',
-    'cacheReadTokens',
-    'cacheWriteTokens',
-    'reasoningTokens',
-  ])
-    if (
-      receipt[key] !== undefined &&
-      (typeof receipt[key] !== 'number' ||
-        !Number.isFinite(receipt[key]) ||
-        receipt[key] < 0)
-    )
-      throw new Error('invalid usage amount');
-  if (
-    receipt.reportedCost !== undefined &&
-    (!receipt.reportedCost ||
-      typeof receipt.reportedCost !== 'object' ||
-      !Number.isFinite((receipt.reportedCost as any).amount) ||
-      (receipt.reportedCost as any).amount < 0 ||
-      typeof (receipt.reportedCost as any).currency !== 'string' ||
-      !(receipt.reportedCost as any).currency.trim())
-  )
-    throw new Error('invalid usage cost');
-  if (
-    receipt.estimatedCost !== undefined &&
-    (!receipt.estimatedCost ||
-      typeof receipt.estimatedCost !== 'object' ||
-      !Number.isFinite((receipt.estimatedCost as any).amount) ||
-      (receipt.estimatedCost as any).amount < 0 ||
-      typeof (receipt.estimatedCost as any).currency !== 'string' ||
-      typeof (receipt.estimatedCost as any).pricingSnapshotId !== 'string' ||
-      !(receipt.estimatedCost as any).currency.trim() ||
-      !(receipt.estimatedCost as any).pricingSnapshotId.trim())
-  )
-    throw new Error('invalid usage estimate');
-  const estimatedCost = receipt.estimatedCost as
-    | UsageReceipt['estimatedCost']
-    | undefined;
-  const pricing = receipt.pricing;
-  if (
-    pricing !== undefined &&
-    (!pricing ||
-      typeof pricing !== 'object' ||
-      !['priced', 'partial', 'unpriced'].includes(
-        String((pricing as Record<string, unknown>).status),
-      ))
-  )
-    throw new Error('invalid usage pricing provenance');
-  const parsedPricing =
-    pricing === undefined
-      ? { status: 'unpriced' as const }
-      : (pricing as UsageReceipt['pricing']);
-  if (
-    (parsedPricing.pricingSnapshotId !== undefined &&
-      !nonEmptyString(parsedPricing.pricingSnapshotId)) ||
-    (parsedPricing.pricingSnapshotCapturedAt !== undefined &&
-      !validIsoDate(parsedPricing.pricingSnapshotCapturedAt)) ||
-    (parsedPricing.provider !== undefined &&
-      !nonEmptyString(parsedPricing.provider)) ||
-    (parsedPricing.model !== undefined &&
-      !nonEmptyString(parsedPricing.model)) ||
-    (parsedPricing.currency !== undefined &&
-      !nonEmptyString(parsedPricing.currency))
-  )
-    throw new Error('invalid usage pricing provenance');
-  if (parsedPricing.status === 'priced') {
-    if (
-      parsedPricing.provider !== receipt.provider ||
-      parsedPricing.model !== receipt.model ||
-      typeof parsedPricing.currency !== 'string' ||
-      typeof parsedPricing.pricingSnapshotId !== 'string' ||
-      typeof parsedPricing.pricingSnapshotCapturedAt !== 'string' ||
+    pricing.status === 'priced' &&
+    (pricing.provider !== provider ||
+      pricing.model !== model ||
+      !pricing.pricingSnapshotCapturedAt ||
       !estimatedCost ||
-      estimatedCost.currency !== parsedPricing.currency ||
-      estimatedCost.pricingSnapshotId !== parsedPricing.pricingSnapshotId ||
+      estimatedCost.currency !== pricing.currency ||
+      estimatedCost.pricingSnapshotId !== pricing.pricingSnapshotId ||
       estimatedCost.pricingSnapshotObservedAt !==
-        parsedPricing.pricingSnapshotCapturedAt
-    )
-      throw new Error('mismatched usage pricing provenance');
-  }
-  if (parsedPricing.status === 'unpriced' && estimatedCost !== undefined)
+        pricing.pricingSnapshotCapturedAt)
+  )
+    throw new Error('mismatched usage pricing provenance');
+  if (pricing.status === 'unpriced' && estimatedCost !== undefined)
     throw new Error('unpriced usage receipt cannot carry an estimate');
-  // Older paired Stations cannot make a current row appear priced. Preserve
-  // their omission as an explicit unpriced receipt instead of trusting a
-  // caller-side catalog lookup.
-  for (const key of [
-    'model',
-    'threadId',
-    'turnId',
-    'conversationId',
-    'taskId',
-    'accountKey',
-  ])
-    if (receipt[key] !== undefined && typeof receipt[key] !== 'string')
-      throw new Error('invalid usage receipt field');
-  const {
-    connectionId: _connectionId,
-    modelConnectionId: _modelConnectionId,
-    ...peerReceipt
-  } = {
-    ...(receipt as unknown as Omit<UsageReceipt, 'pricing'>),
-  };
-  return {
-    // A peer's connection ids name its own configuration, never this one's.
-    ...peerReceipt,
-    // A peer's opaque retail extension is not locally reviewed tariff evidence.
-    retailEquivalent: undefined,
-    pricing: parsedPricing,
-  };
+  return result.data;
 }
 
+const coverageWindow = z.object({ from: z.string(), to: z.string() });
+const coverageDetails = z.object({
+  state: z.enum(['complete', 'partial', 'offline', 'stale', 'unknown']),
+  window: coverageWindow,
+  reason: z
+    .string()
+    .transform((reason) => sanitizeFreeText(reason, 120))
+    .optional(),
+  observedThrough: observedDate.optional(),
+  freshness: z.enum(['fresh', 'stale', 'unknown']).optional(),
+  observedTurnCount: z.number().int().safe().nonnegative().optional(),
+  usageReportedTurnCount: z.number().int().safe().nonnegative().optional(),
+});
+const peerCoverageSchema = coverageDetails.extend({
+  stationId: nonBlank,
+  observedAt: observedDate.optional(),
+  droppedReceiptCount: z.number().int().safe().positive().optional(),
+  droppedReceiptWindow: coverageWindow.optional(),
+  providers: z
+    .array(coverageDetails.extend({ provider: nonBlank }))
+    .max(32)
+    .optional(),
+});
 function parseCoverage(
   value: unknown,
   stationId: string,
   request: Pick<UsageRollupRequest, 'from' | 'to'>,
 ): UsageCoverage {
-  if (!value || typeof value !== 'object' || Array.isArray(value))
-    throw new Error('malformed usage coverage');
-  const coverage = value as Record<string, unknown>;
-  if (
-    coverage.stationId !== stationId ||
-    !['complete', 'partial', 'offline', 'stale', 'unknown'].includes(
-      String(coverage.state),
-    )
-  )
+  const result = peerCoverageSchema.safeParse(value);
+  if (!result.success || result.data.stationId !== stationId)
     throw new Error('mismatched usage coverage');
+  const coverage = result.data;
+  const matches = (window: UsageCoverage['window']) =>
+    window.from === request.from && window.to === request.to;
   if (
-    !coverage.window ||
-    typeof coverage.window !== 'object' ||
-    Array.isArray(coverage.window) ||
-    !sameWindow(coverage.window as Record<string, unknown>, request)
+    !matches(coverage.window) ||
+    (coverage.droppedReceiptWindow && !matches(coverage.droppedReceiptWindow))
   )
     throw new Error('mismatched usage coverage window');
-  validateCoverageDetails(coverage);
-  if (
-    coverage.droppedReceiptWindow !== undefined &&
-    (!coverage.droppedReceiptWindow ||
-      typeof coverage.droppedReceiptWindow !== 'object' ||
-      Array.isArray(coverage.droppedReceiptWindow) ||
-      !sameWindow(
-        coverage.droppedReceiptWindow as Record<string, unknown>,
-        request,
-      ))
-  ) {
-    throw new Error('invalid usage coverage dropped receipt window');
-  }
-  if (coverage.providers !== undefined) {
-    if (!Array.isArray(coverage.providers) || coverage.providers.length > 32)
-      throw new Error('invalid provider coverage');
-    for (const provider of coverage.providers) {
-      if (!provider || typeof provider !== 'object' || Array.isArray(provider))
-        throw new Error('invalid provider coverage');
-      const item = provider as Record<string, unknown>;
-      if (
-        typeof item.provider !== 'string' ||
-        !item.provider ||
-        !['complete', 'partial', 'offline', 'stale', 'unknown'].includes(
-          String(item.state),
-        ) ||
-        !item.window ||
-        typeof item.window !== 'object' ||
-        Array.isArray(item.window) ||
-        !sameWindow(item.window as Record<string, unknown>, request)
-      )
-        throw new Error('invalid provider coverage');
-      validateCoverageDetails(item);
-    }
-  }
-  return coverage as unknown as UsageCoverage;
-}
-
-function validIsoDate(value: unknown): boolean {
-  return (
-    value === undefined ||
-    (typeof value === 'string' && Number.isFinite(Date.parse(value)))
-  );
-}
-
-function nonEmptyString(value: unknown): value is string {
-  return typeof value === 'string' && value.trim().length > 0;
-}
-
-function validateCoverageDetails(coverage: Record<string, unknown>): void {
-  if (coverage.reason !== undefined && typeof coverage.reason !== 'string')
-    throw new Error('invalid usage coverage reason');
-  for (const key of ['observedTurnCount', 'usageReportedTurnCount'])
-    if (
-      coverage[key] !== undefined &&
-      (!Number.isSafeInteger(coverage[key]) || (coverage[key] as number) < 0)
-    )
-      throw new Error('invalid usage coverage count');
-  if (
-    coverage.droppedReceiptCount !== undefined &&
-    (!Number.isSafeInteger(coverage.droppedReceiptCount) ||
-      (coverage.droppedReceiptCount as number) < 1)
-  )
-    throw new Error('invalid usage coverage dropped receipt count');
-  if (
-    !validIsoDate(coverage.observedAt) ||
-    !validIsoDate(coverage.observedThrough)
-  )
-    throw new Error('invalid usage coverage date');
-  if (
-    coverage.freshness !== undefined &&
-    !['fresh', 'stale', 'unknown'].includes(String(coverage.freshness))
-  )
-    throw new Error('invalid usage coverage freshness');
-}
-
-function sameWindow(
-  window: Record<string, unknown>,
-  request: Pick<UsageRollupRequest, 'from' | 'to'>,
-): boolean {
-  // The caller's requested bounds are carried on every source response; a
-  // peer may not widen or substitute a different date window.
-  return window.from === request.from && window.to === request.to;
+  if (coverage.providers?.some((provider) => !matches(provider.window)))
+    throw new Error('invalid provider coverage');
+  return coverage;
 }

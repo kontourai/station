@@ -6,7 +6,7 @@ import { isAcpFamilyEngine } from '@kontourai/station-contracts/provider';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import { tenantExecutionContextFromSession } from '@kontourai/station-contracts/tenancy';
 import type { ToolDef } from '@kontourai/station-contracts/tool';
-import { Agent, type ServerProviderFactory, VoltAgent } from '@voltagent/core';
+import { Agent, VoltAgent } from '@voltagent/core';
 import type { ReviewedTariffConfigurationService } from '../../analytics/reviewed-tariff-config.js';
 import type {
   OrchestrationUsageRef,
@@ -22,6 +22,7 @@ import {
   reconcilePluginEngineConnections,
 } from '../../domain/agent-registry.js';
 import { DEFAULT_SYSTEM_PROMPT } from '../../domain/config-loader.js';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import type { FileStorageAdapter } from '../../domain/file-storage-adapter.js';
 import type { MonitoringEmitter } from '../../monitoring/emitter.js';
 import type { ProviderSessionStartInput } from '../../providers/adapter-shape.js';
@@ -61,7 +62,10 @@ import {
 import type { AttachedSessionSource } from '../../providers/sessions/attached-session-source.js';
 import { selectCredentialFromSettings } from '../../routes/connections/app-home.js';
 import type { ExternalSessionHistoryRouteDeps } from '../../routes/external-session-history.js';
-import { attachVoiceWebSocket } from '../../routes/operations/voice.js';
+import {
+  attachVoiceWebSocket,
+  pinnedVoiceUpgrade,
+} from '../../routes/operations/voice.js';
 import { allowedAddressStoreFor } from '../../security/allowed-addresses.js';
 import { loadConfinedNetworkPlan } from '../../security/confinement/confinement-provider.js';
 import {
@@ -69,7 +73,6 @@ import {
   type NativeForkReadAdmissionDomain,
 } from '../../security/native-fork-read-admission.js';
 import {
-  assertRuntimeHttpRouteCoverage,
   credentialAuthorizedForScope,
   PAIRING_WS_SCOPES,
 } from '../../security/pairing-route-scopes.js';
@@ -81,7 +84,10 @@ import { publicIdentityAgentSetView } from '../../services/agents/runtime-agent-
 import { ApprovalGuardianService } from '../../services/approvals/approval-guardian.js';
 import type { ApprovalRegistry } from '../../services/approvals/approval-registry.js';
 import { createGuardianConversationReader } from '../../services/approvals/guardian-conversation.js';
+import { TurnPatchComments } from '../../services/checkpoints/turn-patch-comments.js';
 import { lanDiscoveryFor } from '../../services/connections/lan-discovery.js';
+import { lanListenersFor } from '../../services/connections/lan-listener.js';
+import { pinnedHostListenerFor } from '../../services/connections/pinned-host-listener.js';
 import { ConsoleBridgeService } from '../../services/evidence/console-bridge-service.js';
 import { configurePlatformMutationGate } from '../../services/evidence/platform-mutation-gate.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
@@ -103,6 +109,7 @@ import {
 import type { CredentialProfileRecoveryAdapter } from '../../services/orchestration/credential-recovery-module.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
+import type { ExternalSessionHistorySettingsStore } from '../../services/orchestration/external-session-history-settings.js';
 import type { MCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import {
   type InterruptedTurnMemoryAdapter,
@@ -146,10 +153,6 @@ import { safeSanitizeUIBlockEventProvenance } from '../conversation/ui-block-pro
 import { withPrivateOrchestrationAdapter } from '../frameworks/orchestration-adapter-registry.js';
 import type { StrandsFramework } from '../frameworks/strands-adapter.js';
 import { VoltAgentFramework } from '../frameworks/voltagent-adapter.js';
-import {
-  type HonoServerConfig,
-  stationHonoServer,
-} from '../frameworks/voltagent-hono-runtime.js';
 import * as MCPManager from '../mcp/mcp-manager.js';
 import {
   coordinatorGeneration,
@@ -184,11 +187,20 @@ import {
   isHostedTenantExecutionRequired,
   loadHostedTenantRegistryFromEnvironment,
 } from './runtime-tenant-context.js';
+import { composeStationHttpApp } from './station-http-composition.js';
+import {
+  type StationHttpServer,
+  stationHttpServer,
+} from './station-http-server.js';
 import { installManagedVoltAgentObservability } from './voltagent-observability.js';
 
 type RuntimeFramework = VoltAgentFramework | StrandsFramework;
 
 export interface InitializeRuntimeDeps {
+  repositoryAcquisitions?: Pick<
+    import('../../services/projects/repository-acquisition-service.js').RepositoryAcquisitionService,
+    'reconcileInterrupted'
+  >;
   getReviewedTariffConfiguration?: () =>
     | ReviewedTariffConfigurationService
     | undefined;
@@ -200,6 +212,14 @@ export interface InitializeRuntimeDeps {
   resolveProjectToolServers?: (
     input: import('@kontourai/station-contracts/provider').ProviderSessionStartInput,
   ) => Promise<readonly string[]>;
+  pluginGatewaySource?: (
+    slug: string,
+    id: string,
+  ) => Promise<
+    | import('../../services/plugins/plugin-tool-gateway.js').PluginGatewaySource
+    | undefined
+  >;
+  resolvePluginGateways?: import('../../services/plugins/plugin-tool-gateway.js').ResolvePluginGateways;
   /** `codex-bound-browser-device-tools` Feature Preview, read per Session start. */
   codexBoundToolsEnabled?: () => boolean;
   /** #2376 slice 3: `CodexAdapter.toolFamiliesAdmitted`, read per Session start. */
@@ -215,7 +235,8 @@ export interface InitializeRuntimeDeps {
     | import('../mcp/station-control-caller.js').StationControlCallerRecordResolver
     | undefined;
   attachedSessionSources?: AttachedSessionSource[];
-  externalSessionHistoryPreview?: FeaturePreviewSelector;
+  /** Absent on hosted Stations, which serve no third-party history. */
+  externalSessionHistorySettings?: ExternalSessionHistorySettingsStore;
   port: number;
   host?: string;
   logger: Logger;
@@ -279,8 +300,8 @@ export interface InitializeRuntimeDeps {
   /** Reconcile the built-in role after background ACP readiness settles. */
   onACPConnectionsReady?: () => void | Promise<void>;
   orchestrationEventStore: EventStore;
-  /** The `chat-host-images` Feature Preview selector, passed to orchestration. */
-  hostImagesPreview?: FeaturePreviewSelector;
+  /** Chat images from the host, read at each consuming branch by orchestration. */
+  hostImagesEnabled?: () => boolean;
   /** #3628: absent on a hosted Station, where no chat is a coordinator. */
   coordinatorSessionPreview?: FeaturePreviewSelector;
   /** Station tools from chat: a running Session gains its Agent's Station Control. */
@@ -381,13 +402,18 @@ export interface InitializeRuntimeDeps {
   }) => void;
   /** Transfers cleanup custody before initialization can subscribe or fail. */
   onOrchestrationServiceCreated?: (service: OrchestrationService) => void;
-  /** Publishes services captured by route registration before VoltAgent calls configureFullApp. */
+  /** Publishes services captured by route registration before the HTTP server mounts routes. */
   onRouteServicesReady: (services: {
     orchestrationService: OrchestrationService;
     nativeForkStoredReadBinder?: NativeForkReadAdmissionDomain['bindAtConversationMount'];
     usageAggregator?: UsageAggregator;
   }) => void | Promise<void>;
   onVoltAgentCreated: (voltAgent: VoltAgent) => void;
+  /**
+   * Transfers stop custody of Station's API server before it starts, so a
+   * later initialization failure (or shutdown) closes its listeners.
+   */
+  onHttpServerCreated?: (server: StationHttpServer) => void;
 }
 
 interface InitializeRuntimeResult {
@@ -482,6 +508,7 @@ export async function initializeRuntime(
     onCoreConfigReady,
     onRouteServicesReady,
     onVoltAgentCreated,
+    onHttpServerCreated,
   } = deps;
 
   logger.debug('Initializing Station Runtime...');
@@ -514,6 +541,7 @@ export async function initializeRuntime(
     logger,
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
+    resolvePluginGateways: deps.resolvePluginGateways,
     resolvePreToolPolicy: deps.resolveAcpPreToolPolicy,
     agentTerminals: deps.acpAgentTerminals,
     // archive#1684: the wire-safe substitution for the built-in
@@ -594,7 +622,7 @@ export async function initializeRuntime(
   const durableOwner = stationAgentRuntimeOwner(
     configLoader.getProjectHomeDir(),
   );
-  const stationAgentAdapter = new StationAgentAdapter({
+  const stationAgentAdapter = StationAgentAdapter.forLocalRuntime(port, {
     durable: {
       enabled: durableOwner.enabled,
       owns: durableOwner.owns,
@@ -625,7 +653,6 @@ export async function initializeRuntime(
           .list()
           .some((value) => value.spec.key.conversationId === threadId),
     },
-    apiBase: `http://127.0.0.1:${port}`,
     // archive#1049: the active set alone under-recognizes agents the real
     // chat route can still report on (a persisted agent whose model failed
     // to resolve at registration is "known" to /chat, which returns a
@@ -690,9 +717,12 @@ export async function initializeRuntime(
   const resolveSessionAgent = createSessionAgentResolver({
     validateProjectTools: deps.validateProjectTools,
     resolveProjectToolServers: deps.resolveProjectToolServers,
+    pluginGatewaySource: deps.pluginGatewaySource,
     codexBoundToolsEnabled: deps.codexBoundToolsEnabled,
     codexToolFamiliesAdmitted: deps.codexToolFamiliesAdmitted,
     loadAgentSpec: loadSessionAgentSpec,
+    toolServerInstanceId: (id) =>
+      readIntegrationInstanceId(configLoader.getProjectHomeDir(), id),
     resolveToolServer: (id) =>
       configLoader.loadIntegration(id).catch(() => null),
     resolveSkillDir: async (id) => {
@@ -762,14 +792,19 @@ export async function initializeRuntime(
   const nativeForkStoredReadDomain = createRuntimeNativeForkReadAdmissionDomain(
     deps.environmentSecurityService,
   );
+  const turnPatchComments = new TurnPatchComments(
+    configLoader.getProjectHomeDir(),
+  );
   const orchestrationService = new OrchestrationService({
+    deleteSessionPatchComments: (scope) =>
+      turnPatchComments.deleteSession(scope),
     recoverDurableTurn: (input) => durableOwner.recover(input),
     ...(deps.preToolPolicyReplaced
       ? { preToolPolicyReplaced: deps.preToolPolicyReplaced }
       : {}),
     nativeForkStoredReadVerifier: nativeForkStoredReadDomain.verifyForService,
-    ...(deps.hostImagesPreview
-      ? { hostImagesPreview: deps.hostImagesPreview }
+    ...(deps.hostImagesEnabled
+      ? { hostImagesEnabled: deps.hostImagesEnabled }
       : {}),
     ...(deps.projectSessionContext
       ? { projectSessionContext: deps.projectSessionContext }
@@ -1012,7 +1047,7 @@ export async function initializeRuntime(
   const attachedProjectResourceResolver = new ProjectResourceResolver({
     homeDir: configLoader.getProjectHomeDir(),
   });
-  const archivePreview = deps.externalSessionHistoryPreview;
+  const archiveSettings = deps.externalSessionHistorySettings;
   const attachedSessionFollowService = new AttachedSessionFollowService({
     sources: deps.attachedSessionSources ?? [],
     adapterRegistry: publicAdapterRegistry,
@@ -1166,6 +1201,7 @@ export async function initializeRuntime(
     createUsageAggregator: usageAggregator ? () => usageAggregator : undefined,
     orchestrationUsageRef,
     runStartupMigrations,
+    repositoryAcquisitions: deps.repositoryAcquisitions,
     checkBedrockCredentials:
       process.env.STATION_E2E_FIRST_RUN === '1'
         ? async () => false
@@ -1178,8 +1214,8 @@ export async function initializeRuntime(
     createDefaultSkillRegistryProvider,
   });
 
-  // `new VoltAgent(...)` synchronously invokes configureFullApp. Publish every
-  // service that configureRoutes captures before constructing it.
+  // The HTTP server mounts routes when it starts. Publish every service that
+  // configureRoutes captures before then.
   await onRouteServicesReady({
     orchestrationService,
     nativeForkStoredReadBinder:
@@ -1254,6 +1290,7 @@ export async function initializeRuntime(
             provenanceGeneration!,
             deps.integrationSecretResolver,
             deps.mcpCustody,
+            true,
           ),
         guardTools: deps.guardDefaultAgentTools,
         activeAgents: activeAgents as any,
@@ -1306,86 +1343,40 @@ export async function initializeRuntime(
   }
   stationAgentsReady = true;
 
-  const serverConfig = {
-    port,
-    // Station owns terminal and voice WebSockets on dedicated authenticated
-    // listeners. Do not expose the framework's separately-upgraded socket,
-    // which cannot inherit Hono's direct-peer boundary.
-    enableWebSocket: false,
-    ...(host ? { hostname: host } : {}),
-    // VoltAgent normally registers its root invoke/chat/stream routes before
-    // configureApp. Full-app composition lets Station install its two exact
-    // public routes and centralized fail-closed boundary first, then mount
-    // every framework-owned surface behind it.
-    configureFullApp: ({
-      app,
-      routes,
-      middlewares,
-    }: Parameters<NonNullable<HonoServerConfig['configureFullApp']>>[0]) => {
-      configureRoutes(
-        app,
-        archivePreview
-          ? { follow: attachedSessionFollowService, preview: archivePreview }
-          : undefined,
-      );
-      middlewares.landingPage();
-      routes.agents();
-      routes.workflows();
-      routes.tools();
-      routes.logs();
-      routes.updates();
-      routes.observability();
-      routes.memory();
-      routes.triggers();
-      routes.mcp();
-      routes.a2a();
-      routes.ui();
-      routes.doc();
-      // archive#2000: inspect Hono's live registration list only after both
-      // Station and VoltAgent framework surfaces have mounted. A missing
-      // capability entry is a startup error, never an implicit public route.
-      assertRuntimeHttpRouteCoverage(app.routes);
-    },
-  };
-
-  let resolveServerStartup!: () => void;
-  let rejectServerStartup!: (reason?: unknown) => void;
-  const serverStartup = new Promise<void>((resolve, reject) => {
-    resolveServerStartup = resolve;
-    rejectServerStartup = reject;
-  });
-  // VoltAgent observes start failures in its own fire-and-forget chain; attach
-  // Station's handler immediately as well, before awaiting VoltAgent.ready.
-  void serverStartup.catch(() => {});
-  let serverStartInvoked = false;
   const discovery = lanDiscoveryFor(configLoader);
+  const lanListeners = lanListenersFor(configLoader);
+  await lanListeners.configure(appConfig);
   await discovery.configure(appConfig);
-  const createServer = stationHonoServer(serverConfig, undefined, discovery);
-  const trackedServerFactory: ServerProviderFactory = (serverDeps) => {
-    const provider = createServer(serverDeps);
-    return {
-      isRunning: () => provider.isRunning(),
-      stop: () => provider.stop(),
-      start: async () => {
-        serverStartInvoked = true;
-        try {
-          const result = await provider.start();
-          resolveServerStartup();
-          return result;
-        } catch (error) {
-          rejectServerStartup(error);
-          throw error;
-        }
-      },
-    };
-  };
+  // #6654: Station owns its HTTP app and server. VoltAgent runs agent turns
+  // only; it mounts no route and never starts or stops this server.
+  const httpServer = stationHttpServer(
+    {
+      port,
+      ...(host ? { hostname: host } : {}),
+      configure: (app) =>
+        composeStationHttpApp(app, (routes) =>
+          configureRoutes(
+            routes,
+            archiveSettings
+              ? {
+                  follow: attachedSessionFollowService,
+                  settings: archiveSettings,
+                }
+              : undefined,
+          ),
+        ),
+    },
+    undefined,
+    discovery,
+    lanListeners,
+    pinnedHostListenerFor(configLoader),
+  );
 
   const voltAgent = withStationShutdownOwnership(
     () =>
       new VoltAgent({
         agents,
         logger: logger as any,
-        server: trackedServerFactory,
         ...(managedVoltAgentObservability
           ? { observability: managedVoltAgentObservability }
           : {}),
@@ -1393,8 +1384,9 @@ export async function initializeRuntime(
   );
   onVoltAgentCreated(voltAgent);
   await voltAgent.ready;
-  if (serverStartInvoked) await serverStartup;
   if (voltAgent.initError) throw voltAgent.initError;
+  onHttpServerCreated?.(httpServer);
+  await httpServer.start();
 
   registerObservableGauges({
     activeAgents: () => activeAgents.size,
@@ -1488,6 +1480,10 @@ export async function initializeRuntime(
     }),
     audit: (record) => logger.warn('Voice authentication denied', record),
   });
+  // #6019: the Station app on the pinned local listener reaches voice there.
+  pinnedHostListenerFor(configLoader).setVoiceUpgrade(
+    pinnedVoiceUpgrade(voiceService),
+  );
   // Keep external history scans off the initial readiness path (archive#1997).
   attachedSessionFollowService.start(5_000);
   logger.info('Voice WebSocket listening', { port: port + 2 });

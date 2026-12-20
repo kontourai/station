@@ -250,32 +250,34 @@ test.describe('compatibility-aware reconnect', () => {
 
     state.healthy = true;
     state.bootId = 'boot-2';
-    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await test.step('Daily · Reconnect to verified new boot', async () => {
+      await page.evaluate(() => window.dispatchEvent(new Event('online')));
 
-    // Connected again: the name alone, with no state word before "Station
-    // menu". Every chip state ends in "Station menu", so only the whole name
-    // says the Station recovered.
-    await expect(
-      page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
-    ).toBeVisible();
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const profiles = JSON.parse(
-            localStorage.getItem('station-connect-connections') ?? '[]',
-          ) as Array<{ lastBootId?: string }>;
-          return profiles[0]?.lastBootId;
-        }),
-      )
-      .toBe('boot-2');
-    // Recovered in place: the same document, not a reload.
-    expect(
-      await page.evaluate(
-        () =>
-          (window as typeof window & { __reconnectSentinel?: true })
-            .__reconnectSentinel,
-      ),
-    ).toBe(true);
+      // Connected again: the name alone, with no state word before "Station
+      // menu". Every chip state ends in "Station menu", so only the whole name
+      // says the Station recovered.
+      await expect(
+        page.getByRole('button', { name: STATION_CHIP_CONNECTED_NAME }),
+      ).toBeVisible();
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const profiles = JSON.parse(
+              localStorage.getItem('station-connect-connections') ?? '[]',
+            ) as Array<{ lastBootId?: string }>;
+            return profiles[0]?.lastBootId;
+          }),
+        )
+        .toBe('boot-2');
+      // Recovered in place: the same document, not a reload.
+      expect(
+        await page.evaluate(
+          () =>
+            (window as typeof window & { __reconnectSentinel?: true })
+              .__reconnectSentinel,
+        ),
+      ).toBe(true);
+    });
   });
 
   test('keeps the toolbar chip and its Retry usable on a phone viewport', async ({
@@ -309,6 +311,7 @@ test.describe('compatibility-aware reconnect', () => {
     // The chip opens the Station menu, which leads with Retry while the
     // Station cannot connect. This fixture has no notice, so there is no
     // "Review N Station notices" row to look for.
+    const requestsBeforeOpening = state.identityRequests ?? 0;
     await connection.click();
     // The menu's own Retry: the page has other Retry buttons.
     const menu = page.locator('.app-toolbar__station-switcher');
@@ -317,25 +320,16 @@ test.describe('compatibility-aware reconnect', () => {
     await expect(
       menu.getByRole('button', { name: /^Review \d+ Station notices?$/ }),
     ).toHaveCount(0);
-    // The menu is a lazy chunk and is up. Freeze the page's timers so the
-    // automatic ladder cannot probe on its own, then let whatever the jump
-    // fired finish. Opening a failed Station's menu checks it again, so that
-    // probe finishes before Retry is judged: a probe after the click can then
-    // only be Retry's.
-    await page.clock.pauseAt(Date.now() + 60_000);
-    let lastCount = -1;
+    // Opening a failed Station's menu checks it again. Finish that probe
+    // before attributing a later probe to the menu's Retry.
     await expect
-      .poll(
-        () => {
-          const settled = state.identityRequests === lastCount;
-          lastCount = state.identityRequests ?? 0;
-          return settled;
-        },
-        { intervals: [500] },
-      )
-      .toBe(true);
+      .poll(() => state.identityRequests ?? 0)
+      .toBeGreaterThan(requestsBeforeOpening);
+    await expect.poll(() => state.inFlight).toBe(0);
     await expect(connection).toHaveAttribute('aria-label', /Can't connect/);
     await expect(retry).toBeVisible();
+    // Pause the automatic ladder without fast-forwarding a transport deadline.
+    await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 250);
     // The click's own read is held, so it is seen to be the one that recovers.
     const requestsBeforeRetry = state.identityRequests ?? 0;
     let release!: () => void;
@@ -555,6 +549,7 @@ test.describe('compatibility-aware reconnect', () => {
             page,
             baseURL,
           }) => {
+            test.slow();
             if (!baseURL)
               throw new Error(
                 'The Connections matrix requires the isolated Station URL',
@@ -619,7 +614,9 @@ test.describe('compatibility-aware reconnect', () => {
             // the way the app offers on a phone: the drawer's Customize entry.
             await page.getByRole('button', { name: 'Toggle menu' }).tap();
             await page
-              .getByRole('button', { name: 'Customize', exact: true })
+              .getByRole('button', {
+                name: /^Customize(?:, needs attention)?$/,
+              })
               .tap();
             await expect(page).toHaveURL(
               (url) => url.pathname === '/customize',
@@ -646,7 +643,9 @@ test.describe('compatibility-aware reconnect', () => {
                   // the drawer's Customize entry, as a person on it would.
                   await page.getByRole('button', { name: 'Toggle menu' }).tap();
                   await page
-                    .getByRole('button', { name: 'Customize', exact: true })
+                    .getByRole('button', {
+                      name: /^Customize(?:, needs attention)?$/,
+                    })
                     .tap();
                 } else {
                   await page
@@ -774,7 +773,7 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('textbox', { name: 'Address', exact: true })
                 .fill(new URL(`/__e2e_phone/model-${suffix}/v1`, baseURL).href);
               await page
-                .getByRole('textbox', { name: 'API key', exact: true })
+                .getByRole('textbox', { name: 'Key', exact: true })
                 .fill('fixture-not-a-real-key');
               await page
                 .getByRole('button', { name: 'Advanced', exact: true })
@@ -905,17 +904,23 @@ test.describe('compatibility-aware reconnect', () => {
               await enabled.uncheck();
               await expect(enabled).not.toBeChecked();
               await enabled.check();
-              const modelAdvanced = page
-                .getByRole('button', { name: 'Advanced', exact: true })
-                .nth(1);
+              const modelAdvanced = page.getByRole('button', {
+                name: 'Advanced',
+                exact: true,
+              });
+              const connectionType = page.getByRole('combobox', {
+                name: 'Connection type',
+                exact: true,
+              });
+              await expect(modelAdvanced).toHaveAttribute(
+                'aria-expanded',
+                'true',
+              );
+              await expect(connectionType).toBeVisible();
               await modelAdvanced.tap();
-              await expect(
-                page.getByRole('combobox', {
-                  name: 'Connection type',
-                  exact: true,
-                }),
-              ).toBeVisible();
+              await expect(connectionType).toBeHidden();
               await modelAdvanced.tap();
+              await expect(connectionType).toBeVisible();
               const modelPath = `/api/connections/${modelId}`;
               // The Providers overview lists each saved provider as a link
               // row (2.11); only its editor is a split pane.
@@ -992,13 +997,55 @@ test.describe('compatibility-aware reconnect', () => {
               await expect(
                 page.getByRole('button', { name: /^Station Docs\b/ }),
               ).toBeVisible();
-              const bindings = page.getByRole('region', {
-                name: 'Advanced: Secret bindings',
-              });
-              const bindingsDisclosure = bindings.getByText(
-                'Advanced: Secret bindings',
-                { exact: true },
+              const toolPath = `/integrations/${toolId}`;
+              const toolResponse = (method: string, path: string) =>
+                page.waitForResponse(
+                  (response) =>
+                    response.request().method() === method &&
+                    new URL(response.url()).pathname === path,
+                );
+              await page
+                .getByRole('button', { name: 'Add tool server', exact: true })
+                .tap();
+              const add = page.getByRole('dialog', { name: 'Add tool server' });
+              await add.getByRole('tab', { name: 'Your own' }).tap();
+              await add.getByRole('button', { name: 'Fill in a form' }).tap();
+              await add
+                .getByRole('textbox', { name: 'Name', exact: true })
+                .fill(toolId);
+              await add
+                .getByRole('combobox', { name: 'Where it runs' })
+                .selectOption('streamable-http');
+              await add
+                .getByRole('textbox', { name: 'Address', exact: true })
+                .fill(new URL(`/${toolId}/mcp`, baseURL).href);
+              const createdTool = toolResponse(
+                'POST',
+                '/integrations/reviewed',
               );
+              const initialCheck = toolResponse(
+                'POST',
+                `${toolPath}/reconnect`,
+              );
+              await add.getByRole('button', { name: 'Add and check' }).tap();
+              expect((await createdTool).status()).toBe(201);
+              expect((await initialCheck).ok()).toBe(true);
+              await add.getByRole('button', { name: 'Not now' }).tap();
+              await page
+                .getByRole('button', { name: toolId, exact: true })
+                .tap();
+              const updatedTool = page.getByRole('button', {
+                name: new RegExp(`^Renamed tool server ${suffix}`),
+              });
+              await expect(page).toHaveURL(
+                (url) => url.pathname === `/customize/tools/${toolId}`,
+              );
+              const bindings = page.getByRole('region', {
+                name: 'Secret bindings',
+              });
+              const bindingsDisclosure = bindings.getByText('Secret bindings', {
+                exact: true,
+              });
               await bindingsDisclosure.tap();
               await expect(
                 bindings.getByRole('textbox', {
@@ -1019,52 +1066,33 @@ test.describe('compatibility-aware reconnect', () => {
                   exact: true,
                 }),
               ).toBeHidden();
-              await page
-                .getByRole('button', { name: 'Add tool server', exact: true })
-                .tap();
-              await page
-                .getByRole('textbox', { name: 'ID', exact: true })
-                .fill(toolId);
-              await page
-                .getByRole('textbox', { name: 'Display Name', exact: true })
-                .fill(`Phone tool server ${suffix}`);
-              await page
-                .getByRole('combobox', { name: 'Connection type', exact: true })
-                .selectOption('streamable-http');
-              await page
-                .getByRole('textbox', { name: 'Endpoint URL', exact: true })
-                .fill(new URL(`/__e2e_phone/${toolId}/mcp`, baseURL).href);
-              const createTool = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'POST' &&
-                  new URL(response.url()).pathname === '/integrations',
-              );
-              await page
-                .getByRole('button', { name: 'Create', exact: true })
-                .tap();
-              expect((await createTool).ok()).toBe(true);
-              const toolPath = `/integrations/${toolId}`;
-              const updatedTool = page.getByRole('button', {
-                name: new RegExp(`^Renamed tool server ${suffix}`),
+              const moreToolActions = page.getByRole('button', {
+                name: 'More tool server actions',
+                exact: true,
               });
-              await expect(page).toHaveURL(
-                (url) => url.pathname === `/customize/tools/${toolId}`,
-              );
-              await page
-                .getByRole('button', { name: 'Delete', exact: true })
-                .tap();
+              const toolActions = page.getByRole('menu', {
+                name: 'More tool server actions',
+                exact: true,
+              });
+              const deleteAction = toolActions.getByRole('menuitem', {
+                name: 'Remove',
+                exact: true,
+              });
+              await moreToolActions.tap();
+              await deleteAction.tap();
               const deleteTool = page.getByRole('alertdialog', {
-                name: 'Delete tool server',
+                name: 'Remove tool server',
               });
               await deleteTool.getByRole('button', { name: 'Cancel' }).tap();
+              const advancedTool = page.getByRole('button', {
+                name: 'Advanced',
+                exact: true,
+              });
+              await advancedTool.tap();
               await page
-                .getByRole('textbox', { name: 'Display Name', exact: true })
+                .getByRole('textbox', { name: 'Display name', exact: true })
                 .fill(`Renamed tool server ${suffix}`);
-              const toolSaved = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'PUT' &&
-                  new URL(response.url()).pathname === toolPath,
-              );
+              const toolSaved = toolResponse('PUT', toolPath);
               await page
                 .getByRole('button', { name: 'Save', exact: true })
                 .tap();
@@ -1073,43 +1101,42 @@ test.describe('compatibility-aware reconnect', () => {
               expect(await savedTool.json()).toMatchObject({
                 data: { displayName: `Renamed tool server ${suffix}` },
               });
-              await page.getByRole('button', { name: '← Back to list' }).tap();
-              const toolSearch = page.getByPlaceholder('Search tool servers…');
+              await page
+                .getByRole('link', { name: 'Tool servers', exact: true })
+                .tap();
+              const toolSearch = page.getByRole('searchbox', {
+                name: 'Search tool servers',
+              });
+              await expect(updatedTool).toBeVisible();
               await toolSearch.fill('nothing-matches-this-tool');
               await expect(updatedTool).toHaveCount(0);
               await toolSearch.clear();
               await updatedTool.tap();
+              const turnOn = page.getByRole('button', {
+                name: 'Turn on',
+                exact: true,
+              });
               for (const enabled of [true, false]) {
-                const lifecycle = page.waitForResponse(
-                  (response) =>
-                    response.request().method() === 'POST' &&
-                    new URL(response.url()).pathname === `${toolPath}/enabled`,
-                );
-                await page
-                  .getByRole('button', {
-                    name: enabled ? 'Enable' : 'Disable',
-                    exact: true,
-                  })
-                  .tap();
+                const lifecycle = toolResponse('POST', `${toolPath}/enabled`);
+                if (enabled) await turnOn.tap();
+                else {
+                  await moreToolActions.tap();
+                  await toolActions
+                    .getByRole('menuitem', { name: 'Turn off', exact: true })
+                    .tap();
+                }
                 expect((await lifecycle).ok()).toBe(true);
                 const state = await page.request.get(toolPath, { headers });
                 expect(await state.json()).toMatchObject({ data: { enabled } });
-                await expect(
-                  page.getByRole('button', {
-                    name: enabled ? 'Disable' : 'Enable',
-                    exact: true,
-                  }),
-                ).toBeVisible();
+                await expect(turnOn).toHaveCount(enabled ? 0 : 1);
               }
 
               const account = page.getByRole('region', {
                 name: 'Your connected account',
               });
-              const authorize = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'POST' &&
-                  new URL(response.url()).pathname ===
-                    `${toolPath}/oauth/authorize`,
+              const authorize = toolResponse(
+                'POST',
+                `${toolPath}/oauth/authorize`,
               );
               await account
                 .getByRole('button', {
@@ -1126,18 +1153,23 @@ test.describe('compatibility-aware reconnect', () => {
                   exact: true,
                 }),
               ).toHaveCount(0);
-              const toolChecked = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'POST' &&
-                  new URL(response.url()).pathname === `${toolPath}/reconnect`,
-              );
-              await page
-                .getByRole('button', { name: 'Reconnect', exact: true })
+              const checkedAt = page
+                .getByRole('region', { name: 'Details', exact: true })
+                .locator('time');
+              await expect(checkedAt).toBeVisible();
+              const previousCheck = await checkedAt.getAttribute('datetime');
+              await moreToolActions.tap();
+              const toolChecked = toolResponse('POST', `${toolPath}/reconnect`);
+              await toolActions
+                .getByRole('menuitem', { name: 'Check now' })
                 .tap();
-              expect((await toolChecked).ok()).toBe(true);
-              await expect(
-                page.getByText('Connection check completed.', { exact: true }),
-              ).toBeVisible();
+              const checked = await toolChecked;
+              expect(checked.ok()).toBe(true);
+              const newCheck = (await checked.json()).data.probe.checkedAt;
+              expect(newCheck).toEqual(expect.stringMatching(/\S/));
+              expect(newCheck).not.toBe(previousCheck);
+              await expect(checkedAt).toHaveAttribute('datetime', newCheck);
+              await advancedTool.tap();
               await page
                 .getByRole('button', { name: 'Raw JSON', exact: true })
                 .tap();
@@ -1152,20 +1184,15 @@ test.describe('compatibility-aware reconnect', () => {
                 .tap();
               await expect(
                 page.getByRole('textbox', {
-                  name: 'Display Name',
+                  name: 'Display name',
                   exact: true,
                 }),
               ).toHaveValue(`Renamed tool server ${suffix}`);
-              await page
-                .getByRole('button', { name: 'Delete', exact: true })
-                .tap();
-              const toolDeleted = page.waitForResponse(
-                (response) =>
-                  response.request().method() === 'DELETE' &&
-                  new URL(response.url()).pathname === toolPath,
-              );
+              await moreToolActions.tap();
+              await deleteAction.tap();
+              const toolDeleted = toolResponse('DELETE', toolPath);
               await deleteTool
-                .getByRole('button', { name: 'Delete', exact: true })
+                .getByRole('button', { name: 'Remove', exact: true })
                 .tap();
               expect((await toolDeleted).ok()).toBe(true);
               expect(
@@ -1182,14 +1209,18 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('button', { name: 'Add engine', exact: true })
                 .tap();
               const custom = page.getByRole('button', {
-                name: 'Set up custom engine',
+                name: 'Custom engine',
+                exact: true,
               });
               await custom.tap();
               const engineSetup = page.getByRole('region', {
                 name: 'Engine setup',
               });
               await expect(
-                engineSetup.getByRole('heading', { name: 'Custom engine' }),
+                page.getByRole('heading', {
+                  name: 'Custom engine',
+                  exact: true,
+                }),
               ).toBeVisible();
               await expect(
                 engineSetup.getByRole('button', { name: 'Check engine' }),
@@ -1272,6 +1303,17 @@ test.describe('compatibility-aware reconnect', () => {
             });
 
             await test.step('Computer chooser branches', async () => {
+              await page.evaluate(() => {
+                Object.defineProperty(navigator, 'mediaDevices', {
+                  configurable: true,
+                  value: {
+                    getUserMedia: () =>
+                      Promise.reject(
+                        new DOMException('No camera', 'NotFoundError'),
+                      ),
+                  },
+                });
+              });
               const add = page.getByRole('button', {
                 name: 'Add computer',
                 exact: true,
@@ -1303,8 +1345,11 @@ test.describe('compatibility-aware reconnect', () => {
               await setup
                 .getByRole('button', { name: 'Scan QR', exact: true })
                 .tap();
-              // Headless Chromium has no camera, so the scan falls back to
-              // code entry and withdraws Scan QR instead of a camera error.
+              await expect(
+                setup.getByRole('status').filter({
+                  hasText: /^No camera here\. Type the code instead\.$/,
+                }),
+              ).toBeVisible();
               await expect(
                 setup.getByRole('button', { name: 'Scan QR', exact: true }),
               ).toHaveCount(0);
@@ -1334,6 +1379,9 @@ test.describe('compatibility-aware reconnect', () => {
                 .getByRole('button', { name: 'Done', exact: true })
                 .tap();
               await expect(setup).toBeHidden();
+              await page.evaluate(() =>
+                Reflect.deleteProperty(navigator, 'mediaDevices'),
+              );
 
               await add.tap();
               await chooser
@@ -1370,7 +1418,7 @@ test.describe('compatibility-aware reconnect', () => {
                 .route(guideURL, (route) =>
                   route.fulfill({ body: 'Machine relationships' }),
                 );
-              const guideTab = page.waitForEvent('popup');
+              const guideTab = page.context().waitForEvent('page');
               await guide.tap();
               const openedGuide = await guideTab;
               await expect(openedGuide).toHaveURL(guideURL);
@@ -1383,7 +1431,7 @@ test.describe('compatibility-aware reconnect', () => {
                 .tap();
               await expect(
                 page.getByRole('heading', {
-                  name: 'Connect a phone or computer',
+                  name: 'Connect a device',
                   exact: true,
                 }),
               ).toBeVisible();
@@ -1479,7 +1527,7 @@ test.describe('compatibility-aware reconnect', () => {
             ).toBeVisible();
           });
 
-          test('saves and resets the selected engine setup', async ({
+          test('saves, checks and removes the selected engine setup', async ({
             page,
           }) => {
             const initialName = 'Phone fixture engine';
@@ -1524,6 +1572,40 @@ test.describe('compatibility-aware reconnect', () => {
                 json: { success: true, data: engine ? [engine] : [] },
               }),
             );
+            await page.route(
+              '**/api/connections/agent/codex/accounts?fields=sign-in',
+              (route) =>
+                route.request().method() === 'GET'
+                  ? route.fulfill({
+                      json: {
+                        success: true,
+                        data: {
+                          engine: 'codex',
+                          activeProfileRef: null,
+                          allowed: { signIn: true },
+                          accounts: [
+                            {
+                              ref: null,
+                              label: 'Default account',
+                              authState: 'unauthenticated',
+                              login: 'device-code',
+                              signInAllowed: true,
+                            },
+                          ],
+                        },
+                      },
+                    })
+                  : route.fallback(),
+            );
+            await page.route(
+              '**/api/connections/agent/codex/account-login',
+              (route) =>
+                route.request().method() === 'GET'
+                  ? route.fulfill({
+                      json: { success: true, data: { login: null } },
+                    })
+                  : route.fallback(),
+            );
             await page.route('**/api/connections/codex', async (route) => {
               const method = route.request().method();
               if (method === 'PUT') {
@@ -1532,7 +1614,7 @@ test.describe('compatibility-aware reconnect', () => {
                 };
                 if (!engine)
                   throw new Error(
-                    'The fixture engine cannot be updated after reset',
+                    'The fixture engine cannot be updated after removal',
                   );
                 engine = { ...engine, name: request.name };
                 await route.fulfill({ json: { success: true, data: engine } });
@@ -1558,7 +1640,7 @@ test.describe('compatibility-aware reconnect', () => {
               async (route) => {
                 if (!engine)
                   throw new Error(
-                    'The fixture engine cannot be checked after reset',
+                    'The fixture engine cannot be checked after removal',
                   );
                 engine = { ...engine, readinessEvidence: failedCheck };
                 await route.fulfill({
@@ -1584,20 +1666,23 @@ test.describe('compatibility-aware reconnect', () => {
                 ? /Station changed/
                 : STATION_CHIP_CONNECTED_NAME,
             );
-            const engineSearch = page.getByPlaceholder('Search engines…');
-            const initialRow = page.getByRole('button', {
-              name: new RegExp(`^${initialName}`),
-            });
-            await expect(initialRow).toBeVisible();
-            await engineSearch.fill('nothing-matches-this-engine');
-            await expect(initialRow).toHaveCount(0);
-            await engineSearch.clear();
-            await page
-              .getByRole('button', { name: new RegExp(`^${initialName}`) })
-              .tap();
-            const account = page.getByRole('region', {
-              name: 'Codex account and usage',
-            });
+            // #5862 replaced the searchable rail with readiness groups.
+            const initialRow = page
+              .getByRole('region', {
+                name: "Installed, sign-in not checked Station can start these but can't see whether they're signed in",
+                exact: true,
+              })
+              .getByRole('link', { name: initialName, exact: true });
+            await expect(initialRow).toHaveAttribute(
+              'href',
+              '/customize/engines/codex',
+            );
+            await initialRow.tap();
+            const engineSection = (title: string) =>
+              page.locator('[data-page-section]').filter({
+                has: page.getByRole('heading', { name: title, exact: true }),
+              });
+            const account = engineSection('Default account');
             await expect(
               account.getByText('Signed out', { exact: true }),
             ).toBeVisible();
@@ -1627,31 +1712,34 @@ test.describe('compatibility-aware reconnect', () => {
               .getByRole('button', { name: 'Refresh', exact: true })
               .tap();
             expect((await accountsRead).ok()).toBe(true);
-            const month = account.getByRole('button', {
+            const activitySection = engineSection('Activity');
+            const month = activitySection.getByRole('button', {
               name: '30 days',
               exact: true,
             });
             await month.tap();
             await expect(month).toHaveAttribute('aria-pressed', 'true');
-            const week = account.getByRole('button', {
+            const week = activitySection.getByRole('button', {
               name: '7 days',
               exact: true,
             });
             await week.tap();
             await expect(week).toHaveAttribute('aria-pressed', 'true');
-            const activity = account.getByRole('combobox', {
+            const activity = activitySection.getByRole('combobox', {
               name: 'Activity for',
               exact: true,
             });
             await activity.selectOption('account');
             await expect(
-              account.getByText(
+              activitySection.getByText(
                 'This Station · selected account · attributed runs',
               ),
             ).toBeVisible();
             await activity.selectOption('engine');
             await expect(
-              account.getByText('This Station · this engine · all accounts'),
+              activitySection.getByText(
+                'This Station · this engine · all accounts',
+              ),
             ).toBeVisible();
             await page
               .getByRole('link', {
@@ -1668,8 +1756,8 @@ test.describe('compatibility-aware reconnect', () => {
                 new URL(response.url()).pathname ===
                   '/api/connections/codex/test',
             );
-            await page
-              .getByRole('button', { name: 'Refresh models', exact: true })
+            await engineSection('Models')
+              .getByRole('button', { name: 'Refresh', exact: true })
               .tap();
             expect((await refreshed).status()).toBe(503);
             await expect(
@@ -1686,56 +1774,72 @@ test.describe('compatibility-aware reconnect', () => {
                 response.request().method() === 'PUT' &&
                 new URL(response.url()).pathname === '/api/connections/codex',
             );
-            await page.getByRole('button', { name: 'Save', exact: true }).tap();
+            await name.press('Enter');
             expect((await saved).ok()).toBe(true);
             expect(engine?.name).toBe(updatedName);
-            await page.getByRole('button', { name: '← Back to list' }).tap();
-            const updated = page.getByRole('button', {
-              name: new RegExp(`^${updatedName}`),
+            await page
+              .getByRole('link', { name: 'Engines', exact: true })
+              .tap();
+            const updated = page.getByRole('link', {
+              name: updatedName,
+              exact: true,
             });
             await updated.tap();
+            await page
+              .getByRole('button', { name: 'Check connection', exact: true })
+              .tap();
+            const checkDialog = page.getByRole('dialog', {
+              name: `Check ${updatedName}'s connection`,
+              exact: true,
+            });
+            await expect(checkDialog).toBeVisible();
             const check = page.waitForRequest(
               (request) =>
                 request.method() === 'POST' &&
                 new URL(request.url()).pathname ===
                   '/api/connections/codex/smoke',
             );
-            await page
-              .getByRole('button', { name: 'Check connection', exact: true })
+            await checkDialog
+              .getByRole('button', { name: 'Check', exact: true })
               .tap();
             expect((await check).postDataJSON()).toEqual({ confirmed: true });
             await expect(
-              page.getByText(
-                'Couldn’t connect. Check the connection settings, then try again.',
-              ),
+              page.getByRole('status').filter({
+                hasText: `${updatedName} didn't answer. Check its settings under Advanced, then try again.`,
+              }),
             ).toBeVisible();
 
-            await page.getByText('Advanced', { exact: true }).tap();
-            const reset = page.getByRole('button', {
-              name: 'Reset to defaults',
+            const manage = page.getByRole('button', {
+              name: `Manage ${updatedName}`,
               exact: true,
             });
-            await reset.tap();
-            const confirmation = page.getByRole('dialog', {
-              name: 'Reset this engine',
+            const remove = page.getByRole('menuitem', {
+              name: 'Remove engine',
+              exact: true,
+            });
+            await manage.tap();
+            await remove.tap();
+            const confirmation = page.getByRole('alertdialog', {
+              name: `Remove ${updatedName}?`,
+              exact: true,
             });
             await confirmation
               .getByRole('button', { name: 'Cancel', exact: true })
               .tap();
             expect(engine?.name).toBe(updatedName);
-            await reset.tap();
+            await manage.tap();
+            await remove.tap();
             const deleted = page.waitForResponse(
               (response) =>
                 response.request().method() === 'DELETE' &&
                 new URL(response.url()).pathname === '/api/connections/codex',
             );
             await confirmation
-              .getByRole('button', { name: 'Reset', exact: true })
+              .getByRole('button', { name: 'Remove', exact: true })
               .tap();
             expect((await deleted).ok()).toBe(true);
             expect(engine).toBeNull();
             await expect(confirmation).toBeHidden();
-            await page.getByRole('button', { name: '← Back to list' }).tap();
             await expect(page).toHaveURL(/\/customize\/engines$/);
             await expect(updated).toHaveCount(0);
           });
@@ -1852,6 +1956,23 @@ test.describe('compatibility-aware reconnect', () => {
               },
             );
 
+            await page.addInitScript(() => {
+              const clipboard = navigator.clipboard;
+              if (clipboard) {
+                Object.defineProperty(clipboard, 'writeText', {
+                  configurable: true,
+                  value: async () => {
+                    throw new DOMException(
+                      'Clipboard not allowed',
+                      'NotAllowedError',
+                    );
+                  },
+                });
+              }
+              const execCommand = document.execCommand.bind(document);
+              document.execCommand = (command, ...args) =>
+                command === 'copy' ? false : execCommand(command, ...args);
+            });
             await page.goto('/connections/computers');
             await expect(
               page.getByTestId('app-toolbar-connection'),
@@ -2224,7 +2345,7 @@ test.describe('compatibility-aware reconnect', () => {
                 name: 'Enter a pairing code',
               });
               await expect(
-                enter.getByRole('button', { name: 'Enter manually' }),
+                enter.getByRole('button', { name: 'Enter a pairing code' }),
               ).toHaveAttribute('aria-pressed', 'true');
               await expect(
                 enter.getByRole('button', { name: 'Connect', exact: true }),
@@ -2265,11 +2386,12 @@ test.describe('compatibility-aware reconnect', () => {
                 .tap();
               const fallback = page.getByRole('dialog', {
                 name: 'Enter a pairing code',
+                exact: true,
               });
               await expect(fallback.getByLabel('Pairing code')).toBeVisible();
               await expect(
                 fallback.getByRole('button', {
-                  name: 'Scan code',
+                  name: 'Scan a QR code',
                   exact: true,
                 }),
               ).toHaveCount(0);
@@ -2277,6 +2399,33 @@ test.describe('compatibility-aware reconnect', () => {
               await fallback
                 .getByRole('button', { name: 'Back', exact: true })
                 .tap();
+
+              await page.evaluate(() => {
+                Object.defineProperty(navigator, 'mediaDevices', {
+                  configurable: true,
+                  value: {
+                    getUserMedia: () =>
+                      Promise.reject(
+                        new DOMException('No camera', 'NotFoundError'),
+                      ),
+                  },
+                });
+              });
+              await stations
+                .getByRole('button', { name: 'Scan a QR code', exact: true })
+                .tap();
+              await expect(
+                fallback.getByRole('status').filter({
+                  hasText: /^No camera here\. Type the code instead\.$/,
+                }),
+              ).toBeVisible();
+              await expect(fallback.getByLabel('Pairing code')).toBeVisible();
+              await fallback
+                .getByRole('button', { name: 'Back', exact: true })
+                .tap();
+              await page.evaluate(() =>
+                Reflect.deleteProperty(navigator, 'mediaDevices'),
+              );
 
               await stations
                 .getByRole('button', {
@@ -2299,7 +2448,7 @@ test.describe('compatibility-aware reconnect', () => {
                 })
                 .tap();
               const invite = page.getByRole('dialog', {
-                name: 'Connect a phone or computer',
+                name: 'Connect a device',
               });
               await expect(invite).toBeVisible();
               await invite

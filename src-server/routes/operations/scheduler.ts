@@ -3,12 +3,14 @@
  */
 
 import {
+  automationTargetConversationId,
   SCHEDULER_JOB_NAME_TAKEN,
   type SchedulerAutomationCreator,
   type SchedulerAutomationTarget,
   type SchedulerJob,
   type SchedulerManualRunReceipt,
 } from '@kontourai/station-contracts/scheduler';
+import { standingAgentIdForRoutine } from '@kontourai/station-contracts/standing-agents';
 import {
   isHostedSessionReadAuthority,
   type SessionReadAuthority,
@@ -18,12 +20,16 @@ import { isOperatorInPersonNotAgent } from '../../security/coding-authority.js';
 import {
   SchedulerJobConflictError,
   SchedulerJobNotFoundError,
+  type SchedulerProposalCreate,
   SchedulerRequestKeyExpiredError,
   SchedulerRequestKeyReusedError,
 } from '../../services/scheduling/builtin-scheduler.js';
 import { SchedulerStorageUnavailableError } from '../../services/scheduling/scheduler-ledger.js';
-import type { SchedulerService } from '../../services/scheduling/scheduler-service.js';
-import { SchedulerScheduleInvalidError } from '../../services/scheduling/scheduler-service.js';
+import {
+  SchedulerPausedCreateUnsupportedError,
+  SchedulerScheduleInvalidError,
+  type SchedulerService,
+} from '../../services/scheduling/scheduler-service.js';
 import { schedulerManagementOperations } from '../../telemetry/metrics.js';
 import { boundedIntQuery } from '../../utils/bounded-int-query.js';
 import type { Logger } from '../../utils/logger.js';
@@ -87,11 +93,17 @@ export interface JobProposalApproval {
     c: Context,
     proposalId: string,
     body: Record<string, unknown>,
+    requestKey?: string,
   ): /**
    * Admitted and claimed: `commit` after the job is created, `revert` if
    * creating it failed.
    */
-    | { readonly ok: true; commit(): void; revert(): void }
+    | {
+        readonly ok: true;
+        readonly binding: SchedulerProposalCreate;
+        commit(result: { name: string; jobId?: string }): void;
+        revert(): void;
+      }
     | {
         readonly ok: false;
         readonly status: 403 | 404 | 409;
@@ -280,6 +292,29 @@ export function createSchedulerRoutes(
       job: SchedulerJob,
       run: import('@kontourai/station-contracts/scheduler').SchedulerLogEntry,
     ) => boolean;
+    /**
+     * #5869: whether this request is a held automation chat's own Agent and
+     * a job whose runs land in `targetConversationId` (undefined: a new
+     * Session each run) would start work outside its chat and delegates.
+     * Then adding, editing, enabling or running it is refused.
+     */
+    heldCallerStartsOutside?: (
+      c: Context,
+      targetConversationId: string | undefined,
+    ) => boolean;
+    /** The refusal for {@link heldCallerStartsOutside}. */
+    heldStartRefusal?: (c: Context) => Response;
+    /**
+     * #5869: whether a conversation is a held automation chat kept from this
+     * request (another chat's Agent). A job whose runs land there keeps its
+     * state and schedule in the list, but its logs are refused.
+     */
+    heldConversationFromRequest?: (
+      c: Context,
+      conversationId: string,
+    ) => boolean;
+    /** The refusal for {@link heldConversationFromRequest}. */
+    heldReadRefusal?: (c: Context) => Response;
   } = {},
 ) {
   const app = new Hono();
@@ -295,6 +330,18 @@ export function createSchedulerRoutes(
     );
   const jobNotFound = (c: Context) =>
     c.json({ success: false, error: 'Job not found' }, 404);
+  /** #5869: a held chat's Agent starts no work outside its chat. */
+  const heldStart = (
+    c: Context,
+    target: SchedulerAutomationTarget | null | undefined,
+  ) =>
+    options.heldCallerStartsOutside?.(
+      c,
+      automationTargetConversationId(target ?? undefined),
+    ) === true
+      ? (options.heldStartRefusal?.(c) ??
+        c.json({ success: false, error: 'Job not found' }, 404))
+      : undefined;
   const findJobByName = async (name: string) =>
     (await schedulerService.listJobs()).find((job) => job.name === name);
 
@@ -311,7 +358,22 @@ export function createSchedulerRoutes(
     } = {},
   ): Promise<SchedulerJob | Response> => {
     const job = await findJobByName(name);
-    if (!job) return jobNotFound(c);
+    const expectedJobId = c.req.query('jobId');
+    if (
+      !job ||
+      (expectedJobId !== undefined &&
+        expectedJobId !== job.unattendedPrincipal?.jobId)
+    )
+      return jobNotFound(c);
+    if (job.provider === 'built-in' && standingAgentIdForRoutine(job.name))
+      return c.json(
+        {
+          success: false,
+          code: 'standing_agent_routine',
+          error: 'Manage this routine in Orbit.',
+        },
+        403,
+      );
     if (!job.target && !job.createdBy && !job.projectId) return job;
     if (!options.admitAutomationJob)
       return c.json(
@@ -608,6 +670,25 @@ export function createSchedulerRoutes(
           : canReadJob(c, job),
       );
       if (!canReadJob(c, job) && visible.length === 0) return jobNotFound(c);
+      // #5869: decided after the route's own read. A read that throws counts
+      // as held.
+      const landsIn = new Set(
+        [job.target, ...visible.map((run) => run.runTarget)].flatMap(
+          (target) => {
+            const id = automationTargetConversationId(target ?? undefined);
+            return id ? [id] : [];
+          },
+        ),
+      );
+      const held = [...landsIn].some((id) => {
+        if (!options.heldConversationFromRequest) return false;
+        try {
+          return options.heldConversationFromRequest(c, id);
+        } catch {
+          return true;
+        }
+      });
+      if (held) return options.heldReadRefusal?.(c) ?? jobNotFound(c);
       return c.json({ success: true, data: visible });
     } catch (error: unknown) {
       logger.error('Failed to get job logs', { error });
@@ -625,14 +706,25 @@ export function createSchedulerRoutes(
     validate(addJobSchema, { writeRefusal: true }),
     async (c) => {
       try {
-        const { proposalId, ...body } = getBody(c) as {
+        const { proposalId, requestKey, ...body } = getBody(c) as {
           proposalId?: string;
         } & Parameters<SchedulerService['addJob']>[0];
+        if (body.name && standingAgentIdForRoutine(body.name))
+          return c.json(
+            {
+              success: false,
+              error: 'Choose a different job name.',
+              persisted: false,
+            },
+            400,
+          );
+        const held = heldStart(c, body.target);
+        if (held) return held;
         const approval =
           proposalId === undefined
             ? undefined
             : options.jobProposals
-              ? options.jobProposals.admit(c, proposalId, body)
+              ? options.jobProposals.admit(c, proposalId, body, requestKey)
               : ({
                   ok: false,
                   status: 404,
@@ -641,7 +733,12 @@ export function createSchedulerRoutes(
                 } as const);
         if (approval && !approval.ok)
           return c.json(
-            { success: false, code: approval.code, error: approval.error },
+            {
+              success: false,
+              code: approval.code,
+              error: approval.error,
+              persisted: false,
+            },
             approval.status,
           );
         if (body.projectId !== undefined && !options.maySetProjectJob) {
@@ -650,6 +747,7 @@ export function createSchedulerRoutes(
             {
               success: false,
               code: 'project_schedule_unavailable',
+              persisted: false,
               error: "This Station can't run a schedule as a Project Task.",
             },
             503,
@@ -669,6 +767,7 @@ export function createSchedulerRoutes(
               error:
                 'Enable Project schedules in Settings → Advanced → Feature previews.',
               code: 'feature_preview_disabled',
+              persisted: false,
               previewId: 'project-schedules',
               settingsPath:
                 '/settings?view=feature-previews&highlight=feature-previews',
@@ -698,17 +797,26 @@ export function createSchedulerRoutes(
             return projectJobNotFound(c);
           }
           observeSchedulerManagement('create_job');
-          created = await schedulerService.createJob({
+          const input = {
             ...body,
+            ...(!approval && requestKey ? { requestKey } : {}),
             ...(projectId === undefined ? {} : { projectId }),
             ...admitted,
             ...(owner ? { createdBy: owner } : {}),
-          });
+          };
+          created = approval
+            ? await schedulerService.createJob(input, approval.binding)
+            : await schedulerService.createJob(input);
         } catch (error) {
-          approval?.revert();
+          if (
+            error instanceof SchedulerJobConflictError ||
+            error instanceof SchedulerRequestKeyReusedError ||
+            error instanceof SchedulerScheduleInvalidError
+          )
+            approval?.revert();
           throw error;
         }
-        approval?.commit();
+        approval?.commit(created);
         // `name` is the slug the job was stored under, which the scheduler may
         // have picked from the display name.
         return c.json({
@@ -716,6 +824,7 @@ export function createSchedulerRoutes(
           data: {
             output: created.output,
             name: created.name,
+            ...(created.jobId ? { jobId: created.jobId } : {}),
             ...(created.replayed ? { replayed: true } : {}),
           },
         });
@@ -730,7 +839,12 @@ export function createSchedulerRoutes(
               ? { code: SCHEDULER_JOB_NAME_TAKEN, persisted: false }
               : error instanceof SchedulerRequestKeyReusedError
                 ? { code: 'request_key_reused', persisted: false }
-                : {}),
+                : error instanceof SchedulerPausedCreateUnsupportedError
+                  ? {
+                      code: 'scheduler_paused_create_unsupported',
+                      persisted: false,
+                    }
+                  : {}),
           },
           schedulerErrorStatus(error),
         );
@@ -747,6 +861,14 @@ export function createSchedulerRoutes(
         edit: opts,
       });
       if (job instanceof Response) return job;
+      // The target the job will have: the edit's, else the stored one.
+      const held = heldStart(
+        c,
+        opts.target === undefined
+          ? job.target
+          : (opts.target as SchedulerAutomationTarget | null),
+      );
+      if (held) return held;
       const admitted = admitTarget(
         c,
         options.admitAutomationTarget,
@@ -776,6 +898,8 @@ export function createSchedulerRoutes(
         requiresProjectExecute: true,
       });
       if (job instanceof Response) return job;
+      const held = heldStart(c, job.target);
+      if (held) return held;
       observeSchedulerManagement('run_job');
       // An optional request key: the same key again is the same run. Only the
       // key and the job's own id are read; nothing else in the body matters.
@@ -793,10 +917,8 @@ export function createSchedulerRoutes(
       // first was deleted and its name used again): the key would otherwise
       // start a run of a job its person never meant.
       if (
-        requestKey &&
         typeof sent?.jobId === 'string' &&
-        job.unattendedPrincipal?.jobId !== undefined &&
-        sent.jobId !== job.unattendedPrincipal.jobId
+        sent.jobId !== job.unattendedPrincipal?.jobId
       )
         return c.json(
           {
@@ -917,6 +1039,8 @@ export function createSchedulerRoutes(
         requiresProjectExecute: true,
       });
       if (job instanceof Response) return job;
+      const held = heldStart(c, job.target);
+      if (held) return held;
       observeSchedulerManagement('enable_job');
       await schedulerService.enableJob(name, job);
       return c.json({ success: true });
@@ -970,7 +1094,11 @@ function schedulerErrorStatus(error: unknown): 400 | 404 | 409 | 500 | 503 {
   // #1536 R3: a schedule the projector cannot evaluate is the CALLER's, so it
   // is a 400 carrying `validateSchedule`'s own message — not a 500 that reads
   // as a server fault for an operator's typo in a zone name.
-  if (error instanceof SchedulerScheduleInvalidError) return 400;
+  if (
+    error instanceof SchedulerScheduleInvalidError ||
+    error instanceof SchedulerPausedCreateUnsupportedError
+  )
+    return 400;
   if (error instanceof SchedulerJobConflictError) return 409;
   if (error instanceof SchedulerRequestKeyReusedError) return 409;
   if (error instanceof SchedulerRequestKeyExpiredError) return 409;

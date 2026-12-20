@@ -4,7 +4,7 @@
  * script that records the arguments and environment it was started with,
  * so an assertion reads what the child actually received.
  */
-import { readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { delimiter, dirname, join } from 'node:path';
 import {
   parseManagedPolicyDocument,
@@ -12,7 +12,10 @@ import {
 } from '@kontourai/station-contracts/managed-policy';
 import { afterEach, describe, expect, test } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
-import { createClaudeEngineProcess } from '../../providers/adapters/claude-code-spawn.js';
+import {
+  createClaudeEngineProcess,
+  managedClaudeLaunch,
+} from '../../providers/adapters/claude-code-spawn.js';
 import { spawnCodexProcess } from '../../providers/adapters/codex-adapter-transport.js';
 import {
   createMuseProcess,
@@ -44,12 +47,21 @@ function install(engines: unknown) {
 }
 
 /** An executable that writes `{ argv, env }` beside itself, then exits 0. */
-function recordingEngine(): { binary: string; read: () => Recorded } {
+function recordingEngine(windowsShim = false): {
+  binary: string;
+  read: () => Recorded;
+} {
   const dir = makeTempDir('station-managed-engine-');
-  const binary = join(dir, 'engine');
   const out = join(dir, 'launch.json');
+  const windows = windowsShim && process.platform === 'win32';
+  const binary = join(dir, windows ? 'engine.cmd' : 'engine');
+  const entry = windows ? join(dir, 'node_modules', 'engine.js') : binary;
+  if (windows) {
+    mkdirSync(dirname(entry), { recursive: true });
+    writeFileSync(binary, '"%_prog%" "%dp0%\\node_modules\\engine.js" %*');
+  }
   writeFileSync(
-    binary,
+    entry,
     `#!${process.execPath}\n` +
       `require('node:fs').writeFileSync(${JSON.stringify(out)}, JSON.stringify({ argv: process.argv.slice(2), env: process.env }));\n`,
     { mode: 0o755 },
@@ -74,6 +86,42 @@ function exited(child: {
 }
 
 describe('pinned launch fields reach the engine child', () => {
+  test('Codex and Muse launch the chosen program when no policy pins it', async () => {
+    const codex = recordingEngine(true);
+    const exec = recordingEngine(true);
+    const serve = recordingEngine(true);
+    const codexChild = spawnCodexProcess(
+      undefined,
+      undefined,
+      undefined,
+      codex.binary,
+    );
+    await exited(codexChild);
+    expect(codex.read().argv).toEqual(['app-server']);
+    const execChild = createMuseProcess(
+      ['exec'],
+      undefined,
+      undefined,
+      undefined,
+      exec.binary,
+    );
+    await exited(execChild.process as never);
+    execChild.release?.();
+    expect(exec.read().argv).toEqual(['exec']);
+    const serveChild = createMuseServeHost(
+      { disableSandbox: false },
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      undefined,
+      serve.binary,
+    );
+    await exited(serveChild.process as never);
+    serveChild.release?.();
+    expect(serve.read().argv).toEqual(['serve']);
+  });
+
   test('Codex: the pinned binary, arguments after app-server, and environment', async () => {
     const engine = recordingEngine();
     install({
@@ -89,6 +137,8 @@ describe('pinned launch fields reach the engine child', () => {
     const child = spawnCodexProcess(
       { OPENAI_BASE_URL: 'https://user.example.com' },
       ['-c', 'mcp_servers.x.command="y"'],
+      undefined,
+      '/fixture-user-codex',
     );
     await exited(child);
     const recorded = engine.read();
@@ -115,6 +165,8 @@ describe('pinned launch fields reach the engine child', () => {
         },
       },
     });
+    // An unlocked pin fills only what the connection left unset, so this
+    // connection names no program of its own and the pin supplies it.
     const exec = createMuseProcess(['exec', '--json', 'hello']);
     await exited(exec.process as never);
     exec.release?.();
@@ -487,6 +539,74 @@ describe('merge rules', () => {
     expect(
       managedEngineLaunch('acp', { ...launch, args: [] }, 'user').args,
     ).toEqual(['--acme']);
+  });
+
+  // For Claude, Codex, Muse and Copilot SDK the launch's command is the one
+  // `resolveEngineProgram` chose: a locked pin, else the connection's own
+  // program, else an unlocked pin, else a search by name. This step must not
+  // put an unlocked pin back over the program the person chose.
+  test.each([
+    ['claude', 'station'],
+    ['codex', 'station'],
+    ['muse', 'station'],
+    ['copilot-sdk', 'station'],
+  ] as const)(
+    '%s: only a locked binaryPath replaces the command Station chose',
+    (engine, owner) => {
+      const chosen = {
+        command: '/home/me/bin/my-program',
+        args: [] as string[],
+        env: {} as Record<string, string | undefined>,
+      };
+      install({
+        instances: {
+          [engine]: { locked: false, binaryPath: '/opt/acme/agent' },
+        },
+      });
+      expect(managedEngineLaunch(engine, chosen, owner).command).toBe(
+        '/home/me/bin/my-program',
+      );
+      install({
+        instances: {
+          [engine]: { locked: true, binaryPath: '/opt/acme/agent' },
+        },
+      });
+      expect(managedEngineLaunch(engine, chosen, owner).command).toBe(
+        '/opt/acme/agent',
+      );
+    },
+  );
+
+  // The SDK spawn guard refuses a Claude launch that is not the pinned
+  // program, but only for a locked pin. With an unlocked one the person's own
+  // program is the one handed to the SDK, and the guard must let it through.
+  describe('the Claude spawn guard', () => {
+    const own = {
+      command: '/home/me/bin/claude',
+      args: [] as string[],
+      env: {} as Record<string, string | undefined>,
+    };
+
+    test('an unlocked pin does not refuse the connection program', () => {
+      install({
+        instances: {
+          claude: { locked: false, binaryPath: '/opt/acme/claude' },
+        },
+      });
+      expect(managedClaudeLaunch(own).command).toBe('/home/me/bin/claude');
+    });
+
+    test('a locked pin refuses any other program, and admits the pinned one', () => {
+      install({
+        instances: { claude: { locked: true, binaryPath: '/opt/acme/claude' } },
+      });
+      expect(() => managedClaudeLaunch(own)).toThrow(
+        /pinned executable \/opt\/acme\/claude could not be launched/,
+      );
+      expect(
+        managedClaudeLaunch({ ...own, command: '/opt/acme/claude' }).command,
+      ).toBe('/opt/acme/claude');
+    });
   });
 
   test('a locked pin overrides each field it sets and leaves the rest', () => {

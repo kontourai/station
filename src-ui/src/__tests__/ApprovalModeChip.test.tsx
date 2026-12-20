@@ -1,7 +1,13 @@
 // @vitest-environment jsdom
 
 import { ENGINE_CAPABILITY_MATRICES } from '@kontourai/station-contracts/engine-capability-matrix';
-import { fireEvent, render, screen } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { beforeAll, describe, expect, test, vi } from 'vitest';
 import { ApprovalModeChip } from '../components/badges/ApprovalModeChip';
 import { ComposerRunSetupClose } from '../components/ComposerChoiceSummary';
@@ -75,11 +81,15 @@ describe('ApprovalModeChip', () => {
       'Codex approval reviewer: Unknown. Sandbox escalations may be reviewed automatically.',
     );
     await openSheet();
+    expect(option(/^Ask first/)).toHaveProperty('checked', true);
+    expect(option(/^Ask first/).closest('label')?.textContent).toContain(
+      'Codex asks about untrusted commands',
+    );
     expect(
-      option(
-        /Ask first.*untrusted commands.*reviewer may approve sandbox escalations automatically/i,
-      ),
-    ).toHaveProperty('checked', true);
+      screen
+        .getByText(/Codex asks about untrusted commands/)
+        .closest('details'),
+    ).toBeNull();
     fireEvent.click(option(/^Auto/));
     expect(onChange).toHaveBeenCalledExactlyOnceWith('auto');
 
@@ -94,7 +104,13 @@ describe('ApprovalModeChip', () => {
       'Codex approval reviewer',
     );
     await openSheet();
-    expect(option(/Ask first.*Claude asks/i)).toBeTruthy();
+    expect(option(/^Ask first/)).toBeTruthy();
+    expect(option(/^Ask first/).closest('label')?.textContent).toContain(
+      'Claude asks before tool calls',
+    );
+    expect(
+      screen.getByText(/Claude asks before tool calls/).closest('details'),
+    ).toBeNull();
     expect(screen.queryByText(/configured reviewer may approve/i)).toBeNull();
   });
 
@@ -200,16 +216,14 @@ describe('ApprovalModeChip', () => {
       name: /^approval mode: ask first\./i,
     });
     expect(codexChip.getAttribute('aria-label')).toMatch(
-      /^Approval mode: Ask first\. Station approvals do not apply\./,
+      /^Approval mode: Ask first\. Station approvals depend on tool delivery\./,
     );
     expect(codexChip.getAttribute('title')).toBe(
-      'Approval: Ask first. Station approvals do not apply.',
+      'Approval: Ask first. Station approvals depend on tool delivery.',
     );
     await openSheet();
     expect(
-      screen.getByText(
-        /handles its own approvals; Station's rules aren't used/,
-      ),
+      screen.getByText(/With the Codex browser and device tools preview/),
     ).toBeTruthy();
   });
 
@@ -354,11 +368,14 @@ describe('ApprovalModeChip', () => {
     await openSheet();
     const defaultOption = option(/^Default/);
     expect(defaultOption.getAttribute('aria-checked')).toBe('true');
-    // Says what the engine default concretely is for Codex, not only that
-    // Station has not confirmed a mode.
     expect(defaultOption.closest('label')?.textContent).toContain(
-      'Codex settings apply until you pick one. If unset, it asks to go online or write outside temp and the chat’s own folder.',
+      'Codex settings apply until you pick one',
     );
+    expect(
+      screen
+        .getByText(/Codex settings apply until you pick one/)
+        .closest('details'),
+    ).toBeNull();
   });
 
   test('selecting a non-escalating value emits the override immediately, with no confirm step', async () => {
@@ -432,7 +449,7 @@ describe('ApprovalModeChip', () => {
     expect(option(/^Ask first/).getAttribute('aria-checked')).toBe('true');
   });
 
-  test('dismissing the sheet mid-escalation leaves the mode untouched', async () => {
+  test('Escape cancels the full-access dialog and returns focus to the mode chip', async () => {
     const onChange = vi.fn();
     render(
       <ApprovalModeChip
@@ -442,14 +459,21 @@ describe('ApprovalModeChip', () => {
       />,
     );
 
+    const opener = trigger();
+    opener.focus();
     await openSheet();
     fireEvent.click(option(/^Full access/));
-    fireEvent.keyDown(document, { key: 'Escape' });
+    const confirmation = screen.getByRole('alertdialog', {
+      name: 'Turn on full access?',
+      description: /Skips routine approval prompts/,
+    });
+    const cancel = within(confirmation).getByRole('button', { name: 'Cancel' });
+    cancel.focus();
+    fireEvent.keyDown(cancel, { key: 'Escape' });
 
     expect(onChange).not.toHaveBeenCalled();
-    expect(
-      screen.getByRole('button', { name: /^Approval mode: Ask first/ }),
-    ).toBeTruthy();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(opener));
   });
 
   test('downgrading FROM never applies immediately with no confirm step', async () => {
@@ -699,20 +723,17 @@ describe('ApprovalModeChip', () => {
     );
 
     await openSheet();
-    // The description is visible text in the sheet now, not an <option> title —
-    // it was previously reachable only by hovering a native select option.
-    const autoDescription =
-      "Agent requests approval at its own discretion; Codex's configured reviewer may approve sandbox escalations automatically. File writes stay sandboxed to the workspace.";
-    expect(screen.getByText(autoDescription)).toBeTruthy();
-    // `option` now resolves the native `<input type="radio">` itself (real
-    // radio semantics, archive#996) — a leaf element with no text-node
-    // children of its own; the visible label/description text lives in
-    // sibling `<span>`s inside the same `<label>` row. `.closest('label')`
-    // is the equivalent "same option row" scope the original `.textContent`
-    // check on the (then content-bearing) `<button>` was expressing.
-    const autoRow = option(/^Auto/).closest('label')?.textContent ?? '';
-    expect(autoRow).toContain(autoDescription);
-    expect(autoRow.toLowerCase()).not.toContain('safe');
+    const summary = screen.getByText('Compare other Codex modes');
+    const comparison = summary.closest('details')!;
+    expect(comparison.open).toBe(false);
+    fireEvent.click(summary);
+    expect(comparison.open).toBe(true);
+    expect(option(/^Ask first/)).toHaveProperty('checked', true);
+    const engineNote = within(comparison).getByText(
+      /File writes stay sandboxed to the workspace/,
+    );
+    expect(engineNote).toBeTruthy();
+    expect(engineNote.textContent?.toLowerCase()).not.toContain('safe');
   });
 
   test('renders nothing when no engineConnectionId is known at all', () => {

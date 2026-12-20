@@ -1,0 +1,25 @@
+{
+  "revision": "48f80a8781e9ce6e112d52b5a9f946f5b01c3c58",
+
+  "notes": [
+    {"path":"docs/learn/media/session-goals-after-1440-dark.png","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-1440-light.png","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-dark.png","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-after-390-light.png","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-dark.png","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-1440-light.png","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-dark.png","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/learn/media/session-goals-before-390-light.png","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the inspector meter capability checks and engine-neutral copy. Historical chat-settings captures still depict the default presentation. Setup opts into the meter by surface; engine-reported budget capability and numeric values control when it renders. Goal operations remain capability-driven.","inputs":["src-ui/src/components/chat/SessionGoalControl.tsx"]}
+  ]
+}

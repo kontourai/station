@@ -1,0 +1,69 @@
+{
+  "revision": "faa09c6141688eba44237b0d26a1383310d66233",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Checked the extension transport and installer ownership descriptions against the shared stdio factory and plugin transaction. The launch guard runs before transport creation and required registry definitions still go through the installer.","inputs":["docs/architecture.md","packages/shared/src/mcp-connection.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the configuration, shared MCP and plugin installation boundaries. Launch shape validation runs in locked configuration storage, the connection factory blocks unverifiable spawn, and the install transaction validates its registry dependency.","inputs":["docs/architecture/module-map.md","packages/shared/src/mcp-connection.ts","src-server/domain/config-loader-storage.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/contexts/evidence-governance/CONTEXT.md","note":"Checked evidence and provenance boundaries against the plugin transaction diff. The registry tool schema validation leaves approval records and artifact provenance checks in their existing flow.","inputs":["docs/contexts/evidence-governance/CONTEXT.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the installer operation notes against the invalid required-tool branch. It records a missing dependency through the existing result and leaves the operation lifecycle and authorization paths intact.","inputs":["docs/contexts/operations/CONTEXT.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked shared MCP transport hosting against the pre-spawn guard and the ordinary-create route regression. The guard runs before constructing stdio transport and leaves the MCP Apps WebView boundary in place.","inputs":["docs/design/mcp-ui-host.md","packages/shared/src/mcp-connection.ts","src-server/routes/agents/__tests__/tools.routes.test.ts"]},
+
+    {"path":"docs/design/plugin-installation-lifecycle.md","note":"Checked required registry tool resolution and result handling. The transaction validates the definition before the local write and reports it missing on schema failure.","inputs":["docs/design/plugin-installation-lifecycle.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/plugin-knowledge-store-contributions.md","note":"Checked the knowledge contribution and install boundaries against the transaction diff. The new validation is on required registry tool definitions and leaves knowledge contribution projection and activation in their existing path.","inputs":["docs/design/plugin-knowledge-store-contributions.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/registry-trust-policy.md","note":"Checked registry acquisition, trust approval and retained artifact behavior against the transaction diff. Required tool launch validation runs before the installed definition write alongside the existing registry trust checks.","inputs":["docs/design/registry-trust-policy.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference change against the Terminal operator HTTP and socket links. The revised text is in the managed tool servers section and the terminal endpoints and links are unchanged.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Checked the authored agent schema claims against the validator change. It adds a launch shape check using tool schema properties and leaves the authored agent schema and field validation as before.","inputs":["docs/guides/agent-configuration.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/guides/build-your-first-plugin.md","note":"Checked the review, acceptance and installation walkthrough against the plugin transaction. A malformed required registry tool receives the existing missing-dependency result during install.","inputs":["docs/guides/build-your-first-plugin.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/guides/commands.md","note":"Checked command and prompt definitions against the validator diff. The newly compiled shape check uses the tool server command and argument schema properties and preserves command skill and MCP prompt validation.","inputs":["docs/guides/commands.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the managed Add and Check flows and the OAuth boundary. Invalid launch writes fail schema or classification checks, local startup can provide a fixed recovery message, and OAuth issuer validation follows its existing path.","inputs":["docs/guides/connections.md","src-server/domain/validator.ts","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the remote authorization and local process boundaries. The shared stdio factory blocks launch before spawning when classification fails. Remote OAuth and trusted issuer rules retain their existing checks.","inputs":["docs/guides/dependency-security.md","packages/shared/src/mcp-connection.ts","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the subprocess launch and cleanup guidance against the shared MCP factory. Failed classification aborts before process creation and the existing transport owns successful child startup and cleanup.","inputs":["docs/guides/development.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the API guide links and authorization claims against the updated MCP server reference. The existing routes and authorization remain in place and the reference now describes the launch validation failure.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the required integrations, result reporting, and local and remote tool boundaries. Required registry definitions are validated at install, invalid dependencies are reported missing, and the shared local connection checks classification before starting.","inputs":["docs/guides/plugins.md","packages/shared/src/mcp-connection.ts","src-server/services/plugins/plugin-install-transaction.ts","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Checked the authored agent and Station Control configuration steps against validator changes. The addition references the tool server command and argument properties and leaves the agent definition validation path intact.","inputs":["docs/guides/self-configuring-agent.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked package-owned configuration, install trust, and required tool resolution. Registry tool definitions pass full schema validation and the locked launch guard before storage while package ownership and consent use their existing paths.","inputs":["docs/reference/agent-plugins.md","src-server/domain/config-loader-storage.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the agent creation and configuration validation statements against the validator. The new preflight is compiled from tool schema properties and preserves the authored agent validation flow.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the edited managed server section against the locked writer, ordinary-create route test and launch process test. Invalid argument types and failed classification refuse changed launches, and failed classification aborts local startup.","inputs":["docs/reference/api.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the published schema and validation guidance. Locked storage checks launch shape with the authoritative tool schema command and arguments, and the validator continues to validate authored agent and application configuration.","inputs":["docs/reference/config.md","src-server/domain/validator.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked plugin installation result types against the install transaction. Invalid required tool definitions use the existing missing status within the tools array.","inputs":["docs/reference/sdk.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the revised stdio launcher details against the shared connection factory and plugin transaction. An unexpected classification failure aborts before child creation with a fixed diagnostic, and invalid required tool definitions fail before persistence.","inputs":["docs/reference/shared.md","packages/shared/src/mcp-connection.ts","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Checked the Station Docs host integration and installation references against the plugin transaction. Required registry tool validation is separate from enabling the Station Docs documentation tools.","inputs":["docs/reference/station-docs.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/builder-delivery-viewer/README.md","note":"Checked the Builder Delivery Viewer installation, registration and permissions steps. The extra validation runs on required registry tool server definitions and the example continues to use its documented plugin installation flow.","inputs":["examples/builder-delivery-viewer/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/fieldwork-review/README.md","note":"Checked the Fieldwork Review installation and approval walkthrough against the transaction diff. The new schema check applies when resolving a required registry tool and leaves the example's plugin approval and setup paths in place.","inputs":["examples/fieldwork-review/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked installed definition storage and catalogue activation defaults against the locked writer. Changed launch settings are validated before persistence and catalogue activation still follows existing consent.","inputs":["examples/registry/integrations/README.md","src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Checked the sample agent configuration workflow against the validator. Launch shape validation applies to tool server definitions and preserves the example's authored agent schema.","inputs":["examples/self-configuring-agent/README.md","src-server/domain/validator.ts"]},
+
+    {"path":"examples/shared-providers/README.md","note":"Checked the example's shared provider registration and plugin approval steps. Required registry tool schema validation is a separate step from provider registration and approval.","inputs":["examples/shared-providers/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"examples/survey-review-workbench/README.md","note":"Checked the preview and installation workflow against the plugin transaction. Required registry tool validation leaves plugin preview, approval and assets in their existing paths.","inputs":["examples/survey-review-workbench/README.md","src-server/services/plugins/plugin-install-transaction.ts"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the SDK plugin install result against the transaction. A required registry definition that fails schema validation is reported using the existing tools result and missing status.","inputs":["packages/sdk/README.md","src-server/services/plugins/plugin-install-transaction.ts"]}
+  ]
+}

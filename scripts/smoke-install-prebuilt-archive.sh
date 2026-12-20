@@ -107,6 +107,7 @@ publish() {
   STATION_ECOSYSTEM_ALLOW_INSECURE_TEST_URLS=1 node "$repo/scripts/ecosystem-manifest.mjs" create \
     --payload "$work/payload.json" \
     --private-key "$work/private.pem" \
+    --test-public-key "$work/serve/public.pem" \
     --key-id station-portable-release-2026-09 \
     --output "$work/serve/stable.json" >&2
   printf '%s\n' "${tag#v}"

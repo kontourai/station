@@ -29,6 +29,15 @@ Security reports are especially valuable for:
 - secrets exposure
 - unsafe file-system or network access
 
+A custom frontend chosen in the desktop app (View › Use Custom Frontend…)
+is fully trusted app code with the bundled interface's access on that device.
+Code inside a frontend you approved acting with that access is not a
+vulnerability. These are in scope: a way to choose, change or keep a custom
+frontend without the native menu and dialogs, a way to serve files other than
+the approved build, and a custom frontend gaining access the bundled interface
+lacks. See
+[Use a custom frontend in the desktop app](docs/guides/development.md#use-a-custom-frontend-in-the-desktop-app).
+
 ## Disclosure Expectations
 
 - give maintainers reasonable time to investigate and patch the issue

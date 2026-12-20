@@ -1,0 +1,9 @@
+{
+  "revision": "8d6c6637b3e8c49549b475a945f482c3995edde4",
+
+  "notes": [
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the desktop build guide's download, restart, check failure and coordinated update behavior against the shared snapshot, sidebar and native presentation. Moving the labels leaves desktop-first progress, server fallback and changelog selection unchanged. The preview still requires compatible feeds.","inputs":["src-ui/src/components/updates/UpdatesControl.tsx"]},
+
+    {"path":"docs/guides/desktop-build.md","note":"Reviewed the desktop guide against the collapsed sidebar with the panel closed. Native fixture tests verify the accessible name and tooltip for a failed download, known progress and installation. The coordinated flow still requires explicit confirmation of the selected updates.","inputs":["src-ui/src/components/updates/__tests__/UpdatesControl.test.tsx"]}
+  ]
+}

@@ -2,6 +2,7 @@ import {
   type PermissionPosture,
   permissionPostureLabel,
 } from '../../utils/sessionDisplay';
+import { StatusChip } from '../StatusChip';
 import './AttributionChip.css';
 
 interface PermissionPostureBadgeProps {
@@ -24,9 +25,9 @@ export function PermissionPostureBadge({
     <span
       className={`attribution-chip attribution-chip--${posture} ${className}`.trim()}
     >
-      <span className="attribution-chip__pill attribution-chip__pill--posture">
+      <StatusChip tone="caution" className="attribution-chip__pill">
         {permissionPostureLabel(posture)}
-      </span>
+      </StatusChip>
     </span>
   );
 }

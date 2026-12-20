@@ -1,0 +1,7 @@
+{
+  "revision": "79f0921247259052e7c56164a6d04f77d2d1819f",
+
+  "notes": [
+    {"path":"docs/design/automations.md","note":"#4807 follow-up: only the Seatbelt kernel-tested residual list changed. Checked automations.md's citation (restricted network): unaffected.","inputs":["docs/design/approval-posture-server-ordered.md"]}
+  ]
+}

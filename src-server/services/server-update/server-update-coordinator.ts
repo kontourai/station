@@ -23,13 +23,13 @@
  * - apply-when-idle: evaluated once the server is ready
  *   (`markReady`, after listening and turn recovery), when the intent is
  *   set, and while it is set, at most every `idleDebounceMs` while runtime
- *   events flow. The decision reads every session's active-turn state
- *   (ephemeral ones included). Accepted gap: a turn that starts between that
- *   read and the launcher stopping the server is interrupted; nothing gates
- *   new turns while the restart is being requested.
+ *   events flow. Orchestration reserves the idle generation before the
+ *   launcher request. Preparing work can settle without a runtime event,
+ *   so the coordinator rechecks while it waits for that work.
  * - progress: while a request this server can see is queued or staging, the
  *   runtime files the service child writes are read once a second and every
- *   change is pushed; it stops as soon as the request leaves those states.
+ *   change is pushed. An idle restart follows its request until this server
+ *   exits or the launcher reports that it will stay up.
  *
  * Downloading never restarts the server. Only `apply` (a person's Restart)
  * or the apply-when-idle intent a person set does.
@@ -66,6 +66,8 @@ import {
 import type { InstallProvenance } from '../../routes/system/install-provenance.js';
 import { managedUpdateRefusalFor } from '../../routes/system/managed-update-policy.js';
 
+import { DesktopRestart } from './desktop-restart.js';
+
 type ArchiveProvenance = Extract<InstallProvenance, { installKind: 'archive' }>;
 
 /** A cached check answers repeated triggers for this long. */
@@ -95,10 +97,7 @@ function backoff(attempt: number): number {
 /** Turns end in bursts (a turn and its children); one evaluation per burst. */
 const IDLE_DEBOUNCE_MS = 2_000;
 
-/** One running turn as the idle check needs it: only whether any exist. */
-export interface RunningTurnSummary {
-  sessionId: string;
-}
+type IdleRestartReservation = { turns: number } | { release: () => void };
 
 /**
  * The broadcast copy of the state (review F12): a staging installer's last
@@ -127,10 +126,12 @@ export interface ServerUpdateCoordinatorDeps {
   /** The stored policy; undefined when the setting is absent. */
   readDownloadPolicy: () => Promise<unknown>;
   /**
-   * Every session with an active turn on this server, whoever owns it and
-   * ephemeral ones included (webhooks, delegations): what a restart stops.
+   * A count alone never authorizes a restart. The reservation closes new
+   * admission until this server exits or the launcher declines the request.
    */
-  listRunningTurns: () => Promise<readonly RunningTurnSummary[]>;
+  reserveIdleRestart: () => Promise<IdleRestartReservation>;
+  /** Only a desktop child can pause admission for a person's review. */
+  reserveRestartReview?: () => Promise<{ turns: number; release?: () => void }>;
   /** The server event bus; the coordinator listens for turns ending. */
   subscribe?: (
     listener: (message: {
@@ -292,6 +293,7 @@ export class ServerUpdateCoordinator {
   private progressFollow: { cancel: () => void } | null = null;
   private lastPublishedProgress = '';
   private idleTimer: { cancel: () => void } | null = null;
+  private idleRestart?: { requestId: string; release: () => void };
   /** Serializes the apply-when-idle intent's readers and writers (F2). */
   private intentLock: Promise<unknown> = Promise.resolve();
   private idleEvaluationQueued = false;
@@ -318,6 +320,7 @@ export class ServerUpdateCoordinator {
   private deadlineFailures = 0;
   private unsubscribe: (() => void) | null = null;
   private stopped = false;
+  private desktop?: DesktopRestart;
 
   constructor(private readonly deps: ServerUpdateCoordinatorDeps) {
     this.now = deps.now ?? Date.now;
@@ -568,6 +571,34 @@ export class ServerUpdateCoordinator {
 
   // --- lifecycle ----------------------------------------------------------
 
+  /** Private to a desktop-owned child, after the shutdown handlers exist. */
+  connectDesktop(
+    drain: () => void,
+    pipes?: Parameters<typeof DesktopRestart.connect>[4],
+  ) {
+    if (this.stopped || this.desktop || this.archive()) return;
+    this.desktop = DesktopRestart.connect(
+      this.deps.options?.env ?? process.env,
+      this.deps.options?.managedUpdates,
+      () => {
+        void this.evaluateIdle();
+      },
+      drain,
+      pipes,
+      this.deps.reserveRestartReview,
+    );
+    if (this.desktop) {
+      this.unsubscribe =
+        this.deps.subscribe?.(({ event }) => {
+          if (
+            event === SERVER_EVENTS.ORCHESTRATION_EVENT &&
+            this.desktop?.pending
+          )
+            this.scheduleIdleCheck();
+        }) ?? null;
+    }
+  }
+
   /** Arms the boot check and the turn listener; returns the disposer. */
   start(): () => void {
     const archive = this.archive();
@@ -596,12 +627,16 @@ export class ServerUpdateCoordinator {
     if (this.ready || this.stopped) return;
     this.ready = true;
     const archive = this.archive();
-    if (archive && this.readIntent(archive.installRoot).applyWhenIdle)
+    if (
+      this.desktop?.pending ||
+      (archive && this.readIntent(archive.installRoot).applyWhenIdle)
+    )
       void this.evaluateIdle();
   }
 
   stop(): void {
     this.stopped = true;
+    this.desktop?.close();
     this.bootCheck?.cancel();
     this.downloadDue?.cancel();
     this.progressFollow?.cancel();
@@ -920,7 +955,7 @@ export class ServerUpdateCoordinator {
       intent === 'apply'
         ? await applyStagedServerUpdate(archive, this.deps.options, version)
         : await applyArchiveUpdate(archive, this.deps.options, { intent });
-    if (result.ok) this.followProgress();
+    if (result.ok && intent !== 'apply') this.followProgress();
     return result;
   }
 
@@ -951,9 +986,34 @@ export class ServerUpdateCoordinator {
   }
 
   /** Restart into the staged `version`, interrupting whatever runs. */
-  async apply(version?: string): Promise<ServerUpdateActionResult> {
-    const result = await this.request('apply', version);
-    if (!result.ok) return result;
+  apply(version?: string): Promise<ServerUpdateActionResult> {
+    return this.applyVersion(version);
+  }
+
+  private async applyVersion(
+    version?: string,
+    release?: () => void,
+  ): Promise<ServerUpdateActionResult> {
+    let result: ArchiveApplyResult;
+    try {
+      result = await this.request('apply', version);
+    } catch (error) {
+      // The staged apply only publishes at the end of preflight. Once it
+      // returns a request ID, even a failed state broadcast must keep the hold.
+      if (!release) throw error;
+      release();
+      return {
+        ok: false,
+        status: 500,
+        error: 'Station could not request the staged update.',
+      };
+    }
+    if (!result.ok) {
+      release?.();
+      return result;
+    }
+    if (release) this.idleRestart = { requestId: result.requestId, release };
+    this.followProgress();
     const archive = this.archive();
     if (archive) {
       const intent = this.readIntent(archive.installRoot);
@@ -1057,6 +1117,7 @@ export class ServerUpdateCoordinator {
         };
       const progress = readServiceUpdateProgress(archive.installRoot);
       if (
+        this.idleRestart ||
         progress.state === 'updating' ||
         ((progress.state === 'queued' || progress.state === 'staging') &&
           progress.intent === 'apply')
@@ -1106,9 +1167,12 @@ export class ServerUpdateCoordinator {
     // The flag first (round 2 item 1): with no intent pending, a runtime
     // event costs nothing else, no file read and no provenance resolution.
     if (!this.knownIdleIntent) return;
-    if (message.event !== SERVER_EVENTS.ORCHESTRATION_EVENT || this.idleTimer)
-      return;
-    if (!this.ready) return;
+    if (message.event === SERVER_EVENTS.ORCHESTRATION_EVENT)
+      this.scheduleIdleCheck();
+  }
+
+  private scheduleIdleCheck(): void {
+    if (this.stopped || !this.ready || this.idleTimer) return;
     this.idleTimer = this.setTimer(() => {
       this.idleTimer = null;
       void this.evaluateIdle();
@@ -1129,6 +1193,13 @@ export class ServerUpdateCoordinator {
   }
 
   private async evaluateIdleNow(): Promise<void> {
+    if (this.desktop) {
+      await this.desktop.check(
+        () => this.deps.reserveIdleRestart(),
+        () => this.scheduleIdleCheck(),
+      );
+      return;
+    }
     const archive = this.archive();
     if (!archive || this.stopped) return;
     {
@@ -1151,35 +1222,52 @@ export class ServerUpdateCoordinator {
         }
         return;
       }
-      let running: readonly RunningTurnSummary[];
+      let reservation: IdleRestartReservation;
       try {
-        running = await this.deps.listRunningTurns();
+        reservation = await this.deps.reserveIdleRestart();
       } catch (error) {
-        // Not knowing is not idle.
-        this.deps.logger.warn('Server update: could not list running turns', {
+        this.deps.logger.warn('Server update: could not check for idle', {
           error: (error as Error).message,
         });
         return;
       }
-      if (running.length > 0) {
-        // What the wait is for, so a turn that never ends is visible.
-        this.idleWait = { version: intent.version, turns: running.length };
-        await this.publish();
+      if ('turns' in reservation) {
+        if (this.stopped || !this.knownIdleIntent) return;
+        // A start can fail or a dispatch can settle without a turn event.
+        // Keep the running-turn count accurate during that gap.
+        if (!reservation.turns) this.scheduleIdleCheck();
+        const wait = reservation.turns
+          ? { version: intent.version, turns: reservation.turns }
+          : null;
+        if (
+          this.idleWait?.turns !== wait?.turns ||
+          this.idleWait?.version !== wait?.version
+        ) {
+          this.idleWait = wait;
+          await this.publish();
+        }
         return;
       }
       this.idleWait = null;
-      // The intent is read again after the wait: only the version it still
-      // names, if it still names one, is applied.
+      // Cancellation can win while acquiring the reservation. From this
+      // re-read through writing the launcher request there is no yield.
       const current = this.readIntent(archive.installRoot).applyWhenIdle;
-      if (current?.version !== intent.version) return;
+      if (this.stopped || current?.version !== intent.version) {
+        reservation.release();
+        return;
+      }
       this.deps.logger.info('Server update: applying when idle', {
         version: intent.version,
       });
-      const result = await this.apply(intent.version);
-      if (!result.ok)
+      const result = await this.applyVersion(
+        intent.version,
+        reservation.release,
+      );
+      if (!result.ok) {
         this.deps.logger.warn('Server update: the idle apply was refused', {
           error: result.error,
         });
+      }
     }
   }
 
@@ -1187,7 +1275,8 @@ export class ServerUpdateCoordinator {
 
   /**
    * Pushes each change of a queued or staging request's progress, reading
-   * the runtime files once a second only while one is in those states.
+   * the runtime files once a second. An unreadable handoff keeps admission
+   * closed until the launcher state can be checked again.
    */
   private followProgress(): void {
     if (this.progressFollow || this.stopped) return;
@@ -1199,8 +1288,24 @@ export class ServerUpdateCoordinator {
       const progress = readServiceUpdateProgress(archive.installRoot);
       const serialized = JSON.stringify(progress);
       const changed = serialized !== this.lastPublishedProgress;
+      // An older result or unreadable file cannot establish that this
+      // generation will continue serving. Only this request's refusal can.
+      if (
+        this.idleRestart &&
+        (progress.state === 'rejected' ||
+          progress.state === 'up-to-date' ||
+          progress.state === 'staging-failed' ||
+          progress.state === 'failed' ||
+          progress.state === 'rolled-back') &&
+        progress.requestId === this.idleRestart.requestId
+      ) {
+        this.idleRestart.release();
+        this.idleRestart = undefined;
+      }
       const following =
-        progress.state === 'queued' || progress.state === 'staging';
+        progress.state === 'queued' ||
+        progress.state === 'staging' ||
+        this.idleRestart !== undefined;
       if (following)
         this.progressFollow = this.setTimer(
           tick,

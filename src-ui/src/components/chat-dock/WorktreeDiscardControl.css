@@ -17,3 +17,13 @@
   font-size: var(--k-text-sm);
   user-select: all;
 }
+
+.worktree-discard__lock-reason {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--k-text-sm);
+}
+
+.worktree-discard__lock-reason dd {
+  margin-inline-start: 0;
+}

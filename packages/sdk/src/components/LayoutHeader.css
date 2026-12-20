@@ -14,6 +14,27 @@
   padding: 0;
   gap: 0.25rem;
 }
+/* #5463: the app bar's identity, before the app's own tabs. */
+.workspace-tabs__identity {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-2, 0.5rem);
+  padding-left: var(--k-space-4, 1rem);
+  font-weight: 600;
+  color: var(--k-text);
+  white-space: nowrap;
+}
+.workspace-tabs__identity-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* On a phone the app's tabs need the width, and the drawer row already names
+   the app. */
+@media (max-width: 640px) {
+  .workspace-tabs__identity {
+    display: none;
+  }
+}
 .workspace-tabs__tab {
   display: flex;
   align-items: center;

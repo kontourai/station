@@ -1,0 +1,7 @@
+{
+  "revision": "c77df1e048184a04d2a0e18c1225c0fb15acddca",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Continue with another agent is reached from + on the reply composer; the station handoff spec now opens it there, matching the guide.","inputs":["docs/user/getting-started.md","tests/station-conversation-handoff.spec.ts"]}
+  ]
+}

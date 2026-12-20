@@ -19,6 +19,62 @@ export type KnowledgeRootScope =
   | { kind: 'personal' } // a scope tag; the registry can contain multiple personal roots
   | { kind: 'project'; projectSlug: string }; // one or more per project
 
+/** A live, read-only directory of plain notes, separate from either Kit format. */
+export const MARKDOWN_FOLDER_ADAPTER_ID = 'markdown-folder';
+
+/** Local text snapshots. These sources do not register a remote connection. */
+export const KNOWLEDGE_SNAPSHOTS = [
+  {
+    id: 'github',
+    label: 'GitHub issue',
+    reference: 'OWNER/REPO/123',
+    settings: 'GITHUB_TOKEN for private issues',
+  },
+  {
+    id: 'notion',
+    label: 'Notion page',
+    reference: 'PAGE_ID',
+    settings: 'NOTION_TOKEN',
+  },
+  {
+    id: 'drive',
+    label: 'Google Doc',
+    reference: 'DOCUMENT_ID',
+    settings: 'GOOGLE_DRIVE_TOKEN',
+  },
+  {
+    id: 'confluence',
+    label: 'Confluence Cloud page',
+    reference: 'CLOUD_ID/PAGE_ID',
+    settings: 'CONFLUENCE_TOKEN',
+  },
+  {
+    id: 'linear',
+    label: 'Linear issue',
+    reference: 'TEAM-123',
+    settings: 'LINEAR_API_KEY',
+  },
+  {
+    id: 'qdrant',
+    label: 'Qdrant point',
+    reference: 'COLLECTION/POINT_ID',
+    settings: 'STATION_SNAPSHOT_QDRANT_URL and optional QDRANT_API_KEY',
+  },
+  {
+    id: 'mcp',
+    label: 'MCP text resource',
+    reference: 'notes://RESOURCE_ID',
+    settings:
+      'STATION_SNAPSHOT_MCP_URL and optional STATION_SNAPSHOT_MCP_TOKEN',
+  },
+  {
+    id: 'json',
+    label: 'JSON file',
+    reference: 'note.json',
+    settings: 'A file with title and text fields',
+  },
+] as const;
+
 export interface KnowledgeStoreRoot {
   id: string; // stable id, e.g. 'root:personal', 'root:project-<slug>[:<name>]'
   scope: KnowledgeRootScope;
@@ -28,6 +84,8 @@ export interface KnowledgeStoreRoot {
   readPolicy?: { kind: 'author-private'; ownerId: string };
   /** Server-issued generation for a registration created or explicitly attached by the provider. */
   registrationId?: string;
+  /** Opaque physical directory identity pinned by Station for read-only Markdown folders. */
+  folderIdentity?: string;
   adapterId: string; // which registered adapter serves this root
   storeRoot: string; // absolute path handed to the adapter constructor — the Kit's
   // real published axis (store-contract.md §8: `{ storeRoot: string }`)
@@ -238,6 +296,8 @@ export interface KnowledgeStoreError extends Error {
  * (ADR-0001; the Kit's own `exports` map does not expose these modules for import).
  */
 export interface KnowledgeStoreAdapter {
+  /** False for live-only sources whose content must stay out of derived indexes. */
+  readonly supportsIndexing?: boolean;
   create(record: CreateInput): Promise<string>;
   update(
     id: string,
@@ -279,6 +339,20 @@ export interface KnowledgeStoreAdapter {
   getLinks(
     idOrHandle: string,
   ): Promise<{ forward: KitLink[]; reverse: KitReverseLink[] }>;
+  /** Optional bounded read for direct recall. Includes retired records so
+   * the caller can apply one freshness policy across the entire batch.
+   * File stores may reserve a slot for a matching ID they already list. */
+  readRecordBatch?(
+    limit: number,
+    signal?: AbortSignal,
+    preferredId?: string,
+  ): Promise<{
+    records: KitRecord[];
+    examined: number;
+    /** At least one file or subtree could not be read. */
+    incomplete?: boolean;
+    hasMore: boolean;
+  }>;
   // B.5 also adds `includeRetired?: boolean` to both list methods' options (default: excludes retired).
   listByCategory(
     category: string,
@@ -290,15 +364,25 @@ export interface KnowledgeStoreAdapter {
   ): Promise<KitRecord[]>;
 }
 
+export interface KnowledgeRootValidation {
+  ok: boolean;
+  reason?: string;
+  /** Compare on registration to refuse a substituted directory. */
+  folderIdentity?: string;
+}
+
 /** Adapter registration — additive, mirroring `registerConnectionFactory`. */
 export interface KnowledgeAdapterDescriptor {
   id: string; // 'kit-default-store' | 'kit-obsidian-store' | plugin-contributed
   displayName: string;
-  create(options: { storeRoot: string }): Promise<KnowledgeStoreAdapter>;
+  create(options: {
+    storeRoot: string;
+    folderIdentity?: string;
+  }): Promise<KnowledgeStoreAdapter>;
   /** Refuse a registration whose metadata is not valid for this adapter. */
   validateRegistration?(root: KnowledgeStoreRoot): void;
   /** e.g. the Obsidian adapter validating an existing vault; optional. */
-  validateRoot?(storeRoot: string): Promise<{ ok: boolean; reason?: string }>;
+  validateRoot?(storeRoot: string): Promise<KnowledgeRootValidation>;
 }
 
 /** The K2 seam Station's services and routes consume. */
@@ -339,7 +423,7 @@ export interface KnowledgeStoreProvider {
   validateRootForAdapter(
     adapterId: string,
     storeRoot: string,
-  ): Promise<{ ok: boolean; reason?: string }>;
+  ): Promise<KnowledgeRootValidation>;
 
   // Record access — thin delegation to the root's adapter instance
   adapterFor(rootId: string): Promise<KnowledgeStoreAdapter>;

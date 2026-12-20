@@ -620,6 +620,15 @@ export class AutomationStore {
         throw new AutomationValidationError([
           'Automation rule unavailable for this edit.',
         ]);
+      if (
+        existing.action.kind === 'dispatch-task' &&
+        existing.action.responsibility &&
+        input.rule.action.kind === 'dispatch-task' &&
+        !input.rule.action.responsibility
+      )
+        throw new AutomationValidationError([
+          'Keep the team assignment or replace its members. To remove human review, create a separate rule.',
+        ]);
       updated = {
         id: existing.id,
         name: input.rule.name,

@@ -1,0 +1,7 @@
+{
+  "revision": "80a1e636f5f0d397634507d62a26b0d1cb9f525c",
+
+  "notes": [
+    {"path":"docs/design/event-content-spill.md","note":"Checked after runtime-routes.ts added shared Task model dependencies to the Agent routes. The event content route, its scope and delegation result wiring are unchanged.","inputs":["docs/design/event-content-spill.md","src-server/runtime/routes/runtime-routes.ts"]}
+  ]
+}

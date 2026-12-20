@@ -8,8 +8,10 @@ import { parseBoardPath } from '../../app-shell/board-route';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
 import { DashboardGlyph } from '../../components/icons/Glyph';
+import { LayoutIcon } from '../../components/icons/LayoutIcon';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import {
+  describeWriteFailure,
   Empty,
   ErrorState,
   FilteredEmpty,
@@ -17,7 +19,6 @@ import {
 } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import { describeStationFailure } from '../../utils/stationFailure';
 import { AppDetailsDialog } from './AppDetailsDialog';
 import './AppsLibrary.css';
 
@@ -184,7 +185,11 @@ function Library({
                         onClick={() => onOpen(board.slug)}
                       >
                         <span className="apps-library__icon" aria-hidden="true">
-                          {board.icon || <DashboardGlyph />}
+                          {board.plugin || board.icon ? (
+                            <LayoutIcon layout={board} size={24} />
+                          ) : (
+                            <DashboardGlyph />
+                          )}
                         </span>
                         <strong>{board.name}</strong>{' '}
                         <span className="apps-library__source">
@@ -227,6 +232,7 @@ function Library({
           key={editor.board?.slug ?? 'new'}
           board={editor.board}
           takenSlugs={boards.map((board) => board.slug)}
+          returnFocusTarget={initialReturnFocusTarget}
           onClose={() => setEditor(null)}
           onSaved={(slug, created) => {
             setEditor(null);
@@ -242,7 +248,9 @@ function Library({
         variant="danger"
         pending={remove.isPending}
         error={
-          remove.error ? describeStationFailure(remove.error).body : undefined
+          remove.error
+            ? describeWriteFailure(remove.error, 'delete the board')
+            : undefined
         }
         onCancel={() => {
           if (!remove.isPending) setDeleting(null);

@@ -11,7 +11,10 @@ const BLOCKING_IMPACTS = new Set(['serious', 'critical']);
  */
 interface PageAnimation {
   playState: string;
-  effect: { getTiming(): { iterations?: number } } | null;
+  effect: {
+    getTiming(): { iterations?: number };
+    target?: { checkVisibility?(): boolean } | null;
+  } | null;
   timeline: unknown;
   finished: Promise<unknown>;
 }
@@ -40,17 +43,20 @@ export async function getBlockingAccessibilityViolations(
             // A scroll-driven cue (a scrollable table's or the composer
             // rail's faded edge) finishes only when scrolled to its end, so
             // it never settles by waiting. Only time-based ones do.
-            animation.timeline === pageDocument.timeline,
+            animation.timeline === pageDocument.timeline &&
+            // Chromium can suspend transitions inside closed details while
+            // still reporting them as running. The default visibility check
+            // keeps the summary and elements fading in from zero opacity.
+            animation.effect?.target?.checkVisibility?.() !== false,
         )
         .map((animation: PageAnimation) => animation.finished.catch(() => {})),
     );
   });
-  const builder = new AxeBuilder({ page }).withTags([
-    'wcag2a',
-    'wcag2aa',
-    'wcag21a',
-    'wcag21aa',
-  ]);
+  // Only violations need every node. Set options first because options()
+  // replaces the runOnly filter installed by withTags().
+  const builder = new AxeBuilder({ page })
+    .options({ resultTypes: ['violations'] })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']);
   if (include) builder.include(include);
   const result = await builder.analyze();
   const accepted = ACCESSIBILITY_EXCEPTIONS.filter(

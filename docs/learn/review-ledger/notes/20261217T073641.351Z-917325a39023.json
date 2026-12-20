@@ -1,0 +1,7 @@
+{
+  "revision": "d6e5007970bdca7b772a30d1f4658c75cf6c9753",
+
+  "notes": [
+    {"path":"docs/guides/connections.md","note":"Added the Ready engine page's New chat header action; checked against AgentConnectionView.tsx (secondary ActionRow action gated on engineOn and verdict ready, policy refusal reads off) and useStartChatWithEngine.","inputs":["docs/guides/connections.md"]}
+  ]
+}

@@ -17,6 +17,26 @@ channel for discussion and action, and previews for inspecting a particular
 result. Existing personal Boards and Console operating boards keep their own
 contracts; a task board does not replace those surfaces.
 
+## Planning across rooms
+
+Use one Task for an outcome at the scale its owner needs. A feature can be
+a parent Task. Its room holds the shared goal, cross-cutting decisions and
+acceptance criteria. A subtask gets its own room when someone can take
+responsibility for a separate result. A checklist step can stay in the plan.
+A Project board shows priorities across outcomes. Open a room to discuss one.
+
+The personal Work map preview provides another route into those same rooms.
+Someone can start from a PR, a linked tracker item or a conversation and
+follow the connections back to the Task. A private follow-up belongs to its
+author. It confers no authority and cannot stand in for a shared assignment.
+
+The multiplayer test is a handoff while the original operator is away
+([#6396](https://github.com/kontourai/station/issues/6396)). A second member
+should find the published finding, identify the next decision, inspect the
+exact result and return an accepted revision to the originating room. Every
+step respects its audience. Private notes and transcripts stay private.
+The personal preview does not establish this shared journey.
+
 ## User journey
 
 1. Pick an item from a connected backlog or describe an idea. Retain its exact
@@ -31,6 +51,53 @@ contracts; a task board does not replace those surfaces.
 5. Inspect a preview, leave feedback bound to that version, and ask for revisions.
 6. Review results and evidence. An engine stopping, a Task status of done, a saved
    artifact, and customer acceptance are separate observations.
+
+## When the person who started the work leaves
+
+The [handoff journey](https://github.com/kontourai/station/issues/6396)
+tests the design with a second person. The first person can work alone,
+choose one finding, preview the audience and bring it into a Project. Keep
+the private draft, transcript and other references separate. A reader
+should see the exact contribution, the next decision and who can make it.
+
+In the personal [Coordinator in #general](../user/settings.md#coordinator-in-general)
+preview, a person can already save a proposed Task under a recent answer
+and start it separately. Sharing and deployment sign-in must be off.
+On a personal host with local accounts, **Shared Task agents** and
+**Task review** cover a separate handoff inside one shared Task. The person
+who asked can leave after the first publication. A Project admin can request
+a revision and accept the latest published answer in that thread. The
+[decision](../reference/api.md#shared-task-agent-requests) points to one
+publication. Opening it checks access to the shared answer again. The
+personal coordinator and this shared thread do not transfer messages between
+them. **Copy decision link** lets a member take the decision back to another
+conversation manually. The recipient opens the same Station, signs in and
+needs current access to the Task and answer. The fragment selects an
+accepted publication from the recipient's authorized list. It carries no
+invitation, private message or answer text. Bringing selected private excerpts
+into the Task and automatic return to a separate source remain open.
+
+1. Show [people and Agents](https://github.com/kontourai/station/issues/6397)
+   in one conversation. Open a profile to inspect responsibility, current
+   availability, access and funding before inviting a specialist or a team.
+   Inviting them and starting work are separate decisions.
+2. Give each outcome one Task room. Link the initiating thread and any
+   branches or pull requests. Keep intermediate activity on an updating
+   card. Send decisions, consequential exceptions and reviewable results
+   to the responsible person's [Inbox](https://github.com/kontourai/station/issues/6399).
+3. Have the second person request a revision, inspect the changes and
+   evidence, and accept an exact version. Return a permitted link to the
+   original conversation. Let someone publish a
+   [reviewed lesson](https://github.com/kontourai/station/issues/6398)
+   and find it from another Task with its sources.
+4. Repeat with an [independent Station](https://github.com/kontourai/station/issues/6400).
+   Each participant chooses their own runner. An optional messaging
+   plugin should use the same invitation, review and publication rules.
+
+Measure time to the second person's first useful action, context they had
+to reconstruct, interruptions and duplicate effects. Check what remains
+visible after revocation and after a restart. Keep the solo path free of
+team setup.
 
 ## Room navigation
 
@@ -101,6 +168,12 @@ invited access. Public viewing must publish a deliberately selected projection
 with explicit consent and revocation; it must not expose private transcripts,
 tools, paths, secrets, or unpublished artifacts. Public contribution requires
 attributable proposals and acceptance, not an anonymous execution grant.
+
+Before publishing to a Project, show the operator who can view the Task,
+how pending invitations and future membership affect access, and which
+messages and brief become visible. The Task collaboration preview checks
+the reviewed title and audience again at publication. The share follows
+Project access after that point. See the [operator guide](../guides/deployment-authentication.md#invite-and-manage-people-from-a-project).
 
 ## Existing owners
 

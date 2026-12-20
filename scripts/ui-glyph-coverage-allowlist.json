@@ -78,11 +78,6 @@
       "category": "icon"
     },
     {
-      "codepoint": "U+25A0",
-      "character": "■",
-      "category": "icon"
-    },
-    {
       "codepoint": "U+25A6",
       "character": "▦",
       "category": "icon"
@@ -90,11 +85,6 @@
     {
       "codepoint": "U+25B2",
       "character": "▲",
-      "category": "icon"
-    },
-    {
-      "codepoint": "U+25B4",
-      "character": "▴",
       "category": "icon"
     },
     {
@@ -130,11 +120,6 @@
     {
       "codepoint": "U+25C9",
       "character": "◉",
-      "category": "icon"
-    },
-    {
-      "codepoint": "U+25CB",
-      "character": "○",
       "category": "icon"
     },
     {

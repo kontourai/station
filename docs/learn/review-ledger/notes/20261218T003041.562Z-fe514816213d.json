@@ -1,0 +1,7 @@
+{
+  "revision": "8dc8bf172c402617cd8d95f89c65308dc8c5c1e5",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Gallery product assertions: checked the hit-target bullet against tests/helpers/hit-target-audit.ts (paint, strict and content containment cut at the padding box on both axes with visible overflow, including fixed descendants) and the new occluded-by-bar paragraph against the occlusion audit in tests/helpers/gallery-ui-audit.ts (centre press on a non-interactive fixed or sticky layer; modal, scrim-with-dialog, expanded dock and open popup exemptions; dock scroll-reach credit) and their browser fixtures in scripts/__tests__/gallery-ui-audit.browser.test.ts. Other sections unchanged.","inputs":["docs/guides/testing.md","scripts/__tests__/gallery-ui-audit.browser.test.ts","tests/helpers/hit-target-audit.ts"]}
+  ]
+}

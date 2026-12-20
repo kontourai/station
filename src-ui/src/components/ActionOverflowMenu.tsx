@@ -2,7 +2,6 @@ import type React from 'react';
 import {
   Fragment,
   useCallback,
-  useContext,
   useEffect,
   useId,
   useImperativeHandle,
@@ -10,11 +9,14 @@ import {
   useRef,
   useState,
 } from 'react';
-import { createPortal } from 'react-dom';
 import { useCoarsePointer } from '../hooks/useCoarsePointer';
-import { useMenuFocus } from '../hooks/useMenuFocus';
-import { CheckGlyph } from './icons/Glyph';
-import { hostLayerOf, OverlayLayerContext } from './overlay-layer';
+import {
+  getFoldGeometry,
+  subscribeFoldGeometry,
+} from '../platform/fold/foldStore';
+import { AnchoredMenu } from './AnchoredMenu';
+import { Count } from './Count';
+import { ArrowDownGlyph, CheckGlyph } from './icons/Glyph';
 import {
   ResponsiveDialogHeader,
   ResponsiveDialogSurface,
@@ -103,6 +105,7 @@ export interface OverflowAction {
    * on a fine pointer only: a keyboard hint on a touch screen is noise.
    */
   shortcut?: string;
+  ariaKeyShortcuts?: string;
   onSelect: (trigger: HTMLElement) => void;
 }
 
@@ -182,9 +185,10 @@ export function ActionOverflowMenu({
   label,
   inlineSingle = false,
   disabled = false,
-  triggerClassName = 'action-overflow__trigger',
+  triggerClassName,
   triggerText,
   triggerGlyph,
+  triggerVariant = 'secondary',
   reserveGlyphColumn = false,
   closeWhen,
   onOpenChange,
@@ -245,6 +249,7 @@ export function ActionOverflowMenu({
    */
   triggerText?: string;
   triggerGlyph?: React.ReactNode;
+  triggerVariant?: 'primary' | 'secondary';
   /**
    * Keep the 16px glyph slot on every row even when no row has a glyph. The
    * dock passes this: its menu sits beside the header's menus, and the slot
@@ -278,15 +283,10 @@ export function ActionOverflowMenu({
   openRef.current = open;
   const coarse = useCoarsePointer();
   const [position, setPosition] = useState<React.CSSProperties>({});
-  /** The menu's z-index when its host outranks the default; see `placeMenu`. */
-  const [layer, setLayer] = useState<number | null>(null);
-  const overlay = useContext(OverlayLayerContext);
   const reasonIdPrefix = useId();
   const ownRef = useRef<HTMLButtonElement | null>(null);
   const sheet = presentation === 'sheet';
-  const menuRef = useMenuFocus<HTMLDivElement>(open && !sheet, () =>
-    setOpen(false),
-  );
+  const menuRef = useRef<HTMLDivElement>(null);
 
   const onOpenChangeRef = useRef(onOpenChange);
   onOpenChangeRef.current = onOpenChange;
@@ -305,7 +305,7 @@ export function ActionOverflowMenu({
       menuRef.current?.contains(document.activeElement),
     );
     setOpen(false);
-  }, [closeWhen, menuRef]);
+  }, [closeWhen]);
   // After the close has committed, so the menu's own focus return has run.
   useEffect(() => {
     if (open || !refocusTrigger.current) return;
@@ -320,22 +320,6 @@ export function ActionOverflowMenu({
     },
     [triggerRef],
   );
-
-  useEffect(() => {
-    if (!open || sheet) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      // Marked handled as well as stopped: another capture listener on
-      // `document` (the approval queue's) still runs for this event, and
-      // reads `defaultPrevented` to leave it to the menu, in either order.
-      event.preventDefault();
-      event.stopPropagation();
-      setOpen(false);
-      ownRef.current?.focus();
-    };
-    document.addEventListener('keydown', onKeyDown, true);
-    return () => document.removeEventListener('keydown', onKeyDown, true);
-  }, [open, sheet]);
 
   /**
    * Put the menu where it fits, from MEASURED geometry.
@@ -356,14 +340,6 @@ export function ActionOverflowMenu({
    * belongs to scrolls away underneath it. If the trigger has scrolled out of
    * the viewport altogether the menu closes: a menu pinned to an edge with
    * nothing visibly attached to it belongs to nothing.
-   *
-   * LAYER, decided here too. The menu's own layer (`--layer-navigation`) is
-   * below a dialog's, so a menu whose trigger is hosted by anything on a
-   * higher layer opened BEHIND its host. It takes the layer just above
-   * whatever hosts the trigger — read from the trigger's real stacking
-   * context (`hostLayerOf`), not from "is there a dialog ancestor": that
-   * missed a popover portalled out of a dialog, and a dialog on the system
-   * layer. Its backdrop stays one step below it, above the host.
    */
   const placeMenu = useCallback(() => {
     const menu = menuRef.current;
@@ -383,24 +359,18 @@ export function ActionOverflowMenu({
       setOpen(false);
       return;
     }
-    const hostLayer = hostLayerOf(trigger, overlay);
-    const ownLayer = Number.parseInt(
-      getComputedStyle(document.documentElement).getPropertyValue(
-        '--layer-navigation',
-      ),
-      10,
-    );
-    // +2: the backdrop takes +1, between the host and the menu.
-    setLayer(
-      Number.isFinite(ownLayer) && hostLayer >= ownLayer - 1
-        ? hostLayer + 2
-        : null,
-    );
     // `scrollHeight` is the content's height even while `max-height` clips it.
     const natural = menu.scrollHeight + (box.height - menu.clientHeight);
-    const roomBelow =
-      window.innerHeight - anchor.bottom - MENU_GAP_PX - VIEWPORT_GUTTER_PX;
-    const roomAbove = anchor.top - MENU_GAP_PX - VIEWPORT_GUTTER_PX;
+    const fold = getFoldGeometry();
+    let top = 0;
+    let bottom = window.innerHeight;
+    if (fold?.posture === 'folded' && fold.axis === 'horizontal') {
+      const { y, height } = fold.hinge;
+      if (anchor.top + anchor.height / 2 < y + height / 2) bottom = y;
+      else top = y + height;
+    }
+    const roomBelow = bottom - anchor.bottom - MENU_GAP_PX - VIEWPORT_GUTTER_PX;
+    const roomAbove = anchor.top - top - MENU_GAP_PX - VIEWPORT_GUTTER_PX;
     const openUp = natural > roomBelow && roomAbove > roomBelow;
     const next: React.CSSProperties = openUp
       ? {
@@ -411,6 +381,20 @@ export function ActionOverflowMenu({
           top: `${anchor.bottom + MENU_GAP_PX}px`,
           maxHeight: `${Math.max(roomBelow, MENU_ROW_PX)}px`,
         };
+    if (fold?.posture === 'folded' && fold.axis === 'vertical') {
+      const { x, width } = fold.hinge;
+      const leftSide = anchor.left + anchor.width / 2 < x + width / 2;
+      const start = (leftSide ? 0 : x + width) + VIEWPORT_GUTTER_PX;
+      const end = (leftSide ? x : window.innerWidth) - VIEWPORT_GUTTER_PX;
+      next.minWidth = 0;
+      next.maxWidth = end - start;
+      next.left = Math.max(
+        start,
+        Math.min(anchor.right - box.width, end - box.width),
+      );
+      setPosition(next);
+      return;
+    }
     const maxLeft = window.innerWidth - VIEWPORT_GUTTER_PX - box.width;
     if (anchor.right - box.width >= VIEWPORT_GUTTER_PX) {
       next.right = `${window.innerWidth - anchor.right}px`;
@@ -420,7 +404,7 @@ export function ActionOverflowMenu({
     setPosition((current) =>
       JSON.stringify(current) === JSON.stringify(next) ? current : next,
     );
-  }, [menuRef, overlay]);
+  }, []);
 
   useLayoutEffect(() => {
     if (!open || sheet) return;
@@ -441,16 +425,18 @@ export function ActionOverflowMenu({
       if (target instanceof Node && menuRef.current?.contains(target)) return;
       schedule();
     };
+    const unsubscribe = subscribeFoldGeometry(schedule);
     window.addEventListener('resize', schedule);
     // Capture: the scroller is usually an ancestor pane, not the window, and
     // scroll does not bubble.
     window.addEventListener('scroll', onScroll, true);
     return () => {
       if (frame !== null) cancelAnimationFrame(frame);
+      unsubscribe();
       window.removeEventListener('resize', schedule);
       window.removeEventListener('scroll', onScroll, true);
     };
-  }, [open, sheet, placeMenu, menuRef]);
+  }, [open, sheet, placeMenu]);
 
   /**
    * A row-count change invalidates the menu position and can replace the
@@ -533,9 +519,11 @@ export function ActionOverflowMenu({
       >
         {only.label}
         {badgeCount > 0 && (
-          <span className="chat-dock__more-badge" aria-hidden="true">
-            {badgeCount}
-          </span>
+          <Count
+            value={badgeCount}
+            className="chat-dock__more-badge"
+            aria-hidden
+          />
         )}
       </button>
     );
@@ -623,7 +611,7 @@ export function ActionOverflowMenu({
             }
             aria-keyshortcuts={
               action.shortcut && !sheet
-                ? ariaShortcut(action.shortcut)
+                ? (action.ariaKeyShortcuts ?? ariaShortcut(action.shortcut))
                 : undefined
             }
             onClick={(event) => {
@@ -681,7 +669,7 @@ export function ActionOverflowMenu({
       <button
         ref={setTrigger}
         type="button"
-        className={`${triggerClassName} ${triggerText ? 'button button--secondary button--small action-overflow__trigger--labelled' : ''}${open ? ' is-active' : ''}`}
+        className={`${triggerClassName ?? (triggerText && triggerVariant === 'primary' ? '' : 'action-overflow__trigger')} ${triggerText ? `button button--${triggerVariant} button--small action-overflow__trigger--labelled action-overflow__trigger--${triggerVariant}` : ''}${open ? ' is-active' : ''}`}
         // The count is part of the NAME, not only a painted badge: the badge is
         // `aria-hidden` (it is a glyph for the same fact), so without this a
         // screen reader would hear no difference between an idle dock and one
@@ -698,11 +686,16 @@ export function ActionOverflowMenu({
         }}
       >
         {triggerText}
-        <span aria-hidden="true">{triggerGlyph ?? '⋯'}</span>
+        <span aria-hidden="true">
+          {triggerGlyph ??
+            (triggerVariant === 'primary' ? <ArrowDownGlyph /> : '⋯')}
+        </span>
         {badgeCount > 0 ? (
-          <span className="chat-dock__more-badge" aria-hidden="true">
-            {badgeCount}
-          </span>
+          <Count
+            value={badgeCount}
+            className="chat-dock__more-badge"
+            aria-hidden
+          />
         ) : status ? (
           <span className="action-overflow__status-dot" aria-hidden="true" />
         ) : null}
@@ -731,59 +724,19 @@ export function ActionOverflowMenu({
           </div>
         </ResponsiveDialogSurface>
       ) : null}
-      {open && !sheet
-        ? createPortal(
-            <>
-              {/* Geometry and layer live in `index.css` beside the menu's own
-                  rule, derived from one token — see `.chat-dock__more-backdrop`.
-                  `tabIndex={-1}`: it is a pointer convenience, and as a tab
-                  stop it sat immediately before the menu in document order, so
-                  Shift+Tab off the first row landed on it and `useMenuFocus`'s
-                  focusout closed the menu. */}
-              <button
-                type="button"
-                tabIndex={-1}
-                className="header-menu__dismiss-backdrop chat-dock__more-backdrop"
-                style={layer === null ? undefined : { zIndex: layer - 1 }}
-                aria-label={`Close ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
-                // Stopped for the same reason every row stops it: the portal
-                // leaves the DOM subtree but not the React tree, so without
-                // this a click-away on a card's menu also clicks the card.
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setOpen(false);
-                }}
-                // No WebView menu over an open one. The menu stays open: on
-                // touch this is usually the platform's own long-press
-                // `contextmenu` for the hold that opened it, landing on this
-                // backdrop, and it reaches the row's gesture (React bubbles
-                // portal events) as a repeat open.
-                onContextMenu={(event) => event.preventDefault()}
-              />
-              {/* The class names are the dock's because the RULES are: a
-                  body-portalled, fixed menu that must outrank the dock is the
-                  same layer problem wherever its trigger sits, and
-                  `menu-primitive.cascade.test.tsx` measures these selectors. */}
-              <div
-                ref={menuRef}
-                className="menu-surface dock-placement-menu chat-dock__more-menu"
-                data-surface="menu"
-                role="menu"
-                aria-label={label}
-                tabIndex={-1}
-                style={{
-                  position: 'fixed',
-                  overflowY: 'auto',
-                  ...position,
-                  ...(layer === null ? {} : { zIndex: layer }),
-                }}
-              >
-                {rows}
-              </div>
-            </>,
-            document.body,
-          )
-        : null}
+      <AnchoredMenu
+        open={open && !sheet}
+        anchorRef={ownRef}
+        panelRef={menuRef}
+        className="menu-surface dock-placement-menu chat-dock__more-menu"
+        label={label}
+        style={{ overflowY: 'auto', ...position }}
+        backdropLabel={`Close ${label.charAt(0).toLowerCase()}${label.slice(1)}`}
+        backdropClassName="chat-dock__more-backdrop"
+        onClose={() => setOpen(false)}
+      >
+        {rows}
+      </AnchoredMenu>
     </>
   );
 }

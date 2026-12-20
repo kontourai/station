@@ -45,7 +45,12 @@ const READS: Readonly<Record<string, unknown>> = {
     success: true,
     data: {
       schemaVersion: 1,
-      values: {},
+      // A journey profile can compare Expressive motion with the default;
+      // unset, nobody in these fixtures has a motion choice.
+      values:
+        process.env.STATION_JOURNEY_MOTION === 'expressive'
+          ? { motion: 'expressive' }
+          : {},
       revision: 'shell-fixture',
     } satisfies AccountPreferencesView,
   },

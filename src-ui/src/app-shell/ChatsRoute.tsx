@@ -15,7 +15,13 @@ const loadFiles = () =>
 function BrowseProjectFiles({ slug, close }: { slug: string; close(): void }) {
   const project = useScopedProjectPageViewQuery(slug);
   return (
-    <Dialog open title="Files" closeLabel="Close files" onClose={close}>
+    <Dialog
+      open
+      title="Files"
+      closeLabel="Close files"
+      onClose={close}
+      overlayClassName="responsive-sheet"
+    >
       {project.isPending ? (
         <SkeletonBlock count={2} label="Loading files" />
       ) : project.isError ? (
@@ -43,7 +49,13 @@ function BrowseProjectFiles({ slug, close }: { slug: string; close(): void }) {
   );
 }
 
-export default function ChatsRoute({ chatId }: { chatId: string | null }) {
+export default function ChatsRoute({
+  chatId,
+  usage,
+}: {
+  chatId: string | null;
+  usage?: true;
+}) {
   const params = new URLSearchParams(useProjectSearch());
   const project = params.get('project');
   const { navigate } = useNavigationActions();
@@ -55,6 +67,7 @@ export default function ChatsRoute({ chatId }: { chatId: string | null }) {
         projectSlug={project ?? undefined}
         ownsDockShortcuts={false}
         chatsRouteId={chatId}
+        chatsRouteUsage={usage}
       />
       {project && params.get('inspector') === 'files' && (
         <BrowseProjectFiles

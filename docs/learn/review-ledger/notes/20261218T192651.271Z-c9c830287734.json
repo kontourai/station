@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/plans/2675-slice-w-install-ps1.md","note":"service.ts only extends the stale-manifest refusal message to name the installed unit's --port, --ui-port, --host and --allowed-origin values for reinstall (#4238). The plan never describes that refusal; its Task Scheduler, launcher stop and staging claims are untouched.","inputs":["docs/plans/2675-slice-w-install-ps1.md","packages/cli/src/commands/service.ts"]}
+  ]
+}

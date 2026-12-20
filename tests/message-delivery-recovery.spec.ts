@@ -14,6 +14,7 @@ import {
   type OllamaFixtureStream,
   startOllamaFixture,
 } from './helpers/ollama-fixture';
+import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 import { pairBrowser } from './live/helpers/station-instance.mjs';
 
 /**
@@ -423,20 +424,17 @@ test.describe('A send whose app closed before Station answered', () => {
           contentType: 'image/png',
         });
       };
-      // One pending surface, collapsed to its count until opened.
-      const openPending = async (client: Page) => {
-        const toggle = client
-          .getByRole('region', { name: 'Pending messages' })
-          .getByRole('button', { name: /pending message/ });
-        if ((await toggle.getAttribute('aria-expanded')) !== 'true')
-          await toggle.click();
-        return toggle;
-      };
-      for (const client of [observer, page]) {
-        const held = client.getByRole('region', {
-          name: 'Pending messages',
+      const trigger = (client: Page, count: number) =>
+        client.getByRole('button', {
+          name: `Queue · ${count} pending`,
+          exact: true,
         });
-        await expect(held).toContainText('1 pending');
+      const queue = (client: Page) =>
+        client.getByRole('dialog', { name: 'Queue', exact: true });
+      const pending = (client: Page) =>
+        queue(client).getByRole('region', { name: 'Pending messages' });
+      for (const client of [observer, page]) {
+        await expect(trigger(client, 1)).toBeVisible();
         // The list's arrival does not cover the end of the transcript.
         await expect
           .poll(() =>
@@ -452,17 +450,26 @@ test.describe('A send whose app closed before Station answered', () => {
             }),
           )
           .toBeLessThanOrEqual(1);
-        await openPending(client);
-        await expect(held).toContainText(followUp);
-        await expect(held).not.toContainText('Refreshing');
+        await trigger(client, 1).click();
+        await expect(pending(client)).toContainText(followUp);
+        await expect(pending(client)).not.toContainText('Refreshing');
       }
       await observer.reload();
-      await expect(
-        observer.getByRole('region', { name: 'Pending messages' }),
-      ).toContainText('1 pending');
-      const toggle = await openPending(observer);
-
       const initialViewport = observer.viewportSize();
+      await observer.setViewportSize({ width: 390, height: 844 });
+      const closedQueue = trigger(observer, 1);
+      await expect(closedQueue).toBeVisible();
+      await closedQueue.click({ trial: true });
+      const triggerBox = await closedQueue.boundingBox();
+      expect(triggerBox?.width ?? 0).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      expect(triggerBox?.height ?? 0).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      await closedQueue.click();
+      const held = pending(observer);
+
       const initialTheme = await observer
         .locator('html')
         .getAttribute('data-theme');
@@ -475,24 +482,34 @@ test.describe('A send whose app closed before Station answered', () => {
           await observer.evaluate((value) => {
             document.documentElement.setAttribute('data-theme', value);
           }, theme);
-          const held = observer.getByRole('region', {
-            name: 'Pending messages',
-          });
           await expect(held).toContainText(followUp);
-          const remove = held.getByRole('button', {
-            name: `Remove held message: ${followUp}`,
-            exact: true,
-          });
           await expect(
             held.getByRole('button', { name: 'Refresh', exact: true }),
           ).toHaveCount(0);
-          await toggle.focus();
+          const more = held.getByRole('button', {
+            name: 'More message actions',
+          });
+          await more.press('Enter');
+          const remove = held.getByRole('button', {
+            name: 'Cancel message',
+            exact: true,
+          });
+          await expect(remove).toBeVisible();
+          await observer.keyboard.press('Tab');
+          await expect(
+            held.getByRole('button', { name: 'Steer', exact: true }),
+          ).toBeFocused();
           await observer.keyboard.press('Tab');
           await expect(remove).toBeFocused();
           expect(
             await remove.evaluate((node) => node.matches(':focus-visible')),
           ).toBe(true);
-          for (const button of [toggle, remove]) {
+          const hide = held.getByRole('button', {
+            name: 'Hide message actions',
+          });
+          for (const button of [hide, remove]) {
+            // Wait for the popover to settle before measuring its targets.
+            await button.click({ trial: true });
             const box = await button.boundingBox();
             if (!box)
               throw new Error(
@@ -500,8 +517,8 @@ test.describe('A send whose app closed before Station answered', () => {
               );
             // Touch layouts keep 44px targets; desktop matches the queue's.
             if (viewport.width <= 768) {
-              expect(box.width).toBeGreaterThanOrEqual(44);
-              expect(box.height).toBeGreaterThanOrEqual(44);
+              expect(box.width).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
+              expect(box.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
             }
             expect(box.x).toBeGreaterThanOrEqual(0);
             expect(box.x + box.width).toBeLessThanOrEqual(viewport.width);
@@ -511,15 +528,12 @@ test.describe('A send whose app closed before Station answered', () => {
               (node) => node.scrollWidth <= node.clientWidth + 1,
             ),
           ).toBe(true);
-          const name = `server-inbox-${viewport.width}-${theme}.png`;
-          await observer.screenshot({
-            path: testInfo.outputPath(name),
-            animations: 'disabled',
-          });
-          await testInfo.attach(name, {
-            path: testInfo.outputPath(name),
-            contentType: 'image/png',
-          });
+          await capture(
+            `server-inbox-${viewport.width}-${theme}.png`,
+            observer,
+          );
+          await hide.click();
+          await expect(more).toBeVisible();
         }
       }
       if (initialViewport) await observer.setViewportSize(initialViewport);
@@ -553,20 +567,19 @@ test.describe('A send whose app closed before Station answered', () => {
           entry: { state: 'queued', message: followUp },
         },
       });
-      for (const client of [page, observer])
+      const actions = (client: Page) =>
+        pending(client).getByRole('button', { name: 'More message actions' });
+      for (const client of [page, observer]) {
+        await expect(actions(client)).toHaveCount(2);
         await expect(
-          client.getByRole('region', { name: 'Pending messages' }),
-        ).toContainText('2 pending');
-      await openPending(page);
-      const removeButtons = page
-        .getByRole('region', { name: 'Pending messages' })
-        .getByRole('button', {
-          name: `Remove held message: ${followUp}`,
-          exact: true,
-        });
-      await expect(removeButtons).toHaveCount(2);
-      // The list ends with the next message to be sent: the first one held.
-      await removeButtons.last().click();
+          queue(client).getByText('Queue 2', { exact: true }),
+        ).toBeVisible();
+      }
+      // Cancel the next message. The second has identical text but a different key.
+      await actions(page).first().click();
+      await pending(page)
+        .getByRole('button', { name: 'Cancel message', exact: true })
+        .click();
       await expect
         .poll(async () => {
           const answer = await authenticatedRequest.get(inboxPath);
@@ -584,10 +597,16 @@ test.describe('A send whose app closed before Station answered', () => {
             ]),
           },
         });
-      for (const client of [page, observer])
+      for (const client of [page, observer]) {
+        await expect(actions(client)).toHaveCount(1);
         await expect(
-          client.getByRole('region', { name: 'Pending messages' }),
-        ).toContainText('1 pending');
+          queue(client).getByText('Queue 1', { exact: true }),
+        ).toBeVisible();
+        await queue(client)
+          .getByRole('button', { name: 'Close queue' })
+          .click();
+        await expect(trigger(client, 1)).toBeVisible();
+      }
       await capture('server-inbox-after-removal.png', page);
 
       runningStream?.finish();
@@ -599,7 +618,7 @@ test.describe('A send whose app closed before Station answered', () => {
       // Nothing held: the surface is gone, not a zero count.
       for (const client of [page, observer])
         await expect(
-          client.getByRole('region', { name: 'Pending messages' }),
+          client.getByRole('button', { name: /^Queue · .* pending$/ }),
         ).toHaveCount(0);
       await capture('server-inbox-empty.png', page);
       const delivered = await authenticatedRequest.get(inboxPath);

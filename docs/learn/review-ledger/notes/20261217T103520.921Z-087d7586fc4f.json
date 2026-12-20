@@ -1,0 +1,9 @@
+{
+  "revision": "12fde6c82252a6092cdb5b68998082dd31d28865",
+
+  "notes": [
+    {"path":"docs/user/concepts.md","note":"Re-checked Home Recent work claims after the review fixes: the view model also exposes whether the remote work read has a held answer and whether its latest answer succeeded, used only to keep or forget a hidden warning. Work rows, refresh and notes are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Re-checked Home Recent work claims after the review fixes: the view model also exposes whether the remote work read has a held answer and whether its latest answer succeeded, used only to keep or forget a hidden warning. Work rows, refresh and notes are unchanged.","inputs":["src-ui/src/views/home/useHomeViewModel.ts"]}
+  ]
+}

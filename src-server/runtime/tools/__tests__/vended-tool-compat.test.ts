@@ -15,8 +15,8 @@ import {
   loadStrandsTools,
   type StrandsToolLoadOptions,
 } from '../../frameworks/strands-tool-loader.js';
-import type { CreateAgentOptions } from '../../frameworks/voltagent-adapter.js';
 import { createBuiltinTool } from '../../mcp/mcp-manager.js';
+import type { AgentCreationOptions } from '../../types.js';
 import {
   createBuiltinVendedToolDef,
   listBuiltinVendedRegistryItems,
@@ -285,9 +285,9 @@ describe('vended tool compatibility', () => {
 
   test('Strands loader pulls built-in tools through the shared implementation path', async () => {
     const toolDef = createBuiltinVendedToolDef('notebook');
-    const mcpConnectionStatus: CreateAgentOptions['mcpConnectionStatus'] =
+    const mcpConnectionStatus: AgentCreationOptions['mcpConnectionStatus'] =
       new Map();
-    const integrationMetadata: CreateAgentOptions['integrationMetadata'] =
+    const integrationMetadata: AgentCreationOptions['integrationMetadata'] =
       new Map();
     const logger = { warn: vi.fn(), error: vi.fn(), info: vi.fn() };
     // The loader claims local connection custody for every configured

@@ -2,14 +2,35 @@
 import { types } from 'node:util';
 import type {
   UnifiedSearchOpenResolution,
+  UnifiedSearchProvider,
   UnifiedSearchProviderRequest,
 } from '@kontourai/station-contracts/unified-search';
 import { UNIFIED_SEARCH_V1 } from '@kontourai/station-contracts/unified-search';
 import { UNIFIED_SEARCH_LIMITS } from './unified-search-service.js';
 
+export const MAX_TASK_PROJECT_REFS = 512;
+const MAX_PROJECT_REF_LENGTH = 256;
+
+export type TaskSearchProviderRequest = Omit<
+  UnifiedSearchProviderRequest,
+  'filters'
+> & {
+  filters?: UnifiedSearchProviderRequest['filters'] & {
+    projectRefs?: readonly string[];
+  };
+};
+
+export interface TaskSearchProvider extends UnifiedSearchProvider {
+  search(
+    request: TaskSearchProviderRequest,
+    signal: AbortSignal,
+  ): ReturnType<UnifiedSearchProvider['search']>;
+}
+
 export const TASK_SEARCH_LIMITS = Object.freeze({
   fileBytes: 8 * 1024 * 1024,
-  requestBytes: 2048,
+  // JSON can escape each byte of a project reference.
+  requestBytes: 2048 + MAX_TASK_PROJECT_REFS * (MAX_PROJECT_REF_LENGTH * 2 + 3),
   responseBytes: 20 * 1024,
   deadlineMs: UNIFIED_SEARCH_LIMITS.providerTimeoutMs,
   closeWaitMs: 100,
@@ -23,6 +44,7 @@ interface TaskSearchRequest {
   limit: number;
   includeTasks: boolean;
   projectId?: string;
+  projectRefs?: readonly string[];
   taskId?: string;
 }
 
@@ -65,7 +87,7 @@ export function boundedTaskText(
 }
 
 export function taskReadRequest(
-  request: UnifiedSearchProviderRequest,
+  request: TaskSearchProviderRequest,
   id: number,
 ): TaskSearchRequest | null {
   const record = data(request, [
@@ -84,7 +106,7 @@ export function taskReadRequest(
   const filters =
     record.filters === undefined
       ? {}
-      : data(record.filters, ['kinds', 'projectId', 'taskId']);
+      : data(record.filters, ['kinds', 'projectId', 'projectRefs', 'taskId']);
   if (!filters) return null;
   let includeTasks = true;
   if (filters.kinds !== undefined) {
@@ -127,9 +149,33 @@ export function taskReadRequest(
     ...(filters.projectId === undefined
       ? {}
       : { projectId: filters.projectId }),
+    ...(filters.projectRefs === undefined
+      ? {}
+      : { projectRefs: filters.projectRefs }),
     ...(filters.taskId === undefined ? {} : { taskId: filters.taskId }),
   });
   return parsed?.type === 'task-search' ? parsed : null;
+}
+
+function validProjectRefs(value: unknown): boolean {
+  if (
+    !Array.isArray(value) ||
+    types.isProxy(value) ||
+    value.length > MAX_TASK_PROJECT_REFS
+  )
+    return false;
+  const descriptors = Object.getOwnPropertyDescriptors(value);
+  if (Reflect.ownKeys(descriptors).length !== value.length + 1) return false;
+  for (let index = 0; index < value.length; index++) {
+    const descriptor = descriptors[String(index)];
+    if (
+      !descriptor ||
+      !('value' in descriptor) ||
+      !boundedTaskText(descriptor.value, MAX_PROJECT_REF_LENGTH)
+    )
+      return false;
+  }
+  return true;
 }
 
 export function parseTaskReadRequest(value: unknown): TaskReadRequest | null {
@@ -140,6 +186,7 @@ export function parseTaskReadRequest(value: unknown): TaskReadRequest | null {
     'limit',
     'includeTasks',
     'projectId',
+    'projectRefs',
     'taskId',
   ]);
   if (record?.type === 'task-open') {
@@ -162,6 +209,8 @@ export function parseTaskReadRequest(value: unknown): TaskReadRequest | null {
     typeof record.includeTasks !== 'boolean' ||
     (record.projectId !== undefined &&
       !boundedTaskText(record.projectId, UNIFIED_SEARCH_LIMITS.idBytes)) ||
+    (record.projectRefs !== undefined &&
+      !validProjectRefs(record.projectRefs)) ||
     (record.taskId !== undefined &&
       !boundedTaskText(record.taskId, UNIFIED_SEARCH_LIMITS.idBytes))
   )

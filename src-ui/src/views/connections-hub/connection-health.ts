@@ -60,6 +60,7 @@ const READINESS_VERDICT: Record<ProviderReadiness, ConnectionVerdict> = {
   'Credentials required': 'setup',
   'Found, not connected': 'setup',
   'Not installed': 'setup',
+  'Program not found': 'setup',
   'Setup required': 'setup',
   // Saved settings nobody has tested: the fix is a test, done here.
   'Saved — not verified': 'setup',
@@ -116,6 +117,13 @@ export const modelHealthInput = modelCatalogInput;
 export function programMissing(input: ProviderCatalogInput): boolean {
   const blocker = blockingPrerequisite(input.prerequisites ?? []);
   return blocker?.status === 'missing' && blocker.id.endsWith('-cli');
+}
+
+function programOverrideMissing(input: ProviderCatalogInput) {
+  return input.prerequisites?.find(
+    (item) =>
+      item.source === 'connection-override' && item.status !== 'installed',
+  );
 }
 
 /** Engine statuses that are observations, not placement. */
@@ -220,6 +228,16 @@ export function deriveConnectionHealth(
   const presentation = resolveProviderPresentation(input);
   if (READINESS_VERDICT[presentation.readiness] === 'off')
     return health(input, 'off', presentation, false);
+  const brokenOverride = programOverrideMissing(input);
+  if (brokenOverride)
+    return {
+      verdict: 'setup',
+      label: 'Program not found',
+      tone: connectionVerdictTone('setup'),
+      needsAttention: true,
+      reason: brokenOverride.description,
+      action: { label: 'Change program path', id: 'change-program-path' },
+    };
   const missingProgram = programMissing(input);
   const runtimeRejectedSignIn = input.prerequisites?.some(
     (item) =>

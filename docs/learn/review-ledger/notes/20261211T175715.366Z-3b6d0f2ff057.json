@@ -1,0 +1,9 @@
+{
+  "revision": "1ac86ddd7326f15665ccda6c2fb6d089965a8685",
+
+  "notes": [
+    {"path":"docs/guides/monitoring.md","note":"Reviewed the merged Monitoring guide. The orchestration read notes from main and the Usage rollup and cost-display guidance describe independent behavior.","inputs":["docs/guides/monitoring.md"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Reviewed the merged Monitoring guide against the observation-path discussion. The Usage presentation and upstream orchestration route note preserve the cited metric reporting and completeness claims.","inputs":["docs/guides/monitoring.md"]}
+  ]
+}

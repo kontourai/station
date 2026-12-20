@@ -1,0 +1,37 @@
+{
+  "revision": "a052065fb5d5f0474eaed692c96539dd56c1aee0",
+
+  "notes": [
+    {"path":"docs/guides/deployment-authentication.md","note":"Verified that the native relay account proof and runtime allow shared Task publication, history and document reads but omit published lessons. The guide now identifies this limit. Server membership, source checks and preview rules are unchanged.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the lesson reader against the native relay read list, the normal Project page and current Task publication. The guide states where members can read lessons. Operator Plan, activation and withdrawal remain unchanged.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"README.md","note":"Reviewed the native relay limit for the optional member lesson reader against the sharing guide. The change preserves the documented account setup, onboarding, deployment, invitation and integration paths.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Reviewed the native relay limit for the optional member lesson reader against the sharing guide. The change preserves the documented account setup, onboarding, deployment, invitation and integration paths.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the native relay limit for the optional member lesson reader against the sharing guide. The change preserves the documented account setup, onboarding, deployment, invitation and integration paths.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/adr/0009-treat-knowledge-stores-as-canonical-and-index-as-derived.md","note":"Reviewed the native relay exception for member lesson reads. It has no effect on canonical Knowledge stores or derived indexes in ADR 0009.","inputs":["docs/guides/knowledge.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the selected native relay route at ProjectPage and the scoped member page it mounts. The new prop controls only the published lesson reader. Operator Project views, starter work, composer, SDK calls, credential capture, walkthroughs and onboarding are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the selected native relay route at ProjectPage and the scoped member page it mounts. The new prop controls only the published lesson reader. Operator Project views, starter work, composer, SDK calls, credential capture, walkthroughs and onboarding are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-after.png","note":"Checked the selected native relay route at ProjectPage and the scoped member page it mounts. The new prop controls only the published lesson reader. Operator Project views, starter work, composer, SDK calls, credential capture, walkthroughs and onboarding are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-start-before.png","note":"Checked the selected native relay route at ProjectPage and the scoped member page it mounts. The new prop controls only the published lesson reader. Operator Project views, starter work, composer, SDK calls, credential capture, walkthroughs and onboarding are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked the selected native relay route at ProjectPage and the scoped member page it mounts. The new prop controls only the published lesson reader. Operator Project views, starter work, composer, SDK calls, credential capture, walkthroughs and onboarding are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Checked the selected native relay route at ProjectPage and the scoped member page it mounts. The new prop controls only the published lesson reader. Operator Project views, starter work, composer, SDK calls, credential capture, walkthroughs and onboarding are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the selected native relay route at ProjectPage and the scoped member page it mounts. The new prop controls only the published lesson reader. Operator Project views, starter work, composer, SDK calls, credential capture, walkthroughs and onboarding are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the selected native relay route at ProjectPage and the scoped member page it mounts. The new prop controls only the published lesson reader. Operator Project views, starter work, composer, SDK calls, credential capture, walkthroughs and onboarding are unchanged.","inputs":["src-ui/src/views/ProjectPage.tsx"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Traced both member page callers and the native transport read list. The dedicated relay shell omits lesson reads. Other supported member views display lessons only for a current publication and scope. No Agent configuration, identity, Project membership, SDK export, plugin or integration contract changes.","inputs":["src-ui/src/views/project-page/MemberProjectPage.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced both member page callers and the native transport read list. The dedicated relay shell omits lesson reads. Other supported member views display lessons only for a current publication and scope. No Agent configuration, identity, Project membership, SDK export, plugin or integration contract changes.","inputs":["src-ui/src/views/project-page/MemberProjectPage.tsx"]}
+  ]
+}

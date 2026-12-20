@@ -8,6 +8,7 @@ import { SettingsPageRow } from './SettingsPageRow';
 import { settingsRow } from './settings-catalog';
 
 const FEATURES = [
+  ['experimentalAccountEnabled', 'experimental-account'],
   ['experimentalFlowEnabled', 'experimental-flow'],
   ['experimentalReadinessEnabled', 'experimental-readiness'],
   ['experimentalTrustEnabled', 'experimental-trust'],

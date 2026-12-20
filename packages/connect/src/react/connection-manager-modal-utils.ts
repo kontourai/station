@@ -1,4 +1,7 @@
-import { pairingStateCopy } from '@kontourai/station-contracts/pairing-copy';
+import {
+  PAIRING_LABELS,
+  pairingStateCopy,
+} from '@kontourai/station-contracts/pairing-copy';
 import { hasCameraApi } from '../core/cameraSupport';
 import { connectionFailureCopy } from '../core/environmentProfiles';
 import type { ConnectionFailureReason, SavedConnection } from '../core/types';
@@ -38,14 +41,14 @@ export function getConnectionManagerTitle(
     case 'pair-device':
       // Without a camera API this panel opens on code entry, so name that.
       return hasCameraApi() && cameraFound
-        ? 'Scan a pairing code'
-        : 'Enter a pairing code';
+        ? PAIRING_LABELS.scanQrCode
+        : PAIRING_LABELS.enterPairingCode;
     case 'pair-code':
-      return 'Enter a pairing code';
+      return PAIRING_LABELS.enterPairingCode;
     case 'pair-host':
-      return 'Connect a phone or computer';
+      return PAIRING_LABELS.connectDevice;
     case 'devices':
-      return 'Devices with access';
+      return PAIRING_LABELS.devicesWithAccess;
     case 'discover':
       return 'Nearby Stations';
   }
@@ -76,7 +79,7 @@ export function getConnectionStatus({
  * - Rejected / missing credentials → yes.
  * - `not-required` (access is managed outside this row) → **no**. This legacy
  *   state never means a direct loopback address grants protected API authority.
- *   Durable pairing remains available from Paired devices / Request access;
+ *   Durable pairing remains available from Devices with access / Request access;
  *   show friction only when the connection reports that access is required.
  * - `saved` / `device-session` without error → no.
  */

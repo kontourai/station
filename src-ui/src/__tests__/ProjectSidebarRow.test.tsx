@@ -255,12 +255,12 @@ describe('ProjectSidebarRow', () => {
     });
     const { rerender } = render(view(false));
     expect(
-      screen.getByRole('button', { name: /demo project.*needs attention: 3/i }),
+      screen.getByRole('button', { name: /demo project.*needs you: 3/i }),
     ).toBeTruthy();
     expect(screen.queryByText('Tasks')).toBeNull();
 
     rerender(view(true));
-    expect(screen.queryByText('Needs attention: 3')).toBeNull();
+    expect(screen.queryByText('Needs you: 3')).toBeNull();
     expect(
       (await screen.findByRole('button', { name: /^Tasks/ })).textContent,
     ).toContain('1');

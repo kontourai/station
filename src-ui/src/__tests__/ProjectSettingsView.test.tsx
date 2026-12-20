@@ -33,8 +33,11 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { HiddenWarningsPreviewContext } from '../components/notifications/hidden-warnings';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { stationQueryDefaults } from '../lib/queryDefaults';
 import { projectWorktreesQueryKey } from '../utils/projectWorktreesQueryKey';
+import { HiddenWarnings } from '../views/settings/HiddenWarnings';
 
 const sdkMocks = vi.hoisted(() => ({
   project: undefined as ProjectConfig | undefined,
@@ -369,9 +372,9 @@ function renderProjectSettings(section?: string, readWorktrees = false) {
   }
   return render(
     section === 'thread-execution' ? (
-      <ProjectKeptWorktrees slug="demo" />
+      <ProjectKeptWorktrees slug="demo" projectName="Demo Project" />
     ) : (
-      <ProjectCheckoutFreshnessNotice slug="demo" />
+      <ProjectCheckoutFreshnessNotice slug="demo" projectName="Demo Project" />
     ),
     {
       wrapper: ({ children }) => (
@@ -940,6 +943,7 @@ describe('Kept worktrees in Workspace', () => {
       folderState: 'present',
       canDiscard: true,
       discardPending: false,
+      cleanupPreservedReason: 'submodules',
     };
     let kept = [row];
     let folderRemovedByPerson = false;
@@ -947,6 +951,8 @@ describe('Kept worktrees in Workspace', () => {
     const worktree = { ...row, baseRef: 'main', createdAt: row.lastActivityAt };
     const removalError =
       'Git could not finish removing this worktree. If the folder is still there, check that it is writable and close any programs using it.';
+    const leftBehind =
+      'A folder is still at this worktree’s path. Unless you use it for something else, delete it, then discard again.';
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: string, init?: RequestInit) => {
@@ -1017,7 +1023,7 @@ describe('Kept worktrees in Workspace', () => {
                       folderMissing: true,
                       head: 'a'.repeat(40),
                     }
-                  : { state: 'left-behind' }
+                  : { state: 'left-behind', blockedDetail: leftBehind }
                 : {
                     state: 'present',
                     head: 'a'.repeat(40),
@@ -1040,7 +1046,8 @@ describe('Kept worktrees in Workspace', () => {
       await screen.findByRole('heading', { name: 'Kept worktrees 1' }),
     ).toBeTruthy();
     expect(screen.getByText('chat/release-plan')).toBeTruthy();
-    expect(screen.getByText('Running')).toBeTruthy();
+    expect(screen.getByText('Working')).toBeTruthy();
+    expect(screen.getByText('Kept for submodules')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Plan the release' }));
     expect(navigationMocks.navigate).toHaveBeenCalledWith(expect.any(String), {
       chat: 'kept-chat',
@@ -1077,13 +1084,9 @@ describe('Kept worktrees in Workspace', () => {
     fireEvent.click(confirm);
 
     expect(await screen.findByText('Discard did not finish')).toBeTruthy();
+    expect(screen.queryByText('Kept for submodules')).toBeNull();
     await within(dialog).findByText(removalError);
-    await within(dialog).findByText(
-      'Part of the folder is still on disk, and Git no longer lists it as this chat’s worktree.',
-    );
-    await within(dialog).findByText(
-      'Unless you use that folder for something else, delete it, then discard again.',
-    );
+    await within(dialog).findByText(leftBehind);
     expect(within(dialog).getByText(row.path)).toBeTruthy();
     expect(confirm).toHaveProperty('disabled', true);
     expect(document.activeElement).toBe(
@@ -1151,6 +1154,75 @@ describe('Kept worktrees in Workspace', () => {
       ).toBeNull();
     },
   );
+
+  test('lists a hidden worktree refresh warning and restores it for a different failure', async () => {
+    sdkMocks.previews.push({ id: 'hidden-warnings', enabled: true });
+    window.history.replaceState(
+      {},
+      '',
+      '/projects/demo/settings?section=thread-execution',
+    );
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    });
+    let failureStatus = 503;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const request = new URL(input);
+        if (request.pathname !== '/api/projects/demo/worktrees')
+          throw new Error(`Unexpected read ${request.pathname}`);
+        return Response.json(
+          { success: false, error: 'Unavailable' },
+          { status: failureStatus },
+        );
+      }),
+    );
+    const key = projectWorktreesQueryKey(
+      'http://localhost:3141',
+      'project-settings-test-authority',
+      'demo',
+    );
+    client.setQueryData(key, {
+      kept: [],
+      unrecorded: [],
+      repositories: [],
+      inventoryLimited: false,
+    });
+    render(
+      <QueryClientProvider client={client}>
+        <HiddenWarningsPreviewContext.Provider value={true}>
+          <AuthorityPersistenceContext.Provider
+            value={{
+              status: 'verified',
+              namespace: 'worktree-warning-test',
+              observation: null,
+            }}
+          >
+            <ProjectKeptWorktrees slug="demo" projectName="Demo Project" />
+            <HiddenWarnings />
+          </AuthorityPersistenceContext.Provider>
+        </HiddenWarningsPreviewContext.Provider>
+      </QueryClientProvider>,
+    );
+    const refetch = () =>
+      act(async () => {
+        await client.refetchQueries({ queryKey: key, exact: true });
+      });
+    await refetch();
+    const hide = { name: 'Hide until it changes' };
+    fireEvent.click(await screen.findByRole('button', hide));
+    expect(screen.queryByText('Worktree list may be out of date')).toBeNull();
+    const listed = {
+      name: 'Show again: Worktree list for Demo Project could not be refreshed',
+    };
+    expect(screen.getByRole('button', listed)).toBeTruthy();
+    failureStatus = 500;
+    await refetch();
+    expect(await screen.findByRole('button', hide)).toBeTruthy();
+    expect(screen.queryByRole('button', listed)).toBeNull();
+    client.clear();
+  });
 
   test('names each action and keeps discard decisions and request keys with their chat', async () => {
     const heads = { alpha: 'a'.repeat(40), beta: 'b'.repeat(40) };

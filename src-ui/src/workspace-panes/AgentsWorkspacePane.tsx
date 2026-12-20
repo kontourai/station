@@ -6,6 +6,7 @@ import type { OrchestrationSessionSummary } from '@kontourai/station-contracts/o
 import { useOrchestrationSessionsQuery } from '@kontourai/station-sdk';
 import { useQueryClient } from '@tanstack/react-query';
 import {
+  type ComponentProps,
   type ReactNode,
   useCallback,
   useEffect,
@@ -55,6 +56,7 @@ import {
 import { useElapsedClock } from '../hooks/useElapsedClock';
 import { CHILD_WORK_GROUP_CUT_OFF_LABEL } from '../utils/child-work-display';
 import { sessionIconAgent } from '../utils/sessionDisplay';
+import { WORK_STATUS_WORDS } from '../utils/work-status-words';
 import { ChildWorkRow } from './agents/ChildWorkRow';
 import {
   type AllChatsGroup,
@@ -114,6 +116,26 @@ const COLLAPSED_STORAGE_KEY = 'station.agents-pane.collapsed-chats';
 /** Remembered collapsed chats, newest last; older ones are forgotten. */
 const COLLAPSED_LIMIT = 100;
 const EMPTY_SESSIONS: OrchestrationSessionSummary[] = [];
+
+/**
+ * A row's elapsed time ticks in the row, and only while it runs: the shared
+ * clock re-rendered the whole pane, every row included, each second.
+ */
+function TickingTaskRow(
+  props: Omit<ComponentProps<typeof TaskRow>, 'elapsedMs'>,
+) {
+  const now = useElapsedClock(props.entry.state === 'running');
+  return (
+    <TaskRow {...props} elapsedMs={backgroundTaskElapsedMs(props.entry, now)} />
+  );
+}
+
+function TickingChildWorkRow(
+  props: Omit<ComponentProps<typeof ChildWorkRow>, 'now'>,
+) {
+  const now = useElapsedClock(props.row.item.status === 'running');
+  return <ChildWorkRow {...props} now={now} />;
+}
 
 function readCollapsed(): string[] {
   try {
@@ -438,9 +460,6 @@ export function AgentsWorkspacePane({
   const finishedCount = finishedRows.length;
   const finishedOmitted = allChats?.finishedOmitted ?? view.finishedOmitted;
 
-  // The shared elapsed clock for every Running row, only while one runs.
-  const now = useElapsedClock(runningCount > 0);
-
   // One session index per input, not one per reporter (R-D).
   const chatMembership = useMemo(
     () => (chatKey ? threadInChat(input, chatKey) : undefined),
@@ -499,9 +518,10 @@ export function AgentsWorkspacePane({
   const taskRow = (entry: BackgroundTaskEntry) => {
     const child = taskChild(entry);
     return (
-      <TaskRow
+      <TickingTaskRow
         key={entry.id}
         entry={entry}
+        chatPanelChild={runningFor ? child : undefined}
         onOpen={child ? () => openChildWork(child, entry.title) : undefined}
         agent={delegateIcon(entry.delegateThreadId)}
         provider={
@@ -509,7 +529,6 @@ export function AgentsWorkspacePane({
             entry.sessionThreadId ?? entry.delegateThreadId ?? '',
           )?.provider
         }
-        elapsedMs={backgroundTaskElapsedMs(entry, now)}
         station={station}
         // Every row in this pane carries its status, as `ChildWorkRow` does:
         // All mixes running and finished work in one chat's group.
@@ -519,18 +538,18 @@ export function AgentsWorkspacePane({
     );
   };
   const childRow = (row: ChildWorkRowModel, showProvenance: boolean) => (
-    <ChildWorkRow
+    <TickingChildWorkRow
       key={row.key}
       row={row}
       station={station}
       stationName={stationName}
-      now={now}
       agent={
         row.item.producer === 'station-delegate'
           ? delegateIcon(row.item.childId)
           : undefined
       }
       showProvenance={showProvenance}
+      inChatPanel={Boolean(runningFor)}
       onOpenSession={openSession}
       onOpenChild={openChildWork}
     />
@@ -580,7 +599,9 @@ export function AgentsWorkspacePane({
       <span>{label}</span>{' '}
       <span className="agents-pane__section-qualifier">
         · {workCountLabel(countWork(rows))}
-        {scope === 'chat' && toolHistoryLimited && label === 'Running'
+        {scope === 'chat' &&
+        toolHistoryLimited &&
+        label === WORK_STATUS_WORDS.working
           ? ' shown'
           : ''}
       </span>
@@ -658,7 +679,10 @@ export function AgentsWorkspacePane({
           <>
             <p className="agents-pane__summary">
               {runningCount > 0 && (
-                <span>Running: {workCountLabel(countWork(runningRows))}</span>
+                <span>
+                  {WORK_STATUS_WORDS.working}:{' '}
+                  {workCountLabel(countWork(runningRows))}
+                </span>
               )}
               {finishedCount > 0 && (
                 <span>Finished: {workCountLabel(countWork(finishedRows))}</span>
@@ -693,7 +717,7 @@ export function AgentsWorkspacePane({
           <>
             {runningCount > 0 && (
               <section className="background-tasks-sheet__section">
-                {sectionLabel('Running', runningRows)}
+                {sectionLabel(WORK_STATUS_WORDS.working, runningRows)}
                 <ul className="background-tasks-sheet__list">
                   {runningRows.map((row) => workRow(row, false))}
                 </ul>

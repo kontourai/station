@@ -1,6 +1,12 @@
 /** @vitest-environment jsdom */
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { GuestSharedTaskView } from '../GuestSharedTaskView';
 
@@ -61,6 +67,7 @@ afterEach(() => vi.unstubAllGlobals());
 function mount(
   selectedProject = project('project-a', 'alpha'),
   onScopeLost = vi.fn(),
+  initialShareId?: string,
 ) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -72,12 +79,61 @@ function mount(
         apiBase={apiBase}
         principalId={principalA}
         project={selectedProject}
+        initialShareId={initialShareId}
         onScopeLost={onScopeLost}
       />
     </QueryClientProvider>,
   );
   return { client, onScopeLost, rendered };
 }
+
+test('the Brief and history share a fresh opening check and recheck before display', async () => {
+  let checks = 0;
+  let current = principalA;
+  const before = new Map<string, number>();
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') {
+      checks++;
+      return account(current);
+    }
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/history') || path.endsWith('/document')) {
+      const kind = path.split('/').pop()!;
+      before.set(kind, checks);
+      await gate;
+      return success(
+        kind === 'history'
+          ? history('Prior account message')
+          : {
+              kind: 'snapshot',
+              project: { id: 'project-a', slug: 'alpha' },
+              task: { id: taskId, createdAt: '2026-09-20T00:00:00.000Z' },
+              revision: 'revision-1',
+              text: 'Prior account Brief',
+            },
+      );
+    }
+    return new Response(null, { status: 500 });
+  });
+  const { onScopeLost } = mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Shared planning' }),
+  );
+  await waitFor(() => expect(before.size).toBe(2));
+  expect(before.get('history')).toBe(3);
+  expect(before.get('document')).toBe(3);
+  current = principalB;
+  release();
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalled());
+  expect(checks).toBeGreaterThan(3);
+  expect(screen.queryByText(/Prior account/)).toBeNull();
+});
 
 test('opens only the clicked shared Task human history and document', async () => {
   vi.stubGlobal(
@@ -117,15 +173,18 @@ test('opens only the clicked shared Task human history and document', async () =
   );
   mount();
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
+    await screen.findByRole('button', { name: 'Shared planning' }),
   );
+  expect(
+    screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+  ).toBe('true');
+  expect(screen.queryByText('Visible message')).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
   expect(await screen.findByText('Visible message')).toBeTruthy();
-  expect(screen.queryByRole('button', { name: 'Read shared Task' })).toBeNull();
+  expect(screen.queryByRole('button', { name: 'Shared planning' })).toBeNull();
   expect(screen.getByText('@Planner')).toBeTruthy();
   expect(screen.queryByText(/\*\*@Planner/)).toBeNull();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Load earlier messages' }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: 'Load more messages' }));
   expect(await screen.findByText('Second page message')).toBeTruthy();
   expect(
     screen.getAllByText('Project member', { selector: 'strong' }),
@@ -146,9 +205,330 @@ test('opens only the clicked shared Task human history and document', async () =
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   await waitFor(() =>
     expect(document.activeElement).toBe(
-      screen.getByRole('button', { name: 'Read shared Task' }),
+      screen.getByRole('button', { name: 'Shared planning' }),
     ),
   );
+});
+
+const discoveredRoom = (messageWrite: boolean, projectId = 'project-a') =>
+  success({
+    kind: 'existing',
+    scope: { projectId, taskId },
+    channelId: 'task-room',
+    assurance: 'L0',
+    capabilities: {
+      historyRead: true,
+      messageWrite,
+      live: true,
+      documentRead: true,
+      documentWrite: false,
+      revisionLinks: false,
+    },
+  });
+
+test.each(['project-a', 'alpha'])(
+  'a Viewer in room %s can recheck a role change but only a fresh room grant reveals the composer',
+  async (roomProjectKey) => {
+    let role = 'viewer';
+    let writable = false;
+    const accessReads: string[] = [];
+    vi.stubGlobal('fetch', async (input: string) => {
+      const path = new URL(input).pathname;
+      if (path === '/api/account-auth/session') return account();
+      if (path.endsWith('/shared-work'))
+        return success([summary('project-a', 'alpha', 'Shared planning')]);
+      if (path.endsWith('/history')) return success(history('Visible message'));
+      if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+      if (path === `/api/tasks/${taskId}/room`)
+        return discoveredRoom(writable, roomProjectKey);
+      if (path === '/api/tool-library/access') {
+        accessReads.push(role);
+        return Response.json({
+          success: true,
+          principalId: principalA,
+          data: {
+            principalId: principalA,
+            station: { operator: false },
+            projects: [
+              { id: 'project-b', slug: 'alpha', role: 'owner' },
+              { id: 'project-a', slug: 'old', role: 'admin' },
+              { id: 'project-a', slug: 'alpha', role },
+            ],
+          },
+        });
+      }
+      throw new Error(`Unexpected fixture request ${path}`);
+    });
+    mount();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Shared planning' }),
+    );
+    expect(await screen.findByText('Viewer')).toBeTruthy();
+    const check = screen.getByRole('button', { name: 'Check access' });
+    const hint = () =>
+      document.getElementById(check.getAttribute('aria-describedby')!)
+        ?.textContent;
+    expect(hint()).toBe('Ask a Project admin for the Commenter role.');
+    const reply = () =>
+      screen.queryByRole('textbox', { name: 'Reply to this Task' });
+    expect(reply()).toBeNull();
+    role = 'commenter';
+    fireEvent.click(check);
+    expect(await screen.findByText('Commenter')).toBeTruthy();
+    expect(screen.getByText('Still read-only')).toBeTruthy();
+    expect(hint()).toContain(
+      'Ask the operator to check “Participate in shared Projects”',
+    );
+    expect(reply()).toBeNull();
+    writable = true;
+    fireEvent.click(check);
+    expect(
+      await screen.findByRole('textbox', { name: 'Reply to this Task' }),
+    ).toBeTruthy();
+    expect(screen.queryByText('Still read-only')).toBeNull();
+    expect(await screen.findByText('Commenter · Can reply')).toBeTruthy();
+    expect(accessReads).toEqual(['viewer', 'commenter', 'commenter']);
+  },
+);
+
+test('a different Project’s writable room cannot authorize a guest reply', async () => {
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/history')) return success(history('Visible message'));
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path === `/api/tasks/${taskId}/room`)
+      return discoveredRoom(true, 'project-b');
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Shared planning' }),
+  );
+  expect(
+    await screen.findByRole('button', { name: 'Retry access' }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('textbox', { name: 'Reply to this Task' }),
+  ).toBeNull();
+});
+
+test('only new shared messages signal activity on the Brief without taking the reply draft', async () => {
+  const publication = summary('project-a', 'alpha', 'Shared planning');
+  let stream!: ReadableStreamDefaultController<Uint8Array>;
+  let throughSeq = 1;
+  const first = history('Existing message');
+  const records = [...first.records];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work')) return success([publication]);
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path.endsWith('/history')) {
+      if (new Headers(init?.headers).get('Accept') === 'text/event-stream')
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              stream = controller;
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      return success({
+        ...first,
+        records,
+        checkpoint: { ...first.checkpoint, throughSeq },
+      });
+    }
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  const { client } = mount(
+    project('project-a', 'alpha'),
+    vi.fn(),
+    publication.shareId,
+  );
+  const field = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  await waitFor(() => expect(stream).toBeDefined());
+  field.focus();
+  fireEvent.change(field, { target: { value: 'Private draft' } });
+  const signal = () =>
+    stream.enqueue(new TextEncoder().encode('event: changed\ndata: {}\n\n'));
+  throughSeq++;
+  signal();
+  await waitFor(() =>
+    expect(
+      client.getQueriesData({
+        queryKey: ['guest-shared-task-history'],
+      })[0]?.[1],
+    ).toMatchObject({
+      pages: [{ checkpoint: { throughSeq } }],
+    }),
+  );
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
+  throughSeq++;
+  records.push({
+    ...history('New shared message').records[0]!,
+    sequence: throughSeq,
+  });
+  signal();
+  const chat = await screen.findByRole('tab', {
+    name: 'Chat, needs attention',
+  });
+  expect(screen.queryByText('New shared message')).toBeNull();
+  expect(document.activeElement).toBe(field);
+  expect(screen.getByDisplayValue('Private draft')).toBe(field);
+  fireEvent.click(chat);
+  expect(await screen.findByText('New shared message')).toBeTruthy();
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
+  fireEvent.click(screen.getByRole('tab', { name: 'Brief' }));
+  expect(screen.getByRole('tab', { name: 'Chat' })).toBeTruthy();
+});
+
+test('a live Brief update preserves focus and draft until access is withdrawn', async () => {
+  const publication = summary('project-a', 'alpha', 'Shared planning');
+  let published = true;
+  let text = 'Friday at ten';
+  let throttled = false;
+  const documentShares: Array<string | null> = [];
+  let historyReads = 0;
+  let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+  const streamShares: Array<string | null> = [];
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    const path = url.pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work')) return success([publication]);
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+    if (path.endsWith('/document')) {
+      documentShares.push(url.searchParams.get('share'));
+      if (throttled) return new Response(null, { status: 429 });
+      if (!published)
+        return Response.json({ error: 'Missing' }, { status: 404 });
+      return success({
+        kind: 'snapshot',
+        project: project('project-a', 'alpha'),
+        task: { id: taskId, createdAt: publication.task.createdAt },
+        revision: `revision-${documentShares.length}`,
+        text,
+      });
+    }
+    if (path.endsWith('/history')) {
+      if (new Headers(init?.headers).get('Accept') === 'text/event-stream') {
+        streamShares.push(url.searchParams.get('share'));
+        return new Response(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              stream = controller;
+            },
+          }),
+          { headers: { 'Content-Type': 'text/event-stream' } },
+        );
+      }
+      historyReads += 1;
+      return success(history('Chat message'));
+    }
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  const { onScopeLost } = mount(
+    project('project-a', 'alpha'),
+    vi.fn(),
+    publication.shareId,
+  );
+  expect(await screen.findByText('Friday at ten')).toBeTruthy();
+  expect(
+    screen.getByRole('tab', { name: 'Brief' }).getAttribute('aria-selected'),
+  ).toBe('true');
+  const composer = await screen.findByRole('textbox', {
+    name: 'Reply to this Task',
+  });
+  composer.focus();
+  fireEvent.change(composer, { target: { value: 'Hold the release' } });
+  expect(screen.getByDisplayValue('Hold the release')).toBeTruthy();
+  await waitFor(() => expect(streamShares).toEqual([publication.shareId]));
+  const signalBrief = () =>
+    stream!.enqueue(
+      new TextEncoder().encode('event: document-changed\ndata: {}\n\n'),
+    );
+  throttled = true;
+  signalBrief();
+  expect(
+    await screen.findByText('Shared document is unavailable.'),
+  ).toBeTruthy();
+  expect(screen.queryByText('Friday at ten')).toBeNull();
+  expect(onScopeLost).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(composer);
+  throttled = false;
+  text = 'Friday at eleven';
+  signalBrief();
+  expect(await screen.findByText('Friday at eleven')).toBeTruthy();
+  expect(screen.queryByText('Friday at ten')).toBeNull();
+  expect(document.activeElement).toBe(composer);
+  expect(screen.getByDisplayValue('Hold the release')).toBe(composer);
+  expect(historyReads).toBe(1);
+  published = false;
+  signalBrief();
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+  expect(documentShares).toEqual([
+    publication.shareId,
+    publication.shareId,
+    publication.shareId,
+    publication.shareId,
+  ]);
+  expect(screen.queryByText('Friday at eleven')).toBeNull();
+  expect(screen.queryByDisplayValue('Hold the release')).toBeNull();
+  expect(
+    screen.queryByRole('textbox', { name: 'Reply to this Task' }),
+  ).toBeNull();
+});
+
+test('an unavailable reply check offers recovery without claiming the guest is read-only', async () => {
+  let available = false;
+  let opened = false;
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/history')) return success(history('Visible message'));
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path === `/api/tasks/${taskId}/room` && opened)
+      return discoveredRoom(false);
+    if (path === '/api/tool-library/access')
+      return new Response(null, { status: 503 });
+    if (path === `/api/tasks/${taskId}/room`)
+      return success({ kind: available ? 'denied' : 'unavailable' });
+    throw new Error(`Unexpected fixture request ${path}`);
+  });
+  mount();
+  fireEvent.click(
+    await screen.findByRole('button', { name: 'Shared planning' }),
+  );
+  expect(await screen.findByText('Couldn’t check reply access')).toBeTruthy();
+  expect(screen.queryByText('Read-only')).toBeNull();
+  available = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry access' }));
+  expect(await screen.findByText('Read-only')).toBeTruthy();
+  expect(
+    screen.queryByRole('textbox', { name: 'Reply to this Task' }),
+  ).toBeNull();
+  opened = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Check access' }));
+  expect(await screen.findByText('Still read-only')).toBeTruthy();
+  expect(
+    screen.getByText(
+      /Commenter or higher and “Participate in shared Projects”/,
+    ),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole('textbox', { name: 'Reply to this Task' }),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+  expect(screen.getByText('Visible message')).toBeTruthy();
 });
 
 test('the same Task id in two Projects never reuses content or cache authority', async () => {
@@ -173,9 +553,8 @@ test('the same Task id in two Projects never reuses content or cache authority',
     }),
   );
   const { client, rendered } = mount();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Alpha Task' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
   expect(await screen.findByText('Alpha message')).toBeTruthy();
   rendered.rerender(
     <QueryClientProvider client={client}>
@@ -190,7 +569,8 @@ test('the same Task id in two Projects never reuses content or cache authority',
   );
   expect(await screen.findByText('Beta Task')).toBeTruthy();
   expect(screen.queryByText('Alpha message')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Read shared Task' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Beta Task' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
   expect(await screen.findByText('Beta message')).toBeTruthy();
   expect(
     client.getQueryData([
@@ -241,9 +621,7 @@ test('a late Project response cannot repopulate a replacement Project', async ()
     }),
   );
   const { client, rendered } = mount();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
-  );
+  fireEvent.click(await screen.findByRole('button', { name: 'Alpha Task' }));
   rendered.rerender(
     <QueryClientProvider client={client}>
       <GuestSharedTaskView
@@ -258,7 +636,8 @@ test('a late Project response cannot repopulate a replacement Project', async ()
   resolveAlpha(success(history('Late Alpha message')));
   expect(await screen.findByText('Beta Task')).toBeTruthy();
   expect(screen.queryByText('Late Alpha message')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Read shared Task' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Beta Task' }));
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
   expect(await screen.findByText('Beta message')).toBeTruthy();
 });
 
@@ -298,8 +677,9 @@ test.each([
     );
     mount();
     fireEvent.click(
-      await screen.findByRole('button', { name: 'Read shared Task' }),
+      await screen.findByRole('button', { name: 'Shared planning' }),
     );
+    fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
     expect(await screen.findByText(new RegExp(copy))).toBeTruthy();
     expect(
       screen.queryByText('Shared document is too large to display.'),
@@ -333,63 +713,76 @@ test('an unshared Task hides a concurrently delivered document snapshot', async 
       return new Response(null, { status: 500 });
     }),
   );
-  mount();
+  const { onScopeLost } = mount();
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
+    await screen.findByRole('button', { name: 'Shared planning' }),
   );
-  expect(
-    await screen.findByText(
-      'This Task is no longer shared. Shared Tasks were refreshed.',
-    ),
-  ).toBeTruthy();
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+  expect(screen.queryByText('Shared planning')).toBeNull();
   expect(screen.queryByText('Must be hidden')).toBeNull();
   expect(
     screen.queryByRole('region', { name: 'Shared planning shared content' }),
   ).toBeNull();
 });
 
-test('a refreshed publication with the same Task id loads its new content identity', async () => {
-  let generation = 1;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const path = new URL(input).pathname;
-      if (path === '/api/account-auth/session') return account();
-      if (path.endsWith('/shared-work')) {
-        const value = summary('project-a', 'alpha', 'Shared planning');
-        return success([
-          {
-            ...value,
-            shareId:
-              generation === 1
-                ? value.shareId
-                : '22222222-2222-4222-8222-222222222222',
-            task: {
-              ...value.task,
-              createdAt:
+test.each([false, true])(
+  'refresh never follows a new publication with the same Task id (recreated: %s)',
+  async (recreated) => {
+    const requested: string[] = [];
+    let generation = 1;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        const path = new URL(input).pathname;
+        if (path === '/api/account-auth/session') return account();
+        if (path.endsWith('/shared-work')) {
+          const value = summary('project-a', 'alpha', 'Shared planning');
+          return success([
+            {
+              ...value,
+              shareId:
                 generation === 1
-                  ? value.task.createdAt
-                  : '2026-09-21T00:00:00.000Z',
+                  ? value.shareId
+                  : '22222222-2222-4222-8222-222222222222',
+              task: {
+                ...value.task,
+                createdAt:
+                  generation === 1 || !recreated
+                    ? value.task.createdAt
+                    : '2026-09-21T00:00:00.000Z',
+              },
             },
-          },
-        ]);
-      }
-      if (path.endsWith('/history'))
-        return success(history(`Generation ${generation}`));
-      if (path.endsWith('/document')) return success({ kind: 'unavailable' });
-      return new Response(null, { status: 500 });
-    }),
-  );
-  mount();
-  fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
-  );
-  expect(await screen.findByText('Generation 1')).toBeTruthy();
-  generation = 2;
-  fireEvent.click(screen.getByRole('button', { name: 'Refresh shared Tasks' }));
-  expect(await screen.findByText('Generation 2')).toBeTruthy();
-  expect(screen.queryByText('Generation 1')).toBeNull();
-});
+          ]);
+        }
+        if (path.endsWith('/history')) {
+          const share = new URL(input).searchParams.get('share');
+          requested.push(share!);
+          return success(
+            history(share?.startsWith('111') ? 'Generation 1' : 'Generation 2'),
+          );
+        }
+        if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+        return new Response(null, { status: 500 });
+      }),
+    );
+    const { onScopeLost } = mount();
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Shared planning' }),
+    );
+    fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+    expect(await screen.findByText('Generation 1')).toBeTruthy();
+    generation = 2;
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Refresh shared Tasks' }),
+    );
+    await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+    expect(new Set(requested)).toEqual(
+      new Set(['11111111-1111-4111-8111-111111111111']),
+    );
+    expect(screen.queryByText('Generation 2')).toBeNull();
+    expect(screen.queryByText('Generation 1')).toBeNull();
+  },
+);
 
 test('a wrong-scope document snapshot closes the shared Project detail', async () => {
   const onScopeLost = vi.fn();
@@ -414,7 +807,7 @@ test('a wrong-scope document snapshot closes the shared Project detail', async (
   );
   mount(project('project-a', 'alpha'), onScopeLost);
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
+    await screen.findByRole('button', { name: 'Shared planning' }),
   );
   await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
   expect(screen.queryByText('Must not render')).toBeNull();
@@ -422,16 +815,22 @@ test('a wrong-scope document snapshot closes the shared Project detail', async (
 
 test('a publication refresh closes selected leaf content when sharing disappears', async () => {
   let published = true;
+  let release!: () => void;
+  const checking = new Promise<void>((resolve) => {
+    release = resolve;
+  });
   const onScopeLost = vi.fn();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (input: string) => {
       const path = new URL(input).pathname;
       if (path === '/api/account-auth/session') return account();
-      if (path.endsWith('/shared-work'))
+      if (path.endsWith('/shared-work')) {
+        if (!published) await checking;
         return success(
           published ? [summary('project-a', 'alpha', 'Shared planning')] : [],
         );
+      }
       if (path.endsWith('/history'))
         return success(history('Initially shared'));
       if (path.endsWith('/document')) return success({ kind: 'unavailable' });
@@ -440,13 +839,60 @@ test('a publication refresh closes selected leaf content when sharing disappears
   );
   mount(project('project-a', 'alpha'), onScopeLost);
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
+    await screen.findByRole('button', { name: 'Shared planning' }),
   );
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
   expect(await screen.findByText('Initially shared')).toBeTruthy();
   published = false;
   fireEvent.click(screen.getByRole('button', { name: 'Refresh shared Tasks' }));
+  await screen.findByRole('status', { name: 'Checking Task access' });
+  expect(screen.queryByText('Initially shared')).toBeNull();
+  release();
   await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
   expect(screen.queryByText('Initially shared')).toBeNull();
+});
+
+test('opening a Task checks the account once before parallel Chat, Brief and reply reads and checks again before display', async () => {
+  const started = new Set<string>();
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const onScopeLost = vi.fn();
+  let checks = 0;
+  let current = principalA;
+  vi.stubGlobal('fetch', async (input: string) => {
+    const path = new URL(input).pathname;
+    if (path === '/api/account-auth/session') {
+      checks++;
+      return account(current);
+    }
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    started.add(path.split('/').pop()!);
+    await pending;
+    if (path.endsWith('/history')) return success(history('Private message'));
+    if (path.endsWith('/room')) return discoveredRoom(true);
+    return success({ kind: 'unavailable' });
+  });
+  mount(project('project-a', 'alpha'), onScopeLost);
+  const task = await screen.findByRole('button', { name: 'Shared planning' });
+  checks = 0;
+  fireEvent.click(task);
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+  try {
+    await waitFor(() =>
+      expect(started).toEqual(new Set(['history', 'document', 'room'])),
+    );
+    expect(checks).toBe(1);
+  } finally {
+    current = principalB;
+    release();
+  }
+  await waitFor(() => expect(onScopeLost).toHaveBeenCalledOnce());
+  expect(checks).toBeGreaterThan(1);
+  expect(screen.queryByText('Private message')).toBeNull();
+  expect(screen.queryByRole('textbox')).toBeNull();
 });
 
 test('an account replacement closes a delivered shared Task', async () => {
@@ -494,8 +940,9 @@ test('a history transport outage stays on Chat while Brief remains readable', as
   );
   mount();
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
+    await screen.findByRole('button', { name: 'Shared planning' }),
   );
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
   expect(
     await screen.findByText('Shared history is unavailable.'),
   ).toBeTruthy();
@@ -506,49 +953,244 @@ test('a history transport outage stays on Chat while Brief remains readable', as
   expect(screen.queryByText('Shared Task content is unavailable.')).toBeNull();
 });
 
-test('guest keeps admitted rows on a page failure and Retry uses the same cursor', async () => {
+test('a later page stays discoverable without false activity and retries with the same cursor', async () => {
   let pageAttempts = 0;
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(async (input: string) => {
-      const url = new URL(input),
-        path = url.pathname;
-      if (path === '/api/account-auth/session') return account();
-      if (path.endsWith('/shared-work'))
-        return success([summary('project-a', 'alpha', 'Shared planning')]);
-      if (path.endsWith('/document')) return success({ kind: 'unavailable' });
-      if (path.endsWith('/history')) {
-        if (!url.searchParams.has('cursor'))
-          return success({
-            ...history('Retained **decision**'),
-            hasMore: true,
-            nextCursor: 'fixed-two',
-          });
-        expect(url.searchParams.get('cursor')).toBe('fixed-two');
-        if (++pageAttempts === 1) return new Response(null, { status: 503 });
-        return success({
-          ...history('Next decision'),
-          records: history('Next decision').records.map((row) => ({
-            ...row,
-            sequence: 2,
-          })),
+  let throughSeq = 1;
+  const first = history('Retained **decision**');
+  vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+    const url = new URL(input);
+    const path = url.pathname;
+    if (path === '/api/account-auth/session') return account();
+    if (path.endsWith('/shared-work'))
+      return success([summary('project-a', 'alpha', 'Shared planning')]);
+    if (path.endsWith('/document')) return success({ kind: 'unavailable' });
+    if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+    if (path.endsWith('/history')) {
+      if (new Headers(init?.headers).get('Accept') === 'text/event-stream')
+        return new Response(new ReadableStream(), {
+          headers: { 'Content-Type': 'text/event-stream' },
         });
-      }
-      throw Error('Unexpected fixture request ' + path);
-    }),
-  );
-  mount();
+      const checkpoint = { ...first.checkpoint, throughSeq };
+      if (!url.searchParams.has('cursor'))
+        return success({
+          ...first,
+          checkpoint,
+          hasMore: throughSeq > 1,
+          nextCursor: throughSeq > 1 ? 'fixed-two' : undefined,
+        });
+      expect(url.searchParams.get('cursor')).toBe('fixed-two');
+      if (++pageAttempts === 1) return new Response(null, { status: 503 });
+      return success({
+        ...first,
+        checkpoint,
+        records: [{ ...history('Next decision').records[0]!, sequence: 2 }],
+      });
+    }
+    throw Error(`Unexpected fixture request ${path}`);
+  });
+  const { client } = mount();
   fireEvent.click(
-    await screen.findByRole('button', { name: 'Read shared Task' }),
+    await screen.findByRole('button', { name: 'Shared planning' }),
   );
+  fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
   expect(
     await screen.findByText('decision', { selector: 'strong' }),
   ).toBeTruthy();
-  fireEvent.click(
-    screen.getByRole('button', { name: 'Load earlier messages' }),
-  );
+  throughSeq++;
+  await client.refetchQueries({ queryKey: ['guest-shared-task-history'] });
+  const more = await screen.findByRole('button', {
+    name: 'Load more messages',
+  });
+  const list = screen.getByRole('list', { name: 'Shared history records' });
+  expect(list.nextElementSibling).toBe(more);
+  expect(pageAttempts).toBe(0);
+  expect(screen.queryByText('New messages')).toBeNull();
+  expect(screen.queryByText('Next decision')).toBeNull();
+  fireEvent.click(more);
   fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
-  expect(screen.getByRole('list').textContent).toContain('Retained decision');
-  expect(await screen.findByText('Next decision')).toBeTruthy();
+  expect(list.textContent).toContain('Retained decision');
+  expect(await within(list).findByText('Next decision')).toBeTruthy();
   expect(pageAttempts).toBe(2);
+  expect(screen.queryByText('Load more messages')).toBeNull();
 });
+
+test.each(['legacy', 'default', 'typing'])(
+  'Brief and Chat share a voluntary %s presence watch without revealing drafts or reloading content',
+  async (mode) => {
+    const publication = summary('project-a', 'alpha', 'Shared planning');
+    let stream: ReadableStreamDefaultController<Uint8Array> | undefined;
+    let historyReads = 0;
+    let documentReads = 0;
+    let rosterReads = 0;
+    const commands: Record<string, unknown>[] = [];
+    const roster = {
+      version: 'station.shared-task-presence/v1',
+      shareId: publication.shareId,
+      generation: '22222222-2222-4222-8222-222222222222',
+      canPublish: true,
+      selfLabel: 'Participant 99',
+      ...(mode === 'legacy' ? {} : { canType: true }),
+      people: [] as { key: string; label: string; typing?: true }[],
+    };
+    const leaseId = '44444444-4444-4444-8444-444444444444';
+    vi.stubGlobal('fetch', async (input: string, init?: RequestInit) => {
+      const url = new URL(input);
+      const path = url.pathname;
+      if (path === '/api/account-auth/session') return account();
+      if (path.endsWith('/shared-work')) return success([publication]);
+      if (path === `/api/tasks/${taskId}/room`) return discoveredRoom(true);
+      if (path.endsWith('/history')) {
+        if (new Headers(init?.headers).get('Accept') === 'text/event-stream') {
+          return new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                stream = controller;
+              },
+            }),
+            { headers: { 'Content-Type': 'text/event-stream' } },
+          );
+        }
+        historyReads++;
+        return success(history('Hello'));
+      }
+      if (path.endsWith('/document')) {
+        documentReads++;
+        return success({
+          kind: 'snapshot',
+          project: project('project-a', 'alpha'),
+          task: { id: taskId, createdAt: publication.task.createdAt },
+          revision: 'r1',
+          text: 'Shared brief',
+        });
+      }
+      if (path.endsWith('/presence')) {
+        if (init?.method !== 'POST') {
+          rosterReads++;
+          return success(roster);
+        }
+        const command = JSON.parse(String(init.body));
+        commands.push(command);
+        return success(
+          command.command === 'hide' ? roster : { ...roster, leaseId },
+        );
+      }
+      throw new Error(path);
+    });
+    const { onScopeLost } = mount(
+      project('project-a', 'alpha'),
+      vi.fn(),
+      publication.shareId,
+    );
+    const composer = await screen.findByRole('textbox', {
+      name: 'Reply to this Task',
+    });
+    fireEvent.change(composer, { target: { value: 'Never share this draft' } });
+    await waitFor(() => expect(stream).toBeTruthy());
+    const event = (name: string) =>
+      stream!.enqueue(
+        new TextEncoder().encode(`event: presence-${name}\ndata: {}\n\n`),
+      );
+    expect(rosterReads).toBe(0);
+    expect(screen.queryByRole('button', { name: 'Show me here' })).toBeNull();
+    event('available');
+    fireEvent.click(
+      await screen.findByRole('button', { name: 'Show me here' }),
+    );
+    expect(screen.getByText('Participant 99 · You')).toBeTruthy();
+    expect(screen.getByText('Hidden')).toBeTruthy();
+    expect(commands).toEqual([]);
+    const dialog = screen.getByRole('dialog', { name: 'Here now' });
+    const checkbox = within(dialog).queryByRole('checkbox', {
+      name: 'Show when I’m typing',
+    });
+    if (mode === 'legacy') expect(checkbox).toBeNull();
+    else {
+      expect(checkbox).toHaveProperty('checked', false);
+      if (mode === 'typing') fireEvent.click(checkbox!);
+    }
+    expect(commands).toEqual([]);
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: 'Show me here' }),
+    );
+    expect(
+      await within(dialog).findByRole('button', { name: 'Hide me' }),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Close presence' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Chat' }));
+    composer.focus();
+    fireEvent.change(composer, { target: { value: 'Private reply' } });
+    roster.people = [
+      {
+        key: '55555555-5555-4555-8555-555555555555',
+        label: 'Participant 933467725',
+        ...(mode === 'typing' ? { typing: true as const } : {}),
+      },
+    ];
+    event('changed');
+    const trigger = await screen.findByRole('button', {
+      name: 'Here now · 1, visible here',
+    });
+    if (mode === 'typing') {
+      expect(
+        await screen.findByText('Participant 933467725 is typing…'),
+      ).toBeTruthy();
+      await waitFor(() => expect(commands).toHaveLength(2));
+      expect(document.activeElement).toBe(composer);
+      composer.blur();
+      await waitFor(() => expect(commands).toHaveLength(3));
+    }
+    fireEvent.click(trigger);
+    expect(screen.getByText('Participant 933467725')).toBeTruthy();
+    expect(commands).toEqual([
+      {
+        command: 'show',
+        generation: roster.generation,
+        visitId: expect.any(String),
+      },
+      ...(mode === 'typing'
+        ? [
+            {
+              ...commands[0],
+              command: 'typing',
+              typing: true,
+              sequence: 1,
+              leaseId,
+            },
+            {
+              ...commands[0],
+              command: 'typing',
+              typing: false,
+              sequence: 2,
+              leaseId,
+            },
+          ]
+        : []),
+    ]);
+    expect(JSON.stringify(commands)).not.toContain('Private reply');
+    if (mode === 'typing') {
+      const enabled = within(screen.getByRole('dialog')).getByRole('checkbox', {
+        name: 'Show when I’m typing',
+      });
+      expect(enabled).toHaveProperty('checked', true);
+      fireEvent.click(enabled);
+      expect(enabled).toHaveProperty('checked', false);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Hide me' }));
+    expect(await screen.findByText('Hidden')).toBeTruthy();
+    expect(commands.at(-1)).toEqual({
+      ...commands[0],
+      command: 'hide',
+      leaseId,
+    });
+    event('unavailable');
+    await waitFor(() =>
+      expect(screen.queryByText('Participant 933467725')).toBeNull(),
+    );
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(onScopeLost).not.toHaveBeenCalled();
+    expect(screen.getByDisplayValue('Private reply')).toBe(composer);
+    expect(rosterReads).toBe(2);
+    expect(historyReads).toBe(1);
+    expect(documentReads).toBe(1);
+  },
+);

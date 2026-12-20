@@ -15,6 +15,16 @@
       "exempt": "person-only",
       "reason": "A person explicitly selects Station tools for the canonical Agent; agent tools cannot grant themselves this selection."
     },
+    "external-session-history-settings": {
+      "route": "PUT /api/orchestration/external-history/settings",
+      "exempt": "person-only",
+      "reason": "Whether Station may read each coding tool's local history is the owner's consent, given in Settings; the route refuses a request that may be an agent's."
+    },
+    "host-endpoint-check": {
+      "route": "POST /api/pairing/endpoint-check",
+      "exempt": "person-only",
+      "reason": "Connect a device checks an address a person typed before making a pairing code; `station environment offer --tailscale` checks the address it publishes."
+    },
     "host-reachability-publish": {
       "route": "POST /api/pairing/reachability/tailnet",
       "exempt": "person-only",
@@ -44,6 +54,26 @@
       "route": "GET /api/diagnostics/storage",
       "cli": ["storage"],
       "tools": ["storage_report"]
+    },
+    "task benchmark export": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/export",
+      "exempt": "person-only",
+      "reason": "Only the operator in person reviews and downloads Task content as benchmark files; a host CLI or agent call cannot present that witness."
+    },
+    "task benchmark inspect": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/inspect",
+      "missing": 6583,
+      "want": "station task benchmark inspect for suite and task files"
+    },
+    "task benchmark replay": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/replay/runs",
+      "exempt": "person-only",
+      "reason": "Only the operator in person confirms the scope, isolation and possible cost of running engines on a Task's benchmark case; a host CLI or agent call cannot present that witness."
+    },
+    "task benchmark replay verdict": {
+      "route": "POST /api/tasks/:taskId/benchmark/open-factory/replay/runs/:runId/arms/:index/verdict",
+      "exempt": "person-only",
+      "reason": "A verdict is the operator's own judgment of an arm's output, recorded as theirs; an agent cannot supply it."
     },
     "task resume": {
       "route": "POST /api/tasks/:taskId/resume",
@@ -188,6 +218,10 @@
     },
     "automation sources": {
       "tools": ["list_automation_sources"]
+    },
+    "automation stream-reset": {
+      "exempt": "person-only",
+      "reason": "Starts a stopped Automation stream again from now, which decides which GitHub items can start runs; only the operator in person may (AUTOMATION_OPERATOR_SURFACE has no MCP verb for it), so an agent can never move its own trigger's baseline."
     },
     "board move": {
       "tools": ["board_move"]
@@ -607,6 +641,10 @@
     "knowledge search": {
       "tools": ["search_knowledge"]
     },
+    "knowledge snapshot": {
+      "exempt": "client-local",
+      "reason": "Reads the operator's local credentials or file and writes a new local folder. Remote tools cannot request a snapshot."
+    },
     "knowledge status": {
       "missing": 4283,
       "want": "Knowledge_status"
@@ -626,6 +664,10 @@
     "mcp-clients revoke": {
       "exempt": "person-only",
       "reason": "External MCP client credentials (/api/orchestration/station-control/external-clients)."
+    },
+    "mcp-clients serve": {
+      "exempt": "local-host",
+      "reason": "Runs the local stdio MCP transport for a paired Station."
     },
     "media-tools download": {
       "exempt": "local-host",
@@ -913,6 +955,18 @@
     "secret-bindings unbind": {
       "exempt": "person-only",
       "reason": "Secret bindings hold credentials; only a person creates, reads or binds them."
+    },
+    "security audit": {
+      "exempt": "person-only",
+      "reason": "Reads Station's operator-only tamper-evident security audit log (/api/security/audit/events); never exposed to agents."
+    },
+    "security posture": {
+      "exempt": "person-only",
+      "reason": "Reads Station's live operator security posture (/api/security/posture); never exposed to agents."
+    },
+    "security verify": {
+      "exempt": "person-only",
+      "reason": "Verifies Station's HMAC-chained security audit log (/api/security/audit/verify); operator-only diagnostic."
     },
     "service install": {
       "exempt": "local-host",

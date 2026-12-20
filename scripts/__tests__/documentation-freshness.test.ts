@@ -11,6 +11,7 @@ import {
 } from '../docs-freshness-sweep.mjs';
 import {
   assertDocumentationFresh,
+  checkDocumentationFreshness,
   DOCS_FRESHNESS_ENV_KEYS,
   documentationFreshnessMode,
   freshnessBlocks,
@@ -96,7 +97,7 @@ describe('scoped documentation freshness (#2923)', () => {
     commit(f.root, 'migrate review ledger');
     git(f.root, ['switch', '-qc', 'feature']);
     f.write('src/a.ts', 'export const a = 2;\n');
-    commit(f.root, 'change source');
+    const sourceRevision = commit(f.root, 'change source');
     expect(
       record_(f.root, ['docs/a.md', '--note', 'Reviewed the changed source.'])
         .status,
@@ -104,7 +105,11 @@ describe('scoped documentation freshness (#2923)', () => {
     const noteCommit = commit(f.root, 'review changed source');
     const trace = join(makeTempDir('freshness-git-trace-'), 'trace.log');
     vi.stubEnv('GIT_TRACE', trace);
-    const first = resolveDocumentationFreshness({ root: f.root, env: scoped });
+    const first = resolveDocumentationFreshness({
+      root: f.root,
+      env: scoped,
+      explain: true,
+    });
     expect(first.appendOnly).toBe('verified');
     expect(first.sourceDrops).not.toContainEqual(
       expect.objectContaining(stale('review', 'docs/a.md', ['src/a.ts'])),
@@ -116,6 +121,23 @@ describe('scoped documentation freshness (#2923)', () => {
     expect(firstTrace).not.toMatch(
       /ls-tree -r -z main -- docs\/learn\/review-ledger/,
     );
+    expect(first.explanation?.context.head.commit).toBe(noteCommit);
+    expect(first.explanation?.context.resolvedBaseObservation.commit).toBe(
+      first.mergeBase,
+    );
+    expect(first.explanation?.context.baseLedgerRead).toEqual({
+      source: 'merge-base-state-reuse',
+      knownCommit: first.mergeBase,
+      atomicWithResolvedBaseObservation: false,
+    });
+    // Resource contract: explanation reuses the resolver's existing walks.
+    expect(firstTrace.match(/built-in: git rev-parse HEAD\r?\n/g)).toHaveLength(
+      1,
+    );
+    expect(
+      firstTrace.match(/built-in: git log --diff-merges=first-parent/g),
+    ).toHaveLength(1);
+    expect(firstTrace.match(/built-in: git log --no-merges/g)).toHaveLength(1);
     const coveredDelta = run(
       f.root,
       'record-documentation-review.mjs',
@@ -132,7 +154,11 @@ describe('scoped documentation freshness (#2923)', () => {
     const advanced = git(f.root, ['rev-parse', 'HEAD']);
     git(f.root, ['switch', 'feature']);
     writeFileSync(trace, '');
-    const second = resolveDocumentationFreshness({ root: f.root, env: scoped });
+    const second = resolveDocumentationFreshness({
+      root: f.root,
+      env: scoped,
+      explain: true,
+    });
     expect(second.appendOnly).toBe('verified');
     expect(second.mergeBase).not.toBe(advanced);
     expect(second.sourceDrops).toContainEqual(
@@ -140,6 +166,35 @@ describe('scoped documentation freshness (#2923)', () => {
     );
     expect(readFileSync(trace, 'utf8')).toMatch(
       /ls-tree -r -z main -- docs\/learn\/review-ledger/,
+    );
+    expect(second.explanation?.context.resolvedBaseObservation.commit).toBe(
+      advanced,
+    );
+    expect(second.explanation?.context.mergeBase.commit).toBe(first.mergeBase);
+    expect(second.explanation?.context.baseLedgerRead).toEqual({
+      source: 'symbolic-base-read',
+      knownCommit: null,
+      atomicWithResolvedBaseObservation: false,
+    });
+    const landed = second.explanation?.coverage.entries.find(
+      (entry) => entry.path === 'docs/a.md',
+    );
+    expect(landed?.storedCandidates).toContainEqual(
+      expect.objectContaining({
+        contextRevision: sourceRevision,
+        eligible: false,
+        excludedBy: ['base-branch'],
+      }),
+    );
+    expect(
+      landed?.inputs.find((input) => input.binding === 'src/a.ts'),
+    ).toMatchObject({
+      covered: false,
+      status: 'uncovered-no-added-note',
+      visited: [],
+    });
+    expect(readFileSync(trace, 'utf8')).not.toMatch(
+      /built-in: git log --diff-merges=first-parent/,
     );
     const uncoveredDelta = run(
       f.root,
@@ -384,13 +439,28 @@ describe('scoped documentation freshness (#2923)', () => {
     ]) {
       git(f.root, ['switch', '-qC', `candidate-${first}-${second}`, first]);
       expect(merge(f.root, second).status).toBe(0);
-      const candidate = check(f.root, queue);
+      const candidate = check(f.root, queue, true);
       expect(candidate.mode).toBe('advisory');
       expect(candidate.advisory).toEqual([
         stale('review', 'docs/a.md', ['src/a.ts']),
         stale('review', 'docs/b.md', ['src/b.ts']),
       ]);
       expect(candidate.status).toBe(0);
+      expect(candidate.explanation?.context).toMatchObject({
+        selectedMode: 'advisory',
+        effectiveMode: 'advisory',
+        modeReason: 'non-pr-event',
+        head: { status: 'not-observed', commit: null, site: 'not-observed' },
+        declaredBase: {
+          source: 'not-consulted',
+          display: null,
+          redacted: false,
+        },
+      });
+      expect(candidate.explanation?.coverage).toEqual({
+        status: 'not-applicable-mode-or-layout',
+        entries: [],
+      });
     }
   });
 
@@ -458,6 +528,8 @@ describe('scoped documentation freshness (#2923)', () => {
       data.sources[0].digest = 'f'.repeat(64);
     });
     const result = check(f.root, scoped);
+    expect(result.explanation).toBeUndefined();
+    expect(JSON.parse(result.stdout)).not.toHaveProperty('explanation');
     expect(result.status).toBe(1);
     expect(result.blocking).toEqual([
       stale('review', 'docs/b.md', ['src/b.ts']),
@@ -468,17 +540,69 @@ describe('scoped documentation freshness (#2923)', () => {
     const f = fixture();
     f.write('src/b.ts', 'export const b = 2;\n');
     commit(f.root, 'stale B on the only branch');
-    const result = check(f.root, {
-      STATION_DOCS_FRESHNESS_BASE: 'no-such-ref',
-    });
+    const result = check(
+      f.root,
+      {
+        STATION_DOCS_FRESHNESS_BASE: 'no-such-ref',
+      },
+      true,
+    );
     expect(result.status).toBe(1);
     expect(result.mode).toBe('strict');
     expect(result.blocking).toEqual([
       stale('review', 'docs/b.md', ['src/b.ts']),
     ]);
-    const bogus = check(f.root, { STATION_DOCS_FRESHNESS: 'bogus' });
+    expect(result.explanation?.context).toMatchObject({
+      selectedMode: 'scoped',
+      effectiveMode: 'strict',
+      modeReason: 'scope-unavailable',
+      head: { status: 'not-observed', commit: null, site: 'not-observed' },
+      declaredBase: {
+        source: 'STATION_DOCS_FRESHNESS_BASE',
+        display: '[redacted]',
+        redacted: true,
+      },
+      mergeBase: { status: 'not-computed', commit: null },
+      atomicSnapshot: false,
+    });
+    expect(result.stdout).not.toContain('no-such-ref');
+    const bogus = check(
+      f.root,
+      { STATION_DOCS_FRESHNESS: 'bogus-ENV_EXPLAIN_CANARY' },
+      true,
+    );
     expect(bogus.status).toBe(1);
-    expect(bogus.error).toBeDefined();
+    expect(bogus.error).toEqual({
+      code: 'error',
+      message:
+        'Documentation freshness could not be evaluated; details redacted.',
+    });
+    expect(bogus.explanation).toMatchObject({
+      status: 'unavailable-evaluation-error',
+      redacted: true,
+      context: {
+        head: { status: 'not-observed', commit: null, site: 'not-observed' },
+      },
+    });
+    expect(bogus.stdout).not.toContain('ENV_EXPLAIN_CANARY');
+    const invalidUsage = run(f.root, 'check-documentation-freshness.mjs', [
+      '--json',
+      '--explain',
+      '--unknown-ENV_EXPLAIN_CANARY',
+    ]);
+    expect(invalidUsage.status).toBe(1);
+    expect(JSON.parse(invalidUsage.stdout).error.code).toBe('error');
+    expect(invalidUsage.stdout + invalidUsage.stderr).not.toContain(
+      'ENV_EXPLAIN_CANARY',
+    );
+    const missingJson = run(f.root, 'check-documentation-freshness.mjs', [
+      '--explain',
+    ]);
+    expect(missingJson.status).toBe(1);
+    expect(missingJson.stdout).toBe('');
+    expect(missingJson.stderr.trim()).toBe(
+      'Documentation freshness could not be evaluated; details redacted.',
+    );
   });
 
   it('applies the same scope to learning captures, whose review no longer rewrites media.json', () => {
@@ -530,25 +654,33 @@ describe('scoped documentation freshness (#2923)', () => {
     'rewritten',
     'later-edit',
     'missing-base',
+    'dirty-binding',
+    'input-not-covered',
+    'working-note',
   ] as const)(
     'preserves actual supplied-state capture and source guards: %s',
-    (scenario) => {
+    async (scenario) => {
       const f = fixture();
       expect(
         run(f.root, 'migrate-review-ledger.mjs', ['--path-only']).status,
       ).toBe(0);
       commit(f.root, 'migrate guard fixture');
       const paths = ['docs/a.md', 'docs/learn/media/task.png'];
+      let outsideRevision: string | undefined;
       f.write(
         '.git/review-batch.json',
         JSON.stringify(
-          paths.map((path) => ({ path, note: 'Reviewed source.' })),
+          paths.map((path) => ({
+            path,
+            note: 'Reviewed source. NOTE_EXPLAIN_CANARY',
+            rereview: true,
+          })),
         ),
       );
       if (scenario === 'outside-range') {
         f.write('src/a.ts', 'export const a = 2;\n');
         f.write('src/ui.ts', 'export const ui = 2;\n');
-        commit(f.root, 'main source');
+        outsideRevision = commit(f.root, 'main source');
         expect(
           record_(f.root, ['--batch', '.git/review-batch.json']).status,
         ).toBe(0);
@@ -559,9 +691,16 @@ describe('scoped documentation freshness (#2923)', () => {
         text: f.read(`${REVIEW_LEDGER_DIR}/notes/${file}`),
       }));
       git(f.root, ['switch', '-qc', 'supplied-state']);
-      f.write('src/a.ts', 'export const a = 3;\n');
-      f.write('src/ui.ts', 'export const ui = 3;\n');
+      if (scenario === 'input-not-covered') {
+        expect(
+          record_(f.root, ['--batch', '.git/review-batch.json']).status,
+        ).toBe(0);
+        commit(f.root, 'fresh note before later source edits');
+      }
+      f.write('src/a.ts', 'export const a = 3; // SOURCE_EXPLAIN_CANARY\n');
+      f.write('src/ui.ts', 'export const ui = 3; // SOURCE_EXPLAIN_CANARY\n');
       const sourceRevision = commit(f.root, 'branch source');
+      let laterRevision: string | undefined;
       if (scenario === 'outside-range') {
         for (const { file, text } of oldNotes)
           f.write(
@@ -569,7 +708,11 @@ describe('scoped documentation freshness (#2923)', () => {
             text,
           );
         commit(f.root, 'copied main notes');
-      } else if (scenario !== 'missing' && scenario !== 'missing-base') {
+      } else if (
+        scenario !== 'missing' &&
+        scenario !== 'missing-base' &&
+        scenario !== 'input-not-covered'
+      ) {
         expect(
           record_(f.root, ['--batch', '.git/review-batch.json']).status,
         ).toBe(0);
@@ -583,11 +726,21 @@ describe('scoped documentation freshness (#2923)', () => {
           ]);
           expect(git(f.root, ['rev-parse', 'HEAD'])).not.toBe(sourceRevision);
         }
-        commit(f.root, 'branch notes');
+        if (scenario !== 'working-note') commit(f.root, 'branch notes');
+        if (scenario === 'valid') {
+          expect(
+            record_(f.root, ['--batch', '.git/review-batch.json']).status,
+          ).toBe(0);
+          commit(f.root, 'fresh rereview after covering note');
+        }
         if (scenario === 'later-edit') {
           f.write('src/a.ts', 'export const a = 4;\n');
           f.write('src/ui.ts', 'export const ui = 4;\n');
-          commit(f.root, 'later unreviewed source');
+          laterRevision = commit(f.root, 'later unreviewed source');
+        }
+        if (scenario === 'dirty-binding') {
+          f.write('src/a.ts', 'export const a = 4;\n');
+          f.write('src/ui.ts', 'export const ui = 4;\n');
         }
       }
       const state = readReviewState(f.root);
@@ -636,7 +789,7 @@ describe('scoped documentation freshness (#2923)', () => {
           freshnessRequirement(direct, owner.kind)(entry),
         );
       }
-      if (scenario === 'valid') {
+      if (scenario === 'valid' || scenario === 'working-note') {
         expect(supplied.sourceDrops).toEqual([]);
         expect(() =>
           assertDocumentationFresh({
@@ -644,6 +797,31 @@ describe('scoped documentation freshness (#2923)', () => {
             blocking: supplied.sourceDrops,
           }),
         ).not.toThrow();
+        if (scenario === 'valid') {
+          // A supplied policy is a real API input, not permission to rerun
+          // resolution or reuse its prior explanation as this call's evidence.
+          const suppliedCheck = await checkDocumentationFreshness({
+            root: f.root,
+            env: { STATION_DOCS_FRESHNESS: 'must-not-resolve' },
+            policy: supplied,
+            explain: true,
+          });
+          expect(suppliedCheck.blocking).toEqual([]);
+          expect(suppliedCheck.explanation?.context).toMatchObject({
+            modeReason: 'supplied-policy',
+            head: {
+              status: 'not-observed',
+              commit: null,
+              site: 'not-observed',
+            },
+            declaredBase: { source: 'not-consulted', display: null },
+            mergeBase: { status: 'not-computed', commit: null },
+          });
+          expect(suppliedCheck.explanation?.coverage).toEqual({
+            status: 'supplied-policy-unobserved',
+            entries: [],
+          });
+        }
       } else {
         if (scenario === 'missing-base') {
           expect(supplied.mode).toBe('strict');
@@ -673,6 +851,142 @@ describe('scoped documentation freshness (#2923)', () => {
             blocking: supplied.sourceDrops,
           }),
         ).toThrow('Documentation review needs refresh');
+      }
+      const cli = check(
+        f.root,
+        { ...env, EXPLAIN_ENV_CANARY: 'ENV_EXPLAIN_CANARY' },
+        true,
+      );
+      expect(cli.status).toBe(
+        scenario === 'valid' || scenario === 'working-note' ? 0 : 1,
+      );
+      expect(cli.explanation?.schemaVersion).toBe(1);
+      expect(cli.stdout).not.toContain('NOTE_EXPLAIN_CANARY');
+      expect(cli.stdout).not.toContain('SOURCE_EXPLAIN_CANARY');
+      expect(cli.stdout).not.toContain('ENV_EXPLAIN_CANARY');
+      if (scenario === 'missing-base') {
+        expect(cli.appendOnly).toBe('NOT_VERIFIED');
+        expect(cli.explanation?.context).toMatchObject({
+          selectedMode: 'scoped',
+          effectiveMode: 'strict',
+          modeReason: 'scope-unavailable',
+          head: { status: 'not-observed', commit: null, site: 'not-observed' },
+          declaredBase: { display: '[redacted]', redacted: true },
+        });
+        expect(cli.explanation?.coverage).toEqual({
+          status: 'unavailable',
+          entries: [],
+        });
+        expect(cli.explanation?.problems).toContainEqual(
+          expect.objectContaining({
+            kind: 'note',
+            path: `${REVIEW_LEDGER_DIR}/notes`,
+            rule: 'append-only-unverified',
+            problemPresent: true,
+            problem: expect.objectContaining({
+              code: 'append-only-unverified',
+              detailState: 'detail-redacted',
+            }),
+          }),
+        );
+        expect(cli.stdout).not.toContain('absent-review-base');
+      } else {
+        expect(cli.explanation?.context.head.commit).toBe(
+          git(f.root, ['rev-parse', 'HEAD']),
+        );
+        expect(cli.explanation?.context.atomicSnapshot).toBe(false);
+        expect(cli.blocking).toEqual(
+          scenario === 'valid' || scenario === 'working-note'
+            ? []
+            : [
+                stale('review', 'docs/a.md', ['src/a.ts']),
+                stale('capture', 'docs/learn/media/task.png', ['src/ui.ts']),
+              ],
+        );
+        for (const [path, binding] of [
+          ['docs/a.md', 'src/a.ts'],
+          ['docs/learn/media/task.png', 'src/ui.ts'],
+        ]) {
+          const entry = cli.explanation?.coverage.entries.find(
+            (item) => item.path === path,
+          );
+          const input = entry?.inputs.find((item) => item.binding === binding);
+          expect(input).toBeDefined();
+          if (scenario === 'missing') {
+            expect(input).toMatchObject({
+              covered: false,
+              status: 'uncovered-no-added-note',
+              visited: [],
+            });
+          } else {
+            const expectedReason = {
+              valid: 'accepted',
+              'outside-range': 'context-outside-range',
+              rewritten: 'context-outside-range',
+              'later-edit': 'later-input-change',
+              'dirty-binding': 'dirty-binding',
+              'input-not-covered': 'input-not-covered',
+              'working-note': 'accepted-uncommitted-at-head',
+            }[scenario];
+            expect(input?.visited.map((item) => item.outcome)).toEqual([
+              expectedReason,
+            ]);
+            if (scenario === 'valid') {
+              expect(input?.acceptedAddedOrdinal).toBe(0);
+              expect(input?.unvisitedAddedSuffix).toEqual({
+                startOrdinal: 1,
+                count: 1,
+                status: 'unevaluated-short-circuit',
+              });
+            } else if (scenario === 'later-edit') {
+              expect(input?.visited[0].facts).toMatchObject({
+                changedLater: true,
+                firstChangedCommit: laterRevision,
+                comparatorVisits: 1,
+              });
+            } else if (
+              scenario === 'dirty-binding' ||
+              scenario === 'input-not-covered'
+            ) {
+              expect(input?.visited[0].facts).toMatchObject({
+                introduced: 'not-evaluated',
+                contextValid: 'not-evaluated',
+                laterTouches: 'not-evaluated',
+                changedLater: 'not-evaluated',
+              });
+              if (scenario === 'input-not-covered')
+                expect(input?.visited[0].facts.dirtyBinding).toBe(
+                  'not-evaluated',
+                );
+            } else if (scenario === 'working-note') {
+              expect(input?.visited[0].facts).toMatchObject({
+                introduced: null,
+                validityTest: 'head-equality',
+                contextValid: true,
+                laterTouches: 'not-evaluated',
+              });
+            } else {
+              expect(input?.visited[0].facts).toMatchObject({
+                contextValid: false,
+                changedLater: false,
+                rangeMembershipAtRejection: false,
+              });
+              expect(
+                cli.explanation?.problems.find((item) => item.path === path)
+                  ?.problem.contextRevisions,
+              ).toContain(
+                scenario === 'rewritten' ? sourceRevision : outsideRevision,
+              );
+            }
+          }
+          if (scenario === 'outside-range')
+            expect(entry?.storedCandidates).toContainEqual(
+              expect.objectContaining({
+                eligible: false,
+                excludedBy: ['merge-base', 'base-branch'],
+              }),
+            );
+        }
       }
     },
   );
@@ -1240,6 +1554,18 @@ describe('merge-queue-friendly review ledger layout (#2936)', () => {
       const refused = check(f.root, strict);
       expect(refused.status).toBe(1);
       expect(refused.error).toMatchObject({ code, file });
+      const explained = check(f.root, strict, true);
+      expect(explained.status).toBe(1);
+      expect(explained.error).toEqual({
+        code,
+        message:
+          'Documentation freshness could not be evaluated; details redacted.',
+      });
+      expect(explained.explanation).toMatchObject({
+        status: 'unavailable-evaluation-error',
+        redacted: true,
+      });
+      expect(explained.stdout).not.toContain(file);
       git(f.root, ['checkout', '--', REVIEW_LEDGER_DIR]);
       rmSync(join(f.root, REVIEW_LEDGER_DIR, 'stray.json'), { force: true });
       expect(check(f.root, strict).status).toBe(0);

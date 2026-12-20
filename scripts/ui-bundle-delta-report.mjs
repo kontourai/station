@@ -1,33 +1,25 @@
 /**
  * Per-change UI entry-bundle delta, reported and never enforced (#1703).
  *
- * The ceiling in `scripts/ui-bundle-budget.json` is a round number with
- * headroom, so it says nothing about who added which bytes: the lane that
- * crosses it pays for growth since the last raise. This report restores the
- * attribution by measuring the entry bundle of the change's merge base and
- * of the candidate, and printing the difference as a step-summary line and a
- * `::notice` annotation on the pull request.
+ * Attributes normalized gzip growth by comparing the candidate's entry bundle
+ * with its base. Runs on same-repository PRs in the report-only
+ * ui-bundle-delta job. The cold Home probe reuses those builds and writes
+ * regression=true for fast-checks to enforce before the authoritative
+ * queue comparison (station#6061).
  *
- * It runs as its own non-required CI job (`ui-bundle-delta` in ci.yml), off
- * the critical path of the required `fast-checks`, and exits zero once
- * started (the job's own timeout is the one thing it cannot outrun). The
- * ceiling is enforced by fast-checks' `npm run build:ui` and the merge-queue
- * candidate, not here. Scoping runs first and needs no installed
- * dependencies, so a pull request that touches no UI build input finishes in
- * seconds. A measurement that
- * cannot be taken is reported as a notice that names why — not a silent
- * skip, which would read the same as "no growth", and not a red, which would
- * turn a diagnostic into a gate.
+ * Scoping runs before dependency installation. If a measurement fails,
+ * the job reports why in a notice.
  *
- * The candidate is installed and built in the current checkout; the merge
- * base in its own worktree with its OWN node_modules: `@kontourai/*`
+ * Hosted runs compose the PR with the fetched base. Local runs measure
+ * the working tree. Each side builds with its OWN node_modules: `@kontourai/*`
  * workspace packages resolve through node_modules into the tree's
  * `packages/`, so a borrowed node_modules measures a plausible, wrong number
- * (station#2776). Both builds run in observe mode, so an over-ceiling tree
+ * (station#2776). Both builds run in observe mode, so an over-budget CSS build
  * still yields a measurement, and both are measured by the same
  * `measureEntryBundle`, so the two numbers share one definition.
  */
 import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import { appendFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -39,7 +31,7 @@ import { measureEntryBundle } from './ui-bundle-budget.mjs';
 
 /**
  * Everything the Vite build reads, from `vite.config.ts`: root `src-ui`, the
- * `@shared` alias, and the three workspace packages aliased straight to their
+ * `@shared` alias, and the workspace packages aliased straight to their
  * TypeScript sources. Manifests and patches are inputs too — a dependency
  * bump changes the bundle without touching a single source file.
  */
@@ -49,6 +41,8 @@ export const UI_BUILD_INPUT_PREFIXES = Object.freeze([
   'src-shared/',
   'packages/sdk/src/',
   'packages/connect/src/',
+  'packages/basis-pane/src/',
+  'packages/board-pane/src/',
   'packages/contracts/src/',
 ]);
 
@@ -65,7 +59,13 @@ const UI_BUILD_INPUT_FILES = Object.freeze([
 /** Does one repo-relative path feed the UI build? */
 export function isUiBuildInput(path) {
   const normalized = String(path).replaceAll('\\', '/');
-  if (!normalized) return false;
+  if (
+    !normalized ||
+    /(?:^|\/)(?:__tests__\/|AGENTS\.md$|CLAUDE\.md$)|\.(?:test|spec)\.tsx?$/.test(
+      normalized,
+    )
+  )
+    return false;
   if (UI_BUILD_INPUT_FILES.includes(normalized)) return true;
   // Trailing slashes are load-bearing: `src-ui/` must not match `src-uix/`.
   return UI_BUILD_INPUT_PREFIXES.some((prefix) =>
@@ -85,11 +85,16 @@ function describeField(label, baseBytes, candidateBytes) {
   return `${label} ${formatSignedBytes(candidateBytes - baseBytes)} B (${numberFormat.format(baseBytes)} → ${numberFormat.format(candidateBytes)})`;
 }
 
-export function formatDeltaLine({ base, candidate, baseSha }) {
+export function formatDeltaLine({
+  base,
+  candidate,
+  baseSha,
+  composed = false,
+}) {
   return (
     `UI entry bundle: ${describeField('JS', base.entryJsGzipBytes, candidate.entryJsGzipBytes)}, ` +
     `${describeField('CSS', base.entryCssGzipBytes, candidate.entryCssGzipBytes)} ` +
-    `gzip vs merge-base ${baseSha.slice(0, 12)}`
+    `gzip vs ${composed ? 'PR base' : 'merge-base'} ${baseSha.slice(0, 12)}`
   );
 }
 
@@ -156,9 +161,30 @@ export function runDeltaReport(deps) {
     };
   }
 
+  if (deps.comparisonBase) {
+    try {
+      const target = deps.comparisonBase();
+      return withComposedCandidate(target, baseSha, (root) =>
+        measurePair(deps, matched, target, root),
+      );
+    } catch (error) {
+      return {
+        kind: 'unmeasured',
+        line: formatUnmeasuredLine(
+          `could not compose the PR with its base (${errorMessage(error)})`,
+        ),
+      };
+    }
+  }
+  return measurePair(deps, matched, baseSha);
+}
+
+/** @param {string} [root] */
+function measurePair(deps, matched, baseSha, root) {
+  const composed = root !== undefined;
   let candidate;
   try {
-    candidate = deps.measureCandidate();
+    candidate = deps.measureCandidate(root);
   } catch (error) {
     return {
       kind: 'unmeasured',
@@ -170,19 +196,21 @@ export function runDeltaReport(deps) {
 
   let base;
   try {
-    base = deps.measureBase(baseSha);
+    base = composed
+      ? deps.measureBase(baseSha, root)
+      : deps.measureBase(baseSha);
   } catch (error) {
     return {
       kind: 'unmeasured',
       line: formatUnmeasuredLine(
-        `merge-base ${baseSha.slice(0, 12)} could not be built and measured (${errorMessage(error)})`,
+        `${composed ? 'PR base' : 'merge-base'} ${baseSha.slice(0, 12)} could not be built and measured (${errorMessage(error)})`,
       ),
     };
   }
 
   return {
     kind: 'delta',
-    line: `${formatDeltaLine({ base, candidate, baseSha })}; inputs: ${describeMatches(matched)}`,
+    line: `${formatDeltaLine({ base, candidate, baseSha, composed })}; inputs: ${describeMatches(matched)}`,
   };
 }
 
@@ -197,11 +225,10 @@ function git(args, options = {}) {
 
 /**
  * Bounds a hang, not the measured cost (hosted runners: ~48s install, ~19s
- * build per side). Four npm steps at this bound must fit inside the job's
- * 30-minute timeout, so a hang ends in this script's notice rather than in
- * the job being killed red with nothing said.
+ * build per side). Two installs, two builds, Chromium and the probe have
+ * 24 minutes combined, leaving six for setup and cleanup in the PR job.
  */
-const STEP_TIMEOUT_MS = 6 * 60 * 1000;
+const STEP_TIMEOUT_MS = 4 * 60 * 1000;
 
 function runNpm(args, cwd, env) {
   const npm = npmInvocation(args);
@@ -245,7 +272,43 @@ function installBuildAndMeasure(root) {
   return measureEntryBundle(join(root, DELTA_BUILD_DIR));
 }
 
-function measureMergeBase(baseSha) {
+// Full-history checkout can be much newer than the queued PR event. Use
+// that tip only on a fast-forward of the event base, never an unrelated ref.
+function comparisonBase(ref, env) {
+  const pinned = git(['rev-parse', '--verify', `${ref}^{commit}`]);
+  if (env.GITHUB_BASE_REF !== 'main') return pinned;
+  try {
+    const tip = git([
+      'rev-parse',
+      '--verify',
+      'refs/remotes/origin/main^{commit}',
+    ]);
+    return git(['merge-base', pinned, tip]) === pinned ? tip : pinned;
+  } catch {
+    // Missing remote ref or unrelated history. The event base is pinned.
+    return pinned;
+  }
+}
+
+function withComposedCandidate(target, fork, measure) {
+  if (target === fork) return measure(process.cwd());
+  // Resolve conflicts before either install. Build a disposable checkout
+  // without moving HEAD or writing the user's index, even on failure.
+  const tree = git(['merge-tree', '--write-tree', target, 'HEAD']);
+  const root = join(
+    process.env.RUNNER_TEMP || tmpdir(),
+    `station-ui-pr-${randomUUID()}`,
+  );
+  git(['worktree', 'add', '--detach', '--no-checkout', root, 'HEAD']);
+  try {
+    git(['-C', root, 'read-tree', '--reset', '-u', tree]);
+    return measure(root);
+  } finally {
+    git(['worktree', 'remove', '--force', root]);
+  }
+}
+
+function measureComparisonBase(baseSha, candidateRoot = process.cwd()) {
   const root = join(
     process.env.RUNNER_TEMP || tmpdir(),
     `station-ui-bundle-base-${baseSha.slice(0, 12)}`,
@@ -263,7 +326,31 @@ function measureMergeBase(baseSha) {
   // after its directory was deleted by hand.
   git(['worktree', 'add', '--force', '--detach', root, baseSha]);
   try {
-    return installBuildAndMeasure(root);
+    const measurement = installBuildAndMeasure(root);
+    // Both independently installed production builds exist only here. Keep
+    // the exact queue check authoritative, including its approval handling.
+    if (process.env.GITHUB_EVENT_NAME === 'pull_request_target') {
+      try {
+        runNpm(['run', 'install:playwright:ci'], candidateRoot, process.env);
+        runNpm(
+          [
+            'run',
+            'ui:first-paint',
+            '--',
+            join(root, DELTA_BUILD_DIR),
+            join(candidateRoot, DELTA_BUILD_DIR),
+          ],
+          candidateRoot,
+          process.env,
+        );
+      } catch (error) {
+        console.log(
+          '::warning title=Cold Home preflight::Confirmed growth blocks admission without owner approval. Check the probe log for a regression or measurement error. ' +
+            escapeCommandData(errorMessage(error)),
+        );
+      }
+    }
+    return measurement;
   } finally {
     try {
       git(['worktree', 'remove', '--force', root]);
@@ -275,12 +362,17 @@ function measureMergeBase(baseSha) {
 }
 
 export function defaultDeps(env = process.env) {
+  const baseRef = env.STATION_UI_BUNDLE_DELTA_BASE || 'origin/main';
   return {
-    baseRef: env.STATION_UI_BUNDLE_DELTA_BASE || 'origin/main',
+    baseRef,
+    comparisonBase:
+      env.GITHUB_EVENT_NAME === 'pull_request_target'
+        ? () => comparisonBase(baseRef, env)
+        : undefined,
     mergeBase: (ref) => git(['merge-base', ref, 'HEAD']),
     changedPaths: (baseSha) => changedPathsSince(baseSha),
-    measureCandidate: () => installBuildAndMeasure(process.cwd()),
-    measureBase: measureMergeBase,
+    measureCandidate: (root = process.cwd()) => installBuildAndMeasure(root),
+    measureBase: measureComparisonBase,
   };
 }
 

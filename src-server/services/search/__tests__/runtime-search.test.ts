@@ -10,6 +10,7 @@ import {
 import {
   UNIFIED_SEARCH_V1,
   type UnifiedSearchMessagePageOutcome,
+  type UnifiedSearchResponse,
 } from '@kontourai/station-contracts/unified-search';
 import { Hono } from 'hono';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -17,10 +18,12 @@ import { readJson } from '../../../__test-utils__/read-json.js';
 import { awaitSessionAttachmentSettled } from '../../../__test-utils__/session-runtime-barriers.js';
 import { createSearchRoutes } from '../../../routes/search.js';
 import { requiredPairingScope } from '../../../security/pairing-route-scopes.js';
+import { createAutomationChatHold } from '../../automation/automation-chat-hold.js';
 import { EventBus } from '../../orchestration/event-bus.js';
 import { EventStore } from '../../orchestration/event-store.js';
 import { OrchestrationService } from '../../orchestration/orchestration-service.js';
 import { TaskGraphService } from '../../projects/task-graph-service.js';
+import type { LinkedPullRequestSearchSource } from '../linked-pull-request-search.js';
 import { createRuntimeSearch } from '../runtime-search.js';
 
 const cleanup: Array<() => Promise<void>> = [];
@@ -30,7 +33,15 @@ afterEach(async () => {
 async function fixture(
   hosted = false,
   options: {
+    automationChatHold?: Parameters<
+      typeof createSearchRoutes
+    >[1]['automationChatHold'];
     logger?: Parameters<typeof createRuntimeSearch>[0]['logger'];
+    memberCatalog?: {
+      readable: { id: string; slug: string }[];
+      hidden: { id: string; slug: string }[];
+    };
+    snapshots?: LinkedPullRequestSearchSource['snapshots'];
   } = {},
 ) {
   const home = mkdtempSync(join(tmpdir(), 'station-search-routes-'));
@@ -70,18 +81,29 @@ async function fixture(
   const tasks = createTasks.mock.results[0].value;
   let authority = sessionReadAuthorityFromRequest('user', undefined, undefined);
   let current = true;
+  const projects = [
+    { id: 'project-alpha', slug: 'alpha' },
+    { id: 'project-alpha-site', slug: 'alpha-site' },
+    { id: 'project-other', slug: 'other' },
+  ];
   const app = new Hono().route(
     '/api/search',
     createSearchRoutes(search, {
+      ...(options.automationChatHold
+        ? { automationChatHold: options.automationChatHold }
+        : {}),
+      linkedPullRequests: () =>
+        options.snapshots
+          ? { history: store, orchestration, snapshots: options.snapshots }
+          : undefined,
       readAuthorityForRequest: () => authority,
       isRequestPrincipalCurrent: () => current,
-      projects: {
-        listProjects: () => [
-          { id: 'project-alpha', slug: 'alpha' },
-          { id: 'project-alpha-site', slug: 'alpha-site' },
-          { id: 'project-other', slug: 'other' },
-        ],
-      },
+      usesOperatorProjectRules: async () => !options.memberCatalog,
+      listProjects: () =>
+        options.memberCatalog
+          ? [...options.memberCatalog.readable, ...options.memberCatalog.hidden]
+          : projects,
+      readableProjects: async () => options.memberCatalog?.readable ?? projects,
     }),
   );
   cleanup.push(async () => {
@@ -159,6 +181,131 @@ const query = { version: UNIFIED_SEARCH_V1, query: 'cobalt' };
 const pageReply = async (response: Response) =>
   (await readJson<{ data: UnifiedSearchMessagePageOutcome }>(response)).data;
 describe('runtime search HTTP composition', () => {
+  test('linked PR search reads one authorized batch beyond the first inventory page and respects project and result limits', async () => {
+    const snapshots = vi.fn<LinkedPullRequestSearchSource['snapshots']>(
+      (ids) =>
+        new Map(
+          ids
+            .filter((id) => id.startsWith('associated'))
+            .map((id) => [
+              id,
+              [
+                {
+                  ref: '5593',
+                  host: 'github.com',
+                  repository: { owner: 'org', name: 'repo' },
+                  provider: 'github',
+                  source: 'task-declared',
+                  observedAt: '2026-09-03T00:00:00Z',
+                  status: {
+                    state: 'current',
+                    title: 'Pin Actions dependencies',
+                    pullRequestState: 'MERGED',
+                    checks: 'failing',
+                  },
+                },
+              ],
+            ]),
+        ),
+    );
+    const f = await fixture(false, { snapshots });
+    function record(threadId: string, projectSlug: string) {
+      f.store.upsertSession({
+        provider: 'claude',
+        threadId,
+        status: 'ready',
+        createdAt: '2026-09-03T00:00:00Z',
+        updatedAt: '2026-09-03T00:00:01Z',
+      });
+      f.message(threadId, projectSlug);
+    }
+    for (let i = 0; i < 105; i++) record('recent-' + i, 'alpha');
+    record('associated', 'alpha');
+    record('associated-other', 'alpha-site');
+    record('associated-denied', 'alpha');
+    expect(
+      f.store.listConversationHistoryPage({ ownerUserId: 'user', limit: 500 })
+        .records,
+    ).toHaveLength(108);
+    expect(f.store.readConversationProjectSlug('associated')).toBe('alpha');
+    const mayRead = f.orchestration.canUserReadConversation.bind(
+      f.orchestration,
+    );
+    vi.spyOn(f.orchestration, 'canUserReadConversation').mockImplementation(
+      (id, authority) => id !== 'associated-denied' && mayRead(id, authority),
+    );
+    const search = async (text: string, kinds = ['session']) => {
+      const response = await f.request({
+        ...query,
+        query: text,
+        filters: { kinds, projectId: 'project-alpha' },
+      });
+      expect(response.status).toBe(200);
+      return (await readJson<{ data: UnifiedSearchResponse }>(response)).data;
+    };
+    for (const text of [
+      '5593',
+      'dependencies PIN',
+      'https://github.com/org/repo/pull/5593',
+    ]) {
+      snapshots.mockClear();
+      expect(await search(text)).toMatchObject({
+        state: 'complete',
+        results: [
+          {
+            kind: 'session',
+            id: 'associated',
+            scope: { projectId: 'alpha', sessionId: 'associated' },
+            snippet: '#5593 Pin Actions dependencies · org/repo · Merged',
+            openIntent: {
+              kind: 'station-resource',
+              resourceKind: 'session',
+              resourceId: 'associated',
+            },
+          },
+        ],
+      });
+      expect(snapshots).toHaveBeenCalledOnce();
+      expect(snapshots.mock.calls[0]![0].slice(100)).toContain('associated');
+      expect(snapshots.mock.calls[0]![0]).not.toContain('associated-other');
+      expect(snapshots.mock.calls[0]![0]).not.toContain('associated-denied');
+    }
+    expect((await search('other/repo#5593')).results).toEqual([]);
+    snapshots.mockClear();
+    await search('5593', ['task', 'message']);
+    expect(snapshots).not.toHaveBeenCalled();
+    for (let i = 0; i < 9; i++) record('associated-' + i, 'alpha');
+    const window = await search('#5593');
+    expect(window.state).toBe('partial');
+    expect(window.results).toHaveLength(8);
+    snapshots.mockImplementation(() => {
+      throw new Error('snapshot read failed');
+    });
+    const partial = await search('cobalt', ['message', 'session']);
+    expect(partial.results.some((row) => row.kind === 'message')).toBe(true);
+    expect(partial.sources).toContainEqual(
+      expect.objectContaining({
+        providerId: 'station.linked-pull-requests',
+        state: 'unavailable',
+      }),
+    );
+  });
+
+  test('hosted search does not read the personal linked PR source', async () => {
+    const snapshots = vi.fn(() => new Map());
+    const f = await fixture(true, { snapshots });
+    f.hosted('alpha');
+    const response = await f.request({
+      ...query,
+      filters: { kinds: ['session'] },
+    });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toMatchObject({
+      data: { state: 'restricted', results: [] },
+    });
+    expect(snapshots).not.toHaveBeenCalled();
+  });
+
   test('reads canonical exact message pages, never index text, and fences content changes', async () => {
     const f = await fixture();
     f.store.upsertSession({
@@ -417,40 +564,146 @@ describe('runtime search HTTP composition', () => {
     expect(f.createTasks).toHaveBeenCalledTimes(1);
     expect(f.createTranscripts).toHaveBeenCalledTimes(1);
   });
-  test('a Project filter given as the id scopes like its slug, and one naming no Project is refused', async () => {
+  test('Task search matches Project id and slug in both directions and preserves each stored open locator', async () => {
     const f = await fixture();
-    await f.graph.createTask({
+    const bySlug = await f.graph.createTask({
       projectId: 'alpha',
-      title: 'cobalt task',
+      title: 'cobalt by slug',
+      createdBy: 'user',
+    });
+    const byId = await f.graph.createTask({
+      projectId: 'project-alpha',
+      title: 'cobalt by id',
       createdBy: 'user',
     });
     await f.graph.createTask({
       projectId: 'alpha-site',
-      title: 'cobalt task in a longer slug',
+      title: 'cobalt from a different Project',
       createdBy: 'user',
     });
     f.message('prefixed', 'alpha-site');
     f.message('wanted', 'alpha');
-    const byId = (await (
-      await f.request({ ...query, filters: { projectId: 'project-alpha' } })
-    ).json()) as any;
-    expect(byId.data.state).toBe('complete');
-    expect(
-      byId.data.results.map((row: any) => [row.kind, row.scope.projectId]),
-    ).toEqual(
-      expect.arrayContaining([
-        ['task', 'alpha'],
-        ['message', 'alpha'],
-      ]),
-    );
-    expect(
-      byId.data.results.every((row: any) => row.scope.projectId === 'alpha'),
-    ).toBe(true);
-    const unknown = await f.request({
-      ...query,
-      filters: { projectId: 'no-such-project' },
+    for (const projectId of ['alpha', 'project-alpha']) {
+      const response = await f.request({ ...query, filters: { projectId } });
+      const wire = (await response.json()) as any;
+      expect(wire.data.state).toBe('complete');
+      expect(
+        wire.data.results.map((row: any) => [row.kind, row.scope.projectId]),
+      ).toEqual(
+        expect.arrayContaining([
+          ['task', 'alpha'],
+          ['task', 'project-alpha'],
+          ['message', 'alpha'],
+        ]),
+      );
+      expect(wire.data.results).toHaveLength(3);
+      for (const task of [bySlug, byId]) {
+        const hit = wire.data.results.find((row: any) => row.id === task.id);
+        const opened = await f.request(hit.openIntent, '/resolve-open');
+        expect(await opened.json()).toMatchObject({
+          data: {
+            state: 'resolved',
+            target: { projectId: task.projectId, taskId: task.id },
+          },
+        });
+      }
+    }
+  });
+
+  test('a readable slug that shadows a hidden Project id cannot expose its Tasks', async () => {
+    const shared = { id: 'shared-id', slug: 'hidden-id' };
+    const hidden = { id: 'hidden-id', slug: 'hidden-project' };
+    const f = await fixture(false, {
+      memberCatalog: { readable: [shared], hidden: [hidden] },
     });
-    expect(unknown.status).toBe(400);
+    const visibleTask = await f.graph.createTask({
+      projectId: shared.id,
+      title: 'cobalt shared',
+    });
+    const hiddenTask = await f.graph.createTask({
+      projectId: hidden.id,
+      title: 'cobalt private',
+    });
+    for (const filters of [
+      { kinds: ['task'] },
+      { kinds: ['task'], projectId: shared.id },
+    ]) {
+      const response = await f.request({ ...query, filters });
+      const data = (
+        await readJson<{ data: { results: Array<{ id: string }> } }>(response)
+      ).data;
+      expect(data.results.map(({ id }) => id)).toEqual([visibleTask.id]);
+    }
+    const refResponse = async (projectId: string) => {
+      const response = await f.request({ ...query, filters: { projectId } });
+      return [response.status, [...response.headers], await response.text()];
+    };
+    expect(await refResponse(shared.slug)).toEqual(
+      await refResponse('missing'),
+    );
+    const open = (taskId: string) =>
+      f.request(
+        { kind: 'task', projectId: shared.slug, taskId },
+        '/resolve-open',
+      );
+    expect(await (await open(hiddenTask.id)).text()).toBe(
+      await (await open('missing')).text(),
+    );
+  });
+
+  test('project search omits held messages for a paired Station and keeps them visible to a person', async () => {
+    let peer = true;
+    const f = await fixture(false, {
+      automationChatHold: createAutomationChatHold({
+        conversationForSession: () => undefined,
+        conversationSessions: () => [],
+        ruleStartFor: (sessionId) =>
+          sessionId === 'held' ? { taskId: 'rule-task' } : undefined,
+        peerStationRequest: () => peer,
+      }),
+    });
+    f.message('held', 'alpha');
+    f.message('ordinary', 'alpha');
+    f.message('elsewhere', 'other');
+    const sessions = async () => {
+      const response = await f.request({
+        ...query,
+        filters: { projectId: 'project-alpha', kinds: ['message'] },
+      });
+      expect(response.status).toBe(200);
+      const { data } = await readJson<{ data: UnifiedSearchResponse }>(
+        response,
+      );
+      expect(data.state).toBe('complete');
+      return data.results.map((hit) => hit.scope?.sessionId).sort();
+    };
+
+    expect(await sessions()).toEqual(['ordinary']);
+    peer = false;
+    expect(await sessions()).toEqual(['held', 'ordinary']);
+  });
+
+  test('an unknown projectId answers 400 project_not_found', async () => {
+    const f = await fixture();
+    const response = await f.request({
+      ...query,
+      filters: { projectId: 'missing' },
+    });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({
+      success: false,
+      error: 'Unknown project',
+      code: 'project_not_found',
+    });
+  });
+
+  test('a client-supplied filters.projectRefs is refused at the public route', async () => {
+    const f = await fixture();
+    const response = await f.request({
+      ...query,
+      filters: { projectRefs: ['alpha'] },
+    });
+    expect(response.status).toBe(400);
   });
 
   test('hosted composition never invokes Task search and excludes wrong tenant messages', async () => {

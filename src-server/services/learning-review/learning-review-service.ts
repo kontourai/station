@@ -19,6 +19,7 @@ import type {
   LearningReviewRevisionRef,
   LearningReviewSourceSelection,
 } from '@kontourai/station-contracts/learning-review';
+import { isProjectLesson } from './published-lessons.js';
 
 export interface LearningLifecycleOwnerPort {
   version: string;
@@ -42,13 +43,12 @@ export interface LearningProposalSource {
 }
 
 function requirePreparedSource(
-  selection: LearningReviewSourceSelection,
   expected: LearningReviewRevisionRef | undefined,
   source: LearningProposalSource,
 ) {
-  if (!expected && selection.kind !== 'rated-feedback') return;
   if (
     !expected ||
+    source.supporting.length !== 1 ||
     !source.supporting.some(
       (reference) =>
         reference.authority === expected.authority &&
@@ -464,8 +464,14 @@ export class LearningReviewService {
       source.scope.kind !== scope.kind ||
       source.scope.id !== scope.id
     )
-      throw new Error('Learning source unavailable');
-    requirePreparedSource(input.source, input.expectedSourceRef, source);
+      throw Object.assign(new Error('Learning source unavailable'), {
+        code: 'restricted',
+      });
+    requirePreparedSource(input.expectedSourceRef, source);
+    if (input.publishToProject && input.source.kind !== 'task-standing')
+      throw Object.assign(new Error('Only Task lessons can be published'), {
+        code: 'invalid',
+      });
     const receipt = await this.owner.apply({
       intentId: input.intentId,
       learningId: input.learningId,
@@ -481,7 +487,12 @@ export class LearningReviewService {
         supporting: source.supporting,
         counter: source.counter,
         conflicts: source.conflicts,
-        targets: source.targets,
+        targets: input.publishToProject
+          ? source.targets.map((target) => ({
+              ...target,
+              kind: 'project-lesson',
+            }))
+          : source.targets,
       },
     });
     return {
@@ -499,7 +510,25 @@ export class LearningReviewService {
     if (this.owner.version !== 'knowledge.learning/v1')
       throw new Error('Learning owner version unsupported');
     let receipt: KnowledgeLearningReceipt;
-    if (input.action === 'observe-effect' && 'source' in input) {
+    if (input.action === 'activate') {
+      const current = await this.owner.get(scope, id);
+      if (current.state !== 'available')
+        throw Object.assign(new Error('Learning unavailable'), {
+          code: 'restricted',
+        });
+      const publishes = isProjectLesson(current.record);
+      if (publishes !== Boolean(input.publishToProject))
+        throw Object.assign(new Error('Confirm the reviewed audience'), {
+          code: 'conflict',
+        });
+      receipt = await this.owner.apply({
+        action: 'activate',
+        intentId: input.intentId,
+        expectedRevision: input.expectedRevision,
+        learningId: id,
+        scope,
+      });
+    } else if (input.action === 'observe-effect' && 'source' in input) {
       const source = await this.source(input.source, scope);
       if (
         !source ||
@@ -508,7 +537,8 @@ export class LearningReviewService {
         source.supporting.length !== 1
       )
         throw new Error('Effect source unavailable');
-      requirePreparedSource(input.source, input.expectedSourceRef, source);
+      if (input.source.kind === 'rated-feedback' || input.expectedSourceRef)
+        requirePreparedSource(input.expectedSourceRef, source);
       receipt = await this.owner.apply({
         intentId: input.intentId,
         expectedRevision: input.expectedRevision,

@@ -4,6 +4,7 @@ import {
   type ChatHostImageMap,
   hostImagePathFromDestination,
 } from '@kontourai/station-contracts/chat-host-images';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
@@ -57,12 +58,19 @@ const MAP: ChatHostImageMap = {
 };
 
 function renderRow(markdown: string, view: HostImagesView | null) {
+  // A host chat reads the mocked host flags; the query client is the one a
+  // chat on another Station would read its own catalog through.
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
   return render(
-    <PreviewProvider>
-      <HostImagesContext.Provider value={view}>
-        <MarkdownRenderer>{markdown}</MarkdownRenderer>
-      </HostImagesContext.Provider>
-    </PreviewProvider>,
+    <QueryClientProvider client={client}>
+      <PreviewProvider>
+        <HostImagesContext.Provider value={view}>
+          <MarkdownRenderer>{markdown}</MarkdownRenderer>
+        </HostImagesContext.Provider>
+      </PreviewProvider>
+    </QueryClientProvider>,
   );
 }
 

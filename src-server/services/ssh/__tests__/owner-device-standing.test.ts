@@ -211,3 +211,30 @@ describe('reachability leaves (#6048)', () => {
     ).toBe(false);
   });
 });
+
+describe('the endpoint check leaf (#6048)', () => {
+  test('whoever may create a pairing code may check its address; a read-only device may not', async () => {
+    const { security, pair } = await station();
+    const leaf = { method: 'POST', path: '/api/pairing/endpoint-check' };
+    const offer = { method: 'POST', path: '/api/pairing/offers' };
+    const browser = pair(DEFAULT_GRANT_PAIRING_SCOPE, {
+      locality: 'home-possession',
+      mintKind: 'ui-bootstrap',
+    });
+    const readOnly = pair(pairingScopePresetString('read-only'));
+    for (const credential of [browser.credential, readOnly.credential]) {
+      // The same answer as making the code itself.
+      expect(security.authorizeCredential(credential, leaf)).toBe(
+        security.authorizeCredential(credential, offer),
+      );
+    }
+    expect(security.authorizeCredential(browser.credential, leaf)).toBe(true);
+    expect(security.authorizeCredential(readOnly.credential, leaf)).toBe(false);
+    expect(
+      security.authorizeCredential(browser.credential, {
+        method: 'GET',
+        path: '/api/pairing/endpoint-check',
+      }),
+    ).toBe(false);
+  });
+});

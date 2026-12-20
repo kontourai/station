@@ -1,5 +1,7 @@
-import type { StationRoute } from '@kontourai/station-contracts/station-routes';
-import { isLoopbackUrl } from './connectionProfile';
+import {
+  isLoopbackOrUnspecifiedHost,
+  type StationRoute,
+} from '@kontourai/station-contracts/station-routes';
 
 /**
  * The ways a phone can reach this Station, for "Pair phone" to offer as
@@ -62,7 +64,8 @@ export function isPairableEndpoint(value: string): boolean {
     return false;
   }
   if (url.username || url.password) return false;
-  if (isLoopbackUrl(url.origin)) return false;
+  // The host's endpoint check refuses the same addresses (one predicate).
+  if (isLoopbackOrUnspecifiedHost(url.hostname)) return false;
   return url.protocol === 'https:';
 }
 

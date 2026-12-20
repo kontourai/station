@@ -1,0 +1,7 @@
+{
+  "revision": "05f4db5cc3eb0ffe97b85141e55f26b6d3d3b5ac",
+
+  "notes": [
+    {"path":"docs/patterns/frontend.md","note":"Checked the standard Dialog chrome, both phone placements and their shared focus and action owners. The examples and guidance for standard versus custom surfaces still apply.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt","docs/ui/responsive-surfaces.json","src-ui/src/components/Dialog.tsx","src-ui/src/index.css"]}
+  ]
+}

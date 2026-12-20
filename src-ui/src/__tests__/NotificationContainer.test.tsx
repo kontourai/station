@@ -3,6 +3,10 @@
  */
 
 import {
+  AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+  type AuthorityObservation,
+} from '@kontourai/station-contracts/authority-observation';
+import {
   act,
   cleanup,
   fireEvent,
@@ -10,6 +14,7 @@ import {
   screen,
   within,
 } from '@testing-library/react';
+import { flushSync } from 'react-dom';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
@@ -61,12 +66,14 @@ vi.mock('../contexts/NavigationContext', () => {
       selector?: (state: ReturnType<typeof navigation>) => unknown,
     ) => (selector ? selector(navigation()) : navigation()),
     useNavigationActions: navigation,
+    useNavigationOptional: navigation,
   };
 });
 
 import { NotificationContainer } from '../components/notifications/NotificationContainer';
 import { claimApprovalThreads } from '../components/status/approvalReveal';
 import { captureTroubleshootSeeds } from '../components/troubleshoot/__tests__/captureTroubleshootSeeds';
+import { AuthorityPersistenceContext } from '../contexts/AuthorityPersistenceContext';
 import { activeChatsStore } from '../contexts/active-chats-store';
 
 /**
@@ -188,6 +195,73 @@ describe('NotificationContainer', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  test('the coded refusal toast keeps its chat action and gates provider recovery across Station switches', async () => {
+    const onNavigate = vi.fn();
+    notifications = [
+      {
+        id: 'refused-turn',
+        type: 'turn-activity',
+        message:
+          'Your agent couldn’t start: more than one provider is turned on and Station can’t tell which one to use.',
+        timestamp: Date.now(),
+        dismissed: false,
+        conversationTitle: 'Repo Chat',
+        sessionId: 'session-1',
+        metadata: {
+          failureCode: 'model_provider_ambiguous',
+          environmentId: 'first-station',
+        },
+        onNavigate,
+      },
+    ];
+    const observation = (
+      environmentId: string,
+      allowed: boolean,
+    ): AuthorityObservation => ({
+      schemaVersion: AUTHORITY_OBSERVATION_SCHEMA_VERSION,
+      environmentId,
+      principal: { kind: 'human', id: 'fixture-reader' },
+      grant: {
+        kind: 'device',
+        deviceId: 'fixture-device',
+        grantedScopes: [
+          allowed ? 'orchestration:operate' : 'orchestration:read',
+        ],
+      },
+    });
+    const tree = (current: AuthorityObservation | null) => (
+      <AuthorityPersistenceContext.Provider
+        value={{
+          observation: current,
+          namespace: current ? current.environmentId : null,
+          status: current ? 'verified' : 'unavailable',
+        }}
+      >
+        <NotificationContainer />
+      </AuthorityPersistenceContext.Provider>
+    );
+    const view = render(tree(observation('first-station', true)));
+    expect(screen.getAllByText(/Your agent couldn’t start/)).toHaveLength(1);
+    expect(
+      (
+        await screen.findByRole('link', { name: 'Open providers' })
+      ).getAttribute('href'),
+    ).toBe('/customize/providers');
+    for (const current of [
+      observation('first-station', false),
+      null,
+      observation('second-station', true),
+    ]) {
+      view.rerender(tree(current));
+      expect(
+        screen.getByText('Ask the Station owner to turn one off.'),
+      ).toBeTruthy();
+      expect(screen.queryByRole('link', { name: 'Open providers' })).toBeNull();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Open chat' }));
+    expect(onNavigate).toHaveBeenCalledOnce();
   });
 
   test('keeps diagnostics behind Details and exposes the conversation action as a button', () => {
@@ -519,9 +593,11 @@ describe('NotificationContainer', () => {
           data-approval-thread="thread-other"
           data-approval-id="req-7"
         >
-          <button type="button" className="tool-call__approve-btn">
-            Wrong
-          </button>
+          <div className="action-row approval-decision-row">
+            <button type="button" className="button button--primary">
+              Wrong
+            </button>
+          </div>
         </div>
         <div
           className="tool-call"
@@ -535,9 +611,11 @@ describe('NotificationContainer', () => {
               ({ width: 300, height: 40 }) as DOMRect;
           }}
         >
-          <button type="button" className="tool-call__approve-btn">
-            Allow once
-          </button>
+          <div className="action-row approval-decision-row">
+            <button type="button" className="button button--primary">
+              Allow once
+            </button>
+          </div>
         </div>
         <NotificationContainer />
       </div>,
@@ -550,6 +628,129 @@ describe('NotificationContainer', () => {
     expect(document.activeElement?.textContent).toBe('Allow once');
     expect(pill.getAttribute('aria-expanded')).toBe('false');
   });
+
+  test.each([
+    'at the deadline',
+    'never',
+    'rejects',
+    'focus moves',
+    'omitted',
+    'trigger removed',
+  ] as const)(
+    'reveals a visible approval whose controls arrive %s',
+    async (scenario) => {
+      notifications = [
+        {
+          id: 'approval-lazy',
+          message: 'Pending request',
+          type: 'tool-approval',
+          sessionId: 'thread-7',
+          approvalRequestId: 'lazy',
+          timestamp: Date.now(),
+          dismissed: false,
+          actions: [],
+        },
+      ];
+      const scroll = vi.fn();
+      if (scenario === 'rejects') {
+        scroll.mockImplementationOnce(() => {
+          throw new Error('Reveal failed');
+        });
+      }
+      const decide = vi.fn();
+      const tree = (ready: boolean) => (
+        <>
+          <button type="button">Other control</button>
+          <div
+            data-approval-id="lazy"
+            data-approval-thread="thread-7"
+            ref={(card) => {
+              if (!card) return;
+              card.getBoundingClientRect = () => new DOMRect(0, 0, 300, 40);
+              card.scrollIntoView = scroll;
+            }}
+          >
+            {ready ? (
+              <div className="approval-decision-row">
+                <button type="button" onClick={decide}>
+                  Inline allow
+                </button>
+              </div>
+            ) : scenario === 'omitted' ? (
+              <span hidden data-approval-controls="omitted" />
+            ) : (
+              <div role="status" aria-label="Loading approval controls" />
+            )}
+          </div>
+          <NotificationContainer />
+        </>
+      );
+      const initialNotifications = notifications;
+      const view = render(tree(false));
+      const pill = screen.getByRole('button', { name: '1 pending approval' });
+      vi.useFakeTimers({
+        toFake: ['performance', 'setTimeout', 'clearTimeout'],
+      });
+      try {
+        if (scenario === 'at the deadline') {
+          // Commit exactly at the deadline, ahead of the reveal's final check.
+          setTimeout(() => flushSync(() => view.rerender(tree(true))), 450);
+        }
+        pill.focus();
+        fireEvent.click(pill);
+        expect(pill.getAttribute('aria-expanded')).toBe('false');
+        if (scenario === 'rejects') view.rerender(tree(true));
+        if (scenario === 'trigger removed') {
+          notifications = [];
+          view.rerender(tree(false));
+          expect(pill.isConnected).toBe(false);
+          // A replacement appears before React flushes the old reveal's update.
+          setTimeout(() => {
+            notifications = initialNotifications;
+            flushSync(() => view.rerender(tree(false)));
+          }, 451);
+        }
+        if (scenario === 'focus moves') {
+          screen.getByRole('button', { name: 'Other control' }).focus();
+          view.rerender(tree(true));
+        }
+        await act(() => vi.advanceTimersByTimeAsync(500));
+        if (scenario === 'rejects') {
+          expect(pill.getAttribute('aria-expanded')).toBe('true');
+          fireEvent.click(pill);
+          fireEvent.click(pill);
+          await act(async () => {});
+        }
+        if (scenario === 'omitted') expect(scroll).toHaveBeenCalledOnce();
+        if (scenario === 'trigger removed') {
+          expect(
+            screen
+              .getByRole('button', { name: '1 pending approval' })
+              .getAttribute('aria-expanded'),
+          ).toBe('false');
+        }
+        if (scenario === 'at the deadline' || scenario === 'rejects') {
+          expect(document.activeElement).toBe(
+            screen.getByRole('button', {
+              name: 'Inline allow',
+            }),
+          );
+        } else if (scenario === 'focus moves') {
+          expect(document.activeElement).toBe(
+            screen.getByRole('button', {
+              name: 'Other control',
+            }),
+          );
+        }
+        expect(pill.getAttribute('aria-expanded')).toBe(
+          String(scenario === 'never'),
+        );
+        expect(decide).not.toHaveBeenCalled();
+      } finally {
+        vi.useRealTimers();
+      }
+    },
+  );
 
   test('the pill opens the queue when no card for the request is on screen', () => {
     notifications = [
@@ -1044,7 +1245,7 @@ describe('NotificationContainer', () => {
     fireEvent.click(
       screen.getByRole('button', { name: '3 more notifications · View all' }),
     );
-    expect(navigate).toHaveBeenCalledWith('/notifications');
+    expect(navigate).toHaveBeenCalledWith('/inbox');
   });
 
   test('card body activates the conversation once', () => {
@@ -1060,9 +1261,57 @@ describe('NotificationContainer', () => {
       },
     ];
     render(<NotificationContainer />);
+    const card = screen.getByRole('article');
+    expect(card.hasAttribute('tabindex')).toBe(false);
+    expect(
+      within(card).getByRole('button', { name: 'Open chat' }),
+    ).toBeTruthy();
+    expect(
+      card.querySelector('button button, [role="button"] button'),
+    ).toBeNull();
     fireEvent.click(screen.getByText('Build finished again'));
     expect(onNavigate).toHaveBeenCalledOnce();
     expect(dismissToast).toHaveBeenCalledWith('nav-2');
+  });
+
+  test('a turn with its own Open action has no duplicate chat command', () => {
+    const onNavigate = vi.fn();
+    notifications = [
+      {
+        id: 'turn-open',
+        message: 'Build finished',
+        type: 'turn-activity',
+        timestamp: Date.now(),
+        dismissed: false,
+        onNavigate,
+        actions: [{ label: 'Open', onClick: onNavigate }],
+      },
+    ];
+    render(<NotificationContainer />);
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
+  });
+
+  test('a toast with another action keeps chat navigation in the menu', () => {
+    const onNavigate = vi.fn();
+    const undo = vi.fn();
+    notifications = [
+      {
+        id: 'with-undo',
+        message: 'Moved a chat',
+        type: 'info',
+        timestamp: Date.now(),
+        dismissed: false,
+        onNavigate,
+        actions: [{ label: 'Undo', onClick: undo }],
+      },
+    ];
+    render(<NotificationContainer />);
+    fireEvent.click(screen.getByRole('button', { name: 'More actions' }));
+    expect(onNavigate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open chat' }));
+    expect(onNavigate).toHaveBeenCalledOnce();
+    expect(undo).not.toHaveBeenCalled();
   });
 
   test('a phone shows one notification and a touch click reaches it immediately', () => {

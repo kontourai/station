@@ -1,3 +1,4 @@
+import { hash } from 'node:crypto';
 import {
   cpSync,
   mkdirSync,
@@ -7,17 +8,35 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { canonicalJson } from '@kontourai/relay';
+import {
+  AGENT_AUDIENCE_VERSION,
+  AGENT_SHARED_TURNS_VERSION,
+} from '@kontourai/station-contracts/agent';
 import {
   humanPrincipal,
   type PrincipalRef,
 } from '@kontourai/station-contracts/principal';
+import type { ProjectSharedTaskPresence } from '@kontourai/station-contracts/project-shared-task';
+import {
+  isSharedResultRef,
+  type SharedResultRef,
+  type SharedWorkCapability,
+  type SharedWorkRecord,
+  TASK_ROOM_SHARED_CONTEXT_VERSION,
+  TASK_ROOM_SHARED_WORK_VERSION,
+} from '@kontourai/station-contracts/task-room-work';
 import type { ProjectWorktreesRead } from '@kontourai/station-contracts/workspace-isolation';
 import * as childWorkload from '@kontourai/station-shared/child-workload';
 import { Hono } from 'hono';
 import { afterEach, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { DEFAULT_OLLAMA_BASE_URL } from '../../../constants.js';
+import { ConfigLoader } from '../../../domain/config-loader.js';
 import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
+import { parseProjectPortableIdentity } from '../../../domain/project-identity-record.js';
 import { KnowledgeStoreProvider } from '../../../knowledge-store/knowledge-store-provider.js';
+import { AgentService } from '../../../services/agents/agent-service.js';
 import { GitReviewWorkspaceSource } from '../../../services/evidence/git-review-workspace-source.js';
 import { ReviewEvidenceModule } from '../../../services/evidence/review-evidence-module.js';
 import { FileReviewReceiptStore } from '../../../services/evidence/review-receipt-store.js';
@@ -38,6 +57,8 @@ import { WorktreeProvisioningService } from '../../../services/projects/worktree
 import { EnvironmentSecurityService } from '../../../services/ssh/environment-security-service.js';
 import * as gitProcess from '../../../utils/git-exec.js';
 import { createLogger } from '../../../utils/logger.js';
+import { composeLearningReviewRuntime } from '../../learning-review-runtime.js';
+import { createCanonicalTaskSourceReader } from '../../task-source-read-authority.js';
 import { configureRuntimeRoutes } from '../runtime-routes.js';
 
 vi.mock('../runtime-route-support.js', () => {
@@ -76,7 +97,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 const origin = 'https://station.example.test';
-const stationId = 'room-members-fixture';
 const operator = humanPrincipal('fixture', 'operator', 'Operator');
 const authority = {
   current: async () => ({ principal: operator, verifiedEmails: [] }),
@@ -88,6 +108,8 @@ async function fixture(
     codeReviewCheckout?: boolean;
     legacyConversationRead?: () => Promise<unknown[]>;
     keptWorktrees?: boolean;
+    sharedAgent?: boolean;
+    learning?: boolean;
   } = {},
 ) {
   const root = realpathSync(makeTempDir('task-room-members-'));
@@ -99,7 +121,8 @@ async function fixture(
   vi.stubEnv('STATION_ROOT', join(root, 'root'));
   vi.stubEnv('ALLOWED_ORIGINS', origin);
   const security = new EnvironmentSecurityService({ homeDir: home });
-  const { credential: operatorCredential } = await security.initialize();
+  const { credential: operatorCredential, environmentId: stationId } =
+    await security.initialize();
   const logger = createLogger({
     name: 'task-room-members-test',
     level: 'error',
@@ -126,7 +149,21 @@ async function fixture(
     await git('commit', '-am', 'Task review change');
     head = await git('rev-parse', 'HEAD');
   }
-  const storage = new FileStorageAdapter(home);
+  const store = new EventStore(join(home, 'orchestration.sqlite'));
+  closers.push(() => {
+    store.close();
+  });
+  const generations = options.sharedAgent
+    ? store.sharedComputeGenerations()
+    : undefined;
+  const storage = new FileStorageAdapter(home, undefined, generations);
+  const loader = generations
+    ? new ConfigLoader({
+        projectHomeDir: home,
+        sharedComputePublication: generations,
+      })
+    : undefined;
+  if (loader) closers.push(() => loader.dispose());
   const manifests = new ProjectManifestStore(home, storage);
   const projects = new ProjectService(storage, manifests);
   const membership = createProjectMembershipRuntime(home, stationId, storage);
@@ -145,27 +182,24 @@ async function fixture(
     (value) => security.devicePairing.identifyDevice(value),
   );
   if (applicationSessions) closers.push(() => applicationSessions.close());
-  const store = new EventStore(join(home, 'orchestration.sqlite'));
-  closers.push(() => {
-    store.close();
-  });
   const graph = new TaskGraphService(home, {
     resolveProjectWorkspace: () => checkout,
   });
   const app = new Hono();
   const eventBus = new EventBus();
-  const orchestration = options.keptWorktrees
-    ? new OrchestrationService({
-        adapterRegistry: {
-          register() {},
-          get: () => undefined,
-          list: () => [],
-        } as never,
-        eventBus,
-        eventStore: store,
-        logger,
-      })
-    : undefined;
+  const orchestration =
+    options.keptWorktrees || options.sharedAgent
+      ? new OrchestrationService({
+          adapterRegistry: {
+            register() {},
+            get: () => undefined,
+            list: () => [],
+          },
+          eventBus,
+          eventStore: store,
+          logger,
+        })
+      : undefined;
   if (orchestration) closers.push(() => orchestration.shutdown());
   const settlements = options.keptWorktrees
     ? new WorktreeOutputSettlementService({
@@ -174,19 +208,59 @@ async function fixture(
         pullRequestProviders: () => [],
       })
     : undefined;
+  const readSource = createCanonicalTaskSourceReader({
+    readTask: (id) => graph.readTaskView(id),
+    projects: () => projects.listProjects(),
+    shares: membership.sharedTasks,
+    membership: membership.service,
+    portableProjectId: (slug) =>
+      parseProjectPortableIdentity(manifests.readRecord(slug)).id,
+  });
+  const learningReview = options.learning
+    ? composeLearningReviewRuntime(featurePreviews, {
+        home,
+        authority: 'station:fixture',
+        projects: () => projects.listProjects(),
+        readTask: (id) => graph.readTaskView(id),
+        memory: () => store.taskMemoryStore(),
+        mayReadProject: (id, actor) =>
+          membership.service
+            .admissionsForResolvedPrincipal(actor)
+            .some(
+              ({ scope, member }) =>
+                scope.localProjectId === id &&
+                member.status === 'active' &&
+                member.actions.includes('view'),
+            ),
+        mayReadTask: (id, actor, shares) =>
+          readSource(id, actor, { operatorInPerson: false, shares }),
+        captureRatingEvidence: () => {
+          throw new Error('Unexpected private rating lookup');
+        },
+        messages: async () => {
+          throw new Error('Unexpected transcript lookup');
+        },
+        contributions: () => [],
+        projectForSession: () => undefined,
+        mayReadSession: () => false,
+      })
+    : undefined;
   const context = deepStub({
+    learningReview,
     app,
     port: 4321,
     host: '127.0.0.1',
     appConfig: {},
-    configLoader: {
+    configLoader: loader ?? {
       getProjectHomeDir: () => home,
       loadAppConfig: async () => ({}),
       mutateAppConfig: async (mutate: (value: object) => object) => mutate({}),
     },
     logger,
     featurePreviews,
-    agentService: deepStub({ listAgents: async () => [] }),
+    agentService: loader
+      ? new AgentService(loader, storage, new Map(), new Map(), new Map(), {})
+      : deepStub({ listAgents: async () => [] }),
     projectMembership: membership.service,
     projectSharedTasks: membership.sharedTasks,
     deploymentAuthentication: accounts,
@@ -372,6 +446,9 @@ async function fixture(
   return {
     app,
     runtime,
+    loader,
+    storage,
+    learningReview,
     membership,
     security,
     projects,
@@ -1239,6 +1316,26 @@ test('shared room names both accounts, refuses a viewer post and closes on revoc
         .filter((record) => record.body.text?.startsWith('From '))
         .map((record) => record.actor.label),
     ).toEqual(['Alice', 'Bob']);
+    const shared = await f.request(
+      person,
+      `/api/projects/${f.project.slug}/shared-work/${f.task.id}/history?share=${f.publication.shareId}`,
+    );
+    expect(shared.status, await shared.clone().text()).toBe(200);
+    expect(await shared.json()).toMatchObject({
+      data: {
+        kind: 'available',
+        records: f.people.map((author) => ({
+          actor: {
+            kind: 'human',
+            label:
+              author === person
+                ? 'You'
+                : expect.stringMatching(/^Participant [a-f0-9]{12}$/),
+          },
+          body: { text: `From ${author.name}` },
+        })),
+      },
+    });
   }
   const refused = await f.request(bob!, `${base}/messages`, {
     method: 'POST',
@@ -1319,4 +1416,916 @@ test('idle room recheck closes a revoked reader when membership subscription is 
     stream.abort.abort();
     await stream.reader.cancel();
   }
+}, 60000);
+
+test('two paired contributors publish and refine an approved agent answer through the shared Task HTTP routes', async () => {
+  const f = await fixture({ sharedAgent: true });
+  const [alice, bob] = f.people;
+  if (!alice || !bob || !f.loader)
+    throw new Error(
+      'Expected two independent accounts and the shared configuration owner',
+    );
+  expect(alice.principal.id).not.toBe(bob.principal.id);
+  const providerId = 'office-model';
+  const modelId = 'writer:local';
+  await f.storage.saveProviderConnection({
+    id: providerId,
+    name: 'Office model',
+    type: 'ollama',
+    enabled: true,
+    capabilities: ['llm'],
+    config: {},
+  });
+  const { slug: agentId } = await f.loader.createAgent({
+    name: 'Project writer',
+    project: f.project.slug,
+    prompt: 'Answer briefly in English.',
+    audience: {
+      version: AGENT_AUDIENCE_VERSION,
+      kind: 'project-permission',
+      permission: 'view',
+    },
+    execution: {
+      modelConnectionId: providerId,
+      sharedTurns: {
+        version: AGENT_SHARED_TURNS_VERSION,
+        mode: 'model-only',
+        allowedModelIds: [modelId],
+      },
+    },
+  });
+  let installed = false;
+  const sent: string[] = [];
+  const transport = vi.fn<typeof fetch>(async (url, init) => {
+    if (
+      String(url) === `${DEFAULT_OLLAMA_BASE_URL}/api/tags` &&
+      init?.method === 'GET'
+    )
+      return Response.json({
+        models: installed ? [{ name: modelId, model: modelId, size: 100 }] : [],
+      });
+    if (
+      String(url) !== `${DEFAULT_OLLAMA_BASE_URL}/v1/chat/completions` ||
+      init?.method !== 'POST'
+    )
+      throw new Error('Unexpected model transport');
+    sent.push(String(init.body));
+    return Response.json({
+      model: modelId,
+      choices: [
+        {
+          index: 0,
+          finish_reason: 'stop',
+          message: {
+            role: 'assistant',
+            content: sent.length === 1 ? 'Friday at 10.' : 'Friday at 10 am.',
+          },
+        },
+      ],
+    });
+  });
+  vi.stubGlobal('fetch', transport);
+  closers.push(() => {
+    vi.unstubAllGlobals();
+  });
+  const room = `/api/tasks/${f.task.id}/room`;
+  const share = `share=${encodeURIComponent(f.publication.shareId)}`;
+  const capabilities = `${room}/agent-requests/shared-capabilities?${share}`;
+  const requests = `${room}/agent-requests/shared?${share}`;
+  const publications = `${room}/agent-results/shared?${share}`;
+  const result = (ref: SharedResultRef) =>
+    `${room}/agent-results/${encodeURIComponent(ref.sessionId)}/${encodeURIComponent(ref.turnId)}?${share}&sequence=${ref.sequence}&proposalDigest=${ref.proposalDigest}&contentDigest=${ref.contentDigest}`;
+  const post = (body: unknown): RequestInit => ({
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const read = async <T = unknown>(
+    person: typeof alice,
+    path: string,
+    init?: RequestInit,
+  ) => {
+    const response = await f.request(person, path, init);
+    expect(response.status, `${path} ${await response.clone().text()}`).toBe(
+      200,
+    );
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const payload = (await response.json()) as { data: T };
+    expect(payload).toMatchObject({ success: true });
+    return payload.data;
+  };
+  const disabled = await f.request(alice, capabilities);
+  expect(disabled.status).toBe(404);
+  expect(await disabled.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: 'shared-task-agents',
+  });
+  expect(transport).not.toHaveBeenCalled();
+  await f.featurePreviews.setEnabled('shared-task-agents', true);
+  // No eligible model and no prior publication. No history to offer.
+  expect((await f.request(alice, capabilities)).status).toBe(404);
+  installed = true;
+  const offered = await read<SharedWorkCapability>(alice, capabilities);
+  expect(offered).toMatchObject({
+    kind: 'available',
+    mode: 'model-only',
+    definitionBinding: 'required',
+    agents: [{ agentId, modelIds: [modelId] }],
+    context: { title: f.task.title },
+  });
+  if (offered.kind !== 'available' || !offered.context)
+    throw new Error('No shared Brief');
+  const { documentRevision, digest } = offered.context;
+  const input = {
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    operationId: 'plan',
+    taskCreatedAt: f.task.createdAt,
+    agentId,
+    modelId,
+    expectedActorId: alice.principal.id,
+    expectedDefinitionFingerprint: offered.agents[0]!.definitionFingerprint,
+    prompt: 'First private scheduling request',
+    target: { kind: 'new-thread' },
+    context: {
+      version: TASK_ROOM_SHARED_CONTEXT_VERSION,
+      brief: { documentRevision, digest },
+      results: [],
+    },
+  } as const;
+  expect((await f.request(bob, requests, post(input))).status).toBe(404);
+  expect(
+    (
+      await f.request(
+        alice,
+        requests,
+        post({ ...input, modelId: 'not-approved' }),
+      )
+    ).status,
+  ).toBe(404);
+  expect(
+    (await f.request(alice, capabilities.replace(f.task.id, f.privateTask.id)))
+      .status,
+  ).toBe(404);
+  expect(sent).toEqual([]);
+  const stale = {
+    ...input,
+    context: {
+      ...input.context,
+      brief: { documentRevision, digest: '0'.repeat(64) },
+    },
+  };
+  // This prompt fits the wire limit but exceeds the compact journal limit.
+  const oversized = { ...input, prompt: '\u0001'.repeat(12000) };
+  const { expectedDefinitionFingerprint: _choice, ...legacy } = input;
+  for (const [reason, intent] of [
+    [
+      'definition',
+      { ...input, expectedDefinitionFingerprint: `sha256:${'a'.repeat(64)}` },
+    ],
+    ['definition', legacy],
+    ['context', stale],
+    ['capacity', oversized],
+  ] as const)
+    expect(await read(alice, requests, post(intent))).toEqual({
+      version: TASK_ROOM_SHARED_WORK_VERSION,
+      kind: 'not-sent',
+      reason,
+      expectedActorId: alice.principal.id,
+      projectId: f.project.id,
+      taskId: f.task.id,
+      taskCreatedAt: f.task.createdAt,
+      operationId: intent.operationId,
+      inputDigest: hash('sha256', canonicalJson(intent)),
+    });
+  expect(await read(alice, requests)).toMatchObject({ records: [] });
+  expect(sent).toEqual([]);
+  const accepted = await read<{ record: SharedWorkRecord }>(
+    alice,
+    requests,
+    post(input),
+  );
+  expect(accepted).toMatchObject({
+    kind: 'accepted',
+    replayed: false,
+    record: { requesterId: alice.principal.id },
+  });
+  expect(
+    (
+      await f.request(
+        alice,
+        requests,
+        post({
+          ...input,
+          expectedDefinitionFingerprint: `sha256:${'b'.repeat(64)}`,
+        }),
+      )
+    ).status,
+  ).toBe(404);
+  expect(await read(bob, requests)).toMatchObject({ records: [] });
+  const published = async (
+    reader: typeof alice,
+    author: typeof alice,
+    count: number,
+  ) => {
+    const items = await vi.waitFor(
+      async () => {
+        const values = await read<{ reference: unknown }[]>(
+          reader,
+          publications,
+        );
+        expect(values).toHaveLength(count);
+        return values;
+      },
+      { timeout: 15000, interval: 100 },
+    );
+    const latest = items.at(-1);
+    expect(latest).toMatchObject({
+      agentId,
+      modelId,
+      requesterId: author.principal.id,
+    });
+    const ref = latest?.reference;
+    if (!isSharedResultRef(ref))
+      throw new Error('Expected an exact result reference');
+    return ref;
+  };
+  const first = await published(bob, alice, 1);
+  // A different payload for a reserved operation cannot attest non-acceptance.
+  expect((await f.request(alice, requests, post(stale))).status).toBe(404);
+  expect(await read(alice, requests, post(input))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+    record: { inputDigest: accepted.record.inputDigest },
+  });
+  expect(await read(bob, result(first))).toEqual({
+    reference: first,
+    markdown: 'Friday at 10.',
+  });
+  expect(
+    (await f.request(bob, result({ ...first, sequence: first.sequence + 1 })))
+      .status,
+  ).toBe(404);
+  const reviewPath = (reference: SharedResultRef, id?: string) =>
+    result(reference).replace(
+      '?',
+      `/review${id ? `/${encodeURIComponent(id)}` : ''}?`,
+    );
+  const options = (person: typeof alice, body?: object) => ({
+    ...(body ? post(body) : {}),
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Station-Review-Actor': encodeURIComponent(person.principal.id),
+    },
+  });
+  const review = reviewPath(first);
+  await f.featurePreviews.setEnabled('task-review', false);
+  const disabledComments = await f.request(bob, review, options(bob));
+  expect(disabledComments.status).toBe(404);
+  expect(await disabledComments.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: 'task-review',
+  });
+  await f.featurePreviews.setEnabled('task-review', true);
+  expect(await read(bob, review, options(bob))).toEqual({
+    reference: first,
+    threads: [],
+  });
+  const comment = {
+    anchor: {
+      kind: 'text-quote',
+      start: 10,
+      end: 12,
+      exact: '10',
+      prefix: 'Friday at ',
+      suffix: '.',
+    },
+    operationId: 'clarify-time',
+    body: 'Which time zone?',
+  };
+  for (const [path, init] of [
+    [review, options(alice, comment)],
+    [review, post(comment)],
+    [
+      review,
+      options(bob, { ...comment, anchor: { ...comment.anchor, exact: '11' } }),
+    ],
+    [
+      reviewPath({ ...first, sequence: first.sequence + 1 }),
+      options(bob, comment),
+    ],
+  ] as const)
+    expect((await f.request(bob, path, init)).status).toBe(404);
+  const opened = await read<{ thread: { threadId: string } }>(
+    bob,
+    review,
+    options(bob, comment),
+  );
+  expect(opened).toMatchObject({
+    reference: first,
+    thread: {
+      anchor: comment.anchor,
+      state: 'open',
+      events: [
+        { kind: 'comment', actorId: bob.principal.id, body: comment.body },
+      ],
+    },
+  });
+  expect(await read(bob, review, options(bob, comment))).toEqual(opened);
+  // Even an admitted response must not escape after a preview cycle.
+  const held = await f.request(bob, review, options(bob));
+  expect(held.status).toBe(200);
+  await f.featurePreviews.setEnabled('task-review', false);
+  await f.featurePreviews.setEnabled('task-review', true);
+  await expect(held.text()).rejects.toThrow(/authorization ended/);
+  const thread = reviewPath(first, opened.thread.threadId);
+  const reply = {
+    kind: 'reply',
+    operationId: 'answer-zone',
+    body: 'Denver time.',
+  };
+  expect(await read(alice, thread, options(alice, reply))).toMatchObject({
+    thread: {
+      events: [
+        { actorId: bob.principal.id },
+        { actorId: alice.principal.id, body: reply.body },
+      ],
+    },
+  });
+  expect(
+    await read(
+      bob,
+      thread,
+      options(bob, {
+        kind: 'resolved',
+        operationId: 'done',
+        reason: 'Confirmed',
+      }),
+    ),
+  ).toMatchObject({ thread: { state: 'resolved' } });
+  const selected = {
+    threadId: opened.thread.threadId,
+    ordinal: 1,
+    body: comment.body,
+  };
+  const requestReview = {
+    ...input,
+    operationId: 'review-zone',
+    prompt: 'Address the selected feedback.',
+    target: { kind: 'thread', thread: accepted.record.thread },
+    context: { ...input.context, results: [first] },
+    review: [selected],
+  };
+  expect(await read(alice, requests, post(requestReview))).toEqual({
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    kind: 'not-sent',
+    reason: 'context',
+    expectedActorId: alice.principal.id,
+    projectId: f.project.id,
+    taskId: f.task.id,
+    taskCreatedAt: f.task.createdAt,
+    operationId: requestReview.operationId,
+    inputDigest: hash('sha256', canonicalJson(requestReview)),
+  });
+  expect(await read(alice, requests)).toMatchObject({
+    records: [{ operationId: input.operationId }],
+  });
+  const reopened = await read(
+    alice,
+    thread,
+    options(alice, { kind: 'reopened', operationId: 'again' }),
+  );
+  expect(reopened).toMatchObject({ thread: { state: 'open' } });
+  expect(sent).toHaveLength(1);
+  const next = await read(
+    bob,
+    requests,
+    post({
+      ...input,
+      expectedActorId: bob.principal.id,
+      prompt: 'Add am or pm.',
+      target: { kind: 'thread', thread: accepted.record.thread },
+      context: { ...input.context, results: [first] },
+    }),
+  );
+  expect(next).toMatchObject({
+    kind: 'accepted',
+    replayed: false,
+    record: { requesterId: bob.principal.id, thread: accepted.record.thread },
+  });
+  const revised = await published(alice, bob, 2);
+  expect(await read(bob, reviewPath(revised), options(bob))).toEqual({
+    reference: revised,
+    threads: [],
+  });
+  expect(
+    (
+      await f.request(
+        bob,
+        reviewPath(revised, opened.thread.threadId),
+        options(bob, reply),
+      )
+    ).status,
+  ).toBe(404);
+  expect(await read(alice, review, options(alice))).toMatchObject({
+    reference: first,
+    threads: [{ threadId: opened.thread.threadId, state: 'open' }],
+  });
+  expect(sent[1]).not.toContain(comment.body);
+  expect(sent[1]).not.toContain(reply.body);
+  expect(revised.turnId).not.toEqual(first.turnId);
+  expect(revised.sessionId).toBe(first.sessionId);
+  expect(await read(alice, result(revised))).toEqual({
+    reference: revised,
+    markdown: 'Friday at 10 am.',
+  });
+  expect(sent).toHaveLength(2);
+  expect(sent[1]).toContain('Friday at 10.');
+  expect(sent[1]).toContain('Add am or pm.');
+  expect(sent[1]).not.toContain(input.prompt);
+  for (const candidate of [
+    { ...requestReview, review: [{ ...selected, body: 'forged' }] },
+    { ...requestReview, context: { ...input.context, results: [revised] } },
+    { ...requestReview, review: [selected, selected] },
+    { ...requestReview, target: { kind: 'new-thread' } },
+  ])
+    expect((await f.request(alice, requests, post(candidate))).status).toBe(
+      404,
+    );
+  await f.featurePreviews.setEnabled('task-review', false);
+  expect((await f.request(alice, requests, post(requestReview))).status).toBe(
+    404,
+  );
+  await f.featurePreviews.setEnabled('task-review', true);
+  expect(sent).toHaveLength(2);
+  // A lost acceptance followed by a same-key retry can produce only one reply.
+  const lost = await f.request(alice, requests, post(requestReview));
+  expect(lost.status).toBe(200);
+  await lost.body?.cancel();
+  expect(await read(alice, requests, post(requestReview))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+  });
+  const addressed = await published(bob, alice, 3);
+  expect(sent).toHaveLength(3);
+  const { messages } = JSON.parse(sent[2]!);
+  expect(messages).toEqual([
+    { role: 'system', content: 'Answer briefly in English.' },
+    { role: 'user', content: expect.any(String) },
+  ]);
+  expect(JSON.parse(messages[1].content)).toEqual({
+    brief: {
+      title: offered.context.title,
+      description: offered.context.description,
+      text: offered.context.text,
+    },
+    selectedAnswers: ['Friday at 10.'],
+    selectedComments: 'Selected review comments:\n1. "Which time zone?"',
+    request: requestReview.prompt,
+  });
+  expect(sent[2]).not.toContain(reply.body);
+  expect(sent[2]).not.toContain(selected.threadId);
+  expect(sent[2]).not.toContain(bob.principal.id);
+  for (const person of [alice, bob]) {
+    expect(await read(person, review, options(person))).toMatchObject({
+      reference: first,
+      threads: [
+        {
+          threadId: selected.threadId,
+          agentReplies: [
+            {
+              reference: addressed,
+              agentId,
+              requesterId: alice.principal.id,
+              ordinals: [1],
+            },
+          ],
+        },
+      ],
+    });
+  }
+  expect(await read(bob, reviewPath(revised), options(bob))).toEqual({
+    reference: revised,
+    threads: [],
+  });
+  await read(
+    bob,
+    thread,
+    options(bob, {
+      kind: 'resolved',
+      operationId: 'after-publication',
+      reason: 'Time updated',
+    }),
+  );
+  expect(await read(alice, requests, post(requestReview))).toMatchObject({
+    kind: 'accepted',
+    replayed: true,
+    record: { state: 'placed' },
+  });
+  const decisions = `${room}/agent-decisions/shared?${share}`;
+  const approve = (
+    reference: SharedResultRef,
+    expectedActorId = bob.principal.id,
+  ) => f.request(bob, decisions, post({ expectedActorId, reference }));
+  expect(await read(bob, decisions)).toEqual({
+    canApprove: false,
+    accepted: [],
+  });
+  expect((await approve(addressed)).status).toBe(404);
+  await f.membership.service.changeMember(
+    f.scope,
+    bob.principal.id,
+    1,
+    { role: 'admin', status: 'active' },
+    authority,
+  );
+  const heldDecisions = await f.request(bob, decisions);
+  expect(heldDecisions.status).toBe(200);
+  await f.featurePreviews.setEnabled('task-review', false);
+  expect((await approve(addressed)).status).toBe(404);
+  await f.featurePreviews.setEnabled('task-review', true);
+  await expect(heldDecisions.text()).rejects.toThrow(/authorization ended/);
+  expect((await approve(first)).status).toBe(404);
+  expect((await approve(revised)).status).toBe(404);
+  expect(
+    (await approve({ ...addressed, contentDigest: first.contentDigest }))
+      .status,
+  ).toBe(404);
+  expect((await approve(addressed, alice.principal.id)).status).toBe(404);
+  expect(await read(bob, decisions)).toEqual({
+    canApprove: true,
+    accepted: [],
+  });
+  const acceptLatest = () =>
+    read(
+      bob,
+      decisions,
+      post({ expectedActorId: bob.principal.id, reference: addressed }),
+    );
+  const [receipt, replay] = await Promise.all([acceptLatest(), acceptLatest()]);
+  expect(receipt).toEqual({
+    reference: addressed,
+    approverId: bob.principal.id,
+    acceptedAt: expect.any(String),
+  });
+  expect(replay).toEqual(receipt);
+  expect(await read(alice, decisions)).toEqual({
+    canApprove: false,
+    accepted: [receipt],
+  });
+  expect(
+    (await f.request(alice, decisions.replace(share, 'share=old'))).status,
+  ).toBe(404);
+  const history = {
+    version: TASK_ROOM_SHARED_WORK_VERSION,
+    kind: 'unavailable',
+    reason: 'agent',
+  };
+  installed = false;
+  expect(await read(alice, capabilities)).toEqual(history);
+  installed = true;
+  await f.loader.updateAgent(agentId, {
+    execution: { modelConnectionId: providerId },
+  });
+  const calls = transport.mock.calls.length;
+  expect(await read(bob, capabilities)).toEqual(history);
+  expect(await read(bob, publications)).toHaveLength(3);
+  expect(await read(alice, decisions)).toEqual({
+    canApprove: false,
+    accepted: [receipt],
+  });
+  expect(await read(bob, result(first))).toEqual({
+    reference: first,
+    markdown: 'Friday at 10.',
+  });
+  expect(await read(bob, review, options(bob))).toMatchObject({
+    reference: first,
+    threads: [
+      { threadId: selected.threadId, agentReplies: [{ reference: addressed }] },
+    ],
+  });
+  expect(
+    (
+      await f.request(
+        alice,
+        requests,
+        post({ ...input, operationId: 'after-turn-off' }),
+      )
+    ).status,
+  ).toBe(404);
+  expect(transport).toHaveBeenCalledTimes(calls);
+  await f.featurePreviews.setEnabled('shared-task-agents', false);
+  for (const path of [capabilities, publications, result(first)])
+    expect((await f.request(bob, path)).status).toBe(404);
+  await f.featurePreviews.setEnabled('shared-task-agents', true);
+  const delayed = await f.request(bob, review, options(bob));
+  expect(delayed.status).toBe(200);
+  await f.membership.service.changeMember(
+    f.scope,
+    bob.principal.id,
+    2,
+    { role: 'viewer', status: 'active' },
+    authority,
+  );
+  await expect(delayed.text()).rejects.toThrow(/authorization ended/);
+  for (const path of [capabilities, publications])
+    expect((await f.request(bob, path)).status).toBe(404);
+  expect((await f.request(bob, review, options(bob))).status).toBe(404);
+  expect((await f.request(bob, thread, options(bob, reply))).status).toBe(404);
+  expect((await approve(addressed)).status).toBe(404);
+  expect((await f.request(bob, decisions)).status).toBe(404);
+  expect((await f.request(bob, result(revised))).status).toBe(404);
+  expect((await f.request(bob, result(addressed))).status).toBe(404);
+  // Membership still admits ordinary history. Shared answers must go through
+  // the current publication and execute checks even after a role downgrade.
+  for (const path of [
+    `${room}/history`,
+    `/api/projects/${f.project.slug}/shared-work/${f.task.id}/history?${share}`,
+  ]) {
+    const response = await f.request(bob, path);
+    expect(response.status, path).toBe(200);
+    const payload = await response.json();
+    expect(payload).toMatchObject({
+      success: true,
+      data: { kind: 'available' },
+    });
+    expect(JSON.stringify(payload)).not.toContain('Friday at 10');
+  }
+  await f.membership.service.changeMember(
+    f.scope,
+    bob.principal.id,
+    3,
+    { role: 'viewer', status: 'revoked' },
+    authority,
+  );
+  expect((await approve(addressed)).status).toBe(404);
+  for (const path of [
+    capabilities,
+    requests,
+    publications,
+    decisions,
+    result(first),
+    result(addressed),
+  ]) {
+    expect((await f.request(bob, path)).status, path).toBe(404);
+  }
+  expect(await read(alice, result(first))).toEqual({
+    reference: first,
+    markdown: 'Friday at 10.',
+  });
+  expect(sent).toHaveLength(3);
+}, 60000);
+
+test('a signed-in Project member can open a published lesson until membership or source sharing ends', async () => {
+  const f = await fixture({ learning: true });
+  const [alice, bob] = f.people;
+  if (!alice || !bob || !f.learningReview)
+    throw new Error('Missing lesson fixture');
+  const path = `/api/projects/${f.project.slug}/learning`;
+  const headers = { 'x-station-learning-project-id': f.project.id };
+  const read = (person: typeof alice, query = '') =>
+    f.request(person, `${path}/published/lessons${query}`, { headers });
+  expect((await read(bob)).status).toBe(404);
+  await f.featurePreviews.setEnabled('learning-lifecycle-review', true);
+  await f.graph.updateTaskStatus(f.task.id, 'in_progress');
+  await f.graph.updateTaskStatus(f.task.id, 'done');
+  const source = {
+    kind: 'task-standing',
+    taskId: f.task.id,
+    taskCreatedAt: f.task.createdAt,
+    recordKind: 'decision',
+    key: 'capacity',
+    version: 1,
+  } as const;
+  expect(
+    f.store.taskMemoryStore().writeRecord({
+      projectId: f.project.id,
+      taskId: f.task.id,
+      taskCreatedAt: f.task.createdAt,
+      author: { kind: 'person', principalId: alice.principal.id },
+      write: {
+        kind: 'decision',
+        key: source.key,
+        text: 'Original private wording',
+        importance: 'standing',
+      },
+    }).kind,
+  ).toBe('recorded');
+  const scope = { kind: 'project', id: f.project.id } as const;
+  const { service } = f.learningReview.forProject(
+    scope.id,
+    operator.id,
+    () => {},
+    true,
+  );
+  const prepared = await service.prepare(scope, source);
+  if (prepared.state !== 'available')
+    throw new Error('Standing decision missing');
+  const publish = async (id: string, shared: boolean) => {
+    const audience = shared ? { publishToProject: true as const } : {};
+    await service.propose(scope, {
+      ...audience,
+      intentId: `propose-${id}`,
+      learningId: id,
+      source,
+      expectedSourceRef: prepared.ref,
+      kind: 'guideline',
+      title: id,
+      body: `Guidance for ${id}`,
+      expectedEffect: 'Private evaluation',
+    });
+    await service.apply(scope, id, {
+      action: 'evaluate',
+      status: 'supported',
+      evidence: [prepared.ref],
+      expectedRevision: 1,
+      intentId: `evaluate-${id}`,
+    });
+    await service.apply(scope, id, {
+      action: 'approve',
+      rationale: 'Private rationale',
+      expectedRevision: 2,
+      intentId: `approve-${id}`,
+    });
+    await service.apply(scope, id, {
+      action: 'activate',
+      ...audience,
+      expectedRevision: 3,
+      intentId: `activate-${id}`,
+    });
+  };
+  await publish('operator-only', false);
+  await publish('first', true);
+  expect((await f.request(bob, path, { headers })).status).toBe(403);
+  const minted = await f.request(bob, '/api/access/tokens', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name: 'Script', scope: 'orchestration:read' }),
+  });
+  expect(minted.status).toBe(201);
+  const { secret } = (await minted.json()) as { secret: string };
+  const script = await f.app.request(`${origin}${path}/published/lessons`, {
+    headers: { ...headers, Authorization: `Bearer ${secret}` },
+  });
+  expect(script.status).toBe(403);
+  expect(await script.text()).not.toContain('first');
+  const list = await read(bob);
+  expect(list.status, await list.clone().text()).toBe(200);
+  const index = (await list.json()) as {
+    data: { lessons: Array<{ ref: { revision: string } }> };
+  };
+  expect(index.data.lessons).toHaveLength(1);
+  const revision = index.data.lessons[0]!.ref.revision;
+  const exact = `?id=first&revision=${revision}`;
+  const detail = await (await read(bob, exact)).text();
+  expect(detail).toContain('Guidance for first');
+  expect(detail).toContain(alice.principal.id);
+  expect(detail).not.toMatch(
+    /Original private wording|Private evaluation|Private rationale|operator-only/,
+  );
+  await publish('correction', true);
+  const replacement = await service.get(scope, 'correction');
+  if (
+    replacement.state !== 'available' ||
+    replacement.projection.candidate.state !== 'available'
+  )
+    throw new Error('Correction missing');
+  const replacementRevision =
+    replacement.projection.candidate.value.proposedRevisionRef!.revision;
+  await service.apply(scope, 'first', {
+    action: 'supersede',
+    replacementId: 'correction',
+    replacementRevision,
+    expectedRevision: 4,
+    intentId: 'replace',
+  });
+  expect(await (await read(bob, exact)).text()).not.toContain(
+    'Guidance for first',
+  );
+  const corrected = await read(
+    bob,
+    `?id=correction&revision=${replacementRevision}`,
+  );
+  expect(await corrected.json()).toMatchObject({
+    data: {
+      selected: {
+        body: 'Guidance for correction',
+        replaces: [{ id: 'first', revision }],
+      },
+    },
+  });
+  await f.membership.service.changeMember(
+    f.scope,
+    bob.principal.id,
+    1,
+    { role: 'contributor', status: 'revoked' },
+    authority,
+  );
+  expect((await read(bob)).status).toBe(403);
+  expect(await (await read(alice)).text()).toContain('correction');
+  f.membership.sharedTasks.unshare(f.task.id, f.publication.shareId);
+  expect(await (await read(alice)).json()).toEqual({
+    success: true,
+    data: { projectId: f.project.id, lessons: [] },
+  });
+});
+
+test('shared Task presence starts hidden, requires each guest’s consent and drops revoked people immediately', async () => {
+  const f = await fixture();
+  const [alice, bob] = f.people;
+  if (!alice || !bob) throw new Error('Expected two signed-in people');
+  const path = `/api/projects/${f.project.slug}/shared-work/${f.task.id}/presence?share=${f.publication.shareId}`;
+  const preview = 'shared-task-presence';
+  const presence = (person: typeof alice, command?: object) =>
+    f.request(person, path, {
+      method: command ? 'POST' : 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Station-Typing': '1',
+        'X-Station-Presence': encodeURIComponent(
+          JSON.stringify({
+            principalId: person.principal.id,
+            project: f.scope,
+            task: { id: f.task.id, createdAt: f.task.createdAt },
+          }),
+        ),
+      },
+      body: command ? JSON.stringify(command) : undefined,
+    });
+  const read = async (person: typeof alice, command?: object) => {
+    const response = await presence(person, command);
+    expect(
+      response.status,
+      response.ok ? undefined : await response.text(),
+    ).toBe(200);
+    expect(response.headers.get('Cache-Control')).toBe('no-store');
+    const { data } = (await response.json()) as {
+      data: ProjectSharedTaskPresence;
+    };
+    expect(data.shareId).toBe(f.publication.shareId);
+    return data;
+  };
+  const disabled = await presence(alice);
+  expect(disabled.status).toBe(404);
+  expect(await disabled.json()).toMatchObject({
+    code: 'feature_preview_disabled',
+    previewId: preview,
+  });
+  await f.featurePreviews.setEnabled(preview, true);
+  const first = await read(alice);
+  expect(first).toMatchObject({ canPublish: true, people: [] });
+  expect((await read(bob)).people).toEqual([]);
+  const show = {
+    command: 'show',
+    generation: first.generation,
+    visitId: crypto.randomUUID(),
+  };
+  expect((await presence(bob, show)).status).toBe(404);
+  const shown = await read(alice, show);
+  expect(shown.leaseId).toBeTruthy();
+  const visible = await read(bob);
+  expect(visible.people).toEqual([
+    { key: expect.any(String), label: first.selfLabel },
+  ]);
+  expect(JSON.stringify(visible)).not.toContain(alice.principal.id);
+  expect(JSON.stringify(visible)).not.toContain(shown.leaseId!);
+  expect(shown.canType).toBe(true);
+  const signal = {
+    ...show,
+    command: 'typing',
+    leaseId: shown.leaseId,
+    typing: true,
+    sequence: 1,
+  };
+  await read(alice, signal);
+  expect((await read(bob)).people).toEqual([
+    { ...visible.people[0], typing: true },
+  ]);
+  await read(alice, { ...signal, typing: false, sequence: 2 });
+  expect((await presence(alice, signal)).status).toBe(404);
+  expect((await read(bob)).people).toEqual(visible.people);
+  expect((await read(alice)).people).toEqual([]);
+  await read(alice, { ...show, command: 'hide', leaseId: shown.leaseId });
+  expect((await read(bob)).people).toEqual([]);
+  await read(alice, { ...show, visitId: crypto.randomUUID() });
+  expect((await read(bob)).people).toHaveLength(1);
+  await f.featurePreviews.setEnabled(preview, false);
+  expect((await presence(bob)).status).toBe(404);
+  await f.featurePreviews.setEnabled(preview, true);
+  expect((await read(bob)).people).toEqual([]);
+  expect((await presence(alice, show)).status).toBe(404);
+  await read(alice, {
+    ...show,
+    generation: (await read(alice)).generation,
+    visitId: crypto.randomUUID(),
+  });
+  expect((await read(bob)).people).toHaveLength(1);
+  await f.membership.service.changeMember(
+    f.scope,
+    alice.principal.id,
+    1,
+    { role: 'contributor', status: 'revoked' },
+    authority,
+  );
+  expect((await read(bob)).people).toEqual([]);
+  expect((await presence(alice)).status).toBe(404);
 }, 60000);

@@ -3510,6 +3510,43 @@ describe('project guest administration over the production composition', () => {
     expect(transfer.status).toBe(403);
   });
 
+  test('the account-bound device gate refuses workspace search', async () => {
+    const h = await setup();
+    const { guest } = await h.shareWithGuestAdmin('bound-search', 'Search');
+    const response = await h.request(
+      '/api/search',
+      guest({
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ query: 'release' }),
+      }),
+    );
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({
+      error: { code: 'account_bound_device_route_forbidden' },
+    });
+  });
+
+  test('an account member cannot cancel or retry repository acquisition', async () => {
+    const h = await setup();
+    await h.shareWithGuestAdmin('member-clone', 'Clone');
+    for (const action of ['cancel', 'retry']) {
+      const response = await h.request(
+        '/api/projects/repository-acquisitions/22222222-2222-4222-8222-222222222222/' +
+          action,
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${h.operatorCredential}`,
+            Cookie: 'fixture_account=guest',
+            Origin: ORIGIN,
+          },
+        },
+      );
+      expect(response.status).toBe(404);
+    }
+  });
+
   // Epic #2323 S2 (owner decision: any Project member may author a plugin).
   // Two layers, each proven on its own:
   // - the ACCOUNT-BOUND device surface (#488) keeps its route allowlist, which

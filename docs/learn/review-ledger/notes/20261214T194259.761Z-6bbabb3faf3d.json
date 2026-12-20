@@ -1,0 +1,7 @@
+{
+  "revision": "d7b07800b63e65e2a274ed70ee56e335b24e2706",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Verified that the link to the paired Station patch section uses the GitHub documentation path because the checkpoint guide is outside the Pages collection. The approval and quoted context instructions are unchanged.","inputs":["docs/user/getting-started.md"]}
+  ]
+}

@@ -28,6 +28,7 @@ describe('listing AVDs', () => {
         'image.sysdir.1 = system-images/android-32/google_apis/x86_64/\n',
       ),
     ).toBe('Android 12L');
+    expect(avdVersion('target=android-37.0', undefined)).toBe('Android 17.0');
     expect(avdVersion('target=android-99', undefined)).toBe('Android');
     expect(avdVersion(undefined, undefined)).toBe('Android');
   });

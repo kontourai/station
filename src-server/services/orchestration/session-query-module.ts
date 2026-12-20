@@ -102,7 +102,6 @@ type SessionToolResultEventDescriptor = ToolCompletedEventDescriptor;
 
 /** One exact-answer replay may never become an unbounded transcript read. */
 export const MAX_ASSISTANT_TURN_EVENTS = 1_000;
-export const MAX_BASIS_TURN_DESCRIPTOR_BYTES = 128 * 1_024;
 
 /** A fully bounded, descriptor-only turn window.  It intentionally has no
  * CanonicalRuntimeEvent/payload escape hatch: Basis must never replay a turn. */
@@ -433,34 +432,31 @@ function hasSuccessfulCompletion(
 }
 
 /** Lifecycle validation over a descriptor window, with no payload replay. */
-function hasSuccessfulBasisCompletion(
+function successfulBasisTurn(
   events: readonly SessionBasisTurnDescriptorEvent[],
   threadId: string,
   turnId: string,
-): boolean {
-  let started = false;
-  let terminal: 'completed' | 'cancelled' | undefined;
+) {
+  let lastStart: SessionBasisTurnDescriptorEvent | undefined;
+  let completion: SessionBasisTurnDescriptorEvent | undefined;
   for (const event of events) {
-    if (event.threadId !== threadId || event.turnId !== turnId) return false;
-    if (event.method === 'turn.started') {
-      if (terminal) return false;
-      started = true;
-      continue;
+    if (event.threadId !== threadId || event.turnId !== turnId) return null;
+    switch (event.method) {
+      case 'turn.started':
+        if (completion) return null;
+        lastStart = event;
+        break;
+      case 'turn.aborted':
+      case 'turn.cancelled':
+      case 'turn.failed':
+        return null;
+      case 'turn.completed':
+        if (!lastStart || event.finishReason === 'cancelled') return null;
+        completion = event;
+        break;
     }
-    const cancelled =
-      event.method === 'turn.aborted' ||
-      event.method === 'turn.cancelled' ||
-      event.method === 'turn.failed' ||
-      (event.method === 'turn.completed' && event.finishReason === 'cancelled');
-    if (!cancelled && event.method !== 'turn.completed') continue;
-    if (!started || terminal === 'cancelled') return false;
-    if (cancelled) {
-      terminal = 'cancelled';
-      continue;
-    }
-    terminal = 'completed';
   }
-  return started && terminal === 'completed';
+  return lastStart && completion ? { lastStart, completion } : null;
 }
 
 /** Do not turn chain-of-thought or tool internals into a Task answer. */
@@ -744,19 +740,15 @@ export function createSessionQueryModule<Session>(
         const descriptor = window as SessionBasisTurnDescriptorWindow;
         if (descriptor.status !== 'found') return { status: 'corrupt' };
         const events = descriptor.events;
-        if (
-          events.length > MAX_ASSISTANT_TURN_EVENTS ||
-          !hasSuccessfulBasisCompletion(events, query.threadId, query.turnId)
-        )
+        if (events.length > MAX_ASSISTANT_TURN_EVENTS)
           return { status: 'not-found' };
+        const turn = successfulBasisTurn(events, query.threadId, query.turnId);
+        if (!turn) return { status: 'not-found' };
+        const { lastStart, completion } = turn;
         // A text delta or a bounded terminal outputText after the last
         // re-announced start is enough for Basis; its public contract exposes
         // only the answer tuple, never answer text or structured content.
-        const lastStart = [...events]
-          .reverse()
-          .find((event) => event.method === 'turn.started');
         if (
-          !lastStart ||
           !events.some(
             (event) =>
               event.sequence >= lastStart.sequence &&
@@ -764,10 +756,6 @@ export function createSessionQueryModule<Session>(
           )
         )
           return { status: 'not-found' };
-        const completion = [...events]
-          .reverse()
-          .find((event) => event.method === 'turn.completed');
-        if (!completion) return { status: 'not-found' };
         const messageId = observedAssistantMessageId(lastStart.eventId);
         if (!messageId) return { status: 'not-found' };
         const binding = createStationAnswerBinding({

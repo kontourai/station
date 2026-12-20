@@ -1,0 +1,7 @@
+{
+  "revision": "1043c8b81de7d977cf26c58ce50a109c1133194f",
+
+  "notes": [
+    {"path":"docs/user/getting-started.md","note":"Checked the Inbox action and chat status guidance against the row owners. The compact row duration leaves the action and transcript journeys intact.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDockInboxRows.tsx","src-ui/src/components/inbox-row/InboxRowStatus.tsx","src-ui/src/views/home/work-status.ts"]}
+  ]
+}

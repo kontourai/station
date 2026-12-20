@@ -11,6 +11,8 @@ export interface RegistryItem
     | 'toolOrigin'
     | 'mcpServer'
     | 'app'
+    | 'tags'
+    | 'showcase'
   > {
   id: string;
   displayName?: string;
@@ -102,7 +104,7 @@ export function getRegistryTabCopy(tab: RegistryCatalogTab): {
         noun: 'skills',
         description: 'Find skills to install. Edit installed skills in Skills.',
         empty: 'No skills in your sources yet.',
-        owner: { label: 'Skills', path: '/guidance?tab=skills' },
+        owner: { label: 'Skills', path: '/skills' },
       };
     case 'integrations':
       return {
@@ -193,8 +195,8 @@ export const MCP_QUALIFICATION_LABELS: Record<
   McpServerListing['qualification']['state'],
   string
 > = {
-  qualified: 'Station qualified',
-  'setup-required': 'Checked, needs your OAuth client',
-  blocked: 'Checked, not available yet',
-  unqualified: 'Unqualified',
+  qualified: 'Checked by Station',
+  'setup-required': 'Needs your own sign-in app',
+  blocked: 'Not available yet',
+  unqualified: 'Not checked by Station',
 };

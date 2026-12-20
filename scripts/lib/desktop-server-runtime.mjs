@@ -320,6 +320,38 @@ function hasReviewedSemanticConventionNodeExports(pkg) {
  */
 export const RUNTIME_PACKAGE_PRUNE_RULES = Object.freeze([
   Object.freeze({
+    id: 'domino-test-fixtures',
+    package: '@mixmark-io/domino',
+    appliesTo: (pkg) => pkg.main === './lib' && !pkg.exports,
+    excludes: (segments) => segments[0] === 'test',
+  }),
+  Object.freeze({
+    id: 'telemetry-node-distributions',
+    package: '*',
+    // Node selects main for these packages. A new export map needs review.
+    appliesTo: (pkg) =>
+      !pkg.exports &&
+      !pkg.imports &&
+      ['build/src/index.js', 'build/src/index-shim.js'].includes(pkg.main) &&
+      [
+        'core',
+        'resources',
+        'sdk-metrics',
+        'sdk-logs',
+        'sdk-trace',
+        'sdk-trace-base',
+        'sdk-trace-node',
+        'context-async-hooks',
+        'api-logs',
+        'instrumentation',
+        'instrumentation-pino',
+        'exporter-logs-otlp-http',
+        'exporter-trace-otlp-http',
+      ].some((name) => pkg.name === `@opentelemetry/${name}`),
+    excludes: (segments) =>
+      segments[0] === 'build' && ['esm', 'esnext'].includes(segments[1]),
+  }),
+  Object.freeze({
     id: 'compiled-sdk-development-sources',
     package: '*',
     excludes: (segments, _target, packageName) =>

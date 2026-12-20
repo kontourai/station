@@ -1,3 +1,4 @@
+import { type RefObject, useEffect } from 'react';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
 import type { FileAttachment } from '../../types';
 
@@ -5,6 +6,7 @@ interface FileAttachmentInputProps {
   attachments: FileAttachment[];
   onFilesSelected: (files: File[]) => void | Promise<void>;
   disabled?: boolean;
+  disabledDescriptionId?: string;
   supportsImages?: boolean;
   supportsFiles?: boolean;
   /**
@@ -14,6 +16,9 @@ interface FileAttachmentInputProps {
    */
   unavailableReason?: string;
   onUnavailable?: (reason: string) => void;
+  /** On phones, the `+` menu owns the visible Attach row while this input stays mounted. */
+  hideTrigger?: boolean;
+  openPickerRef?: RefObject<(() => void) | null>;
 }
 
 /**
@@ -24,13 +29,20 @@ export function FileAttachmentInput({
   attachments,
   onFilesSelected,
   disabled,
+  disabledDescriptionId,
   supportsImages,
   supportsFiles,
   unavailableReason,
   onUnavailable,
+  hideTrigger = false,
+  openPickerRef,
 }: FileAttachmentInputProps) {
   const { fileInputRef, attachButtonRef, handleFileSelect, openFilePicker } =
-    useFileAttachment({ onFilesSelected });
+    useFileAttachment({
+      onFilesSelected: (files) => {
+        if (!disabled) return onFilesSelected(files);
+      },
+    });
 
   const accept = [];
   // Some desktop pickers do not classify HEIF under image/*, even though the
@@ -41,6 +53,42 @@ export function FileAttachmentInput({
   const canAttach = supportsImages || supportsFiles;
   const explainUnavailable =
     !canAttach && !!unavailableReason && !!onUnavailable;
+
+  useEffect(() => {
+    if (!openPickerRef) return;
+    openPickerRef.current = () => {
+      if (explainUnavailable) onUnavailable?.(unavailableReason!);
+      else if (!disabled && canAttach) openFilePicker();
+    };
+    return () => {
+      openPickerRef.current = null;
+    };
+  }, [
+    openPickerRef,
+    explainUnavailable,
+    onUnavailable,
+    unavailableReason,
+    disabled,
+    canAttach,
+    openFilePicker,
+  ]);
+
+  if (hideTrigger) {
+    return (
+      <input
+        ref={fileInputRef}
+        type="file"
+        multiple
+        accept={accept.join(',')}
+        onChange={handleFileSelect}
+        className="attachment-input"
+        disabled={disabled || !canAttach}
+        hidden
+        tabIndex={-1}
+        aria-hidden="true"
+      />
+    );
+  }
 
   return (
     <div className="attachment-wrapper">
@@ -81,6 +129,7 @@ export function FileAttachmentInput({
               : 'Attach files'
         }
         aria-label="Attach files"
+        aria-describedby={disabledDescriptionId}
       >
         <svg
           aria-hidden="true"

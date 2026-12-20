@@ -103,6 +103,10 @@ vi.mock('../hooks/useSurfaceVisibilityFlags', () => ({
   useSurfaceVisibilityFlags: () => fixture.previews,
 }));
 vi.mock('../hooks/useIsMobile', () => ({ useIsMobile: () => fixture.mobile }));
+vi.mock('@kontourai/station-sdk/project-task-connections', () => ({
+  useTaskConnectionOwner: () => ({ isError: true, error: { status: 403 } }),
+  usePrepareTaskProject: () => ({}),
+}));
 vi.mock('@kontourai/station-sdk/project-room-coordinator', () => ({
   useProjectRoomCoordinatorCapability: () => ({ data: true }),
 }));
@@ -240,6 +244,54 @@ test('previews off: exactly General, Workspace, Chat defaults, Tools and Views',
   ).toEqual(['General', 'Workspace', 'Chat defaults', 'Tools', 'Views']);
   expect(
     await screen.findByRole('heading', { name: 'Instructions for agents' }),
+  ).toBeTruthy();
+});
+
+test('Task connections and Factory retain their own gated controls in project settings', async () => {
+  const off = settings('task-connections');
+  expect(rail().queryByRole('link', { name: 'Task connections' })).toBeNull();
+  expect(screen.queryByText('Owner access required')).toBeNull();
+  off.unmount();
+
+  fixture.previews.add('station-fleet-dashboard');
+  fixture.previews.add('open-factory-inspection');
+  settings('task-connections');
+  expect(await screen.findByText('Owner access required')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Inspect factory.yaml' }),
+  ).toBeNull();
+
+  fireEvent.click(rail().getByRole('link', { name: 'Factory' }));
+  expect(
+    await screen.findByRole('button', { name: 'Inspect factory.yaml' }),
+  ).toBeTruthy();
+  expect(screen.queryByText('Owner access required')).toBeNull();
+
+  fireEvent.click(rail().getByRole('link', { name: 'Task connections' }));
+  expect(await screen.findByText('Owner access required')).toBeTruthy();
+  expect(
+    screen.queryByRole('button', { name: 'Inspect factory.yaml' }),
+  ).toBeNull();
+});
+
+test('Factory inspection and rehearsal are unavailable until their previews are enabled', async () => {
+  const inspection = settings('open-factory');
+  expect(rail().queryByRole('link', { name: 'Factory' })).toBeNull();
+  expect(
+    screen.queryByRole('button', { name: 'Inspect factory.yaml' }),
+  ).toBeNull();
+  inspection.unmount();
+  const runs = settings('open-factory-runs');
+  expect(rail().queryByRole('link', { name: 'Factory runs' })).toBeNull();
+  expect(screen.queryByText('Rehearsal only. No model runs.')).toBeNull();
+  runs.unmount();
+
+  fixture.previews.add('open-factory-runs');
+  settings('open-factory-runs');
+  expect(rail().getByRole('link', { name: 'Factory runs' })).toBeTruthy();
+  expect(
+    await screen.findByText('Rehearsal only. No model runs.'),
   ).toBeTruthy();
 });
 

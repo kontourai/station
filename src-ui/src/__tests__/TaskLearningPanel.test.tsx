@@ -5,13 +5,11 @@
 /**
  * #4003 layer 4: the Task workspace's lesson review. The real panel and the
  * real SDK hooks, served by the real learning routes
- * (`createTaskLearningRoutes`) over the real Task memory store (migrations
- * 020 and 021 in an in-memory SQLite database) and a real
+ * (`createTaskLearningRoutes`) over an in-memory EventStore and a real
  * `KnowledgeStoreProvider` writing Kit records in a temporary directory.
  * The person's room authority is granted by a stand-in; that authority, the
  * agent refusal and search are proved in `runtime-routes-task-learning.test.ts`.
  */
-import { DatabaseSync } from 'node:sqlite';
 import type { KnowledgeStoreRoot } from '@kontourai/station-contracts/knowledge-store';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import { _setApiBase } from '@kontourai/station-sdk';
@@ -24,15 +22,20 @@ import {
   within,
 } from '@testing-library/react';
 import { Hono } from 'hono';
-import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  test,
+  vi,
+} from 'vitest';
 import { trackTempDirs } from '../../../src-server/__test-utils__/temp-dirs';
-import { TASK_MEMORY_MIGRATION } from '../../../src-server/domain/migrations/020-task-memory';
-import { TASK_LEARNING_DISMISSALS_MIGRATION } from '../../../src-server/domain/migrations/021-task-learning-dismissals';
-import { TASK_LEARNING_PROMOTIONS_MIGRATION } from '../../../src-server/domain/migrations/022-task-learning-promotions';
 import { KnowledgeStoreProvider } from '../../../src-server/knowledge-store/knowledge-store-provider';
 import { createTaskLearningRoutes } from '../../../src-server/routes/orchestration/task-learning';
-import { createSqliteTaskMemoryStore } from '../../../src-server/services/orchestration/task-memory-store';
 import { TaskLearningPanel } from '../views/task-workspace/TaskLearningPanel';
+import { openTaskMemory } from './fixtures/task-memory';
 
 const setProject = vi.hoisted(() => vi.fn());
 vi.mock('../contexts/NavigationContext', () => ({
@@ -71,19 +74,14 @@ class MemoryRootPersistence {
   }
 }
 
-let db: DatabaseSync;
+let memory: ReturnType<typeof openTaskMemory>;
 const makeTempDir = trackTempDirs();
 let directory: string;
 let knowledge: KnowledgeStoreProvider;
 let requests: Array<{ method: string; path: string; body?: unknown }>;
 
 beforeEach(() => {
-  db = new DatabaseSync(':memory:');
-  db.exec(TASK_MEMORY_MIGRATION);
-  db.exec(TASK_LEARNING_DISMISSALS_MIGRATION);
-  // As EventStore's constructor: the promotion row (migration 022).
-  db.exec(TASK_LEARNING_PROMOTIONS_MIGRATION);
-  const memory = createSqliteTaskMemoryStore(db);
+  memory = openTaskMemory();
   const write = {
     projectId: TASK.projectId,
     ...INCARNATION,
@@ -146,12 +144,12 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals();
   setProject.mockReset();
-  db.close();
 });
 
 const createStore = () =>
   knowledge.createRoot({
     scope: { kind: 'project', projectSlug: 'widgets' },
+    projectId: TASK.projectId,
     adapterId: 'kit-default-store',
     storeRoot: directory,
     displayName: 'Widgets knowledge',
@@ -172,7 +170,7 @@ describe('TaskLearningPanel', () => {
   test('a Project with no store says so plainly and links to the Project', async () => {
     renderPanel();
     expect(
-      await screen.findByText(/This Project has no knowledge store/),
+      await screen.findByText(/This Project has no writable knowledge store/),
     ).toBeTruthy();
     const candidates = screen.getAllByTestId('task-learning-candidate');
     expect(candidates).toHaveLength(2);
@@ -195,9 +193,9 @@ describe('TaskLearningPanel', () => {
     expect(
       within(decision!).getByText('Use SQLite for the queue.'),
     ).toBeTruthy();
-    fireEvent.click(
-      within(decision!).getByRole('button', { name: 'Promote…' }),
-    );
+    const promote = within(decision!).getByRole('button', { name: 'Promote…' });
+    expect(promote).toHaveProperty('disabled', false);
+    fireEvent.click(promote);
     const title = within(decision!).getByLabelText('Title') as HTMLInputElement;
     expect(title.value).toBe('Decision: storage engine');
     fireEvent.change(
@@ -234,9 +232,55 @@ describe('TaskLearningPanel', () => {
       key: 'storage-engine',
       version: 1,
       rootId: root.id,
+      expectedRegistrationId: root.registrationId,
       title: 'Decision: storage engine',
       text: 'The queue stores in SQLite (WAL).',
     });
+  });
+
+  test('a changed registration refuses the stale draft, then writes the edit only after a new choice', async () => {
+    const original = await createStore();
+    renderPanel();
+    const [row] = await screen.findAllByTestId('task-learning-candidate');
+    const decision = within(row!);
+    fireEvent.click(decision.getByRole('button', { name: 'Promote…' }));
+    const text = 'Use one SQLite transaction per release.';
+    fireEvent.change(decision.getByLabelText('What the Project should keep'), {
+      target: { value: text },
+    });
+    await knowledge.removeRoot(original.id, original);
+    const replacement = await createStore();
+    expect(replacement.id).toBe(original.id);
+    expect(replacement.registrationId).not.toBe(original.registrationId);
+    const submit = decision.getByRole('button', {
+      name: 'Promote',
+    });
+    fireEvent.click(submit);
+    await decision.findByText(/Destination changed/);
+    expect(submit).toHaveProperty('disabled', true);
+    expect(decision.getByDisplayValue(text)).toBeTruthy();
+    const store = await knowledge.adapterFor(replacement.id);
+    expect(await store.listByType('raw')).toEqual([]);
+    const pick = decision.getByRole('radio', { name: 'Widgets knowledge' });
+    await waitFor(() => expect(pick).toHaveProperty('disabled', false));
+    expect(pick).toHaveProperty('checked', false);
+    fireEvent.click(pick);
+    fireEvent.click(submit);
+    await screen.findByText('Promoted to Widgets knowledge');
+    expect(await store.listByType('raw')).toMatchObject([{ body: text }]);
+    expect(
+      requests
+        .filter((r) => r.path.endsWith('/learning/promote'))
+        .map((r) => r.body),
+    ).toEqual(
+      [original, replacement].map((root) =>
+        expect.objectContaining({
+          rootId: root.id,
+          expectedRegistrationId: root.registrationId,
+          text,
+        }),
+      ),
+    );
   });
 
   /** A promotion recorded for `store`'s identity, whose write never ran. */
@@ -245,7 +289,7 @@ describe('TaskLearningPanel', () => {
     adapterId: string;
     storeRoot: string;
   }) =>
-    createSqliteTaskMemoryStore(db).claimLearningPromotion({
+    memory.claimLearningPromotion({
       ...INCARNATION,
       kind: 'decision',
       key: 'storage-engine',
@@ -264,7 +308,8 @@ describe('TaskLearningPanel', () => {
     const candidates = await screen.findAllByTestId('task-learning-candidate');
     const pending = candidates.find((item) =>
       item.textContent?.includes('storage-engine'),
-    )!;
+    );
+    assert(pending, 'The pending decision should still be actionable');
     expect(within(pending).getByRole('status').textContent).toBe(
       'A promotion into Widgets knowledge is recorded, but its record is not in that store yet. Finish the promotion to write it there.',
     );
@@ -330,9 +375,7 @@ describe('TaskLearningPanel', () => {
       error:
         "A promotion of that version is already recorded, so it can't be dismissed. Nothing was written.",
     });
-    expect(
-      createSqliteTaskMemoryStore(db).listLearningDismissals(INCARNATION),
-    ).toEqual([]);
+    expect(memory.listLearningDismissals(INCARNATION)).toEqual([]);
   });
 
   test('Dismiss persists and the candidate is no longer offered', async () => {
@@ -346,8 +389,8 @@ describe('TaskLearningPanel', () => {
       expect(screen.getAllByTestId('task-learning-candidate')).toHaveLength(1),
     );
     expect(screen.getByText('Dismissed')).toBeTruthy();
-    expect(
-      createSqliteTaskMemoryStore(db).listLearningDismissals(INCARNATION),
-    ).toMatchObject([{ kind: 'dead_end', key: 'naive-retry', version: 1 }]);
+    expect(memory.listLearningDismissals(INCARNATION)).toMatchObject([
+      { kind: 'dead_end', key: 'naive-retry', version: 1 },
+    ]);
   });
 });

@@ -29,6 +29,7 @@ import { foldUsageEvents } from '@kontourai/station-shared/usage-fold';
 import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../__test-utils__/temp-dirs.js';
 import { startRecoveredOrchestrationSession } from '../../services/orchestration/orchestration-session-state.js';
+import { composeAmbientTurnText } from '../../utils/ambient-context.js';
 import { SessionStartRefusedError } from '../adapter-shape.js';
 import {
   CopilotSdkAdapter,
@@ -108,6 +109,7 @@ function harness(
     enabled?: boolean;
     env?: NodeJS.ProcessEnv;
     clientFactory?: (launch: CopilotSdkLaunch) => Promise<CopilotSdkClientPort>;
+    binaryPath?: string;
   } = {},
 ) {
   const preview = previewSwitch(options.enabled ?? true);
@@ -123,6 +125,7 @@ function harness(
         return client;
       }),
     resolveCliPath: () => '/opt/copilot/bin/copilot',
+    getConnectionLaunch: async () => ({ binaryPath: options.binaryPath }),
     env: options.env ?? {
       COPILOT_HOME,
       PATH: '/usr/bin',
@@ -344,6 +347,12 @@ describe('Copilot SDK adapter: Feature Preview gate', () => {
 });
 
 describe('Copilot SDK adapter: session create and resume', () => {
+  test('passes the connection program to the Copilot SDK', async () => {
+    const h = harness({ binaryPath: process.execPath });
+    await start(h);
+    expect(h.launches[0]?.cliPath).toBe(process.execPath);
+  });
+
   test('creates a manual-permission, file-tracking session on the given CLI', async () => {
     const h = harness();
     const session = await h.adapter.startSession({
@@ -560,6 +569,22 @@ describe('Copilot SDK adapter: session create and resume', () => {
 });
 
 describe('Copilot SDK adapter: turns', () => {
+  test('sends composed ambient context once, exactly as the orchestration composed it', async () => {
+    const h = harness();
+    const session = await start(h);
+    const ambientContext = 'Project: Station. Be terse.';
+    const displayInput = 'list the files';
+    const input = composeAmbientTurnText(ambientContext, displayInput);
+    const turnId = await sendAndEcho(h, session, input, {
+      ambientContext,
+      displayInput,
+    });
+    expect(session.sends).toEqual([
+      { prompt: input, mode: 'enqueue', clientTurnId: turnId },
+    ]);
+    expect(session.sends[0]?.prompt.split(ambientContext)).toHaveLength(2);
+  });
+
   const toolCases: Array<
     Omit<
       Extract<SessionEvent, { type: 'tool.execution_start' }>['data'],
@@ -1228,11 +1253,12 @@ describe('Copilot SDK adapter: approvals', () => {
     expect(opened(h)).toHaveLength(1);
   });
 
-  test('a write granted for the session stays inside the working directory', async () => {
+  test('#6077: a write granted for the session covers the matching write only', async () => {
     const h = harness();
     const session = await start(h);
     const first = session.ask(write('src/a.ts', join(CWD, 'src', 'a.ts')));
     await h.settle();
+    expect(opened(h)[0]!.payload.singleCallApproval).toBeUndefined();
     await h.adapter.respondToRequest(
       'thread-1',
       opened(h)[0]!.requestId,
@@ -1240,11 +1266,39 @@ describe('Copilot SDK adapter: approvals', () => {
     );
     await expect(first).resolves.toEqual({ kind: 'approve-once' });
     await expect(
-      session.ask(write('src/b.ts', join(CWD, 'src', 'b.ts'))),
+      session.ask(write('src/a.ts', join(CWD, 'src', 'a.ts'))),
     ).resolves.toEqual({ kind: 'approve-once' });
+    // Another file in the directory, the same file plus another, and a file
+    // outside it are different writes.
+    void session.ask(write('src/b.ts', join(CWD, 'src', 'b.ts')));
+    void session.ask(
+      write('src/a.ts', join(CWD, 'src', 'a.ts'), [join(CWD, 'src', 'b.ts')]),
+    );
     void session.ask(write('../outside/x.ts', join(OUTSIDE, 'x.ts')));
     await h.settle();
+    expect(opened(h)).toHaveLength(4);
+  });
+
+  test('#6077: a write outside the directory granted for the session covers that write, not one inside', async () => {
+    const h = harness();
+    const session = await start(h);
+    const first = session.ask(write('../outside/x.ts', join(OUTSIDE, 'x.ts')));
+    await h.settle();
+    await h.adapter.respondToRequest(
+      'thread-1',
+      opened(h)[0]!.requestId,
+      'acceptForSession',
+    );
+    await expect(first).resolves.toEqual({ kind: 'approve-once' });
+    const repeated = session.ask(
+      write('../outside/x.ts', join(OUTSIDE, 'x.ts')),
+    );
+    void session.ask(write('src/b.ts', join(CWD, 'src', 'b.ts')));
+    await h.settle();
+    // Only the different write asks; the repeated one is answered.
     expect(opened(h)).toHaveLength(2);
+    expect(opened(h)[1]!.payload.toolInput).toMatchObject({ path: 'src/b.ts' });
+    await expect(repeated).resolves.toEqual({ kind: 'approve-once' });
   });
 
   test('a read granted for the session covers that exact directory only', async () => {

@@ -415,14 +415,14 @@ describe('ChatDockBody failed-session banner (station#3213)', () => {
   });
 
   /** The reported defect, exactly: nothing live, and nothing shown. */
-  test('a cold arrival at an already-failed session says so', () => {
+  test('a cold arrival at an already-failed session says so', async () => {
     renderDock({
       orchestrationSession: buildOrchestrationSession({
         blockedReason: LONG_UNBREAKABLE_REASON,
       }),
     });
 
-    const banner = screen.getByTestId('chat-dock-session-failure');
+    const banner = await screen.findByTestId('chat-dock-session-failure');
     expect(banner.getAttribute('role')).toBe('alert');
     // Same copy shape the session detail uses for the same fact.
     expect(within(banner).getByText('Failed:')).toBeTruthy();

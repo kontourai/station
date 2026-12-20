@@ -276,7 +276,7 @@ describe('StreamingMessage', () => {
     );
 
     expect(screen.getByRole('status').textContent).toContain(
-      'Running run tests',
+      'Working · run tests',
     );
   });
 
@@ -308,10 +308,10 @@ describe('StreamingMessage', () => {
       />,
     );
 
-    expect(document.body.textContent).not.toContain('Running run tests');
+    expect(document.body.textContent).not.toContain('Working · run tests');
   });
 
-  test('renders ui blocks emitted from tool output parts', () => {
+  test('renders ui blocks emitted from tool output parts', async () => {
     useStreamingContent.mockReturnValue({
       streamingText: '',
       hasContent: true,
@@ -338,7 +338,7 @@ describe('StreamingMessage', () => {
       />,
     );
 
-    expect(screen.getByText('Build Summary')).toBeTruthy();
+    expect(await screen.findByText('Build Summary')).toBeTruthy();
     expect(screen.getByText('All checks passed')).toBeTruthy();
     expect(screen.getByText('98%')).toBeTruthy();
   });

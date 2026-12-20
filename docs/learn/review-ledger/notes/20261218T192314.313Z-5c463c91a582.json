@@ -1,0 +1,7 @@
+{
+  "revision": "0358a0844977f6fb083eaa06ac084788c9f0b79e",
+
+  "notes": [
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"seatbelt.ts (#4807) now enters each hidden path both as named (directory resolved, own name not) and resolved, and when the Station root is a link adds the named installs tree to readable and the root link to a metadata-only readableLinks allow. Edited the profile bullet that said every path is symlink-resolved to name those as-named entries; the residuals paragraph already covered the two new process tests, and the claude-adapter-seatbelt test changes match.","inputs":["docs/design/approval-posture-server-ordered.md","src-server/security/confinement/seatbelt.ts","src-server/security/confinement/__tests__/seatbelt.process.test.ts","src-server/providers/__tests__/claude-adapter-seatbelt.test.ts"]}
+  ]
+}

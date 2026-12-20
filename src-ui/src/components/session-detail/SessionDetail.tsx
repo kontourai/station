@@ -33,10 +33,28 @@ import {
   MutableSessionDetail,
   type SessionEvidenceReveal,
 } from './MutableSessionDetail';
+import { PeerTaskResult } from './PeerTaskResult';
 import '../../views/SessionsView.css';
 
 /** Resolve the record owner here; surfaces cannot turn a peer id into a host id. */
 export function SessionDetail(
+  props: ComponentProps<typeof SessionDetailContent>,
+) {
+  const connections = useStationConnectionsOptional();
+  if (
+    props.session.delegation?.environmentKind === 'peer' &&
+    connections?.remoteEnabled === false
+  ) {
+    return connections.ready ? (
+      <PeerTaskResult apiBase={props.apiBase} session={props.session} />
+    ) : (
+      <SkeletonBlock label="Connecting to this Station" />
+    );
+  }
+  return <SessionConversation {...props} />;
+}
+
+function SessionConversation(
   props: ComponentProps<typeof SessionDetailContent>,
 ) {
   const connections = useStationConnectionsOptional();
@@ -218,6 +236,7 @@ function SessionDetailContent({
   chatFontSize = 14,
   session,
   onTaskChanged,
+  onOwnedWorkRemoved,
   onAdopted,
   onContinueInChat,
   getSelectionIntent,
@@ -250,6 +269,7 @@ function SessionDetailContent({
   chatFontSize?: number;
   session: OrchestrationSessionSummary;
   onTaskChanged: () => void;
+  onOwnedWorkRemoved?: () => void;
   onAdopted: (
     session: AdoptedSessionResult,
     intent: number,
@@ -378,6 +398,7 @@ function SessionDetailContent({
       conversationSession={conversationSession}
       conversationWritable={conversationWritable}
       onTaskChanged={onTaskChanged}
+      onOwnedWorkRemoved={onOwnedWorkRemoved}
       events={events}
       connected={connected}
       visualViewport={visualViewport}

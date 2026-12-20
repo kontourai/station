@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+
 import type { AttentionRequestInspection } from '@kontourai/station-contracts/attention';
 import type { ConversationInboxEntry } from '@kontourai/station-contracts/orchestration';
 import type {
@@ -6,6 +7,7 @@ import type {
   OrchestrationSessionSummary,
 } from '@kontourai/station-sdk';
 import { setClientCredentialResolver } from '@kontourai/station-sdk/client';
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -25,7 +27,6 @@ import {
 } from '../../../lib/outboundQueue';
 import { ProjectTaskRoomConversation } from '../../../workspace-panes/ProjectTaskRoomConversation';
 import { AttentionCard } from '../../attention/AttentionCard';
-import { AttentionHistoryItem } from '../../attention/AttentionHistoryItem';
 import { ExactRequestInline } from '../../attention/ExactRequestInline';
 import { QueuedMessages } from '../../chat/QueuedMessages';
 import { UnsentMessages } from '../../chat/UnsentMessages';
@@ -284,6 +285,8 @@ test('a turn interrupt is immediate through the record parent; its read-only for
   expect(requests).toHaveLength(1);
 });
 
+const choices = approvalDecisions({ onceLabel: 'Approve once' });
+
 const reference = {
   threadId: 'request-session',
   requestId: 'request',
@@ -295,9 +298,11 @@ const open: AttentionRequestInspection = {
   requestType: 'permission',
   provider: 'claude',
   title: 'Run command',
+  decisionBody: 'npm run lint:check',
   openedAt: '2026-11-05T00:00:00Z',
   answerability: { answerable: true },
   canRespond: true,
+  allowedDecisions: choices,
 };
 const item: ApprovalAttentionItem = {
   id: 'approval:item',
@@ -308,6 +313,7 @@ const item: ApprovalAttentionItem = {
   source: { notificationId: 'item', notificationSource: 'approval-inbox' },
   actions: [],
   requestReference: reference,
+  allowedDecisions: choices,
 };
 function Tray({ denied = false }: { denied?: boolean }) {
   const [station] = useState(() => {
@@ -329,15 +335,7 @@ function Tray({ denied = false }: { denied?: boolean }) {
     <ConversationConnectionProvider
       value={{ apiBase: authority.apiBase, station, requestScope: authority }}
     >
-      <AttentionHistoryItem
-        onMarkDone={vi.fn()}
-        item={item}
-        isPending={false}
-        isDismissPending={false}
-        onAction={() => {}}
-        onClose={() => {}}
-        onDismiss={() => {}}
-      />
+      <AttentionCard item={item} menuItems={[]} />
     </ConversationConnectionProvider>
   );
 }
@@ -352,22 +350,32 @@ test.each([false, true])(
         return Response.json({
           success: true,
           data: init?.method === 'POST' ? null : open,
+          receipt:
+            init?.method === 'POST'
+              ? {
+                  status: 'accepted',
+                  threadId: reference.threadId,
+                  commandType: 'respondToRequest',
+                  commandId: 'approved',
+                }
+              : undefined,
         });
       }),
     );
     mount(<Tray denied={denied} />);
-    const approve = await screen.findByRole('button', { name: 'Approve once' });
     if (denied) {
-      await screen.findByText('Run command');
-      expect((approve as HTMLButtonElement).disabled).toBe(true);
-      fireEvent.click(approve);
+      await screen.findByText('This chat can’t answer the request right now.');
+      expect(screen.queryByRole('button', { name: 'Approve once' })).toBeNull();
       expect(posts).toHaveLength(0);
     } else {
+      const approve = await screen.findByRole('button', {
+        name: 'Approve once',
+      });
       await waitFor(() =>
         expect((approve as HTMLButtonElement).disabled).toBe(false),
       );
       fireEvent.click(approve);
-      await screen.findByText(/Decision sent/);
+      await screen.findByText(/Allowed once/);
       expect(posts).toEqual([
         {
           type: 'respondToRequest',
@@ -433,6 +441,7 @@ test.each(['Allow', 'Deny'])(
               requestId: 'task-request',
               requestType: 'approval',
               callerCanRespond: true,
+              allowedDecisions: approvalDecisions({ onceLabel: 'Allow' }),
             },
           }}
         />
@@ -463,12 +472,21 @@ test('two Station approval parents with colliding request ids inspect and answer
       requests.push({ url, method: init?.method ?? 'GET' });
       return Response.json({
         success: true,
+        receipt:
+          init?.method === 'POST'
+            ? {
+                status: 'accepted',
+                threadId: reference.threadId,
+                commandType: 'respondToRequest',
+                commandId: 'confirmed',
+              }
+            : undefined,
         data:
           init?.method === 'POST'
             ? null
             : {
                 ...open,
-                body: url.includes('/A/')
+                decisionBody: url.includes('/A/')
                   ? 'Station A request'
                   : 'Station B request',
               },
@@ -506,18 +524,18 @@ test('two Station approval parents with colliding request ids inspect and answer
       </ConversationConnectionProvider>
     </>,
   );
-  const rows = screen.getAllByTestId('exact-request-inline');
-  for (const row of rows)
-    fireEvent.click(within(row).getByRole('button', { name: 'Details' }));
   await screen.findByText('Station A request');
   await screen.findByText('Station B request');
-  for (const row of rows) {
+  const rows = screen.getAllByTestId('exact-request-inline');
+  for (const [index, row] of rows.entries()) {
     const approve = within(row).getByRole('button', { name: 'Approve once' });
     await waitFor(() =>
       expect((approve as HTMLButtonElement).disabled).toBe(false),
     );
     fireEvent.click(approve);
-    await within(row).findByText(/Decision sent/);
+    await waitFor(() =>
+      expect(screen.getAllByText(/Allowed once/)).toHaveLength(index + 1),
+    );
   }
   expect(
     requests

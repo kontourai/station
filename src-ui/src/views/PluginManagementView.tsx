@@ -4,6 +4,7 @@ import { AppViewPickerSurface } from '../components/app-views/AppViewPickerSurfa
 import type { InstalledApp } from '../components/app-views/app-view-model';
 import { Button } from '../components/Button';
 import { PlugGlyph } from '../components/icons/Glyph';
+import { LayoutIcon } from '../components/icons/LayoutIcon';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { SplitPaneLayout } from '../components/SplitPaneLayout';
 import { ErrorState, SkeletonBlock } from '../components/state';
@@ -56,6 +57,10 @@ export function PluginManagementView() {
     reloadRejectedPending,
     reloadRejectedPlugin,
     items,
+    apps,
+    projectViews,
+    personalApps = [],
+    retrySettings,
     layoutAssignment,
     loadingProviderDetails,
     message,
@@ -105,6 +110,7 @@ export function PluginManagementView() {
   } = usePluginManagementViewModel();
   const [showNewPlugin, setShowNewPlugin] = useState(false);
   const [appForProject, setAppForProject] = useState<InstalledApp>();
+  const removeReturnFocus = useRef<HTMLElement | null>(null);
   const pickerAnchor = useRef<HTMLButtonElement>(null);
   const mobile = useIsMobile();
   const closePicker = () => setAppForProject(undefined);
@@ -132,7 +138,13 @@ export function PluginManagementView() {
         listClassName="plugins__list"
         title="Apps"
         subtitle={APPS_SUBTITLE}
-        items={items}
+        items={items.map((item) => {
+          const app = personalApps.find((board) => board.plugin === item.id);
+          return {
+            ...item,
+            icon: <LayoutIcon layout={app ?? { name: item.name }} />,
+          };
+        })}
         loading={isLoading}
         error={pluginsError}
         onRetry={() => void refetchPlugins()}
@@ -198,6 +210,9 @@ export function PluginManagementView() {
         {selected && (
           <PluginDetailPanel
             selected={selected}
+            apps={apps}
+            projectViews={projectViews}
+            retrySettings={retrySettings}
             updates={updates}
             message={message}
             settingsData={settingsData}
@@ -218,7 +233,10 @@ export function PluginManagementView() {
                 queryKey: ['plugin-updates'],
               })
             }
-            onRemove={setRemoveConfirm}
+            onRemove={(name, trigger) => {
+              removeReturnFocus.current = trigger ?? null;
+              setRemoveConfirm(name);
+            }}
             onRecoveryOutcome={setMessage}
             onToggleProviders={toggleExpandedProviders}
             onToggleProvider={toggleProvider}
@@ -359,6 +377,7 @@ export function PluginManagementView() {
         installMessage={installMessage}
         message={message}
         removeConfirm={removeConfirm}
+        removeReturnFocus={removeReturnFocus.current}
         removalRetainsData={plugins.some(
           (plugin) =>
             plugin.name === removeConfirm &&
@@ -391,8 +410,14 @@ export function PluginManagementView() {
             placement,
           })
         }
-        onCancelRemove={cancelRemove}
-        onConfirmRemove={remove}
+        onCancelRemove={() => {
+          removeReturnFocus.current = null;
+          cancelRemove();
+        }}
+        onConfirmRemove={(name, appSlugs) => {
+          removeReturnFocus.current = null;
+          remove(name, appSlugs);
+        }}
         onCloseLayoutAssignment={() => setLayoutAssignment(null)}
         onToggleProject={toggleProjectSelection}
         onCreateProject={createProjectForLayout}

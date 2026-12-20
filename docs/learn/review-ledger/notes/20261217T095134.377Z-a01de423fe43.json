@@ -1,0 +1,7 @@
+{
+  "revision": "76e9f5ab832c3c7defc914634c1501192607ea67",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Checked knowledge's context disclosure claims: the disclosure chevron is now an SVG glyph; what it discloses and when is unchanged.","inputs":["src-ui/src/components/chat/ContextInjectionDisclosure.tsx"]}
+  ]
+}

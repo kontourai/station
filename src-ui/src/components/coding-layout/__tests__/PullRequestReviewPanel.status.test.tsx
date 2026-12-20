@@ -21,16 +21,11 @@ import {
   within,
 } from '@testing-library/react';
 import { afterEach, beforeAll, describe, expect, test, vi } from 'vitest';
+import { installCodeViewViewport } from '../../../__tests__/helpers/code-view-viewport';
 
 beforeAll(() => {
   Element.prototype.scrollIntoView = () => {};
-  if (typeof globalThis.ResizeObserver === 'undefined') {
-    globalThis.ResizeObserver = class {
-      observe() {}
-      unobserve() {}
-      disconnect() {}
-    } as unknown as typeof ResizeObserver;
-  }
+  return installCodeViewViewport();
 });
 
 const openExternalLink = vi.fn(async (_url: string) => {});
@@ -38,27 +33,53 @@ const snapshot = vi.hoisted(() => ({
   current: undefined as unknown as PullRequestReviewSnapshot,
   workspacePreview: false,
   canApprove: false,
+  canComment: false,
+  reads: [] as (string | undefined)[],
+  /** Other enabled previews, by id: agent feedback is off by default. */
+  previews: [] as string[],
 }));
+const getPullRequestCheckDetails = vi.hoisted(() =>
+  vi.fn(async () => ({
+    headSha: 'a'.repeat(40),
+    jobId: '123',
+    page: 0,
+    failedSteps: [],
+    earlier: false,
+    log: 'Job log line',
+  })),
+);
 
 vi.mock('../../../platform/openExternalLink', () => ({
   openExternalLink: (url: string) => openExternalLink(url),
 }));
 vi.mock('@kontourai/station-sdk/pull-request-review', () => ({
-  getPullRequestReview: async () => ({
-    available: true,
-    effectiveCapabilities: {
-      list: true,
-      detail: true,
-      open: false,
-      comment: false,
-      approve: snapshot.canApprove,
-      merge: false,
-      autoMerge: false,
-    },
-    effectiveMergeMethods: [],
-    mergeMethodsSource: 'provider-default',
-    data: snapshot.current,
-  }),
+  getPullRequestReview: async (
+    _base: string,
+    _target: unknown,
+    _options: unknown,
+    part?: string,
+  ) => {
+    snapshot.reads.push(part);
+    return {
+      available: true,
+      effectiveCapabilities: {
+        list: true,
+        detail: true,
+        open: false,
+        comment: snapshot.canComment,
+        approve: snapshot.canApprove,
+        merge: false,
+        autoMerge: false,
+      },
+      effectiveMergeMethods: [],
+      mergeMethodsSource: 'provider-default',
+      data:
+        part === 'conversation' && snapshot.current.part
+          ? { ...snapshot.current, part }
+          : snapshot.current,
+    };
+  },
+  getPullRequestCheckDetails,
   mergeReviewedPullRequest: vi.fn(),
   submitPullRequestReview: vi.fn(),
 }));
@@ -72,8 +93,18 @@ vi.mock('@kontourai/station-sdk', () => ({
   useFeaturePreviewsQuery: () => ({
     data: [
       { id: 'pull-request-workspace', enabled: snapshot.workspacePreview },
+      ...snapshot.previews.map((id) => ({ id, enabled: true })),
     ],
   }),
+}));
+// Only read once agent feedback's preview is on: the host serves it and no
+// chat owns this pull request.
+vi.mock('@kontourai/station-sdk/pull-request-feedback', async (original) => ({
+  ...(await original<
+    typeof import('@kontourai/station-sdk/pull-request-feedback')
+  >()),
+  readPullRequestFeedbackCapability: async () => true,
+  getPullRequestFeedbackByPullRequest: async () => ({ owner: null }),
 }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => ({
@@ -171,9 +202,77 @@ afterEach(() => {
   vi.clearAllMocks();
   snapshot.workspacePreview = false;
   snapshot.canApprove = false;
+  snapshot.canComment = false;
+  snapshot.reads.length = 0;
+  snapshot.previews = [];
 });
 
 describe('pull request status', () => {
+  test('turning the workspace preview off on Checks returns to the legacy review: a full read and no job logs', async () => {
+    snapshot.workspacePreview = true;
+    snapshot.current = base({
+      checks: {
+        state: 'available',
+        partial: false,
+        checks: [
+          {
+            name: 'station CI',
+            state: 'failure',
+            jobId: '123',
+            excerpt: 'Expected 1 to be 2',
+          },
+        ],
+      },
+    });
+    const client = new QueryClient();
+    const tree = () => (
+      <QueryClientProvider client={client}>
+        <PullRequestReviewPanel
+          target={{
+            provider: 'github',
+            host: 'github.com',
+            owner: 'kontourai',
+            repository: 'station',
+            ref: '2049',
+            project: 'station',
+          }}
+        />
+      </QueryClientProvider>
+    );
+    const rendered = render(tree());
+    await screen.findByRole('tabpanel', { name: 'Conversation' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Checks' }));
+    const checks = screen.getByRole('tabpanel', { name: 'Checks' });
+    // On: the job log is one disclosure away.
+    fireEvent.click(within(checks).getByText('Details'));
+    await within(checks).findByText('Job log line');
+    expect(getPullRequestCheckDetails).toHaveBeenCalledTimes(1);
+    expect(snapshot.reads[0]).toBe('checks');
+
+    snapshot.workspacePreview = false;
+    rendered.rerender(tree());
+    // Off: the legacy tabs, with the removed Checks tab falling back to Review.
+    const review = await screen.findByRole('tabpanel', { name: 'Review' });
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Review',
+      'Guide',
+    ]);
+    await waitFor(() => expect(snapshot.reads.at(-1)).toBeUndefined());
+    // The checks still read on the one page, with the forge excerpt only.
+    await within(review).findByText('station CI');
+    const details = within(review)
+      .getByText('Details')
+      .closest('details') as HTMLDetailsElement;
+    if (!details.open) fireEvent.click(within(review).getByText('Details'));
+    expect(details.open).toBe(true);
+    expect(within(details).getByText('Expected 1 to be 2')).toBeTruthy();
+    // Settle any read an open disclosure would start.
+    await act(async () => {});
+    expect(within(details).queryByText('Reading job…')).toBeNull();
+    expect(within(details).queryByText('Job log line')).toBeNull();
+    expect(getPullRequestCheckDetails).toHaveBeenCalledTimes(1);
+  });
+
   test('the workspace preview gives forge checks and changed files their own tabs', async () => {
     snapshot.workspacePreview = true;
     snapshot.current = base({
@@ -204,7 +303,48 @@ describe('pull request status', () => {
     expect(screen.getByRole('heading', { name: 'Changed files' })).toBeTruthy();
   });
 
-  test('reports approval while the Head review tab is selected', async () => {
+  test('a checks refresh cannot clear a lost comment acknowledgement', async () => {
+    snapshot.workspacePreview = true;
+    snapshot.canComment = true;
+    snapshot.current = base({ part: 'checks' });
+    vi.mocked(submitPullRequestReview).mockRejectedValueOnce(Error('lost'));
+    mount();
+    const field = await screen.findByRole('textbox', { name: 'Comment' });
+    fireEvent.change(field, { target: { value: 'Keep this draft' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post comment' }));
+    fireEvent.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Post comment',
+      }),
+    );
+    const again = await screen.findByRole('button', { name: 'Review again' });
+    fireEvent.click(screen.getByRole('tab', { name: 'Checks' }));
+    const refresh = screen.getByRole('button', { name: 'Refresh' });
+    snapshot.current = base({
+      part: 'checks',
+      checks: {
+        state: 'available',
+        partial: false,
+        checks: [{ name: 'New result', state: 'failure' }],
+      },
+    });
+    fireEvent.click(refresh);
+    await screen.findByText('New result');
+    expect(again.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('tab', { name: 'Conversation' }));
+    expect(
+      (
+        (await screen.findByRole('textbox', {
+          name: 'Comment',
+        })) as HTMLTextAreaElement
+      ).value,
+    ).toBe('Keep this draft');
+    expect(again.hasAttribute('disabled')).toBe(true);
+    fireEvent.click(refresh);
+    await waitFor(() => expect(again.hasAttribute('disabled')).toBe(false));
+  });
+
+  test('reports approval while the Checks tab is selected', async () => {
     snapshot.workspacePreview = true;
     snapshot.canApprove = true;
     snapshot.current = base();
@@ -224,7 +364,7 @@ describe('pull request status', () => {
       mergeMethodsSource: 'provider-default',
     });
     mount();
-    fireEvent.click(await screen.findByRole('tab', { name: 'Head review' }));
+    fireEvent.click(await screen.findByRole('tab', { name: 'Checks' }));
     fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
     const confirmation = await screen.findByRole('dialog');
     fireEvent.click(
@@ -235,8 +375,37 @@ describe('pull request status', () => {
         'The pull request changed. Refresh before approving.',
       ),
     ).toBeTruthy();
-    expect(screen.getByRole('tabpanel', { name: 'Head review' })).toBeTruthy();
+    expect(screen.getByRole('tabpanel', { name: 'Checks' })).toBeTruthy();
   });
+
+  test.each([
+    ['agent feedback off', [], false],
+    [
+      'agent feedback on without head review',
+      ['pull-request-agent-feedback'],
+      false,
+    ],
+    [
+      'agent feedback and head review on',
+      ['pull-request-agent-feedback', 'pull-request-head-review'],
+      true,
+    ],
+  ])(
+    'the workspace offers Head review only where it is offered: %s',
+    async (_label, previews, offered) => {
+      snapshot.workspacePreview = true;
+      snapshot.previews = previews;
+      snapshot.current = base();
+      mount();
+      await screen.findByRole('tabpanel', { name: 'Conversation' });
+      const names = ['Conversation', 'Files', 'Checks', 'Guide'];
+      await waitFor(() =>
+        expect(
+          screen.getAllByRole('tab').map((tab) => tab.textContent),
+        ).toEqual(offered ? [...names, 'Head review'] : names),
+      );
+    },
+  );
 
   test('states conflicts and lists checks failures first, with counts from the list', async () => {
     snapshot.current = base({
@@ -349,11 +518,9 @@ describe('pull request status', () => {
     });
     mount();
     const state = await screen.findByText('Open');
-    expect(state.className).toContain('pull-request-chip');
-    expect(state.getAttribute('data-tone')).toBe('success');
+    expect(state.classList.contains('status-pill--positive')).toBe(true);
     const decision = screen.getByText('Changes requested');
-    expect(decision.className).toContain('pull-request-chip');
-    expect(decision.getAttribute('data-tone')).toBe('failure');
+    expect(decision.classList.contains('status-pill--negative')).toBe(true);
     // Never the raw enum.
     expect(screen.queryByText(/CHANGES_REQUESTED/)).toBeNull();
     expect(screen.queryByText(/\bOPEN\b/)).toBeNull();
@@ -377,15 +544,13 @@ describe('pull request status', () => {
       pullRequest: { ...base().pullRequest, state },
     });
     mount();
-    expect(
-      (await screen.findByText(label)).getAttribute('data-tone'),
-    ).toBeTruthy();
+    expect(await screen.findByText(label)).toBeTruthy();
   });
 
   test.each([
-    ['requested_changes', 'Changes requested', 'failure'],
+    ['requested_changes', 'Changes requested', 'negative'],
     ['PENDING', 'Review pending', 'neutral'],
-    ['not_approved', 'Review required', 'pending'],
+    ['not_approved', 'Review required', 'caution'],
     ['ci_must_pass', 'CI must pass', 'neutral'],
     ['discussions_not_resolved', 'Discussions not resolved', 'neutral'],
   ])(
@@ -396,8 +561,7 @@ describe('pull request status', () => {
       });
       mount();
       const chip = await screen.findByText(label);
-      expect(chip.className).toContain('pull-request-chip');
-      expect(chip.getAttribute('data-tone')).toBe(tone);
+      expect(chip.classList.contains(`status-pill--${tone}`)).toBe(true);
       expect(screen.queryByText(reviewStatus)).toBeNull();
     },
   );
@@ -410,7 +574,7 @@ describe('pull request status', () => {
       });
       mount();
       await screen.findByText('Open');
-      expect(document.querySelectorAll('.pull-request-chip')).toHaveLength(1);
+      expect(document.querySelectorAll('.status-pill')).toHaveLength(1);
       expect(screen.queryByText(/mergeable|checking|unchecked/i)).toBeNull();
     },
   );
@@ -752,7 +916,7 @@ diff --git a/src/inc.ts b/src/inc.ts
     });
     mount();
     const caveat = await screen.findByText(
-      /Some checks not shown — see GitHub/,
+      /Some checks are missing\. See GitHub/,
     );
     // The count and the caveat share one static line; a partial read is
     // never "all passed".

@@ -1,13 +1,6 @@
 /**
- * Station Service Worker — handles Web Push notifications.
- *
- * Supports two payload shapes:
- *
- * Tool-approval (legacy):
- * { title, body, approvalId, sessionId, agentSlug, apiBase }
- *
- * Generic notification:
- * { title, body, category, notificationId, actions?, apiBase }
+ * Station Service Worker — opens the request named by a Web Push approval.
+ * Other notifications may supply provider actions.
  */
 
 // Replaced by the web build; development and native shells never cache.
@@ -20,7 +13,11 @@ const IMMUTABLE_ASSET = OFFLINE_BUILD && new RegExp(OFFLINE_BUILD.immutable);
 async function anonymousResponse(url) {
   const response = await fetch(url, {
     credentials: 'omit',
-    cache: 'no-cache',
+    cache: IMMUTABLE_ASSET.test(
+      new URL(url, self.location.origin).pathname.slice(1),
+    )
+      ? 'default'
+      : 'no-cache',
     redirect: 'error',
   });
   if (!response.ok || response.type === 'opaque')
@@ -52,14 +49,6 @@ self.addEventListener('install', (event) => {
             } else await cache.put(url, response);
           }),
         );
-        // Best effort, after the required shell: a missing warm chunk never
-        // fails the install, and Save-Data keeps them to first use.
-        if (!self.navigator.connection?.saveData)
-          await Promise.allSettled(
-            OFFLINE_BUILD.warm.map(async (url) =>
-              cache.put(url, await anonymousResponse(url)),
-            ),
-          );
       }
       await self.skipWaiting();
     })(),
@@ -76,6 +65,35 @@ self.addEventListener('activate', (event) =>
     })(),
   ),
 );
+
+// Multiple signed-in tabs can share the same download. Keep capacity for
+// foreground requests and retry missing chunks on a later visit.
+let warming;
+async function warmWorkspace() {
+  const cache = await caches.open(SHELL_CACHE);
+  const urls = OFFLINE_BUILD.warm;
+  for (let i = 0; i < urls.length; i += 4) {
+    await Promise.allSettled(
+      urls.slice(i, i + 4).map(async (url) => {
+        if (!(await cache.match(url)))
+          await cache.put(url, await anonymousResponse(url));
+      }),
+    );
+  }
+}
+
+self.addEventListener('message', (event) => {
+  if (
+    event.data !== 'station:warm-workspace' ||
+    !OFFLINE_BUILD ||
+    self.navigator.connection?.saveData
+  )
+    return;
+  warming ??= warmWorkspace().finally(() => {
+    warming = undefined;
+  });
+  event.waitUntil(warming);
+});
 
 self.addEventListener('fetch', (event) => {
   if (!OFFLINE_BUILD) return;
@@ -146,22 +164,18 @@ self.addEventListener('push', (event) => {
     category = 'general',
     approvalId,
     notificationId,
-    agentSlug,
     apiBase = '',
     url,
     actions: customActions,
   } = data;
 
   // Determine notification tag and actions based on payload type
-  const isApproval = !!approvalId;
-  const tag = isApproval
+  const isApproval = !!approvalId || category === 'approval-request';
+  const tag = approvalId
     ? `approval-${approvalId}`
     : `notification-${notificationId || Date.now()}`;
   const actions = isApproval
-    ? [
-        { action: 'allow', title: 'Allow' },
-        { action: 'deny', title: 'Deny' },
-      ]
+    ? [{ action: 'open', title: 'Open' }]
     : (customActions || []).map((a) => ({ action: a.id, title: a.label }));
 
   const showPromise = self.registration.showNotification(title, {
@@ -170,7 +184,7 @@ self.addEventListener('push', (event) => {
     badge: '/favicon.png',
     tag,
     requireInteraction: isApproval || category === 'urgent',
-    data: { approvalId, notificationId, agentSlug, apiBase, category, url },
+    data: { approvalId, notificationId, apiBase, category, url },
     actions,
   });
 
@@ -179,7 +193,7 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   const { action } = event;
-  const { approvalId, notificationId, agentSlug, apiBase, url } =
+  const { approvalId, notificationId, category, apiBase, url } =
     event.notification.data || {};
 
   event.notification.close();
@@ -188,20 +202,12 @@ self.addEventListener('notificationclick', (event) => {
   // names elsewhere.
   const stationBase = sameOriginApiBase(apiBase);
 
-  // Tool-approval actions
-  if (approvalId && (action === 'allow' || action === 'deny')) {
-    event.waitUntil(
-      fetch(`${stationBase}/api/tools/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ approvalId, agentSlug, action }),
-      }).catch(() => {}),
-    );
-    return;
-  }
-
-  // Generic notification actions
-  if (notificationId && action) {
+  if (
+    !approvalId &&
+    category !== 'approval-request' &&
+    notificationId &&
+    action
+  ) {
     event.waitUntil(
       fetch(
         `${stationBase}/notifications/${encodeURIComponent(notificationId)}/action/${encodeURIComponent(action)}`,

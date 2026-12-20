@@ -1,0 +1,7 @@
+{
+  "revision": "cabaedea6ebcc156e2826fa07bfdccb828257fc4",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the mobile approval sheet reopen and Check status sequence against ApprovalSheetProvider, ToolCallDisplay, and inspectApprovalAnswer. The Chromium checks at 320 px and 390 px require the actual panel to keep the decision locked after an unavailable reinspection, re-enable after a successful manual inspection, and submit exactly one decision. The evidence uses fixture responses.","inputs":["docs/conformance/tool-policy-delivery.md","tests/mobile-request-sheet.spec.ts"]}
+  ]
+}

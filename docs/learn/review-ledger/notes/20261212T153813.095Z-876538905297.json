@@ -1,0 +1,15 @@
+{
+  "revision": "97b1e2c3c54c314fba9f4a3ecf1f7415a78df72b",
+
+  "notes": [
+    {"path":"docs/guides/integrating-station.md","note":"Checked both uses of the server factory. Its sole product caller is the stdio entry point in the same module. Making the factory private leaves tool discovery, paging, control, preview gating, pairing instructions and the CLI invocation unchanged.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked both uses of the server factory. Its sole product caller is the stdio entry point in the same module. Making the factory private leaves tool discovery, paging, control, preview gating, pairing instructions and the CLI invocation unchanged.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked both uses of the server factory. Its sole product caller is the stdio entry point in the same module. Making the factory private leaves tool discovery, paging, control, preview gating, pairing instructions and the CLI invocation unchanged.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Checked both uses of the server factory. Its sole product caller is the stdio entry point in the same module. Making the factory private leaves tool discovery, paging, control, preview gating, pairing instructions and the CLI invocation unchanged.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Checked both uses of the server factory. Its sole product caller is the stdio entry point in the same module. Making the factory private leaves tool discovery, paging, control, preview gating, pairing instructions and the CLI invocation unchanged.","inputs":["packages/cli/src/commands/conversation-mcp.ts"]}
+  ]
+}

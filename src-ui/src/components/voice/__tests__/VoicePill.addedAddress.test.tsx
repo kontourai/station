@@ -10,19 +10,25 @@ import {
 } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';
 
-const port = vi.hoisted(() => ({ fetch: vi.fn(), connect: vi.fn() }));
+const port = vi.hoisted(() => ({
+  fetch: vi.fn(),
+  connect: vi.fn(),
+  active: false,
+  toggle: vi.fn(),
+  disconnect: vi.fn(),
+}));
 vi.mock('@kontourai/station-sdk', () => ({ fetchVoicePort: port.fetch }));
 vi.mock('../../../contexts/ApiBaseContext', () => ({
   useApiBase: () => ({ apiBase: 'https://studio.example.test' }),
 }));
 vi.mock('../../../hooks/useVoiceSession', () => ({
   useVoiceSession: () => ({
-    state: 'idle',
+    state: port.active ? 'listening' : 'idle',
     transcript: '',
     connect: port.connect,
-    disconnect: vi.fn(),
+    disconnect: port.disconnect,
     isMuted: false,
-    toggleMute: vi.fn(),
+    toggleMute: port.toggle,
     error: null,
     audioLevel: 0,
   }),
@@ -36,6 +42,7 @@ const REASON =
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  port.active = false;
   port.fetch.mockReset();
   port.connect.mockReset();
 });
@@ -121,4 +128,15 @@ test('on the Station’s own address, or when the read fails otherwise, voice is
   expect(screen.getByTestId('voice-pill').getAttribute('title')).toBe(
     'Start voice session',
   );
+});
+
+test('active voice has independent mute and hang-up buttons', () => {
+  port.active = true;
+  port.fetch.mockResolvedValue(4100);
+  render(<VoicePill />);
+  fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
+  expect(port.toggle).toHaveBeenCalledOnce();
+  expect(port.disconnect).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('button', { name: 'End voice session' }));
+  expect(port.disconnect).toHaveBeenCalledOnce();
 });

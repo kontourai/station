@@ -1,0 +1,9 @@
+{
+  "revision": "d7306b99652e86229f412333ddca5e3ac24f4cad",
+
+  "notes": [
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Reviewed the updated public link and the personal Board authoring reference. The linked example preserves the distinction between instance installation, personal entries and optional Project views.","inputs":["docs/design/shell-ownership-and-boards.md","docs/user/personal-boards.md"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked that the GitHub link targets the Kontour AI heading in the plugin guide and that the linked Meeting Notes instructions explain both store choice and transcript access. The guide is outside the public Pages projection.","inputs":["docs/user/personal-boards.md"]}
+  ]
+}

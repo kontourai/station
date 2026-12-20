@@ -1,0 +1,11 @@
+{
+  "revision": "854244c72c0b289d7a994389ef2ca7e12a5c3f33",
+
+  "notes": [
+    {"path":"docs/architecture/abstraction-review.md","note":"Routed station security command to runSecurityCommand; existing core workspace commands unchanged.","inputs":["packages/cli/src/commands/core.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Routed station security command to runSecurityCommand; existing core workspace commands unchanged.","inputs":["packages/cli/src/commands/core.ts"]},
+
+    {"path":"packages/cli/README.md","note":"Routed station security command to runSecurityCommand; existing core workspace commands unchanged.","inputs":["packages/cli/src/commands/core.ts"]}
+  ]
+}

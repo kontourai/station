@@ -183,15 +183,20 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     );
     const port = await listening;
     const enabledPreviews = new Set(['pull-request-agent-feedback']);
+    const bindPreview = (definition: { id: string }) => ({
+      select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
+        enabledPreviews.has(definition.id)
+          ? branches.enabled()
+          : branches.disabled(),
+    });
     const context = deepStub({
       eventBus,
       featurePreviews: {
-        bind: (definition: { id: string }) => ({
-          select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            enabledPreviews.has(definition.id)
-              ? branches.enabled()
-              : branches.disabled(),
-        }),
+        // configureRuntimeRoutes subscribes to preview changes at setup.
+        subscribe: () => () => {},
+        generation: () => 0,
+        bind: bindPreview,
+        taskInboxActions: bindPreview({ id: 'task-inbox-actions' }),
       },
       projectSharedTasks: undefined,
       deploymentAuthentication: undefined,
@@ -751,7 +756,12 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       key: 'scope',
       text: 'CLI too?',
     });
-    expect((await listed())?.openQuestionCount).toBe(1);
+    expect(await listed()).not.toHaveProperty('openAutomationWaitIds');
+    e.enabledPreviews.add('task-inbox-actions');
+    expect(await listed()).toMatchObject({
+      openQuestionCount: 1,
+      openAutomationWaitIds: [],
+    });
     const memory = await e.asOperator(
       'GET',
       `/api/tasks/${taskId}/room/memory`,

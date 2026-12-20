@@ -1,0 +1,15 @@
+{
+  "path": ".changeset/connect-healthy-probe-cue.md",
+
+  "kind": "release-note",
+
+  "state": "classified",
+
+  "summary": "Release intent for reporting each completed connection health probe through completedProbes and the onHealthyProbe callback in Connect.",
+
+  "limits": "A changeset is release intent, not proof of a published release or of downstream compatibility. The named package is private and is not versioned by the release configuration, so this note produces no version or publication.",
+
+  "sources": [],
+
+  "checks": []
+}

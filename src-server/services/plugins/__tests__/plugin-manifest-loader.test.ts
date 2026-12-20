@@ -27,6 +27,15 @@ describe('plugin-manifest-loader', () => {
     const declarations = {
       chatChannels: [{ id: 'matrix', version: 1 }],
       automationTriggers: [{ id: 'review-requested', version: 1 }],
+      agents: [{ slug: 'reviewer', source: './reviewer.json' }],
+      standingAgentTemplates: [
+        {
+          id: 'review-kit',
+          version: 1,
+          title: 'Review kit',
+          agentId: 'reviewer',
+        },
+      ],
     };
 
     function writeManifest(fields: Record<string, unknown>, portable: boolean) {
@@ -51,7 +60,7 @@ describe('plugin-manifest-loader', () => {
     }
 
     test.each([false, true])(
-      'valid declarations enter trusted consent in portable=%s manifests',
+      'valid declarations enter install consent in portable=%s manifests',
       async (portable) => {
         const manifest = await readPluginManifestFile(
           writeManifest(declarations, portable),
@@ -62,6 +71,10 @@ describe('plugin-manifest-loader', () => {
           pendingConsent: [
             { permission: 'automations.triggers.register', tier: 'trusted' },
             { permission: 'chat.channels.register', tier: 'trusted' },
+            {
+              permission: 'standing-agents.templates.register',
+              tier: 'active',
+            },
           ],
         });
       },
@@ -72,6 +85,17 @@ describe('plugin-manifest-loader', () => {
       ['chatChannels', [{ id: 'other-plugin:discord', version: 1 }]],
       ['chatChannels', [{ id: 'matrix', version: 1, module: './server.js' }]],
       ['chatChannels', [{ id: 'matrix', version: 2 }]],
+      [
+        'standingAgentTemplates',
+        [{ ...declarations.standingAgentTemplates[0], agentId: 'other' }],
+      ],
+      [
+        'standingAgentTemplates',
+        [
+          declarations.standingAgentTemplates[0],
+          declarations.standingAgentTemplates[0],
+        ],
+      ],
       ['automationTriggers', [{ id: 'constructor', version: 1 }]],
       [
         'automationTriggers',
@@ -104,6 +128,7 @@ describe('plugin-manifest-loader', () => {
         expect(portable.stationExtension?.status).toBe('disabled');
         expect(portable.manifest).not.toHaveProperty('chatChannels');
         expect(portable.manifest).not.toHaveProperty('automationTriggers');
+        expect(portable.manifest).not.toHaveProperty('standingAgentTemplates');
         expect(
           derivePluginConsentBasis(dir, portable.manifest)?.pendingConsent,
         ).toEqual([]);

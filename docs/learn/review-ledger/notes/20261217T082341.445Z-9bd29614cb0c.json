@@ -1,0 +1,9 @@
+{
+  "revision": "15fbb690b98ffc64db2e18aaa12a2812cbc93bf0",
+
+  "notes": [
+    {"path":"docs/design/operator-device-access.md","note":"The two-per-confirmation limit constant is now module-private; behaviour is unchanged (#4100). Both citing pages still describe it accurately.","inputs":["src-server/services/identity/operator-passkey-enrollment.ts"]},
+
+    {"path":"docs/guides/operator-passkeys.md","note":"The two-per-confirmation limit constant is now module-private; behaviour is unchanged (#4100). Both citing pages still describe it accurately.","inputs":["src-server/services/identity/operator-passkey-enrollment.ts"]}
+  ]
+}

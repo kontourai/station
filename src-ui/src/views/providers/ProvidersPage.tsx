@@ -3,6 +3,7 @@ import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import {
   useCredentialRecoveryQuery,
   useEngineConnectionsQuery,
+  useFeaturePreviewsQuery,
   useGlobalKnowledgeStatusQuery,
   useModelConnectionsQuery,
 } from '@kontourai/station-sdk';
@@ -10,12 +11,14 @@ import {
   useEngineAccountsQuery,
   useEngineAccountUsageQuery,
 } from '@kontourai/station-sdk/engine-accounts';
+import { useEffect, useRef } from 'react';
 import { getPathForView } from '../../app-shell/routing';
 import { AllowanceMeter } from '../../components/AllowanceMeter';
 import { Button } from '../../components/Button';
 import { InlineLink } from '../../components/InlineLink';
 import { AgentIcon } from '../../components/icons/AgentIcon';
 import { BrandIcon } from '../../components/icons/BrandIcon';
+import { LazyBoundary } from '../../components/LazyBoundary';
 import { PageCallout } from '../../components/PageCallout';
 import { PageGroup, PageGroupList } from '../../components/PageGroup';
 import { PageRow } from '../../components/PageRow';
@@ -28,6 +31,7 @@ import {
 } from '../../components/state';
 import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
+import { navigationStore } from '../../contexts/navigation-store';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
 import { joinNames } from '../../utils/joinNames';
 import {
@@ -51,6 +55,17 @@ import {
 } from './provider-rows';
 import { useSubscriptionProviders } from './useSubscriptionProviders';
 import './ProvidersPage.css';
+
+const loadSpeechServices = () =>
+  import('./SpeechServices').then(({ SpeechServices }) => ({
+    default: SpeechServices,
+  }));
+
+let providerReturn: { entry: number; destination: string } | null = null;
+
+function rememberProviderLink(destination: string) {
+  providerReturn = { entry: navigationStore.getHistoryIndex(), destination };
+}
 
 /** A provider Station found on this computer and can add in one step. */
 export interface DetectedProvider {
@@ -134,9 +149,11 @@ function SubscriptionRow({
     !recovery.isError &&
     isAutomaticCredentialRecoveryEnabled(recovery.data?.policy);
   const known = accounts.data?.accounts ?? [];
+  const route = `/customize/providers/signed-in/${encodeURIComponent(provider.id)}`;
   return (
     <PageRow
-      to={`/customize/providers/signed-in/${encodeURIComponent(provider.id)}`}
+      to={route}
+      onNavigate={() => rememberProviderLink(route)}
       icon={
         <AgentIcon
           agent={{ name: provider.through, slug: provider.engine }}
@@ -203,6 +220,7 @@ function KeyProviderRow({
   return (
     <PageRow
       to={route}
+      onNavigate={() => rememberProviderLink(route)}
       icon={
         <BrandIcon
           name={provider.name}
@@ -265,6 +283,7 @@ export function ProvidersPage({
   onOpenProvider: (id: string) => void;
 }) {
   const scope = useHostRequestAuthorityScope();
+  const previews = useFeaturePreviewsQuery();
   const models = useModelConnectionsQuery();
   const engines = useEngineConnectionsQuery();
   const knowledge = useGlobalKnowledgeStatusQuery();
@@ -272,9 +291,40 @@ export function ProvidersPage({
   const engineList = engines.data ?? [];
   const subscriptions = useSubscriptionProviders(engineList, modelList);
   const searchModelId = knowledge.data?.embedding?.id;
+  const listRef = useRef<HTMLDivElement>(null);
+
+  // The overview unmounts on the detail route. Match the original history
+  // entry and its forward destination before focusing the new row element.
+  useEffect(() => {
+    const target = providerReturn;
+    if (!target) return;
+    // The page frame may still be tearing down the focused detail breadcrumb.
+    const frame = requestAnimationFrame(() => {
+      if (providerReturn !== target) return;
+      if (
+        target.entry !== navigationStore.getHistoryIndex() ||
+        target.destination !== navigationStore.adjacentLocation(1)?.pathname ||
+        document.activeElement !== document.body
+      ) {
+        providerReturn = null;
+        return;
+      }
+      const link = [
+        ...(listRef.current?.querySelectorAll<HTMLAnchorElement>('a[href]') ??
+          []),
+      ].find((row) => row.pathname === target.destination);
+      if (
+        link ||
+        !(models.isLoading || engines.isLoading || subscriptions.pending)
+      )
+        providerReturn = null;
+      link?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  });
 
   return (
-    <div className="providers-page">
+    <div className="providers-page" ref={listRef}>
       {detected.map((found) => (
         <PageCallout
           key={found.type}
@@ -400,6 +450,19 @@ export function ProvidersPage({
           </PageGroupList>
         )}
       </PageGroup>
+      {previews.data?.some((p) => p.id === 'station-voice' && p.enabled) && (
+        <LazyBoundary
+          key={scope?.authorityKey}
+          load={loadSpeechServices}
+          pending={<Skeleton variant="line" />}
+          componentProps={{
+            scope,
+            local: previews.data.some(
+              (p) => p.id === 'local-speech' && p.enabled,
+            ),
+          }}
+        />
+      )}
       <p className="providers-page__note">
         Pick a provider and account per engine on its page. Station only
         switches accounts if you turn that on for an engine.

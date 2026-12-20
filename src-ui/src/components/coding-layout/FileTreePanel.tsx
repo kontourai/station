@@ -12,8 +12,8 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { useCodingFilesContext } from '../../providers/context/CodingFilesContextProvider';
 import { describeStationFailure } from '../../utils/stationFailure';
 import { Button } from '../Button';
+import { LazyBoundary } from '../LazyBoundary';
 import { ConfirmModal } from '../modals/ConfirmModal';
-import { PromptModal } from '../modals/PromptModal';
 import { activeTerminalWriter } from './activeTerminal';
 import './FileTreePanel.css';
 import { parseWorkspaceOpenFilePreviewIntent } from '@kontourai/station-contracts/workspace-file-preview';
@@ -30,7 +30,8 @@ import {
   type ContextMenuAction,
   contextMenuAnchor,
 } from '../ContextMenu';
-import { ErrorState, SkeletonList } from '../state';
+import { ArrowDownGlyph, ArrowRightGlyph } from '../icons/Glyph';
+import { Empty, ErrorState, SkeletonList } from '../state';
 import { filterTree } from './fileTreeFilter';
 
 const EMPTY_TREE: FileEntry[] = [];
@@ -46,6 +47,8 @@ type MenuState = {
   at: ContextMenuPoint;
   origin: HTMLElement;
 };
+const loadPrompt = () => import('../modals/PromptModal');
+
 type PromptState = {
   mode: 'create-file' | 'create-folder' | 'rename';
   entry: FileEntry | null;
@@ -105,7 +108,9 @@ const FileTreeNode = memo(function FileTreeNodeView({
           onClick={() => setOpen((v) => !v)}
           {...rowProps}
         >
-          <span className="file-tree-row__chevron">{isOpen ? '▾' : '▸'}</span>
+          <span className="file-tree-row__chevron" aria-hidden="true">
+            {isOpen ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
+          </span>
           <span className="file-tree-row__name" title={entry.name}>
             {entry.name}
           </span>
@@ -391,13 +396,6 @@ export function FileTreePanel({
     setPrompt(null);
   };
 
-  const promptTitle =
-    prompt?.mode === 'rename'
-      ? 'Rename'
-      : prompt?.mode === 'create-folder'
-        ? 'New folder'
-        : 'New file';
-
   // Inside a host that draws the pane's head itself (the Coding layout's
   // side panel), the title is the host's and the one control goes into its
   // row; the panel then draws no title row of its own (#3046 round).
@@ -417,6 +415,15 @@ export function FileTreePanel({
     </button>
   );
 
+  const promptTitle =
+    prompt?.mode === 'rename'
+      ? 'Rename'
+      : prompt?.mode === 'create-folder'
+        ? 'New folder'
+        : 'New file';
+  const cancelPrompt = () =>
+    setPrompt((current) => (current === prompt ? null : current));
+
   return (
     <div className="file-tree-panel">
       {headSlots ? (
@@ -430,16 +437,20 @@ export function FileTreePanel({
         </div>
       )}
 
-      <div className="file-tree-panel__search">
-        <input
-          type="search"
-          className="file-tree-panel__search-input"
-          aria-label="Filter files"
-          placeholder="Filter files…"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-      </div>
+      {/* A filter over nothing has nothing to say: it shows once there is a
+          tree to filter, and stays while a filter is typed. */}
+      {(loading || tree.length > 0 || search !== '') && (
+        <div className="file-tree-panel__search">
+          <input
+            type="search"
+            className="file-tree-panel__search-input"
+            aria-label="Filter files"
+            placeholder="Filter files…"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+        </div>
+      )}
 
       {opError && <div className="file-tree-panel__error">{opError}</div>}
 
@@ -474,9 +485,37 @@ export function FileTreePanel({
           />
         )}
         {!loading && !loadError && tree.length === 0 && (
-          <div className="file-tree-panel__hint">
-            {workingDir ? 'No files found' : 'No working directory configured'}
-          </div>
+          // The state family's one empty row, never a bare line or a blank
+          // pane. With a folder it states its own fact and offers its own one
+          // action: the repository step belongs to Diff, which needs Git. With
+          // no folder there is no action here, so the line says what to do.
+          <Empty
+            variant="compact"
+            label={workingDir ? 'No files yet' : 'No folder set'}
+            description={
+              workingDir
+                ? undefined
+                : 'Add a repository to this project to see its files.'
+            }
+            action={
+              workingDir ? (
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={(event) => {
+                    const box = event.currentTarget.getBoundingClientRect();
+                    openMenu(
+                      null,
+                      { x: box.left, y: box.bottom + 2 },
+                      event.currentTarget,
+                    );
+                  }}
+                >
+                  New file
+                </Button>
+              ) : undefined
+            }
+          />
         )}
         {!loading &&
           !loadError &&
@@ -518,24 +557,38 @@ export function FileTreePanel({
         />
       )}
 
-      <PromptModal
-        isOpen={prompt !== null}
-        returnFocusTarget={prompt?.origin}
-        title={promptTitle}
-        label={prompt?.mode === 'rename' ? 'New name' : 'Name'}
-        initialValue={
-          prompt?.mode === 'rename' ? (prompt.entry?.name ?? '') : ''
-        }
-        placeholder={
-          prompt?.mode === 'create-folder' ? 'components' : 'file.ts'
-        }
-        confirmLabel={prompt?.mode === 'rename' ? 'Rename' : 'Create'}
-        validate={(v) =>
-          v.includes('/') ? 'Name cannot contain a slash' : null
-        }
-        onConfirm={confirmPrompt}
-        onCancel={() => setPrompt(null)}
-      />
+      {prompt && (
+        <LazyBoundary
+          load={loadPrompt}
+          pending={null}
+          shareAcrossMounts
+          componentProps={{
+            returnFocusTarget: prompt.origin,
+            title: promptTitle,
+            label: prompt.mode === 'rename' ? 'New name' : 'Name',
+            initialValue: prompt.mode === 'rename' ? prompt.entry?.name : '',
+            placeholder:
+              prompt.mode === 'create-folder' ? 'components' : 'file.ts',
+            confirmLabel: prompt.mode === 'rename' ? 'Rename' : 'Create',
+            validate: (value) =>
+              value.includes('/') ? 'Name cannot contain a slash' : null,
+            onConfirm: confirmPrompt,
+            onCancel: cancelPrompt,
+          }}
+          unavailable={(retry) => (
+            <ConfirmModal
+              isOpen
+              title={promptTitle}
+              message="Couldn't load the prompt."
+              overlayClassName="modal-overlay"
+              returnFocusTarget={prompt.origin}
+              confirmLabel="Retry"
+              onConfirm={retry}
+              onCancel={cancelPrompt}
+            />
+          )}
+        />
+      )}
 
       <ConfirmModal
         isOpen={deleteTarget !== null}

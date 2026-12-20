@@ -1,0 +1,11 @@
+{
+  "revision": "08dea038f52f410abd4dd3c4ac59015b5109a077",
+
+  "notes": [
+    {"path":"docs/reference/connect.md","note":"Compared the browser transport queue, cancellation, channel lifetime and open deadline with selfHostedApplicationTransport, applicationChannel and browserRelayConsumer tests. No replay or direct fallback.","inputs":["docs/reference/connect.md"]},
+
+    {"path":"docs/guides/deployment-authentication.md","note":"Checked the browser startup read and its exclusions through the authenticated route, the account gate and the real Safe mode handler. No changes to operator actions or the native proof pilot.","inputs":["docs/guides/deployment-authentication.md"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"Verified the opt-in browser preview seed and first-run flow. Local Pion TURN testing covered enrollment, shared Task visibility and direct HTTP refusal. The documented Docker fixture remains distinct.","inputs":["docs/guides/local-collaboration-lab.md"]}
+  ]
+}

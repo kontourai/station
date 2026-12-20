@@ -109,7 +109,7 @@ export function evaluateSessionWait(
   threadId: string,
   until: SessionWaitUntil,
   cursor: number,
-  options?: { reportEngineExit?: boolean },
+  options?: { reportEngineExit?: boolean; turnId?: string },
 ): {
   readonly satisfied: boolean;
   readonly view: SessionWaitState;
@@ -216,6 +216,12 @@ export function evaluateSessionWait(
       invocationId = event.invocationId;
     else if (open === undefined) invocationId = undefined;
     anchor = nextAnchor;
+    if (
+      options?.turnId !== undefined &&
+      before === options.turnId &&
+      open === undefined
+    )
+      break;
   }
   const busy = open !== undefined || ports.coordinatorBusy(threadId);
   const view: SessionWaitState = {

@@ -24,6 +24,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { Button } from '../components/Button';
 import { CodingWorkbench } from '../components/coding-layout/CodingWorkbench';
 import {
   hostRendersCodingPane,
@@ -38,12 +39,14 @@ import { StationExtensionsAccess } from '../components/registry/StationExtension
 import { Empty, ErrorState, SkeletonList } from '../components/state';
 import { TroubleshootAction } from '../components/troubleshoot/TroubleshootAction';
 import { useNavigationActions } from '../contexts/NavigationContext';
+import { navigationStore } from '../contexts/navigation-store';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { LayoutRenderer } from '../layouts';
 import {
   type NativePlatformAdapter,
   nativePlatformPromise,
 } from '../platform/native';
+import { describeStationFailure } from '../utils/stationFailure';
 import { LayoutView } from '../views/LayoutView';
 import {
   admitRestoredBrowserPreviewPaneInstance,
@@ -106,6 +109,7 @@ import {
   resolveLayoutDeclaration,
   resolveProjectLayoutRendererKind,
 } from './project-layout-kind';
+import { legacyCodingChatPath } from './routing';
 
 const loadProjectBasisMcpWorkspacePane = () =>
   import('../workspace-panes/BasisMcpWorkspacePane').then(
@@ -351,12 +355,14 @@ type LayoutStackRecord = Parameters<
  */
 function LayoutStackHost({
   projectSlug,
+  projectName,
   layoutSlug,
   layout,
   drillIns: declaredDrillIns,
   stackName,
 }: {
   projectSlug: string;
+  projectName?: string;
   layoutSlug: string;
   layout: LayoutStackRecord;
   /** The declared drill-ins, in rail order (`layout.drillIns`). */
@@ -965,6 +971,29 @@ function LayoutStackHost({
         paneEntry.rendererGate,
         paneEntry.rendererResolution,
       );
+      // No Git repository is a fact about the project, not a failure of the
+      // pane: one line and the one step that fixes it.
+      if (presentation.reasonCode === 'missing-git-repository') {
+        return (
+          <Empty
+            variant="compact"
+            label="This project has no Git repository"
+            action={
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() =>
+                  navigationStore.navigate(
+                    `/projects/${encodeURIComponent(projectSlug)}/files`,
+                  )
+                }
+              >
+                Add repository
+              </Button>
+            }
+          />
+        );
+      }
       return (
         <Empty
           label={`${paneEntry.descriptor.name} unavailable`}
@@ -1202,6 +1231,14 @@ function LayoutStackHost({
         entries={pickerEntries}
         loading={catalog.isLoading}
         error={catalog.isError}
+        projectSlug={projectSlug}
+        projectName={projectName}
+        retainedAt={catalog.dataUpdatedAt}
+        failure={
+          catalog.error
+            ? describeStationFailure(catalog.error).title
+            : undefined
+        }
         hasData={catalog.data !== undefined}
         retrying={catalog.isFetching}
         onRetry={() => void catalog.refetch()}
@@ -1233,9 +1270,11 @@ function LayoutStackHost({
 
 export function ProjectLayoutRenderer({
   projectSlug,
+  projectName,
   layoutSlug,
 }: {
   projectSlug: string;
+  projectName?: string;
   layoutSlug: string;
 }) {
   const layoutQuery = useProjectLayoutQuery(projectSlug, layoutSlug);
@@ -1243,8 +1282,13 @@ export function ProjectLayoutRenderer({
   const { navigate } = useNavigationActions();
   const builtinCoding = layoutConfig && isBuiltinCodingLayout(layoutConfig);
   useEffect(() => {
-    if (builtinCoding)
-      navigate('/chats', { project: projectSlug }, { replace: true });
+    if (!builtinCoding) return;
+    const chat = new URLSearchParams(window.location.search).get('chat');
+    navigate(
+      legacyCodingChatPath(chat),
+      { project: projectSlug, ...(chat && { chat: null }) },
+      { replace: true },
+    );
   }, [builtinCoding, navigate, projectSlug]);
 
   if (builtinCoding) return null;
@@ -1272,6 +1316,7 @@ export function ProjectLayoutRenderer({
     return (
       <LayoutStackHost
         projectSlug={projectSlug}
+        projectName={projectName}
         layoutSlug={layoutSlug}
         layout={layoutConfig}
         drillIns={resolveLayoutDeclaration(layoutConfig).drillIns ?? []}

@@ -1,0 +1,7 @@
+{
+  "revision": "b1e5f2d6e49ce2ade74bed0962c3326330c7da86",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Focused tests exercised the preview-on grouping, approval summary and Ask keyboard activation through the mounted palette. Preview-off Ask copy and click remain covered. No change to the architecture’s separate native shortcut evidence.","inputs":["src-ui/src/__tests__/CommandPalette.test.tsx"]}
+  ]
+}

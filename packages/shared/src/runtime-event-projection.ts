@@ -30,6 +30,7 @@ import {
   type MessagePart,
 } from './conversation-message.js';
 import {
+  CLAUDE_TRANSCRIPT_NAMESPACE,
   EXTENSION_TRANSCRIPT_MARKER_PART_TYPE,
   EXTENSION_TRANSCRIPT_MARKER_TEXT,
   extensionTranscriptMarker,
@@ -44,12 +45,8 @@ import {
   inputRequestUrlFromRequestEvent,
 } from './input-request.js';
 import {
-  toolRequestAllGrantFromPayload,
   toolRequestDisplayName,
   toolRequestFromPayload,
-  toolRequestRuleGrantFromPayload,
-  toolRequestServerGrantFromPayload,
-  toolRequestSessionGrantFromPayload,
 } from './tool-request-preview.js';
 
 import { assembleTurnProvenanceEnvelopes } from './turn-provenance-fold.js';
@@ -245,8 +242,11 @@ export function approvalRetiredBy(
  * #2316: a card whose request can no longer be answered, or was settled as
  * cancelled: it never ran, and says so ("Cancelled") rather than reading as a
  * call with "No result recorded".
+ *
+ * #6170: `settledAt` (the settling event's time) ends the call when nothing
+ * else has, so its tool group's duration has an end.
  */
-function retireApprovalCard(part: MessagePart): void {
+function retireApprovalCard(part: MessagePart, settledAt: string): void {
   // #3390: a request record closed with no decision reads as cancelled,
   // the same outcome `request.resolved` would record for it.
   if (part.inputRequestRecord) {
@@ -255,24 +255,18 @@ function retireApprovalCard(part: MessagePart): void {
   }
   part.needsApproval = false;
   part.cancelled = true;
+  part.completedAt ??= settledAt;
   if (part.state === 'awaiting-approval') part.state = 'cancelled';
 }
 
 export interface ProjectRuntimeEventsOptions {
   stableIds?: boolean;
-  /**
-   * The turn the caller knows is still executing, by the authority that owns
-   * liveness (the server's activity record), not by this event window. When
-   * the window ends inside THIS turn, a call it started with no outcome yet
-   * projects as `state: 'running'` — the same state the live stream writes
-   * (`streamHandlers.ts`'s `handleToolStartedEvent`) — instead of `'call'`.
-   *
-   * Without it (or when the window's open turn is a different one, or its
-   * Session already exited) such a call stays `'call'`: the window alone
-   * cannot tell an in-flight call from one an interrupted turn abandoned, and
-   * the renderer reads `'call'` as "No result recorded".
-   */
-  liveOpenTurn?: { threadId: string; turnId?: string };
+  /** An exact open turn and the calls Station reports running in it. */
+  liveOpenTurn?: {
+    threadId: string;
+    turnId: string;
+    runningCallIds: ReadonlySet<string>;
+  };
   /**
    * Each ended turn's last assistant row carries `turnEnded`, and a turn that
    * ended with nothing to show keeps a row with no parts, so a chat can say
@@ -291,6 +285,8 @@ export interface ProjectRuntimeEventsOptions {
    * repeat the text the window already shows.
    */
   partialTurnStartEventIds?: ReadonlySet<string>;
+  /** The caller has reached the oldest turn in a contiguous transcript. */
+  includesFirstTurn?: boolean;
 }
 
 /**
@@ -449,7 +445,9 @@ function createRuntimeMessageProjection(
   // parallel record) keeps the canonical event stream the only store —
   // the envelope is a projection, exactly like the messages themselves.
   const envelopesByTurn = new Map<string, TurnProvenanceEnvelope>(
-    assembleTurnProvenanceEnvelopes(events).map((envelope) => [
+    assembleTurnProvenanceEnvelopes(events, {
+      includesFirstTurn: options.includesFirstTurn,
+    }).map((envelope) => [
       turnKey(envelope.sessionId, envelope.turnId)!,
       envelope,
     ]),
@@ -533,16 +531,8 @@ function createRuntimeMessageProjection(
     if (typeof toolName === 'string' && toolName.trim())
       target.approvalToolName = toolName;
     else delete target.approvalToolName;
-    target.approvalSessionGrant = toolRequestSessionGrantFromPayload(
-      ev.payload,
-    );
-    target.approvalServerGrant = toolRequestServerGrantFromPayload(ev.payload);
-    const ruleGrant = toolRequestRuleGrantFromPayload(ev.payload);
-    if (ruleGrant) target.approvalRuleGrant = ruleGrant;
-    else delete target.approvalRuleGrant;
-    if (toolRequestAllGrantFromPayload(ev.payload))
-      target.approvalAllGrant = true;
-    else delete target.approvalAllGrant;
+    if (ev.allowedDecisions) target.allowedDecisions = ev.allowedDecisions;
+    else delete target.allowedDecisions;
     // docs/design/event-content-spill.md: what a surface must load whole
     // before it offers Allow.
     if (!standingUnresolved) {
@@ -1048,7 +1038,18 @@ function createRuntimeMessageProjection(
   ) => {
     const marker = extensionTranscriptMarker(ev.namespace, ev.type);
     if (!marker) return;
-    holdOrPushMarker(ev, EXTENSION_TRANSCRIPT_MARKER_TEXT[marker]);
+    const label = EXTENSION_TRANSCRIPT_MARKER_TEXT[marker];
+    if (
+      ev.namespace === CLAUDE_TRANSCRIPT_NAMESPACE &&
+      ev.payload !== null &&
+      typeof ev.payload === 'object' &&
+      'beforeProviderContent' in ev.payload &&
+      ev.payload.beforeProviderContent === true
+    ) {
+      if (!standingUnresolved) pushTranscriptMarker(ev, label, false);
+    } else {
+      holdOrPushMarker(ev, label);
+    }
   };
   const holdOrPushMarker = (
     ev: { eventId?: string; createdAt?: string },
@@ -1095,7 +1096,71 @@ function createRuntimeMessageProjection(
     }
   };
 
+  let waitingClaudeTurn: string | undefined;
+  const displacedClaudeTurns = new Set<string>();
   const append = (ev: CanonicalRuntimeEvent) => {
+    if (ev.provider === 'claude') {
+      const key = turnKey(ev.threadId, ev.turnId);
+      if (
+        ev.method === 'turn.started' &&
+        ev.inputKind !== 'steer' &&
+        key !== turnKey(turnSessionId, turnIdentity)
+      ) {
+        // #6120 could start another turn while the previous notice's turn
+        // was still empty. Only infer displacement within this replay range.
+        if (waitingClaudeTurn && turnSessionId === ev.threadId)
+          displacedClaudeTurns.add(waitingClaudeTurn);
+        waitingClaudeTurn =
+          ev.eventId?.startsWith('attached:claude:') &&
+          isProviderTriggeredTurn(ev) &&
+          ev.prompt === undefined &&
+          !options.partialTurnStartEventIds?.has(ev.eventId)
+            ? key
+            : undefined;
+      } else if (ev.method === 'turn.completed' && key) {
+        if (
+          displacedClaudeTurns.has(key) ||
+          (ev.eventId?.startsWith('attached:claude:') &&
+            ev.metadata?.claudeProviderDisplaced === true)
+        ) {
+          displacedClaudeTurns.add(key);
+          if (key === turnKey(turnSessionId, turnIdentity)) {
+            waitingClaudeTurn = undefined;
+            emitAssistantTurn();
+          }
+          return;
+        }
+        if (key === waitingClaudeTurn) waitingClaudeTurn = undefined;
+        if (ev.eventId?.startsWith('attached:claude:')) {
+          const currentKey = turnKey(turnSessionId, turnIdentity);
+          const rowIndex = assistantMessageIndexByTurn.get(key);
+          if (
+            !turnOpen ||
+            (currentKey ? currentKey !== key : rowIndex !== undefined)
+          ) {
+            // A duration can follow the next prompt. Settle its emitted reply
+            // in place, or omit it if the reply is outside this window.
+            const row =
+              !standingUnresolved && rowIndex !== undefined
+                ? messages[rowIndex]
+                : undefined;
+            if (row?.parts.length) {
+              row.metadata = {
+                ...row.metadata,
+                answerEligible: true,
+                ...(options.markEndedTurns ? { turnEnded: 'completed' } : {}),
+              };
+            }
+            return;
+          }
+        }
+      } else if (
+        key === waitingClaudeTurn &&
+        ev.method !== 'extension.notification'
+      ) {
+        waitingClaudeTurn = undefined;
+      }
+    }
     if (
       ev.method === 'turn.completed' ||
       ev.method === 'turn.aborted' ||
@@ -1109,7 +1174,7 @@ function createRuntimeMessageProjection(
         // The pending-requests strip's rule (`pendingRequestRows.ts`): an
         // asynchronous question outlives the end of its turn.
         if (open.nonblocking && ev.method === 'turn.completed') continue;
-        retireApprovalCard(open.part);
+        retireApprovalCard(open.part, ev.createdAt);
         openApprovalParts.delete(key);
       }
     }
@@ -1172,12 +1237,25 @@ function createRuntimeMessageProjection(
           break;
         }
         if (turnOpen) emitAssistantTurn();
+        const noticeType = ev.metadata?.claudeTaskNotice;
+        const notice =
+          typeof noticeType === 'string' &&
+          ev.eventId?.startsWith('attached:claude:')
+            ? extensionTranscriptMarker(CLAUDE_TRANSCRIPT_NAMESPACE, noticeType)
+            : undefined;
+        if (notice && !standingUnresolved)
+          pushTranscriptMarker(
+            ev,
+            EXTENSION_TRANSCRIPT_MARKER_TEXT[notice],
+            false,
+          );
         turnOpen = true;
         turnIdentity = ev.turnId;
         turnSessionId = ev.threadId;
-        providerSender = isProviderTriggeredTurn(ev)
-          ? { kind: 'provider', sessionId: ev.threadId, engine: ev.provider }
-          : undefined;
+        providerSender =
+          notice || isProviderTriggeredTurn(ev)
+            ? { kind: 'provider', sessionId: ev.threadId, engine: ev.provider }
+            : undefined;
         turnAnchorEventId = ev.eventId;
         turnSeenInPart =
           options.partialTurnStartEventIds?.has(ev.eventId) ?? false;
@@ -1201,7 +1279,7 @@ function createRuntimeMessageProjection(
         // model without its own reportedModel invalidates any carried-over
         // sessionReportedModel — it belongs to the prior model generation.
         noteModelGeneration(turnModel, turnReportedModel);
-        if (standingUnresolved) break;
+        if (standingUnresolved || notice) break;
         const userParts: MessagePart[] = [];
         const turnInput = agentMessageInput({
           ...ev,
@@ -1463,6 +1541,9 @@ function createRuntimeMessageProjection(
         // `handleToolCompletedEvent` applies the identical rule).
         const policyDenied = ev.policyDenied === true;
         const completed = terminalToolsByEventId.get(ev.eventId);
+        const mcpAppPreview = ev.mcpAppResourceUri
+          ? { version: 1 as const, sessionId: ev.threadId, eventId: ev.eventId }
+          : undefined;
         const namedTurnKey =
           ev.turnId === undefined ? undefined : turnKey(ev.threadId, ev.turnId);
         // station#1558: the carried map is consulted last, so a call still
@@ -1523,6 +1604,8 @@ function createRuntimeMessageProjection(
           existing.output = ev.output;
           if (ev.spilledContent) existing.contentThreadId = ev.threadId;
           if (ev.htmlReply) existing.htmlReply = ev.htmlReply;
+          if (mcpAppPreview) existing.mcpAppPreview = mcpAppPreview;
+          else delete existing.mcpAppPreview;
           const refusal = stationControlRefusalView(ev.stationControlRefusal);
           if (refusal) existing.stationControlRefusal = refusal;
           const artifact = claudeArtifactLinkOfEvent(ev);
@@ -1533,6 +1616,7 @@ function createRuntimeMessageProjection(
           if (ev.outputReceipt?.truncated) existing.outputTruncated = true;
           existing.error = spillableDisplayText(ev.error);
           existing.sourceEventId = ev.eventId;
+          existing.completedAt = ev.createdAt;
           existing.cancelled = isCancelled;
           // A superseded `unresolved` row must not keep Station's own "no
           // result was reported" sentence as the body of a call that now
@@ -1606,13 +1690,16 @@ function createRuntimeMessageProjection(
             type: 'tool-invocation',
             toolCallId: ev.toolCallId,
             sourceEventId: ev.eventId,
+            completedAt: ev.createdAt,
             toolName: ev.toolName,
             ...(ev.toolKind !== undefined ? { toolKind: ev.toolKind } : {}),
             purpose: ev.purpose,
+            ...(ev.stationDelivery ? { args: ev.stationDelivery } : {}),
             state: derivedState,
             output: ev.output,
             ...(ev.spilledContent ? { contentThreadId: ev.threadId } : {}),
             ...(ev.htmlReply ? { htmlReply: ev.htmlReply } : {}),
+            ...(mcpAppPreview ? { mcpAppPreview } : {}),
             ...(claudeArtifactLinkOfEvent(ev)
               ? { claudeArtifact: claudeArtifactLinkOfEvent(ev) }
               : {}),
@@ -1813,9 +1900,11 @@ function createRuntimeMessageProjection(
         } else if (target) {
           target.needsApproval = false;
           if (ev.status === 'approved') target.approvalStatus = 'user-approved';
-          else if (ev.status === 'denied')
+          else if (ev.status === 'denied') {
             target.approvalStatus = 'user-denied';
-          else retireApprovalCard(target);
+            // #6170: a denied call never runs; the denial ends it.
+            target.completedAt ??= ev.createdAt;
+          } else retireApprovalCard(target, ev.createdAt);
         }
         break;
       }
@@ -2079,15 +2168,21 @@ function createRuntimeMessageProjection(
       if (
         live &&
         !openTurnSessionExited &&
-        (turnSessionId ?? live.threadId) === live.threadId &&
-        // Exact identity: a turn the window cannot name is not claimed live.
-        (live.turnId === undefined || turnIdentity === live.turnId)
+        turnSessionId === live.threadId &&
+        turnIdentity === live.turnId
       ) {
-        // `toolsByCallId` holds only this turn's calls with no terminal yet
-        // (the terminal branch retires the slot), so these are exactly the
-        // calls still executing. An approval-bound call keeps its own state.
         for (const part of toolsByCallId.values()) {
-          if (part.state === 'call') part.state = 'running';
+          if (
+            part.state === 'call' &&
+            part.toolCallId &&
+            !part.cancelled &&
+            part.approvalStatus !== 'user-denied' &&
+            part.approvalStatus !== 'policy-denied'
+          ) {
+            part.state = live.runningCallIds.has(part.toolCallId)
+              ? 'running'
+              : 'outcome-unknown';
+          }
         }
       }
       emitAssistantTurn(openTurnSessionExited);

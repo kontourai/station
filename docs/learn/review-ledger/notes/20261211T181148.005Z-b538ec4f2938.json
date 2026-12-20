@@ -1,0 +1,19 @@
+{
+  "revision": "74f3357caed262584a4de705d249573eede68dcf",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the composer confirmation. It keeps phone sheet dismissal and names the alert dialog by the confirmation question and describes it by the prompt body. The approval mutation and policy still use the existing caller.","inputs":["docs/conformance/tool-policy-delivery.md","src-ui/src/components/badges/ComposerModeSheet.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The standalone model picker outside-press test exercises the real picker and asserts it closes. Focus entry is fixed for the lifetime of that open frame.","inputs":["docs/design/chat-composer.md","src-ui/src/__tests__/SessionModelPicker.test.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked role and sheet gesture routing. Ordinary dialogs keep the default gesture. The composer permission sheet opts in while showing its alert dialog so it retains the existing phone swipe behavior.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/guides/theming.md","note":"Reviewed the responsive dialog follow-up. The sheet gesture remains enabled for the composer confirmation, and the same overlay and panel classes still own styling.","inputs":["docs/guides/theming.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/backend.md","note":"Reviewed the newly changed responsive surface dependency. Dialog naming, sheet gestures and focus entry are UI-owned and do not alter service or route contracts.","inputs":["docs/patterns/backend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Reviewed the responsive surface follow-up. The composer opt-in keeps its shared gesture, and a mounted inline frame captures its initial-focus callback once.","inputs":["docs/patterns/frontend.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the shared dialog owner and its focus and sheet affordances. The composer confirmation retains its grab handle and supplies a question and description through the owner.","inputs":["src-ui/AGENTS.md","src-ui/src/components/ResponsiveDialogSurface.tsx"]}
+  ]
+}

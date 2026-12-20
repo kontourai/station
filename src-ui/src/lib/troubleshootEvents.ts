@@ -1,15 +1,7 @@
 /**
- * Troubleshoot-with-an-agent open event (#4470).
- *
- * Same shape as `reportProblemEvents`: entry points (help menu, ⌘K palette,
- * Settings, and the error surfaces' Troubleshoot actions) dispatch this window
- * event, and `TroubleshootHost`, mounted from `DeferredAppOverlays`, listens
- * and runs the start flow. The help menu inlines the literal for the same
- * entry-chunk reason it inlines the report-problem event.
- *
- * An error entry point passes the raw facts it has. The host turns them into
- * the sanitized, bounded seed (`troubleshootSeed.ts`), so the one sanitizer
- * stays out of the entry chunk and no entry point can skip it.
+ * Support entry points dispatch window events. The hosts under
+ * `DeferredAppOverlays` open a troubleshooting conversation or a report dialog.
+ * TroubleshootHost converts error facts into a sanitized, bounded seed.
  */
 
 export const OPEN_TROUBLESHOOT_EVENT = 'station:open-troubleshoot';
@@ -32,4 +24,10 @@ export function requestTroubleshoot(request?: TroubleshootRequest): void {
       detail: request,
     }),
   );
+}
+
+export const OPEN_REPORT_PROBLEM_EVENT = 'station:open-report-problem';
+
+export function requestReportProblem(): void {
+  window.dispatchEvent(new CustomEvent(OPEN_REPORT_PROBLEM_EVENT));
 }

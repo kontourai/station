@@ -7,7 +7,7 @@ import {
 import {
   isArchiveInstall,
   SERVICE_UPDATE_IN_FLIGHT,
-} from '../views/settings/coreUpdatePresentation';
+} from './serverUpdateStatus';
 
 interface OfferVersions {
   client: string;

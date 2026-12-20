@@ -1456,10 +1456,21 @@ describe('claim-fixture:ratchet rejects an unfixtured claim state', () => {
 });
 
 describe('responsive-surface:ratchet rejects an uninventoried surface', () => {
-  const SCRIPT = 'responsive-surface-ratchet.mjs';
-  const roots = {
-    'src-ui/src/.keep': '',
-    'packages/connect/src/react/.keep': '',
+  const script = 'responsive-surface-ratchet.mjs';
+  const responsiveRepo = (files: Record<string, string>) => {
+    const dir = scratchRepo({
+      script,
+      extraScripts: ['anchored-menu-ratchet.mjs'],
+      git: false,
+      files: {
+        'src-ui/src/.keep': '',
+        'packages/connect/src/react/.keep': '',
+        'scripts/anchored-menu-baseline.json': '{}\n',
+        ...files,
+      },
+    });
+    linkNodeModules(dir);
+    return dir;
   };
   const inventory = (surfaces: unknown[]) => ({
     'docs/ui/responsive-surfaces.json': `${JSON.stringify(
@@ -1478,12 +1489,8 @@ describe('responsive-surface:ratchet rejects an uninventoried surface', () => {
   it('accepts an empty inventory over an empty tree — the negative control', {
     timeout: CASE_TIMEOUT,
   }, () => {
-    const dir = scratchRepo({
-      script: SCRIPT,
-      git: false,
-      files: { ...roots, ...inventory([]) },
-    });
-    const result = runGuardrail(dir, SCRIPT);
+    const dir = responsiveRepo(inventory([]));
+    const result = runGuardrail(dir, script);
     expect(result.status, result.output).toBe(0);
     expect(result.stdout).toContain(
       'Responsive surface inventory: 0 modal-like surfaces',
@@ -1493,17 +1500,11 @@ describe('responsive-surface:ratchet rejects an uninventoried surface', () => {
   it('rejects a modal-like surface nobody inventoried', {
     timeout: CASE_TIMEOUT,
   }, () => {
-    const dir = scratchRepo({
-      script: SCRIPT,
-      git: false,
-      files: {
-        ...roots,
-        ...inventory([]),
-        'src-ui/src/components/FooModal.tsx':
-          'export const Foo = () => null;\n',
-      },
+    const dir = responsiveRepo({
+      ...inventory([]),
+      'src-ui/src/components/FooModal.tsx': 'export const Foo = () => null;\n',
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runGuardrail(dir, script);
     expect(result.status, result.output).toBe(1);
     expect(result.stderr).toContain(
       '"missing":["src-ui/src/components/FooModal.tsx"]',
@@ -1513,23 +1514,17 @@ describe('responsive-surface:ratchet rejects an uninventoried surface', () => {
   it('accepts the same surface once inventoried — the binding, from the other side', {
     timeout: CASE_TIMEOUT,
   }, () => {
-    const dir = scratchRepo({
-      script: SCRIPT,
-      git: false,
-      files: {
-        ...roots,
-        ...inventory([
-          {
-            path: 'src-ui/src/components/FooModal.tsx',
-            strategy: 'covered',
-            evidence: 'tests/foo.spec.ts',
-          },
-        ]),
-        'src-ui/src/components/FooModal.tsx':
-          'export const Foo = () => null;\n',
-      },
+    const dir = responsiveRepo({
+      ...inventory([
+        {
+          path: 'src-ui/src/components/FooModal.tsx',
+          strategy: 'covered',
+          evidence: 'tests/foo.spec.ts',
+        },
+      ]),
+      'src-ui/src/components/FooModal.tsx': 'export const Foo = () => null;\n',
     });
-    const result = runGuardrail(dir, SCRIPT);
+    const result = runGuardrail(dir, script);
     expect(result.status, result.output).toBe(0);
   });
 });
@@ -1538,7 +1533,21 @@ describe('docs:reference:gate rejects a doc naming a path that does not exist', 
   const SCRIPT = 'docs-reference-gate.mjs';
   // The gate refuses outright unless its whole live-document scope resolves,
   // so the clean tree is the scope, not a convenience.
-  const scope: Record<string, string> = {};
+  const referenceRepo = (files: Record<string, string>) => {
+    const dir = scratchRepo({
+      script: SCRIPT,
+      productionFiles: ['scripts/lib/hygiene/source-text.mjs'],
+      files,
+    });
+    linkNodeModules(dir);
+    return dir;
+  };
+  const decision = (ref: string) =>
+    `---\nstatus: current\nsubject: Fixture\ndecided: 2026-11-01\nevidence:\n  - kind: doc\n    ref: ${ref}\n---\n# Fixture\n`;
+  const scope: Record<string, string> = {
+    'docs/decisions/index.md': '# Decisions\n',
+    'docs/decisions/example.md': decision('README.md'),
+  };
   for (const dir of [
     'docs/user',
     'docs/guides',
@@ -1565,13 +1574,10 @@ describe('docs:reference:gate rejects a doc naming a path that does not exist', 
     scope[file] = '# x\n';
   }
 
-  it('accepts docs that name nothing — the negative control', {
+  it('accepts a decision citing a tracked file', {
     timeout: CASE_TIMEOUT,
   }, () => {
-    const result = runGuardrail(
-      scratchRepo({ script: SCRIPT, files: scope }),
-      SCRIPT,
-    );
+    const result = runGuardrail(referenceRepo(scope), SCRIPT);
     expect(result.status, result.output).toBe(0);
     expect(result.stdout).toContain('OK: every repo path named in');
   });
@@ -1579,26 +1585,36 @@ describe('docs:reference:gate rejects a doc naming a path that does not exist', 
   it('rejects a named repo path that does not exist', {
     timeout: CASE_TIMEOUT,
   }, () => {
-    const dir = scratchRepo({
-      script: SCRIPT,
-      files: {
-        ...scope,
-        'docs/guides/a.md': '# a\n\nSee `src-server/nope.ts`.\n',
-      },
+    const dir = referenceRepo({
+      ...scope,
+      'docs/guides/a.md': '# a\n\nSee `src-server/nope.ts`.\n',
     });
     const result = runGuardrail(dir, SCRIPT);
     expect(result.status, result.output).toBe(1);
     expect(result.stderr).toContain(
-      'FAIL: 1 path(s) named in live docs do not exist.',
+      'FAIL: 1 path(s) in live docs are missing or untracked.',
     );
     expect(result.stderr).toContain('src-server/nope.ts');
+  });
+
+  it('names the decision that cites missing local evidence', {
+    timeout: CASE_TIMEOUT,
+  }, () => {
+    const dir = referenceRepo({
+      ...scope,
+      'docs/decisions/example.md': decision('retired.yml'),
+    });
+    const result = runGuardrail(dir, SCRIPT);
+    expect(result.status, result.output).toBe(1);
+    expect(result.stderr).toContain('retired.yml');
+    expect(result.stderr).toContain('<- docs/decisions/example.md');
   });
 
   it('refuses rather than reporting clean when its scope is incomplete', {
     timeout: CASE_TIMEOUT,
   }, () => {
     const { 'SECURITY.md': _dropped, ...withoutScope } = scope;
-    const dir = scratchRepo({ script: SCRIPT, files: withoutScope });
+    const dir = referenceRepo(withoutScope);
     const result = runGuardrail(dir, SCRIPT);
     expect(result.status, result.output).toBe(1);
     expect(result.stderr).toContain(

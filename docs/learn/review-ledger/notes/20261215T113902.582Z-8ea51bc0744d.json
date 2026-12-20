@@ -1,0 +1,7 @@
+{
+  "revision": "71996d0811bb6b5e75b135eaab1d493dc55db4ea",
+
+  "notes": [
+    {"path":"docs/reference/api.md","note":"Checked the merged EventStore and runtime route wiring. GitHub issue import uses the first 512 characters of the first person-authored prompt, including spilled text. Task room history separately uses the database to capture and read replica attachments under the room grant. Neither lookup changes the explicit target activation, the transfer receipt or the issue import permissions.","inputs":["docs/reference/api.md","src-server/services/orchestration/event-store.ts"]}
+  ]
+}

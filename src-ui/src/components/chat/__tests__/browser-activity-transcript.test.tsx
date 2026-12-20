@@ -1,5 +1,6 @@
 /** @vitest-environment jsdom */
 
+import { approvalDecisions } from '@kontourai/station-shared/input-request';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -175,6 +176,7 @@ test('a settled card retains the pending approval and answers its exact request'
     approvalId: 'approval-a',
     approvalThreadId: 'thread',
     approvalEventId: 'event-a',
+    allowedDecisions: approvalDecisions({ singleCallApproval: true }),
   };
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -474,21 +476,25 @@ test('retains distinct terminal events sharing a tool call id', async () => {
   expect(within(card).getByText('2 actions')).toBeTruthy();
 });
 
-test('a terminal result supersedes its open call in the activity count', async () => {
-  const open = { ...parts[1]!, needsApproval: false, toolCallId: 'settling' };
-  const terminal = {
-    ...open,
-    sourceEventId: 'terminal-event',
-    output: 'result',
-  };
-  render(
-    <BrowserActivityContext.Provider value={scope}>
-      <TestTurn calls={[open, terminal]}>
-        <StreamingMessageView {...props} contentParts={[open, terminal]} />
-      </TestTurn>
-    </BrowserActivityContext.Provider>,
-  );
-  const card = await screen.findByRole('region', { name: 'Browser tab-a' });
-  expect(within(card).getByText('1 actions')).toBeTruthy();
-  expect(screen.getAllByText('settling')).toHaveLength(1);
-});
+test.each(['open first', 'result first'])(
+  'a terminal result supersedes its open call in the activity count (%s)',
+  async (order) => {
+    const open = { ...parts[1]!, needsApproval: false, toolCallId: 'settling' };
+    const terminal = {
+      ...open,
+      sourceEventId: 'terminal-event',
+      output: 'result',
+    };
+    const calls = order === 'open first' ? [open, terminal] : [terminal, open];
+    render(
+      <BrowserActivityContext.Provider value={scope}>
+        <TestTurn calls={calls}>
+          <StreamingMessageView {...props} contentParts={calls} />
+        </TestTurn>
+      </BrowserActivityContext.Provider>,
+    );
+    const card = await screen.findByRole('region', { name: 'Browser tab-a' });
+    expect(within(card).getByText('1 actions')).toBeTruthy();
+    expect(screen.getAllByText('settling')).toHaveLength(1);
+  },
+);

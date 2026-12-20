@@ -1,0 +1,15 @@
+{
+  "revision": "fd95f395c8923b05c4c517276d9b3c5ae696b56c",
+
+  "notes": [
+    {"path":"docs/design/chat-composer.md","note":"Reviewed mobile Project choice and primary control obligations, cross-runtime dispatch scope and the deterministic smoke manifest. The desktop steps time existing selections and verified requests. Opening now requires a visible answer inside the log. Mobile tests, composer capabilities, responsive dialog behavior, setup and browser qualification policy are unchanged.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed mobile Project choice and primary control obligations, cross-runtime dispatch scope and the deterministic smoke manifest. The desktop steps time existing selections and verified requests. Opening now requires a visible answer inside the log. Mobile tests, composer capabilities, responsive dialog behavior, setup and browser qualification policy are unchanged.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/testing/browser-smoke.md","note":"Reviewed mobile Project choice and primary control obligations, cross-runtime dispatch scope and the deterministic smoke manifest. The desktop steps time existing selections and verified requests. Opening now requires a visible answer inside the log. Mobile tests, composer capabilities, responsive dialog behavior, setup and browser qualification policy are unchanged.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed mobile Project choice and primary control obligations, cross-runtime dispatch scope and the deterministic smoke manifest. The desktop steps time existing selections and verified requests. Opening now requires a visible answer inside the log. Mobile tests, composer capabilities, responsive dialog behavior, setup and browser qualification policy are unchanged.","inputs":["tests/cross-runtime-chat-switching.spec.ts"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Checked the Connections coverage and UX recovery route. The named Playwright step includes recovery in the original document with a changed boot identifier. The scripted probe does not qualify installed desktop recovery or change the suite selection.","inputs":["tests/connect-reconnect-banner.spec.ts"]}
+  ]
+}

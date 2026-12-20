@@ -1,0 +1,45 @@
+{
+  "path": "docs/decisions/agent-proposed-automations.md",
+
+  "kind": "current",
+
+  "state": "source-reviewed",
+
+  "summary": "Proposal authority, confirmation, activation and later removal of GitHub sources and rules.",
+
+  "limits": "Turn attribution remains inferred. Card and tool tests use local fixtures. No live GitHub or provider session was exercised.",
+
+  "sources": [
+    "src-server/tools/station-control-automation-proposal-tools.ts",
+
+    "src-server/tools/__tests__/station-control-policy-routes.test.ts",
+
+    "src-ui/src/__tests__/AgentSchedule.test.tsx",
+
+    "src-server/routes/orchestration/automation-proposals.ts",
+
+    "src-server/routes/operations/automations.ts",
+
+    "src-server/services/automation/automation-proposals.ts",
+
+    "src-server/services/automation/automation-store.ts",
+
+    "src-server/services/automation/github-poll.ts",
+
+    "src-ui/src/components/chat-dock/AgentScheduleNotes.tsx",
+
+    "src-server/security/__tests__/automation-proposal-authority.routes.test.ts",
+
+    "src-server/routes/operations/__tests__/automations.routes.test.ts",
+
+    "src-server/services/automation/__tests__/github-poll.test.ts",
+
+    "src-server/routes/operations/automation-operator-proof.ts",
+
+    "src-server/runtime/automation-actions-runtime.ts",
+
+    "src-server/services/automation/__tests__/automation-actions-runtime.test.ts"
+  ],
+
+  "checks": []
+}

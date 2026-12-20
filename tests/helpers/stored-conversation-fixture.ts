@@ -196,6 +196,15 @@ export async function storeConversation(
     `**/api/conversations/${THREAD_ID}/acknowledgement`,
     (route) => route.fulfill(json({ success: true })),
   );
+  await page.route(
+    `**/api/orchestration/sessions/${THREAD_ID}/worktree-settlement`,
+    (route) =>
+      route.request().method() === 'GET'
+        ? route.fulfill(
+            json({ success: true, data: { settlement: null, worktree: null } }),
+          )
+        : rejectUnexpectedFixtureRequest(route),
+  );
   // What an open chat reads next, as each route answers a conversation that
   // has none of it: no Project chat layer (the client's own 404 meaning),
   // no terminal runs, and nothing scheduled.

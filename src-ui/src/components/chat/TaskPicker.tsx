@@ -28,7 +28,8 @@ interface TaskPickerProps<TTarget> {
   /** More precise control name when compact visible copy is enough. */
   triggerAriaLabel?: string;
   dialogTitle: string;
-  eyebrow: string;
+  /** A line above the title, only where it says something the title does not. */
+  eyebrow?: string;
   projectId?: string;
   adapter: TaskPickerAdapter;
   /** Opens a newly-mounted picker for a host-captured immutable target. */

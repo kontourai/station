@@ -1,0 +1,11 @@
+{
+  "revision": "1ac86ddd7326f15665ccda6c2fb6d089965a8685",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"The Details quota cases supply the chat owner’s agent list and keep the existing Chat workspace entry point. The cited shell composition, cold hydration and navigation evidence is unchanged.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"The Details quota cases supply the chat owner’s agent list and keep the existing Chat workspace entry point. The cited shell composition, cold hydration and navigation evidence is unchanged.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"The Details quota cases supply the chat owner’s agent list and keep the existing Chat workspace entry point. The cited shell composition, cold hydration and navigation evidence is unchanged.","inputs":["src-ui/src/__tests__/ChatDockColdChatHydration.test.tsx"]}
+  ]
+}

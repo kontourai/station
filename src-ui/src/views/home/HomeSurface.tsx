@@ -20,6 +20,7 @@ import { HomeStartComposer } from '../../components/home/HomeStartComposer';
 import { useInstallCheck } from '../../components/home/install-check';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { SkeletonBlock } from '../../components/state';
+import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
 import {
@@ -39,6 +40,8 @@ const loadHomeInstallDialog = () =>
     default: module.HomeInstallDialog,
   }));
 const INSTALL_SURFACE = { id: 'home-install', label: 'the installer' };
+/** How long Home waits to learn whether this is a first run. */
+const FIRST_RUN_ANSWER_WAIT_MS = 3_000;
 
 export interface HomeSurfaceProps {
   /** The shared Home model. This renders it; it does not own it. */
@@ -117,12 +120,22 @@ export function HomeSurface({
   // First run: what Station found on the computer stands where the action
   // cards do, and its lede sits under the heading. Read only on a first
   // session, so a Home with work asks nothing about engines.
-  const found = useFoundEngines(model.firstSession);
+  const found = useFoundEngines(model.firstSession, hasRunnableAgent);
   const awaitingFirstRun =
     !hasEstablishedWork &&
     (model.workLoading ||
       model.actionsLoading ||
       (model.firstSession && found.checkingAvailability));
+  // Until Home knows whether this is a first run, it shows one placeholder
+  // rather than the ordinary Home it may replace with the engine choice a
+  // moment later. Only the first answer is waited for, and not for long: once
+  // a Home has shown it stays, so a composer is never taken away.
+  const [homeShown, setHomeShown] = useState(false);
+  const firstAnswer = useDegradedQueryState({
+    isPending: !homeShown && awaitingFirstRun,
+    timeoutMs: FIRST_RUN_ANSWER_WAIT_MS,
+  });
+  if (!homeShown && firstAnswer !== 'loading') setHomeShown(true);
   // Nothing installed, and nothing else that can run chats (Station's own
   // engine with a provider can): the one choice is made before anything is
   // typed. A Station whose own engine already runs keeps the ordinary Home.
@@ -183,7 +196,9 @@ export function HomeSurface({
   // it leaves that item out rather than show it twice. Counts in the chart
   // still read every item.
   const continued =
-    !model.actionsLoading && model.primaryWorkItem
+    !model.actionsLoading &&
+    model.primaryWorkItem &&
+    !lanes.snoozedUntil.has(model.primaryWorkItem.id)
       ? model.primaryWorkItem.id
       : undefined;
   const listedLanes = continued ? withoutItem(lanes, continued) : lanes;
@@ -230,6 +245,7 @@ export function HomeSurface({
       workHeld={model.workHeld}
       agents={model.agents}
       remoteReadError={model.remoteReadError}
+      remoteRead={model.remoteRead}
       remoteUnavailable={model.remoteUnavailable}
       remoteAuthenticationRequired={model.remoteAuthenticationRequired}
       onOpen={model.continueWork}
@@ -325,7 +341,7 @@ export function HomeSurface({
   // remounted when first run ends; it only stops offering the shared start.
   return (
     <FirstRunStartProvider found={found} enabled={model.firstSession}>
-      {page}
+      {homeShown ? page : <SkeletonBlock count={3} label="Loading your Home" />}
       {/* Closes by itself once the engine is found: the choice is made and
           the page moves on to its sign-in. */}
       {choosingEngine && installing && (

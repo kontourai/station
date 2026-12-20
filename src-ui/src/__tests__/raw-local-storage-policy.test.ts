@@ -15,6 +15,7 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station.transcriptTrace.overlay', // Opt-in transcript layout tracer's debug overlay toggle (only read while the `app:transcript-layout` debug namespace is on); developer tooling, not a product preference.
   'lastProject', // Navigation restore pointer to the last visited project.
   'lastProjectLayout', // Navigation restore pointer to the last visited layout.
+  'station-locations-v1', // Navigation restore memory: where this device last was on each saved Station (route, last Project and layout, dock Project), keyed by saved connection id and bounded to 20 (contexts/navigation-store.ts, #6116). Not a setting.
   'recentAgents', // Derived MRU used for picker ordering, not a setting.
   'station.room.recent-emoji', // Derived MRU of this viewer's reaction picks (bounded to 8) for the room reaction picker's ordering; not a setting.
   'station.switcher.recent', // Derived MRU of saved Station ids for switcher ordering (bounded to 20), not a setting.
@@ -36,6 +37,7 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   // allowance for a writer that no longer exists.
   'station.newChat.lastModelByBinding', // Derived per-agent last-choice memory.
   'station.newChat.lastAgentByContext', // Derived authority-and-project last-choice memory; not a device setting.
+  'station.workMap.lastGroupByContext', // Last grouping in the 32 most recently changed Station and Project views.
   'station.usage-telemetry-disclosure.snoozed', // Revision-bound disclosure deferral, not acknowledgement or a preference.
   'station.usage-telemetry-disclosure.dnt-decisions', // Revision-bound DNT decision reminder, not acknowledgement or a preference.
   'station-starter-work-operations-v1', // Exact Starter Work retry-operation evidence.
@@ -47,6 +49,7 @@ const ALLOWED_RAW_LOCAL_STORAGE_KEYS = [
   'station-branding-theme-v1', // Validated branding cache for first paint; re-validated on read. Server data, not a device setting.
   'station-appearance-v1', // The mode and color theme this device last rendered and whether the account supplied them, so startup-theme.js can paint a signed-in person's appearance before first paint. A render cache, not a setting: nothing edits it and the account's answer replaces it (lib/appearance-cache.ts).
   'station-custom-appearance-v1', // The person's custom appearance text the server last accepted, so main.tsx can paint it before first render. Re-parsed and re-sanitized on read, and the server's answer replaces it. Server data, not a device setting (lib/custom-appearance/controller.ts).
+  'station.settled-heights.v1', // Bounded (48) presentation memory of the pixel height a data-shaped section last settled at, so its loading state holds that height on the next launch (lib/settled-height.ts). Section id to whole pixels; no content, not a setting, never sent.
   'station-startup-mark', // The channel mark the native host last reported, so startup-theme.js can paint the splash before the report arrives. Host identity, not a setting.
 ] as const;
 
@@ -67,6 +70,7 @@ const ALLOWED_COMPUTED_KEY_FILES = new Set([
   'core/remotePluginBundleConsent.ts', // Consent is scoped by the normalized remote plugin origin.
   'platform/native/deliveryFeed.ts', // The alert cursor is scoped by the feed's scope key; the prefix is module-private and only the default deps read or write it.
   'utils/activity-snooze-store.ts', // Authority-partitioned snooze map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.
+  'utils/pending-chat-snoozes.ts', // Pending chat actions partitioned by verified authority. No caller-supplied storage keys.
   'utils/inbox-pin-store.ts', // Bounded, authority-partitioned pins with private storage keys.
   'utils/home-card-dismissals.ts', // Which Home cards this device closed, kept per verified Station: the key is `[module-private prefix, authority namespace]` and never leaves the module, every export takes a semantic card id and namespace, and with no verified authority nothing is read or written. Bounded to five known card ids, not a setting and never sent to the server.
   'utils/inbox-dismissal-store.ts', // Authority-partitioned bounded dismissal map; storageKey is private and exported operations accept work-item identity and namespace, never a raw key.

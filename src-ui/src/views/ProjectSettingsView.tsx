@@ -1,4 +1,6 @@
+import { OPEN_FACTORY_RUNS_PREVIEW_ID } from '@kontourai/station-contracts/open-factory-run';
 import type { ProjectConfig } from '@kontourai/station-contracts/project';
+import { PROJECT_OPEN_FACTORY_PREVIEW_ID } from '@kontourai/station-contracts/project-open-factory';
 import { PROJECT_ROOM_COORDINATOR_PREVIEW_ID } from '@kontourai/station-contracts/project-room-coordinator';
 import { PROJECT_GOAL_MAX_CHARS } from '@kontourai/station-contracts/project-session-context';
 import { PULL_REQUEST_FEEDBACK_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
@@ -56,7 +58,10 @@ import {
   buildProjectForm,
   buildProjectSavePayload,
 } from './project-settings/utils';
-import { stationSectionPath } from './station/station-sections';
+import {
+  STATION_FLEET_PREVIEW,
+  stationSectionPath,
+} from './station/station-sections';
 import './editor-layout.css';
 import './ProjectSettingsView.css';
 
@@ -72,6 +77,9 @@ const SECTIONS = [
   ['usage', 'Usage'],
   ['coordinator', 'Coordinator'],
   ['schedules', 'Schedules'],
+  ['task-connections', 'Task connections'],
+  ['open-factory', 'Factory'],
+  ['open-factory-runs', 'Factory runs'],
 ] as const;
 const SECTION_IDS = SECTIONS.map(([id]) => id);
 const ALIASES = {
@@ -95,9 +103,16 @@ const PREVIEWS = {
     'Project Room coordinator',
   ],
   schedules: ['project-schedules', 'Project schedules'],
+  'task-connections': [STATION_FLEET_PREVIEW, 'Station Fleet'],
+  'open-factory': [PROJECT_OPEN_FACTORY_PREVIEW_ID, 'Factory inspection'],
+  'open-factory-runs': [OPEN_FACTORY_RUNS_PREVIEW_ID, 'Factory runs'],
 } as const;
 const loadGeneral = () => import('./project-settings/GeneralSection');
 const loadWorkspace = () => import('./project-settings/WorkspaceSection');
+const loadSharedTaskAgent = () =>
+  import('./project-settings/SharedTaskAgentSetup').then(
+    ({ SharedTaskAgentSetup }) => ({ default: SharedTaskAgentSetup }),
+  );
 const loadChat = () => import('./project-settings/ChatDefaultsSection');
 const loadTools = () =>
   import('./project-settings/ToolsSection').then(({ ToolsSection }) => ({
@@ -125,6 +140,20 @@ const loadCoordinator = () =>
 const loadSchedules = () =>
   import('./project-settings/ProjectSchedulesSection').then(
     ({ ProjectSchedulesSection }) => ({ default: ProjectSchedulesSection }),
+  );
+const loadTaskConnections = () =>
+  import('./project-settings/TaskConnectionsSection').then(
+    ({ TaskConnectionsSection }) => ({ default: TaskConnectionsSection }),
+  );
+const loadFactory = () =>
+  import('./project-settings/ProjectOpenFactorySection').then(
+    ({ ProjectOpenFactorySection }) => ({ default: ProjectOpenFactorySection }),
+  );
+const loadFactoryRuns = () =>
+  import('./project-settings/ProjectOpenFactoryRunsSection').then(
+    ({ ProjectOpenFactoryRunsSection }) => ({
+      default: ProjectOpenFactoryRunsSection,
+    }),
   );
 const pending = <SkeletonBlock count={2} label="Loading settings" />;
 
@@ -590,11 +619,24 @@ function ProjectSettingsEditor({
         );
       case 'chat-defaults':
         return (
-          <LazyBoundary
-            load={loadChat}
-            componentProps={{ ...fields, coordinationOn }}
-            pending={pending}
-          />
+          <>
+            <LazyBoundary
+              load={loadChat}
+              componentProps={{ ...fields, coordinationOn }}
+              pending={pending}
+            />
+            {flags.has('shared-task-agents') && (
+              <LazyBoundary
+                load={loadSharedTaskAgent}
+                componentProps={{ project }}
+                surface={{
+                  id: 'shared-task-agent-setup',
+                  label: 'shared Task agent setup',
+                }}
+                pending={pending}
+              />
+            )}
+          </>
         );
       case 'tools':
         return (
@@ -670,6 +712,42 @@ function ProjectSettingsEditor({
             }}
             pending={pending}
           />
+        );
+      case 'task-connections':
+        return (
+          authority && (
+            <LazyBoundary
+              load={loadTaskConnections}
+              componentProps={{
+                scope: authority,
+                slug,
+                projectId: project.id,
+                sources: () =>
+                  navigate(`/projects/${encodeURIComponent(slug)}/files`),
+              }}
+              pending={pending}
+            />
+          )
+        );
+      case 'open-factory':
+        return (
+          authority && (
+            <LazyBoundary
+              load={loadFactory}
+              componentProps={{ slug, projectId: project.id, authority }}
+              pending={pending}
+            />
+          )
+        );
+      case 'open-factory-runs':
+        return (
+          authority && (
+            <LazyBoundary
+              load={loadFactoryRuns}
+              componentProps={{ projectId: project.id, authority }}
+              pending={pending}
+            />
+          )
         );
       case 'schedules':
         return (

@@ -1,0 +1,11 @@
+{
+  "revision": "44c6742fd45e92877b29cfc837e1340d2bd0a0b8",
+
+  "notes": [
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Traced assembled Chat workspace through required-slot selection and the built-in render boundary. Agent identity and the quick palette retry eligibility are rendered inside that boundary. The boot import, trusted retry control, sequence reset and clean Safe mode navigation keep the documented owners.","inputs":["docs/design/shell-plugins-distributions.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"Reviewed the authored Agent readiness fixture. The server catalog requires the row to exist and represents runnable status by omitting available. The browser checks the Ready badge and selected Agent in an opened draft. The separate engine-delivery specs own sent-turn coverage.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/agents-readiness-board.spec.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the Home and Inbox/Chat slot callers, the built-in Chat render recovery boundary and ShellBootBoundary admission. The composed Chat identity and palette controls stay inside the built-in boundary, and the trusted Retry and Close paths retain the documented behavior.","inputs":["docs/guides/plugins.md","src-ui/src/components/chat-dock/ChatDock.tsx"]}
+  ]
+}

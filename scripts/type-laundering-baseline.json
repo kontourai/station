@@ -3,204 +3,6 @@
   "description": "Existing laundered casts. Entries may be removed, never added after this introduction. PASS does not qualify these sites.",
   "entries": [
     {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "5caffdde3a2885a9a60bce03ac07c5fea2df4c62c21cd0d5d968390ae9e70902",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "b572d68432030531f57fad7099cd6cc1a254dd2b657e0a688b6fa98896313a53",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "297f3f75c1e4cd42f1b23716d1b72dba0796ea5c7d87eb4ad8368ffee2b0451b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "61061d951d0f8fafbc761e50dfbf5e04521c5696642115602af725e8ab94dfae",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "7f08a3435257bee548e3edb49d1b1ae642970a7c33a72d00be23da467f69bf9e",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "7e4ff4e195510686008f54aa85914d149dca742f508083ab5af3c871dc2ce694",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "8b8ff5d212c7f649c8ac6f16ae919eed9c6209384ed09b1417ffb167d7ff79aa",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "220d64a6a0b288b1233c829d02ae8bb7d5bcda02da8d9323867a1410f95f944f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "af188ea4687fd04bde217bd32bf6e79e207924a02b7694538c327f9f938c42a3",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "8bddb26ce271d8bbf473b3cefac942e1667d7bd999c8fd072e8d722e84a8d74a",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "70a2ce062e190266e213edd627ee61af74c0e49f52bac34e7deac5d2e8e6685f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "297f3f75c1e4cd42f1b23716d1b72dba0796ea5c7d87eb4ad8368ffee2b0451b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "9cf71606b4f5aa5433ec5fc33d09d331ae8ee2169d69f634d7a707ebc0ff834c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "94b15d9e1dd9f49f65d61c05098e476e7e02b6e87c4ec1ca6f9ffec801a15e2f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "297f3f75c1e4cd42f1b23716d1b72dba0796ea5c7d87eb4ad8368ffee2b0451b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "9cf71606b4f5aa5433ec5fc33d09d331ae8ee2169d69f634d7a707ebc0ff834c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "94b15d9e1dd9f49f65d61c05098e476e7e02b6e87c4ec1ca6f9ffec801a15e2f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "03dd15c7072793c6df51a6d034305923b8f60448f8d921495bea0d9d1011fc9c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "ec8852e68f8b28843edb97518b9b94ef0bd5598d4c61c88c3f0fa95ee82345e4",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "164af38662ddfc46e47249df5ea4bd734ed0b28b9de47c8d97abf16be9f6ea05",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "340e199e288cbf32736ad2f9ea01110f6553fceda21811a6d9b5722d7604b939",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "340e199e288cbf32736ad2f9ea01110f6553fceda21811a6d9b5722d7604b939",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "661ed4389336772743d87b2168ec2a12b3a7122edeec645bbf96d8edeeab6b09",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "3a78c8fe4192d28a23e859c765029a4491bd39620016b5043136487eba9b3367",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "495679c71d77b3773207b969d5ce34e18e5bc203907aab5bb48287face7a1260",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "146615e2484a776c5e581d7e5e5021c51dae08ba114017f362a22dab58955033",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "9588e45593901c859e9a184e4beacaa095d348640fa827de4d0c70b160e7618b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "802ee2637a5d8a3665181082a47a6ca95f3076c4ca451f7b8486d7777c3dc11e",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "1e6b470f153ce4aa2a7136292187cfb50d7ab46f190488be0e22d37c674fd1ae",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "76514371301b0391753c8fb9383a86c19e8311d438ab1fd4c7abcc562daf4bd9",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "5221a36e1abc061a8df13a3b50c9504ad7216855e63a8fac28a874ee7bf72379",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/Calendar.tsx",
-      "rule": "as-any",
-      "fingerprint": "38ad5409a215953a38fc27e0a1cad77a0753a24526d0a00082d55b88c4ca1b76",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "examples/enterprise-layout/src/data/index.ts",
-      "rule": "as-any",
-      "fingerprint": "fd8f129dca65881d1c41e806d54e9e7d1ce46f4d4172b21a327c2ee40ea0f006",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "examples/meeting-notes/src/AskPane.tsx",
       "rule": "as-unknown",
       "fingerprint": "417cd87d4aecd6688e4a82a4ea28f25f7fea4956492961df907271163ac5bc3f",
@@ -579,78 +381,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "3f7083107757d7596f5cb8025f0274ece4d2cb7f6bfd6dff3206fb61855819d7",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "80a1db1d83f913df8880fc4701936dc0ecbc76a2d42b263964a12e7cf7737e9e",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "8aca9b90ddf562da92f4024128d07eed29b7bdfc280c332462680ee90a443309",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "40830d6bb755103c7592e4ca6ad4589eb52f83b68e1bd7383b8d8b9b1f27b9ca",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "4b8e0e97a16103c88445d2e2f7d9ac98551eeea6837bd3d783f2dbdb1df41024",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "caee3918dbe308e1cebdc2a2362617b22b3d032aa70049474ccc2d8c645591f3",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "4989aa0e6d987baba55900b0dd78c12c50cc7f2b4ab012a1e3e6a829031e2c8e",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "1914142b43fdc20e1f20590359212debce307b0e3c1aba9bf83b18432d9fef00",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "5b4c58b9c877d401b5e415267c4748ebb8a17025692a9bbe7d7131e57879045d",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-any",
-      "fingerprint": "3eae38b1488054d6f52e9b56453e887d13ffa5392e318fcd314665a119b9e0f8",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "f34e7f13042cc3a605cebd1770c93927757f564a82532a045d1ddcb01aadf270",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/analytics/usage-rollup-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "f534fd9415c66ea9660707b7a6994fd5b13c0f6f8320f10c8a29381a0ec462c6",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/domain/config-loader-app.ts",
       "rule": "as-unknown",
       "fingerprint": "58cdaf7339eeda19eaef3f4c672e8bd78338f9a4c9ce91d90e00a8b941abe941",
@@ -702,12 +432,6 @@
       "file": "src-server/knowledge-store/neo4j-graph-provider.ts",
       "rule": "as-unknown",
       "fingerprint": "c91e62fc6b2498d53b1118e37ddbeb52a0952b769813c97c6425918006e8263c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/openapi/spec.ts",
-      "rule": "as-unknown",
-      "fingerprint": "faaec94f2c3d0e09d0c96a775e1609d3e1e3338eebc531a84b78a8a312ad8b0d",
       "reason": "legacy-cast"
     },
     {
@@ -809,12 +533,6 @@
     {
       "file": "src-server/routes/connections/acp.ts",
       "rule": "as-any",
-      "fingerprint": "b2e8d4d02dff965324185344f01c6bdb169f606de7601b561b3c0a28dbb4da83",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/routes/connections/acp.ts",
-      "rule": "as-any",
       "fingerprint": "1d546de3628c771c6c720285ac1646d8d2a989db8aa2d96f741d67defd92ae8f",
       "reason": "legacy-cast"
     },
@@ -885,12 +603,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/routes/plugins/plugin-home-role-routes.ts",
-      "rule": "as-any",
-      "fingerprint": "4e1090fde5c87dee0639a5e59ab499f9240057a8b70d200b3a492f3f651b1ac9",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/routes/projects/coding.ts",
       "rule": "as-unknown",
       "fingerprint": "042d9e95e34deb31c4ecc7ffba5243575f5e667e95a8ff08b59792c4530956ec",
@@ -930,12 +642,6 @@
       "file": "src-server/routes/projects/projects.ts",
       "rule": "as-any",
       "fingerprint": "69fc02ad480ebceb109a24a38908efae002596a37f481c6012e00071d9a8f78c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/routes/pull-requests/pull-request-routes.ts",
-      "rule": "as-any",
-      "fingerprint": "c18d4239b01505c7ef617be17d8c13fce2cbd577f07539480bf5e7f5919eefd5",
       "reason": "legacy-cast"
     },
     {
@@ -1191,30 +897,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
-      "rule": "as-unknown",
-      "fingerprint": "8a05901749ab266732dfc9cbadbeeaaf197e29e0c588f4a14e4c4d678579476e",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
-      "rule": "as-any",
-      "fingerprint": "a292eda330a10ed9e5049484b4a4ef18ed9154d87495cc0337fbd78b8e9de074",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
-      "rule": "as-unknown",
-      "fingerprint": "8a05901749ab266732dfc9cbadbeeaaf197e29e0c588f4a14e4c4d678579476e",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/conversation/stream-orchestrator.ts",
-      "rule": "as-any",
-      "fingerprint": "a292eda330a10ed9e5049484b4a4ef18ed9154d87495cc0337fbd78b8e9de074",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/runtime/conversation/ui-block-provenance.ts",
       "rule": "as-unknown",
       "fingerprint": "1c915c64c41cf6bb17d46d0f5c74381038027c54754330e0263a79edd2121fab",
@@ -1229,31 +911,7 @@
     {
       "file": "src-server/runtime/frameworks/strands-adapter.ts",
       "rule": "as-any",
-      "fingerprint": "e2aa51fb501c18dc323bb5c1130bc6bf82e7cac9245626cecf64f833e863caee",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/frameworks/strands-adapter.ts",
-      "rule": "as-any",
-      "fingerprint": "2170f8f3ac23b030287cd9e5fe8b1494faff2be760e429f808b4d502aa0e1661",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/frameworks/strands-adapter.ts",
-      "rule": "as-any",
       "fingerprint": "73bbb2356b9f8959cdd511f288c7f3b802068c9b0ffc98d441ed45b0d5e61222",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/frameworks/strands-adapter.ts",
-      "rule": "as-any",
-      "fingerprint": "457f2d9299263ddb254f89631123f1cb72d9412ee5efdb70c2a50d58ffd34f26",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/frameworks/strands-adapter.ts",
-      "rule": "as-any",
-      "fingerprint": "239217bace81dfb796b15c210aea6722a1d3a77616c49f4737506337204346dc",
       "reason": "legacy-cast"
     },
     {
@@ -1392,12 +1050,6 @@
       "file": "src-server/runtime/routes/runtime-routes.ts",
       "rule": "as-any",
       "fingerprint": "b60cc91fdb49867e756f239e65644e09c839d446dd239c51a63c21635d49949b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/runtime/streaming/handlers/ToolCallHandler.ts",
-      "rule": "as-unknown",
-      "fingerprint": "38968e6d6b355c5ebd6ad2294f8cf6671d2014f979af24d53f1c1b85dae6b901",
       "reason": "legacy-cast"
     },
     {
@@ -1545,84 +1197,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "ec660d1c0d66d95892a622c833db9dbd0910a2286e4d8502e6e45b35cf21adb5",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-any",
-      "fingerprint": "6aab944cb55cdfce180154e5609d4369d3d87f984fd270b1391eb57565a90bf9",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "5395d3b1e410811babea245d9eed7b8c44805360295b1df002bf4fd2c8ce0b14",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "5395d3b1e410811babea245d9eed7b8c44805360295b1df002bf4fd2c8ce0b14",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "5395d3b1e410811babea245d9eed7b8c44805360295b1df002bf4fd2c8ce0b14",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "b202da3209727860cc2c9dbbb665266721ad2beab429b9ab69c82ae1b67778e2",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "b202da3209727860cc2c9dbbb665266721ad2beab429b9ab69c82ae1b67778e2",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "a6528eabc7ab4ea82aeb2bc78bfa1513dca57bc67e06587fb51036a18ec478cd",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "cf9faf9866becb146ec9c86b84f123cb5df9b1fc2dd1d0bd6f140124eb1de87b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "cf9faf9866becb146ec9c86b84f123cb5df9b1fc2dd1d0bd6f140124eb1de87b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "7a895f92d560ebf2a91873cb8f76792bb2774c508e3f60e728218a84bee90ddf",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-any",
-      "fingerprint": "65d97c3760ba9f4567a31b9d35986b9e29535521d0b8342900264bcfe0a7b79f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/notifications/notification-service.ts",
-      "rule": "as-unknown",
-      "fingerprint": "b9a96261cd12ac68207de2a9f1257f78b71c3c2dcdb84b608cd9eb34a2e69c57",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/services/operations/action-operation-service.ts",
       "rule": "as-unknown",
       "fingerprint": "135494c8347a2a21bf0446cbd99305364277405e6f20316085250fd2780ec56b",
@@ -1660,224 +1234,8 @@
     },
     {
       "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "d0bc42e83549427aaca506df84c5ac2fbd6c4e7acd56a0fc67cb1d8be787771d",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
       "rule": "as-unknown",
       "fingerprint": "f942974d9fa3fec2b75a143abcfab09a40617a245fd72d26eea2f920445fd2ee",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "077b763677f5a851bc5e77de9a997608d4280bb4919a5ebc3522b0fa9a96ddfe",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "077b763677f5a851bc5e77de9a997608d4280bb4919a5ebc3522b0fa9a96ddfe",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "a780c2bf48f5c447708973d5d3020ea89cb7a4929657d72b535e376fe516cdfb",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "077b763677f5a851bc5e77de9a997608d4280bb4919a5ebc3522b0fa9a96ddfe",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "b6ae5dcefcca3ca3228d7fd3547d44584b4c37e6c2f02b2b198ea87bb9f71ef2",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "43b4e28f8038f2b2cc41bf942bbf0c9c15db6310e64f3fc029c211babcc2d403",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "cf32600996af41f2a4f1ea48d4d9277faeaabb4c32c359116f969505b2daa4bd",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "8c4cbc5e86872f690aaf1a7f92d1dbdd5ac054f2deafc29fcee29d9f3d48359a",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "ae21206c174bae7cd00a0989a049362ccc101e6f9db99b049654221d998ed7df",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "5b2a104434e234f7327b2c65005874176ef24423cae6c5c58a917e06c0900bb1",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "01352ed45f4a86cf6de15cf0ec0a1523dc4f5584140dc534eb128d5ebd83e030",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "7784faafbd3667968c107bf083daa06ae7af6aeb3f2f4ed81f4ae85063155b41",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "01352ed45f4a86cf6de15cf0ec0a1523dc4f5584140dc534eb128d5ebd83e030",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "01352ed45f4a86cf6de15cf0ec0a1523dc4f5584140dc534eb128d5ebd83e030",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "b4af15d87a63ded4b504f45bfac9d2d366b642b21d66a7ae00f261d0f0c09714",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "1eef08c775094314d3c529ed9dfcb868c6f7ce7efd7a34ab5a3ea77f77b8f8d4",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "1eef08c775094314d3c529ed9dfcb868c6f7ce7efd7a34ab5a3ea77f77b8f8d4",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "ea56cd88141fd7814d75cf46137402f752cedf6642fa2a38b75773387b283f0c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "81f710602c5188c294df9c7885fab70f496076aa7355a46a75bc41da75a465e6",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "adb182653126d4cc06a07d95649bb64f001876483a8ca7abc4c88fcc5cdaf5df",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "5e3fd0312d777cb3b6b5ab3fa81b2c8a5941a587c8c2b04a5637856584131234",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "5e3fd0312d777cb3b6b5ab3fa81b2c8a5941a587c8c2b04a5637856584131234",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "afa92fd14c8b808ef1080e056c82154e97946bc67e24684e999c4d36ff166e7a",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "077b763677f5a851bc5e77de9a997608d4280bb4919a5ebc3522b0fa9a96ddfe",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "7784faafbd3667968c107bf083daa06ae7af6aeb3f2f4ed81f4ae85063155b41",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "9c17435dc51d3f64c2f9a7e6042661afeea864029724296adb9d968a10648c62",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "3cbf9ff62f4b18cbe8c1a1572966da94cefb2f2ee8f02e8a92399fdfba28ced3",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "3cbf9ff62f4b18cbe8c1a1572966da94cefb2f2ee8f02e8a92399fdfba28ced3",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "9c17435dc51d3f64c2f9a7e6042661afeea864029724296adb9d968a10648c62",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "7619bf5dc3d9f67b59c1a02831a2cd8e1485ba185b653c4e17e4673f20332fb5",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "8a9341fbe9d2ba4290f3b064807220c5ce8f89e4edc1ad1d680433107b4b7685",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "c5f1d4552f1c5f77435c0c37cd4bd8159866d09f21cc5ebb95007260f766a21c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "599f880c5ad7c275f205252f7dec887d0ec88d404b940cefcfc3519edf3a2a7d",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "353681619e0d0287cb23b6df21035c6d52674328b1013dbdd536bf303de365d2",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/event-store.ts",
-      "rule": "as-any",
-      "fingerprint": "353681619e0d0287cb23b6df21035c6d52674328b1013dbdd536bf303de365d2",
       "reason": "legacy-cast"
     },
     {
@@ -1911,96 +1269,6 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "c150e6e8df58acbeb740ffe5af7d578774ec3d1b12b144d9d8fbbcd9e8f88b9b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "29d3197d6ded72224e2e6ca70995a6c18a39c15d9b410939db3220898c39685c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "72748577cffb635bd2f2a02a9d174ee17cd938c35e8d6417a69dbe833422c057",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "2c6f217f3955980a2103a42f21f109cd897e800482c4047ad289273d4180acc5",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "69b2a0fcf0386a0dbbaa1d3dcc0ca80224995f2f5d05328691613caea8279cdd",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "db1e992c4bec7ae1db3ae4d19ba4b3ddd780f2e245db28a030b979de657c4d47",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "e8d9c74c5f1d100e6b807b4152274e9b874aee6371fae961d73addf7dccf5fc7",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "a17cac10d12dd72bbfe734b49ac017e26534c61d9d807ec12e1369b0ce87efc7",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "4f4f29d4a92145e2ac28bf003833451af127a314b3cf2137751708045c3bda1a",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "4ea2528d9fbcf249bd8fe53122797bde28d025b995196e407f7e8be8dbbc51e3",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "457a13e24f01bc70ca7b45a5373f2907f733fe72956e85e9f25cfbf0213bfc4c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "66d637d0f728bc6c9ef9681a0b96a4781aed8c1f5480afe492edf39d393cd46c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "f4ec29d009afc5136c40448e6dddcb8318f35a7e4e0fd48fdf49ff4ba9d0c1c4",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "503b07546413336a62437bb252326302ea875bbac875002dcf1bc5da2768feaa",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/project-task-room-history.ts",
-      "rule": "as-any",
-      "fingerprint": "64833706cb23925b76afd11ae9b3c3b257558696622210c656de398a624eb76e",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-server/services/orchestration/project-task-room-runtime.ts",
       "rule": "as-unknown",
       "fingerprint": "4537ba896db13b6b5e52159852f99407e18d5d7563ff455245b851885c2e4403",
@@ -2016,30 +1284,6 @@
       "file": "src-server/services/orchestration/project-task-room-working-state-worker.ts",
       "rule": "as-any",
       "fingerprint": "a899a006c605c4f0640c8f5753b7a497d8ac8c129ec855017e2ed92f4e541db2",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/session-inventory-app-read-module.ts",
-      "rule": "as-any",
-      "fingerprint": "bc749cabc24dd742ea55ff96ddb2afa7c9224192ebfdb77088bfa666cba8b79a",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/session-inventory-app-read-module.ts",
-      "rule": "as-any",
-      "fingerprint": "58ada7c4b34703d80d5942aa3ea206b490aead752d5926daaf7545f5695c120b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/session-inventory-app-read-module.ts",
-      "rule": "as-any",
-      "fingerprint": "1456186a7a2c66849e03d68909c2af6a2fb496544e37218a779dbecd09efa949",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-server/services/orchestration/session-inventory-app-read-module.ts",
-      "rule": "as-any",
-      "fingerprint": "1b3eaf962650d3ec5541ad3f1dfe8a7f4e99f84131a87654f7084d2d59b5a05a",
       "reason": "legacy-cast"
     },
     {
@@ -2325,165 +1569,9 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-ui/src/components/chat/ChatMessageList.tsx",
-      "rule": "as-any",
-      "fingerprint": "f914ca0343f6316308ab67b1b29b869acc722d7a37e8f4953757732e4a0adf25",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/chat/ChatMessageList.tsx",
-      "rule": "as-any",
-      "fingerprint": "18df956d1e6c5c6ed09cf43ea1cf343a06a836708ca3f95eddcd117596b24223",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/chat/ToolCallBatch.tsx",
-      "rule": "as-unknown",
-      "fingerprint": "91d91e7e4e6ceac554059985b2800ec316f1308dd322e46fc93194ce5353f947",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/chat/ToolCallBatchBoundary.tsx",
-      "rule": "as-unknown",
-      "fingerprint": "e4850452aefd7e2aef3c4260b5265606df6ef7549953d397a90a30b236b06399",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/chat/markdownLinkTarget.ts",
-      "rule": "as-unknown",
-      "fingerprint": "2cb835501562ad0e223b8097f169acd0f18dc1fdb57630cb639780373a48c0a8",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/chat/markdownLinkTarget.ts",
-      "rule": "as-unknown",
-      "fingerprint": "039086ac9c2f360b72f6fb9bb94c946a5fb9eaf29ef5d0f99003fc7de8da61fd",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/chat/message-bubble/MessageContent.tsx",
-      "rule": "as-any",
-      "fingerprint": "566a1479175d10228a29927084ad57fe83fb3628ad587d4140d1459ee7249592",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/flow/FlowRunConsole.tsx",
-      "rule": "as-unknown",
-      "fingerprint": "f7f78b16bea50aec427517e863a8dc0bfc0f7904b4fa064efa00c8aece53751b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/flow/WorkflowPlanPanel.tsx",
-      "rule": "as-any",
-      "fingerprint": "b8610b31aabd34a8ff52b3954e17fd299e7d85804fd103a787bc4b79c753c7f9",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/components/usage-stats/utils.ts",
-      "rule": "as-any",
-      "fingerprint": "d5b684ad38ce7159f549d5a0e7b84b6729c103a884eeac07138ea555ec54a0a7",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/contexts/AgentsContext.tsx",
-      "rule": "as-unknown",
-      "fingerprint": "9d4841a8bc2ed78020919bb876d6d82acda78c73abf69ed58a9a9cfc7481932b",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/core/PluginRegistry.ts",
-      "rule": "as-any",
-      "fingerprint": "7480942b6b03a17b804ed06b51f7b245b731f83f2408305eb0d029d7b1a26bc8",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/core/PluginRegistry.ts",
-      "rule": "as-any",
-      "fingerprint": "ae8b6e4c28dc99f761b6485cba3499d4ea6787d31250b54e02dcdb27fc293c57",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/core/PluginRegistry.ts",
-      "rule": "as-any",
-      "fingerprint": "24bbfd42f1552beccd826cc395527cb9b05f5192c75e5b4ace431471bd2cdd43",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/core/PluginRegistry.ts",
-      "rule": "as-any",
-      "fingerprint": "660b5114c15db521a6bcbdae2a376b08618ef4cbfb25d5b59df8251d5bb38d2c",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/core/PluginRegistry.ts",
-      "rule": "as-any",
-      "fingerprint": "319ce6cba28b820b1ba0e50d8fa31703269af98dc89a5ba51c95010480523dae",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/core/PluginRegistry.ts",
-      "rule": "as-any",
-      "fingerprint": "cfc5a3c80218cd79287e7bbe7836a91f1a4699dcdf8ccabba93cb47e0726d495",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/core/PluginRegistry.ts",
-      "rule": "as-any",
-      "fingerprint": "13d57dd2bcd7f650ba59c8fc1b1b333481a9f519fc9081cf0405de7c865e3fc0",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/core/pluginSharedRuntime.ts",
-      "rule": "as-unknown",
-      "fingerprint": "06951481cc941e5698b16ac6cf20d1ee06d4f21385a341766676f9098e986eae",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/core/pluginSharedRuntime.ts",
-      "rule": "as-unknown",
-      "fingerprint": "06951481cc941e5698b16ac6cf20d1ee06d4f21385a341766676f9098e986eae",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-ui/src/highlight/highlight-worker.ts",
       "rule": "as-unknown",
       "fingerprint": "67824d2f0e3e95e7a4c8ab3d185dbcfb16e11cbba10cb258c12a84daeaec565f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/hooks/orchestration/rehydrateChatSession.ts",
-      "rule": "as-any",
-      "fingerprint": "4e153e8fe0e5282d3016da92f8493ca2978b13e1ef3ab021168c3bfb7100a300",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/hooks/useActiveChatSessionLifecycle.ts",
-      "rule": "as-any",
-      "fingerprint": "4e153e8fe0e5282d3016da92f8493ca2978b13e1ef3ab021168c3bfb7100a300",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/hooks/useDerivedSessions.ts",
-      "rule": "as-any",
-      "fingerprint": "616c7961c784e16fe3eef8bd92b5f9e5f12c23807ecc39f0cad008b8aa6337ce",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/hooks/useMenuFocus.ts",
-      "rule": "as-unknown",
-      "fingerprint": "dffeaee6c7c99691e681a041ff0e33a0b006bd50601697b43a757fd865ede87a",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/hooks/useSessionManagementViewModel.ts",
-      "rule": "as-any",
-      "fingerprint": "b92e082e79d701132e0c67dc3f8969f934ebbc30e72cfde6add7b2877a9f9519",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/hooks/useSessionManagementViewModel.ts",
-      "rule": "as-any",
-      "fingerprint": "02439ec9213605e29d31e83edce7c7cf4c5a46263651c566ddec6c4b00b9454f",
       "reason": "legacy-cast"
     },
     {
@@ -2577,33 +1665,9 @@
       "reason": "legacy-cast"
     },
     {
-      "file": "src-ui/src/lib/outboundQueue.ts",
-      "rule": "as-unknown",
-      "fingerprint": "9d60bb6653476504d3a8877c1816272a2213c0f57d452974ae0a1b96f42cfbeb",
-      "reason": "legacy-cast"
-    },
-    {
       "file": "src-ui/src/platform/native/tauri.ts",
       "rule": "as-unknown",
       "fingerprint": "6d0894952467aa87dd45e69858b861abfa65069593a14db00b3579b8b6cda3d9",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/providers/voice/WebSpeechSTTProvider.ts",
-      "rule": "as-any",
-      "fingerprint": "99276b2ec426ee27a470484fea228c72288fad5874a91538ac62ef72cfeb855f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/providers/voice/WebSpeechSTTProvider.ts",
-      "rule": "as-any",
-      "fingerprint": "99276b2ec426ee27a470484fea228c72288fad5874a91538ac62ef72cfeb855f",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/providers/voice/WebSpeechSTTProvider.ts",
-      "rule": "as-any",
-      "fingerprint": "fd9dbcf0f1081c575927988bbf6c2edf894b0adab01233714fd15d2ab6eb6955",
       "reason": "legacy-cast"
     },
     {
@@ -2616,30 +1680,6 @@
       "file": "src-ui/src/utils/heif-normalizer-worker.ts",
       "rule": "as-unknown",
       "fingerprint": "26c635bf178667b09ef3d39fbd1e0c5ae6fb519df34d9ecaeca2be4ff82b0ade",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/views/agent-editor/AgentEditorStateViews.tsx",
-      "rule": "as-any",
-      "fingerprint": "46109da6537786e534b06a008b104327a219bdf3ba3c5ab47f7829ec8217243a",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/views/agent-editor/AgentsViewEditorPane.tsx",
-      "rule": "as-any",
-      "fingerprint": "d0920d888fa3cc7530589e439baa35ff5ff3fe7f5ad3523ab7ec136eea282dbd",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/views/agent-editor/agentsViewHelpers.tsx",
-      "rule": "as-any",
-      "fingerprint": "76077e404e4b3294a026f8ba10961a84ba9d0a33835fc411f75f1f816ba87829",
-      "reason": "legacy-cast"
-    },
-    {
-      "file": "src-ui/src/views/agent-editor/useAgentsViewModel.ts",
-      "rule": "as-any",
-      "fingerprint": "91a22185fb6e3edaacc204b819e7c3eccc5bfc811f6b06a3a3fb23f50a8877ec",
       "reason": "legacy-cast"
     },
     {

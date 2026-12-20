@@ -7,11 +7,16 @@ import {
 import { useState } from 'react';
 import { Button } from '../components/Button';
 import { ErrorState } from '../components/state';
+import {
+  useNavigation,
+  useNavigationActions,
+} from '../contexts/NavigationContext';
 import { SDKAdapter } from '../core/SDKAdapter';
 import { LayoutRenderer } from '../layouts';
 import { describeStationFailure } from '../utils/stationFailure';
 import { layoutWorkspaceShape } from './layout-workspace-shape';
 import { PersonalBoardWorkspace } from './personal-board/PersonalBoardWorkspace';
+import { AgentSetup } from './plugin-management/AgentSetup';
 
 /** Dashboard authoring and legacy Layout tabs share one principal-owned Board.
  * Legacy panes keep their navigation and refresh controls; neither host launches
@@ -26,7 +31,9 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
   } = usePersonalLayoutQuery(boardSlug);
   const [refreshKey, setRefreshKey] = useState(0);
   const [authoring, setAuthoring] = useState(false);
-  const [activeTabId, setActiveTabId] = useState<string | undefined>();
+  const activeTabId = useNavigation((state) => state.activeTab);
+  const { updateParams } = useNavigationActions();
+  const setActiveTabId = (tab: string) => updateParams({ tab });
 
   const layout = layoutWorkspaceShape(board, {
     annotateAgentRef: (item) => item,
@@ -102,7 +109,8 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
   // it would replace that screen, so only the person's own Boards offer it.
   const pluginApp = typeof board?.config.plugin === 'string';
   return (
-    <SDKAdapter layout={layout}>
+    <SDKAdapter layout={layout} appName={pluginApp ? layout.name : undefined}>
+      {layout.plugin && <AgentSetup plugin={layout.plugin} />}
       {!pluginApp && (
         <Button onClick={() => setAuthoring(true)}>Build dashboard</Button>
       )}
@@ -113,6 +121,7 @@ export function PersonalBoardView({ boardSlug }: { boardSlug: string }) {
         <LayoutRenderer
           layout={layout}
           canLaunchPrompts={false}
+          showIdentity={pluginApp}
           activeTab={activeTab}
           activeTabId={activeTab?.id}
           onTabChange={setActiveTabId}

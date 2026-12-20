@@ -1,0 +1,7 @@
+{
+  "revision": "249e2a651df8c4a6cf4d38802d3a268033a84b20",
+
+  "notes": [
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Reviewed the transcript event contract and the historical ADR citation. The current reference describes the Claude notice marker and promptless provider turn observed in imported event replay. The ADR still describes the superseded rollout and points to the current session reference.","inputs":["docs/reference/session-api.md"]}
+  ]
+}

@@ -1,9 +1,7 @@
 /**
  * @vitest-environment jsdom
  */
-// Knowledge is one status page (customize-14): whether agents can search, the
-// search model, what is indexed and when, where each kind of knowledge is set
-// up, and the index's store behind Advanced. It adds nothing.
+// Scoped recall adds search and personal note setup to the index status page.
 
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -16,8 +14,24 @@ let connectionsQueryData: unknown[] = [];
 let connectionsQueryState: Record<string, unknown> = {};
 let knowledgeStatusQueryState: Record<string, unknown> = {};
 let projectsData: Array<{ slug: string; name: string }> = [];
+let scopedRecall = false;
+let rootsQuery: Record<string, unknown> = {};
 
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'owner',
+  }),
+}));
 vi.mock('@kontourai/station-sdk', () => ({
+  useFeaturePreviewsQuery: () => ({
+    data: [{ id: 'scoped-recall', enabled: scopedRecall }],
+  }),
+  useKnowledgeRootsQuery: () => rootsQuery,
+  useKnowledgeSourceCapabilitiesQuery: () => ({
+    data: { canManageSources: false },
+  }),
+  useCreateKnowledgeRootMutation: () => ({}),
   useConnectionsQuery: () => ({
     data: connectionsQueryData,
     refetch: vi.fn(),
@@ -113,6 +127,8 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     connectionsQueryState = {};
     knowledgeStatusQueryState = {};
     projectsData = [];
+    scopedRecall = false;
+    rootsQuery = {};
   });
 
   it('renders no page header of its own: the frame owns it', () => {
@@ -285,9 +301,33 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     expect(screen.queryByText('Off')).toBeNull();
   });
 
-  // Change 3: what gets searched links to each project and to Settings, and
-  // there is no "Add knowledge source" button.
-  it('links to each project and to Your knowledge in Settings, and offers nothing to add', () => {
+  it('offers one setup link once the first search has no eligible sources', () => {
+    scopedRecall = true;
+    knowledgeStatusQueryState = searchOnStatus();
+    rootsQuery = { isPending: true };
+    const { rerender } = render(<KnowledgeConnectionView />);
+    const search = within(
+      screen.getByRole('region', { name: 'Search sources' }),
+    );
+    expect(search.queryByRole('link')).toBeNull();
+    rootsQuery = { isError: true };
+    rerender(<KnowledgeConnectionView />);
+    expect(search.getByRole('button', { name: 'Retry' })).toBeTruthy();
+    expect(search.queryByRole('link')).toBeNull();
+    rootsQuery = {
+      data: [{ adapterId: 'conversation-store', registrationId: 'chats' }],
+    };
+    rerender(<KnowledgeConnectionView />);
+    const setup = search.getByRole('link', { name: 'Connect a source' });
+    expect(screen.getAllByRole('link')).toEqual([setup]);
+    expect(search.queryByRole('button', { name: 'Refresh' })).toBeNull();
+    fireEvent.click(setup);
+    expect(window.location.pathname + window.location.search).toBe(
+      '/settings?view=knowledge&highlight=personal-knowledge-store',
+    );
+  });
+
+  it('links to each project and Your knowledge without setup actions when Scoped recall is off', () => {
     connectionsQueryData = [ollamaEmbedding];
     knowledgeStatusQueryState = searchOnStatus();
     projectsData = [
@@ -315,6 +355,7 @@ describe('KnowledgeConnectionView (customize-14)', () => {
     ).toBe('/settings?view=knowledge&highlight=personal-knowledge-store');
 
     expect(screen.queryByRole('button', { name: /^Add\b/ })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Search sources' })).toBeNull();
     expect(screen.queryByText(/Add a knowledge source/)).toBeNull();
     expect(screen.queryByText(/Knowledge infrastructure/)).toBeNull();
   });

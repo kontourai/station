@@ -1,0 +1,11 @@
+{
+  "revision": "a1ad609e29f029f4feae86c639c38185addd0128",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Rechecked Project New Task delivery through the shared dock and source-turn continuation. A pending draft now uses its existing ownership for cancellation on unmount. The warm-dock reveal, source-turn handling, retry feedback, and shared composer described in these guides are unchanged.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Rechecked Project New Task delivery through the shared dock and source-turn continuation. A pending draft now uses its existing ownership for cancellation on unmount. The warm-dock reveal, source-turn handling, retry feedback, and shared composer described in these guides are unchanged.","inputs":["src-ui/src/components/chat/DeferredTaskShapingHost.tsx"]},
+
+    {"path":"docs/guides/testing.md","note":"Rechecked the isolated first-run bucket and phone provider journey after disambiguating the exact Address textbox from the Add address step. The same provider check, named connection and streamed reply remain in the test. This is a locator repair, with no test-selection or fixture-authority change.","inputs":["tests/first-run-live.spec.ts"]}
+  ]
+}

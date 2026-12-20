@@ -1,0 +1,17 @@
+{
+  "revision": "065239b06efc2a20c187ec61549fb91d81e53c75",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the Accounts and sign-in target from the Command bar to System. Settings mounts the catalog heading and focusable local-accounts row before loading its controls. The shared lazy boundary provides loading, retry and reload. The route, safe focus rules, Settings drafts, telemetry consent and save behavior are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced the Accounts and sign-in target from the Command bar to System. Settings mounts the catalog heading and focusable local-accounts row before loading its controls. The shared lazy boundary provides loading, retry and reload. The route, safe focus rules, Settings drafts, telemetry consent and save behavior are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Traced the Accounts and sign-in target from the Command bar to System. Settings mounts the catalog heading and focusable local-accounts row before loading its controls. The shared lazy boundary provides loading, retry and reload. The route, safe focus rules, Settings drafts, telemetry consent and save behavior are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Traced the Accounts and sign-in target from the Command bar to System. Settings mounts the catalog heading and focusable local-accounts row before loading its controls. The shared lazy boundary provides loading, retry and reload. The route, safe focus rules, Settings drafts, telemetry consent and save behavior are unchanged.","inputs":["src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Reviewed the System section and launch guidance. Only the title and deep-link target moved to the Settings parent. The account panel still binds controls to the selected Station and authority, keeps refused devices out of management, and requires separate review and restart for activation. Account actions and invitation roles are unchanged.","inputs":["src-ui/src/views/settings/LocalAccountsSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Reviewed the System section and launch guidance. Only the title and deep-link target moved to the Settings parent. The account panel still binds controls to the selected Station and authority, keeps refused devices out of management, and requires separate review and restart for activation. Account actions and invitation roles are unchanged.","inputs":["src-ui/src/views/settings/LocalAccountsSection.tsx"]}
+  ]
+}

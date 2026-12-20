@@ -241,3 +241,7 @@ function isSafeBuild(value: string): boolean {
     /^[A-Za-z0-9][A-Za-z0-9._+-]{0,159}$/.test(value)
   );
 }
+
+/** Station-authored transcript entry for a confirmed automatic result delivery. */
+export const AUTOMATIC_DELEGATION_TOOL_NAME =
+  'mcp__station-control__deliver_delegation_result';

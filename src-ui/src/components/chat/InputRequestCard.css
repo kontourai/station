@@ -29,31 +29,10 @@
   line-height: 1.4;
   overflow-wrap: anywhere;
 }
-.input-request-card__options,
 .input-request-card__custom {
   display: grid;
   gap: var(--k-space-2);
 }
-.input-request-card__option {
-  display: flex;
-  min-height: 44px;
-  gap: var(--k-space-3);
-  align-items: center;
-  padding: var(--k-space-2) var(--k-space-3);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
-  cursor: pointer;
-}
-.input-request-card__option:has(input:checked) {
-  border-color: var(--st-accent);
-  background: var(--k-panel);
-}
-.input-request-card__option > span {
-  display: grid;
-  gap: var(--k-space-1);
-  overflow-wrap: anywhere;
-}
-.input-request-card__option span span,
 .input-request-card__draft {
   color: var(--k-text-muted);
 }
@@ -99,13 +78,6 @@
   color: var(--k-text-muted);
   font-size: var(--k-text-sm);
   padding-bottom: var(--k-space-2);
-}
-.input-request-card__option strong {
-  font-weight: 500;
-}
-.input-request-card__option span span {
-  font-size: var(--k-text-sm);
-  line-height: 1.4;
 }
 .input-request-card__draft {
   margin-right: auto;
@@ -187,7 +159,7 @@
 .input-request-card :is(input, textarea)[aria-invalid="true"] {
   border-color: var(--st-danger);
 }
-.input-request-card__group[aria-invalid="true"] .input-request-card__option {
+.input-request-card__group[aria-invalid="true"] .decision-choices__option {
   border-color: var(--st-danger);
 }
 .input-request-card__footer {
@@ -238,4 +210,40 @@
   font-weight: 500;
   letter-spacing: 0.02em;
   overflow-wrap: anywhere;
+}
+
+.request-sheet__body > .input-request-card[data-guided] {
+  padding: 0;
+}
+.input-request-card[data-guided] {
+  gap: var(--k-space-2);
+  padding: var(--k-space-3);
+  overflow-wrap: anywhere;
+}
+.input-request-card[data-guided] .input-request-card__message,
+.input-request-card[data-guided] .input-request-card__message > :last-child {
+  margin: 0;
+  color: var(--k-text-muted);
+  font-size: var(--k-text-sm);
+}
+.input-request-card[data-guided]
+  :is(legend, .input-request-card__field > label) {
+  font-size: var(--k-text-md);
+  font-weight: 600;
+}
+.input-request-card[data-guided]
+  :is(.decision-choices, .input-request-card__group) {
+  gap: var(--k-space-1);
+}
+.input-request-card[data-guided] .decision-choices__option {
+  min-height: var(--touch-target-min, var(--st-control-h));
+  box-sizing: border-box;
+  padding: var(--k-space-1) var(--k-space-2);
+  gap: var(--k-space-2);
+}
+.input-request-card[data-guided] textarea {
+  box-sizing: border-box;
+  field-sizing: content;
+  max-height: 10em;
+  resize: vertical;
 }

@@ -17,17 +17,22 @@ For runtime helpers, use explicit subpaths:
 - `@kontourai/station-shared/build`
 - `@kontourai/station-shared/http-upload` — Node HTTP receive deadlines shared by the API and serialized CLI listener; takes the media route policy as an argument and preserves socket keep-alive timeouts; `configureHttpKeepAlive` holds an idle connection for 65 seconds instead of Node's 5, so a polling client reuses it rather than opening a new one, and a reverse proxy with a 60-second idle limit closes its upstream connection before Node does; also owns the typed `UploadBodyLimitError` used by streamed body budgets and routes
 - `@kontourai/station-shared/ui-document-policy` — the content-hashed build-asset pattern and the document Content-Security-Policy; the serialized CLI UI listener applies both (with its per-request script nonce), and the web build injects them into the service worker so offline caching and the offline shell follow the same rules
-- `@kontourai/station-shared/visual-viewport` — browser-safe visual viewport geometry (height, page offset and the inset above the keyboard or Android system bars, intersected with the Android shell's reported visible height) as one subscription per window; the app's surfaces and the SDK and Connect modals read the same snapshot through `useSyncExternalStore`
+- `@kontourai/station-shared/visual-viewport` — browser-safe visual viewport geometry (height, page offset and the inset above the keyboard or Android system bars, intersected with the Android shell's reported visible height) as one subscription per window; the app and package dialogs read the same store
+- `@kontourai/station-shared/dialog-surface` and `dialog-surface.css` — the SDK and Connect dialog lifecycle and viewport styling. The package panels declare their own accessible names. The React-free lifecycle supplies backdrop dismissal, background isolation and focus handling.
 - `@kontourai/station-shared/strict-indexeddb` — one transaction against a single-store IndexedDB database that refuses a `readwrite` the browser would not commit with strict durability, closes on a version change and rejects with the caller's own errors; the browser relay authority and TURN credential custody and Connect's broker routing grants use it
 - `@kontourai/station-shared/git`
 - `@kontourai/station-shared/mcp` — also `setRemoteTransportFetchPolicy`, through which the server pins catalog-supplied remote servers to checked addresses
 - `@kontourai/station-shared/git-no-global-config` — `NO_GLOBAL_GIT_CONFIG_ENV`, the environment (`GIT_CONFIG_GLOBAL` set to the empty string, `GIT_CONFIG_NOSYSTEM=1`) that makes a git step skip the global and system configuration files, as every offline repository-acquisition step and the workspace-package runner's non-content-policy steps use it. The sources a step still reads are the repository's own configuration (`.git/config`, and its worktree and include files) and the command line (`-c`, `GIT_CONFIG_COUNT` pairs the caller set). The empty string, not the null device (which Git for Windows cannot open as config) and not a file (a mutable input). It exports `omitEnv`, `overlayEnv`, `readEnv` and `foldEnvName`, which compare environment names the way the host does (case-insensitively on Windows), so an override replaces every spelling of the name and the child sees exactly one; a single layer that spells a name twice keeps the last spelling, and `readEnv` reports that one
 - `@kontourai/station-shared/active-local-station` — Node-only `<home>/runtime/active-local.json`, the loopback API base and owner pid of the Station serving a home: owner-only atomic publish that replaces any existing record, owner-exact removal, and the reader `station environment offer` and `station core` use. `station start` publishes for its child; a desktop sidecar publishes for itself when its shell sets `STATION_PUBLISH_ACTIVE_LOCAL=1`
+- `@kontourai/station-shared/owner-only-file` — Node-only reads and writes of files private to the current user under a Station home: refuses a link, a second name, another owner, group or other access and a path that changed while opening, checks again on the opened descriptor, and can take a file for exactly one reader
+- `@kontourai/station-shared/host-enrollment` — the byte formats host enrollment's two proofs share between the host and its clients, and the paths of the request directory and the published pinned-listener port ([design](../design/local-host-trust.md#host-enrollment-the-one-mint))
+- `@kontourai/station-shared/pinned-host-client` — Node-only client of the pinned local listener: resolves a home's identity certificate and port, sends a request only over TLS that chains to that key, and performs host enrollment
 - `@kontourai/station-shared/tailscale` — Node-only Tailscale access shared by the server and CLI: the reviewed executable list (the macOS app bundle, then `tailscale` on PATH), a bounded non-throwing runner, and the MagicDNS and Serve-status readers, including `parseServeOwnedOrigins`, the rule for which Serve addresses serve only this Station
 - `@kontourai/station-shared/remote-address-guard` — Node-only private and loopback address rules and `createAddressPinnedFetch`, which resolves each hostname once per connection, refuses any private answer unless allowed, and connects only to the checked addresses
 - `@kontourai/station-shared/mcp-tool-selection` — browser-safe original/qualified/runtime MCP identities and selection matching
 - `@kontourai/station-shared/thread-usage-tree` — the conversation usage tree fold and the per-engine rules for how a subagent's usage relates to its parent's
-- `@kontourai/station-shared/display-text` — browser-safe display form for untrusted text on a one-line surface: bidi controls removed, control characters as spaces, the line split approval surfaces share, and code-point truncation
+- `@kontourai/station-shared/usage-pricing-snapshot` — prices a usage observation from a captured snapshot for the receipt and reply projections. It preserves currency and price provenance without a catalog read.
+- `@kontourai/station-shared/display-text` — re-exports `@kontourai/station-contracts/display-text` unchanged for existing callers: the browser-safe display form for untrusted text on a one-line surface (bidi controls removed, control characters as spaces, the line split approval surfaces share, and code-point truncation)
 - `@kontourai/station-shared/display-reveal` — for raw views: `revealHiddenCharacters` and friends show hidden characters as visible `«U+XXXX»` tokens (a separate subpath so the one-line display form can ship in an entry bundle without it)
 - `@kontourai/station-shared/release-version-order` — browser-safe Station release order (`compareStationReleaseVersions`), plus `clientVersionInHostOrder`, which writes a client build's version in the host stream's shape so a client can compare itself with the server it reaches
 - `@kontourai/station-shared/authored-input` — browser-safe `isAuthoredInputContent(prompt, attachmentCount)`, the one rule for whether a turn start carries authored input (non-whitespace prompt or an attachment); the event store applies it inside its one input readability rule, which the Session inventory listing runs as a SQLite function and the exact input read applies, and the SDK applies it to that read's response
@@ -213,7 +218,7 @@ to its source.
 | Cursor `cursor/ask_question` (ACP) | `form` | `src-server/providers/adapters/harness-questions.ts` | choice/multi-choice fields; options named by id; no header, custom answer or secret |
 | Grok `_x.ai/ask_user_question` (ACP) | `form` | `src-server/providers/adapters/harness-questions.ts` | choice/multi-choice fields, at least one option each, distinct question texts; no header, custom answer or secret |
 | MCP `elicitation/create` (form mode) | `form` | `@kontourai/station-shared/mcp-elicitation` | the MCP restricted schema; no header, custom answer or secret |
-| Tool approvals (every engine) | `decision` | `approvalDecisionBody`, derived at read time | allow once, allow for the session where a grant is offered, deny |
+| Tool approvals (every engine) | `decision` | `approvalDecisionBody`, derived at read time | deny, plus one-call and session choices where the adapter and request support them |
 
 ACP permission requests are approvals and use the `decision` row. No other
 source is implemented.
@@ -737,11 +742,17 @@ interface ProjectMetadata {
   workingDirectory?: string;
   layoutCount: number;
   hasKnowledge: boolean;
+  defaultApprovalMode?: ProjectChatApprovalPosture;
+  defaultApprovalModeSelection?: ProjectChatDefaultSelection;
   defaultProviderId?: string;
   position?: number;
   lifecycle?: ProjectLifecycle; // paused or archived; absent is active
 }
 ```
+
+The operator's Project list includes saved approval fields when set. Read
+`GET /api/projects/:slug/chat-defaults` for the mode resolved for the caller,
+including their last-used mode when the Project uses that setting.
 
 Operator Project lists and details may return `derivedIcon` from repository
 artwork under 12 KiB without saving it. Explicit `icon` and `iconDisabled` take
@@ -1129,6 +1140,9 @@ enum AgentSwitchState {
 
 ## provider interfaces
 
+For the complete listing, including optional publisher artwork and steps,
+see [the catalog contract](contracts.md) and [listing limits](../guides/plugins.md#kontour-ai).
+
 Provider-facing data shapes. These are not the server provider factory or
 registration interfaces; those remain at the owning server boundary.
 
@@ -1471,9 +1485,29 @@ await manager.closeAll();
 | omitted | inferred as `stdio` if `command` is set |
 
 Stdio children inherit the host process environment plus the definition's
-overrides and optional working directory. Streamable HTTP applies literal
-headers only at the configured origin, lets SDK headers take precedence, and
-refuses redirects. The SSE constructor receives the OAuth provider but not
+overrides and optional working directory. Station filters [reserved credential
+names](env-vars.md#server) from both sources. Bind the tool's own credential
+under a name the tool supports. In launch arguments, Station expands only
+references identified as secure by the caller, using the definition's
+filtered environment values. A missing or empty secure value
+stops launch before a child starts. An unexpected argument classification
+error also stops launch before the child receives any arguments. So does a
+reference to a field the definition lists in `requiredEnvNames` but never
+saved, which throws `UnsavedToolServerSecureFieldError`.
+
+`createWorkloadOwnedStdioTransport(parameters, { values, names, required })` applies the
+same argument handling for a caller that owns its child's workload. It returns
+the transport and the prepared `launch`, which the caller retires with
+`ownWorkloadTransport` from `@kontourai/station-shared/child-workload`. The
+Strands runtime uses it for its stdio tool servers. Pass the definition's
+`requiredEnvNames` as `required`. It throws `UnsavedToolServerSecureFieldError`,
+`ToolServerArgumentClassificationError` or `MissingToolServerArgumentValueError`
+before it prepares a workload. The transport's parameters keep the placeholder,
+and a failed spawn's error carries no argv. See the
+[Strands custody caller](../../src-server/runtime/frameworks/strands-mcp-custody.ts).
+
+Streamable HTTP applies literal headers only at the configured origin, lets
+SDK headers take precedence, and refuses redirects. The SSE constructor receives the OAuth provider but not
 `ToolDef.headers`; do not assume the transports have identical header behavior.
 These are low-level transport choices, not installation consent.
 

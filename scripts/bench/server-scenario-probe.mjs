@@ -9,6 +9,17 @@ let started = performance.now();
 let cpu = process.cpuUsage();
 let requests = 0;
 let pending;
+// Native delay histograms expose percentiles but no exact count above 1s.
+// Count distinct late ticks, including a final gap before the sample arrives.
+let lastTick = started;
+let stalls = 0;
+function tick() {
+  const now = performance.now();
+  if (now - lastTick > 1000) stalls++;
+  lastTick = now;
+}
+const ticker = setInterval(tick, 10);
+ticker.unref();
 subscribe('http.server.request.start', () => {
   requests += 1;
 });
@@ -67,6 +78,8 @@ process.on('message', (message) => {
     started = performance.now();
     cpu = process.cpuUsage();
     requests = 0;
+    lastTick = started;
+    stalls = 0;
   }
   const sampleRequested = performance.now();
   const samplesAtRequest = delay.count;
@@ -95,6 +108,7 @@ process.on('message', (message) => {
       reply(message.id, { reset: true }, deadline);
       return;
     }
+    tick();
     const usage = process.cpuUsage(cpu);
     const elapsedMs = performance.now() - started;
     const settlementMs = performance.now() - sampleRequested;
@@ -106,6 +120,7 @@ process.on('message', (message) => {
       sampleSettlementMs: settlementMs,
       eventLoopDelayMs: {
         samples: delay.count,
+        stallsOverOneSecond: stalls,
         p50: delay.percentile(50) / 1e6,
         p99: delay.percentile(99) / 1e6,
         max: delay.max / 1e6,

@@ -1,0 +1,13 @@
+{
+  "revision": "2c3512e60c002c497b623e2e9b363e5c4c021327",
+
+  "notes": [
+    {"path":".veritas/README.md","note":"Checked the verification policy command and its callers. The command still reports instruction, lane, guidance and executable policy errors together, including quarantine and resource validation. Only repeated scans for individual policy fixtures changed. No scripts, hook sequence or Veritas requirements changed.","inputs":["scripts/verification-policy-gate.mjs"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the verification policy command and its callers. The command still reports instruction, lane, guidance and executable policy errors together, including quarantine and resource validation. Only repeated scans for individual policy fixtures changed. No scripts, hook sequence or Veritas requirements changed.","inputs":["scripts/verification-policy-gate.mjs"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the verification policy command and its callers. The command still reports instruction, lane, guidance and executable policy errors together, including quarantine and resource validation. Only repeated scans for individual policy fixtures changed. No scripts, hook sequence or Veritas requirements changed.","inputs":["scripts/verification-policy-gate.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the verification policy command and its callers. The command still reports instruction, lane, guidance and executable policy errors together, including quarantine and resource validation. Only repeated scans for individual policy fixtures changed. No scripts, hook sequence or Veritas requirements changed.","inputs":["scripts/verification-policy-gate.mjs"]}
+  ]
+}

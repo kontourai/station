@@ -13,11 +13,9 @@ import { chatDraftsStore } from '../../contexts/chat-drafts-store';
 import { toastStore } from '../../contexts/ToastContext';
 import {
   dismissInboxItem,
-  dropInboxDismissals,
   hasInboxDismissal,
   inboxDismissalsVersion,
   isInboxDismissed,
-  readHostThirdPartyDismissals,
   readInboxDismissals,
   restoreInboxItems,
   subscribeInboxDismissals,
@@ -34,9 +32,6 @@ import {
   useConversationWorkState,
 } from './useConversationWorkState';
 import { useHeldLifecycles } from './useHeldLifecycles';
-
-/** Migrations in flight, by namespace and host authority. */
-const migrating = new Set<string>();
 
 export function useInboxDismissals(
   items: HomeWorkItem[],
@@ -55,7 +50,8 @@ export function useInboxDismissals(
   );
   const heldItems = useHeldLifecycles(items);
   const workState = useConversationWorkState();
-  const { hidden, hideSupported } = workState;
+  const { hidden } = workState;
+  const taskInbox = Boolean(workState.taskInboxScope);
   const { visible, dismissed, woken, adopted } = useMemo(() => {
     const visible: HomeWorkItem[] = [];
     const dismissed: HomeWorkItem[] = [];
@@ -67,12 +63,12 @@ export function useInboxDismissals(
       const itemFacts = facts?.get(item.id);
       if (
         isHostHidden(item, hidden, itemFacts) ||
-        isInboxDismissed(item, entries, itemFacts)
+        isInboxDismissed(item, entries, itemFacts, taskInbox)
       )
         dismissed.push(item);
       else {
         visible.push(item);
-        if (hasInboxDismissal(item, entries)) woken.push(item);
+        if (hasInboxDismissal(item, entries, taskInbox)) woken.push(item);
         const threadId =
           item.kind === 'orchestration' && !item.environmentId
             ? (item.orchestrationThreadId ?? item.id)
@@ -86,7 +82,7 @@ export function useInboxDismissals(
       }
     }
     return { visible, dismissed, woken, adopted };
-  }, [heldItems, entries, facts, hidden]);
+  }, [heldItems, entries, facts, hidden, taskInbox]);
   useEffect(() => {
     if (!woken.length) return;
     try {
@@ -100,36 +96,6 @@ export function useInboxDismissals(
     for (const sessionId of adopted)
       unhideAdopted({ sessionId, hidden: false });
   }, [adopted, unhideAdopted]);
-  // Local third-party dismissals move to the host, then leave this browser;
-  // another Station's rows stay local. Moved entries are gone, so this runs
-  // again only when local dismissals or host support change.
-  const migrateHidden = useRef(workState.migrateHidden);
-  migrateHidden.current = workState.migrateHidden;
-  const { scopeKey } = workState;
-  useEffect(() => {
-    void version;
-    if (!hideSupported) return;
-    const marker = JSON.stringify([namespace, scopeKey]);
-    if (migrating.has(marker)) return;
-    let local: string[];
-    try {
-      local = readHostThirdPartyDismissals(namespace);
-    } catch {
-      return;
-    }
-    if (!local.length) return;
-    migrating.add(marker);
-    void migrateHidden
-      .current(local)
-      .then((done) => {
-        try {
-          dropInboxDismissals(done, namespace);
-        } catch {
-          // A later change retries what this one could not drop.
-        }
-      })
-      .finally(() => migrating.delete(marker));
-  }, [hideSupported, namespace, scopeKey, version]);
   return { visible, dismissed };
 }
 
@@ -189,7 +155,8 @@ export function useInboxDismissActions(
         await workState.hide.mutateAsync({ sessionId: target, hidden: true });
       } else dismissInboxItem(item, facts?.get(item.id), namespace);
     },
-    dismiss: (item: HomeWorkItem) => {
+    dismiss: (item: HomeWorkItem, reviewedChecks?: string) => {
+      if (currentNamespace.current !== namespace) return;
       const target = hostTarget(item);
       if (target) {
         workState.hide.mutate({ sessionId: target, hidden: true });
@@ -198,7 +165,7 @@ export function useInboxDismissActions(
         return;
       }
       try {
-        dismissInboxItem(item, facts?.get(item.id), namespace);
+        dismissInboxItem(item, facts?.get(item.id), namespace, reviewedChecks);
       } catch {
         setError('Could not save dismissal. Try again.');
         return;
@@ -206,8 +173,11 @@ export function useInboxDismissActions(
       // The dismissal is saved; a toast failure must not report otherwise,
       // and ⌘Z and Restore still reach it.
       setError(null);
-      offerInboxUndo(localDoneNotice(item, workState.supported), () =>
-        restore(item),
+      offerInboxUndo(
+        reviewedChecks
+          ? 'Marked reviewed on this device'
+          : localDoneNotice(item, workState.supported),
+        () => restore(item),
       );
     },
     /**
@@ -288,6 +258,7 @@ export function offerInboxUndo(
       message,
       tone: 'info',
       duration: 8000,
+      undo: true,
       actions: [{ label: 'Undo', onClick: onUndo }],
       onDismiss: () => untrackPendingUndo(id),
     });

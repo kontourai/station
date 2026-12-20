@@ -55,23 +55,48 @@ cards keep their explicit dismiss. When the phone Inbox is open, it reserves
 space for the displayed notification stack so the scope and search controls
 stay reachable. Taller stacks and the Inbox list scroll independently.
 
-The bell groups **Needs attention** and **Activity** in equal-width tabs.
-Tap a notification to open its destination. A session failure leads with its
-next step: the cause's own recovery when Station knows one, otherwise
-**Open session**. **Mark done**, in the row menu and the swipe actions, clears
-it from Needs attention. On phones, drag the shared handle to resize the
-panel; with the **Swipe actions** preview, swipe a row to reveal the
-available management actions. The row menu offers the same snooze choices and
-dismiss action. Snoozing or dismissing a row leaves the panel open. Activity
-dismissals offer **Undo** before Station saves them.
+With the **Notification inbox** preview, [the toast plan](../../src-ui/src/components/notifications/toast-plan.ts)
+keeps requests and failures ahead of routine updates. **Review** opens the
+specific updates grouped together. Closing the summary or letting a routine
+group settle moves those updates to **Recent app messages** for this Station.
+Live actions stay in memory only. Choosing a card opens its destination or
+details. Commands still require their labeled buttons. Minimizing Undo leaves
+its remaining time intact. Approvals stay in their separate queue.
+Alert levels apply per device. The account’s Appearance motion setting
+controls the entrance, updated counts and success feedback. System uses
+subtle movement by default. Expressive adds a spring and a fading ring.
+Station or device reduced motion suppresses both. Sound settings and server
+delivery are independent. Project overrides apply when a Project is identified.
 
-The bell and the Notifications page share the same context line. It names
+Station loads the envelope reader on delivery. If that reader is unavailable,
+the record stays in history without a toast or chime. After the reader clears
+the silence check, a failure to load the alert renderer falls back to plain
+text. A Station change cancels pending feedback for the previous Station.
+
+The bell shows up to three **Needs you** rows and five **Updates**.
+**Open inbox** opens the full list, where the person can filter by Project or
+search. The bell and the Inbox use the same viewer-scoped count and context
+line. Each row can include the Agent, Project and chat that Station recorded.
+A failed chat offers its known recovery step or **Open chat**. **Mark done**
+and bulk completion are held behind **Undo** and only save eligible
+updates at the displayed revision. The row menu includes the available
+snooze choices. On phones, drag the shared handle to resize the bell sheet.
+The **Swipe actions** preview exposes available management actions by swipe.
+
+When a chat fails across several Sessions, the bell and Inbox
+show one failure row for its current Session and count the failures together.
+If the chat moves on successfully, the earlier failures leave the Inbox.
+When the provider reports a quota or rate limit with a reset time, the row
+shows that time in the reader's time zone. **Mark done** also dismisses the
+matching failed-turn notifications for the Sessions the row represents.
+
+The bell and the Inbox share the same context line. It names
 the agent, Project and chat when Station has them, using the Agent and Project
 icons when available. A title that already names the chat appears once.
 Approvals keep the projected, redacted tool summary beside the request, with
 full request information available through **Details** when Station has it.
 
-Server-backed silent notifications remain in History and do not play a
+Server-backed silent notifications remain in the Inbox and do not play a
 browser sound or show a transient toast. An otherwise audible turn completion
 keeps its category sound. The existing foreground check suppresses the toast
 for the chat the person is reading.
@@ -281,18 +306,25 @@ A focused surface showing that Project counts as watching its `done` and
 
 ## Approval actions in the running client
 
+The Station hosting a Session attaches `allowedDecisions` to each approval
+opening and reconstructs it for stored openings whose policy it can recover.
+Paired observations and approval-inbox notifications carry those choices
+forward. A client that has only an older observation or notification opens the
+request in Station while it waits for the choice list. The host also checks
+the current opening before dispatching a notification action. Phone activity
+cards say **Open** because tapping opens Station. The sealed push carries the
+decision IDs without the request body or grant labels. Station marks the
+requests its own log reader creates. Only the owner in chat receives their
+decision buttons. Other viewers and notifications get Open.
+
 The in-app approval toast sends the selected decision and opens its originating
-conversation. An accepted approval action in notification history or Attention
-also opens that conversation; a runtime Activity link is converted to the chat
-dock for this decision action. An Attention row's own Open session link is that
-dock href (`notificationSessionHref`) for a session on this Station, a failed
-one included, so the row and its alert open the same chat. A stored Activity
-link still opens the session reader in Chat. These client actions do not add
-approval buttons to native push or change background delivery guarantees. A
-request answered with a form (a harness question) carries no decision actions
-in notification history or Attention: an Allow or Deny there names no answer
-and no exact request event, so the command route would refuse it. Its Open
-session link leads to the form.
+conversation. Inbox and bell rows bind a decision to the current viewer and the
+inspected request event. A confirmed decision stays in the row with an **Open
+chat** link. A positive decision requires the complete command or tool
+arguments to be visible. Forms and requests without complete, safely
+displayable evidence use their existing chat review path. A stored Activity
+link still opens the session reader in Chat. Native push carries links to
+Station surfaces and uses the existing background delivery rules.
 A request whose content, or the content of a call it gates, was stored out of
 line carries only Deny there: allowing it needs the whole request loaded,
 which the conversation's card does ([event content spill](event-content-spill.md)).
@@ -1158,6 +1190,15 @@ wake-from-cold can be verified without a sender — see
   short-circuits before TLS is negotiated — it passed with no TLS backend at
   all. It now runs against a live local listener.
 
+## Native status indicators
+
+The [native status previews](../../src-ui/src/platform/native/NativeShellPreviews.tsx)
+run only in the main shell. On iOS, the app icon mirrors the bell's Needs you
+count. It clears when the Station scope expires or the feed is unavailable.
+It needs existing badge permission and a running client. It adds no background delivery or permission prompt. On Linux,
+tray activation opens Station and the tooltip shows the local access request
+count. Neither preview sends notification content to the tray or icon.
+
 ## Desktop local access review
 
 The desktop tray now owns a separate, narrow access-request watch (`src-desktop/src/local_access_watch.rs`). It watches only the local instance selected by native ownership, proving possession of that instance's owner-only boot secret through the local-access route. It does not depend on a mounted WebView. Pending requests remain in the tray menu; OS notification activation opens the exact still-pending request for Approve, Deny or Not now. Closing the dialog never grants access. Expired requests and changed instance ownership cannot be acted on through a stale notification.
@@ -1350,7 +1391,11 @@ and the right conversation.
   switches (`setActiveConnection`), and only then navigates, and only when
   this is still the newest tap and the store committed that Station (the
   connection provider resolves a selection a newer one overtook without
-  committing it). A tap for the active Station while an earlier tap is
+  committing it). The switch restores the committed Station's remembered
+  place as it commits, before `setActiveConnection` resolves (#6116), so the
+  tap's navigation lands after it and that place never replaces the tap's
+  conversation.
+  A tap for the active Station while an earlier tap is
   still switching away re-selects the active Station, so the last tap wins.
   A Station not saved on this device, or a failed or overtaken switch,
   shows a notice with Manage Stations (and Retry for a failed switch)

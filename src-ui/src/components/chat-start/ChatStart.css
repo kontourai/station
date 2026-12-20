@@ -49,6 +49,16 @@
 }
 .chat-start__setup .chat-start__recent-heading h4 {
   margin: 0;
+  font-size: var(--k-text-md);
+  line-height: var(--k-leading-normal);
+  text-wrap: balance;
+}
+.chat-start__setup .chat-start__recent-heading .button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.chat-start__setup-agent-row strong {
+  font-size: var(--k-text-sm);
 }
 .chat-start__setup-agents {
   display: flex;
@@ -148,6 +158,29 @@
 .new-chat-draft__body:has(> .new-chat-draft__lead:only-child:empty) {
   display: none;
 }
+/* Center setup and the composer as a group when the dock has room.
+   The phone layout in index.css decides which part scrolls. */
+.new-chat-modal > .new-chat-draft__body:has(.chat-start__setup) {
+  margin-block-start: auto;
+}
+.new-chat-modal:has(.chat-start__setup) > .start-composer {
+  margin-block-start: 0;
+}
+.new-chat-draft__body
+  .chat-start__setup:has(> .chat-start__setup-agents:empty) {
+  flex-flow: row wrap;
+  align-items: center;
+  /* Keep the one-row setup card inside the short dock's 44px body. */
+  padding-block: clamp(var(--k-space-1), calc(10cqh - 2rem), var(--k-space-2));
+}
+.new-chat-draft__body .chat-start__setup-agents:empty {
+  display: none;
+}
+.new-chat-draft__body
+  .chat-start__setup:has(> .chat-start__setup-agents:empty)
+  > .chat-start__recent-heading {
+  flex: 1 1 auto;
+}
 .new-chat-modal > .start-composer {
   gap: clamp(var(--k-space-1), 2cqh, var(--k-space-3));
   padding-block-start: clamp(var(--k-space-2), 4cqh, var(--k-space-5));
@@ -160,7 +193,17 @@
   padding-block: clamp(0px, calc(10cqh - 2rem), var(--k-space-5));
 }
 .new-chat-modal .start-composer__destination h2 {
-  font-size: clamp(var(--k-text-lg), 6cqh, var(--k-text-2xl));
+  font-size: clamp(var(--k-text-lg), 6cqh, var(--k-text-xl));
+  text-wrap: balance;
+}
+.new-chat-modal .start-composer__destination h2 .start-composer__project {
+  color: var(--st-accent);
+}
+.new-chat-modal .start-composer__without-project {
+  text-decoration: none;
+}
+.new-chat-modal .start-composer__without-project:hover {
+  text-decoration: underline;
 }
 .new-chat-modal .start-composer__box {
   gap: clamp(var(--k-space-1), 2cqh, var(--k-space-3));

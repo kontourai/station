@@ -17,6 +17,7 @@ import { describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../src-server/__test-utils__/temp-dirs.js';
 import { execFileSyncBounded } from '../lib/bounded-capture.mjs';
 import { incompleteDiagnosticReasons } from '../lib/changed-verification-diagnostics.mjs';
+import { directUiComponentImporterTests } from '../lib/dependency-change-scan.mjs';
 import { loadProductLawManifest } from '../lib/product-laws.mjs';
 import { attachCiFastDiagnostics } from '../lib/verification-ci-fast-diagnostics.mjs';
 import { runProductLawGate } from '../product-law-gate.mjs';
@@ -2027,6 +2028,11 @@ setInterval(() => {}, 1000);`,
       expect(localUiImporters?.tests.map(({ path }) => path)).toEqual(
         directPaths,
       );
+      expect(
+        directUiComponentImporterTests(root, [
+          component.replaceAll('/', '\\'),
+        ]).map(({ path }) => path),
+      ).toEqual(directPaths);
       const fits = explicitCount === 30;
       expect(localUiImporters?.disposition).toBe(
         fits ? 'selected' : 'cap-exceeded',
@@ -2436,22 +2442,39 @@ setInterval(() => {}, 1000);`,
       ],
     });
   });
-  test('does not record an unstarted explicit plan as an execution after a related failure', async () => {
-    const run = reportedRun({ status: 1, report: passingReport });
-    const writeReceipt = vi.fn();
-    const result = await runChangedVerification(['--base=origin/main'], {
+  test('records only the started group when a combined run exits nonzero after passing assertions', async () => {
+    // A shared script can independently defer test-full as its importer
+    // count grows. Use a direct test path to isolate the fail-fast receipt.
+    const common = {
       root: process.cwd(),
-      run,
       changedPathsFn: () => ({
         mergeBase: 'base-sha',
         paths: [
           scenarios.sourceEdges.server,
-          scenarios.sourceEdges.dynamicScript,
+          'src-server/routes/chat/__tests__/chat-lifecycle.test.ts',
         ],
       }),
+      resourcePartition: splitResourceGroups,
       collectProvenance: provenance,
+    };
+    const control = await runChangedVerification(['--base=origin/main'], {
+      ...common,
+      run: reportedRun(),
+      writeReceipt: vi.fn(),
+    });
+    expect(control.executed.map((entry) => entry.resourceGroup)).toEqual([
+      'ordinary',
+      'process-heavy',
+    ]);
+
+    const run = reportedRun({ status: 1, report: passingReport });
+    const writeReceipt = vi.fn();
+    const result = await runChangedVerification(['--base=origin/main'], {
+      ...common,
+      run,
       writeReceipt,
     });
+    expect(result.exitCode).toBe(1);
     expect(run).toHaveBeenCalledTimes(2);
     expect(result.executed.map((entry) => entry.kind)).toEqual(['combined']);
     const diagnostics = JSON.parse(
@@ -3952,6 +3975,7 @@ describe('documentation is evidence, not a whole-diff deferral (#2803)', () => {
     'scripts/__tests__/docs-index-reachability.test.ts',
     'scripts/__tests__/docs-reference-gate.test.ts',
     'scripts/__tests__/docs-snippets.test.ts',
+    'scripts/__tests__/first-release-design.test.ts',
     'scripts/__tests__/product-docs-source-links.test.ts',
     'scripts/__tests__/repo-docs-hygiene.test.ts',
   ];
@@ -4171,6 +4195,19 @@ describe('an escalated path also runs its near importers in the hosted plan (#50
   const ciFastReasons = (planned: {
     deferredLanes: Array<{ id: string; reasons: string[] }>;
   }) => planned.deferredLanes.find((lane) => lane.id === 'ci-fast')?.reasons;
+
+  test('hosted planning follows a browser fixture through the sheet to the changed card', async () => {
+    const planned = await plan(
+      ['src-ui/src/components/chat-dock/SessionContextCard.tsx'],
+      fakeDiscovery(() => []),
+    );
+    expect(files(planned)).toContain(
+      'src-ui/src/__tests__/session-context-popover.browser.test.tsx',
+    );
+    expect(files(planned)).not.toContain(
+      'src-ui/src/__tests__/toast-swipe.browser.test.tsx',
+    );
+  });
 
   test('two edges up to 100 suites, else one edge up to 100; an empty set is not selected', () => {
     expect(ESCALATED_IMPORTER_LIMITS).toEqual({ depth1: 100, depth2: 100 });

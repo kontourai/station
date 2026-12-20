@@ -1,0 +1,51 @@
+{
+  "revision": "ea52304a3e0d0d493ad806e280ea0766f2b39bcf",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Traced local MCP child construction through shared mcp-connection and the argument contract. The launch validator imports use the argument-specific subpath. Execution remains in the Station runtime.","inputs":["docs/architecture.md","packages/contracts/src/tool.ts","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked the configuration storage, registry and shared connection owners. The three relocated pure helpers still run at the same admission, safe-read and child launch boundaries.","inputs":["docs/architecture/module-map.md","packages/shared/src/mcp-connection.ts","src-server/domain/config-loader-storage.ts","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the Agent tools route and shared MCP connection. Reviewed configuration still gates startup. Tool UI metadata, app rendering and ordinary MCP execution keep their recorded owners.","inputs":["docs/design/mcp-ui-host.md","packages/shared/src/mcp-connection.ts","src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/glossary.md","note":"Checked ToolDef and its integration vocabulary. The launch helpers are now imported from the argument subpath. Tool server names and meanings remain as documented.","inputs":["docs/glossary.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked Tool server setup fields, status and Home Help selection. The tool validator uses the argument-specific subpath, and Help reads the relevant engine catalog where it opens. Both journeys keep the same public choices.","inputs":["docs/guides/connections.md","packages/contracts/src/tool.ts","src-ui/src/components/header/HeaderActions.tsx"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the shared local MCP launch path after its import update. Secure argument expansion still runs in child construction, with the existing refusal before spawn.","inputs":["docs/guides/dependency-security.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked shared MCP construction alongside the developer host and child environment guidance. The child environment obtains the same reviewed secure field names via the argument contract.","inputs":["docs/guides/development.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/distribution-profiles.md","note":"Checked the registry definition validation call. It still admits the same portable definitions before install. Distribution and starter catalog membership retain their existing owners.","inputs":["docs/guides/distribution-profiles.md","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked Plugin registry admission, Agent tool configuration and the shared client factory. The same validator and child environment resolver are called through the specific argument subpath.","inputs":["docs/guides/plugins.md","packages/shared/src/mcp-connection.ts","src-server/routes/agents/tools.ts","src-server/routes/plugins/registry.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/agent-plugins.md","note":"Checked tool definition normalization in configuration storage. Portable MCP, local secure argument references and safe display fields still use the same validation and redaction behavior.","inputs":["docs/reference/agent-plugins.md","src-server/domain/config-loader-storage.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Checked the Tool server probe and reconnect route delta. Receipt, execution and probe behavior are separate from the import relocation.","inputs":["docs/reference/agent-smoke-confidence.md","src-server/routes/agents/tools.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked tool admission, safe configuration reads and Plugin registry validation. The argument-subpath imports call the same helpers and preserve request, response and refusal shapes.","inputs":["docs/reference/api.md","packages/contracts/src/tool.ts","src-server/routes/agents/tools.ts","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/reference/cli.md","note":"Checked portability export and import calls to the secure-field helper. Launch definitions still use the same validation, redaction and portability preflight.","inputs":["docs/reference/cli.md","packages/cli/src/commands/portability-io.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked ToolDef, metadata and the launch implementation before and after moving the helpers. Launch-specific callers use the tool-server-arguments subpath. Validation, refusal and portable field semantics are identical.","inputs":["docs/reference/contracts.md","packages/contracts/src/tool.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked connection identity fields and the Plugin registry admission caller. SDK tool metadata and execution review receipts keep their existing wire shapes.","inputs":["docs/reference/sdk.md","packages/contracts/src/tool.ts","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the shared client factory and the ToolDef fields it reads. Argument classification and secure-field selection remain in contracts. Child environment assembly remains in the shared factory.","inputs":["docs/reference/shared.md","packages/contracts/src/tool.ts","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the global Automation dialog host, which still observes the request and its current Station authority. It loads the form when opened and keeps the existing draft, setup return and confirmation.","inputs":["docs/user/getting-started.md","src-ui/src/__tests__/SchedulerJobDialogHost.authority.test.tsx","src-ui/src/components/scheduler/SchedulerJobDialogHost.tsx"]},
+
+    {"path":"docs/user/skills.md","note":"Checked the registry route delta. Skill source, listing, install and removal behavior remains as documented. The file only changes where its unrelated tool-definition validation function is imported.","inputs":["docs/user/skills.md","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"examples/mcp-ui-demo/README.md","note":"Checked the example against the Agent Tool server route. The same address and launch admission runs before storage and the example still attaches from the Agent Tools tab.","inputs":["examples/mcp-ui-demo/README.md","src-server/routes/agents/tools.ts"]},
+
+    {"path":"examples/registry/README.md","note":"Checked the default and checkout registry flows. The registry route still calls the same portable tool-definition validator and retains the catalog and install semantics.","inputs":["examples/registry/README.md","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"examples/registry/integrations/README.md","note":"Checked the registry selection and storage calls. Portability, source attachment and credential-free launch validation remain in the same request paths.","inputs":["examples/registry/integrations/README.md","src-server/domain/config-loader-storage.ts","src-server/routes/plugins/registry.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked Home and the Help launch call. Existing Help deferral and focus return remain in place. Help reads its connection catalog from the controller while sharing the eager execution and Agent targeting helpers.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HeaderActions.tsx","src-ui/src/components/header/HelpMenuController.tsx"]},
+
+    {"path":"docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","note":"Compared the historical station-control focus audit with the HeaderActions diff. The Station switcher, Manage Stations and Help opener focus still use their existing owners. Recorded captures remain historical evidence.","inputs":["docs/reviews/sidebar-focus-20261107/manager-audit-addendum.md","src-ui/src/components/header/HeaderActions.tsx"]}
+  ]
+}

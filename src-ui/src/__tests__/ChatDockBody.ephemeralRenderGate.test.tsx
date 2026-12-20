@@ -142,7 +142,6 @@ vi.mock('../components/chat/SystemEventMessage', () => ({
 
 import { APPEARANCE_HOOKS } from '@kontourai/station-contracts/custom-appearance';
 import { ChatDockBody } from '../components/chat-dock/ChatDockBody';
-import { chatDraftsStore } from '../contexts/chat-drafts-store';
 import type { ChatSession } from '../types';
 
 /** A custom-appearance hook selector, from the contract (APPEARANCE_HOOKS). */
@@ -151,9 +150,12 @@ const appearanceHook = (id: string) =>
 
 function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
   return {
+    canSendLiveImages: false,
     quotes: [],
     quotedDraftText: '',
     removeQuote: vi.fn(),
+    insertCitation: vi.fn(),
+    updateCitation: vi.fn(),
     prepareOutgoingText: vi.fn(async () => null),
     input: '',
     attachments: [],
@@ -184,7 +186,7 @@ function buildChatInput(): Parameters<typeof ChatDockBody>[0]['chatInput'] {
     setAttachmentError: vi.fn(),
     retryAttachmentStage: vi.fn(async () => {}),
     cancelAttachmentStage: vi.fn(async () => {}),
-    handleAcpSessionModeChange: vi.fn(async () => {}),
+    handleAcpSessionModeChange: vi.fn(async () => undefined),
     openModelForExecution: vi.fn(),
     handleRestorePortableDraft: vi.fn(),
     handleRemoveAttachment: vi.fn(),
@@ -224,7 +226,7 @@ function buildSession(overrides: Partial<ChatSession>): ChatSession {
 }
 
 describe('ChatDockBody ephemeral render gate (station#1292)', () => {
-  test('composer drafts retain quote and new-chat callbacks and invoke current actions', async () => {
+  test('composer drafts retain cite and new-chat callbacks and invoke current actions', async () => {
     const session = buildSession({
       messages: [
         {
@@ -264,19 +266,28 @@ describe('ChatDockBody ephemeral render gate (station#1292)', () => {
     const first = listPropsRendered.mock.lastCall![0];
     view.rerender(tree('typed'));
     const next = listPropsRendered.mock.lastCall![0];
-    expect(next.onQuote).toBe(first.onQuote);
+    expect(next.onCite).toBe(first.onCite);
     expect(next.onNewChatFromMessage).toBe(first.onNewChatFromMessage);
-    const quote = {
-      version: 1 as const,
+    const citation = {
+      version: 2 as const,
+      kind: 'citation' as const,
+      id: 'abcdef123',
       origin: 'http://station.test',
+      source: 'answer' as const,
       sessionId: 'source',
       turnId: 'turn',
       messageId: 'answer',
       revision: 'a'.repeat(64),
-      excerpt: 'quoted answer',
+      text: 'quoted answer',
+      prefix: '',
+      suffix: '',
+      start: 0,
     };
-    next.onQuote(quote);
-    expect(chatDraftsStore.getQuotes(session.id)).toContainEqual(quote);
+    next.onCite(citation, 'touch');
+    // A touch cite leaves the keyboard down: the composer is not focused.
+    expect(input.insertCitation).toHaveBeenCalledWith(citation, {
+      focus: false,
+    });
     next.onNewChatFromMessage('quoted question');
     expect(onNewChat).toHaveBeenCalledWith('quoted question');
     const replacement = vi.fn();

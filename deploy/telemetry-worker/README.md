@@ -5,7 +5,7 @@ receives Station's Lite usage telemetry: one identifier-free `station_daily`
 ping per installation per UTC day, plus fixed-enum `TelemetryFeedback`. It
 needs no home server or database. All state lives in one SQLite-backed Durable
 Object. It also serves the public weekly aggregates page and a private owner
-dashboard.
+dashboard. Separate optional endpoints support opt-in installation outcomes and public download snapshots.
 
 The dashboard and API are served at `telemetry.kontourai.io`. Worker
 deployment, Cloudflare Access and sender activation are managed separately
@@ -65,7 +65,7 @@ routes return 503 `operator_unconfigured`; ingestion still works.
 | `GET /v1/operator/storage` | Database bytes, retained rows, and their ceilings |
 | `GET /v1/operator/diagnostics` | `invalidClientIpHeaders` since this object instance started |
 
-Everything else returns 404. That includes the Full-tier product, private-usage
+Additional preview and reconciliation routes are listed under [Installation analytics and distribution](#installation-analytics-and-distribution). Other routes return 404. That includes the Full-tier product, private-usage
 and incident routes, which this Worker does not implement, and the publisher API
 (`/v1/publishers/*`, `/v1/operator/lite/publishers`). No third-party publisher
 exists yet; adding that API would reuse `lite-core.ts`.
@@ -169,9 +169,14 @@ cost ceilings, not accounting:
 
 | Binding | Applies to | Key | Limit |
 | --- | --- | --- | --- |
-| `LITE_PER_IP_LIMITER` | every `POST /v1/lite/*`, including refused and oversized bodies | IPv4 address or IPv6 /64 | 60 per 60 s |
-| `LITE_GLOBAL_LIMITER` | `POST /v1/lite/*` that passed the per-network limit | one shared key | 1,200 per 60 s |
-| `READ_PER_IP_LIMITER` | public aggregate cache misses and every operator request, checked before the key | IPv4 address or IPv6 /64 | 60 per 60 s |
+| `LITE_PER_IP_LIMITER` | `POST /v1/lite/<source>`, including refused and oversized bodies, plus installation requests described below | IPv4 address or IPv6 /64 | 60 per 60 s |
+| `LITE_GLOBAL_LIMITER` | Lite and installation requests that passed the per-network limit | one shared key | 1,200 per 60 s |
+| `READ_PER_IP_LIMITER` | public aggregate cache misses, enabled download reads, `GET /insights/data` before session verification and every operator request before key verification | IPv4 address or IPv6 /64 | 60 per 60 s |
+
+At `/v1/installation/station`, both limiters for Lite ingestion also apply to
+`DELETE` and, when installation analytics is enabled, `POST`. The Worker
+rejects query strings on those requests and on `GET /v1/public/downloads`
+before checking the limits. Download reads require distribution history.
 
 The limiters' `namespace_id`s (4201–4203) must not collide with other Workers
 on the same account; the push gateway uses 4101–4110.
@@ -261,36 +266,88 @@ stored dashboard key from local storage. Sign out uses Access's logout route.
 
 ## View the dashboards
 
-- `https://telemetry.kontourai.io/insights` uses Cloudflare Access sign-in,
-  without asking for the administrative operator key. The page shows:
-  - received daily reports, with today's partial day dashed;
-  - weekly and monthly actives, from the `first_active_this_week` and
-    `first_active_this_month` flags;
-  - new installs per day (`install_age_bucket` `0d`) and their cumulative count;
-  - favorite harness, platform, architecture, channel, version adoption and
-    surfaces used;
-  - a panel for every per-engine bucket dimension. A token-throughput panel
-    appears once pings carry that field.
+[Private Insights](https://telemetry.kontourai.io/insights) uses Cloudflare
+Access sign-in. It never asks for the operator key.
 
-  Counts are pings, about one per active installation per day. They are not
-  unique people.
-- `https://telemetry.kontourai.io/public/` charts the last four published weeks.
-  It states the publication window, that the current week is excluded until
-  Monday, and when collection coverage is unverified. If no displayed dimension
-  or week clears its noise threshold, it shows one explanation and a link to
-  private insights instead of empty charts. This means the estimates cannot be
-  interpreted, not that no pings were received. With usable signal, it shows:
-  weekly active networks and per-dimension bars, each bar its own noisy
-  estimate. It never adds cells together. Each card shows a cell only above a
-  Bonferroni threshold for its m candidate cells, `ln(m / (0.05·(1+α))) / ε`
-  with α = e^(−ε), so a card has at most a 5% chance of showing any false bar.
-  Everything else reads "within noise". It names a top harness or platform
-  only when the leader also beats its runner-up by the 95% bound for the
-  difference of two noisy cells (about 1,151). Values are network-days with
-  privacy noise, not people.
+- **Overview** compares the last 7, 28 or 42 closed UTC days to the preceding
+  period of equal length. Choose a measure and switch between a comparison
+  line, bars for the selected period and a table with both periods.
+  A missing activity row leaves a gap. A report with no successful turns
+  counts as zero active installations. Comparison totals include only dates
+  with observations in both periods and show the number of paired days.
+  A closed day may still receive delayed reports.
+- With anonymous reporting alone, Overview counts reports by arrival day.
+  It cannot identify use outside the operator's own testing. With the
+  installation preview enabled, Overview uses opt-in activity days instead.
+  Choose Regular use, Kontour internal or Testing. These groups are
+  self-selected. Weekly active and returning installations always cover the
+  last seven closed days. Summing the daily active series counts
+  installation-days. Return rates show eligible enrollment counts and wait
+  for the retry window to close. The signed-in export groups those returns by
+  Monday enrollment week in `installations.weeklyRetention`. Each offset
+  includes enrolled, eligible and observed return counts. A zero denominator
+  means pending. The first week may start before the retained window.
+  `installations.versions` groups reported days by population and base
+  version with report and active counts. If `versionsTruncated` is true,
+  the 4,096-row limit was exceeded. Do not infer a complete version trend.
+  First observed versions do not establish release dates or upgrades.
+- **Anonymous reports** remains separate in either mode. Filter the archive
+  to activity or breakdowns. It includes today's partial arrivals, first
+  activity flags, new telemetry histories, reported harnesses, versions,
+  platforms, surfaces and per-engine buckets.
+- **Methodology** explains coverage, units and timing, with links to the
+  aggregate JSON and download sources.
+
+[Public usage](https://telemetry.kontourai.io/public/) shows up to four
+published weeks. The current week closes Monday UTC. Choose a week for
+the headline and breakdowns, or limit the view to weekly activity. If no
+displayed estimates clear their thresholds, the publication dates remain
+visible. Low signal cannot establish zero activity. **Distribution** loads
+public download snapshots separately when opened and links to npm and GitHub.
+**Methodology** explains privacy noise and the limits of the estimates.
+
+Weekly activity and breakdowns use separate noisy estimates. The dashboard
+never adds them together. Each card shows a cell only above a
+Bonferroni threshold for its m candidate cells, `ln(m / (0.05·(1+α))) / ε`
+with α = e^(−ε), so a card has at most a 5% chance of showing any false bar.
+Everything else reads "within noise". It names a top harness or platform
+only when the leader also beats its runner-up by the 95% bound for the
+difference of two noisy cells (about 1,151). Values are network-days with
+privacy noise, not people.
 
 Both pages load only same-origin script under a `script-src 'self'` policy and
 write data through `textContent`.
+
+### Report explorer Feature Preview
+
+The Worker operator can enable the read-only explorer by setting
+`INSIGHTS_EXPLORER_ENABLED` to the exact string `true` in the Worker's live
+variables. It is off by default; removing the variable or setting it to `false`
+removes the explorer on the next page load. This standalone hosted Worker has
+no Station runtime Feature Preview registry: the Worker variable is its preview
+gate. It does not grant access; Cloudflare Access still protects Insights and
+its data. The existing dashboard remains available when the preview is off.
+
+Open **Explorer** in Private Insights. Choose UTC arrival dates,
+date grouping, and one dimension/value, then Apply. Calendar weeks start Monday;
+the first/last groups may cover only the selected dates. Report shares use all
+received reports in each selected date group; multi-value dimensions can sum
+above 100%. Today and unfinalized days remain explicitly provisional. A zero
+cell means no retained report for that value, not proof of inactivity or delivery.
+
+Save named views in this browser (up to 20), put the filters in the address bar
+for sharing with another authorized owner, or download CSV. Saved definitions
+contain filters only, not report data or credentials. Browser storage refusal
+does not block filtering or export. Old views outside the retained date range
+need updated filters. On-screen tables show at most 2,000 rows; CSV includes all
+rows of the current selection.
+
+The explorer reuses the authenticated aggregate JSON already loaded by the
+dashboard: it adds no receiver reads, writes, identities or background work.
+It cannot cross-filter independent marginals (for example, version within
+Linux) or compute unique installations or retention. Promotion needs real owner
+browser evidence for filters, export and saved-view recovery, plus bounded
+rendering under the largest retained dimension set.
 
 Private Insights links to its exact JSON, public estimates, GitHub desktop
 asset counts and npm CLI downloads. Its expandable explanation distinguishes
@@ -343,3 +400,46 @@ jump, a jump past raw retention) ran only under Node's SQLite, with a fake
 clock; the local Workers runtime's clock cannot be moved. Nothing here establishes
 deployed behavior, custom-domain routing, Cloudflare's logging and retention,
 limiter accuracy, or plan sufficiency.
+
+## Installation analytics and distribution
+
+Both Worker switches default to off. Leave them unset during deployment until
+the [release checks](../../docs/guides/release-rings.md#qualify-installation-analytics)
+and data-handling review are complete. The switches do not grant consent.
+The existing anonymous protocol, network-day privacy mechanism and publication
+schedule stay independent.
+
+- `INSTALLATION_ANALYTICS_ENABLED=true` accepts `POST /v1/installation/station`
+  and adds an aggregate-only `installations` section to signed-in Insights and
+  operator Insights. Each report covers one closed activity day from the last
+  seven days. The receiver checks a closed versioned shape, caps bodies at
+  1 KiB, enforces the edge rate limits, and stores the first accepted report
+  for each code/day. An identical replay acknowledges its UUID. Conflicting
+  days or UUIDs return 409. The receiver sees self-reported groups and outcomes.
+  They have no independent proof of human involvement.
+- `DELETE /v1/installation/station` accepts the random 32-byte deletion
+  capability encoded as a lowercase hex JSON string. The hash selects the
+  enrollment. Deletion remains available with ingestion disabled. A short-lived
+  tombstone blocks in-flight replay through the retry window. Hourly maintenance
+  removes activity older than 90 UTC days and expired tombstones. Recovery
+  history and the prohibition on restoration described above apply here too.
+  Do not enable request body logging.
+- Regular use is selected initially. Internal and testing views are separate.
+  Returning means a successful turn on at least two of the past seven closed
+  days. Exact-day return rates include only enrollments whose target day has
+  passed the seven-day retry window. Missing reports, code resets, copied homes,
+  automation, older clients and self-selection limit interpretation. Anonymous
+  reports are unclassified. Never subtract these populations from each other.
+- `DISTRIBUTION_HISTORY_ENABLED=true` enables daily snapshots during hourly
+  maintenance and `GET /v1/public/downloads`. The last 90 days of complete
+  snapshots include yesterday’s npm CLI requests and lifetime counters for
+  the two rolling Nightly desktop installers, keyed by GitHub asset ID. A
+  replacement starts a different series. No updates, checksums or signatures
+  are added to installer counts. Automation can request installers too.
+  Missing source data leaves a gap and is retried on the next maintenance pass.
+- `POST /v1/operator/lite/reconcile` requires the operator key and a JSON array
+  of 1–256 distinct v4 event UUIDs from controlled Station outboxes. The result
+  contains the submitted count and matched counts by UTC arrival day for source
+  `station`. Include ambiguous transport failures. Never submit other people's
+  outboxes or record the request body. Reconciliation cannot detect unknown
+  internal homes or identify people.

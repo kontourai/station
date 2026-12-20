@@ -1,4 +1,9 @@
-import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
+import {
+  createHmac,
+  randomBytes,
+  randomUUID,
+  timingSafeEqual,
+} from 'node:crypto';
 import { hostname } from 'node:os';
 import { createInterface } from 'node:readline/promises';
 import {
@@ -1389,6 +1394,7 @@ function defaultDeviceName(resolveHostname: () => string): string {
 }
 
 export interface PairSavedStationInput {
+  readOnly?: boolean;
   endpoint: string;
   name?: string;
   deviceName?: string;
@@ -1472,6 +1478,8 @@ export async function pairSavedStation(
     initialProfile?.endpoint === origin && initialProfile.credentialRef
       ? credentialStore.get(initialProfile.credentialRef)
       : undefined;
+  if (input.readOnly && initialProfile)
+    throw new Error('Read-only pairing requires a new Station name.');
   if (existingCredential && !input.force) {
     const profile = input.makeDefault
       ? selectPairedProfileAsDefault(
@@ -1485,9 +1493,20 @@ export async function pairSavedStation(
     return { profile, alreadyPaired: true };
   }
 
+  // Each app needs an independently revocable device even when the client
+  // has a saved pairing identity for the same origin.
+  const identity = input.readOnly ? { clientInstanceId: randomUUID() } : {};
   let access: Awaited<ReturnType<typeof requestCurrentStationAccess>>;
   try {
-    access = await requestAccess({ endpoint: origin, deviceName, origin });
+    access = await requestAccess({
+      endpoint: origin,
+      deviceName,
+      origin,
+      ...identity,
+      ...(input.readOnly
+        ? { scope: pairingScopePresetString('read-only') }
+        : {}),
+    });
   } catch (error) {
     const { code } = pairingErrorSignal(error);
     if (code === 'match_number_upgrade_required')
@@ -1549,6 +1568,10 @@ export async function pairSavedStation(
   // pending answer starts it over.
   let rateLimited = 0;
   const timedOut = () => {
+    if (input.readOnly)
+      return new Error(
+        'Pairing timed out. Run the same read-only pairing command again to request a new number.',
+      );
     const retry = input.name
       ? `station stations pair ${input.name}`
       : `station environment access request --api-base=${origin}`;
@@ -1563,7 +1586,13 @@ export async function pairSavedStation(
     if (asked && now() - started >= timeoutMs) throw timedOut();
     asked = true;
     try {
-      result = await exchange({ endpoint: origin, offerId, proof, requestId });
+      result = await exchange({
+        endpoint: origin,
+        offerId,
+        proof,
+        requestId,
+        ...identity,
+      });
     } catch (error) {
       const { code, status } = pairingErrorSignal(error);
       if (
@@ -1619,6 +1648,15 @@ export async function pairSavedStation(
     );
   }
 
+  if (
+    input.readOnly &&
+    (result.device?.scope !== pairingScopePresetString('read-only') ||
+      (result.access &&
+        result.access.effectiveScope !== pairingScopePresetString('read-only')))
+  )
+    throw new Error(
+      'Station did not confirm read-only access. No credential was saved. Remove the device in Station and check its permissions before pairing again.',
+    );
   const credentialRef = createCredentialRef(result.environmentId);
   try {
     credentialStore.set(credentialRef, result.credential);
@@ -1934,6 +1972,39 @@ async function openLocalOperatorChannel(
     });
 
   return { requestOperatorJson, resolved, apiBase };
+}
+
+/** Service controls ignore saved and ambient remote targets. Fail closed when the home has no live listener. */
+export function localServiceTarget(projectHome: string) {
+  const origin = readActiveLocalStation({
+    path: activeLocalStationPath(projectHome),
+  });
+  if (!origin || !isLoopbackApiBase(origin))
+    throw new Error(
+      'No running local Station found in this home. Check station service status.',
+    );
+  return `--api-base=${origin}`;
+}
+
+export async function serviceOperator(projectHome: string) {
+  const { requestOperatorJson } = await openLocalOperatorChannel(
+    parseCoreArgs([localServiceTarget(projectHome)]),
+    'service',
+    { projectHome },
+  );
+  return requestOperatorJson;
+}
+
+export async function pendingServiceRequests(projectHome: string) {
+  const request = await serviceOperator(projectHome);
+  return parsePairingRequestList(await request('/api/pairing/requests'))
+    .filter(
+      (item) => item.status === 'pending' && !item.requestId.startsWith('-'),
+    )
+    .map((item) => ({
+      value: item.requestId,
+      label: `${accessRequestLabel(item)} · ${terminalSafeText(item.scope ?? 'Device access')}`,
+    }));
 }
 
 /**
@@ -2450,7 +2521,7 @@ async function runLocalAccessCommand(
     write(
       `${accessRequestLabel(selected)} asks for ${terminalSafeText(asksFor ?? 'device access')} on ${describeResolvedTargetForHuman(resolved)}.`,
     );
-    const read = dependencies.readNumber ?? readNumberFromTerminal;
+    const read = dependencies.readNumber ?? readTerminalAnswer;
     for (;;) {
       const entry = await read(
         `Type the number ${accessRequestLabel(selected)} shows (Enter to cancel): `,
@@ -2617,7 +2688,7 @@ async function runLocalAccessCommand(
   return true;
 }
 
-async function readNumberFromTerminal(question: string): Promise<string> {
+export async function readTerminalAnswer(question: string): Promise<string> {
   const terminal = createInterface({
     input: process.stdin,
     output: process.stdout,

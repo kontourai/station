@@ -1,0 +1,7 @@
+{
+  "revision": "66e5bf11938dad4d50fcec07a34eb0c78a7ba5a1",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Reviewed the new useConnections scope paragraph against the glossary. It distinguishes query identity from request credentials without changing what a Station, route grant, Device or pairing means.","inputs":["docs/glossary.md","docs/reference/connect.md"]}
+  ]
+}

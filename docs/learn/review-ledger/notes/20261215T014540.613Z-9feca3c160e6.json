@@ -1,0 +1,13 @@
+{
+  "revision": "3cb3cc6718b312e1de42a09f4f55bc0f74f7acc4",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the room store and workspace owner after the schema extraction. Project sessions use the same validated request and channel decoders as other store reads. Module ownership is unchanged.","inputs":["docs/architecture/module-map.md","src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Traced persisted request and channel identity checks to the shared schema decoders. Reproduced the failed restart and both missing-index cases before the fix. The v3 and v4 tests confirm the same local Project and writer checkpoint on reopen and the v4 schema after migration.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/projects/project-room-store.test.ts","src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The room session lookup returns the validated channel scope's local Project ID. The lookup still narrows access and adds no permission or public route. Checked channel and request identity guards against the shared decoders.","inputs":["docs/reference/api.md","src-server/services/projects/project-room-store.ts"]},
+
+    {"path":"examples/product-workshop/README.md","note":"The combined New chat test retains the installed workshop flow through More start options, visual skill selection and explicit Start. The Home and dock memory cases use the SDK query hooks. All 85 picker tests passed.","inputs":["examples/product-workshop/README.md","src-ui/src/__tests__/NewChatModalSelectDispatch.test.tsx"]}
+  ]
+}

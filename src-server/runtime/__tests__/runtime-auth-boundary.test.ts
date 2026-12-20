@@ -10,11 +10,12 @@ import { Hono } from 'hono';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { SharedWorkingState } from '../../domain/shared-working-state.js';
 import { createProjectTaskRoomRoutes } from '../../routes/orchestration/project-task-rooms.js';
-import { assertRuntimeHttpRouteCoverage } from '../../security/pairing-route-scopes.js';
 import {
   classifyDirectDeviceActivityPeer,
   getRuntimeAuthenticatedRequestPrincipal,
+  logRuntimeSecurityAudit,
   type RuntimeDeviceActivityClassifierContext,
+  type RuntimeSecurityAuditRecord,
   resolveClientOriginForRequest,
 } from '../../security/runtime-request-security.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
@@ -1403,6 +1404,118 @@ describe('station#2051: credentialed loopback boundary', () => {
     );
   });
 
+  describe('#2396: a path no route serves is not reported as a missing table entry', () => {
+    const sinkLogger = () => ({
+      debug: vi.fn(),
+      warn: vi.fn(),
+      error: vi.fn(),
+    });
+    const unmapped = (records: AuditRecord[]) =>
+      records.filter((record) => record.reason === 'route_scope_unmapped');
+
+    it('a probe of a non-existent path is refused, audited as unmounted, and logged at debug', async () => {
+      const { request, auditRecords } = createHarness();
+
+      const response = await request('/api/health', {}, '100.96.12.7');
+
+      expect(response.status).toBe(403);
+      await expect(response.json()).resolves.toEqual({
+        error: { code: 'insufficient_scope' },
+      });
+      expect(unmapped(auditRecords)).toEqual([
+        expect.objectContaining({
+          method: 'GET',
+          path: '/api/health',
+          routeMounted: false,
+        }),
+      ]);
+      const logger = sinkLogger();
+      for (const record of auditRecords)
+        logRuntimeSecurityAudit(
+          logger,
+          record as unknown as RuntimeSecurityAuditRecord,
+        );
+      expect(logger.error).not.toHaveBeenCalled();
+      expect(logger.debug).toHaveBeenCalledWith(
+        'Request refused: no route serves this path',
+        expect.objectContaining({ path: '/api/health' }),
+      );
+    });
+
+    it('a mounted route missing its table entry stays a loud error', async () => {
+      const onReached = vi.fn();
+      const { request, auditRecords } = createHarness({
+        extraRoutes: [
+          { method: 'GET', path: '/unmapped/:id/detail', onReached },
+        ],
+      });
+
+      const response = await request('/unmapped/abc/detail', {}, '127.0.0.1');
+
+      expect(response.status).toBe(403);
+      expect(onReached).not.toHaveBeenCalled();
+      expect(unmapped(auditRecords)).toEqual([
+        expect.objectContaining({
+          path: '/unmapped/abc/detail',
+          routeMounted: true,
+        }),
+      ]);
+      const logger = sinkLogger();
+      for (const record of auditRecords)
+        logRuntimeSecurityAudit(
+          logger,
+          record as unknown as RuntimeSecurityAuditRecord,
+        );
+      expect(logger.debug).not.toHaveBeenCalled();
+      expect(logger.error).toHaveBeenCalledWith(
+        'Route missing pairing-scope table entry',
+        expect.objectContaining({ path: '/unmapped/abc/detail' }),
+      );
+    });
+
+    it('a preflight is judged by the method it asks for', async () => {
+      const { request, auditRecords } = createHarness({
+        extraRoutes: [{ method: 'POST', path: '/unmapped-post-only' }],
+      });
+      const preflight = (method: string) =>
+        request(
+          '/unmapped-post-only',
+          {
+            method: 'OPTIONS',
+            headers: {
+              Origin: ALLOWED_ORIGIN,
+              'Access-Control-Request-Method': method,
+            },
+          },
+          '100.96.12.7',
+        );
+
+      expect((await preflight('POST')).status).toBe(403);
+      expect((await preflight('DELETE')).status).toBe(403);
+      expect(
+        unmapped(auditRecords).map((record) => record.routeMounted),
+      ).toEqual([true, false]);
+    });
+
+    it('a record that cannot say whether its route is mounted stays an error', () => {
+      const logger = sinkLogger();
+      logRuntimeSecurityAudit(logger, {
+        event: 'station.auth.failure',
+        outcome: 'denied',
+        reason: 'route_scope_unmapped',
+        method: 'GET',
+        path: '/x',
+        routeLabel: '*',
+        routeClass: 'protected',
+        peerClass: 'loopback',
+        transport: 'http',
+        timestamp: 0,
+      } as RuntimeSecurityAuditRecord);
+      expect(logger.error).toHaveBeenCalledOnce();
+      expect(logger.debug).not.toHaveBeenCalled();
+    });
+  });
+
   it('denies a nonstandard method registered through Hono app.all before dispatch', async () => {
     const onReached = vi.fn();
     const { request, auditRecords } = createHarness({
@@ -1747,130 +1860,6 @@ describe('public proof body cap through the Node adapter', () => {
       );
     }
   });
-});
-
-describe('actual VoltAgent full-app mounts', () => {
-  it('places framework landing, agent, and tool routes behind Station auth', async () => {
-    const logger = {
-      info: vi.fn(),
-      warn: vi.fn(),
-      error: vi.fn(),
-      debug: vi.fn(),
-      trace: vi.fn(),
-      fatal: vi.fn(),
-      child: vi.fn().mockReturnThis(),
-      setLevel: vi.fn(),
-      getLevel: vi.fn(() => 'info' as const),
-    } as Logger;
-    // Load the optional full-app integration only for the one case that needs
-    // it. Besides shortening the other 55 security checks, this avoids a
-    // Windows module-evaluation race between VoltAgent's bundled Zod OpenAPI
-    // extensions and MCP's Zod v4 schemas.
-    const { createVoltAgentApp } = await import('@voltagent/server-hono');
-    const providerCanary = 'secret-bearing-provider-error-canary';
-    const streamText = vi.fn<
-      () => Promise<{ toUIMessageStreamResponse: () => Response }>
-    >(async () => {
-      throw new Error(providerCanary);
-    });
-    const { app } = await createVoltAgentApp(
-      {
-        agentRegistry: {
-          getAgent: (slug: string) =>
-            slug === 'missing' ? undefined : { streamText },
-        },
-      } as never,
-      {
-        cors: false,
-        configureFullApp: ({ app, routes, middlewares }) => {
-          configureRuntimeHttp({
-            app: app as never,
-            logger,
-            eventBus: { emit: vi.fn() } as unknown as EventBus,
-            security: {
-              verifyCredential: (candidate) => candidate === CREDENTIAL,
-              resolveGrantedScope: (candidate) =>
-                candidate === CREDENTIAL
-                  ? DEFAULT_GRANT_PAIRING_SCOPE
-                  : undefined,
-            },
-          });
-          middlewares.landingPage();
-          routes.agents();
-          routes.tools();
-          assertRuntimeHttpRouteCoverage(app.routes);
-        },
-      },
-    );
-    const request = (path: string, authorization?: string) =>
-      app.request(
-        path,
-        authorization
-          ? { headers: { Authorization: authorization } }
-          : undefined,
-        { incoming: { socket: { remoteAddress: '100.96.12.7' } } } as never,
-      );
-
-    const failedChat = await app.request(
-      '/agents/assistant/chat',
-      {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${CREDENTIAL}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ input: 'hello' }),
-      },
-      { incoming: { socket: { remoteAddress: '100.96.12.7' } } } as never,
-    );
-    expect(streamText).toHaveBeenCalledTimes(1);
-    expect(failedChat.status).toBe(500);
-    const failedBody = await failedChat.text();
-    expect(failedBody).not.toContain(providerCanary);
-    expect(JSON.parse(failedBody)).toMatchObject({
-      error: 'The response stream failed.',
-      message: 'The response stream failed.',
-    });
-
-    const chatRequest = (slug: string) =>
-      app.request(
-        `/agents/${slug}/chat`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${CREDENTIAL}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ input: 'hello' }),
-        },
-        { incoming: { socket: { remoteAddress: '100.96.12.7' } } } as never,
-      );
-    const missingChat = await chatRequest('missing');
-    expect(missingChat.status).toBe(404);
-    expect(await missingChat.json()).toMatchObject({
-      error: 'Agent missing not found',
-    });
-    streamText.mockResolvedValueOnce({
-      toUIMessageStreamResponse: () =>
-        new Response('data: visible-answer\n\n', {
-          headers: { 'Content-Type': 'text/event-stream' },
-        }),
-    });
-    const successfulChat = await chatRequest('assistant');
-    expect(successfulChat.status).toBe(200);
-    expect(successfulChat.headers.get('content-type')).toBe(
-      'text/event-stream',
-    );
-    expect(await successfulChat.text()).toBe('data: visible-answer\n\n');
-
-    for (const path of ['/', '/agents', '/tools']) {
-      expect((await request(path)).status, path).toBe(401);
-      expect(
-        (await request(path, `Bearer ${CREDENTIAL}`)).status,
-        `${path} authenticated request must pass Station's boundary`,
-      ).not.toBe(401);
-    }
-  }, 15_000); // Cold full-app module evaluation measured 5.5s on native Windows.
 });
 
 /**

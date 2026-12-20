@@ -24,6 +24,23 @@ const native = vi.hoisted(() => ({
   productName: 'Station',
 }));
 
+const preview = vi.hoisted(() => ({ stationRoutes: false }));
+vi.mock('../hooks/useDeveloperFeatures', () => ({
+  useDeveloperFeatures: () => preview,
+}));
+
+vi.mock('../views/connections-hub/BrowserRelayRoutes', () => ({
+  BrowserRelayRoutes: ({
+    onEnrollmentOpenChange,
+  }: {
+    onEnrollmentOpenChange: (open: boolean) => void;
+  }) => (
+    <button type="button" onClick={() => onEnrollmentOpenChange(true)}>
+      Advanced: broker setup
+    </button>
+  ),
+}));
+
 vi.mock('../lib/serverHealth', () => ({
   checkServerHealth: vi.fn(),
   checkServerHealthDetailed: vi.fn(),
@@ -201,6 +218,7 @@ import { GuidedConnect } from '../components/GuidedConnect';
 describe('GuidedConnect', () => {
   beforeEach(() => {
     vi.unstubAllEnvs();
+    preview.stationRoutes = false;
     native.isTauri = false;
     native.isMobile = false;
     native.isDesktop = false;
@@ -244,8 +262,14 @@ describe('GuidedConnect', () => {
       'On the computer running Station, open the Station menu at the top right and choose Connect a device.',
     );
     expect(card.textContent).toContain(
-      'Scan the square code with this device’s camera. It opens Station here, already connected.',
+      'Type the pairing code it shows, and the Station’s address, here.',
     );
+    // A phone's camera opens the Station app from the QR code, never this
+    // page, so the screen no longer promises that (#6048).
+    expect(card.textContent).toContain(
+      'It opens the Station app, not this page.',
+    );
+    expect(card.textContent).not.toContain('already connected');
     const form = within(card).getByTestId('inline-code-form');
     expect(form.getAttribute('data-layout')).toBe('card');
     expect(form.getAttribute('data-mode')).toBe('manual');
@@ -277,6 +301,22 @@ describe('GuidedConnect', () => {
     expect(install.getAttribute('rel')).toBe('noopener noreferrer');
     fireEvent.click(ask);
     expect(screen.getByText('Connection manager: request-access')).toBeTruthy();
+  });
+
+  test('only offers broker setup in a preview browser and forwards enrollment state', async () => {
+    const onRelayOnboardingChange = vi.fn();
+    const welcome = () => (
+      <GuidedConnect onRelayOnboardingChange={onRelayOnboardingChange} />
+    );
+    const { rerender } = render(welcome());
+    expect(screen.queryByText('Advanced: broker setup')).toBeNull();
+    preview.stationRoutes = true;
+    rerender(welcome());
+    fireEvent.click(await screen.findByText('Advanced: broker setup'));
+    expect(onRelayOnboardingChange).toHaveBeenCalledWith(true);
+    native.isTauri = true;
+    rerender(welcome());
+    expect(screen.queryByText('Advanced: broker setup')).toBeNull();
   });
 
   test('drops what the new screen replaces', () => {
@@ -626,7 +666,7 @@ describe('GuidedConnect', () => {
 
 afterEach(() => window.history.replaceState(null, '', '/'));
 
-test('an unpaired browser opens its invitation review before the protected application mounts', () => {
+test('an unpaired browser opens its invitation review before the protected application mounts', async () => {
   const payload = encodeDevicePairingPayload({
     protocolVersion: 1,
     environmentId: 'invited-station',
@@ -643,10 +683,9 @@ test('an unpaired browser opens its invitation review before the protected appli
     encodeBrowserPairingLink({ payload, browserUrl: window.location.origin }),
   );
   render(<GuidedConnect />);
+  const review = await screen.findByTestId('connection-manager');
   const received = decodeDevicePairingPayload(
-    screen
-      .getByTestId('connection-manager')
-      .getAttribute('data-pairing-payload')!,
+    review.getAttribute('data-pairing-payload')!,
   );
   expect(received).toMatchObject({
     environmentId: 'invited-station',

@@ -1,0 +1,7 @@
+{
+  "revision": "6da96131c2648a559e7884084dd99d2aa3706b87",
+
+  "notes": [
+    {"path":"docs/reference/browser-and-devices.md","note":"Added one paragraph under Record a Task clip: turning Walkthroughs off stops a Browser or Device Task recording before encoding, removes staging and refuses with feature_preview_disabled; publication is refused while off and a person's recording can be added after re-enabling; Local speech never substitutes. Checked against task-browser-recording.ts, browser-human-task-clip.ts and the new tests in browser-agent-capture.test.ts.","inputs":["docs/reference/browser-and-devices.md"]}
+  ]
+}

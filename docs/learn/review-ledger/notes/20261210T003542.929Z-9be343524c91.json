@@ -1,0 +1,9 @@
+{
+  "revision": "f54c2b06d1fc778855dc34ee21056cf2f7ffd67e",
+
+  "notes": [
+    {"path":"docs/design/station-connection.md","note":"Checked the guest Project authorization and shared Task history. The Project shows the restricted People and access message before the focused Task opens. The document read binds the published share, and the failed history page still preserves the current record through Retry.","inputs":["tests/conversation-surfaces.spec.ts"]},
+
+    {"path":"docs/guides/testing.md","note":"Checked the guest Project authorization and shared Task history. The Project shows the restricted People and access message before the focused Task opens. The document read binds the published share, and the failed history page still preserves the current record through Retry.","inputs":["tests/conversation-surfaces.spec.ts"]}
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "revision": "641b5e65a6c6f0412c7744285de029afd004c59c",
+
+  "notes": [
+    {"path":"docs/architecture.md","note":"Confirmed the MCP connection factory still dispatches stdio, SSE and Streamable HTTP. The secure reference lookup now fails before starting a local child and does not change the engine/tool authorization boundaries.","inputs":["docs/architecture.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Checked that the shared MCP connection module and its existing ownership links still apply. Secure argument lookup stays inside the stdio transport boundary.","inputs":["docs/architecture/module-map.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/design/mcp-ui-host.md","note":"Checked the shared factory, transient Apps use of the same adapter, and local custody boundaries. A missing resolved argument value now fails before a stdio child starts, before negotiation.","inputs":["docs/design/mcp-ui-host.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the terminal-socket operator transport section in the API reference against the changed diff. Secure argument expansion belongs to the tool-server stdio launch and the terminal API section is intact.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/connections.md","note":"Checked the user-facing launch disclosure and secure reference workflow against ArgumentsField and createStdioTransport. The guide explains command-line visibility and the failure before launch when a referenced secure field has no value. OAuth issuer and account ownership behavior is unchanged.","inputs":["docs/guides/connections.md","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/guides/dependency-security.md","note":"Checked the advisory's OAuth issuer binding claims and the shared stdio transport controls. The new exception is a fixed Station-owned stdio error, so remote text and issuer trust handling retain the existing boundaries.","inputs":["docs/guides/dependency-security.md","packages/shared/src/mcp-connection.ts","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked the Windows child-launch contract against the new stdio guard. It rejects an unresolved secure argument before spawn and successful launches still use the owned workload wrapper with the existing spawn options.","inputs":["docs/guides/development.md","packages/shared/src/mcp-connection.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the public API link and call-through guidance against the updated tool-server reference. An unresolved secure reference is documented as a pre-launch failure and the public methods and authorization checks remain the same.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/machine-relationships.md","note":"Checked the Connections links and the local/relay custody descriptions. The guide's new local-program wording explains child argument visibility and does not alter machine reach or relay access.","inputs":["docs/guides/machine-relationships.md","docs/guides/connections.md"]},
+
+    {"path":"docs/guides/plugins.md","note":"Checked the shared connect path, development connection behavior and generic tool-call failure text. The new fixed stdio validation message comes from Station and changes neither remote failure projection nor plugin tool authorization.","inputs":["docs/guides/plugins.md","packages/shared/src/mcp-connection.ts","src-server/services/plugins/tool-server-oauth.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Checked stored references and the stdio transport's resolved-value guard. Documented that a missing resolved secure value stops launch without inheriting a replacement, and referenced values that do expand are visible in the running program's arguments.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/reference/shared.md","note":"Checked the stdio environment inheritance note against createMCPTransport and createStdioTransport. The child's environment overlay remains intact while secure arguments expand only from resolved definition values and fail before spawn when those values are unavailable.","inputs":["docs/reference/shared.md","packages/shared/src/mcp-connection.ts"]}
+  ]
+}

@@ -128,6 +128,7 @@ describe('cold-launch presentation in the browser', () => {
     reduced = false,
     mobile = false,
     stationReduced = false,
+    missingDisplayFont = false,
   } = {}) {
     const page = await browser.newPage({
       reducedMotion: reduced ? 'reduce' : 'no-preference',
@@ -158,7 +159,12 @@ describe('cold-launch presentation in the browser', () => {
           body: javascript,
         });
       if (path.endsWith('.css'))
-        return route.fulfill({ contentType: 'text/css', body: css });
+        return route.fulfill({
+          contentType: 'text/css',
+          body: missingDisplayFont
+            ? `${css}.station-startup { --k-font-display: initial; }`
+            : css,
+        });
       if (path.endsWith('.woff2')) {
         const fontPath = path.startsWith('/fonts/')
           ? resolve(ROOT, 'src-ui/public', path.slice(1))
@@ -203,6 +209,19 @@ describe('cold-launch presentation in the browser', () => {
     expect(typeof globalThis.document).toBe('undefined');
     const presentation = await import('../lib/startup-presentation');
     expect(presentation.initialStartupIsActive()).toBe(false);
+  });
+
+  test('paints the wordmark without a font error before the display token is available', async () => {
+    const page = await open({ missingDisplayFont: true });
+    try {
+      await page.clock.runFor(1200);
+      expect(
+        await page.evaluate(() => window.startupFixture.glyphs.length),
+      ).toBeGreaterThan(0);
+      expect(await page.pageErrors()).toEqual([]);
+    } finally {
+      await page.close();
+    }
   });
 
   test('a mobile detail opened behind the intro receives its initial keyboard focus after handoff', async () => {

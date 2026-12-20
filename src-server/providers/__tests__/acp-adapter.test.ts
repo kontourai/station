@@ -468,6 +468,44 @@ describe('KAS permission requests', () => {
     }
   });
 
+  test('an explicit Kiro approval declares one call and a later call asks again', async () => {
+    const { ask, adapter, events, threadId } = await start({});
+    try {
+      const explicit = ask('fs_write', 'fs_write', 'first.txt', {
+        consent: { askType: 'explicit' },
+      });
+      const opened = await nextEvent(events, 'request.opened');
+      expect(opened).toMatchObject({
+        payload: {
+          approvalDecisionEngine: 'kiro',
+          singleCallApproval: true,
+          requiresUserInteraction: true,
+        },
+      });
+      await adapter.respondToRequest(
+        threadId,
+        String(opened.requestId),
+        'acceptForSession',
+      );
+      await expect(explicit).resolves.toEqual(allowOnce);
+      await nextEvent(events, 'request.resolved');
+
+      const ordinary = ask('fs_write', 'fs_write', 'second.txt');
+      const later = await nextEvent(events, 'request.opened');
+      expect(later).toMatchObject({ payload: { sessionGrantAll: true } });
+      await adapter.respondToRequest(
+        threadId,
+        String(later.requestId),
+        'decline',
+      );
+      await expect(ordinary).resolves.toMatchObject({
+        outcome: { outcome: 'selected', optionId: 'reject-once' },
+      });
+    } finally {
+      await adapter.stopAll();
+    }
+  });
+
   test('askBeforeUse reaches the interactive approval card despite the auto-approve pattern', async () => {
     const cwd = makeWorkspace('station-kas-permission-');
     writeFileSync(join(cwd, 'note.txt'), 'hello');
@@ -2309,7 +2347,7 @@ describe('AcpAdapter', () => {
         'acceptForSession',
       );
       await expect(granted).resolves.toEqual({
-        outcome: { outcome: 'selected', optionId: 'allow-always' },
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
       });
       await nextEvent(iterator, 'request.resolved');
       await expect(
@@ -4717,7 +4755,7 @@ describe('AcpAdapter', () => {
       },
       {
         decision: 'acceptForSession',
-        outcome: { outcome: 'selected', optionId: 'allow-always' },
+        outcome: { outcome: 'selected', optionId: 'allow-once' },
         status: 'approved',
       },
       {
@@ -4921,12 +4959,11 @@ describe('AcpAdapter', () => {
       'acceptForSession',
     );
     await expect(first).resolves.toEqual({
-      outcome: { outcome: 'selected', optionId: 'allow-always' },
+      outcome: { outcome: 'selected', optionId: 'allow-once' },
     });
     await nextEvent(iterator, 'request.resolved');
 
-    // Same tool, different call: no request.opened, and the auto-allow maps
-    // through the offered options (`accept` prefers `allow_once`).
+    // Station remembers the grant and sends a one-call answer for each use.
     const second = requestPermission(proc.client, 'tool-second', 'my-tool');
     await expect(second).resolves.toEqual({
       outcome: { outcome: 'selected', optionId: 'allow-once' },
@@ -5000,6 +5037,17 @@ describe('AcpAdapter', () => {
         options: [PERMISSION_OPTIONS[1]!, PERMISSION_OPTIONS[2]!],
       } as RequestPermissionRequest);
       const alwaysOpened = await nextEvent(iterator, 'request.opened');
+      expect(alwaysOpened).toMatchObject({
+        payload: { approvalOnceUnavailable: true },
+      });
+      await expect(
+        adapter.respondToRequest(
+          threadId,
+          String(alwaysOpened.requestId),
+          'accept',
+        ),
+      ).rejects.toThrow('This ACP request does not offer Allow once.');
+
       await adapter.respondToRequest(
         threadId,
         String(alwaysOpened.requestId),
@@ -7179,6 +7227,104 @@ describe('station#1182: runtime-reported model', () => {
     });
 
     await adapter.stopAll();
+  });
+
+  test('applies an advertised mode on the idle session and publishes the observation without sending a turn', async () => {
+    const { adapter, processes } = createAdapter({
+      newSessionModes: {
+        currentModeId: 'ask',
+        availableModes: [
+          { id: 'ask', name: 'Ask' },
+          { id: 'plan', name: 'Plan' },
+          { id: 'bypassPermissions', name: 'Bypass permissions' },
+        ],
+      },
+    });
+    const iterator = adapter.streamEvents()[Symbol.asyncIterator]();
+    await adapter.startSession({
+      provider: 'acp',
+      threadId: 'thread-live-mode',
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+      confinement: 'host',
+    });
+    await nextEvent(iterator, 'session.started');
+    await nextEvent(iterator, 'session.configured');
+    const access = { current: () => true, mayGrantFullAccess: () => false };
+    await expect(
+      adapter.setLiveEngineMode(
+        'thread-live-mode',
+        'bypassPermissions',
+        access,
+      ),
+    ).resolves.toEqual({ state: 'refused', reason: 'permission-required' });
+    expect(processes[0].setModeCalls).toEqual([]);
+    await expect(
+      adapter.setLiveEngineMode('thread-live-mode', 'plan', access),
+    ).resolves.toEqual({ state: 'applied', modeId: 'plan' });
+    expect(processes[0].setModeCalls).toEqual(['plan']);
+    expect(await nextEvent(iterator, 'engine mode')).toMatchObject({
+      method: 'session.engine-mode-observed',
+      modeId: 'plan',
+    });
+    await adapter.stopAll();
+  });
+
+  test('serializes live mode changes with turns and refuses unknown modes', async () => {
+    const { adapter, processes } = createAdapter({
+      newSessionModes: {
+        currentModeId: 'ask',
+        availableModes: [
+          { id: 'ask', name: 'Ask' },
+          { id: 'plan', name: 'Plan' },
+        ],
+      },
+    });
+    const threadId = 'thread-live-mode-contention';
+    await adapter.startSession({
+      provider: 'acp',
+      threadId,
+      cwd: '/tmp/project',
+      metadata: { connectionId: 'kiro' },
+    });
+    const access = { current: () => true, mayGrantFullAccess: () => false };
+    await expect(
+      adapter.setLiveEngineMode(threadId, 'unknown', access),
+    ).resolves.toEqual({ state: 'refused', reason: 'unsupported-mode' });
+    const process = processes[0];
+    const originalSetMode = process.setMode.bind(process);
+    let finishMode!: () => void;
+    vi.spyOn(process, 'setMode').mockImplementationOnce(async (modeId) => {
+      await new Promise<void>((resolve) => {
+        finishMode = resolve;
+      });
+      await originalSetMode(modeId);
+    });
+    const change = adapter.setLiveEngineMode(threadId, 'plan', access);
+    try {
+      expect(finishMode).toBeTypeOf('function');
+      await expect(
+        adapter.setLiveEngineMode(threadId, 'plan', access),
+      ).resolves.toEqual({ state: 'refused', reason: 'busy' });
+      await expect(
+        adapter.sendTurn({ threadId, input: 'wait' }),
+      ).rejects.toBeInstanceOf(SendTurnRefusedError);
+      finishMode();
+      await expect(change).resolves.toEqual({
+        state: 'applied',
+        modeId: 'plan',
+      });
+      await adapter.sendTurn({ threadId, input: 'start' });
+      await expect(
+        adapter.setLiveEngineMode(threadId, 'ask', access),
+      ).resolves.toEqual({ state: 'refused', reason: 'busy' });
+      expect(process.setModeCalls).toEqual(['plan']);
+      process.resolvePrompt('end_turn');
+    } finally {
+      finishMode?.();
+      await change;
+      await adapter.stopAll();
+    }
   });
 
   test('applies a later advertised session mode on the next turn (station#1945)', async () => {

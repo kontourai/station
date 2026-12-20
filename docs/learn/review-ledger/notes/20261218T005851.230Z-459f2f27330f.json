@@ -1,0 +1,7 @@
+{
+  "revision": "6a152d6220dad6eb59f900ac919c0865ea6ed037",
+
+  "notes": [
+    {"path":"docs/guides/commands.md","note":"Composer search link now points at AutocompleteSelector, where the ranking rule lives","inputs":["docs/guides/commands.md"]}
+  ]
+}

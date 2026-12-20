@@ -171,7 +171,7 @@ export function useCustomizeSummaries(): Readonly<
   const builtIn = (tools?.length ?? 0) - added;
   return {
     agents: agents ? plural(agents.length, 'agent', 'agents') : null,
-    guidance: Array.isArray(skills)
+    skills: Array.isArray(skills)
       ? plural(skills.length, 'skill', 'skills')
       : null,
     engines: engines ? engineSummary(engineStates, engines.length) : null,

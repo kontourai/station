@@ -320,7 +320,20 @@ describe('CI health metrics', () => {
     ];
     const metrics = mergeMetrics(
       runs,
-      [job(1, { name: 'Merge-queue regression', conclusion: 'failure' })],
+      [
+        job(1, { name: 'Merge-queue regression', conclusion: 'failure' }),
+        job(2, {
+          name: 'Cold Home first paint',
+          conclusion: 'failure',
+          completed_at: at(11),
+        }),
+        job(3, {
+          name: 'other attempt',
+          conclusion: 'failure',
+          health_run_key: '1:2',
+          completed_at: at(7),
+        }),
+      ],
       { 3102: [removal, entry, merge, { ...removal, created_at: at(70) }] },
       at(0),
       at(60),
@@ -330,6 +343,10 @@ describe('CI health metrics', () => {
       groupsFailed: 1,
       failureRate: 0.5,
       regressionFailedGroups: 1,
+      firstFailedJobs: [
+        { job: 'Merge-queue regression / Cold Home first paint', groups: 1 },
+      ],
+      reentryMinutes: { count: 1, median: 10, p90: 10 },
       prsWithFailedGroup: 1,
       botRemovals: 1,
       reentries: { passedUnchanged: 1, neededNewCommits: 0 },
@@ -2024,7 +2041,18 @@ describe('CI health lane ledger, unique catch and landing cost', () => {
   });
 
   it('parses snapshots recorded before the lane ledger and shows their new trend columns as unavailable', () => {
-    const current = buildSnapshot({ ...emptyData(), landings: [1] }, options);
+    const current = buildSnapshot(
+      {
+        ...emptyData(),
+        landings: [1, 2, 3],
+        timelines: {
+          1: [entry, removal, merge, { ...entry, created_at: at(2) }],
+          2: [entry, merge],
+          3: [merge],
+        },
+      },
+      options,
+    );
     const {
       lanes: _lanes,
       uniqueCatch: _catch,
@@ -2044,7 +2072,9 @@ describe('CI health lane ledger, unique catch and landing cost', () => {
     expect(table.split('\n')[2]).toContain(
       '| n/a (legacy snapshot) | n/a (legacy snapshot) | n/a (legacy snapshot) |',
     );
-    expect(table.split('\n')[3]).toContain('| 0 | n/a / n/a | n/a |');
+    expect(table.split('\n')[3]).toContain(
+      '| 0 | 10 / 10 | n/a | 50% | 28 / 28 |',
+    );
   });
 });
 

@@ -1,3 +1,4 @@
+import { ChatWorkspacePreviewContext } from '../app-shell/chat-workspace-preview';
 // @vitest-environment jsdom
 
 import {
@@ -170,28 +171,40 @@ function renderDialog(
   agents = [claude, codex, unavailable],
   conversationId = 'conversation-a',
   extra: Partial<React.ComponentProps<typeof ConversationHandoffDialog>> = {},
+  chatWorkspace = false,
 ) {
   const onAccepted = vi.fn();
   const onClose = vi.fn();
   const onDispatchStarted = vi.fn();
   const onDefiniteFailure = vi.fn();
   const view = render(
-    <ConversationHandoffDialog
-      apiBase={apiBase}
-      conversationId={conversationId}
-      sessionId="session-a"
-      currentAgentId={currentAgentId}
-      projectSlug="project-a"
-      agents={agents as never}
-      projects={[{ slug: 'project-a', name: 'Project A' }] as never}
-      initialMessage="follow up"
-      attachments={[]}
-      onAccepted={onAccepted}
-      onDispatchStarted={onDispatchStarted}
-      onDefiniteFailure={onDefiniteFailure}
-      onClose={onClose}
-      {...extra}
-    />,
+    <ChatWorkspacePreviewContext.Provider
+      value={{
+        enabled: chatWorkspace,
+        foldLeft: false,
+        foldRight: false,
+        foldSidebar: false,
+        spanDock: false,
+        workspaceWidth: 1000,
+      }}
+    >
+      <ConversationHandoffDialog
+        apiBase={apiBase}
+        conversationId={conversationId}
+        sessionId="session-a"
+        currentAgentId={currentAgentId}
+        projectSlug="project-a"
+        agents={agents as never}
+        projects={[{ slug: 'project-a', name: 'Project A' }] as never}
+        initialMessage="follow up"
+        attachments={[]}
+        onAccepted={onAccepted}
+        onDispatchStarted={onDispatchStarted}
+        onDefiniteFailure={onDefiniteFailure}
+        onClose={onClose}
+        {...extra}
+      />
+    </ChatWorkspacePreviewContext.Provider>,
   );
   return {
     ...view,
@@ -247,6 +260,40 @@ describe('ConversationHandoffDialog', () => {
       screen.getByRole('button', { name: 'Use Codex reviewer on Send' }),
     );
     expect(onStage).toHaveBeenCalledWith(codex, undefined, undefined, false);
+    expect(dialog.onClose).toHaveBeenCalledTimes(1);
+    expect(prepareDraft).not.toHaveBeenCalled();
+    expect(handoffExecutionMessage).not.toHaveBeenCalled();
+  });
+
+  test('a workspace model choice stages an engine switch for the next Send', () => {
+    const onStage = vi.fn();
+    const prepareDraft = vi.fn();
+    const dialog = renderDialog(
+      'claude',
+      'http://station.test',
+      [claude, codex],
+      'conversation-a',
+      {
+        initialMessage: '',
+        executionPreset: { executionAgentId: 'codex', modelId: 'gpt-5' },
+        onStage,
+        prepareDraft,
+      },
+      true,
+    );
+    const confirm = screen.getByRole('dialog', { name: 'Switch agent' });
+    expect(
+      within(confirm)
+        .getByRole('button', { name: 'Details' })
+        .getAttribute('aria-expanded'),
+    ).toBe('true');
+    expect(
+      within(confirm).getByText(/approvals given in this chat/),
+    ).toBeTruthy();
+    fireEvent.click(
+      within(confirm).getByRole('button', { name: /^Use .* on Send$/ }),
+    );
+    expect(onStage).toHaveBeenCalledWith(claude, codex, 'gpt-5', false);
     expect(dialog.onClose).toHaveBeenCalledTimes(1);
     expect(prepareDraft).not.toHaveBeenCalled();
     expect(handoffExecutionMessage).not.toHaveBeenCalled();
@@ -699,7 +746,7 @@ describe('ConversationHandoffDialog', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: /^Model / }));
     const models = within(
-      await screen.findByRole('group', { name: /^Models$/ }),
+      await screen.findByRole('region', { name: /^Models$/ }),
     );
     expect(models.getByRole('button', { name: /^GPT-5/ })).toBeTruthy();
     expect(models.queryByRole('button', { name: /^GPT locked/ })).toBeNull();
@@ -726,7 +773,9 @@ describe('ConversationHandoffDialog', () => {
     fireEvent.click(screen.getByRole('radio', { name: /Codex reviewer/ }));
     fireEvent.click(screen.getByRole('button', { name: /^Model / }));
     fireEvent.click(await screen.findByRole('radio', { name: 'High' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Close model picker' }));
+    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Agent & model' }), {
+      key: 'Escape',
+    });
     fireEvent.click(
       screen.getByRole('button', { name: /Continue with Codex reviewer/ }),
     );
@@ -1656,7 +1705,7 @@ describe('handoff polish-round fixes', () => {
     expect(screen.getByText(/> q\s+follow up/)).toBeTruthy();
   });
 
-  test('a refusal because the current agent is busy reads as what to do', async () => {
+  test('a refusal because the agent is busy reads as what to do', async () => {
     handoffExecutionMessage.mockRejectedValueOnce(
       Object.assign(new Error('An Agent/engine handoff requires ...'), {
         status: 409,
@@ -1670,7 +1719,7 @@ describe('handoff polish-round fixes', () => {
     );
     await waitFor(() =>
       expect(screen.getByRole('alert').textContent).toBe(
-        'The current agent is still working. Wait for it to finish, then try again.',
+        'This agent is still working. Wait for it to finish, then try again.',
       ),
     );
   });

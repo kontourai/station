@@ -12,6 +12,7 @@ import type { JSX } from 'react';
 import { useSyncExternalStore } from 'react';
 import { Button } from '../components/Button';
 import { FlowRunConsole } from '../components/flow/FlowRunConsole';
+import { LayoutIcon } from '../components/icons/LayoutIcon';
 import { MCPToolUIFrame } from '../components/mcp-ui/MCPToolUIFrame';
 import { StationExtensionsAccess } from '../components/registry/StationExtensionsAccess';
 import { Empty, ErrorState, SkeletonBlock } from '../components/state';
@@ -135,12 +136,20 @@ const UnavailableLayoutTab: AgentLayoutComponent = () => (
   </div>
 );
 
-const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
+const UnsupportedLayoutComponent: AgentLayoutComponent = ({
+  activeTab,
+  layout,
+}) => {
   const loadStatus = useSyncExternalStore(
     pluginRegistry.subscribe,
     pluginRegistry.getLoadStatus,
   );
-  const component = activeTab?.component;
+  const declared = activeTab?.component;
+  const component =
+    typeof declared === 'string'
+      ? normalizeLayoutComponentRef(declared)
+      : declared;
+  const pluginTab = component?.kind === 'plugin-component';
 
   // The extension registry is deliberately lazy. On a fresh document the
   // project layout can resolve before that chunk has fetched the installed
@@ -148,7 +157,7 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
   // not evidence that the declared component is unsupported. Keep the pane in
   // a real loading state; the registry subscription above re-renders this slot
   // as soon as the component map is populated (or the load settles degraded).
-  if (typeof component === 'string' && loadStatus.state === 'loading') {
+  if (pluginTab && loadStatus.state === 'loading') {
     return <SkeletonBlock count={3} label="Loading extension layout" />;
   }
 
@@ -156,10 +165,7 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
   // "missing" — naming installation as the cause would send the user to
   // reinstall a plugin the server already has. Name the real refusal and
   // offer the same path the chrome banner does (archive#2539).
-  if (
-    typeof component === 'string' &&
-    loadStatus.failure === 'remote-isolation'
-  ) {
+  if (pluginTab && loadStatus.failure === 'remote-isolation') {
     return (
       <div className="workspace-default" role="status">
         <Empty
@@ -172,18 +178,26 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
     );
   }
 
-  // The registry never learned which plugins are installed, so it cannot say
-  // this component is missing; name the real cause and offer another read.
+  // Legacy string tabs can share a layout with unrelated components. Match
+  // the declared plugin owner, never a prefix of the component name.
   if (
-    typeof component === 'string' &&
+    pluginTab &&
     loadStatus.state === 'degraded' &&
-    loadStatus.failure === 'registry-unavailable'
+    (loadStatus.failure === 'registry-unavailable' ||
+      (loadStatus.failure === 'bundle-load-failure' &&
+        (typeof declared !== 'string' ||
+          (layout?.plugin &&
+            loadStatus.failedPluginNames.includes(layout.plugin)))))
   ) {
     return (
       <div className="workspace-default">
         <ErrorState
           title="Couldn't load extensions"
-          description={PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE}
+          description={
+            loadStatus.failure === 'registry-unavailable'
+              ? PLUGIN_INVENTORY_UNAVAILABLE_MESSAGE
+              : 'Retry loading extensions. If this keeps happening, check for a Station update.'
+          }
           action={
             <Button onClick={() => void pluginRegistry.reload()}>Retry</Button>
           }
@@ -194,8 +208,8 @@ const UnsupportedLayoutComponent: AgentLayoutComponent = ({ activeTab }) => {
 
   let detail = 'This layout tab references a component Station cannot render.';
 
-  if (typeof component === 'string') {
-    detail = `Plugin layout component "${component}" is not installed or registered.`;
+  if (pluginTab) {
+    detail = `Plugin layout component "${component.name}" is not installed or registered.`;
   } else if (component?.kind === 'builtin-component') {
     detail = `Builtin layout component "${component.name}" is not supported.`;
   } else if (component?.kind === 'mcp-tool-ui') {
@@ -408,6 +422,8 @@ interface LayoutRendererProps extends AgentLayoutProps {
   trustedPluginLayout?: AgentLayoutComponent;
   /** A host can disable prompt actions even when it supplies a launcher. */
   canLaunchPrompts?: boolean;
+  /** #5463: show the layout's name and icon before its tabs, as an app bar. */
+  showIdentity?: boolean;
 }
 
 export function LayoutRenderer({
@@ -422,6 +438,7 @@ export function LayoutRenderer({
   canLaunchPrompts,
   refreshKey = 0,
   trustedPluginLayout,
+  showIdentity,
   ...props
 }: LayoutRendererProps) {
   // A host that declares it cannot launch does not get to hand one over by
@@ -446,6 +463,14 @@ export function LayoutRenderer({
         {layout && (
           <LayoutHeader
             layoutName={layout.name}
+            identity={
+              showIdentity
+                ? {
+                    name: layout.name,
+                    icon: <LayoutIcon layout={layout} />,
+                  }
+                : undefined
+            }
             tabs={layout.tabs?.map((tab) => ({
               id: tab.id,
               label: tab.label,

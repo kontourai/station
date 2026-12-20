@@ -71,6 +71,7 @@
 /* Optional state word (`<Toggle showStateLabel>`). aria-hidden: the switch's
    own `aria-checked` is what assistive tech reads. */
 .station-toggle-field {
+  position: relative;
   display: inline-flex;
   align-items: center;
   flex-shrink: 0;
@@ -110,22 +111,23 @@
   transform: translateX(12px);
 }
 
-/* ── Mobile touch targets ──
-   Expand the hit area via an invisible pseudo-element rather than
-   inflating the track itself — the track keeps its real 36×20 (md) /
-   28×16 (sm) pill dimensions in both orientations, so the thumb's
-   translateX still lands on the true edge instead of a circle.
+/* The switch owns the state word and the track's rounded corners, even
+   when a stretched link fills the row behind it. */
+.station-toggle-field > .station-toggle {
+  position: static;
+}
+.station-toggle::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
 
-   The condition matches every other mobile block in this repo: width alone
-   reports a phone in landscape (~855 CSS px) as a desktop, which would drop
-   this hit area on exactly the device that needs it. */
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .station-toggle--md::before,
-  .station-toggle--sm::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 50%;
+@media (max-width: 768px), (pointer: coarse) {
+  .station-toggle-field {
+    min-height: 44px;
+  }
+  :not(.station-toggle-field) > .station-toggle::before {
+    inset: 50% auto auto 50%;
     width: 44px;
     height: 44px;
     transform: translate(-50%, -50%);

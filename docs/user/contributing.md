@@ -12,6 +12,7 @@ owns the current development and verification instructions.
 | Need | Route |
 | --- | --- |
 | Report a defect or regression | Open a [bug report](https://github.com/kontourai/station/issues/new/choose) with the user impact, release/build identity, platform, frequency, recent change, redacted diagnostic, and nearest related issue. |
+| Correct a guide or report missing instructions | Choose [Docs Issue](https://github.com/kontourai/station/issues/new?template=docs-issue.yml). Include the file path or page URL and what needs to change. |
 | Propose an improvement | Open a [feature request](https://github.com/kontourai/station/issues/new/choose) that explains the problem, workaround, core-versus-extension boundary, non-goals, and alternatives. |
 | Discuss a broad or uncertain idea | Use the [issue chooser](https://github.com/kontourai/station/issues/new/choose). For a discussion/architecture proposal, use the feature form and state the decision needed before implementation. |
 | Get help using Station | Use [Kontour support](https://kontourai.io/support/). |

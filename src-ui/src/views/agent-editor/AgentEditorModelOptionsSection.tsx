@@ -72,6 +72,7 @@ export function AgentEditorModelOptionsSection({
     <>
       {modelSelectable && models.length > 0 && (
         <DefaultModelField
+          disabled={locked}
           id="ae-model-id"
           label="Model"
           value={form.modelId}

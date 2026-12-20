@@ -1,0 +1,13 @@
+{
+  "revision": "bf3be1bf1d04d39681c8cc44951314a28e21427a",
+
+  "notes": [
+    {"path":"docs/reference/sdk.md","note":"Reviewed the host dialog section against the prompt and confirmation hooks and the shared Dialog title and subtitle. Both normal dialogs and prompt-load recovery show the host-supplied name below the title. The SDK interface, layout fallback and cancellation rules remain unchanged.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Checked the shared confirmation example in docs/patterns/frontend.md and the pane confirmation and failed prompt callers. The optional requester supplies a subtitle below the title. The example has no requester and still uses the same message, action labels and cancellation callbacks.","inputs":["src-ui/src/components/modals/ConfirmModal.tsx"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked usePaneConfirmChrome, usePanePromptChrome, PromptModal and the failed import path against the SDK host contract. The SDK reference now locates the host-supplied requester below the title. The plugin name and unverified layout fallback, prompt and confirmation signatures, and cancellation rules are unchanged. The integration guide, integration strategy and SDK agent files still route readers to that reference without specifying label placement.","inputs":["docs/reference/sdk.md"]},
+
+    {"path":"packages/sdk/AGENTS.md","note":"Checked usePaneConfirmChrome, usePanePromptChrome, PromptModal and the failed import path against the SDK host contract. The SDK reference now locates the host-supplied requester below the title. The plugin name and unverified layout fallback, prompt and confirmation signatures, and cancellation rules are unchanged. The integration guide, integration strategy and SDK agent files still route readers to that reference without specifying label placement.","inputs":["docs/reference/sdk.md"]}
+  ]
+}

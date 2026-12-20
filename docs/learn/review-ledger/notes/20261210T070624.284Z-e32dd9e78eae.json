@@ -1,0 +1,19 @@
+{
+  "revision": "c0e4a9f39165365389899c7364660bf698ffd7b9",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked the follow-up SettingsView change. The Permissions page uses full Project metadata from the existing authority-bound catalogue and leaves the narrow member view with its existing owners. This adds no Project or navigation owner.","inputs":["docs/architecture/module-map.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the follow-up Permission row order in SettingsView, StationConfigSection, the catalog and its generated view. The Station default precedes the guardian in both the screen and reset confirmation. Draft saving, managed provenance and account editor ownership continue to follow the documented boundaries.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the Permissions entries in the catalog. Default mode and guardian keep their existing stable IDs, availability and save paths. The supported-engine exception list links to the existing account default controls.","inputs":["docs/design/settings-launch-triage.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Checked the catalog-order correction against the existing Settings ownership plan. The approval mode and guardian keep their owning section, IDs and scopes. Navigation and disclosures remain existing Settings work.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the regenerated registry against the catalog and SettingsView. The row order now matches the screen; the owning section IDs, highlight IDs and reveal guards are unchanged.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the follow-up changes to SettingsView and StationConfigSection. Only Project metadata typing for Permissions and the order of its two Station controls changed. Publisher choice reads and saves use their existing paths.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/StationConfigSection.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the catalog and Permissions page agree on the order and owners of the two Station rows. The updated settings guide still leads to the read-only summary, the optional Preview and the existing editors.","inputs":["docs/user/settings.md","src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

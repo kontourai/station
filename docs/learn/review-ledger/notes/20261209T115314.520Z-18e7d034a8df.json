@@ -1,0 +1,55 @@
+{
+  "revision": "7c008911b5e83a79c1700e869288e8a42d562032",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the Settings and conversation entry points. The dock still delegates transcript and composer ownership to ConversationBody and publishes its latest completed turn to the header. SettingsView still owns the Chat page and device preference actions.","inputs":["docs/architecture/module-map.md","src-ui/src/components/conversation/ConversationBody.tsx","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Traced preview model selection from ChatInputArea through ConversationBody to the existing same-Conversation handoff request. Same-engine picks and the current-engine slash list keep their existing contract. The preview changes the confirmation entry and visible disclosure. Legacy Run setup remains available.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts","src-ui/src/__tests__/ChatInputArea.test.tsx","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat-dock/ChatDockContentArea.tsx","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx","src-ui/src/components/chat/ChatInputArea.tsx","src-ui/src/components/chat/ChatSettingsPanel.tsx","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the ChatDock diff against pane ownership and selection. Details remains dock-owned and uses the existing return-focus and inspector tab paths. Fork points now come from the selected chat’s rendered transcript.","inputs":["docs/design/pane-relationships.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked dock placement, side-dock layout and device setting classification. Details collapse is its own device-scoped display state. It uses the same dock and inspector placement rules.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Checked the preview-only Return in chat row. It writes the existing device preference from Settings Chat. Legacy controls and Settings navigation retain their existing owners.","inputs":["docs/design/settings-architecture.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the new device-scoped Details disclosure state against the setting classifications. It records direct manipulation like Chats section expansion and remains out of the account preferences and user-facing reset set.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/shell-ownership-and-boards.md","note":"Checked ConversationBody changes against shell ownership. The shell invokes its selected chat’s existing model handoff and consumes a transcript-derived turn identity. Project and board routing stay on their existing paths.","inputs":["docs/design/shell-ownership-and-boards.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/design/station-connection.md","note":"Traced cross-engine selection through ConversationBody, ChatDock and the bound host handoff. The new choice is available with the existing mutation capability, and the receipt and host scope remain owned by the current chat.","inputs":["docs/design/station-connection.md","src-ui/src/components/conversation/ConversationBody.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the updated Settings feature table. The isolated GitHub repair preview, eligibility and operating steps are unaffected by the Chat workspace description.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Confirmed the UI continues using the built-in chat-workspace binding and that the existing handoff and settlement paths retain their ordinary access checks. The catalog and user table use the existing ID.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked Details on the shared dialog surface and inspector with an open and collapsed section, and checked the model popover and confirmation in the 1440 and 390 Chromium fixture. The associated responsive inventory entries now identify the cross-engine path.","inputs":["docs/guides/responsive-ui.md","docs/ui/responsive-action-surfaces.txt","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the device registry addition. It persists Details disclosure state and is independent of starter-work setup progress and the first-run device fields.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/guides/theming.md","note":"Checked the amended responsive inventory rows using the shared disclosure and dialog styles. The Details heading uses existing space and text tokens. The captures cover both light and dark themes.","inputs":["docs/guides/theming.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/backend.md","note":"Checked the changed responsive inventory entries and their backend boundaries. Model confirmation uses the existing conversation handoff route, and disclosure storage is device-local.","inputs":["docs/patterns/backend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Traced the responsive inventory entries to the shared DisclosureToggle, device settings and responsive dialog. The picker stays responsible for routing a model choice and the existing handoff dialog owns confirmation and dispatch.","inputs":["docs/patterns/frontend.md","docs/ui/responsive-action-surfaces.txt"]},
+
+    {"path":"docs/reference/api.md","note":"Traced Mark done and Reopen to the same preview-protected conversation work-state read and write, and model confirmation to the existing handoff request. This change adds no endpoint or CLI action.","inputs":["docs/reference/api.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Checked the dock’s new Setup controls and Settings link. Reasoning, tool details and Return use their existing configuration and preference keys. Device-only disclosure state is independent of Station configuration.","inputs":["docs/reference/config.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/session-api.md","note":"Checked the engine-override handoff target, selected model and receipt handling. The confirmation uses the same Conversation ID and existing Session transition, with the same dispatch and the same busy and queue checks.","inputs":["docs/reference/session-api.md","src-ui/src/components/chat-dock/ConversationHandoffDialog.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the existing Settings Chat destination used by Details. Return in chat is rendered there with Chat workspace enabled and uses the existing device store.","inputs":["docs/reference/settings-deep-links.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Checked the SettingsView delta and the device preference action. The preview row writes chatReturnBehavior without changing telemetry choices, publishers or endpoints.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Checked the preview header actions against existing chat concepts. New chat from here uses a completed transcript turn and opens a separate chat. Switch agent keeps the Conversation and uses the engine handoff.","inputs":["docs/user/concepts.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Updated the Chat workspace journey to match the menu labels, preview-conditioned Mark done, one-scroll Details and cross-engine confirmation. Checked model selection and disclosure persistence in the macOS Chromium fixture.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/ChatInputArea.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Checked the dock change against the personal board journey. Open in Chats and Open in dock retain their existing navigation. The changed menu, model and disclosure paths are scoped to Chat workspace.","inputs":["docs/user/personal-boards.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Updated the Chat workspace row to describe same-chat handoff and device-only section collapse. Checked the persisted collapse preference and confirmation in the macOS Chromium fixture and retained the built-in feature ID.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked shared conversation ownership, host-bound handoff and device-preference usage. The header receives a turn source from ConversationBody, with no navigation or host authority inferred from the header.","inputs":["src-ui/AGENTS.md","src-ui/src/components/conversation/ConversationBody.tsx"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "26c2f0fbbb8cd2d7a1d9fafb92c49a66ed084bce",
+
+  "notes": [
+    {"path":"docs/design/notification-delivery.md","note":"Correction to this branch's earlier note: the shared notifier and notifyNatively match main again, so a refused OS post still leaves in-app delivery intact and notifyNatively keeps its existing result. Only the plugin device notification port reports a refused post as false, from its own lazily loaded post. The page's local-notifier and push claims are unchanged; no change.","inputs":["docs/design/notification-delivery.md","src-ui/src/platform/native/notifier.ts"]}
+  ]
+}

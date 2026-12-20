@@ -28,6 +28,7 @@ const queryState = vi.hoisted(() => ({
   modelImageSupport: 'unknown' as 'yes' | 'no' | 'unknown',
   remoteWindow: undefined as OrchestrationSessionEventWindow | undefined,
   activityReads: vi.fn(),
+  projectReads: vi.fn(),
   inventoryReads: vi.fn(),
   retryRemote: vi.fn(),
 }));
@@ -72,7 +73,10 @@ vi.mock('../contexts/ModelCapabilitiesContext', () => ({
   useModelImageSupport: () => queryState.modelImageSupport,
 }));
 vi.mock('../contexts/ProjectsContext', () => ({
-  useProject: () => ({ project: queryState.project }),
+  useProject: (slug: string, connection?: StationConnection) => {
+    queryState.projectReads(slug, connection);
+    return { project: slug ? queryState.project : undefined };
+  },
 }));
 vi.mock('../hooks/useGitStatus', () => ({
   // #2412: git reads name the Project first; this records the folder.
@@ -116,6 +120,7 @@ afterEach(() => {
   queryState.modelCatalogError = undefined;
   queryState.remoteWindow = undefined;
   queryState.activityReads.mockClear();
+  queryState.projectReads.mockClear();
   queryState.inventoryReads.mockClear();
   queryState.retryRemote.mockClear();
 });
@@ -233,11 +238,15 @@ test('remote record status comes from the exact receiver child without reading i
           ...sessions[0],
           currentSessionId: 'receiver-child',
           stationBinding: connection.binding,
+          projectSlug: 'receiver-work',
+          projectName: 'Receiver work',
         },
       ],
     }),
   );
   expect(queryState.inventoryReads).not.toHaveBeenCalled();
+  expect(queryState.projectReads).toHaveBeenCalledWith('', connection);
+  expect(result.current.sessionProjectName).toBe('Receiver work');
   expect(queryState.activityReads).toHaveBeenCalledWith(
     'receiver-child',
     connection.targetApiBase,

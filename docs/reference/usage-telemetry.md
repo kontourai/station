@@ -366,6 +366,16 @@ API returns 409 while DNT is active.
 
 See the [decision and full-map concurrency limitation](../decisions/telemetry-tiers.md#consent-repair-after-foundation-review).
 
+For a company distribution built from source, configure only the operator
+receiver to send product counts to your company. The Kontour build address
+is empty there. For an official distribution, configuring the operator
+adds a second destination. Each publisher has its own event IDs, choices
+and delivery results. Compare like tiers rather than joining events by ID.
+For more stores, fan out after ingestion at the operator receiver within the
+disclosed policy. The optional Kontour installation study does not fan out.
+OTel metrics and traces have a separate destination and cannot establish
+the product receiver's population or delivery.
+
 When an operator configures `STATION_PRODUCT_TELEMETRY_ENDPOINT`, Station POSTs
 batches directly to that full address. It does not append an ingestion path.
 `STATION_PRODUCT_TELEMETRY_KEY`, when set, is sent only on Full requests as that endpoint's
@@ -388,22 +398,88 @@ Full `occurred_at` and `observed_at` are rounded down to the UTC minute to reduc
 
 ## Daily aggregates and observation limits
 
+### Installation analytics Feature Preview
+
+The preview is off by default. On a personal official Nightly or Stable host,
+enable **Installation analytics** under Settings → Advanced → Feature previews.
+Confirm **Anonymous usage counts** for Kontour, then in Privacy & sharing →
+Advanced review **Installation analytics**, choose Regular use, Kontour internal,
+or Testing and select **Agree and share linked reports**. The preview switch,
+Lite confirmation and Full disclosure alone never authorize linked reports.
+The choice covers activity on the whole Station home, including other people
+using that host. Use it only where you can consent for the installation.
+
+This opt-in replaces the Kontour daily count while active. It leaves additional
+destinations alone. A random local deletion secret derives a code used only by
+Kontour's installation endpoint. The code links days across restarts and
+upgrades. Copying a Station home can duplicate it. Never use the code as a
+person or device identifier. CI, test environments and builds without the
+official endpoint cannot enroll. Do Not Track, managed Off, unconfirmed
+choices and an unfinished consent change hold sending closed.
+
+The [contract](../../packages/contracts/src/installation-analytics.ts) allows a
+protocol, random report UUID, code, UTC activity day, enrollment flag, group,
+OS, release channel, base version and daily completed, failed and aborted
+turn counts capped at 65,535 each. Enrollment records the first confirmed day,
+even with no turns. Subsequent idle days produce no linked report. A successful
+turn defines activity. The first observed success after enrollment defines
+activation. These measures include automated turns on a participating host.
+They cannot reconstruct historical first use, upgrades or successful installs.
+
+The [sender](../../src-server/services/installation-analytics.ts) queues at
+most eight days in the Station home's private config file. Delivery starts
+after each UTC day closes. A matching UUID receipt retires the report.
+Unacknowledged reports retry with backoff up to one hour for seven days.
+Settings shows pending and expired counts and the latest 30 acknowledged
+day summaries. **Stop linked reports** clears the pending queue and restores
+the underlying sharing choice. **Don't share** disables automatic product
+sharing and clears pending linked reports. Returning to anonymous counts
+does not restart linked reporting. Disabling the preview pauses the saved
+enrollment. Days awaiting linked delivery stay out of anonymous counts. **Delete linked
+reports** stops sending, requests erasure using the deletion secret and clears
+local enrollment on confirmation. If offline, retry deletion here. Enroll
+again after deletion to get a new code. Keep the Station home until deletion
+succeeds. Live retention covers 90 UTC days including today. Cloudflare
+recovery history can persist up to 30 more days.
+
 ### Viewing hosted analytics
 
 [Private Insights](https://telemetry.kontourai.io/insights) requires the owner's
-Cloudflare Access sign-in and shows exact received daily reports. Its source
-links include [nightly desktop release asset counts](https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop)
+Cloudflare Access sign-in. **Overview** compares 7, 28 or 42 closed UTC days
+with the preceding period. Switch between a line, bars and a daily table.
+By default this counts anonymous reports by arrival day. With the separate
+installation preview enabled, Overview shows opt-in activity by activity day
+and self-selected group. Gaps mean no linked report arrived for the day.
+A zero means a report arrived with none of the selected outcome. Comparison
+totals use only paired dates with a value on both sides. Check the paired
+count and provisional dates before drawing conclusions. The private export
+also includes exact-day returns by enrollment week and daily counts by base
+version. A first sighting does not prove an upgrade. Weekly active and returning counts always cover
+seven days. **Anonymous reports** keeps the original arrival totals separate.
+
+**Methodology** links to [nightly desktop release asset counts](https://api.github.com/repos/kontourai/station/releases/tags/nightly-desktop)
 and [npm CLI downloads](https://api.npmjs.org/downloads/point/last-month/@kontourai/station-cli).
 Downloads include automation, reinstalls and upgrades. They do not establish a
 successful installation. Rolling GitHub asset replacements reset asset counters.
 
+When the operator enables the hosted report-explorer Feature Preview, Private
+Insights offers a UTC arrival-date range, day/week/month grouping, and a single
+dimension/value breakdown. It can export the displayed query as CSV and save
+filter definitions in the owner's browser. View links carry filters in the URL
+fragment and still require owner sign-in; they contain no report data.
+The existing daily marginals cannot answer cross-dimension questions such as
+"which version did Linux installations use?" or follow one installation over time.
+This explorer changes no sender, consent, collection or retention behavior.
+
 [Public estimates](https://telemetry.kontourai.io/public/) add privacy noise to
-closed weeks. Even a displayed platform can be a noise false positive. Use
+closed weeks. Pick a published week for the breakdowns. Even a displayed
+platform can be a noise false positive. **Distribution** opens download
+history where snapshots are available. Use
 private reports for collection diagnosis; neither view counts unique people.
 The hosted Lite receiver gets no installation ID, so version adoption cannot
 be joined across days into individual retention or completed upgrades.
-The [opt-in installation analytics proposal](../design/opt-in-installation-analytics.md)
-records a possible separate mode; it does not change current collection.
+The separate [installation preview](../design/opt-in-installation-analytics.md)
+uses a different endpoint and its own explicit consent.
 
 The [Worker guide](../../deploy/telemetry-worker/README.md#view-the-dashboards)
 owns dashboard operation. Station owns the receiver and app metrics;

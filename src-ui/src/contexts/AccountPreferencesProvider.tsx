@@ -2,6 +2,7 @@ import type {
   AccountPreferences,
   AccountPreferencesPatch,
   AccountPreferencesUpdate,
+  AccountPreferencesView,
 } from '@kontourai/station-contracts/account-preferences';
 import {
   getAccountPreferences,
@@ -15,6 +16,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
+  type ContextType,
   type ReactNode,
   useCallback,
   useEffect,
@@ -70,20 +72,26 @@ export function AccountPreferencesProvider({
     [authority.namespace, scope?.authorityKey],
   );
   // biome-ignore lint/correctness/useExhaustiveDependencies: each request authority owns a separate pending-write queue.
-  const pending = useMemo(() => new Map<number, PendingWrite>(), [queryKey]);
+  const pending = useMemo<PendingWrites>(
+    () => new Map<number, PendingWrite>(),
+    [queryKey],
+  );
   const nextWrite = useRef(0);
   const [pendingVersion, publishPending] = useReducer(
     (value: number) => value + 1,
     0,
   );
+  interface PendingWrites extends Map<number, PendingWrite> {
+    pickerRevision?: string;
+  }
   type PendingWrite = AccountPreferencesUpdate & {
     apiBase: string;
     scope: NonNullable<typeof scope>;
     queryKey: typeof queryKey;
     client: typeof queryClient;
-    pending: Map<number, PendingWrite>;
+    pending: PendingWrites;
     id: number;
-    revision?: string;
+    picker?: { revision?: string };
     onResult?: (saved: boolean) => void;
   };
   const query = useQuery({
@@ -111,9 +119,8 @@ export function AccountPreferencesProvider({
         write.patch,
         {
           requestScope: write.scope,
-          ...(write.revision &&
-          Object.hasOwn(write.patch, 'modelPickerPreferences')
-            ? { headers: { 'If-Match': write.revision } }
+          ...(write.picker?.revision
+            ? { headers: { 'If-Match': write.picker.revision } }
             : {}),
         },
         write.onlyMissing,
@@ -123,14 +130,12 @@ export function AccountPreferencesProvider({
       await write.client.cancelQueries({ queryKey: write.queryKey });
     },
     onSuccess: async (data, write) => {
+      await write.client.cancelQueries({ queryKey: write.queryKey });
       write.pending.delete(write.id);
       write.onResult?.(true);
-      if (Object.hasOwn(write.patch, 'modelPickerPreferences'))
-        for (const queued of write.pending.values())
-          if (queued.revision === write.revision)
-            queued.revision = data.revision;
-      await write.client.cancelQueries({ queryKey: write.queryKey });
+      if (write.picker) write.picker.revision = data.revision;
       if (write.scope.isCurrent()) {
+        if (write.picker) write.pending.pickerRevision = data.revision;
         write.client.setQueryData(write.queryKey, data);
         publishPending();
       }
@@ -210,6 +215,20 @@ export function AccountPreferencesProvider({
         return;
       }
       const id = ++nextWrite.current;
+      const receipt = pending.pickerRevision;
+      // Continue from our receipt while React still binds the optimistic
+      // picker. Use the rendered revision if the cache holds a different read.
+      const picker = Object.hasOwn(patch, 'modelPickerPreferences')
+        ? ([...pending.values()].find((write) => write.picker)?.picker ?? {
+            revision:
+              receipt &&
+              receipt ===
+                queryClient.getQueryData<AccountPreferencesView>(queryKey)
+                  ?.revision
+                ? receipt
+                : query.data?.revision,
+          })
+        : undefined;
       const write: PendingWrite = {
         patch,
         onlyMissing,
@@ -220,10 +239,7 @@ export function AccountPreferencesProvider({
         pending,
         id,
         onResult,
-        revision:
-          [...pending.values()].find((item) =>
-            Object.hasOwn(item.patch, 'modelPickerPreferences'),
-          )?.revision ?? query.data?.revision,
+        picker,
       };
       pending.set(id, write);
       publishPending();
@@ -333,6 +349,67 @@ export function AccountPreferencesProvider({
       stopSettings();
     };
   }, []);
+  // About 30 components read this context. A value rebuilt on every render
+  // re-rendered all of them whenever this provider did, changed or not.
+  const status = !eligible
+    ? 'device'
+    : query.isError || readFailure
+      ? 'error'
+      : available
+        ? 'account'
+        : 'loading';
+  const saving = pending.size > 0;
+  const savingNonPickerPreferences = [...pending.values()].some(({ patch }) =>
+    Object.keys(patch).some((key) => key !== 'modelPickerPreferences'),
+  );
+  const retrying = eligible && query.fetchStatus !== 'idle';
+  const waitingForConnection =
+    pending.size > 0 && mutation.isPaused && !onlineManager.isOnline();
+  const error = mutation.isError;
+  const conflict =
+    mutation.isError &&
+    mutation.error instanceof StationHttpError &&
+    mutation.error.status === 409;
+  const data = available ? projected : undefined;
+  const pinsRefused = stationsRefusingPins.has(apiBase);
+  const resetMutation = mutation.reset;
+  const refetch = query.refetch;
+  const retry = useCallback(() => {
+    resetMutation();
+    void refetch();
+  }, [resetMutation, refetch]);
+  const value = useMemo<ContextType<typeof AccountPreferencesContext>>(
+    () => ({
+      status,
+      saving,
+      savingNonPickerPreferences,
+      retrying,
+      waitingForConnection,
+      error,
+      conflict,
+      data,
+      pinsRefused,
+      save,
+      whenSaved,
+      requestScope: scope,
+      retry,
+    }),
+    [
+      status,
+      saving,
+      savingNonPickerPreferences,
+      retrying,
+      waitingForConnection,
+      error,
+      conflict,
+      data,
+      pinsRefused,
+      save,
+      whenSaved,
+      scope,
+      retry,
+    ],
+  );
   if (
     eligible &&
     !readFailure &&
@@ -340,35 +417,7 @@ export function AccountPreferencesProvider({
   )
     return <StartupScreen message="Loading your preferences" />;
   return (
-    <AccountPreferencesContext.Provider
-      value={{
-        status: !eligible
-          ? 'device'
-          : query.isError || readFailure
-            ? 'error'
-            : available
-              ? 'account'
-              : 'loading',
-        saving: pending.size > 0,
-        retrying: eligible && query.fetchStatus !== 'idle',
-        waitingForConnection:
-          pending.size > 0 && mutation.isPaused && !onlineManager.isOnline(),
-        error: mutation.isError,
-        conflict:
-          mutation.isError &&
-          mutation.error instanceof StationHttpError &&
-          mutation.error.status === 409,
-        data: available ? projected : undefined,
-        pinsRefused: stationsRefusingPins.has(apiBase),
-        save,
-        whenSaved,
-        requestScope: scope,
-        retry: () => {
-          mutation.reset();
-          void query.refetch();
-        },
-      }}
-    >
+    <AccountPreferencesContext.Provider value={value}>
       {children}
     </AccountPreferencesContext.Provider>
   );

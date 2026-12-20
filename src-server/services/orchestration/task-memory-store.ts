@@ -33,6 +33,7 @@ import {
   type TaskSummaryRevision,
   taskSummaryRefusal,
 } from '@kontourai/station-contracts/task-memory';
+import { readProjectTaskRoomSourceSeal } from './project-task-room-source-seal.js';
 import type { SqliteDatabase } from './sqlite-database.js';
 
 export interface TaskMemoryIncarnation {
@@ -77,7 +78,7 @@ export type TaskSummaryUpdateResult =
       readonly current: TaskSummaryRevision | undefined;
     }
   | { readonly kind: 'refused'; readonly refusal: TaskMemoryRefusal }
-  /** `beforeCommit` answered false inside the transaction; nothing written. */
+  /** Commit authority changed or the Task room closed. Nothing was written. */
   | { readonly kind: 'stale' };
 
 export type TaskRecordWriteResult =
@@ -312,6 +313,10 @@ export interface TaskMemoryStore {
   /** Open-question counts per Task incarnation; Tasks with none are absent. */
   countOpenQuestions(
     incarnations: readonly TaskMemoryIncarnation[],
+    includeAutomation?: (
+      taskId: string,
+      mark: TaskRecordAutomationMark,
+    ) => boolean,
   ): Map<string, number>;
   /**
    * #5064: each Task incarnation's current summary text and when it was
@@ -492,12 +497,17 @@ export function createSqliteTaskMemoryStore(
 
   /** Runs `body` in one IMMEDIATE transaction after the authority re-check. */
   const transact = <T>(
-    beforeCommit: (() => boolean) | undefined,
+    input: Pick<WriteContext, 'projectId' | 'taskId' | 'beforeCommit'>,
     body: () => { commit: boolean; value: T },
   ): T | { kind: 'stale' } => {
     db.exec('BEGIN IMMEDIATE');
     try {
-      if (beforeCommit && !beforeCommit()) {
+      // A seal can arrive from a different connection after request admission.
+      // A closed room keeps its existing memory readable in place.
+      if (
+        (input.beforeCommit && !input.beforeCommit()) ||
+        readProjectTaskRoomSourceSeal(db, input)
+      ) {
         db.exec('ROLLBACK');
         return { kind: 'stale' };
       }
@@ -622,7 +632,7 @@ export function createSqliteTaskMemoryStore(
     write: TaskRecordWrite & { action: TaskMemoryRecord['action'] },
     mark: TaskRecordAutomationMark | undefined,
   ) =>
-    transact<TaskRecordWriteResult>(input.beforeCommit, () => {
+    transact<TaskRecordWriteResult>(input, () => {
       const refuse = (refusal: TaskMemoryRefusal) => ({
         commit: false,
         value: { kind: 'refused' as const, refusal },
@@ -823,7 +833,7 @@ export function createSqliteTaskMemoryStore(
         };
       const refusal = taskSummaryRefusal(input.text);
       if (refusal) return { kind: 'refused', refusal };
-      return transact<TaskSummaryUpdateResult>(input.beforeCommit, () => {
+      return transact<TaskSummaryUpdateResult>(input, () => {
         const current = readSummary(input);
         if ((current?.revision ?? 0) !== input.baseRevision)
           return { commit: false, value: { kind: 'stale-base', current } };
@@ -1070,58 +1080,54 @@ export function createSqliteTaskMemoryStore(
     },
 
     dismissLearningCandidate(input) {
-      const result = transact<TaskLearningDismissResult>(
-        input.beforeCommit,
-        () => {
-          const existing = readDismissal(input);
-          if (existing)
-            return {
-              commit: false,
-              value: { kind: 'already-dismissed', dismissal: existing },
-            };
-          // Any promotion row stops a dismissal (round 3 F1, kept in round
-          // 5): a version whose store left the Project is a closed review,
-          // not an open candidate, so nothing needs to dismiss it.
-          if (readPromotion(input))
-            return { commit: false, value: { kind: 'promoted' } };
-          const current = currentRecord(input, input.kind, input.key);
-          if (
-            !current ||
-            current.version !== input.version ||
-            current.state !== 'active' ||
-            current.importance !== 'standing'
-          )
-            return { commit: false, value: { kind: 'not-a-candidate' } };
-          const dismissal: TaskLearningDismissalRecord = {
-            kind: input.kind,
-            key: input.key,
-            version: input.version,
-            principalId: input.principalId,
-            dismissedAt: now().toISOString(),
+      return transact<TaskLearningDismissResult>(input, () => {
+        const existing = readDismissal(input);
+        if (existing)
+          return {
+            commit: false,
+            value: { kind: 'already-dismissed', dismissal: existing },
           };
-          db.prepare(
-            `INSERT INTO task_learning_dismissals (project_id, task_id,
+        // Any promotion row stops a dismissal (round 3 F1, kept in round
+        // 5): a version whose store left the Project is a closed review,
+        // not an open candidate, so nothing needs to dismiss it.
+        if (readPromotion(input))
+          return { commit: false, value: { kind: 'promoted' } };
+        const current = currentRecord(input, input.kind, input.key);
+        if (
+          !current ||
+          current.version !== input.version ||
+          current.state !== 'active' ||
+          current.importance !== 'standing'
+        )
+          return { commit: false, value: { kind: 'not-a-candidate' } };
+        const dismissal: TaskLearningDismissalRecord = {
+          kind: input.kind,
+          key: input.key,
+          version: input.version,
+          principalId: input.principalId,
+          dismissedAt: now().toISOString(),
+        };
+        db.prepare(
+          `INSERT INTO task_learning_dismissals (project_id, task_id,
                task_created_at, kind, record_key, version, principal_id,
                dismissed_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-          ).run(
-            input.projectId,
-            input.taskId,
-            input.taskCreatedAt,
-            dismissal.kind,
-            dismissal.key,
-            dismissal.version,
-            dismissal.principalId,
-            dismissal.dismissedAt,
-          );
-          return { commit: true, value: { kind: 'dismissed', dismissal } };
-        },
-      );
-      return result;
+        ).run(
+          input.projectId,
+          input.taskId,
+          input.taskCreatedAt,
+          dismissal.kind,
+          dismissal.key,
+          dismissal.version,
+          dismissal.principalId,
+          dismissal.dismissedAt,
+        );
+        return { commit: true, value: { kind: 'dismissed', dismissal } };
+      });
     },
 
     claimLearningPromotion(input) {
-      return transact<TaskLearningPromotionClaim>(input.beforeCommit, () => {
+      return transact<TaskLearningPromotionClaim>(input, () => {
         if (readDismissal(input))
           return { commit: false, value: { kind: 'dismissed' } };
         const row = readPromotion(input);
@@ -1232,7 +1238,7 @@ export function createSqliteTaskMemoryStore(
       return summaries;
     },
 
-    countOpenQuestions(incarnations) {
+    countOpenQuestions(incarnations, includeAutomation) {
       const counts = new Map<string, number>();
       const wanted = new Map(
         incarnations.map((entry) => [entry.taskId, entry.taskCreatedAt]),
@@ -1242,23 +1248,41 @@ export function createSqliteTaskMemoryStore(
         const chunk = ids.slice(start, start + COUNT_CHUNK);
         const rows = db
           .prepare(
-            `SELECT v.task_id, v.task_created_at, COUNT(*) AS count
+            `SELECT v.task_id, v.task_created_at, m.run_id, m.wait_id, COUNT(*) AS count
                FROM task_record_versions v
+               LEFT JOIN task_record_automation_marks m ON m.task_id = v.task_id
+                 AND m.task_created_at = v.task_created_at AND m.record_key = v.record_key
               WHERE v.task_id IN (${chunk.map(() => '?').join(', ')})
                 AND v.kind = 'question' AND v.state = 'open'
                 AND ${IS_CURRENT_VERSION}
-              GROUP BY v.task_id, v.task_created_at`,
+              GROUP BY v.task_id, v.task_created_at, m.run_id, m.wait_id`,
           )
           .all(...chunk) as Array<{
           task_id: string;
           task_created_at: string;
+          run_id: string | null;
+          wait_id: string | null;
           count: number;
         }>;
         // Only the incarnation asked about: an earlier one's questions
         // belong to a Task that no longer exists.
-        for (const row of rows)
-          if (wanted.get(row.task_id) === row.task_created_at)
-            counts.set(row.task_id, Number(row.count));
+        for (const row of rows) {
+          if (wanted.get(row.task_id) !== row.task_created_at) continue;
+          if (
+            row.run_id !== null &&
+            row.wait_id !== null &&
+            includeAutomation &&
+            !includeAutomation(row.task_id, {
+              runId: row.run_id,
+              waitId: row.wait_id,
+            })
+          )
+            continue;
+          counts.set(
+            row.task_id,
+            (counts.get(row.task_id) ?? 0) + Number(row.count),
+          );
+        }
       }
       return counts;
     },

@@ -1,0 +1,15 @@
+{
+  "path": ".github/pr-evidence/lazy-route-recovery/README.md",
+
+  "kind": "historical",
+
+  "state": "classified",
+
+  "summary": "Before and after Chromium captures for #1302 and #1712 of lazy surface failure rows, at 1440 and 390 pixels in both themes: the generic failure text before, and rows that name Inbox and Chat actions with a working Retry after. Added on 2026-11-18 by commit e1c959f59c (PR #5219, fix(ui): identify lazy surface failures and preserve retry).",
+
+  "limits": "Historical record only. The captures were not re-taken and the journey was not re-run for this classification. The note says authenticated first-run, native and hosted Gallery journeys are separate verification surfaces.",
+
+  "sources": [],
+
+  "checks": []
+}

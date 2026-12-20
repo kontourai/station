@@ -8,6 +8,7 @@ import type { useHostRequestAuthorityScope } from './ApiBaseContext';
 interface PreferenceState {
   status: 'loading' | 'account' | 'device' | 'error';
   saving: boolean;
+  savingNonPickerPreferences?: boolean;
   retrying: boolean;
   waitingForConnection: boolean;
   error: boolean;

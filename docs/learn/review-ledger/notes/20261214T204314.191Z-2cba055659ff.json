@@ -1,0 +1,7 @@
+{
+  "revision": "228cdf7b71655b6cacd57859a4105f3bfc18af33",
+
+  "notes": [
+    {"path":"docs/guides/self-configuring-agent.md","note":"Reviewed watch_pull_request_status against subscribeStatus and its runtime test after merging #6422. The watch still requires enabled feedback, one matching linked identity and a supported provider. It passes the source, Project, wait options and poller baseline to startPullRequestWatch. Only the search caller passes the search purpose to snapshotsForConversations, which reads cached observations with peek. This leaves watch ownership, options and baseline delivery unchanged. Source review only, without a live forge session.","inputs":["docs/guides/self-configuring-agent.md","src-server/runtime/routes/runtime-pull-request-feedback.ts"]}
+  ]
+}

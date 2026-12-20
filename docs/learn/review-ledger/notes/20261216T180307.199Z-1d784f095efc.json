@@ -1,0 +1,7 @@
+{
+  "revision": "4a28bddf27bc059b9957e3155781de8ba0e1365c",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Reviewed the linked pull request card and its ordering test. Expanding the remaining entries exposes the settled pull request after open and unavailable entries. The guide still describes the correct draft and refresh behavior.","inputs":["docs/user/settings.md","src-ui/src/views/standing-agents/__tests__/OrbitPullRequests.test.tsx"]}
+  ]
+}

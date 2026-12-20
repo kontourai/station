@@ -1,0 +1,51 @@
+{
+  "revision": "61d6bde9b79e7cecf41b53361a24757c18b05521",
+
+  "notes": [
+    {"path":"docs/glossary.md","note":"Distinguished preview Work, Setup and Usage from classic Chat inventory and retained answer Basis. Checked inspector tab hierarchy and placement.","inputs":["docs/glossary.md"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Qualified the whole-chat entry by preview and host scope. Confirmed the compact view, default menu and answer Basis entry remain separate.","inputs":["docs/design/chat-composer.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked More to Work against the shared action builder, inline inspector and mobile reader jump. Preserved the historic default placement description.","inputs":["docs/design/placement.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Checked the pushed Work sheet and inline inspector with Chromium at 390px and 1440px. The classic inventory surfaces remain available outside that preview.","inputs":["docs/guides/responsive-ui.md","src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Traced the feature flag and host guard through ChatDock, ChatMessageList and ChatWork. Checked the whole chat, latest answer, file jump and handoff controls in scripted Chromium. Inspected output and keep affordances only. No live writes or native device evidence.","inputs":["docs/user/getting-started.md","src-ui/src/components/chat-dock/ChatDock.tsx","src-ui/src/components/conversation/SessionReaderBinding.tsx","src-ui/src/components/chat/ChatWork.tsx","src-ui/src/components/chat-dock/chatHeaderActions.ts","src-ui/src/components/coding-layout/ChatCodingInspectorPanel.tsx"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Checked the shared TurnFiles viewer and file history union. The letter identifies the latest observed operation. Chromium exercises a rename across two Sessions and an explicit revision review. No checkout mutation or automatic acceptance.","inputs":["docs/user/workspace-checkpoints.md","src-ui/src/components/chat/TurnWork.tsx","src-ui/src/components/chat/turnWorkModel.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/pane-relationships.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/shell-plugins-distributions.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/plugins.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/guides/responsive-ui.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/reference/config.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/concepts.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/user/personal-boards.md","note":"Reviewed the cited dock claims against the Chat workspace preview delta. Editable host chats on the Chats route can open Work from More or the inspector. The overlay and inline paths share the same tab selection and existing delegated activity. Updated the user, placement, composer and responsive wording. No change to send, composer, plug-in, layout, configuration, terminal or public API ownership.","inputs":["src-ui/src/components/chat-dock/ChatDock.tsx"]},
+
+    {"path":"docs/design/ai-ui-bridge-expansion.md","note":"The reader supplies existing visit, approval, paging and turn state to Work as well as Jump to a turn. Checked the composer, placement, bridge and user claims. No change to message projection, submission, or the reader's scroll ownership. Chromium exercises the real reader and inspector with fixture data.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The reader supplies existing visit, approval, paging and turn state to Work as well as Jump to a turn. Checked the composer, placement, bridge and user claims. No change to message projection, submission, or the reader's scroll ownership. Chromium exercises the real reader and inspector with fixture data.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"The reader supplies existing visit, approval, paging and turn state to Work as well as Jump to a turn. Checked the composer, placement, bridge and user claims. No change to message projection, submission, or the reader's scroll ownership. Chromium exercises the real reader and inspector with fixture data.","inputs":["src-ui/src/components/chat/ChatMessageList.tsx"]},
+
+    {"path":"docs/user/getting-started.md","note":"Checked the shared binding and the Chats reader. Only this dock's inspector receives its Work outlet. Existing session links and message anchors are unchanged.","inputs":["src-ui/src/components/conversation/SessionReaderBinding.tsx"]},
+
+    {"path":"CONTEXT-MAP.md","note":"Checked Work terminology in context. Work is a Chats inspector tab behind the preview. No new persisted domain object or responsibility area is introduced.","inputs":["docs/glossary.md"]},
+
+    {"path":"CONTEXT.md","note":"Checked Work terminology in context. Work is a Chats inspector tab behind the preview. No new persisted domain object or responsibility area is introduced.","inputs":["docs/glossary.md"]}
+  ]
+}

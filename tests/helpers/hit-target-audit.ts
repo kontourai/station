@@ -1,8 +1,8 @@
 /**
  * A page-side audit of every control's touch target under `#root`, for
  * `page.evaluate`. A target is the control's box widened by an absolutely
- * positioned `::before`/`::after` (the sheets' 44px hit-area idiom, centred on
- * the control), then CUT by every ancestor that hides overflow — a hit area a
+ * positioned `::before`/`::after`, then CUT by every ancestor that hides
+ * overflow — a hit area a
  * clipping ancestor hides receives no touch, so an unclipped measure would
  * pass a control a finger cannot press. Reports controls a clip hides
  * entirely (laid out but unreachable), targets under 44px either way, and
@@ -16,10 +16,19 @@
  * when that box is clipped away, and its target is no larger than that box.
  * An `auto`/`scroll` box that does not scroll is a clip like `hidden`.
  *
- * Known limits, not modelled: a `clip-path` or `contain: paint` ancestor
- * clips without hiding overflow, so its cut is not applied; and a hit-area
- * pseudo-element is assumed centred on its control (the idiom here), so an
- * offset one is measured as if it were centred.
+ * Paint containment clips too: an ancestor whose computed `contain` includes
+ * `paint` (or `strict`/`content`, which imply it) cuts at its padding box on
+ * both axes whatever its overflow, even visible, and it clips `position:
+ * fixed` descendants as well, being their containing block.
+ *
+ * Known limits, not modelled: an overflow clip without paint containment
+ * cuts the target and its scroll reach at its border box, though the
+ * browser clips at the padding box (only the painted overlap uses the
+ * padding box), so a clipping border is credited as target; a `clip-path`
+ * ancestor clips without hiding overflow, so its cut is not applied;
+ * `overflow-clip-margin` is not added to a clip edge; and a hit-area
+ * pseudo-element is assumed centred on its control unless it fills a
+ * positioned ancestor, as stretched row links do.
  */
 import { STABLE_ANCHOR_SOURCE } from './stable-anchor';
 
@@ -83,11 +92,22 @@ export interface HitTargetAudit {
   }>;
 }
 
+/**
+ * A layer that covers what is behind it rather than competing with it: a
+ * modal (`aria-modal`, a modal `<dialog>`) or the expanded chat dock. A
+ * collapsed chat dock is a bar.
+ */
+export const COVERING_SHEET_SELECTOR =
+  '[aria-modal="true"], dialog:modal, .chat-dock:not(.is-collapsed)';
+
 export const HIT_TARGET_AUDIT = `(() => {
   ${STABLE_ANCHOR_SOURCE}
   const root = document.getElementById('root');
   const clips = (value) => value === 'hidden' || value === 'clip';
   const scrolls = (value) => value === 'auto' || value === 'scroll';
+  // contain: paint (strict and content include it) clips its descendants to
+  // the padding box whatever its overflow says.
+  const paintContained = (style) => /\\b(paint|strict|content)\\b/.test(style.contain || '');
   // One axis of the walk: clips cut the control until the first scroller that
   // really scrolls; after it they cut that scroller's visible box (reach).
   const step = (axis, overflow, lo, hi, scrollable) => {
@@ -114,38 +134,74 @@ export const HIT_TARGET_AUDIT = `(() => {
   });
   const all = interactive.map((el) => {
     const r = el.getBoundingClientRect();
-    let w = r.width, h = r.height;
-    for (const pseudo of ['::before', '::after']) {
-      const cs = getComputedStyle(el, pseudo);
-      if (cs.content !== 'none' && cs.position === 'absolute') {
-        const pw = parseFloat(cs.width), ph = parseFloat(cs.height);
-        if (pw > w) w = pw;
-        if (ph > h) h = ph;
-      }
-    }
     const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
     const x = { lo: -Infinity, hi: Infinity, reach: null };
     const y = { lo: -Infinity, hi: Infinity, reach: null };
-    const painted = { l: cx - w / 2, r: cx + w / 2, t: cy - h / 2, b: cy + h / 2 };
+    const target = { l: r.left, r: r.right, t: r.top, b: r.bottom };
+    for (const pseudo of ['::before', '::after']) {
+      const cs = getComputedStyle(el, pseudo);
+      if (cs.content === 'none' || cs.position !== 'absolute') continue;
+      const width = parseFloat(cs.width), height = parseFloat(cs.height);
+      // A stretched link fills its containing block. Centring that same
+      // rectangle on the title would displace the hit area into nearby rows.
+      const container = el.offsetParent;
+      if (container &&
+          getComputedStyle(el).position === 'static' &&
+          cs.top === '0px' && cs.right === '0px' &&
+          cs.bottom === '0px' && cs.left === '0px' &&
+          cs.margin === '0px' && cs.transform === 'none' &&
+          Math.abs(width - container.clientWidth) < 1 &&
+          Math.abs(height - container.clientHeight) < 1) {
+        const box = container.getBoundingClientRect();
+        const scaleX = box.width / container.offsetWidth;
+        const scaleY = box.height / container.offsetHeight;
+        const left = box.left + (container.clientLeft - container.scrollLeft) * scaleX;
+        const top = box.top + (container.clientTop - container.scrollTop) * scaleY;
+        target.l = Math.min(target.l, left);
+        target.r = Math.max(target.r, left + width * scaleX);
+        target.t = Math.min(target.t, top);
+        target.b = Math.max(target.b, top + height * scaleY);
+      } else {
+        if (width > target.r - target.l) {
+          target.l = cx - width / 2;
+          target.r = cx + width / 2;
+        }
+        if (height > target.b - target.t) {
+          target.t = cy - height / 2;
+          target.b = cy + height / 2;
+        }
+      }
+    }
+    const painted = { ...target };
     for (let a = el.parentElement; a; a = a.parentElement) {
       const cs = getComputedStyle(a);
       const ar = a.getBoundingClientRect();
       const scaleX = ar.width / a.offsetWidth, scaleY = ar.height / a.offsetHeight;
+      const padding = {
+        l: ar.left + a.clientLeft * scaleX, r: ar.left + (a.clientLeft + a.clientWidth) * scaleX,
+        t: ar.top + a.clientTop * scaleY, b: ar.top + (a.clientTop + a.clientHeight) * scaleY,
+      };
+      const paint = paintContained(cs);
       // Overlap uses today's painted area; target size still credits scroll reach.
-      if (clips(cs.overflowX) || scrolls(cs.overflowX)) {
-        painted.l = Math.max(painted.l, ar.left + a.clientLeft * scaleX);
-        painted.r = Math.min(painted.r, ar.left + (a.clientLeft + a.clientWidth) * scaleX);
+      if (paint || clips(cs.overflowX) || scrolls(cs.overflowX)) {
+        painted.l = Math.max(painted.l, padding.l);
+        painted.r = Math.min(painted.r, padding.r);
       }
-      if (clips(cs.overflowY) || scrolls(cs.overflowY)) {
-        painted.t = Math.max(painted.t, ar.top + a.clientTop * scaleY);
-        painted.b = Math.min(painted.b, ar.top + (a.clientTop + a.clientHeight) * scaleY);
+      if (paint || clips(cs.overflowY) || scrolls(cs.overflowY)) {
+        painted.t = Math.max(painted.t, padding.t);
+        painted.b = Math.min(painted.b, padding.b);
       }
-      step(x, cs.overflowX, ar.left, ar.right, a.scrollWidth > a.clientWidth + 1);
-      step(y, cs.overflowY, ar.top, ar.bottom, a.scrollHeight > a.clientHeight + 1);
+      // A paint-contained box clips at its padding box whatever its
+      // overflow: visible becomes a hard clip, and a scroller keeps its reach
+      // rule within that box. Overflow alone still cuts at the border box.
+      const edgeX = paint ? [padding.l, padding.r] : [ar.left, ar.right];
+      const edgeY = paint ? [padding.t, padding.b] : [ar.top, ar.bottom];
+      step(x, paint && cs.overflowX === 'visible' ? 'clip' : cs.overflowX, edgeX[0], edgeX[1], a.scrollWidth > a.clientWidth + 1);
+      step(y, paint && cs.overflowY === 'visible' ? 'clip' : cs.overflowY, edgeY[0], edgeY[1], a.scrollHeight > a.clientHeight + 1);
       if (a === root) break;
     }
-    const l = Math.max(cx - w / 2, x.lo), rr = Math.min(cx + w / 2, x.hi);
-    const t = Math.max(cy - h / 2, y.lo), b = Math.min(cy + h / 2, y.hi);
+    const l = Math.max(target.l, x.lo), rr = Math.min(target.r, x.hi);
+    const t = Math.max(target.t, y.lo), b = Math.min(target.b, y.hi);
     const reachSpan = (axis) => (axis.reach ? axis.reach[1] - axis.reach[0] : Infinity);
     // A control a clip hides entirely is not on screen to press: it is
     // reported, not skipped, so a clip that swallows a control fails the audit.
@@ -185,7 +241,7 @@ export const HIT_TARGET_AUDIT = `(() => {
   // credited: a bar over content that could scroll clear is still reported,
   // which errs conservative (attempts to model scroll clearance kept hiding
   // real defects). A collapsed chat dock is a bar.
-  const SHEET = '[aria-modal="true"], dialog:modal, .chat-dock:not(.is-collapsed)';
+  const SHEET = ${JSON.stringify(COVERING_SHEET_SELECTOR)};
   // meet is what a press lands on at the centre of the two targets'
   // intersection. Content partly behind a sheet (its centre still visible
   // above an expanded dock) loses only the covered part, where the sheet is

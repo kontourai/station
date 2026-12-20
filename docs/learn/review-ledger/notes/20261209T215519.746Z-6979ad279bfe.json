@@ -1,0 +1,45 @@
+{
+  "revision": "ed23a17e1b262a842e38c2708565ead855bcfd8b",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the Task route through the existing graph and dispatcher. The new typed worktree refusal carries the old path through the same owner.","inputs":["docs/architecture/module-map.md","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-dispatcher.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Checked that refusing a locked previous worktree happens before provider admission. The authority scope and dispatch recovery still follow the documented path.","inputs":["docs/design/channel-home-authority.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Task dispatch HTTP path used by the documented start flows. The worktree refusal occurs before a Session starts.","inputs":["docs/design/chat-composer.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/design/isolated-agent-runs.md","note":"Checked the locked and unlocked cases with real Git. Reviewed the live-checkout refusal and verified that missing folder cleanup keeps locked records.","inputs":["docs/design/isolated-agent-runs.md","packages/contracts/src/workspace-isolation.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/runtime/bootstrap/__tests__/project-worktree-chat-route.test.ts","src-server/services/projects/__tests__/worktree-output-settlement.test.ts","src-server/services/projects/worktree-output-settlement-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/design/task-dispatcher.md","note":"Checked the typed previous worktree refusal in preflight and recurring Task start. Both preserve the documented ownership and compensation rules.","inputs":["docs/design/task-dispatcher.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/design/terminal.md","note":"Checked the API reference edit and the worktree route it describes. Terminal routes and their authority are untouched.","inputs":["docs/design/terminal.md","docs/reference/api.md"]},
+
+    {"path":"docs/design/work-plane-composition.md","note":"Traced the worktree refusal through the existing dispatch outcome. The graph retains Task identity and the dispatcher still owns admission.","inputs":["docs/design/work-plane-composition.md","src-server/services/projects/task-dispatcher.ts"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"Checked the edited API reference against the JSON response from Task dispatch and worktree inspection. The documented integration entry points remain accurate.","inputs":["docs/guides/integrating-station.md","docs/reference/api.md"]},
+
+    {"path":"docs/guides/knowledge.md","note":"Checked the new kept-worktree label assertion. It exercises Chat workspace settings and leaves Knowledge and Sources coverage accurate.","inputs":["docs/guides/knowledge.md","src-ui/src/__tests__/ProjectSettingsView.test.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked ordinary Task dispatch refusal, the Board toast, and the Details alert. Compared the restored list frame with main at desktop and phone widths.","inputs":["docs/guides/starter-work.md","src-server/services/projects/task-graph-service.ts","src-ui/src/__tests__/ProjectTasksSection.test.tsx","src-ui/src/views/ProjectPage.css","src-ui/src/views/project-page/ProjectTasksSection.tsx"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Compared the running Project Tasks list with the framing rule on main. The walkthrough still matches the normal list and details views.","inputs":["docs/learn/walkthroughs.md","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/learn/media/project-with-task.png","note":"Checked the pictured Task list against the running view. The list frame matches main at both widths, including minimum height, border, radius and background.","inputs":["docs/learn/media/project-with-task.png","src-ui/src/views/ProjectPage.css"]},
+
+    {"path":"docs/reference/api.md","note":"Checked the live-checkout inspection and the matching 409 codes through the real-Git route. Reviewed the optional cleanup preservation field and Task dispatch details.","inputs":["docs/reference/api.md","src-server/routes/orchestration/tasks.ts","src-server/routes/orchestration/worktree-output-settlement.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Checked the additive inspection state and refusal codes against their route and UI callers. The old inspection states remain supported.","inputs":["docs/reference/contracts.md","packages/contracts/src/workspace-isolation.ts","src-server/services/projects/task-graph-service.ts","src-server/services/projects/worktree-provisioning-service.ts"]},
+
+    {"path":"docs/reference/project-task-room-collaboration-acceptance.md","note":"Checked that the new refusal is limited to Task worktree preparation. It leaves the documented Task room collaboration and browser fixture paths intact.","inputs":["docs/reference/project-task-room-collaboration-acceptance.md","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked that the SDK preserves the Task error envelope and its worktree path. Dispatch signatures and success data remain accurate.","inputs":["docs/reference/sdk.md","src-server/routes/orchestration/tasks.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Reviewed how the Task graph and dispatcher return a worktree refusal before engine start. Tasks keep the same execution and discussion ownership.","inputs":["docs/reference/station-docs.md","src-server/services/projects/task-dispatcher.ts","src-server/services/projects/task-graph-service.ts"]},
+
+    {"path":"docs/reference/task-basis-mcp-app.md","note":"Checked that the changed Task route response applies to dispatch. The documented Basis reads and its authority boundaries are unaffected.","inputs":["docs/reference/task-basis-mcp-app.md","src-server/routes/orchestration/tasks.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Verified the Task Details message and separate path at both widths. Checked the cleanup label and the different-checkout refusal against their rendered and route tests.","inputs":["docs/user/getting-started.md","src-server/routes/orchestration/tasks.ts","src-ui/src/views/ProjectPage.css","src-ui/src/views/project-settings/ProjectKeptWorktrees.tsx"]},
+
+    {"path":"packages/sdk/README.md","note":"Checked the dispatch client still reads the same API envelope. The new refusal detail is carried by its existing typed HTTP error.","inputs":["packages/sdk/README.md","src-server/routes/orchestration/tasks.ts"]}
+  ]
+}

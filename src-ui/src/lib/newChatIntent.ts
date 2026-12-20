@@ -1,10 +1,31 @@
 import {
+  AUTOPILOT_MAX_DURATION_SECONDS,
+  AUTOPILOT_MIN_DURATION_SECONDS,
+} from '@kontourai/station-contracts/autopilot';
+import {
   type ApprovalMode,
   isApprovalMode,
 } from '@kontourai/station-contracts/provider';
+import type { WorkspaceIsolationMode } from '@kontourai/station-contracts/workspace-isolation';
 import { isRecord } from '../utils/isRecord';
 import type { NewChatModelChoice } from '../utils/modelCapabilities';
 
+export interface StartAutopilot {
+  stationKey: string;
+  seconds: number;
+}
+
+export const MANAGE_FLEET_EVENT = 'station:manage-fleet';
+/** Home cancels ordinary Fleet navigation when it takes the draft along
+ * or needs the sender to resolve a blocker first. */
+export interface FleetRequest {
+  blocked?: 'starting' | 'hidden' | 'project';
+}
+declare global {
+  interface WindowEventMap {
+    [MANAGE_FLEET_EVENT]: CustomEvent<FleetRequest>;
+  }
+}
 export const OPEN_NEW_CHAT_EVENT = 'station:open-new-chat';
 
 /**
@@ -19,6 +40,8 @@ export interface NewChatStartSelection {
   model?: NewChatModelChoice;
   /** The Permissions chip's pick, queued on the chat that starts. */
   approvalMode?: ApprovalMode;
+  autopilot?: StartAutopilot;
+  workspaceMode?: WorkspaceIsolationMode;
 }
 
 /**
@@ -165,6 +188,8 @@ export type NewChatHandoff =
   | { kind: 'repair'; agentSlug: string; route: NewChatHandoffRoute }
   /** Set up a connection when there is no Agent yet to repair. */
   | { kind: 'connections' }
+  | { kind: 'fleet' }
+  | { kind: 'memory' }
   | { kind: 'skills' };
 
 /** How the dock's New chat closed: a chat started, or it was dismissed. */
@@ -274,21 +299,23 @@ const DOCK_LISTEN_FRAMES = 90;
 /**
  * Hand a draft to a dock, showing one first when none is listening: `showChat`
  * reveals the Chat page or dock, and the intent is offered again on each frame
- * until a dock takes it. Resolves `true` once a dock took it and `false` when
- * none did within `frames` (frames only pass while the page is visible, so a
- * tab opened in the background waits for the person to look at it).
+ * until a dock takes it. Resolves `false` if the request is no longer current
+ * or the frame budget expires. A background tab waits for visible frames.
  */
 export function openNewChatDraft(
   intent: NewChatIntent,
-  showChat: () => void,
+  showChat: (() => void) | undefined,
   frames = DOCK_LISTEN_FRAMES,
+  isCurrent = () => true,
 ): Promise<boolean> {
+  if (!isCurrent()) return Promise.resolve(false);
   if (dispatchNewChatIntent(intent)) return Promise.resolve(true);
-  showChat();
+  showChat?.();
   return new Promise((resolve) => {
     let waited = 0;
     const retry = () => {
-      if (dispatchNewChatIntent(intent)) resolve(true);
+      if (!isCurrent()) resolve(false);
+      else if (dispatchNewChatIntent(intent)) resolve(true);
       else if (++waited >= frames) resolve(false);
       else requestAnimationFrame(retry);
     };
@@ -326,7 +353,31 @@ function optionalString(value: unknown): string | undefined | null {
 /** A malformed selection is refused whole, never partly applied. */
 function readSelection(value: unknown): NewChatStartSelection | undefined {
   if (!isRecord(value)) return undefined;
-  const { context, agentSlug, model, approvalMode } = value;
+  const { context, agentSlug, model, approvalMode, autopilot, workspaceMode } =
+    value;
+  if (
+    workspaceMode !== undefined &&
+    workspaceMode !== 'shared' &&
+    workspaceMode !== 'worktree'
+  )
+    return undefined;
+  let startAutopilot: StartAutopilot | undefined;
+  if (autopilot !== undefined) {
+    if (
+      !isRecord(autopilot) ||
+      typeof autopilot.stationKey !== 'string' ||
+      !autopilot.stationKey ||
+      typeof autopilot.seconds !== 'number' ||
+      !Number.isInteger(autopilot.seconds) ||
+      autopilot.seconds < AUTOPILOT_MIN_DURATION_SECONDS ||
+      autopilot.seconds > AUTOPILOT_MAX_DURATION_SECONDS
+    )
+      return undefined;
+    startAutopilot = {
+      stationKey: autopilot.stationKey,
+      seconds: autopilot.seconds,
+    };
+  }
   if (typeof context !== 'string' || !context) return undefined;
   if (approvalMode !== undefined && !isApprovalMode(approvalMode))
     return undefined;
@@ -369,6 +420,8 @@ function readSelection(value: unknown): NewChatStartSelection | undefined {
     ...(slug ? { agentSlug: slug } : {}),
     ...(choice ? { model: choice } : {}),
     ...(approvalMode !== undefined ? { approvalMode } : {}),
+    ...(workspaceMode ? { workspaceMode } : {}),
+    ...(startAutopilot ? { autopilot: startAutopilot } : {}),
   };
 }
 
@@ -401,8 +454,14 @@ function readBinding(value: unknown): NewChatStartBinding | undefined {
 
 function readHandoff(value: unknown): NewChatHandoff | undefined {
   if (!isRecord(value)) return undefined;
-  if (value.kind === 'skills') return { kind: 'skills' };
-  if (value.kind === 'connections') return { kind: 'connections' };
+  const { kind } = value;
+  if (
+    kind === 'memory' ||
+    kind === 'skills' ||
+    kind === 'connections' ||
+    kind === 'fleet'
+  )
+    return { kind };
   const route = NEW_CHAT_HANDOFF_ROUTES.find((entry) => entry === value.route);
   if (
     value.kind === 'repair' &&

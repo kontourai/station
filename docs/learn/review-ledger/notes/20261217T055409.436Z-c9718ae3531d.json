@@ -1,0 +1,7 @@
+{
+  "revision": "c77df1e048184a04d2a0e18c1225c0fb15acddca",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"task-first-home and default-agent-workflow cover the same journeys; selectors moved to the shared picker and the reply trigger name.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/default-agent-workflow.spec.ts","tests/task-first-home.spec.ts"]}
+  ]
+}

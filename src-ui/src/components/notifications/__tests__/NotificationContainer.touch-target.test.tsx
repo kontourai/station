@@ -379,7 +379,7 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
       return `<!doctype html><html data-theme="${theme}"><head><meta name="viewport" content="width=device-width, initial-scale=1.0" /><style>${buildFixtureCss()}</style></head><body>${markup}</body></html>`;
     }
 
-    test('on a phone the one link starts where the message starts, and the menu is a ghost icon with a 44px hit area', async () => {
+    test('on a phone a short message keeps its one link on its own line, and the menu is a ghost icon with a 44px hit area', async () => {
       const now = Date.now();
       notifications = [
         {
@@ -417,10 +417,9 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
           const style = getComputedStyle(menu);
           const hit = getComputedStyle(menu, '::before');
           return {
-            message: rect('.toast-card__message').left,
-            link: rect('.toast-card__action--link').left,
-            linkWidth: rect('.toast-card__action--link').width,
-            actionsWidth: rect('.toast-card__actions').width,
+            message: rect('.toast-card__message'),
+            link: rect('.toast-card__action--link'),
+            cardWidth: rect('[data-testid="toast-card"]').width,
             menuBorder: style.borderTopWidth,
             menuBackground: style.backgroundColor,
             menuHeight: menu.getBoundingClientRect().height,
@@ -433,9 +432,17 @@ describe.skipIf(!chromiumAvailable || wslQuarantinedHost)(
             ),
           };
         });
-        expect(m.link).toBeCloseTo(m.message, 0);
+        // A message that fits keeps its link on its line, after the words; a
+        // long one drops the actions under it (phone-shell-polish).
+        expect(m.link.left).toBeGreaterThanOrEqual(m.message.right - 0.5);
+        expect(
+          Math.abs(
+            (m.link.top + m.link.bottom) / 2 -
+              (m.message.top + m.message.bottom) / 2,
+          ),
+        ).toBeLessThan(4);
         // Not stretched across the row: a link is as wide as its words.
-        expect(m.linkWidth).toBeLessThan(m.actionsWidth / 2);
+        expect(m.link.width).toBeLessThan(m.cardWidth / 2);
         expect(m.menuBorder).toBe('0px');
         expect(m.menuBackground).toBe('rgba(0, 0, 0, 0)');
         expect(m.hitWidth).toBeGreaterThanOrEqual(44);

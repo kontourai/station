@@ -1,0 +1,19 @@
+{
+  "revision": "a01ce88bc894bf79b7eb4cb9fe9aad0a4b34aa25",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Traced the palette's support actions through the shared event module to the existing deferred hosts. The destination registry, command routes and dialog ownership follow the previous module boundaries.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Checked the command palette test for Report a problem against the shared event receiver. The test still clicks the registered command and observes the report event. Empty-state destination projection uses the same registry.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-ui/src/__tests__/CommandPalette.test.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the Help menu dispatch after consolidating its support events. Prompt selection still follows the existing composer callback. Troubleshoot with an agent and Report a problem still go to their respective hosts.","inputs":["docs/design/chat-composer.md","src-ui/src/components/header/HelpMenu.tsx"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Followed the Help and palette troubleshoot dispatch and the unavailable-agent Report a problem fallback. Both retain their existing event names and receivers. Error facts still pass through TroubleshootHost's bounded seed builder before preparation.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/components/troubleshoot/useStartTroubleshoot.ts","src-ui/src/lib/troubleshootEvents.ts"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked the palette support actions in the cited source after their import change. The registrations, platform guards and route handlers for desktop and tray features retain their existing owners.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the command palette registry after consolidating the support imports. The existing keyboard and toolbar entry points, destination matching, and Report a problem and Troubleshoot with an agent actions use the same registrations.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/sdk.md","note":"Traced the command palette support dispatches to their deferred shell hosts. The paths use the existing SDK for troubleshoot preparation and keep the public SDK surface and request shapes.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]}
+  ]
+}

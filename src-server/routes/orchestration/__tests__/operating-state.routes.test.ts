@@ -6,7 +6,10 @@ import {
 import { Hono } from 'hono';
 import { describe, expect, test, vi } from 'vitest';
 
-vi.mock('../../../capabilities/station-intent-bindings.js', () => ({
+vi.mock('../../../capabilities/station-intent-bindings.js', async (actual) => ({
+  ...(await actual<
+    typeof import('../../../capabilities/station-intent-bindings.js')
+  >()),
   createStationHostIntentBindings: vi.fn(),
 }));
 vi.mock('../../../capabilities/station-board-intent.js', () => ({
@@ -360,6 +363,52 @@ describe('operating-state routes', () => {
     expect(deps.getDispatchOwner?.()).toEqual({
       ownerUserId: 'human:local:operator',
       ownerAttribution: 'unattributed-agent',
+    });
+  });
+
+  test('POST /intent returns a Task worktree refusal as a conflict with its code and path', async () => {
+    const { createStationHostIntentBindings: bind } = await vi.importActual<
+      typeof import('../../../capabilities/station-intent-bindings.js')
+    >('../../../capabilities/station-intent-bindings.js');
+    const { resolveAndExecuteStationBoardIntent: run } = await vi.importActual<
+      typeof import('../../../capabilities/station-board-intent.js')
+    >('../../../capabilities/station-board-intent.js');
+    const reason = "Git did not finish creating this Task's worktree.";
+    const worktreeRefusal = {
+      code: 'task-worktree-create-unfinished',
+      worktreePath: '/work/previous',
+    } as const;
+    const dispatch = vi
+      .fn()
+      .mockResolvedValue({ kind: 'failed', reason, worktreeRefusal });
+    vi.mocked(createStationHostIntentBindings).mockImplementationOnce((deps) =>
+      bind({ ...deps, taskDispatcher: { dispatch } as never }),
+    );
+    vi.mocked(resolveAndExecuteStationBoardIntent).mockImplementationOnce(run);
+    const { app } = createApp();
+    const response = await app.request(
+      '/api/projects/demo/operating-state/intent',
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          consent: true,
+          intent: {
+            id: 'dispatch-one',
+            kind: 'task dispatch',
+            authority: { product: 'station', command: 'task dispatch' },
+            subjectRefs: [{ product: 'station', kind: 'task', id: 'task-a' }],
+          },
+        }),
+      },
+    );
+    expect(dispatch).toHaveBeenCalledWith('task-a', expect.any(Object));
+    expect(response.status).toBe(409);
+    expect(await response.json()).toEqual({
+      success: false,
+      code: worktreeRefusal.code,
+      error: reason,
+      details: { worktreePath: worktreeRefusal.worktreePath },
     });
   });
 

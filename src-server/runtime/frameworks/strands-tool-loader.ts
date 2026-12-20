@@ -1,4 +1,5 @@
 import type { AgentSpec } from '@kontourai/station-contracts/agent';
+import { toolServerSecureEnvironmentNames } from '@kontourai/station-contracts/tool-server-arguments';
 import {
   type MCPLocalClaim,
   MCPLocalCustodyError,
@@ -9,6 +10,7 @@ import {
 } from '@kontourai/station-shared/mcp-tool-selection';
 import { FunctionTool, McpClient } from '@strands-agents/sdk';
 import { z } from 'zod';
+import { readIntegrationInstanceId } from '../../domain/config-loader-storage.js';
 import { wrapPlatformMutationGatedTools } from '../../services/evidence/platform-mutation-gate.js';
 import { createMCPToolProvenanceGeneration } from '../../services/orchestration/mcp-tool-provenance.js';
 import {
@@ -43,13 +45,12 @@ import {
 } from '../tools/mcp-tool-names.js';
 import { markTrustedNativeStationControlTool } from '../tools/tool-provenance.js';
 import { createBuiltinVendedTool } from '../tools/vended-tool-compat.js';
-import type { ITool, ToolCallDenial } from '../types.js';
+import type { AgentCreationOptions, ITool, ToolCallDenial } from '../types.js';
 import {
   createCustodiedStrandsClient,
   isStrandsClientCurrent,
 } from './strands-mcp-custody.js';
 import { extractToolPurpose, toolSchemaWithPurpose } from './tool-purpose.js';
-import type { CreateAgentOptions } from './voltagent-adapter.js';
 
 interface StrandsToolLoaderState {
   mcpClients: Map<string, McpClient>;
@@ -75,7 +76,7 @@ type StrandsToolLoadPhase = 'preconnect' | 'connect';
 // rather than by an `as any` fixture. A required option added here must
 // break their compilation, not silently take the loader's failure path.
 export type StrandsToolLoadOptions = Pick<
-  CreateAgentOptions,
+  AgentCreationOptions,
   | 'configLoader'
   | 'mcpCustody'
   | 'mcpConnectionStatus'
@@ -86,6 +87,7 @@ export type StrandsToolLoadOptions = Pick<
   | 'integrationSecretResolver'
   | 'logger'
   | 'serverPort'
+  | 'runtimeOwnedStation'
 >;
 
 export function createStrandsFunctionTools(
@@ -206,6 +208,14 @@ export async function loadStrandsTools(options: {
     opts.mcpToolProvenanceGeneration ?? createMCPToolProvenanceGeneration();
 
   for (const toolId of spec.tools.mcpServers) {
+    if (
+      toolId === 'station-control' &&
+      !opts.runtimeOwnedStation &&
+      slug !== 'station'
+    ) {
+      continue;
+    }
+    const reviewed = spec.tools.mcpServerInstances?.[toolId];
     let claim: MCPLocalClaim | undefined;
     let retained = false;
     // #1485: everything up to the connection attempt is Station's own code and
@@ -214,6 +224,14 @@ export async function loadStrandsTools(options: {
     try {
       claim = opts.mcpCustody.acquire(toolId, 'managed');
       const toolDef = await opts.configLoader.loadIntegration(toolId);
+      if (
+        reviewed &&
+        readIntegrationInstanceId(
+          opts.configLoader.getProjectHomeDir(),
+          toolId,
+        ) !== reviewed
+      )
+        continue;
       if (!claim.isCurrent()) throw new MCPLocalCustodyError('stale');
 
       if (toolDef.enabled === false) {
@@ -376,6 +394,18 @@ export async function loadStrandsTools(options: {
                 }) as Record<string, string>,
               },
               toolDef,
+              // #6081: the managed launcher's secure-argument handling. A
+              // `${NAME}` argument resolves from the child's own fields, never
+              // the inherited process environment, exactly as it does there.
+              {
+                names: toolServerSecureEnvironmentNames(toolDef),
+                required: toolDef.requiredEnvNames,
+                values:
+                  withStationControlRuntimeEnv(toolId, toolDef, {
+                    ...toolDef.env,
+                    ...resolvedSecrets,
+                  }) ?? {},
+              },
             );
             return { client: fresh, tools: await fresh.listTools() };
           },
