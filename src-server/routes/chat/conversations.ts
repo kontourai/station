@@ -3511,6 +3511,17 @@ export function createGlobalConversationRoutes(
    * while it is on; absent, or off, these reads do not look at side chats.
    */
   sideChatsPreview?: FeaturePreviewSelector,
+  /**
+   * The Automation that owns each listed conversation (its dedicated
+   * target), as the caller may read it. One read per page; a failure leaves
+   * `automation` off every item rather than failing the inventory.
+   */
+  owningAutomationsFor?: (
+    c: Context,
+    items: readonly ConversationListItem[],
+  ) => Promise<
+    ReadonlyMap<string, NonNullable<ConversationListItem['automation']>>
+  >,
 ) {
   const app = new Hono();
   const authorityFor =
@@ -3715,15 +3726,32 @@ export function createGlobalConversationRoutes(
       }
       const pullRequests = pullRequestsFor?.(c.req.raw, page.items);
       const workspaces = observeWorkspaces?.(c.req.raw, page.items);
+      let owningAutomations:
+        | ReadonlyMap<string, NonNullable<ConversationListItem['automation']>>
+        | undefined;
+      try {
+        owningAutomations = await owningAutomationsFor?.(c, page.items);
+      } catch (error) {
+        // An unreadable scheduler is not "no automation": the field is left
+        // off, and the conversations are still listed.
+        logger.warn('Conversation automations unavailable', {
+          error: error instanceof Error ? error.name : 'unknown',
+        });
+      }
       const data = page.items.map((item) => {
         const acknowledgedAt = acknowledgements?.get(item.id);
         const readState = readStates?.get(item.id);
         const links = pullRequests?.get(item.id);
         const observedWorkspace = workspaces?.get(item.id);
+        const automation =
+          item.source === 'runtime' && !item.environmentId
+            ? owningAutomations?.get(item.id)
+            : undefined;
         return {
           ...item,
           ...(links?.length ? { pullRequests: links } : {}),
           ...(observedWorkspace ? { observedWorkspace } : {}),
+          ...(automation ? { automation } : {}),
           ...(acknowledgedAt ? { acknowledgedAt } : {}),
           ...(readState ? { readState } : {}),
         };

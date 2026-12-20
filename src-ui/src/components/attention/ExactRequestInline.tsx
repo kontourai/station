@@ -1,4 +1,7 @@
-import type { AttentionRequestReference } from '@kontourai/station-contracts/attention';
+import type {
+  AttentionRequestInspection,
+  AttentionRequestReference,
+} from '@kontourai/station-contracts/attention';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import type { InputRequestDecisionBody } from '@kontourai/station-contracts/input-request';
 import {
@@ -15,6 +18,7 @@ import { userFacingErrorMessage } from '../../utils/errorText';
 import { Button } from '../Button';
 import { DecisionActionRow } from '../chat/message-bubble/MessageContent';
 import { useApprovalAnswering } from '../conversation/useApprovalAnswering';
+import { ArrowDownGlyph } from '../icons/Glyph';
 import {
   describeReadFailure,
   ErrorState,
@@ -25,7 +29,9 @@ import { GuardianApprovalReason } from './GuardianApprovalReason';
 import { InboxOpenChat } from './InboxOpenChat';
 import {
   AutomationRequestMarker,
+  type ExactDecisionChoice,
   type ExactRequestDecision,
+  exactDecisionReceipt,
   useExactRequestDecision,
 } from './RequestInspectionDialog';
 import { useAttentionDraft } from './useAttentionDraft';
@@ -34,6 +40,31 @@ import './ExactRequestInline.css';
 type CapturedAuthority = NonNullable<
   ReturnType<typeof useHostRequestAuthorityScope>
 >;
+type OpenInspection = Extract<AttentionRequestInspection, { state: 'open' }>;
+type ApprovalAction = Parameters<
+  Parameters<typeof DecisionActionRow>[0]['onChoose']
+>[0];
+
+/**
+ * One line that names the request whatever its size: the tool, the first
+ * line of its content, and how many more lines the content has
+ * ("Shell · node - <<'EOF'  (+23 lines)"). Reads the host's `preview` when it
+ * sends one, else the body.
+ */
+function exactRequestSummary(result: OpenInspection): string | undefined {
+  const tool = result.toolName?.trim();
+  const source = result.preview?.trim() ? result.preview : result.body;
+  const lines = (source ?? '').replace(/\r\n?/g, '\n').split('\n');
+  const first = lines.findIndex((line) => line.trim() !== '');
+  let last = lines.length - 1;
+  while (last > first && lines[last]?.trim() === '') last -= 1;
+  const head = first < 0 ? '' : (lines[first] ?? '').trim();
+  const more = first < 0 ? 0 : last - first;
+  const text =
+    more > 0 ? `${head}  (+${more} line${more === 1 ? '' : 's'})` : head;
+  if (tool && text) return `${tool} · ${text}`;
+  return tool || text || undefined;
+}
 
 const DENY = {
   id: 'deny',
@@ -114,6 +145,9 @@ function ExactRequestDecisionRow({
 }) {
   useDecisionSurface('exact-request-decision');
   const rowRef = useRef<HTMLDivElement>(null);
+  // A conversation row folds to one fixed-height line; Review unfolds it.
+  const [reviewing, setReviewing] = useState(false);
+  const reviewId = useId();
   const answer = useApprovalAnswering(authority.apiBase);
   const decision = useExactRequestDecision(
     reference,
@@ -212,37 +246,85 @@ function ExactRequestDecisionRow({
     !!openRequest.allowedDecisions?.length &&
     !openRequest.requiresAnswers &&
     answer.answerAllowed;
+  const confirmed = response.isSuccess && authority.isCurrent();
+  const controls = confirmed ? (
+    <ExactRequestConfirmation
+      decision={response.variables.decision}
+      openLink={openLink}
+    />
+  ) : openRequest ? (
+    <ExactDecisionControls
+      key={command}
+      command={command}
+      openLink={openLink}
+      state={state}
+      detail={openRequest}
+      canShowDecision={!!canShowDecision}
+      decision={decision}
+      choiceAllowed={answer.choiceAllowed}
+      onDecision={(choice) => {
+        rowRef.current?.focus({ preventScroll: true });
+        decision.decide(choice);
+      }}
+    />
+  ) : (
+    <>
+      {state}
+      {openLink}
+    </>
+  );
+  // On a conversation row the request is one line, whatever it holds: the
+  // row keeps its height until the person chooses to Review it. A row with
+  // nothing to decide here (read-only, no displayable request) shows nothing
+  // but a receipt or a failure; the row itself opens the chat.
+  const summary =
+    conversationRow && openRequest && !confirmed && canShowDecision && command
+      ? exactRequestSummary(openRequest)
+      : undefined;
+  if (
+    conversationRow &&
+    !summary &&
+    !confirmed &&
+    !response.isError &&
+    !query.isError
+  )
+    return null;
   return (
     <div
-      className={`exact-request${conversationRow ? ' inbox-row__approval' : ''}`}
+      className={`exact-request${conversationRow ? ' exact-request--row inbox-row__approval' : ''}`}
       data-testid="exact-request-inline"
+      data-expanded={(summary && reviewing) || undefined}
       tabIndex={-1}
       ref={rowRef}
     >
-      {response.isSuccess && authority.isCurrent() ? (
-        <ExactRequestConfirmation
-          decision={response.variables}
-          openLink={openLink}
-        />
-      ) : openRequest ? (
-        <ExactDecisionControls
-          key={command}
-          command={command}
-          openLink={openLink}
-          state={state}
-          detail={openRequest}
-          canShowDecision={!!canShowDecision}
-          decision={decision}
-          onDecision={(answer) => {
-            rowRef.current?.focus({ preventScroll: true });
-            decision.decide(answer);
-          }}
-        />
-      ) : (
+      {summary ? (
         <>
-          {state}
-          {openLink}
+          <div className="exact-request__summary">
+            <span className="exact-request__glyph" aria-hidden="true">
+              !
+            </span>
+            <code className="exact-request__preview" title={summary}>
+              {summary}
+            </code>
+            <button
+              type="button"
+              className="exact-request__review"
+              aria-expanded={reviewing}
+              aria-controls={reviewId}
+              onClick={() => setReviewing((value) => !value)}
+            >
+              Review
+              <ArrowDownGlyph className="exact-request__caret" />
+            </button>
+          </div>
+          {reviewing ? (
+            <div id={reviewId} className="exact-request__review-panel">
+              {controls}
+            </div>
+          ) : null}
         </>
+      ) : (
+        controls
       )}
     </div>
   );
@@ -257,7 +339,7 @@ function ExactRequestConfirmation({
 }) {
   return (
     <p className="exact-request__note" role="status">
-      {decision === 'accept' ? 'Allowed once.' : 'Denied.'} {openLink}
+      {exactDecisionReceipt(decision)} {openLink}
     </p>
   );
 }
@@ -270,6 +352,7 @@ function ExactDecisionControls({
   canShowDecision,
   decision,
   onDecision,
+  choiceAllowed,
 }: {
   command?: string;
   openLink: ReactNode;
@@ -280,7 +363,9 @@ function ExactDecisionControls({
   >;
   canShowDecision: boolean;
   decision: ReturnType<typeof useExactRequestDecision>;
-  onDecision: (answer: 'accept' | 'decline') => void;
+  onDecision: (choice: ExactDecisionChoice) => void;
+  /** Whether this connection may send a choice (a session grant needs trust). */
+  choiceAllowed: (choice: ExactDecisionChoice) => boolean;
 }) {
   const commandRef = useRef<HTMLPreElement>(null);
   const [expanded, setExpanded] = useState(false);
@@ -298,18 +383,52 @@ function ExactDecisionControls({
     observer.observe(node);
     return () => observer.disconnect();
   }, [expanded]);
+  // Deny, Allow once and every session grant this viewer may send (chat-14,
+  // `approvalDecisionLayout`): the grants sit in one "Allow for this session"
+  // menu. Every allow waits until the whole request has been shown.
+  const choices = (detail.allowedDecisions ?? []).filter(
+    (choice): choice is ExactDecisionChoice =>
+      choice.decision !== 'cancel' &&
+      (choice.decision === 'decline' || choiceAllowed(choice)),
+  );
   const body: InputRequestDecisionBody = {
     kind: 'decision',
-    options: (detail.allowedDecisions ?? []).flatMap(
-      (choice): InputRequestDecisionBody['options'] => {
-        if (choice.decision === 'decline')
-          return [{ ...DENY, label: choice.label }];
-        if (choice.decision === 'accept' && command)
-          return [{ ...ALLOW_ONCE, label: choice.label }];
-        return [];
-      },
-    ),
+    options: choices.flatMap((choice): InputRequestDecisionBody['options'] => {
+      if (choice.decision === 'decline')
+        return [{ ...DENY, label: choice.label }];
+      if (!command) return [];
+      if (choice.decision === 'accept')
+        return [{ ...ALLOW_ONCE, label: choice.label }];
+      return [
+        {
+          id: choice.id,
+          label: choice.label,
+          effect: 'allow',
+          scope: 'session',
+          ...(choice.sessionGrantScope
+            ? { sessionGrantScope: choice.sessionGrantScope }
+            : {}),
+        },
+      ];
+    }),
   };
+  /** The published choice a row action stands for. */
+  const choiceFor = (action: ApprovalAction) =>
+    choices.find((choice) =>
+      action === 'deny'
+        ? choice.decision === 'decline'
+        : action === 'once'
+          ? choice.decision === 'accept'
+          : choice.decision === 'acceptForSession' &&
+            choice.sessionGrantScope ===
+              (action === 'trust-all'
+                ? 'all'
+                : action === 'trust-rule'
+                  ? 'rule'
+                  : action === 'trust-server'
+                    ? 'server'
+                    : undefined),
+    );
   return (
     <>
       {command ? (
@@ -367,20 +486,23 @@ function ExactDecisionControls({
               busy={!decision.canDecide}
               inFlight={decision.response.isPending}
               chosen={
-                decision.response.variables === 'decline' ? 'deny' : 'once'
+                decision.response.variables?.decision === 'decline'
+                  ? 'deny'
+                  : 'once'
               }
               allowOnceDisabled={!decision.canApprove || (clamped && !expanded)}
-              onChoose={(choice) => {
-                if (choice === 'deny') onDecision('decline');
+              onChoose={(action) => {
+                const choice = choiceFor(action);
+                if (!choice) return;
+                if (choice.decision === 'decline') return onDecision(choice);
                 const shown = commandRef.current;
                 if (
-                  choice === 'once' &&
                   decision.canApprove &&
                   command &&
                   shown &&
                   (expanded || shown.scrollHeight <= shown.clientHeight)
                 )
-                  onDecision('accept');
+                  onDecision(choice);
               }}
             />
           </div>

@@ -956,6 +956,8 @@ export function configureRuntimeSupportServices(
             enabled: () => true,
             disabled: () => false,
           }) === true,
+        generation: () =>
+          context.featurePreviews.generation('isolated-github-repairs'),
         policy: automationStore,
         ledger: () => automationLedger.get(),
         tasks: context.taskGraphService,
