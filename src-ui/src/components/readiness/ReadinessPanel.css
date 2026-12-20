@@ -30,6 +30,8 @@
 }
 
 .readiness-panel__refresh {
+  min-height: var(--touch-target-min, 0px);
+  min-width: var(--touch-target-min, 0px);
   padding: var(--k-space-1) var(--k-space-3);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-sm);
@@ -168,6 +170,8 @@
 }
 
 .readiness-panel__why {
+  min-height: var(--touch-target-min, 0px);
+  min-width: var(--touch-target-min, 0px);
   border: none;
   background: none;
   padding: 0;
@@ -277,12 +281,4 @@
   font-family: var(--k-font-mono);
   color: var(--k-caution);
   margin-right: var(--k-space-2);
-}
-
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .readiness-panel__refresh,
-  .readiness-panel__why {
-    min-height: 44px;
-    min-width: 44px;
-  }
 }

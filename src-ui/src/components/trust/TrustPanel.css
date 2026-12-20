@@ -30,6 +30,7 @@
 }
 
 .trust-panel__toggle {
+  min-height: var(--touch-target-min, 0px);
   padding: var(--k-space-1) var(--k-space-3);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-sm);
@@ -116,6 +117,7 @@
 }
 
 .trust-panel__selector {
+  min-height: var(--touch-target-min, 0px);
   padding: var(--k-space-2);
   border: 1px solid var(--k-line-strong);
   border-radius: var(--k-radius-sm);
@@ -176,6 +178,7 @@
 }
 
 .trust-panel__claim-toggle {
+  min-height: var(--touch-target-min, 0px);
   border: none;
   background: none;
   /* An interactive control reads the action role, not the brand (an
@@ -262,12 +265,4 @@
 
 .trust-panel__gap-message {
   color: var(--k-text-muted);
-}
-
-@media (max-width: 768px), (max-height: 540px) and (pointer: coarse) {
-  .trust-panel__toggle,
-  .trust-panel__selector,
-  .trust-panel__claim-toggle {
-    min-height: 44px;
-  }
 }
