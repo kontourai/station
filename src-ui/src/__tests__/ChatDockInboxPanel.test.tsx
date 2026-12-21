@@ -1400,7 +1400,7 @@ describe('ChatDockInboxPanel exit presentation (#3309)', () => {
   });
 
   describe('toolbar and footer', () => {
-    it('search, scope and New chat share one toolbar line, with no Inbox ⋯ menu', () => {
+    it('search, scope and New chat share one toolbar, with no Inbox ⋯ menu', () => {
       renderPanel({ onNewChat: vi.fn() });
       const toolbar = document.querySelector(
         '.chat-dock-inbox__toolbar',

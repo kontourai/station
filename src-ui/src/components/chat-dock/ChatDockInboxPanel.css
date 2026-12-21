@@ -251,10 +251,12 @@
   color: var(--k-action);
 }
 
-/* In the toolbar, beside search: a compact picker that yields to search. */
+/* Let long project names shrink before the action buttons do. */
 .chat-dock-inbox__scope--inline {
+  position: relative;
   flex: 0 1 auto;
-  max-width: 38%;
+  min-width: 0;
+  max-width: 10em;
   padding: 0;
   border: 0;
 }
@@ -264,9 +266,6 @@
 }
 
 /* On the scope picker: work the scope hides that needs the person. */
-.chat-dock-inbox__scope--inline {
-  position: relative;
-}
 .chat-dock-inbox__scope-badge {
   position: absolute;
   top: calc(var(--k-space-1) * -1);
@@ -306,18 +305,20 @@
 }
 
 .chat-dock-inbox__toolbar {
-  container: chat-tools / inline-size;
   flex-wrap: wrap;
   padding: var(--k-space-3);
   border-bottom: 1px solid var(--k-line);
 }
 
-/* The dock can be resized and the Chats page sizes its column in CSS.
-   Give search its own line when the tools would crowd out its text. */
-@container chat-tools (inline-size < 28em) {
-  .filter-toolbar.chat-dock-inbox__toolbar > .control {
-    flex-basis: 100%;
-  }
+/* Keep room for the placeholder. The tools wrap together below search. */
+.filter-toolbar.chat-dock-inbox__toolbar > .control {
+  flex-basis: 11em;
+}
+.chat-dock-inbox__tools {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+  max-inline-size: 100%;
 }
 
 .chat-dock-inbox__toolbar > .chat-dock-inbox__pr-filter {
@@ -334,17 +335,18 @@
 .chat-dock-inbox__group--collapsed + .chat-dock-inbox__group--collapsed {
   margin-block-start: 0;
 }
-.chat-dock-inbox__toolbar > button {
+.chat-dock-inbox__tools > button {
   min-inline-size: 44px;
   min-block-size: 44px;
 }
 /* The refresh glyph has its own slot, held while idle, so the search field is
    the same width whether the list is refreshing or not. */
-.chat-dock-inbox__toolbar > .list-refresh__status {
+.chat-dock-inbox__tools > .list-refresh__status {
+  flex: none;
   justify-content: center;
   inline-size: var(--st-icon-sm);
 }
-.chat-dock-inbox__toolbar > .list-refresh__status:empty {
+.chat-dock-inbox__tools > .list-refresh__status:empty {
   display: flex;
 }
 

@@ -240,22 +240,24 @@ function ChatDockInboxPanelImpl({
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <InboxScopeFilter scope={scope} inline />
-        {onNewChat && (
-          <NewChatAction
-            iconOnly
-            onClick={(event) => onNewChat(event.currentTarget)}
-          />
-        )}
-        <ChatRowDetailsMenu />
-        {sync && (
-          <ListRefreshStatus
-            compact
-            activity="Refreshing chats…"
-            phase={sync.refresh?.phase}
-            updating={hasAnyItems || !sync.pending ? sync.updating : false}
-          />
-        )}
+        <div className="chat-dock-inbox__tools">
+          <InboxScopeFilter scope={scope} inline />
+          {onNewChat && (
+            <NewChatAction
+              iconOnly
+              onClick={(event) => onNewChat(event.currentTarget)}
+            />
+          )}
+          <ChatRowDetailsMenu />
+          {sync && (
+            <ListRefreshStatus
+              compact
+              activity="Refreshing chats…"
+              phase={sync.refresh?.phase}
+              updating={hasAnyItems || !sync.pending ? sync.updating : false}
+            />
+          )}
+        </div>
         {scope.showPullRequestFilter && (
           <InboxPullRequestFilter
             className="chat-dock-inbox__pr-filter"
