@@ -1950,8 +1950,7 @@ can also review a list of work with you in `#general`.
 
 ### Send an update to GitHub
 
-On a personal Station, enable **GitHub Task updates** in **Settings → Advanced →
-Feature previews**. As the operator, open a Task created from a verified
+On a personal Station, as the operator, open a Task created from a verified
 GitHub issue and go to **Details → Written to the issue**.
 
 1. Choose a comment, Task link, kept pull requests, completed Task summary
@@ -1971,8 +1970,7 @@ issue before doing anything else. Station blocks another copy.
 
 ### Connect Jira Cloud or Linear
 
-1. On a personal Station, enable **Jira and Linear** in **Settings → Advanced → Feature
-   previews**. In a local **Project → Tasks**, select **Trackers**. Choose
+1. On a personal Station, in a local **Project → Tasks**, select **Trackers**. Choose
    **Jira** or **Linear**. Set up the account on the host or an owner device
    with permission to manage access.
 2. For Jira Cloud, enter the site (for example `acme.atlassian.net`), project

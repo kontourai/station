@@ -598,7 +598,7 @@ Unattended Sessions follow the same rule, by the
 [agent-authored tracker updates](../decisions/agent-authored-tracker-updates.md)
 decision.
 
-The [Jira and Linear preview](../user/getting-started.md#connect-jira-cloud-or-linear)
+[Jira and Linear](../user/getting-started.md#connect-jira-cloud-or-linear)
 binds the published Flow Agents adapters to the personal operator and Project.
 The [account service](../../src-server/services/projects/tracker-account.ts)
 stores credentials in the OS keyring and rechecks actor and board.
@@ -615,7 +615,7 @@ The observer cannot merge a pull request or update the tracker.
 
 ## Reviewing a GitHub update
 
-The separate **GitHub Task updates** preview uses the operator’s GitHub CLI
+The separate **GitHub Task updates** use the operator’s GitHub CLI
 login. The operator reviews one action on a verified GitHub Task. The
 published Flow Agents observer checks the open issue in the Project origin.
 The mutation renderer supplies the comment or status label change. Review

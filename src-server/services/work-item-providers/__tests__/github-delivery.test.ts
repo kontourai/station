@@ -179,13 +179,10 @@ async function fixture() {
   };
 }
 
-test('off, missing authority and a changed origin cannot read the GitHub issue', async () => {
+test('an unserved Station, missing authority and a changed origin cannot read the GitHub issue', async () => {
   const f = await fixture();
   f.state.enabled = false;
-  expect(await f.post()).toMatchObject({
-    status: 404,
-    code: 'feature_preview_disabled',
-  });
+  expect(await f.post()).toMatchObject({ status: 404 });
   f.state.enabled = true;
   f.state.visible = false;
   expect((await f.post()).status).toBe(404);

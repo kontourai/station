@@ -5820,40 +5820,40 @@ export function configureRuntimeRoutes(
     operatorDeviceViewRequests.add(request);
     return true;
   };
-  const githubUpdates =
+  // Issue write-back (GitHub Task updates, Jira and Linear) uses the host's
+  // own logins and keeps its history in the orchestration event store, so a
+  // hosted Station never serves it. Both graduated from Feature Previews on
+  // 2026-12-21; each send is still reviewed by the operator in person.
+  const taskWriteBackServed =
     !hostedTenantRegistry &&
     !isHostedTenantExecutionRequired() &&
-    context.orchestrationEventStore
-      ? context.featurePreviews.bind({
-          id: 'github-task-updates',
-          label: 'GitHub Task updates',
-          description:
-            'Review and send an individual comment or status label change from a linked Task with this Station’s GitHub login.',
-        })
-      : undefined;
-  const githubUpdatesEnabled = () =>
-    githubUpdates?.select({ enabled: () => true, disabled: () => false }) ===
-    true;
+    Boolean(context.orchestrationEventStore);
+  if (taskWriteBackServed) {
+    // This Station's clients show the Task controls only while these entries
+    // read as on, so they are kept only where the routes serve.
+    context.featurePreviews.keepGraduated({
+      id: 'github-task-updates',
+      label: 'GitHub Task updates',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+    context.featurePreviews.keepGraduated({
+      id: 'tracker-issues',
+      label: 'Jira and Linear',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+  }
+  const githubUpdatesEnabled = () => taskWriteBackServed;
   const repositoryAuthDetails = context.featurePreviews.bind({
     id: 'repository-auth-details',
     label: 'Repository sign-in details',
     description:
       'Show the Station’s GitHub CLI sign-in and scopes. Repository access remains unchecked.',
   });
-  const trackerPreview =
-    !hostedTenantRegistry &&
-    !isHostedTenantExecutionRequired() &&
-    context.orchestrationEventStore
-      ? context.featurePreviews.bind({
-          id: 'tracker-issues',
-          label: 'Jira and Linear',
-          description:
-            'Connect a board in Project Tasks. Review each comment or status change before sending.',
-        })
-      : undefined;
-  const trackerEnabled = () =>
-    trackerPreview?.select({ enabled: () => true, disabled: () => false }) ??
-    false;
+  const trackerEnabled = () => taskWriteBackServed;
   const trackerAllowed = (request: Request) =>
     trackerEnabled() &&
     isOperatorInPersonNotAgent(request) &&
@@ -15145,7 +15145,7 @@ export function configureRuntimeRoutes(
     createWorkItemRoutes(workItemProviderService, {
       githubIssueImport,
       tracker:
-        trackerPreview &&
+        taskWriteBackServed &&
         projectTaskRoomRuntime &&
         context.orchestrationEventStore
           ? {

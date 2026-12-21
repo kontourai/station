@@ -1429,12 +1429,11 @@ Each connection has `connectionId`, `provider`, and action records with
 refreshes a credential. A GitHub CLI older than 2.103.0, which has no token
 refresh, rejects that flag by name and is asked once more without it within the
 same deadline. Success does not establish repository permissions. GitHub
-reports `update-status` as `unverified` with **GitHub Task updates** on
-and `unsupported` otherwise. Automatic issue closure is unsupported. Discord
+reports `update-status` as `unverified` on a personal Station and
+`unsupported` where Task updates are not served (hosted Stations). Automatic issue closure is unsupported. Discord
 reports gateway state, and webhooks report configuration and active start
 grants. Neither proves delivery. Slack is unavailable. Linear and Jira report
-`unverified` when the **Jira and Linear** preview is enabled and
-`unsupported` otherwise. Project and issue checks run only on request.
+`unverified` on a personal Station and `unsupported` on a hosted one. Project and issue checks run only on request.
 Probe diagnostics omit credentials.
 
 `?include=github-authentication` additionally requests optional `authentication`
@@ -1467,7 +1466,7 @@ are separate append-only records. The store refuses new attempts beyond 256
 per Task incarnation. This history covers reviewed Jira and Linear changes and the GitHub updates below. Separate
 PR routes and comments made outside Station do not appear here.
 
-`POST /api/tasks/:taskId/write-back` requires **GitHub Task updates**,
+`POST /api/tasks/:taskId/write-back` requires a personal Station,
 the personal operator, Task edit authority and paired `orchestration:operate`
 where applicable. Pass `taskCreatedAt`, `action` and optional `comment`.
 Actions are `status`, `comment` (up to 2,000 characters), `task` (supply
@@ -1477,17 +1476,19 @@ completed Task summary). The initial request only reads. It returns
 After review, repeat the request with the returned `revision` to send once,
 or to record the `blocked` reason without writing to GitHub. The server
 rechecks the Task, Project origin, host account and open issue. It refuses
-changed or duplicate approvals and uncertain delivery with 409. A disabled
-preview or inaccessible Task returns 404, invalid input 400 and an
+changed or duplicate approvals and uncertain delivery with 409. A Station that does not serve
+Task updates (hosted), or an inaccessible Task, returns 404, invalid input 400 and an
 unverifiable target or missing content 422. Check history before retrying.
 See the
 [contracts](contracts.md#integration-status-and-task-write-back) and
 [SDK](sdk.md#integration-capability-status-and-task-write-back).
 
-**GitHub Task updates** lets you inspect history, review and send updates in Task
+**GitHub Task updates** let you inspect history, review and send updates in Task
 Details for Tasks created from verified GitHub issues. **Jira and Linear**
-shows history on Tasks imported through that preview. The read route checks
-Task authority independently of those previews. Retiring **Chat apps** (#6294)
+shows history on Tasks imported from those trackers. The read route checks
+Task authority on its own. Both were Feature Previews until 2026-12-21; the
+catalog still lists them as on (`graduated: true`) on personal Stations,
+where Task Details shows their controls. Retiring **Chat apps** (#6294)
 leaves recorded attempts in the orchestration database, accessible through
 this route and the SDK. Station ignores any saved `chat-apps` choice in
 `<home>/config/feature-previews.json`.

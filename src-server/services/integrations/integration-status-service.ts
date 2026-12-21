@@ -261,7 +261,7 @@ export function createIntegrationStatusProbes(deps: {
               updatesEnabled ? 'unverified' : 'unsupported',
               updatesEnabled
                 ? 'Review a linked Task in Details to check this account, the open issue and its status label. No automatic updates.'
-                : 'GitHub Task updates are off. No issue changes when a Task changes.',
+                : 'GitHub Task updates are not available on this Station. No issue changes when a Task changes.',
             ),
             ...actions(
               ['close-issue'],
@@ -396,7 +396,7 @@ export function createIntegrationStatusProbes(deps: {
               enabled ? 'unverified' : 'unsupported',
               enabled
                 ? 'Open Trackers in Project Tasks to verify your account and board. Review changes on the linked Task.'
-                : `Station cannot connect to your ${provider === 'linear' ? 'Linear' : 'Jira'} account yet. A link alone does not grant access.`,
+                : `This Station cannot connect to your ${provider === 'linear' ? 'Linear' : 'Jira'} account. A link alone does not grant access.`,
             ),
           };
         },

@@ -890,10 +890,7 @@ describe('device-session chat principal resolution over the REAL auth path (stat
   }
 
   test('tracker reads and account changes use the signed-in operator at the Project routes', async () => {
-    const { app, roomRuntime, featurePreviews, roomHomeDir } = await setup(
-      'operator',
-      true,
-    );
+    const { app, roomRuntime, roomHomeDir } = await setup('operator', true);
     searchCleanup.unshift(async () => {
       await roomRuntime.close();
     });
@@ -916,9 +913,6 @@ describe('device-session chat principal resolution over the REAL auth path (stat
         },
         REMOTE_TAILNET_ENV,
       );
-    expect((await call('account')).status).toBe(404);
-    expect(key).not.toHaveBeenCalled();
-    await featurePreviews.setEnabled('tracker-issues', true);
     for (const op of ['account', 'disconnect'] as const) {
       const response = await call(op);
       expect(response.status, await response.clone().text()).toBe(200);

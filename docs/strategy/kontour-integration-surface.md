@@ -221,7 +221,7 @@ check a kept pull request through `supportsChangeObservation` and
 `observeChange`. Existing startup paths retain their narrow imports.*
 
 *Version note (2026-12-15). Station pins `@kontourai/flow-agents@11.4.0`
-with Flow 6.0.0. The GitHub Task updates preview loads
+with Flow 6.0.0. GitHub Task updates load
 `observeGithubWorkItem` and `createGithubMutationRenderer` on demand.
 Station requires a single command for a status label change and checks
 the resulting label on the issue.*
