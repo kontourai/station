@@ -1,10 +1,11 @@
 import { copyFile, mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
-import { expect, type Page } from '@playwright/test';
+import { expect, type Page, type TestInfo } from '@playwright/test';
 import type { SessionTape } from '../src-ui/src/hooks/orchestration/replay/tape';
 import {
   chatReplayScenarios,
+  liveWorkReplayTape,
   longHistoryReplayTape,
   multiTurnReplayTape,
   partialHistoryReplayTape,
@@ -198,8 +199,12 @@ test('replay correlates each event with the real mobile transcript and a screens
   await expect(page.getByTestId('replay-transport')).toContainText('4 / 5');
 });
 
-async function openReplayScenario(page: Page, tape: SessionTape) {
-  await page.setViewportSize({ width: 390, height: 844 });
+async function openReplayScenario(
+  page: Page,
+  tape: SessionTape,
+  viewport = { width: 390, height: 844 },
+) {
+  await page.setViewportSize(viewport);
   await seedReplayShell(page);
   await page.addInitScript(() =>
     localStorage.setItem(
@@ -208,10 +213,20 @@ async function openReplayScenario(page: Page, tape: SessionTape) {
     ),
   );
   await page.goto('/?dock=open&maximize=true&chat=conv-running');
-  await page.getByRole('button', { name: 'Chat actions', exact: true }).click();
-  await page
-    .getByRole('menuitem', { name: 'Chat settings', exact: true })
-    .click();
+  // A phone folds Chat settings into the chat's actions menu; the desktop
+  // dock header shows it as its own button.
+  if (viewport.width < 768) {
+    await page
+      .getByRole('button', { name: 'Chat actions', exact: true })
+      .click();
+    await page
+      .getByRole('menuitem', { name: 'Chat settings', exact: true })
+      .click();
+  } else {
+    await page
+      .getByRole('button', { name: 'Chat settings', exact: true })
+      .click();
+  }
   await page.getByLabel('Import replay file').setInputFiles({
     name: 'scenario.json',
     mimeType: 'application/json',
@@ -583,4 +598,139 @@ test('measures seeking a 20000-event tape in the mounted transcript', async ({
     ),
     contentType: 'application/json',
   });
+});
+
+/**
+ * What a reader sees jump while one turn streams. Growth at the live edge is
+ * expected: the answer lengthens and the status line below it moves down. A
+ * jump is anything that shrinks what is already on screen (each block of the
+ * row compared with the block in its place a frame earlier, so a collapse is
+ * caught even when new text below hides it in the row's height), or the
+ * answer's first line moving within the row, including when the turn
+ * settles and the streaming row is replaced.
+ */
+async function measureLiveWork(
+  page: Page,
+  testInfo: TestInfo,
+  tape: SessionTape,
+  answerStart: string,
+) {
+  type Sample = {
+    blocks: Array<{ name: string; height: number }>;
+    answerTop?: number;
+  };
+  const frames: Array<{
+    index: number;
+    method?: string;
+    collapse: number;
+    answerMoved: number;
+    shape: string;
+  }> = [];
+  let previous: Sample | undefined;
+  for (const _frame of tape.frames ?? []) {
+    const observation = await inspectReplayStep(page, testInfo);
+    // Let disclosure transitions finish before sampling.
+    await page.evaluate(
+      () => new Promise<void>((resolve) => setTimeout(resolve, 500)),
+    );
+    const sample: Sample = await page.evaluate((answerStart) => {
+      const rows = document.querySelectorAll(
+        '[role="log"] .streaming-message, [role="log"] [data-chat-role="assistant"]',
+      );
+      const row = rows[rows.length - 1];
+      const message = row?.querySelector('.message.assistant');
+      const top = row?.getBoundingClientRect().top ?? 0;
+      const answer = [...(message?.querySelectorAll('p') ?? [])].find((node) =>
+        node.textContent?.trimStart().startsWith(answerStart),
+      );
+      return {
+        blocks: [...(message?.children ?? [])]
+          .filter((block) => !block.matches('.streaming-activity'))
+          .map((block) => ({
+            name:
+              block.className.toString().split(' ')[0] ||
+              block.tagName.toLowerCase(),
+            height: block.getBoundingClientRect().height,
+          })),
+        answerTop: answer
+          ? answer.getBoundingClientRect().top - top
+          : undefined,
+      };
+    }, answerStart);
+    const settled = observation.cursor.method === 'turn.completed';
+    const collapse =
+      previous && !settled
+        ? sample.blocks.reduce(
+            (sum, block, index) =>
+              sum +
+              Math.max(
+                0,
+                (previous!.blocks[index]?.height ?? 0) - block.height,
+              ),
+            0,
+          )
+        : 0;
+    const answerMoved =
+      previous?.answerTop !== undefined && sample.answerTop !== undefined
+        ? Math.abs(sample.answerTop - previous.answerTop)
+        : 0;
+    frames.push({
+      index: observation.cursor.index,
+      method: observation.cursor.method,
+      collapse: Math.round(collapse),
+      answerMoved: Math.round(answerMoved),
+      shape: `${sample.blocks
+        .map((block) => `${block.name}(${Math.round(block.height)})`)
+        .join(
+          ' ',
+        )}${sample.answerTop === undefined ? '' : ` answer@${Math.round(sample.answerTop)}`}`,
+    });
+    previous = sample;
+  }
+  const live = frames.slice(0, -1);
+  const settle = frames.at(-1)!;
+  const summary = {
+    frames: frames.length,
+    liveCollapses: live.filter((frame) => frame.collapse > 1).length,
+    liveCollapsePx: live.reduce((sum, frame) => sum + frame.collapse, 0),
+    liveAnswerMovedPx: live.reduce((sum, frame) => sum + frame.answerMoved, 0),
+    settleAnswerMovedPx: settle.answerMoved,
+  };
+  await testInfo.attach('live-work-geometry', {
+    contentType: 'application/json',
+    body: JSON.stringify({ summary, frames }, null, 2),
+  });
+  console.log(
+    `live-work ${testInfo.title}: ${JSON.stringify(summary)}\n${frames
+      .map(
+        (frame) =>
+          `  ${frame.index} ${frame.method}${frame.collapse > 1 ? ` COLLAPSE=${frame.collapse}` : ''}${frame.answerMoved > 1 ? ` ANSWER-MOVED=${frame.answerMoved}` : ''} | ${frame.shape}`,
+      )
+      .join('\n')}`,
+  );
+  return summary;
+}
+
+test.describe('live work keeps its shape while a turn streams', () => {
+  for (const viewport of [
+    { name: 'desktop', width: 1440, height: 900 },
+    { name: 'phone', width: 390, height: 844 },
+  ])
+    for (const tools of [true, false])
+      test(`${viewport.name}, ${tools ? 'reasoning between tool calls' : 'reasoning then answer'}`, async ({
+        page,
+      }, testInfo) => {
+        const tape = liveWorkReplayTape({ tools });
+        await openReplayScenario(page, tape, viewport);
+        const summary = await measureLiveWork(
+          page,
+          testInfo,
+          tape,
+          'The adapter passes',
+        );
+        await expect(
+          page.getByRole('log', { name: 'Conversation transcript' }),
+        ).toContainText('nothing to change on the server');
+        expect(summary.frames).toBe(tape.frames?.length);
+      });
 });
