@@ -43,7 +43,7 @@ export function InstallPluginModal({
     >
       <div className="plugins__modal-header">
         <h3 id="install-plugin-title" className="plugins__modal-title">
-          Install Plugin
+          Install plugin
         </h3>
         <ResponsiveDialogCloseButton
           onClick={onClose}
@@ -113,7 +113,7 @@ export function InstallPluginModal({
           </div>
         ) : (
           <p className="plugins__install-hint">
-            Paste a Git URL or local path to a Station plugin.
+            Paste a Git repository URL or a local folder path.
           </p>
         )}
       </div>

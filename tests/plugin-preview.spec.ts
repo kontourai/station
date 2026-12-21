@@ -21,7 +21,7 @@ test('Escape dismisses path suggestions then closes the installer and returns fo
   await trigger.focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', {
-    name: 'Install Plugin',
+    name: 'Install plugin',
     exact: true,
   });
   const source = dialog.getByRole('textbox', { name: 'Plugin source' });
@@ -51,7 +51,7 @@ test.describe('Plugin Preview Modal (UI)', () => {
       .getByRole('button', { name: 'Install plugin', exact: true })
       .click();
     const install = page.getByRole('dialog', {
-      name: 'Install Plugin',
+      name: 'Install plugin',
       exact: true,
     });
     const source = install.getByRole('textbox', { name: 'Plugin source' });
@@ -113,7 +113,7 @@ test('phone shows a failed source, retries and reports a refusal before installa
     .getByRole('button', { name: 'Install plugin', exact: true })
     .click();
   const dialog = page.getByRole('dialog', {
-    name: 'Install Plugin',
+    name: 'Install plugin',
     exact: true,
   });
   const source = dialog.getByRole('textbox', { name: 'Plugin source' });

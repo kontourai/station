@@ -464,7 +464,7 @@ test.describe('Plugin Update Flow', () => {
       .getByRole('button', { name: 'Install plugin', exact: true })
       .click();
     const install = page.getByRole('dialog', {
-      name: 'Install Plugin',
+      name: 'Install plugin',
       exact: true,
     });
     await install
@@ -591,7 +591,7 @@ test.describe('Plugin Update Flow', () => {
       .getByRole('button', { name: 'Install plugin', exact: true })
       .click();
     const install = page.getByRole('dialog', {
-      name: 'Install Plugin',
+      name: 'Install plugin',
       exact: true,
     });
     await install
