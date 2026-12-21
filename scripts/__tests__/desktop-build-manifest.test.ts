@@ -502,8 +502,8 @@ describe('desktop build manifest', () => {
   test.skipIf(process.platform !== 'win32')(
     'stages Windows resources and forwards the staged config through npm-cli',
     () => {
-      const project = mkdtempSync(join(tmpdir(), 'station-build-desktop-'));
-      roots.push(project);
+      // Registered for cleanup; its empty dist-server folder is harmless.
+      const project = makeRoot();
       for (const file of [
         'build-desktop.mjs',
         'lib/desktop-build-command.mjs',
