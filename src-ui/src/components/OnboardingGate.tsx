@@ -195,9 +195,12 @@ export function OnboardingGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     let disposed = false;
     void restoreHeldPairingExchanges().then(({ status, held }) => {
+      // Recovery can finish after a new link has already been rejected.
       if (!disposed && status !== 'available')
         setPairingLinkError(
-          'Previous pairing attempts could not be fully recovered. Check Devices with access on the computer before creating another invitation.',
+          (current) =>
+            current ??
+            'Previous pairing attempts could not be fully recovered. Check Devices with access on the computer before creating another invitation.',
         );
       if (!disposed && held[0])
         setPendingExchange((current) => current ?? held[0]);

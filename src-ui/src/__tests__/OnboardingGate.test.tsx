@@ -1529,6 +1529,20 @@ describe('OnboardingGate', () => {
     expect(toastMocks.showToast).not.toHaveBeenCalled();
   });
 
+  test('warns about unavailable pairing history when no current link error needs attention', async () => {
+    vi.stubGlobal('indexedDB', undefined);
+    try {
+      currentStatus = chatReadyStatus();
+      render(<OnboardingGate>Workspace</OnboardingGate>);
+      act(() => openConnectionsModal({ mode: 'pair-device' }));
+      expect((await screen.findByRole('alert')).textContent).toContain(
+        'Previous pairing attempts could not be fully recovered',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   test('routes a rejected link to the surface opening in the same turn', async () => {
     currentStatus = chatReadyStatus();
     render(<OnboardingGate>Workspace</OnboardingGate>);
