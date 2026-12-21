@@ -199,8 +199,10 @@ export function AgentPage({
       Chat
     </Button>
   );
+  const addAction = mobile && !phoneIndex && sectionAction?.(activeTab);
+  const pinDuplicate = mobile && !addAction;
   const overflowActions = [
-    ...(!mobile && onDuplicate
+    ...(!pinDuplicate && onDuplicate
       ? [{ key: 'duplicate', label: 'Duplicate', onSelect: onDuplicate }]
       : []),
     ...(onDelete
@@ -321,13 +323,15 @@ export function AgentPage({
       {mobile && (
         <DetailFooterActions className="agent-page__mobile-actions">
           {outcome}
-          {!phoneIndex && sectionAction?.(activeTab)}
+          {addAction}
           {dirty ? (
             save
           ) : (
             <>
               {moreActions}
-              {onDuplicate && <Button onClick={onDuplicate}>Duplicate</Button>}
+              {pinDuplicate && onDuplicate && (
+                <Button onClick={onDuplicate}>Duplicate</Button>
+              )}
               {chat}
             </>
           )}

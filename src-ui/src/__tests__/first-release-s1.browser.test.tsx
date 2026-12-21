@@ -1,5 +1,6 @@
 import { mkdir } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
+import type { Locator } from '@playwright/test';
 import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { scrollBrowserFixture } from './scroll-browser-fixture';
@@ -192,12 +193,25 @@ const fixture = `
   };
 `;
 
-test.each([1440, 390])(
+async function expectTapHeight(control: Locator) {
+  const edges = await control.evaluate((element) => {
+    element.scrollIntoView({ block: 'center' });
+    const box = element.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    return [-21.5, 21.5].map((offset) =>
+      element.contains(document.elementFromPoint(x, y + offset)),
+    );
+  });
+  expect.soft(edges, control.toString()).toEqual([true, true]);
+}
+
+test.each([1440, 390, 320])(
   'fixture renders Agent pages and the dialog at %i px',
   async (width) => {
     const out = process.env.FRS1_SCREENSHOTS;
     if (out) await mkdir(out, { recursive: true });
-    const mobile = width === 390;
+    const mobile = width <= 390;
     const height = mobile ? 844 : 920;
     const { browser, page, errors } = await scrollBrowserFixture(fixture, [], {
       viewport: { width, height },
@@ -216,6 +230,11 @@ test.each([1440, 390])(
           '#root { height: 100dvh; display: flex; flex-direction: column; }',
       });
       await page.evaluate(() => Reflect.get(window, 'mount')());
+      if (mobile) {
+        await page.evaluate(() =>
+          document.documentElement.style.setProperty('--st-font-scale', '1.25'),
+        );
+      }
       const open = (path: string) =>
         page.evaluate(
           (address) => Reflect.get(window, 'openFixture')(address),
@@ -272,6 +291,26 @@ test.each([1440, 390])(
           await capture(shot);
         }
 
+        await open('/agents/needs-setup');
+        const repair = page.getByRole('button', {
+          name: 'Configure in Customize',
+        });
+        await repair.waitFor();
+        const reason = page.getByText(
+          'Not set up: Set up the engine connection before starting a chat.',
+        );
+        await reason.waitFor();
+        if (mobile) {
+          const message = await reason.boundingBox();
+          const action = await repair.boundingBox();
+          expect
+            .soft(action!.y)
+            .toBeGreaterThanOrEqual(message!.y + message!.height);
+          expect
+            .soft(action!.x + action!.width)
+            .toBeCloseTo(message!.x + message!.width, 0);
+        }
+        await capture('agent-setup-required');
         if (mobile) {
           await open('/agents/reviewer');
           await page.getByRole('link', { name: /Overview/ }).waitFor();
@@ -476,14 +515,6 @@ test.each([1440, 390])(
               });
               expect(size).toBeGreaterThanOrEqual(44);
             }
-            const toolsFooter = page.getByRole('link', {
-              name: 'Add and sign in to servers in Customize › Tools',
-            });
-            expect(
-              await toolsFooter.evaluate((link) =>
-                link.parentElement?.matches('p.editor-hint'),
-              ),
-            ).toBe(true);
             const server = page.getByText('Reports', { exact: true });
             const chooseTools = page.getByRole('button', {
               name: 'Choose tools',
@@ -518,6 +549,14 @@ test.each([1440, 390])(
             await picker.waitFor({ state: 'hidden' });
           }
           if (mobile && (section === 'skills' || section === 'tools')) {
+            await expectTapHeight(
+              page.getByRole('link', {
+                name:
+                  section === 'skills'
+                    ? 'Write new skills in Customize › Skills'
+                    : 'Add and sign in to servers in Customize › Tools',
+              }),
+            );
             const action = page.getByRole('button', {
               name: section === 'skills' ? 'Add skill' : 'Add tool server',
               exact: true,
@@ -526,6 +565,19 @@ test.each([1440, 390])(
             expect((box?.y ?? 0) + (box?.height ?? 0)).toBeGreaterThan(
               height - 100,
             );
+            const chat = await page
+              .getByRole('button', { name: 'Chat', exact: true })
+              .boundingBox();
+            expect(chat!.y).toBeCloseTo(box!.y, 0);
+            const more = page.getByRole('button', {
+              name: 'More agent actions',
+            });
+            await more.tap();
+            const duplicate = page.getByRole('menuitem', { name: 'Duplicate' });
+            await duplicate.waitFor();
+            await capture(`agent-${section}-actions`);
+            await page.keyboard.press('Escape');
+            await duplicate.waitFor({ state: 'hidden' });
             if (section === 'tools') {
               const posture = await page
                 .getByRole('combobox', { name: 'Approval for Reports' })
@@ -574,6 +626,8 @@ test.each([1440, 390])(
         await copySelect.waitFor();
         await copySelect.scrollIntoViewIfNeeded();
         await capture('new-agent-copy');
+        await expectTapHeight(dialog.getByRole('button', { name: 'Blank' }));
+        await expectTapHeight(copy);
 
         if (mobile) {
           const panel = await dialog.boundingBox();

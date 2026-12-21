@@ -49,9 +49,11 @@ Choosing an ACP engine keeps your own Agent editable. You can switch back
 under **Runs on**, duplicate the Agent or delete it. The ready-made Agent
 created by that ACP connection stays read-only.
 
-To delete your own Agent, open **More actions** and select **Delete**.
-On a phone, save or discard any edits first, then open **More agent actions**
-beside **Duplicate**. Check the name in the confirmation before deleting.
+Open **More actions** to duplicate or delete your own Agent. On a phone,
+save or discard edits first. **Duplicate** is at the bottom of the Agent’s
+section list. When **Add skill** or **Add tool server** is visible, look for
+**Duplicate** in **More agent actions**. Use that menu to select **Delete**
+and check the name in the confirmation before deleting.
 
 On a saved Agent, **Discard** restores the saved engine and its controls.
 If you change the draft while **Draft it for me** is running, Station keeps

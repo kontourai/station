@@ -51,7 +51,23 @@
   min-inline-size: var(--touch-target-min, 0px);
 }
 
+.agent-inline-editor .editor__lock-banner {
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
+}
+
+.agent-inline-editor .editor__lock-banner > span {
+  flex: 1 1 24ch;
+}
+
 .agent-inline-editor .editor__lock-btn {
+  margin-inline-start: auto;
+  min-block-size: var(--touch-target-min, 0px);
+}
+
+.agent-page .editor-hint > .inline-link:only-child {
+  display: inline-flex;
+  align-items: center;
   min-block-size: var(--touch-target-min, 0px);
 }
 
@@ -100,10 +116,16 @@
 }
 
 .agent-create__start {
+  display: grid;
+  gap: var(--k-space-2);
   min-width: 0;
   margin: 0;
   padding: 0;
   border: 0;
+}
+
+.agent-create__start .segmented {
+  justify-self: start;
 }
 
 .agent-create__start .segmented__option {
