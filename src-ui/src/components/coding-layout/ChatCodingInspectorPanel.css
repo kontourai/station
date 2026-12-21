@@ -130,6 +130,17 @@
   font-weight: 600;
 }
 
+.chat-inspector__usage {
+  display: grid;
+  margin: 0;
+  gap: var(--k-space-2);
+  min-inline-size: 0;
+}
+
+.chat-inspector__usage > :is(p, figcaption) {
+  font-weight: var(--st-w-medium);
+}
+
 .chat-inspector__facts > div {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);

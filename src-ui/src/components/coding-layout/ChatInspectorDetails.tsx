@@ -1,5 +1,8 @@
 import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
-import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-accounts';
+import type {
+  EngineAccountUsage,
+  EngineAccountUsageWindow,
+} from '@kontourai/station-contracts/engine-accounts';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
   type ApiRequestScope,
@@ -78,11 +81,11 @@ function isAccountWeek(
   );
 }
 
-function weeklyUsedPercent(usage: EngineAccountUsage | undefined) {
+function accountWeek(usage: EngineAccountUsage | undefined) {
   if (usage?.status !== 'ok') return undefined;
   return usage.windows.find((window) =>
     isAccountWeek(window, window.durationSeconds),
-  )?.usedPercent;
+  );
 }
 
 export function ChatInspectorAccount({
@@ -94,7 +97,11 @@ export function ChatInspectorAccount({
   scope: ApiRequestScope;
   connectionId: string;
   showUsage: boolean;
-  children: (data: { account?: string; weekly?: number }) => React.ReactNode;
+  children: (data: {
+    account?: string;
+    engine?: string;
+    weekly?: EngineAccountUsageWindow;
+  }) => React.ReactNode;
 }) {
   const accounts = useEngineAccountsQuery(connectionId, scope, true);
   const noProfileAccounts =
@@ -102,14 +109,16 @@ export function ChatInspectorAccount({
     accounts.error instanceof EngineAccountRequestError &&
     accounts.error.status === 404;
   const accountError = accounts.isError && !noProfileAccounts;
-  const active = accounts.data?.accounts.find(
-    (account) => account.ref === accounts.data?.activeProfileRef,
+  const profiles = accounts.isError ? undefined : accounts.data;
+  const active = profiles?.accounts.find(
+    (account) => account.ref === profiles.activeProfileRef,
   );
+  const readUsage = showUsage && active?.authState === 'authenticated';
   const usage = useEngineAccountUsageQuery(
     connectionId,
     active?.ref ?? null,
     scope,
-    showUsage && !!active,
+    readUsage,
   );
   const quota = useApiQuery(
     [
@@ -133,20 +142,34 @@ export function ChatInspectorAccount({
       staleTime: 30_000,
     },
   );
-  const used = !showUsage
-    ? undefined
-    : noProfileAccounts
-      ? quota.data?.kind === 'snapshot'
-        ? quota.data.snapshot.windows.find((window) =>
-            isAccountWeek(
-              window,
-              window.windowDurationMins === undefined
-                ? undefined
-                : window.windowDurationMins * 60,
-            ),
-          )?.usedPercent
-        : undefined
-      : weeklyUsedPercent(usage.data);
+  const weeklyError =
+    showUsage &&
+    (noProfileAccounts ? quota.isError : readUsage && usage.isError);
+  const snapshot =
+    showUsage &&
+    noProfileAccounts &&
+    !quota.isError &&
+    quota.data?.kind === 'snapshot'
+      ? quota.data.snapshot
+      : undefined;
+  const quotaWeek = snapshot?.windows.find((window) =>
+    isAccountWeek(
+      window,
+      window.windowDurationMins === undefined
+        ? undefined
+        : window.windowDurationMins * 60,
+    ),
+  );
+  const weekly = quotaWeek
+    ? {
+        id: quotaWeek.id,
+        label: 'Weekly limit',
+        usedPercent: quotaWeek.usedPercent,
+        resetsAt: quotaWeek.resetDeadlineAt,
+      }
+    : readUsage && !usage.isError
+      ? accountWeek(usage.data)
+      : undefined;
   const refetch = accountError
     ? accounts.refetch
     : noProfileAccounts
@@ -157,7 +180,7 @@ export function ChatInspectorAccount({
       {(accounts.isLoading || usage.isLoading || quota.isLoading) && (
         <SkeletonBlock count={1} label="Loading engine account" />
       )}
-      {(accountError || usage.isError || quota.isError) && (
+      {(accountError || weeklyError) && (
         <ErrorState
           variant="compact"
           title={
@@ -170,10 +193,8 @@ export function ChatInspectorAccount({
       )}
       {children({
         account: active?.label,
-        weekly:
-          used === undefined
-            ? undefined
-            : Math.round(Math.max(0, Math.min(100, 100 - used))),
+        engine: profiles?.engine ?? snapshot?.provider,
+        weekly,
       })}
     </>
   );
@@ -388,12 +409,13 @@ export function ChatInspectorDetails({
   onOpenFiles: () => void;
 }) {
   const preferences = useChatInspectorCustomization();
-  const usage = (weeklyRemaining?: number) => (
+  const usage = (weekly?: EngineAccountUsageWindow, weeklySource?: string) => (
     <ChatInspectorUsage
       conversationId={data.conversationId}
       apiBase={data.apiBase}
       station={data.station}
-      weeklyRemaining={weeklyRemaining}
+      weekly={weekly}
+      weeklySource={weeklySource}
     />
   );
   const sections = {
@@ -413,7 +435,11 @@ export function ChatInspectorDetails({
           connectionId={data.connectionId}
           showUsage
         >
-          {({ weekly }) => usage(weekly)}
+          {({ weekly, engine, account }) => {
+            const source = engine ?? data.provider ?? data.engine;
+            const label = source && (engineDisplayLabel(source) ?? source);
+            return usage(weekly, [label, account].filter(Boolean).join(' · '));
+          }}
         </ChatInspectorAccount>
       ) : (
         usage()

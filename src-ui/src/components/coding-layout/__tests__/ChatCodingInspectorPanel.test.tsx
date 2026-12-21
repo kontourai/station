@@ -23,9 +23,16 @@ const scope = {
   authorityKey: 'owner',
   isCurrent: () => true,
 } satisfies ApiRequestScope & { isCurrent: () => boolean };
-const account = vi.hoisted((): { windows: EngineAccountUsageWindow[] } => ({
-  windows: [],
-}));
+const account = vi.hoisted(
+  (): {
+    windows: EngineAccountUsageWindow[];
+    failed?: boolean;
+    signedOut?: boolean;
+    treeFailed?: boolean;
+  } => ({
+    windows: [],
+  }),
+);
 const desktop = vi.hoisted(() => ({ enabled: false, invoke: vi.fn() }));
 vi.mock('../../../platform/PlatformProfileContext', async (original) => ({
   ...(await original<
@@ -110,11 +117,19 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
   useEngineAccountsQuery: () => ({
     data: {
+      engine: 'codex',
       activeProfileRef: 'personal',
-      accounts: [{ ref: 'personal', label: 'Personal Max' }],
+      accounts: [
+        {
+          ref: 'personal',
+          label: 'Personal Max',
+          authState: account.signedOut ? 'unauthenticated' : 'authenticated',
+        },
+      ],
     },
   }),
   useEngineAccountUsageQuery: () => ({
+    isError: account.failed,
     data: {
       status: 'ok',
       windows: account.windows,
@@ -189,6 +204,7 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
         : undefined,
   }),
   useConversationUsageTreeQuery: () => ({
+    isError: account.treeFailed,
     data: {
       total: {
         tokens: { totalTokens: 1590, complete: true },
@@ -379,6 +395,9 @@ function mount(
 beforeEach(() => {
   desktop.enabled = false;
   desktop.invoke.mockReset();
+  account.failed = false;
+  account.signedOut = false;
+  account.treeFailed = false;
   account.windows = [
     {
       id: 'five-hour',
@@ -453,10 +472,13 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   } finally {
     act(() => setShowEstimatedCosts(true));
   }
-  expect(usage.getByText('62% week left')).toBeTruthy();
+  expect(usage.getByText('Codex · Personal Max')).toBeTruthy();
+  expect(usage.getByText('62% left')).toBeTruthy();
   expect(
     usage
-      .getByRole('meter', { name: 'Weekly limit: 62% left' })
+      .getByRole('meter', {
+        name: 'Weekly limit: 62% left',
+      })
       .getAttribute('value'),
   ).toBe('62');
   const checks = within(await screen.findByRole('region', { name: 'Checks' }));
@@ -580,6 +602,35 @@ test('a transcript link opens the selected turn patch in Changes', async () => {
   }
 });
 
+test('Details hides stale limits after sign-out even with a cached account response', () => {
+  account.signedOut = true;
+  mount();
+  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  expect(usage.queryByRole('meter')).toBeNull();
+  expect(usage.getByText('1,590')).toBeTruthy();
+});
+
+test('Details keeps measured chat totals when only the weekly allowance fails', () => {
+  account.failed = true;
+  mount();
+  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  expect(usage.getByText('Couldn’t read weekly limit')).toBeTruthy();
+  expect(usage.queryByRole('meter')).toBeNull();
+  expect(usage.getByText('1,590')).toBeTruthy();
+});
+
+test('Details hides cached amounts and allowance after failed refreshes', () => {
+  account.failed = true;
+  account.treeFailed = true;
+  mount();
+  const usage = within(screen.getByRole('region', { name: 'Usage' }));
+  expect(usage.getByText('Couldn’t read weekly limit')).toBeTruthy();
+  expect(usage.getByText('Couldn’t read usage with children')).toBeTruthy();
+  expect(usage.queryByRole('meter')).toBeNull();
+  expect(usage.queryByText('1,590')).toBeNull();
+  expect(usage.queryByText(/0.25 reported/)).toBeNull();
+});
+
 test('Details omits the weekly row for five-hour and Opus-only limits', () => {
   account.windows = [
     account.windows[0],
@@ -592,7 +643,7 @@ test('Details omits the weekly row for five-hour and Opus-only limits', () => {
   ];
   mount();
   const usage = within(screen.getByRole('region', { name: 'Usage' }));
-  expect(usage.getByText('Tokens with children')).toBeTruthy();
+  expect(usage.getByText('This chat and delegated work')).toBeTruthy();
   expect(usage.queryByText('Weekly limit')).toBeNull();
   expect(usage.queryByRole('meter', { name: /Weekly limit/ })).toBeNull();
 });

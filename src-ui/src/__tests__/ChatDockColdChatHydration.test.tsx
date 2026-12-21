@@ -919,7 +919,7 @@ test.each([10080, 300])(
     );
     expect(accountRead.quotaReads).toBe(1);
     if (windowDurationMins === 10080) {
-      expect(usage.getByText('62% week left')).toBeTruthy();
+      expect(usage.getByText('62% left')).toBeTruthy();
     } else {
       expect(usage.queryByText('Weekly limit')).toBeNull();
     }

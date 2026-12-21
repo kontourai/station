@@ -1,10 +1,12 @@
+import type { EngineAccountUsageWindow } from '@kontourai/station-contracts/engine-accounts';
 import { useConversationUsageTreeQuery } from '@kontourai/station-sdk';
 import type { StationConnection } from '../../connections/station-connection';
+import { useCoarseNow } from '../../hooks/useCoarseNow';
 import {
   formatCostBuckets,
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
-import { AllowanceMeter } from '../AllowanceMeter';
+import { AccountWindows } from '../AccountWindows';
 import { Button } from '../Button';
 import { ErrorState, SkeletonBlock } from '../state';
 
@@ -12,12 +14,14 @@ export function ChatInspectorUsage({
   conversationId,
   apiBase,
   station,
-  weeklyRemaining,
+  weekly,
+  weeklySource,
 }: {
   conversationId: string;
   apiBase: string;
   station?: StationConnection;
-  weeklyRemaining?: number;
+  weekly?: EngineAccountUsageWindow;
+  weeklySource?: string;
 }) {
   const showEstimates = useShowEstimatedCosts();
   const canRead = station?.routeKind !== 'relay';
@@ -26,7 +30,11 @@ export function ChatInspectorUsage({
     enabled: canRead,
     refetchInterval: 15_000,
   });
-  const total = usage.data?.total;
+  const total = canRead && !usage.isError ? usage.data?.total : undefined;
+  const now = useCoarseNow(undefined, {
+    intervalMs: 60_000,
+    enabled: !!weekly?.resetsAt,
+  });
   const cost =
     total &&
     formatCostBuckets(
@@ -48,35 +56,36 @@ export function ChatInspectorUsage({
         />
       )}
       {total && (
-        <dl className="chat-inspector__facts">
-          <div>
-            <dt>Tokens with children</dt>
-            <dd>
-              {total.tokens.totalTokens?.toLocaleString() ?? 'Not reported'}
-            </dd>
-          </div>
-          <div>
-            <dt>Cost with children</dt>
-            <dd>{cost ?? 'Not reported'}</dd>
-          </div>
-          {(!total.tokens.complete || !total.cost.complete) && (
+        <div className="chat-inspector__usage">
+          <p>This chat and delegated work</p>
+          <dl className="chat-inspector__facts">
             <div>
-              <dt>Coverage</dt>
-              <dd>{total.partialReasons.join(' · ') || 'Partial'}</dd>
+              <dt>Tokens</dt>
+              <dd>
+                {total.tokens.totalTokens?.toLocaleString() ?? 'Not reported'}
+              </dd>
             </div>
-          )}
-        </dl>
+            <div>
+              <dt>Cost</dt>
+              <dd>{cost ?? 'Not reported'}</dd>
+            </div>
+            {(!total.tokens.complete || !total.cost.complete) && (
+              <div>
+                <dt>Coverage</dt>
+                <dd>{total.partialReasons.join(' · ') || 'Partial'}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
       )}
-      {weeklyRemaining !== undefined && (
-        <dl className="chat-inspector__facts">
-          <div>
-            <dt>Weekly limit</dt>
-            <dd>
-              {weeklyRemaining}% week left
-              <AllowanceMeter label="Weekly limit" left={weeklyRemaining} />
-            </dd>
-          </div>
-        </dl>
+      {weekly && (
+        <figure className="chat-inspector__usage">
+          <figcaption>{weeklySource || 'Account allowance'}</figcaption>
+          <AccountWindows
+            windows={[{ ...weekly, label: 'Weekly limit' }]}
+            now={now}
+          />
+        </figure>
       )}
     </>
   );
