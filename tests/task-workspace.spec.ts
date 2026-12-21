@@ -495,15 +495,21 @@ test.describe
       expect(turnId).toBeTruthy();
       const moreAnswerActions = answerRow.getByRole('button', {
         name: 'More answer actions',
+        exact: true,
       });
-      await answerRow.locator('.turn-footer').hover();
-      await moreAnswerActions.click();
       const addToTask = page.getByRole('menuitem', {
         name: 'Add to Task: answer',
         exact: true,
       });
-      await expect(addToTask).toBeVisible();
-      await addToTask.press('Escape');
+      async function checkDesktopAnswerMenu() {
+        await expect(answerRow).toHaveAttribute('data-chat-turn-id', turnId!);
+        await answerRow.hover();
+        await moreAnswerActions.click();
+        await expect(addToTask).toBeVisible();
+        await addToTask.press('Escape');
+        await expect(moreAnswerActions).toBeFocused();
+      }
+      await checkDesktopAnswerMenu();
       const sessions = await apiJson<{
         success: boolean;
         data: Array<{ threadId?: string; id?: string }>;
@@ -582,7 +588,7 @@ test.describe
           () => document.documentElement.scrollWidth <= window.innerWidth,
         ),
       ).resolves.toBe(true);
-      await page
+      await answerRow
         .getByRole('button', {
           name: 'Answer details and actions',
           exact: true,
@@ -615,7 +621,39 @@ test.describe
       await search.press('Escape');
       await expect(attachDialog).toHaveCount(0);
       await expect(mobileAdd).toBeFocused();
-      await mobileAdd.press('Enter');
+
+      // Reopen the same Session and turn. Chat Workspace uses the answer
+      // menu on both widths, including on phones that otherwise use a sheet.
+      const preview = await apiJson(
+        page,
+        '/api/feature-previews/chat-workspace',
+        {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled: true }),
+        },
+      );
+      expect(preview).toMatchObject({
+        success: true,
+        data: { id: 'chat-workspace', enabled: true },
+      });
+      await page.setViewportSize({ width: 1440, height: 900 });
+      await page.goto(
+        `${live.ui}/projects/${projectSlug}?dock=open&chat=${encodeURIComponent(sessionId!)}`,
+      );
+      await expect(page.locator('[data-chat-workspace]')).toBeVisible();
+      await checkDesktopAnswerMenu();
+
+      await page.setViewportSize({ width: 390, height: 844 });
+      await expect(answerRow).toHaveAttribute('data-chat-turn-id', turnId!);
+      await moreAnswerActions.press('Enter');
+      await addToTask.press('Enter');
+      await expect(search).toBeVisible();
+      await search.press('Escape');
+      await expect(attachDialog).toHaveCount(0);
+      await expect(moreAnswerActions).toBeFocused();
+      await moreAnswerActions.press('Enter');
+      await addToTask.press('Enter');
       await expect(attachDialog).toBeVisible();
       await search.focus();
       await expect(search).toBeFocused();
