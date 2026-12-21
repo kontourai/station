@@ -9721,15 +9721,13 @@ archived range neither fails nor repeats, and the cursor moves on.
 Station's own sign-in answer, or the Station Control guard's answer to an
 agent's request) is the Station's, unchanged.
 
-While the `milestone-feed` Feature Preview is off the route answers exactly as
-Station answers any unknown path under `/api/orchestration/milestones`: the
-same status, body and headers, with no `no-store`, no typed preview answer and
-no mention of the feature. The feature's own entry in the Feature previews
-catalog (`GET /api/feature-previews`) is the one thing a Station with the feed
-adds that one without it does not. The handshake advertises no capability
-flag for it. Refusals of the route's own carry a `code`, so a client reads a
-`404` with none as a Station that has no such route: preview off, hosted, or
-a Station that predates it.
+A hosted Station does not mount the route, and an older Station whose
+`milestone-feed` Feature Preview is off answers exactly as it answers any
+unknown path under `/api/orchestration/milestones`: the same status, body and
+headers, with no `no-store`. The handshake advertises no capability flag for
+it. Refusals of the route's own carry a `code`, so a client reads a `404` with
+none as a Station that has no such route: hosted, an older one with the
+preview off, or one that predates it.
 
 ### Station Control Work Claims
 

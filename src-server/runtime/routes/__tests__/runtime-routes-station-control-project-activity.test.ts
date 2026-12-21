@@ -140,8 +140,6 @@ const bytes = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
 /** Whether the `session-cli-reads` Feature Preview is on (read per request). */
 let personReadsPreviewOn = true;
-/** Whether the `milestone-feed` Feature Preview is on (read per request). */
-let milestoneFeedPreviewOn = true;
 
 describe('station-control Project activity, digest and read anchor (#3413)', () => {
   const closers: Array<() => Promise<void> | void> = [];
@@ -151,7 +149,6 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
     __resetStationControlMcpTokensForTests();
     __resetStationControlStdioEntryForTests();
     personReadsPreviewOn = true;
-    milestoneFeedPreviewOn = true;
     delete process.env.STATION_API_BASE;
     for (const close of closers.splice(0)) await close();
   });
@@ -589,15 +586,9 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         // configureRuntimeRoutes subscribes to preview changes at setup.
         subscribe: () => () => {},
         generation: () => 0,
-        bind: (definition: { id: string }) => ({
+        bind: () => ({
           select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
-            (
-              definition.id === 'milestone-feed'
-                ? milestoneFeedPreviewOn
-                : personReadsPreviewOn
-            )
-              ? branches.enabled()
-              : branches.disabled(),
+            personReadsPreviewOn ? branches.enabled() : branches.disabled(),
         }),
       },
       orchestrationEventStore: store,
@@ -3392,54 +3383,6 @@ describe('station-control Project activity, digest and read anchor (#3413)', () 
         process.exitCode = undefined;
         output.mockRestore();
       }
-    });
-
-    test('with the preview off the route answers as any unknown path under its prefix does, the CLI says so in one line, and turning it on again reads on from the old cursor', async () => {
-      const world = await setup({ closeRooms: true });
-      const { base, personRequest } = world;
-      const before = (await personRequest(`${FEED}/project-1`)).body.data
-        .cursor as string;
-      milestoneFeedPreviewOn = false;
-      happen(world);
-      const ask = async (path: string) => {
-        const response = await fetch(`${base}${path}`, {
-          headers: { authorization: `Bearer ${OPERATOR_CREDENTIAL}` },
-        });
-        const { date: _date, ...headers } = Object.fromEntries(
-          response.headers.entries(),
-        );
-        return {
-          status: response.status,
-          text: await response.text(),
-          headers,
-        };
-      };
-      const unknown = await ask(`${FEED}/project-1/no-such-leaf`);
-      expect(unknown.status).toBe(404);
-      expect(unknown.headers['cache-control']).toBeUndefined();
-      for (const path of [
-        `${FEED}/project-1`,
-        `${FEED}/no-such-project?after=garbage&limit=0`,
-      ])
-        expect(await ask(path)).toEqual(unknown);
-      // The other preview's leaves are untouched by this one.
-      expect(
-        (await personRequest('/api/orchestration/session-reads/activity'))
-          .status,
-      ).toBe(200);
-      const error = await runCli([
-        'milestones',
-        '--project=project-1',
-        `--api-base=${base}`,
-        `--credential=${OPERATOR_CREDENTIAL}`,
-      ]).catch((caught: unknown) => caught);
-      expect(String((error as Error).message)).toMatch(
-        /does not serve the milestone feed/,
-      );
-      // On again: the record kept everything, so nothing was lost.
-      milestoneFeedPreviewOn = true;
-      const after = await personRequest(`${FEED}/project-1?after=${before}`);
-      expect(kindsOf(after)).toHaveLength(5);
     });
   });
 });

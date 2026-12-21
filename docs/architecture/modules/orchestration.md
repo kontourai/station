@@ -792,18 +792,17 @@ an archived range.
 
 **Admission.** The [route](../../../src-server/routes/orchestration/milestone-feed.ts)
 decides first and synchronously, before it reads the query or looks up the
-Project: the preview is on, the request is a person's own, it resolves (once,
+Project: the request is a person's own, it resolves (once,
 through the resolver every orchestration route uses) to the operator, and it
 has the owner's standing as the pairing records stand
 ([standing](../../../src-server/routes/orchestration/milestone-feed-authority.ts)).
 Everyone else is one `403` `insufficient_scope`, whatever they asked for, and
 every response the handler produces is `no-store`. Nothing the route decides
-outlives the request, so a revoked device, a turned-off preview or a lost
+outlives the request, so a revoked device or a lost
 standing ends a follower at its next read. A hosted Station does not mount the
 route (one function, `servesMilestoneFeed`, decides it for the runtime
 composition and for the tests, from the host's tenant registry and whether
-hosted tenant execution is required); with the preview off the handler passes the request on and Station
-answers as for any unknown path under the prefix.
+hosted tenant execution is required).
 
 Evidence: the
 [read tests](../../../src-server/services/orchestration/__tests__/milestone-feed.test.ts)
@@ -815,7 +814,7 @@ attached Session, a deleted tail, an archived range, a restart and the query
 plans; the
 [route tests](../../../src-server/routes/orchestration/__tests__/milestone-feed.test.ts)
 drive admission (with the real principal resolver and the real standing
-check), the headers of the handler's responses, the preview-off answer
+check), the headers of the handler's responses, the hosted answer
 against an unknown path, and the SDK over HTTP; the
 [mounted matrix](../../../src-server/runtime/routes/__tests__/runtime-routes-station-control-project-activity.test.ts)
 drives the operator and the CLI over real session records and the bound

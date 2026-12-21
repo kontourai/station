@@ -847,9 +847,8 @@ const VERBS: Record<string, VerbSpec> = {
       'a read takes over 30 seconds, an answer is not a page, or this Station',
       'has no such route; it asks again only after a network failure, 408,',
       '429 or a server error (not one that says who may read).',
-      'Needs the Milestone feed Feature Preview (Settings → Advanced →',
-      'Feature previews); with it off, or on a hosted Station, there is no',
-      'such route.',
+      'A hosted Station, or an older one with its Milestone feed preview',
+      'off, has no such route.',
     ],
   },
   board: {

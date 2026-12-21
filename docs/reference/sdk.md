@@ -3051,8 +3051,8 @@ each read at once and holds nothing between them.
   exceeds its deadline (`StationRequestTimeoutError`); a stale request scope
   (`StationRequestAuthorityError`, also when raised while a `5xx` body is
   read); a credential conflict (`StationCredentialConflictError`); a `404` with
-  no code, which is a Station with no such route (the preview is off, it is
-  hosted, or it predates the feed: `MilestoneFeedUnsupportedError`); a
+  no code, which is a Station with no such route (it is hosted, an older one
+  with the preview off, or it predates the feed: `MilestoneFeedUnsupportedError`); a
   successful answer that is not JSON or not a page; and a page with `more` that
   returns the cursor it was asked from (`MilestoneFeedProtocolError`).
   Nothing is asked again without the pause.

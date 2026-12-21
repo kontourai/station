@@ -10523,8 +10523,8 @@ export function configureRuntimeRoutes(
       }),
     );
     // #5868: the milestone feed, an ordinary read for the Station's operator.
-    // It holds nothing between requests, and a hosted Station neither binds
-    // the preview nor mounts the route (`servesMilestoneFeed`).
+    // It holds nothing between requests, and a hosted Station does not mount
+    // the route (`servesMilestoneFeed`).
     if (
       servesMilestoneFeed({
         hostedTenantRegistry,
@@ -10534,12 +10534,6 @@ export function configureRuntimeRoutes(
       context.app.route(
         '/api/orchestration/milestones',
         createMilestoneFeedPersonRoutes({
-          preview: context.featurePreviews.bind({
-            id: 'milestone-feed',
-            label: 'Milestone feed',
-            description:
-              'Lets the Station’s operator read which of their own chats ended a turn or need a person, from the station CLI and the SDK, instead of asking each chat. A read you repeat; ids and times only, from the events still in Station’s live record. Chats attached from outside Station are not in it yet, and a turn that ends again after more than 200 of its own events shows twice. Read-only.',
-          }),
           operatorId: LOCAL_OPERATOR_PRINCIPAL_ID,
           resolvePrincipal: resolveOrchestrationRequestPrincipal,
           operatorStanding: createOperatorStanding(

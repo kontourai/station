@@ -1697,9 +1697,8 @@ own devices. Any other credential is refused (`insufficient_scope`). A cursor
 is opaque and good on this Station only. The feed covers the events still in
 Station's live record: a milestone whose chat was archived before you read it
 is not returned, and a chat attached from outside Station is not in the feed
-yet. The command needs the `milestone-feed` Feature Preview
-(Settings → Advanced → Feature previews). With the preview off, or on a hosted
-Station, there is no such route and the command says so in one line. Agents in
+yet. On a hosted Station, or an older one whose `milestone-feed` Feature
+Preview is off, there is no such route and the command says so in one line. Agents in
 Station do not read the feed.
 
 ### `board` and `boards`
