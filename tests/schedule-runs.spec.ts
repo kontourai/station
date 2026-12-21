@@ -8,6 +8,7 @@ import {
   waitForLocalUiAccessReadiness,
 } from './helpers/local-ui-access-readiness';
 import { STATUS_READY } from './helpers/orchestration';
+import { captureSchedule } from './helpers/schedule-screenshots';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
 const runId = 'schedule:built-in:daily-report:log-1';
@@ -493,9 +494,22 @@ test.describe('Schedule run history', () => {
       document.documentElement.dataset.density = 'compact';
       document.documentElement.style.setProperty('--st-font-scale', '1.25');
     });
+    async function captureMonitor(state: string) {
+      if (!process.env.STATION_S4_SHOT_DIR) return;
+      for (const [width, height] of [
+        [320, 640],
+        [390, 844],
+        [1440, 900],
+      ]) {
+        await page.setViewportSize({ width, height });
+        await captureSchedule(test.info(), `monitor-${state}`, panel);
+      }
+      await page.setViewportSize({ width: 320, height: 640 });
+    }
     await expect(panel).toContainText('Not reported');
     const details = panel.getByRole('button', { name: 'Probe details' });
     await expect(details).toHaveAttribute('aria-expanded', 'false');
+    await captureMonitor('unknown');
     await details.press('Enter');
     await expect(panel.getByText(fingerprint)).toBeVisible();
     await expect(details).toBeFocused();
@@ -510,6 +524,7 @@ test.describe('Schedule run history', () => {
     await resolve.click();
     await expect(panel.getByRole('alert')).toContainText('Couldn’t resolve');
     await expect(panel).toContainText('Not reported');
+    await captureMonitor('refused');
     await resolve.click();
     await expect(
       panel.getByRole('button', { name: 'Restart monitor' }),
@@ -518,6 +533,7 @@ test.describe('Schedule run history', () => {
     await expect(panel).toContainText('0 of 1,000,000');
     await expect(panel).toContainText('375 ms');
     expect(attempts).toBe(2);
+    await captureMonitor('resolved');
   });
 
   test('renders a failed run reason and keeps Output enabled without an artifact', async ({
