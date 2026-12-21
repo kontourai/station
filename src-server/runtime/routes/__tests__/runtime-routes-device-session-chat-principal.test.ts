@@ -153,6 +153,7 @@ import {
 } from '../../conversation/runtime-event-log.js';
 import { mintStationControlMcpToken } from '../../mcp/station-control-mcp-token.js';
 import { configureRuntimeRoutes as configureRuntimeRoutesProduction } from '../runtime-routes.js';
+import { routeTaskGraphStub } from './helpers/route-task-graph.js';
 
 // Deliberately NOT mocked (unlike the room-principal composition test): this
 // suite's entire point is exercising the REAL credential pipeline
@@ -848,8 +849,8 @@ describe('device-session chat principal resolution over the REAL auth path (stat
           }
         : {}),
       taskGraphService: taskGraph ?? {
+        ...routeTaskGraphStub(),
         readTaskView: (id: string) => (id === task.id ? task : null),
-        listTasks: () => [],
         listKeptDeclaredPullRequestsForSessions: () => [],
       },
       projectService: membershipProjects ?? {
