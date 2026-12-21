@@ -990,8 +990,10 @@ worktree before starting the next arm. The chat receives the task prompt only,
 never the success criteria, Project brief or memory, and runs without an Agent.
 Engines can still read their own settings on this computer. Station runs no
 suite commands and no grader, and shows cost, tokens and the model only when the
-engine reported them. The comparison lists each arm's status, time, reported
-cost and tokens, its worktree changes and a link to its chat. Record your own
+engine reported them. **Cost** marks estimates **est.** and follows **Show
+estimated costs**. Token counts show input, output and any total the engine
+supplied. **Not reported** means the engine omitted that value. Each arm also
+shows its status, time, worktree changes and a link to its chat. Record your own
 **Meets** or **Doesn’t meet** verdict on each; Station never treats it as a
 model score. Runs are marked when the Task reopened or its starting commit
 changed since, and a run cut off by a Station restart reads interrupted. Each

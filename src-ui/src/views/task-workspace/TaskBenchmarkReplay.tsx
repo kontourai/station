@@ -19,6 +19,10 @@ import {
 } from '@kontourai/station-contracts/task-benchmark-replay';
 import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
+import {
+  formatMeasuredTokens,
+  UNREPORTED_MEASUREMENT_TEXT as NOT_REPORTED,
+} from '@kontourai/station-shared/usage-measurement';
 import { Checkbox, Field, Input, Select } from '@kontourai/ui/react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { type ReactNode, useId, useRef, useState } from 'react';
@@ -28,6 +32,11 @@ import { StatusChip } from '../../components/StatusChip';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { openChatsStore } from '../../contexts/open-chats-store';
 import { useUnsavedGuard } from '../../hooks/useUnsavedGuard';
+import {
+  conversationCostSource,
+  formatMeasuredCostUsd,
+  useShowEstimatedCosts,
+} from '../../lib/cost-formatting';
 import {
   benchmarkErrorText,
   benchmarkRequest,
@@ -98,8 +107,6 @@ const FAILURE_WORDS: Record<
   'stopped-after-earlier-failure': 'Skipped after an earlier arm failed.',
   'station-restarted': 'Station stopped during the run.',
 };
-
-const NOT_REPORTED = 'Not reported';
 
 function stateTone(state: TaskBenchmarkReplayArmRecord['state']) {
   if (state === 'completed') return 'positive' as const;
@@ -794,6 +801,19 @@ function ReplayRuns({
   );
 }
 
+function replayCost(arm: TaskBenchmarkReplayArmRecord, showEstimates: boolean) {
+  const cost = arm.observed?.costUsd;
+  if (cost === undefined) return NOT_REPORTED;
+  const source = conversationCostSource({
+    source: 'engine-events',
+    provider: arm.engine,
+  });
+  if (source === 'estimated' && !showEstimates) return 'Estimate hidden';
+  if (cost > 0 && cost < 0.0001)
+    return `<${formatMeasuredCostUsd(0.0001, source, showEstimates)}`;
+  return formatMeasuredCostUsd(cost, source, showEstimates);
+}
+
 function RunComparison({
   run,
   pending,
@@ -805,6 +825,7 @@ function RunComparison({
   onCancel: () => void;
   onVerdict: (index: number, verdict: 'meets' | 'does-not-meet' | null) => void;
 }) {
+  const showEstimates = useShowEstimatedCosts();
   const rows: Array<{
     label: string;
     cell: (arm: TaskBenchmarkReplayArmRecord) => ReactNode;
@@ -830,21 +851,24 @@ function RunComparison({
       cell: (arm) => arm.observed?.reportedModel ?? NOT_REPORTED,
     },
     { label: 'Wall time', cell: (arm) => duration(arm.durationMs) },
+    { label: 'Cost', cell: (arm) => replayCost(arm, showEstimates) },
     {
-      label: 'Reported cost',
-      cell: (arm) =>
-        arm.observed?.costUsd === undefined
-          ? NOT_REPORTED
-          : `$${arm.observed.costUsd.toFixed(2)}`,
+      label: 'Tokens in',
+      cell: (arm) => formatMeasuredTokens(arm.observed?.inputTokens),
     },
     {
-      label: 'Tokens in / out',
-      cell: (arm) =>
-        arm.observed?.inputTokens === undefined &&
-        arm.observed?.outputTokens === undefined
-          ? NOT_REPORTED
-          : `${arm.observed?.inputTokens ?? '–'} / ${arm.observed?.outputTokens ?? '–'}`,
+      label: 'Tokens out',
+      cell: (arm) => formatMeasuredTokens(arm.observed?.outputTokens),
     },
+    ...(run.arms.some((arm) => arm.observed?.totalTokens !== undefined)
+      ? [
+          {
+            label: 'Total tokens',
+            cell: (arm: TaskBenchmarkReplayArmRecord) =>
+              formatMeasuredTokens(arm.observed?.totalTokens),
+          },
+        ]
+      : []),
     {
       label: 'Changes',
       cell: (arm) =>
@@ -973,8 +997,19 @@ function RunComparison({
           </Button>
         ) : null}
       </figcaption>
-      <div className="task-benchmark__table-scroll">
-        <table className="task-benchmark__table">
+      <section
+        className="task-benchmark__table-scroll"
+        aria-label="Benchmark results"
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users scroll across model columns.
+        tabIndex={0}
+      >
+        <table
+          className="task-benchmark__table"
+          aria-label="Model comparison"
+          style={{
+            minWidth: `calc(var(--measure-width) + ${run.arms.length} * 20ch)`,
+          }}
+        >
           <thead>
             <tr>
               <th scope="col">
@@ -998,7 +1033,7 @@ function RunComparison({
             ))}
           </tbody>
         </table>
-      </div>
+      </section>
     </figure>
   );
 }
