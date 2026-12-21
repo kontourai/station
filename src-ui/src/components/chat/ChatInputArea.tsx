@@ -3130,20 +3130,19 @@ function ChatInputAreaContent({
                 }
               }
 
-              if (
+              const suggestionShortcut =
                 suggestion &&
                 !e.currentTarget.value &&
                 !e.shiftKey &&
                 !e.ctrlKey &&
                 !e.altKey &&
-                !e.metaKey &&
-                (e.key === 'Tab' ||
-                  e.key === 'ArrowRight' ||
-                  e.key === 'Escape')
+                !e.metaKey;
+              if (
+                suggestionShortcut &&
+                (e.key === 'Tab' || e.key === 'ArrowRight')
               ) {
                 e.preventDefault();
-                if (e.key === 'Escape') e.stopPropagation();
-                acceptSuggestion(e.key === 'Escape' ? 'dismiss' : 'insert');
+                acceptSuggestion('insert');
                 return;
               }
 
@@ -3198,20 +3197,24 @@ function ChatInputAreaContent({
 
               if (
                 e.key === 'Escape' &&
-                (commandQuery !== null ||
+                (suggestionShortcut ||
+                  commandQuery !== null ||
                   modelQuery !== null ||
                   mentionQuery !== null ||
                   pullRequestQuery !== null)
               ) {
-                // The composer consumed this Escape by closing its menu; an
-                // outer handler (a dock that closes on Escape) must not also
-                // act on it. The menu's own listener does the same once it is
-                // attached, which can be after the first render (#6692).
+                // Dismiss only the composer's active suggestion or menu. The
+                // dock must stay open even before a menu attaches its own
+                // keyboard listener (#6692).
                 e.preventDefault();
                 e.stopPropagation();
-                closeAll?.();
-                setMentionQuery(null);
-                setPullRequestQuery(null);
+                if (suggestionShortcut) {
+                  acceptSuggestion('dismiss');
+                } else {
+                  closeAll?.();
+                  setMentionQuery(null);
+                  setPullRequestQuery(null);
+                }
                 return;
               }
 
