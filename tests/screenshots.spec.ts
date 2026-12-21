@@ -7998,7 +7998,11 @@ function projectFactoryScreens(): Screen[] {
           async afterGoto(page) {
             const section = page.locator('#section-open-factory');
             if (!enabled) {
-              await expect(page.locator('#section-workspace')).toBeVisible();
+              // #6729: a section whose preview is off says so in place
+              // rather than falling back to Workspace.
+              await expect(
+                page.getByText('Factory inspection is off', { exact: true }),
+              ).toBeVisible();
               await expect(section).toHaveCount(0);
               await expect(
                 page.getByRole('link', { name: 'Factory', exact: true }),
