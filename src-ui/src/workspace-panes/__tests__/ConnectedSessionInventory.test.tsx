@@ -460,6 +460,66 @@ describe('ConnectedSessionInventory', () => {
     });
   });
 
+  test.each([
+    { usage: { costMicros: 1 }, cost: '$0.000001' },
+    {
+      usage: { costMicros: 0, inputTokens: 0, outputTokens: 123456789 },
+      cost: '$0.000000',
+    },
+    { usage: {}, cost: undefined },
+  ])(
+    'shows only recorded resource measurements for $usage',
+    ({ usage, cost }) => {
+      configure();
+      const owner = { owner: 'thread.canonical-events', id: 'v1' };
+      hooks.inventory.mockReturnValue({
+        data: {
+          ...projection,
+          groups: [
+            {
+              id: 'resources',
+              owner,
+              state: 'available',
+              count: { kind: 'exact', value: 1 },
+              gaps: [],
+              items: [
+                {
+                  kind: 'station-resource-summary',
+                  key: 'usage:event',
+                  owner,
+                  relations: ['observed-during'],
+                  sessionId: 'session',
+                  ...usage,
+                },
+              ],
+            },
+          ],
+        } satisfies SessionInventoryProjection,
+      });
+      render(<ConnectedSessionInventory sessionId="session" />);
+      fireEvent.click(screen.getByRole('button', { name: 'Resources 1' }));
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Resource summary View details' }),
+      );
+      const details = within(
+        screen.getByRole('region', { name: 'Resource summary details' }),
+      );
+      if (cost === undefined) {
+        expect(details.queryByText('Reported cost')).toBeNull();
+        expect(details.getByText('No usage reported.')).toBeTruthy();
+      } else {
+        expect(details.getByText('Reported cost')).toBeTruthy();
+        expect(details.getByText(cost)).toBeTruthy();
+      }
+      if ('inputTokens' in usage) {
+        expect(details.getByText('0')).toBeTruthy();
+        expect(details.getByText((123456789).toLocaleString())).toBeTruthy();
+      } else {
+        expect(details.queryByText('Input tokens')).toBeNull();
+      }
+    },
+  );
+
   test('a command with no recorded result is listed, counted, and named without an outcome', () => {
     configure();
     hooks.inventory.mockReturnValue({
