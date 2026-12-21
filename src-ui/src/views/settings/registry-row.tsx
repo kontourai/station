@@ -15,6 +15,7 @@ import { Select } from '@kontourai/ui/react';
 import { type ReactNode, Suspense } from 'react';
 import { SkeletonBlock } from '../../components/state';
 import { Toggle } from '../../components/Toggle';
+import type { LocaleContextValue } from '../../i18n/LocaleContext';
 import {
   CUSTOM_ROW_RENDERERS,
   DEFERRED_COMPOSITE_KEYS,
@@ -61,25 +62,33 @@ function effectiveDefaultPlaceholder(
   return String(definition.defaultValue);
 }
 
-export function renderSettingRow({
-  definition,
-  value,
-  readOnly,
-  provenance,
-  onChange,
-  runtimeDefault,
-  containerScope,
-  projectName,
-  projectValue,
-  stationValue,
-  pending,
-  onResetToInherited,
-}: RegistryRowComponentProps): ReactNode {
+export function renderSettingRow(
+  {
+    definition,
+    value,
+    readOnly,
+    provenance,
+    onChange,
+    runtimeDefault,
+    containerScope,
+    projectName,
+    projectValue,
+    stationValue,
+    pending,
+    onResetToInherited,
+  }: RegistryRowComponentProps,
+  locale?: LocaleContextValue,
+): ReactNode {
   if (definition.userFacing === false) return null;
 
   const key = definition.key as string;
   const catalogEntry = settingsCatalogEntryForConfigKey(key);
   const row = catalogEntry ? settingsRow(catalogEntry.id) : undefined;
+  const translatedTitle =
+    catalogEntry && locale?.translation?.targets[catalogEntry.id];
+  const accessibleName =
+    translatedTitle ?? locale?.builtIn(definition.label) ?? definition.label;
+  const rowLabel = translatedTitle ?? catalogEntry?.title ?? accessibleName;
   const Custom = CUSTOM_ROW_RENDERERS[key];
   // #4517: the server refuses a write to a locked setting; the row says so
   // and disables its control rather than offering an edit that will fail.
@@ -110,9 +119,7 @@ export function renderSettingRow({
           >
             <Custom
               definition={
-                catalogEntry
-                  ? { ...definition, label: catalogEntry.title }
-                  : definition
+                catalogEntry ? { ...definition, label: rowLabel } : definition
               }
               value={value}
               readOnly={locked}
@@ -159,20 +166,22 @@ export function renderSettingRow({
         <PageRow
           key={key}
           {...row}
-          label={catalogEntry?.title ?? definition.label}
+          label={rowLabel}
           description={<SettingDescription definition={definition} />}
           status={badge}
           control={
             <input
               type="text"
+              dir="auto"
               className="editor-input"
-              aria-label={definition.label}
+              aria-label={accessibleName}
               value={(value as string) ?? ''}
               disabled={locked}
-              placeholder={effectiveDefaultPlaceholder(
-                definition,
-                runtimeDefault,
-              )}
+              placeholder={
+                definition.placeholder && locale
+                  ? locale.builtIn(definition.placeholder)
+                  : effectiveDefaultPlaceholder(definition, runtimeDefault)
+              }
               maxLength={descriptor.maxLength}
               onChange={(event) => {
                 onChange(event.target.value || null);
@@ -187,7 +196,7 @@ export function renderSettingRow({
         <PageRow
           key={key}
           {...row}
-          label={catalogEntry?.title ?? definition.label}
+          label={rowLabel}
           description={<SettingDescription definition={definition} />}
           status={badge}
           control={
@@ -197,7 +206,7 @@ export function renderSettingRow({
               onChange={(checked) => {
                 onChange(checked);
               }}
-              label={definition.label}
+              label={accessibleName}
             />
           }
         />
@@ -208,17 +217,22 @@ export function renderSettingRow({
         <PageRow
           key={key}
           {...row}
-          label={catalogEntry?.title ?? definition.label}
+          label={rowLabel}
           description={<SettingDescription definition={definition} />}
           status={badge}
           control={
             <input
               type="number"
+              dir="ltr"
               className="editor-input"
-              aria-label={definition.label}
+              aria-label={accessibleName}
               value={value === undefined || value === null ? '' : String(value)}
               disabled={locked}
-              placeholder={effectiveDefaultPlaceholder(definition)}
+              placeholder={
+                definition.placeholder && locale
+                  ? locale.builtIn(definition.placeholder)
+                  : effectiveDefaultPlaceholder(definition)
+              }
               min={descriptor.min}
               max={descriptor.max}
               step={descriptor.integer ? 1 : undefined}
@@ -236,13 +250,13 @@ export function renderSettingRow({
         <PageRow
           key={key}
           {...row}
-          label={catalogEntry?.title ?? definition.label}
+          label={rowLabel}
           description={<SettingDescription definition={definition} />}
           status={badge}
           control={
             <Select
               className="editor-select"
-              aria-label={definition.label}
+              aria-label={accessibleName}
               value={String(value ?? definition.defaultValue ?? '')}
               disabled={locked}
               onChange={(event) => {
@@ -251,7 +265,10 @@ export function renderSettingRow({
             >
               {descriptor.values.map((option) => (
                 <option key={option} value={option}>
-                  {descriptor.labels?.[option] ?? option}
+                  {descriptor.labels?.[option]
+                    ? (locale?.builtIn(descriptor.labels[option]) ??
+                      descriptor.labels[option])
+                    : (locale?.builtIn(option) ?? option)}
                 </option>
               ))}
             </Select>

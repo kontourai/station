@@ -1,4 +1,5 @@
 import { useAgents } from '../../contexts/AgentsContext';
+import { useUiMessages } from '../../i18n/UiMessages';
 import { type ApprovalSources, useStartApproval } from './StartApprovalSummary';
 
 type StartModel = { label: string; agentSlug: string };
@@ -16,8 +17,9 @@ export function SeveralModelStartNote({
   extraModels: readonly StartModel[];
   approvalSources: ApprovalSources;
 }) {
-  if (blocked) return 'Remove models that cannot use these permissions.';
-  if (!hasPrompt) return 'Write a message to start these chats.';
+  const text = useUiMessages();
+  if (blocked) return text('Remove models that cannot use these permissions.');
+  if (!hasPrompt) return text('Write a message to start these chats.');
   const models = [mainModel, ...extraModels];
   return (
     <>
@@ -41,6 +43,7 @@ function SeveralModelApprovalSummary({
 }: ApprovalSources & {
   models: readonly StartModel[];
 }) {
+  const text = useUiMessages();
   const agents = useAgents();
   const approvalFor = useStartApproval(sources, agents);
   const permissions = models.map(({ label, agentSlug }) => {
@@ -59,7 +62,10 @@ function SeveralModelApprovalSummary({
     <>
       {' '}
       Permissions ·{' '}
-      {permissions.map(({ model, mode }) => `${model} (${mode})`).join(', ')}.
+      {permissions
+        .map(({ model, mode }) => `${model} (${text(mode)})`)
+        .join(', ')}
+      .
     </>
   );
 }

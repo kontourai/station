@@ -23,6 +23,7 @@ import {
   grantListQuery,
   useGrantPreviewEnabled,
 } from '../../hooks/useGrantAuthority';
+import { useUiMessages } from '../../i18n/UiMessages';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
 export function useAutopilotStatus(canRead: boolean) {
@@ -33,11 +34,12 @@ export function useAutopilotStatus(canRead: boolean) {
       canRead ? authority : undefined,
     ),
   );
-  if (!canRead) return 'Owner only';
-  if (!authority || grants.isError) return 'Unavailable';
+  const text = useUiMessages();
+  if (!canRead) return text('Owner only');
+  if (!authority || grants.isError) return text('Unavailable');
   if (!grants.data) return <SkeletonBlock label="Reading Autopilot status" />;
-  if (grants.data.managedBlocked) return 'Managed';
-  return grants.data.data.length > 0 ? 'On' : 'Off';
+  if (grants.data.managedBlocked) return text('Managed');
+  return grants.data.data.length > 0 ? text('On') : text('Off');
 }
 
 export function AutopilotGrantSettings() {

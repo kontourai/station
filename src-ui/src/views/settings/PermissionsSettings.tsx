@@ -14,6 +14,7 @@ import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useUiMessages } from '../../i18n/UiMessages';
 import type { AppConfig } from '../../types';
 import {
   APPROVAL_MODE_OPTIONS,
@@ -59,7 +60,7 @@ const MODE_SOURCES = [
 export function PermissionsSettings({
   config,
   savedConfig,
-  stationName = 'this Station',
+  stationName,
   provenance,
   onChange,
   projects,
@@ -73,6 +74,7 @@ export function PermissionsSettings({
   projects: ProjectMetadata[];
   readOnly?: boolean;
 }) {
+  const text = useUiMessages();
   const agentQuery = useAgentsQuery();
   const engineQuery = useEngineConnectionsQuery();
   const { data: agents = [] } = agentQuery;
@@ -176,7 +178,7 @@ export function PermissionsSettings({
     <PageSection
       id="section-permissions"
       title="Permissions and safety"
-      description={`What agents can do without asking across all projects on ${stationName}.`}
+      description={`What agents can do without asking across all projects on ${stationName ?? text('this Station')}.`}
     >
       <PageSection
         className="permissions-settings__summary"
@@ -201,18 +203,18 @@ export function PermissionsSettings({
                       target?.focus({ preventScroll: true });
                     }}
                   >
-                    {name}
+                    {text(name)}
                   </Button>
                 ) : (
                   <InlineLink
                     className="permissions-settings__fact-action"
                     to={to}
                   >
-                    {name}
+                    {text(name)}
                   </InlineLink>
                 )}
               </dt>
-              <dd>{value}</dd>
+              <dd>{typeof value === 'string' ? text(value) : value}</dd>
             </div>
           ))}
         </dl>
@@ -255,23 +257,23 @@ export function PermissionsSettings({
         </h4>
         <p id="permissions-managed-limit" tabIndex={-1}>
           <strong>Managed limit:</strong>{' '}
-          {ceiling ? approvalModeLabel(ceiling) : 'None'}. An organization
-          policy can cap every level below.
+          {ceiling ? text(approvalModeLabel(ceiling)) : 'None'}.{' '}
+          {text('An organization policy can cap every level below.')}
         </p>
         <ol className="permissions-settings__sources">
           {MODE_SOURCES.map(([level, hint, explanation]) => (
             <li key={level}>
-              <strong>{level}</strong>{' '}
+              <strong>{text(level)}</strong>{' '}
               <InfoTip
                 label={
                   level === 'Station default'
                     ? 'Station default in a new chat'
-                    : level
+                    : text(level)
                 }
               >
-                {explanation}
+                {text(explanation)}
               </InfoTip>
-              <div>{hint}</div>
+              <div>{text(hint)}</div>
             </li>
           ))}
         </ol>
@@ -289,8 +291,8 @@ export function PermissionsSettings({
         title="Change settings"
         description={
           readOnly
-            ? `Station settings on ${stationName} are read only.`
-            : `Station defaults apply to ${stationName}.`
+            ? `Station settings on ${stationName ?? text('this Station')} are read only.`
+            : `Station defaults apply to ${stationName ?? text('this Station')}.`
         }
         region
       >
@@ -315,8 +317,8 @@ export function PermissionsSettings({
                 undefined
               }
             >
-              <dt>{label}</dt>
-              <dd>{description}</dd>
+              <dt>{text(label)}</dt>
+              <dd>{text(description)}</dd>
             </div>
           ))}
         </dl>

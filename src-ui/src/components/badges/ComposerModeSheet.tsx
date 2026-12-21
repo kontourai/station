@@ -6,6 +6,7 @@ import { useAccountPreferences } from '../../contexts/AccountPreferencesContext'
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { toastStore } from '../../contexts/ToastContext';
+import { useUiMessages } from '../../i18n/UiMessages';
 import { interactiveApprovalEngine } from '../../lib/account-preference-values';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
@@ -121,6 +122,7 @@ function ComposerModeSheetContent({
     : null;
   const account = useAccountPreferences();
   const queryClient = useContext(QueryClientContext);
+  const text = useUiMessages();
   const target = useOptionalConversationConnection();
   const isHost = !target?.station || target.station.routeKind === 'host';
   const personalDefaults =
@@ -134,8 +136,10 @@ function ComposerModeSheetContent({
       target.station.capabilities.fullAccess.state === 'allowed',
   ).map((option) => ({
     ...option,
+    label: text(option.label),
+    description: text(option.description),
     managed: aboveCeiling(option.value),
-    detail: approvalModeDescription(option.value, engineConnectionId),
+    detail: text(approvalModeDescription(option.value, engineConnectionId)),
   }));
   const alternatives = options.filter(
     ({ value, managed }) =>
@@ -151,8 +155,8 @@ function ComposerModeSheetContent({
         : account.data?.values.interactiveApprovalDefault
       : undefined;
   const defaultLabel = defaultEngine
-    ? `${engineProduct} default`
-    : 'all-engines default';
+    ? text`${engineProduct} default`
+    : text('all-engines default');
   const canSaveCurrent =
     effectiveMode === 'connection-default'
       ? Boolean(savedMode)
@@ -170,8 +174,8 @@ function ComposerModeSheetContent({
           if (!saved || !account.requestScope?.isCurrent()) return;
           toastStore.show(
             value
-              ? `${approvalModeLabel(value)} saved as your ${defaultLabel}.`
-              : `Cleared your ${defaultLabel}.`,
+              ? text`${text(approvalModeLabel(value))} saved as your ${defaultLabel}.`
+              : text`Cleared your ${defaultLabel}.`,
             undefined,
             4000,
             undefined,
@@ -261,7 +265,7 @@ function ComposerModeSheetContent({
             id={escalationDescriptionId}
             className="composer-mode-sheet__confirm-body"
           >
-            {approvalModeDescription('never', engineConnectionId)}
+            {text(approvalModeDescription('never', engineConnectionId))}
             {canSaveDefault && saveAsDefault && (
               <strong> This also changes your default for new chats.</strong>
             )}
@@ -427,7 +431,7 @@ function ComposerModeSheetContent({
                 >
                   {effectiveMode === 'connection-default'
                     ? `Clear my ${defaultLabel}`
-                    : `Save ${approvalModeLabel(effectiveMode)} as my default`}
+                    : `Save ${text(approvalModeLabel(effectiveMode))} as my default`}
                 </Button>
               )}
             </div>

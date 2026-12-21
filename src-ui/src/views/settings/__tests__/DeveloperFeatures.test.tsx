@@ -14,6 +14,7 @@ import { useInboxRowActionsPreview } from '../../../hooks/useInboxRowActionsPrev
 import { LocaleProvider, useLocale } from '../../../i18n/LocaleContext';
 import { deviceSettingsStore } from '../../../lib/device-settings-store';
 import { DeveloperFeatures } from '../DeveloperFeatures';
+import { LanguageSetting } from '../LanguageSetting';
 
 const previewKeys = [
   'experimentalFlowEnabled',
@@ -113,17 +114,16 @@ function LanguageExample() {
   );
 }
 
-test('language selection updates the shell and persists across remounts, subject to Developer tools', async () => {
+test('language selection updates the shell and persists across remounts, independently of Developer tools', async () => {
   const ui = (
     <LocaleProvider>
-      <DeveloperFeatures />
+      <LanguageSetting />
       <RoutePendingSkeleton />
       <LanguageExample />
     </LocaleProvider>
   );
   const page = render(ui);
-  expect(screen.queryByRole('combobox')).toBeNull();
-  act(() => deviceSettingsStore.set('developerToolsEnabled', true));
+  expect(deviceSettingsStore.get('developerToolsEnabled')).toBe(false);
   const select = screen.getByRole('combobox', { name: 'Language preview' });
   expect(select).toHaveProperty('value', 'off');
   fireEvent.change(select, { target: { value: 'es' } });
@@ -142,10 +142,9 @@ test('language selection updates the shell and persists across remounts, subject
   page.unmount();
   render(ui);
   await screen.findByRole('combobox', { name: 'معاينة اللغة' });
-  act(() => deviceSettingsStore.set('developerToolsEnabled', false));
-  expect(screen.getByRole('status', { name: 'Loading view' })).toBeTruthy();
-  expect(screen.getByTestId('language-example').dir).toBe('ltr');
   act(() => deviceSettingsStore.set('developerToolsEnabled', true));
+  act(() => deviceSettingsStore.set('developerToolsEnabled', false));
+  expect(screen.getByTestId('language-example').dir).toBe('rtl');
   fireEvent.change(
     await screen.findByRole('combobox', { name: 'معاينة اللغة' }),
     { target: { value: 'off' } },
@@ -157,10 +156,9 @@ test('device mode follows supported regional preferences and language changes wi
   const languages = vi
     .spyOn(navigator, 'languages', 'get')
     .mockReturnValue(['bad tag', 'de', 'en-XA', 'es-MX', 'ja']);
-  deviceSettingsStore.set('developerToolsEnabled', true);
   render(
     <LocaleProvider>
-      <DeveloperFeatures />
+      <LanguageSetting />
       <RoutePendingSkeleton />
     </LocaleProvider>,
   );

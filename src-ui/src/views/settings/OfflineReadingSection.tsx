@@ -3,12 +3,13 @@ import {
   useConnections,
 } from '@kontourai/station-connect';
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
-import { useQuery } from '@tanstack/react-query';
+import { skipToken, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/Button';
 import { Toggle } from '../../components/Toggle';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
+import { useUiMessages } from '../../i18n/UiMessages';
 import {
   configureOfflineReading,
   offlineReadingBinding,
@@ -29,6 +30,7 @@ export function OfflineReadingSection() {
 }
 
 function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
+  const text = useUiMessages();
   const scope = useHostRequestAuthorityScope();
   const { captureCredentialEvidence } = useConnections();
   const evidence = captureCredentialEvidence();
@@ -45,7 +47,7 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
     rows: { threadId: string; conversationId?: string }[];
   }>({
     queryKey: ['offline-session-index'],
-    enabled: false,
+    queryFn: skipToken,
   });
   const saved = useQuery({
     queryKey: ['offline-reading', namespace],
@@ -78,8 +80,7 @@ function VerifiedOfflineReadingSection({ namespace }: { namespace: string }) {
     <div>
       <h3>Offline reading on this device</h3>
       <p>
-        Saves recent chat text here for 24 hours, unencrypted. Anyone using{' '}
-        {currentDeviceNoun().noun} can read it, including pasted secrets.
+        {text`Saves recent chat text here for 24 hours, unencrypted. Anyone using ${text(currentDeviceNoun().noun)} can read it, including pasted secrets.`}
       </p>
       <Toggle
         label="Save offline reading copies"

@@ -43,9 +43,11 @@ function pseudoText(text: string): string {
 
 export function pseudoLocalize(message: string): string {
   return message
-    .split(/(\{[a-zA-Z][a-zA-Z0-9_]*\})/g)
+    .split(/(\{(?:[a-zA-Z][a-zA-Z0-9_]*|[0-9]+)\})/g)
     .map((part) =>
-      /^\{[a-zA-Z][a-zA-Z0-9_]*\}$/.test(part) ? part : pseudoText(part),
+      /^\{(?:[a-zA-Z][a-zA-Z0-9_]*|[0-9]+)\}$/.test(part)
+        ? part
+        : pseudoText(part),
     )
     .join('');
 }

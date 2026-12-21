@@ -9,6 +9,7 @@ import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, test, vi } from 'vitest';
+import { scaleLivenessMs } from '../../../../scripts/lib/liveness-scale.mjs';
 import { RoutePendingSkeleton } from '../../app-shell/RoutePendingSkeleton';
 import {
   formatSettingsMessage,
@@ -70,6 +71,18 @@ describe('i18n foundation', () => {
       }
       const placeholders = (value: string) =>
         value.match(/\{[^}]+\}/g)?.sort() ?? [];
+      const entries = Object.entries(translation.interface);
+      expect(Object.keys(translation.interface).sort()).toEqual(
+        Object.keys(es.interface).sort(),
+      );
+      expect(
+        entries.filter(
+          ([key, value]) =>
+            !value.trim() ||
+            JSON.stringify(placeholders(key)) !==
+              JSON.stringify(placeholders(value)),
+        ),
+      ).toEqual([]);
       for (const [key, text] of Object.entries(enUSCatalog)) {
         const translated =
           translation.messages[key as keyof typeof enUSCatalog];
@@ -276,8 +289,8 @@ describe('i18n foundation', () => {
   // sharing the machine with the rest of a sweep it needs well over the 30 s
   // default (the Fresh-home walkthrough's src-ui sweep hit exactly that), so
   // the budget is the build's, not the suite's.
-  test('excludes the pseudo-locale module from the production build', {
-    timeout: 180_000,
+  test('keeps translations lazy and excludes the pseudo-locale from production', {
+    timeout: scaleLivenessMs(180_000),
   }, async () => {
     const outputDir = await mkdtemp(join(tmpdir(), 'station-i18n-production-'));
     try {
@@ -310,6 +323,20 @@ describe('i18n foundation', () => {
       expect(javascript).not.toBe('');
       expect(javascript).toContain('Loading view');
       expect(javascript).not.toContain(PSEUDO_BUILD_MARKER);
+      const manifest = JSON.parse(
+        await readFile(join(outputDir, '.vite/manifest.json'), 'utf8'),
+      ) as Record<string, { isDynamicEntry?: boolean; file: string }>;
+      const worker = await readFile(join(outputDir, 'sw.js'), 'utf8');
+      const chunks = new Set<string>();
+      for (const language of ['es', 'ja', 'ar']) {
+        const chunk = manifest[`src/i18n/catalog.${language}.ts`];
+        expect(chunk?.isDynamicEntry).toBe(true);
+        // The offline worker preloads its shell and warm routes even when
+        // the device has never selected a language.
+        expect(worker).not.toContain(chunk.file);
+        chunks.add(chunk.file);
+      }
+      expect(chunks.size).toBe(3);
     } finally {
       await rm(outputDir, { force: true, recursive: true });
     }

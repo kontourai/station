@@ -125,8 +125,16 @@ describe('settings catalog search', () => {
       isMobile: false,
       isDesktop: false,
     });
-    const hiddenIds = [
+    expect(
+      desktop.find(({ id }) => id === 'settings:experimental-language'),
+    ).toMatchObject({
+      view: 'appearance',
+      highlight: 'experimental-language',
+    });
+    expect(matchingSettingsRows('العربية').map(({ id }) => id)).toContain(
       'experimental-language',
+    );
+    const hiddenIds = [
       'experimental-account',
       'experimental-flow',
       'experimental-readiness',
@@ -232,9 +240,11 @@ describe('settings catalog search', () => {
         (row) => row.id === 'text-size',
       ),
     ).toBe(true);
-    expect(matchingSettingsRows('Vista previa del idioma', { locale })).toEqual(
-      [],
-    );
+    expect(
+      matchingSettingsRows('Vista previa del idioma', { locale }).map(
+        (row) => row.id,
+      ),
+    ).toEqual(['experimental-language']);
     const commands = buildSettingsCommands(
       { isMobile: false, isDesktop: false },
       locale,

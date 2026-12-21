@@ -1,10 +1,12 @@
 import path from 'node:path';
 import { defineConfig } from 'vitest/config';
 import { scaleLivenessMs } from './scripts/lib/liveness-scale.mjs';
+import { uiMessages } from './scripts/ui-messages';
 
 const BASE_TEST_TIMEOUT_MS = 30_000;
 
 export default defineConfig({
+  plugins: [uiMessages(__dirname)],
   esbuild: { include: /\.(?:[cm]?ts|[jt]sx)$/ },
   resolve: {
     // First-party example packages are also discovered by the root test lane.

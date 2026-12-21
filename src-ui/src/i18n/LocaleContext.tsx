@@ -19,6 +19,7 @@ import {
 } from './language';
 
 import { pseudoLocalize } from './pseudo';
+import { UiMessages, uiMessagesFor } from './UiMessages';
 import type { UiText } from './ui';
 
 type MessageTemplate = (typeof enUSCatalog)[MessageKey];
@@ -91,9 +92,9 @@ function createLocaleValue(
     translation?.ui;
   function localize(text: string) {
     if (import.meta.env.DEV && locale === 'en-XA') return pseudoLocalize(text);
-    return labels && Object.hasOwn(labels, text)
-      ? (labels[text] ?? text)
-      : text;
+    if (labels && Object.hasOwn(labels, text)) return labels[text] ?? text;
+    const messages = translation?.interface;
+    return messages && Object.hasOwn(messages, text) ? messages[text] : text;
   }
   let pluralRules: Intl.PluralRules | undefined;
   return {
@@ -150,9 +151,7 @@ async function loadCatalog(language: Language | 'en-XA') {
 }
 
 function preference() {
-  return deviceSettingsStore.get('developerToolsEnabled')
-    ? (deviceSettingsStore.get('experimentalLanguage') ?? 'off')
-    : 'off';
+  return deviceSettingsStore.get('experimentalLanguage') ?? 'off';
 }
 
 function subscribeLanguages(onChange: () => void) {
@@ -221,8 +220,19 @@ export function LocaleProvider({
       loaded.translation,
     );
   }, [language, resolved.locale, loaded]);
+  const messages = useMemo(() => uiMessagesFor(value), [value]);
+  useEffect(() => {
+    const root = document.documentElement;
+    const previous = root.lang;
+    root.lang = value.locale;
+    return () => {
+      root.lang = previous;
+    };
+  }, [value.locale]);
   return (
-    <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>
+    <LocaleContext.Provider value={value}>
+      <UiMessages.Provider value={messages}>{children}</UiMessages.Provider>
+    </LocaleContext.Provider>
   );
 }
 

@@ -4,6 +4,7 @@ import { InfoTip } from '../../components/InfoTip';
 import { ManagedApprovalCeilingNote } from '../../components/managed/ManagedApprovalCeilingNote';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
 import { useACPConnections } from '../../hooks/useACPConnections';
+import { useUiMessages } from '../../i18n/UiMessages';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import {
   APPROVAL_MODE_OPTIONS,
@@ -46,6 +47,7 @@ export function AgentEditorApprovalDefault({
   settingsMode?: ApprovalMode;
 }) {
   useDecisionSurface('agent-approval-default');
+  const text = useUiMessages();
   const { data: acpConnections = [] } = useACPConnections();
   const { aboveCeiling, ceiling } = useManagedApprovalCeiling();
   const connectionId = form.execution.agentConnectionId;
@@ -99,7 +101,7 @@ export function AgentEditorApprovalDefault({
         }
       >
         <option value="">
-          {agentApprovalModeLabel(undefined, settingsMode)}
+          {`Settings default (${text(agentApprovalModeLabel(settingsMode ?? 'ask') ?? 'Ask first')})`}
         </option>
         {APPROVAL_MODE_OPTIONS.filter(
           (option) => option.value !== 'connection-default',
@@ -109,7 +111,7 @@ export function AgentEditorApprovalDefault({
           const managed = aboveCeiling(option.value) && option.value !== value;
           return (
             <option key={option.value} value={option.value} disabled={managed}>
-              {managed ? `${option.label} (Managed)` : option.label}
+              {managed ? `${text(option.label)} (Managed)` : text(option.label)}
             </option>
           );
         })}

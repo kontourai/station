@@ -19,6 +19,7 @@ import {
 } from '../hooks/useRecoveryConfig';
 import { useTelemetryNotice } from '../hooks/useTelemetryNotice';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
+import { useUiMessages } from '../i18n/UiMessages';
 import { useDecisionSurface } from '../lib/custom-appearance/decision-surfaces';
 import {
   afterInitialStartup,
@@ -75,36 +76,54 @@ class SharingRecoveryPendingError extends Error {
  * confirmed for one destination and not the other, each is named and the
  * other's own notice decides what it sends.
  */
-function usageSharingCardLede(state: {
-  choice: TelemetryTier | undefined;
-  dnt: boolean;
-  destinations: readonly CardDestination[];
-}): string {
+function usageSharingCardLede(
+  text: ReturnType<typeof useUiMessages>,
+  state: {
+    choice: TelemetryTier | undefined;
+    dnt: boolean;
+    destinations: readonly CardDestination[];
+  },
+): string {
   const tail =
-    ' Choose once; you can change it in Settings → Privacy & sharing.';
+    ' ' +
+    text('Choose once; you can change it in Settings → Privacy & sharing.');
   // With nothing in force the radio falls back to the two saved choices, and
   // an undefined choice here means those differ.
   const differ = state.choice === undefined;
   if (state.dnt)
     return differ
-      ? 'Do Not Track is on, so nothing is shared. Your choices for the two destinations differ; the one you save applies to both once it is off.'
-      : 'Do Not Track is on, so nothing is shared. The choice you save applies if you turn it off.';
+      ? text(
+          'Do Not Track is on, so nothing is shared. Your choices for the two destinations differ; the one you save applies to both once it is off.',
+        )
+      : text(
+          'Do Not Track is on, so nothing is shared. The choice you save applies if you turn it off.',
+        );
   if (state.destinations.length === 0)
     return differ
-      ? 'Station has no usage destination here, so nothing is sent. Your choices for the two destinations differ; the one you save applies to both.'
-      : 'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.';
+      ? text(
+          'Station has no usage destination here, so nothing is sent. Your choices for the two destinations differ; the one you save applies to both.',
+        )
+      : text(
+          'Station has no usage destination here, so nothing is sent. The choice you save applies if one is configured.',
+        );
   const noneMayCount = !state.destinations.some(
     (destination) => destination.mayCount,
   );
   switch (state.choice) {
     case undefined:
-      return `Your choices differ between the two destinations. Choosing an option changes both.${tail}`;
+      return (
+        text(
+          'Your choices differ between the two destinations. Choosing an option changes both.',
+        ) + tail
+      );
     case 'off':
-      return `Station is set not to send usage.${tail}`;
+      return text('Station is set not to send usage.') + tail;
     case 'lite':
       return noneMayCount
-        ? `Station is set to send anonymous usage counts, but nothing is sent until you save a choice.${tail}`
-        : `Station is set to send anonymous usage counts.${tail}`;
+        ? text(
+            'Station is set to send anonymous usage counts, but nothing is sent until you save a choice.',
+          ) + tail
+        : text('Station is set to send anonymous usage counts.') + tail;
     case 'full': {
       const sending = state.destinations.find(
         (destination) => destination.confirmed,
@@ -112,14 +131,21 @@ function usageSharingCardLede(state: {
       const waiting = state.destinations.find(
         (destination) => !destination.confirmed,
       );
-      if (!waiting) return `Station is set to send detailed usage.${tail}`;
+      if (!waiting)
+        return text('Station is set to send detailed usage.') + tail;
       if (!sending)
         return noneMayCount
-          ? `Detailed usage is chosen but not yet confirmed, and nothing is sent until you save a choice.${tail}`
-          : `Detailed usage is chosen but not yet confirmed, so Station is set to send only anonymous usage counts.${tail}`;
+          ? text(
+              'Detailed usage is chosen but not yet confirmed, and nothing is sent until you save a choice.',
+            ) + tail
+          : text(
+              'Detailed usage is chosen but not yet confirmed, so Station is set to send only anonymous usage counts.',
+            ) + tail;
       return waiting.mayCount
-        ? `Station is set to send detailed usage to ${sending.name}. Detailed usage for ${waiting.name} is not yet confirmed, so only anonymous usage counts are set to go there.${tail}`
-        : `Station is set to send detailed usage to ${sending.name}. Detailed usage for ${waiting.name} is not yet confirmed, and nothing is sent there until you save a choice.${tail}`;
+        ? text`Station is set to send detailed usage to ${text(sending.name)}. Detailed usage for ${text(waiting.name)} is not yet confirmed, so only anonymous usage counts are set to go there.` +
+            tail
+        : text`Station is set to send detailed usage to ${text(sending.name)}. Detailed usage for ${text(waiting.name)} is not yet confirmed, and nothing is sent there until you save a choice.` +
+            tail;
     }
   }
 }
@@ -144,6 +170,7 @@ export function UsageSharingPrompt({
   card?: boolean;
   initialChoiceRef?: RefObject<HTMLInputElement | null>;
 }) {
+  const text = useUiMessages();
   useDecisionSurface('usage-sharing-prompt');
   const scope = useOptionalRecoveryScope();
   const { apiBase: protectedBase } = useApiBase();
@@ -468,7 +495,7 @@ export function UsageSharingPrompt({
             ? 'These choices were not on screen, so nothing was saved. Scroll to them and try again.'
             : save.isError
               ? save.error instanceof SharingRecoveryPendingError
-                ? SHARING_RECOVERY_PENDING_WORDS
+                ? text(SHARING_RECOVERY_PENDING_WORDS)
                 : card && bundled
                   ? 'Your sharing choice could not be saved, and nothing was changed. Try again.'
                   : 'Your sharing choice could not be saved. Try again.'
@@ -579,7 +606,7 @@ export function UsageSharingPrompt({
         }
       >
         <p>
-          {usageSharingCardLede({
+          {usageSharingCardLede(text, {
             choice: initialChoice,
             dnt,
             destinations: cardDestinations,

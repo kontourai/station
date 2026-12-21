@@ -98,9 +98,10 @@ and compact switch sit beneath them.
 ## Experimental project tools
 
 Advanced → Developer tools reveals independent [device previews](../user/settings.md#developer-tools).
-Each starts off on this device and needs its own opt-in. Language preview
-uses a selector with an Off option. Only the device stores the selection.
-Disabling Developer tools withdraws previews
+Each starts off on this device and needs its own opt-in. The separate
+[Language preview](../user/settings.md#language) in Appearance keeps its
+selection on this device and works without Developer tools.
+Disabling Developer tools withdraws developer previews
 without clearing their saved opt-ins. The Coding layout, files, diff, terminal,
 and chat remain available. Pane discovery omits disabled previews, and restored
 or direct Flow console renderers show an off state before reading Flow data.

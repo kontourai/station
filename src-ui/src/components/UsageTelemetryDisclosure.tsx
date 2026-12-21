@@ -35,6 +35,7 @@ import {
   useRecoveryConfig,
 } from '../hooks/useRecoveryConfig';
 import { useTelemetryStatus } from '../hooks/useTelemetryStatus';
+import { useUiMessages } from '../i18n/UiMessages';
 import { describeStationFailure } from '../utils/stationFailure';
 import { Button } from './Button';
 import { Dialog } from './Dialog';
@@ -753,12 +754,13 @@ function DisclosureSummary({
   data: Disclosure;
   chrome: DisclosureChrome;
 }) {
+  const text = useUiMessages();
   return (
     <>
       <p className={chrome.lede}>
         {data.publishers?.operator?.reason === 'DNT'
           ? 'Do Not Track is on, so nothing is sent. Save your choice for later. Detailed usage still asks first once Do Not Track is off.'
-          : usageTelemetryDisclosureSummary(data.endpointConfigured)}
+          : text(usageTelemetryDisclosureSummary(data.endpointConfigured))}
       </p>
       <details className={chrome.inventory}>
         <summary>See exactly what is sent</summary>
@@ -875,6 +877,7 @@ function useUsageTelemetryDecision(
   // entry is ever created on the stable recovery client and no scoped
   // entry on a protected client — and crucially nothing here throws for
   // rendering in either tree.
+  const text = useUiMessages();
   const scope = useOptionalRecoveryScope();
   const scoped = scope !== null;
   const { apiBase } = useApiBase();
@@ -1171,6 +1174,7 @@ function useUsageTelemetryDecision(
     }
   };
 
+  const fallbackLabels = usageTelemetryDecisionLabels(enabled);
   const acknowledgeError = scoped
     ? acknowledgeRecovery.isError
     : acknowledgeProtected.isError;
@@ -1181,23 +1185,26 @@ function useUsageTelemetryDecision(
     labels:
       operator?.reason === 'DNT'
         ? {
-            keep: `Save your choice: ${SHARING_LABELS[dntChoice]}`,
-            change: `Save your choice: ${SHARING_LABELS.full}`,
+            keep: text`Save your choice: ${text(SHARING_LABELS[dntChoice])}`,
+            change: text`Save your choice: ${text(SHARING_LABELS.full)}`,
           }
         : tierAware
           ? enabled
             ? {
-                keep: 'Keep detailed usage telemetry on',
-                change: 'Turn off usage telemetry',
+                keep: text('Keep detailed usage telemetry on'),
+                change: text('Turn off usage telemetry'),
               }
             : {
                 keep:
                   savedChoice === 'off' || operator?.tier === 'off'
-                    ? 'Keep usage telemetry off'
-                    : 'Turn off usage telemetry',
-                change: 'Allow detailed usage telemetry',
+                    ? text('Keep usage telemetry off')
+                    : text('Turn off usage telemetry'),
+                change: text('Allow detailed usage telemetry'),
               }
-          : usageTelemetryDecisionLabels(enabled),
+          : {
+              keep: text(fallbackLabels.keep),
+              change: text(fallbackLabels.change),
+            },
     busy,
     keep: () =>
       requestDecision(
@@ -1245,6 +1252,7 @@ function DisclosureDntChoices({
 }: {
   decision: UsageTelemetryDecision;
 }) {
+  const text = useUiMessages();
   const name = useId();
   const choice = decision.dntChoice;
   if (!choice) return null;
@@ -1262,7 +1270,7 @@ function DisclosureDntChoices({
             checked={choice.value === tier}
             onChange={() => choice.onChange(tier)}
           />
-          {SHARING_LABELS[tier]}
+          {text(SHARING_LABELS[tier])}
         </label>
       ))}
     </fieldset>

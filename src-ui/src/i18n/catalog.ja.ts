@@ -1,6 +1,9 @@
+import details from './details.ja.json';
+import interfaceMessages from './interface.ja.json';
 import type { Translation } from './language';
 
 export default {
+  interface: { ...interfaceMessages, ...details },
   engines: {
     other: '{count} 件のコーディングエンジン',
   },
@@ -742,7 +745,7 @@ export default {
       'この設定はまだ利用できません。再試行するか、設定を検索してください。',
     revealed: '設定で「{target}」を表示しました。',
     languageDescription:
-      'ナビゲーション、チャット、設定の一部を翻訳します。未対応の箇所は英語で表示されます。',
+      'このデバイスの表示言語を選択します。一部のテキストは英語で表示されます。',
     deviceLanguages: 'デバイスの言語を使用',
     sections: '設定のセクション一覧',
     section: '設定のセクション',

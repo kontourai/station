@@ -13,6 +13,10 @@ import { InboxEmpty } from '../../components/chat-dock/InboxEmpty';
 import { StartComposer } from '../../components/chat-start/StartComposer';
 import { PageFrame } from '../../components/page-frame/PageFrame';
 import { usePageHeader } from '../../components/page-frame/page-frame-context';
+import {
+  UsageSharingChoices,
+  UsageSharingIncluded,
+} from '../../components/UsageSharingChoices';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { ScheduleEmptyState } from '../../views/schedule/ScheduleEmptyState';
 import { getScheduleStarterTemplates } from '../../views/schedule/utils';
@@ -61,7 +65,6 @@ test('switching languages preserves an open draft and a project whose name is al
   });
   fireEvent.change(field, { target: { value: 'بالعربية /test main.ts' } });
   act(() => {
-    deviceSettingsStore.set('developerToolsEnabled', true);
     deviceSettingsStore.set('experimentalLanguage', 'ar');
   });
   const form = await screen.findByRole('form', { name: 'بدء العمل' });
@@ -88,7 +91,6 @@ function UserTitle() {
 }
 
 test('frame titles and Inbox actions translate while a published user title stays verbatim', async () => {
-  deviceSettingsStore.set('developerToolsEnabled', true);
   deviceSettingsStore.set('experimentalLanguage', 'es');
   const showAll = vi.fn();
   render(
@@ -108,7 +110,6 @@ test('frame titles and Inbox actions translate while a published user title stay
 });
 
 test('a Japanese search finds the matching row and section outside Appearance', async () => {
-  deviceSettingsStore.set('developerToolsEnabled', true);
   deviceSettingsStore.set('experimentalLanguage', 'ja');
   const matches = matchingSettingsRows('チャットの文字サイズ', {
     locale: { locale: 'ja', translation: ja },
@@ -154,7 +155,6 @@ test('mixed chat paragraphs determine their own direction and preserve literal c
 });
 
 test('translated automation templates keep their schedule and prompt when selected', async () => {
-  deviceSettingsStore.set('developerToolsEnabled', true);
   deviceSettingsStore.set('experimentalLanguage', 'ja');
   const select = vi.fn();
   render(
@@ -173,4 +173,51 @@ test('translated automation templates keep their schedule and prompt when select
     schedule: digest.schedule,
     prompt: digest.prompt,
   });
+});
+
+test('the usage prompt translates its radio group and instructions without changing the destination or consent value', async () => {
+  const choose = vi.fn();
+  deviceSettingsStore.set('experimentalLanguage', 'es');
+  render(
+    <LocaleProvider>
+      <UsageSharingChoices
+        value="lite"
+        onChange={choose}
+        host="Home"
+        data={{ events: {} }}
+      />
+    </LocaleProvider>,
+  );
+  expect(
+    await screen.findByRole('group', { name: 'Compartir datos de uso' }),
+  ).toBeTruthy();
+  expect(screen.getByText('También se comparte con: Home')).toBeTruthy();
+  expect(
+    screen.getByText('Sin envío automático de datos de uso.'),
+  ).toBeTruthy();
+  expect(choose).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole('radio', { name: 'No compartir' }));
+  expect(choose).toHaveBeenCalledExactlyOnceWith('off');
+  expect(document.documentElement.lang).toBe('es');
+  act(() => deviceSettingsStore.set('experimentalLanguage', 'ar'));
+  await screen.findByRole('group', { name: 'مشاركة بيانات الاستخدام' });
+  expect(document.documentElement.lang).toBe('ar');
+  expect(screen.getByText('مشاركة بيانات الاستخدام').dir).toBe('auto');
+  act(() => deviceSettingsStore.set('experimentalLanguage', 'off'));
+  expect(screen.getByRole('group', { name: 'Usage sharing' })).toBeTruthy();
+  expect(choose).toHaveBeenCalledTimes(1);
+});
+
+test('a template can reorder an inserted label and keep its punctuation and mixed scripts intact', async () => {
+  deviceSettingsStore.set('experimentalLanguage', 'ja');
+  render(
+    <LocaleProvider>
+      <UsageSharingIncluded data={{ events: {} }} saveLabel="Save {0} $&" />
+    </LocaleProvider>,
+  );
+  expect(
+    await screen.findByText(
+      '共有内容を確認してから「Save {0} $&」を選んで詳細なデータの共有を確定してください。',
+    ),
+  ).toBeTruthy();
 });

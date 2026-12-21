@@ -4,6 +4,7 @@ import {
   type TelemetryTier,
 } from '@kontourai/station-contracts/product-telemetry';
 import { useEffect, useId, useRef } from 'react';
+import { useUiMessages } from '../i18n/UiMessages';
 import { Button } from './Button';
 import { SHARING_LABELS } from './UsageSharingChoices';
 import './TelemetryPrivacy.css';
@@ -32,6 +33,7 @@ export function TelemetryFeedbackPrompt({
   deferred?: boolean;
   onCancel?: () => void;
 }) {
+  const text = useUiMessages();
   const id = useId();
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
@@ -50,7 +52,7 @@ export function TelemetryFeedbackPrompt({
     >
       <h3 id={id} tabIndex={-1} ref={heading}>
         {targetTier
-          ? `Changing sharing with ${publisher} to “${SHARING_LABELS[targetTier]}” — why? (optional)`
+          ? `Changing sharing with ${publisher} to “${text(SHARING_LABELS[targetTier])}” — why? (optional)`
           : `Why share less with ${publisher}? (optional)`}
       </h3>
       <p>
@@ -67,7 +69,7 @@ export function TelemetryFeedbackPrompt({
             variant="secondary"
             onClick={() => onChoose(reason)}
           >
-            {LABELS[reason]}
+            {text(LABELS[reason])}
           </Button>
         ))}
         {onCancel && (

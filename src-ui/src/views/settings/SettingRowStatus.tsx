@@ -1,3 +1,4 @@
+import { useUiMessages } from '../../i18n/UiMessages';
 /**
  * Epic #2144 slice 3 — everything a settings row says ABOUT its value, in one
  * place: which scope owns it, the existing provenance chip, a way to see the
@@ -188,6 +189,7 @@ export function SettingRowStatus({
   pending,
   onResetToInherited,
 }: SettingRowStatusProps) {
+  const text = useUiMessages();
   const scopeLabel = scopeBadgeLabel(catalogScope, provenance, containerScope);
   const [showInheritance, setShowInheritance] = useState(false);
   const inheritanceTrigger = useRef<HTMLButtonElement>(null);
@@ -208,7 +210,7 @@ export function SettingRowStatus({
           cheaper of the two. */}
       {scopeLabel && (
         <StatusChip tone="neutral" className="setting-row-status__scope">
-          {scopeLabel}
+          {text(scopeLabel)}
         </StatusChip>
       )}
       <ManagedSettingBadge provenance={provenance} />
@@ -217,14 +219,14 @@ export function SettingRowStatus({
         type="button"
         className="setting-row-status__inheritance-trigger"
         ref={inheritanceTrigger}
-        aria-label={`Where ${definition.label} comes from`}
+        aria-label={`Where ${text(definition.label)} comes from`}
         onClick={() => setShowInheritance(true)}
       >
         <InfoGlyph />
       </button>
       {showInheritance && (
         <Dialog
-          title={`Where ${definition.label} comes from`}
+          title={`Where ${text(definition.label)} comes from`}
           closeLabel="Close setting sources"
           onClose={() => setShowInheritance(false)}
           size="sm"

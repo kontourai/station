@@ -473,23 +473,6 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['developerToolsEnabled'],
   },
   {
-    id: 'experimental-language',
-    title: 'Language preview',
-    section: 'developer-tools',
-    conditional: 'developer',
-    keywords: [
-      'locale',
-      'translation',
-      'idioma',
-      'español',
-      '日本語',
-      '言語',
-      'العربية',
-      'اللغة',
-    ],
-    configKeys: ['experimentalLanguage'],
-  },
-  {
     id: 'experimental-account',
     title: 'Account and usage preview',
     section: 'developer-tools',
@@ -1097,6 +1080,22 @@ const SETTINGS_CATALOG_SOURCE = [
     keywords: ['confirm', 'confirmation', 'delete', 'undo', 'destructive'],
     configKeys: ['confirmConversationDelete'],
   },
+  {
+    id: 'experimental-language',
+    title: 'Language preview',
+    section: 'appearance',
+    keywords: [
+      'locale',
+      'translation',
+      'idioma',
+      'español',
+      '日本語',
+      '言語',
+      'العربية',
+      'اللغة',
+    ],
+    configKeys: ['experimentalLanguage'],
+  },
   // Theme and accent keep their recorded deep links. Only keys written
   // by each row belong in configKeys. Other Appearance choices are searchable.
   {
@@ -1318,7 +1317,7 @@ const SETTINGS_MESSAGES = {
     'Keep a text copy of each terminal for screen readers and announce new output.',
   accentHelp: 'Set the color of buttons, links and focus outlines.',
   languageDescription:
-    'Translate parts of navigation, chat and Settings. Other text stays in English.',
+    'Choose a language for this device. Some text may still appear in English.',
   deviceLanguages: 'Use device languages',
   sections: 'Settings sections',
   section: 'Settings section',
@@ -1571,7 +1570,7 @@ function registryDefinitionsFor(entry: SettingsCatalogEntry) {
     .filter((definition) => definition !== undefined);
 }
 
-export function settingsRow(id: string) {
+export function settingsRow<Id extends string>(id: Id) {
   const entry = CATALOG_BY_ID.get(id);
   return {
     id,

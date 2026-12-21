@@ -47,6 +47,7 @@ import { useEngineConnectionsQuery } from '@kontourai/station-sdk';
 import { useState } from 'react';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
+import { useUiMessages } from '../../i18n/UiMessages';
 import {
   builtinEngineDisplay,
   isStationChatReady,
@@ -64,6 +65,7 @@ export function BuiltinEngineRow({
   value,
   onChange,
 }: RegistryRowComponentProps) {
+  const text = useUiMessages();
   const { data: connections = [] } = useEngineConnectionsQuery() as {
     data?: AgentConnectionView[];
   };
@@ -80,7 +82,7 @@ export function BuiltinEngineRow({
     <>
       <PageRow
         label={definition.label}
-        description={definition.description}
+        description={text(definition.description)}
         control={
           <button
             type="button"

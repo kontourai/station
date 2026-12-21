@@ -243,8 +243,9 @@ unvalidated bytes to an unauthenticated viewer buys nothing.
 
 ## 6. The standalone page
 
-`/share` is mounted **above** the whole provider tree in `main.tsx`, not as a
-view inside the app shell. Two concrete reasons:
+`/share` shares the device language provider with sign-in and the application
+in `main.tsx`. It stays outside the operator shell and persisted query cache
+for two reasons.
 
 - The application tree verifies Station authority and mounts connection
   recovery. A fresh native phone also waits at its connection welcome. A share

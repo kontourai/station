@@ -9,6 +9,7 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useSyncExternalStore } from 'react';
 import { Button } from '../../components/Button';
+import { useUiMessages } from '../../i18n/UiMessages';
 import '@kontourai/station-sdk/choice-tile.css';
 import { ErrorState, SkeletonBlock } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
@@ -51,6 +52,7 @@ const emptySnapshot = () => EMPTY_ABOUT_YOU_SNAPSHOT;
 export function AboutYouSettings() {
   // The Station and session this screen is for. Everything below (the read, the
   // queue, the writes) is bound to it; without one nothing is read or sent.
+  const text = useUiMessages();
   const authority = useHostRequestAuthorityScope();
   const queryClient = useQueryClient();
   const owner = authority ? aboutYouWritesFor(authority) : null;
@@ -116,7 +118,7 @@ export function AboutYouSettings() {
             name="about-you-role"
             options={USER_PROFILE_ROLES.map((value) => ({
               value,
-              label: USER_PROFILE_ROLE_LABELS[value],
+              label: text(USER_PROFILE_ROLE_LABELS[value]),
             }))}
             chosen={role}
             onChoose={(value) => choose({ ...shown, role: value })}
@@ -126,7 +128,7 @@ export function AboutYouSettings() {
             name="about-you-comfort"
             options={USER_PROFILE_COMFORT_LEVELS.map((value) => ({
               value,
-              label: USER_PROFILE_COMFORT_LABELS[value],
+              label: text(USER_PROFILE_COMFORT_LABELS[value]),
             }))}
             chosen={comfort}
             onChoose={(value) => choose({ ...shown, comfort: value })}
@@ -151,7 +153,9 @@ export function AboutYouSettings() {
               Nothing selected, so Station adds nothing to your chats.
             </p>
           )}
-          <p className="about-you__note">{USER_PROFILE_ENGINE_REACH_NOTE}</p>
+          <p className="about-you__note">
+            {text(USER_PROFILE_ENGINE_REACH_NOTE)}
+          </p>
           {error ? (
             <p role="alert" className="about-you__error">
               {error}{' '}

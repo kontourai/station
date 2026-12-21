@@ -6,6 +6,7 @@ import type {
   TelemetryTierChoices,
 } from '@kontourai/station-contracts/product-telemetry';
 import { type Ref, useId } from 'react';
+import { useUiMessages } from '../i18n/UiMessages';
 import { Button } from './Button';
 import '@kontourai/station-sdk/choice-tile.css';
 import { PageCallout } from './PageCallout';
@@ -184,8 +185,9 @@ export function UsageSharingIncluded(
     bare?: boolean;
   },
 ) {
+  const text = useUiMessages();
   const daily = 'counts' in props;
-  const heading = props.heading ?? "What's included";
+  const heading = props.heading ?? text("What's included");
   return (
     <section
       aria-label={heading}
@@ -223,13 +225,13 @@ export function UsageSharingIncluded(
           </ul>
           {props.dnt ? (
             props.confirmation !== 'none' && (
-              <p>{`Select ${props.saveLabel ?? 'Save'} to keep this choice for when Do Not Track is off.`}</p>
+              <p>{`Select ${props.saveLabel ?? text('Save')} to keep this choice for when Do Not Track is off.`}</p>
             )
           ) : props.confirmation === 'host' ? (
             <p>Detailed sharing is confirmed on the host computer.</p>
           ) : (
             props.confirmation !== 'none' && (
-              <p>{`Review what's included, then select ${props.saveLabel ?? 'Save'} to confirm detailed sharing.`}</p>
+              <p>{`Review what's included, then select ${props.saveLabel ?? text('Save')} to confirm detailed sharing.`}</p>
             )
           )}
         </>
@@ -340,6 +342,7 @@ export function UsageSharingChoices({
   firstRun?: boolean;
   confirmPreselectedLite?: boolean;
 }) {
+  const text = useUiMessages();
   const name = useId();
   return (
     <>
@@ -375,7 +378,7 @@ export function UsageSharingChoices({
               ref={tier === (value ?? 'off') ? initialChoiceRef : undefined}
               type="radio"
               name={name}
-              aria-label={SHARING_LABELS[tier]}
+              aria-label={text(SHARING_LABELS[tier])}
               aria-describedby={`${name}-${tier}-description`}
               checked={value === tier}
               disabled={
@@ -394,7 +397,7 @@ export function UsageSharingChoices({
               onChange={() => onChange(tier)}
             />
             <span>
-              {SHARING_LABELS[tier]}
+              {text(SHARING_LABELS[tier])}
               <small
                 className="usage-telemetry-disclosure__choice-note"
                 id={`${name}-${tier}-description`}

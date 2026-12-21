@@ -13,6 +13,8 @@ import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { ErrorState } from '../../components/state';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useManagedApprovalCeiling } from '../../contexts/ManagedPolicyContext';
+import { useLocale } from '../../i18n/LocaleContext';
+import { useUiMessages } from '../../i18n/UiMessages';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
@@ -25,12 +27,14 @@ import { connectionEngineId } from '../../utils/execution';
 import { AboutYouSettings } from './AboutYouSettings';
 import { SettingsPageRow as PageRow } from './SettingsPageRow';
 import { SettingsSection } from './SettingsSection';
-import { settingsRow } from './settings-catalog';
+import { localizedSettingsTargetLabel, settingsRow } from './settings-catalog';
 
 type ApprovalRow = 'all' | InteractiveApprovalEngine;
 
 export function AccountPreferencesSection() {
+  const text = useUiMessages();
   useDecisionSurface('account-approval-defaults');
+  const locale = useLocale();
   const account = useAccountPreferences();
   const { aboveCeiling } = useManagedApprovalCeiling();
   const recoveryRegion = useRef<HTMLElement>(null);
@@ -82,6 +86,8 @@ export function AccountPreferencesSection() {
         defaults[engine] !== undefined,
     ),
   ];
+  const approvalTitle = (row: ApprovalRow) =>
+    localizedSettingsTargetLabel(approvalRows[row].id, locale);
   const saveMode = (row: ApprovalRow, mode: string) => {
     if (
       mode !== 'connection-default' &&
@@ -125,12 +131,12 @@ export function AccountPreferencesSection() {
         {...settingsRow('account-status')}
         status={
           account.status === 'account'
-            ? 'Signed in'
+            ? text('Signed in')
             : account.status === 'device'
-              ? 'On this device'
+              ? text('On this device')
               : account.status === 'loading'
-                ? 'Loading'
-                : 'Unavailable'
+                ? text('Loading')
+                : text('Unavailable')
         }
       />
       <div className="settings__account-help">
@@ -193,24 +199,26 @@ export function AccountPreferencesSection() {
         const selected = row === 'all' ? allEnginesDefault : defaults[row];
         const fallback =
           row !== 'all' && allEnginesDefault
-            ? `All engines (${approvalModeLabel(allEnginesDefault)})`
-            : 'Station or engine default';
+            ? text`All engines (${text(approvalModeLabel(allEnginesDefault))})`
+            : text('Station or engine default');
         return (
           <PageRow
             key={row}
             {...approvalRows[row]}
             description={
               selected
-                ? approvalModeDescription(
-                    selected,
-                    row === 'all' ? undefined : row,
+                ? text(
+                    approvalModeDescription(
+                      selected,
+                      row === 'all' ? undefined : row,
+                    ),
                   )
                 : undefined
             }
             control={
               <select
                 className="editor-select"
-                aria-label={`${approvalRows[row].title} approval mode`}
+                aria-label={`${approvalTitle(row)} approval mode`}
                 disabled={account.saving || account.status !== 'account'}
                 value={selected ?? 'connection-default'}
                 onChange={(event) =>
@@ -234,8 +242,8 @@ export function AccountPreferencesSection() {
                       {option.value === 'connection-default'
                         ? fallback
                         : managed
-                          ? `${option.label} (Managed)`
-                          : option.label}
+                          ? `${text(option.label)} (Managed)`
+                          : text(option.label)}
                     </option>
                   );
                 })}
@@ -249,7 +257,7 @@ export function AccountPreferencesSection() {
       <ConfirmModal
         isOpen={confirmEngine !== null}
         title="Save full access default?"
-        message={`${confirmEngine ? approvalRows[confirmEngine].title : 'New chats'} will request Full access. The agent can act without approval prompts, subject to this device’s access and Station policy.`}
+        message={`${confirmEngine ? approvalTitle(confirmEngine) : text('New chats')} will request Full access. The agent can act without approval prompts, subject to this device’s access and Station policy.`}
         confirmLabel="Save full access default"
         cancelLabel="Cancel"
         variant="danger"

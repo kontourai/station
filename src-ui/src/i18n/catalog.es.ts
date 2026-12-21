@@ -1,6 +1,9 @@
+import details from './details.es.json';
+import interfaceMessages from './interface.es.json';
 import type { Translation } from './language';
 
 export default {
+  interface: { ...interfaceMessages, ...details },
   engines: {
     one: 'un motor de programación',
     other: '{count} motores de programación',
@@ -757,7 +760,7 @@ export default {
       'Este control aún no está disponible. Inténtalo de nuevo o busca en Ajustes.',
     revealed: 'Se muestra {target} en Ajustes.',
     languageDescription:
-      'Traduce partes de la navegación, el chat y los ajustes. El resto sigue en inglés.',
+      'Elige el idioma de este dispositivo. Algunos textos pueden aparecer en inglés.',
     deviceLanguages: 'Usar idiomas del dispositivo',
     sections: 'Secciones de ajustes',
     section: 'Sección de ajustes',

@@ -190,15 +190,6 @@
       "configKey": "developerToolsEnabled"
     },
     {
-      "id": "experimental-language",
-      "label": "Language preview",
-      "help": "Try Spanish, Japanese or Arabic on this device.",
-      "scope": "device",
-      "section": "developer-tools",
-      "route": "/settings?view=developer-tools&highlight=experimental-language",
-      "configKey": "experimentalLanguage"
-    },
-    {
       "id": "experimental-account",
       "label": "Account and usage preview",
       "help": "Try separate account, usage and access pages on this device.",
@@ -872,6 +863,15 @@
       "section": "chat",
       "route": "/settings?view=chat&highlight=confirm-conversation-delete",
       "configKey": "confirmConversationDelete"
+    },
+    {
+      "id": "experimental-language",
+      "label": "Language preview",
+      "help": "Try Spanish, Japanese or Arabic on this device.",
+      "scope": "device",
+      "section": "appearance",
+      "route": "/settings?view=appearance&highlight=experimental-language",
+      "configKey": "experimentalLanguage"
     },
     {
       "id": "theme",

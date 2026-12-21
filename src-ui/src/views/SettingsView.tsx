@@ -26,6 +26,7 @@ import {
 import { describeStationFailure } from '../utils/stationFailure';
 import { AccountPreferencesSection } from './settings/AccountPreferencesSection';
 import { DeveloperFeatures } from './settings/DeveloperFeatures';
+import { LanguageSetting } from './settings/LanguageSetting';
 import { SettingsScopeBadge } from './settings/SettingsScopeBadge';
 import './SettingsView.css';
 import {
@@ -262,6 +263,7 @@ function AppearanceSettings({
       id="section-appearance"
       matches={matches}
     >
+      <LanguageSetting />
       <PageRow
         {...row('theme', 'themeHelp')}
         control={
@@ -1284,6 +1286,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
           />
           <div
             className="section-nav-rail__body"
+            {...locale.textProps}
             id={
               !ALL_LEAF_SECTION_IDS.includes(activeSection as never)
                 ? `section-${activeSection}`
@@ -1989,7 +1992,7 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                   >
                     {ANSWER_DELIVERY_OPTIONS.map((option) => (
                       <option key={option.value} value={option.value}>
-                        {option.label}
+                        {locale.builtIn(option.label)}
                       </option>
                     ))}
                   </Select>

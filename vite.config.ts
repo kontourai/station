@@ -11,6 +11,7 @@ import {
   UI_PROXY_BACKEND_PREFIXES,
   UI_PROXY_EXCLUDED_PREFIXES,
 } from './packages/cli/src/commands/ui-proxy-prefixes';
+import { uiMessages } from './scripts/ui-messages';
 import { managedPolicyHost } from './scripts/vite-managed-host';
 import { offlineShell } from './scripts/vite-offline-shell';
 import { thirdPartyLicenses } from './scripts/vite-third-party-licenses';
@@ -341,6 +342,7 @@ export default defineConfig(({ command, mode }) => {
 
   return {
     plugins: [
+      uiMessages(__dirname),
       // #4519: refuses a non-loopback dev/preview host under the managed
       // policy, whatever layer (CLI `--host` included) set it.
       managedPolicyHost(),

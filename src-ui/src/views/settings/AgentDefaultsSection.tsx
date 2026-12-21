@@ -307,6 +307,7 @@ export function AgentDefaultsSection({
           <ManagedFieldset provenance={systemPromptProvenance}>
             <textarea
               id="systemPrompt"
+              dir="auto"
               value={config.systemPrompt || ''}
               onChange={(event) =>
                 onChange({ ...config, systemPrompt: event.target.value })
@@ -328,10 +329,10 @@ export function AgentDefaultsSection({
             </span>
           )}
           <span className="settings__field-hint">
-            {
+            {locale.builtIn(
               APP_SETTINGS_REGISTRY.find(({ key }) => key === 'systemPrompt')
-                ?.help
-            }
+                ?.help ?? '',
+            )}
           </span>
         </div>
 
@@ -345,11 +346,11 @@ export function AgentDefaultsSection({
           </div>
           <ManagedSettingBadge provenance={templateVariablesProvenance} />
           <p className="settings__field-hint">
-            {
+            {locale.builtIn(
               APP_SETTINGS_REGISTRY.find(
                 ({ key }) => key === 'templateVariables',
-              )?.help
-            }
+              )?.help ?? '',
+            )}
           </p>
           <ManagedFieldset provenance={templateVariablesProvenance}>
             <div className="settings__vars">

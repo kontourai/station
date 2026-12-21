@@ -369,8 +369,9 @@ and never for an ACP-bound or unresolved Agent.
 
 ## Messages and locale formatting
 
-Station starts in US English. The [Language preview](../user/settings.md#developer-tools)
-uses the device setting `experimentalLanguage` while Developer tools is on.
+Station starts in US English. The [Language preview](../user/settings.md#language)
+in Settings → Appearance uses the device setting `experimentalLanguage`.
+Developer tools has no effect on the selected language.
 [LocaleProvider](../../src-ui/src/i18n/LocaleContext.tsx) loads one catalog
 on demand. English remains usable during the download and after a failure.
 Only **Use device languages** reads browser preferences. It follows
@@ -378,13 +379,31 @@ Only **Use device languages** reads browser preferences. It follows
 for formatting. For example, `es-MX` selects Spanish messages and Mexican
 number and date formats.
 
-The [user guide](../user/settings.md#developer-tools) lists the preview's
+The [user guide](../user/settings.md#language) lists the preview's
 coverage. Keep language and direction on translated regions with
 `{...locale.textProps}`. Use logical CSS properties for reading order.
 Keep physical positions such as a dock edge and its resize handle stable.
 Use `dir="auto"` for drafts and mixed-language paragraphs. Isolate names
 with `bdi` or the shared formatter's Unicode isolates for Arabic. Keep code
 and key chords left to right with `translate="no"`.
+
+The [Vite transform](../../scripts/ui-messages.ts) collects literal JSX text,
+labels, display attributes and common notifications in Station components.
+It leaves runtime values alone. It skips code, keyboard keys, elements marked
+`lang` or `translate="no"`, and options without an explicit value. Always give
+options stable values. Use `const text = useUiMessages()` for Station-owned
+copy outside those positions, including local option lists. A tagged template
+such as `` text`Open ${name}` `` uses the key `Open {0}`. Keep each numbered
+placeholder exactly once per occurrence and reorder it to suit the language.
+
+Run `npm run i18n:check` to find missing literals. Update each language under
+`src-ui/src/i18n`. Use `interface.<language>.json` for labels and short messages
+and `details.<language>.json` for English source phrases over 60 characters.
+The build bundles both files together for the selected language. Keep code
+samples and product names unchanged. The check
+covers extracted literals. Review registry values and variable labels at their
+call sites. Unmapped copy falls back to English. Preview translations include
+machine drafts and need review in context by fluent speakers.
 
 - Use `locale.ui('New chat')` for fixed labels. Add the exact English
   text to [UiText](../../src-ui/src/i18n/ui.ts) and each catalog's `ui`
@@ -409,7 +428,7 @@ and key chords left to right with `translate="no"`.
   `Intl.PluralRules` and formats `{count}` if present. Always supply
   `other`. Arabic can use separate phrases for zero, one, two, few and many.
 - For a new language, extend the [device setting](../../packages/contracts/src/device-settings.ts),
-  [selector](../../src-ui/src/views/settings/DeveloperFeatures.tsx),
+  [selector](../../src-ui/src/views/settings/LanguageSetting.tsx),
   [language resolution](../../src-ui/src/i18n/language.ts) and lazy loaders.
   Check that switching, disabling and reloading work, including a failed
   download. Review the copy with native speakers and test keyboard input,

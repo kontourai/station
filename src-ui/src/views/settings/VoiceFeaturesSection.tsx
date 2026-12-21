@@ -146,24 +146,36 @@ export function VoiceFeaturesSection({
             <div className="context-provider-section__label">
               {localizedSettingsTargetLabel('message-context', locale)}
             </div>
-            {contextProviders.map((provider) => (
-              <SettingsToggle
-                key={provider.id}
-                className="settings__feature-toggle"
-                checked={provider.enabled}
-                onChange={() => toggleProvider(provider.id)}
-                label={provider.name}
-              >
-                <div>
-                  <div className="settings__toggle-name">{provider.name}</div>
-                  {provider.description && (
-                    <div className="settings__toggle-detail">
-                      {provider.description}
-                    </div>
-                  )}
-                </div>
-              </SettingsToggle>
-            ))}
+            {contextProviders.map((provider) => {
+              const builtIn = [
+                'geolocation',
+                'timezone',
+                'coding-files',
+              ].includes(provider.id);
+              const name = builtIn
+                ? locale.builtIn(provider.name)
+                : provider.name;
+              return (
+                <SettingsToggle
+                  key={provider.id}
+                  className="settings__feature-toggle"
+                  checked={provider.enabled}
+                  onChange={() => toggleProvider(provider.id)}
+                  label={name}
+                >
+                  <div>
+                    <div className="settings__toggle-name">{name}</div>
+                    {provider.description && (
+                      <div className="settings__toggle-detail">
+                        {builtIn
+                          ? locale.builtIn(provider.description)
+                          : provider.description}
+                      </div>
+                    )}
+                  </div>
+                </SettingsToggle>
+              );
+            })}
           </>
         )}
       </div>
@@ -178,7 +190,7 @@ export function VoiceFeaturesSection({
             <FeatureToggle
               featureKey={feature.key}
               label={localizedSettingsTargetLabel(feature.catalogId, locale)}
-              description={feature.description}
+              description={locale.builtIn(feature.description)}
               privacyNote={feature.privacyNote}
               checked={settings[feature.key]}
               onToggle={toggle}

@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { PageRow } from '../../components/PageRow';
 import {
   SHARING_LABELS,
   type SharingCounts,
   type SharingDisclosure,
   UsageSharingIncluded,
 } from '../../components/UsageSharingChoices';
+import { useUiMessages } from '../../i18n/UiMessages';
+import { SettingsPageRow as PageRow } from './SettingsPageRow';
 import { settingsRow } from './settings-catalog';
 
 export function UsageDisclosureRow({
@@ -15,6 +16,7 @@ export function UsageDisclosureRow({
   counts?: SharingCounts;
   disclosure?: SharingDisclosure;
 }) {
+  const text = useUiMessages();
   const [open, setOpen] = useState(false);
   return (
     <PageRow
@@ -31,7 +33,7 @@ export function UsageDisclosureRow({
             {counts && (
               <UsageSharingIncluded
                 counts={counts}
-                heading={SHARING_LABELS.lite}
+                heading={text(SHARING_LABELS.lite)}
               />
             )}
             {disclosure && (

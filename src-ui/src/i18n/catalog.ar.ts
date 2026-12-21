@@ -1,6 +1,9 @@
+import details from './details.ar.json';
+import interfaceMessages from './interface.ar.json';
 import type { Translation } from './language';
 
 export default {
+  interface: { ...interfaceMessages, ...details },
   engines: {
     one: 'محرك برمجة واحد',
     two: 'محركَي برمجة',
@@ -734,7 +737,7 @@ export default {
     targetTimedOut: 'هذا الخيار غير متاح بعد. حاول مجددًا أو ابحث في الإعدادات.',
     revealed: 'تم إظهار {target} في الإعدادات.',
     languageDescription:
-      'ترجمة أجزاء من التنقل والدردشة والإعدادات. تبقى بقية الواجهة بالإنجليزية.',
+      'اختر لغة العرض على هذا الجهاز. قد تظهر بعض النصوص بالإنجليزية.',
     deviceLanguages: 'استخدام لغات الجهاز',
     sections: 'أقسام الإعدادات',
     section: 'قسم الإعدادات',

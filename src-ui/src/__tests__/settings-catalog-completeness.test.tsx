@@ -2861,6 +2861,23 @@ describe('settings catalog completeness', () => {
     expect(container.querySelector('#section-appearance')).toBeTruthy();
   });
 
+  test('a saved language preview link opens Appearance without enabling Developer tools', async () => {
+    window.history.replaceState(
+      {},
+      '',
+      '/settings?view=developer-tools&highlight=experimental-language',
+    );
+    await renderSettings();
+    const picker = await screen.findByRole('combobox', {
+      name: 'Language preview',
+    });
+    await waitFor(() =>
+      expect(window.location.search).toBe('?view=appearance'),
+    );
+    expect(picker.closest('#section-appearance')).toBeTruthy();
+    expect(setDeviceSetting).not.toHaveBeenCalled();
+  });
+
   // The theme and accent controls moved to the Appearance page. Their rows
   // stayed, as links there, so a recorded link and the palette's
   // `settings:theme` / `settings:accent-color` targets still reveal a row

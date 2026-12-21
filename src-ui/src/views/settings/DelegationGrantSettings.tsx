@@ -14,6 +14,7 @@ import {
   grantListQuery,
   useGrantAuthority,
 } from '../../hooks/useGrantAuthority';
+import { useUiMessages } from '../../i18n/UiMessages';
 import { userFacingErrorMessage } from '../../utils/errorText';
 
 interface GrantRow {
@@ -38,11 +39,12 @@ export function useDelegationStatus(canRead: boolean) {
   const grants = useQuery(
     grantListQuery<GrantRow>('delegation', canRead ? authority : undefined),
   );
-  if (!canRead) return 'Owner only';
-  if (!authority || grants.isError) return 'Unavailable';
+  const text = useUiMessages();
+  if (!canRead) return text('Owner only');
+  if (!authority || grants.isError) return text('Unavailable');
   if (!grants.data) return <SkeletonBlock label="Reading delegation status" />;
   const count = grants.data.data.length;
-  return count === 1 ? '1 active grant' : `${count} active grants`;
+  return count === 1 ? text('1 active grant') : text`${count} active grants`;
 }
 
 export function DelegationGrantSettings() {

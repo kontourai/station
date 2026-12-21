@@ -563,6 +563,9 @@ importers:
       jsdom:
         specifier: ^31.0.1
         version: 31.0.1(@noble/hashes@2.5.0)
+      magic-string:
+        specifier: 0.30.21
+        version: 0.30.21
       mermaid:
         specifier: 12.4.1
         version: 12.4.1

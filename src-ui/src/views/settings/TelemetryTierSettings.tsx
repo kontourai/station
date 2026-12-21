@@ -21,6 +21,7 @@ import {
   UsageSharingIncluded,
 } from '../../components/UsageSharingChoices';
 import { telemetryPublisherLabel } from '../../hooks/useTelemetryStatus';
+import { useUiMessages } from '../../i18n/UiMessages';
 import type { AppConfig } from '../../types';
 import { InstallationAnalytics } from './InstallationAnalytics';
 import { SettingsPageRow } from './SettingsPageRow';
@@ -64,6 +65,7 @@ export function TelemetryTierSettings({
   ) => void;
   showOutbox?: boolean;
 }) {
+  const text = useUiMessages();
   const [pending, setPending] = useState<{
     publisher: TelemetryPublisherId;
     tier: TelemetryTier;
@@ -290,10 +292,12 @@ export function TelemetryTierSettings({
                         No saved choice
                       </option>
                       <option value="off" disabled={!may('off', [publisher])}>
-                        {SHARING_LABELS.off}
+                        {text(SHARING_LABELS.off)}
                       </option>
                       <option value="lite" disabled={!may('lite', [publisher])}>
-                        {isPlugin ? 'Plugin usage counts' : SHARING_LABELS.lite}
+                        {isPlugin
+                          ? 'Plugin usage counts'
+                          : text(SHARING_LABELS.lite)}
                       </option>
                       <option
                         value="full"
@@ -305,7 +309,7 @@ export function TelemetryTierSettings({
                       >
                         {isPlugin
                           ? 'Detailed plugin usage'
-                          : SHARING_LABELS.full}
+                          : text(SHARING_LABELS.full)}
                         {!status?.fullAvailable ? ' (unavailable)' : ''}
                       </option>
                     </select>

@@ -513,8 +513,9 @@ export interface DeviceSettings {
    */
   developerToolsEnabled: boolean;
   accountDisplay?: Record<string, string>;
-  /** Developer-only UI previews, independently opted in on this device. */
+  /** Display language for this device, independent of Developer tools. */
   experimentalLanguage?: 'off' | 'auto' | 'es' | 'ja' | 'ar';
+  /** Developer-only UI previews, independently opted in on this device. */
   experimentalAccountEnabled?: boolean;
   experimentalFlowEnabled?: boolean;
   experimentalReadinessEnabled?: boolean;
@@ -1357,7 +1358,8 @@ export const DEVICE_SETTINGS_REGISTRY = [
     descriptor: { kind: 'enum', values: ['off', 'auto', 'es', 'ja', 'ar'] },
     label: 'Language preview',
     help: 'Try Spanish, Japanese or Arabic on this device.',
-    description: 'Translate parts of Settings, citations and view recovery.',
+    description:
+      'Choose a language for this device. Some text may still appear in English.',
     defaultValue: 'off',
   }),
   defineDeviceSetting({

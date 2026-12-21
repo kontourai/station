@@ -11,6 +11,7 @@ import { SHARING_LABELS } from '../../components/UsageSharingChoices';
 import { useApiBase } from '../../contexts/ApiBaseContext';
 import { useOptionalRecoveryScope } from '../../contexts/RecoveryQueryBoundary';
 import { telemetryPublisherLabel } from '../../hooks/useTelemetryStatus';
+import { useUiMessages } from '../../i18n/UiMessages';
 import '../../components/TelemetryPrivacy.css';
 
 const SUPPRESSED = new Set([
@@ -27,6 +28,7 @@ export function TelemetryOutbox({
 }: {
   publisher: TelemetryPublisherId;
 }) {
+  const text = useUiMessages();
   const { apiBase } = useApiBase();
   const scope = useOptionalRecoveryScope();
   const targetBase = scope?.apiBase ?? apiBase;
@@ -97,7 +99,7 @@ export function TelemetryOutbox({
                     ? 'Suppressed'
                     : 'Dropped'}
               </strong>{' '}
-              · {SHARING_LABELS[entry.tier]} · {entry.reason} ·{' '}
+              · {text(SHARING_LABELS[entry.tier])} · {entry.reason} ·{' '}
               <time dateTime={entry.recordedAt}>{entry.recordedAt}</time>
             </p>
             {entry.outcome === 'sent' ? (

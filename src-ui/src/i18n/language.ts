@@ -25,6 +25,7 @@ export type CountForms = Partial<Record<Intl.LDMLPluralRule, string>> & {
 
 export interface Translation {
   ui: Readonly<Record<UiText, string>>;
+  interface: Readonly<Record<string, string>>;
   messages: Readonly<Record<MessageKey, string>>;
   settings: Readonly<Record<SettingsMessageKey, string>>;
   pages: Readonly<Record<(typeof SETTINGS_PAGES)[number]['id'], string>>;
