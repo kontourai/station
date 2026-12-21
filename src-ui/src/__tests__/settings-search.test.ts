@@ -154,6 +154,8 @@ describe('settings catalog search', () => {
       'device-setup',
       'device-hosts',
       'device-helper-url',
+      // Operator-only: offered once the palette has proof of the operator.
+      'computer-access',
     ];
     for (const id of hiddenIds) {
       expect(desktop.map((command) => command.id)).not.toContain(

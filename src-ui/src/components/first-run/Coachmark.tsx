@@ -13,6 +13,8 @@
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useLocale } from '../../i18n/LocaleContext';
+import { Button } from '../Button';
+import { ArrowLeftGlyph } from '../icons/Glyph';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { FIRST_RUN_ANCHOR_ATTRIBUTE } from './tour-steps';
 import './Coachmark.css';
@@ -21,7 +23,7 @@ const CARD_WIDTH = 340;
 const VIEWPORT_GUTTER = 16;
 const ANCHOR_OFFSET = 12;
 /** Conservative floor before the card has a stable browser measurement. */
-const CARD_PLACEMENT_HEIGHT_FLOOR = 300;
+const UNMEASURED_CARD_HEIGHT = 300;
 /**
  * How long to keep watching for a step's anchor to appear before accepting the
  * unanchored fallback. Generous on purpose: the cost of waiting is a card that
@@ -106,20 +108,26 @@ export function Coachmark({
       setPosition(null);
       return false;
     }
-    const left = Math.min(
-      Math.max(VIEWPORT_GUTTER, rect.left + rect.width / 2 - CARD_WIDTH / 2),
+    const rootStyle = getComputedStyle(document.documentElement);
+    const inset = (side: string) =>
       Math.max(
         VIEWPORT_GUTTER,
-        window.innerWidth - CARD_WIDTH - VIEWPORT_GUTTER,
-      ),
+        Number.parseFloat(rootStyle.getPropertyValue(`--safe-${side}`)) || 0,
+      );
+    const top = inset('top');
+    const leftEdge = inset('left');
+    const rightEdge = window.innerWidth - inset('right');
+    const width = Math.min(CARD_WIDTH, rightEdge - leftEdge);
+    const left = Math.min(
+      Math.max(leftEdge, rect.left + rect.width / 2 - width / 2),
+      rightEdge - width,
     );
     const card = cardRef.current;
     const measuredHeight = Math.max(
       card?.getBoundingClientRect().height ?? 0,
       card?.scrollHeight ?? 0,
     );
-    const cardHeight = Math.max(measuredHeight, CARD_PLACEMENT_HEIGHT_FLOOR);
-    const rootStyle = getComputedStyle(document.documentElement);
+    const cardHeight = measuredHeight || UNMEASURED_CARD_HEIGHT;
     const chatDockHeight =
       Number.parseFloat(rootStyle.getPropertyValue('--dock-slot-size')) || 0;
     const viewportBottomInset =
@@ -127,27 +135,27 @@ export function Coachmark({
         rootStyle.getPropertyValue('--visual-viewport-bottom-inset'),
       ) || 0;
     const usableViewportBottom =
-      window.innerHeight - chatDockHeight - viewportBottomInset;
+      window.innerHeight -
+      chatDockHeight -
+      viewportBottomInset -
+      inset('bottom');
     const belowTop = rect.bottom + ANCHOR_OFFSET;
     const aboveTop = rect.top - ANCHOR_OFFSET;
-    const belowFits =
-      belowTop + cardHeight <= usableViewportBottom - VIEWPORT_GUTTER;
-    const aboveFits = aboveTop - cardHeight >= VIEWPORT_GUTTER;
-    const placeAbove = !belowFits && aboveFits;
+    const belowFits = belowTop + cardHeight <= usableViewportBottom;
+    // A short screen may fit neither side. Leave the larger part of the
+    // example visible, keeping the tour controls inside the safe area.
+    const placeAbove =
+      !belowFits &&
+      aboveTop > top &&
+      aboveTop - top > usableViewportBottom - belowTop;
     setAnchorFound(true);
     setPosition({
       left,
       top: placeAbove
-        ? Math.min(
-            usableViewportBottom - VIEWPORT_GUTTER,
-            Math.max(cardHeight + VIEWPORT_GUTTER, aboveTop),
-          )
+        ? Math.min(usableViewportBottom, Math.max(cardHeight + top, aboveTop))
         : Math.min(
-            Math.max(VIEWPORT_GUTTER, belowTop),
-            Math.max(
-              VIEWPORT_GUTTER,
-              usableViewportBottom - cardHeight - VIEWPORT_GUTTER,
-            ),
+            Math.max(top, belowTop),
+            Math.max(top, usableViewportBottom - cardHeight),
           ),
       placement: placeAbove ? 'above' : 'below',
     });
@@ -228,7 +236,7 @@ export function Coachmark({
       panelStyle={{
         left: position?.left,
         top: position?.top,
-        maxWidth: `min(${CARD_WIDTH}px, calc(100vw - ${VIEWPORT_GUTTER * 2}px))`,
+        maxWidth: `min(${CARD_WIDTH}px, calc(100vw - max(var(--safe-left, 0px), ${VIEWPORT_GUTTER}px) - max(var(--safe-right, 0px), ${VIEWPORT_GUTTER}px)))`,
         animation: 'none',
       }}
     >
@@ -242,33 +250,17 @@ export function Coachmark({
         {body}
       </p>
       <div className="first-run-coachmark__actions">
-        <button
-          {...locale.textProps}
-          type="button"
-          className="first-run-coachmark__secondary"
-          onClick={onSkip}
-        >
-          {locale.ui('Skip the tour')}
-        </button>
-        <div className="first-run-coachmark__advance">
-          {stepNumber > 1 && (
-            <button
-              {...locale.textProps}
-              type="button"
-              className="first-run-coachmark__secondary"
-              onClick={onBack}
-            >
-              {locale.ui('Back')}
-            </button>
-          )}
-          <button
-            type="button"
-            className="first-run-coachmark__primary"
-            onClick={onNext}
-          >
-            {isLastStep ? locale.ui('Done') : locale.ui('Next')}
-          </button>
-        </div>
+        <Button variant="ghost" aria-label="Skip the tour" onClick={onSkip}>
+          Skip
+        </Button>
+        {stepNumber > 1 && (
+          <Button variant="ghost" aria-label="Back" onClick={onBack}>
+            <ArrowLeftGlyph />
+          </Button>
+        )}
+        <Button variant="primary" onClick={onNext}>
+          {isLastStep ? locale.ui('Done') : locale.ui('Next')}
+        </Button>
       </div>
     </ResponsiveDialogSurface>
   );

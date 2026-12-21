@@ -1,0 +1,7 @@
+{
+  "revision": "78453d91b6810678924eafd68687e3d80b1b4baa",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"The regenerated shipped bundle adds one architecture-computeraccessservice module topic and lists ComputerAccessService in the surfaces reading path. This page states no topic count or module list, and its descriptions of shipped docs and surfaces stay accurate.","inputs":["docs/reference/station-docs.md","src-server/tools/station-docs-content.ts"]}
+  ]
+}

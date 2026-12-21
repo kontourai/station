@@ -796,6 +796,7 @@ export default {
     'github-automations': 'GitHub の自動化',
     'plugin-visibility': 'プラグインの表示',
     'browser-devices': 'ブラウザーとデバイス',
+    'computer-access': 'コンピューターへのアクセス',
     'device-hosts': 'デバイスホスト',
     'host-runtime': 'ホストのオプション',
     sources: 'ソース',
@@ -857,6 +858,7 @@ export default {
     'browser-project-settings':
       'エージェントのブラウザーアクセスとローカルサーバー',
     'device-setup': 'デバイスのセットアップ',
+    'computer-access': 'コンピューターへのアクセス',
     'device-hosts': 'デバイスホスト',
     'host-runtime': 'ホストの診断',
     'terminal-shell': 'ターミナルのシェル',

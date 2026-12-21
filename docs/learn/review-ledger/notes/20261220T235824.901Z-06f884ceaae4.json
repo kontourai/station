@@ -1,0 +1,13 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/design/settings-architecture.md","note":"Only addition: the computer-access section and its operator-conditional row; other catalog ids unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Only addition: the computer-access section and its operator-conditional row; other catalog ids unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Only addition: the computer-access section and its operator-conditional row; other catalog ids unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/user/settings.md","note":"Only addition: the computer-access section and its operator-conditional row; other catalog ids unchanged.","inputs":["src-ui/src/views/settings/settings-catalog.ts"]}
+  ]
+}

@@ -812,6 +812,7 @@ export default {
     'github-automations': 'Automatizaciones de GitHub',
     'plugin-visibility': 'Visibilidad de complementos',
     'browser-devices': 'Navegador y dispositivos',
+    'computer-access': 'Acceso al equipo',
     'device-hosts': 'Hosts de dispositivos',
     'host-runtime': 'Opciones del host',
     sources: 'Fuentes',
@@ -876,6 +877,7 @@ export default {
     'browser-project-settings':
       'Acceso del agente al navegador y servidores locales',
     'device-setup': 'Configuración del dispositivo',
+    'computer-access': 'Acceso al equipo',
     'device-hosts': 'Hosts de dispositivos',
     'host-runtime': 'Diagnóstico del host',
     'terminal-shell': 'Intérprete de la terminal',

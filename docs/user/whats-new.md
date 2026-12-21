@@ -4,6 +4,23 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-21
 
+Nightly npm package `0.13.0-nightly.20261221.50880611351`
+
+[`63d6405`](https://github.com/kontourai/station/commit/63d6405436ff695dbbf1cd6006fbf0bddc84e0fb)
+
+### Features
+
+- [#6788](https://github.com/kontourai/station/pull/6788) feat(computer): add operator-approved Computer access through Cua Driver
+
+### Fixes
+
+- [#6785](https://github.com/kontourai/station/pull/6785) fix(mobile): lead the sample with the conversation and keep controls clear of system bars
+- [#6777](https://github.com/kontourai/station/pull/6777) fix(projects): count retained Tasks by slug and ID before deletion
+- [#6769](https://github.com/kontourai/station/pull/6769) fix(projects): keep settings panel anchors unique and focus the labelled heading
+- [#6780](https://github.com/kontourai/station/pull/6780) fix(settings): show confirmed usage sharing choices and retry status in place
+
+## 2026-12-21
+
 Nightly desktop `0.2.0-nightly.20261221.1` · Nightly for Android `0.2.0-nightly.20261221.1` · Nightly npm package `0.13.0-nightly.20261221.50772375716`
 
 [`9be4dd4`](https://github.com/kontourai/station/commit/9be4dd43a69d2cdc2e53f7982546a229518f55a0)
@@ -149,13 +166,3 @@ Nightly desktop `0.2.0-nightly.20261218.3` · Nightly for Android `0.2.0-nightly
 - [#6664](https://github.com/kontourai/station/pull/6664) fix(previews): correct five preview defects and record their reviews
 - [#6611](https://github.com/kontourai/station/pull/6611) fix(chat): admit read_conversation for the reference link the composer sends
 - [#6663](https://github.com/kontourai/station/pull/6663) fix: fully close six validated backlog issues (round 2)
-
-## 2026-12-18
-
-Nightly npm package `0.13.0-nightly.20261218.50407217821`
-
-[`da32af5`](https://github.com/kontourai/station/commit/da32af57f62a085d6d90c8d6fdc3f604577aa044)
-
-### Features
-
-- [#6357](https://github.com/kontourai/station/pull/6357) feat(sharing): add opt-in Task presence and shared answer review

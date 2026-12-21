@@ -44,7 +44,10 @@ import { renderSettingRow } from './registry-row';
 import type { PendingOverrideChange } from './SettingInheritanceLayers';
 import { SettingsSection } from './SettingsSection';
 import type { SettingsSectionId } from './settings-catalog';
-import { TelemetryTierSettings } from './TelemetryTierSettings';
+import {
+  type TelemetryStatusError,
+  TelemetryTierSettings,
+} from './TelemetryTierSettings';
 import { UsageDisclosureRow } from './UsageDisclosureRow';
 
 /**
@@ -228,7 +231,7 @@ export function StationConfigSection({
   containerScope: 'station' | 'device';
   projectOverride?: StationConfigProjectOverride;
   savedTelemetryChoices?: AppConfig['telemetryTier'];
-  telemetryStatusError?: boolean;
+  telemetryStatusError?: TelemetryStatusError;
   telemetryDisclosure?: SharingDisclosure;
   /** See `TelemetryTierSettings`'s `choiceAuthority`. */
   telemetryChoiceAuthority?: TelemetryChoiceAuthority;
