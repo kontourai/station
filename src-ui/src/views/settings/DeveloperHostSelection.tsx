@@ -2,6 +2,7 @@ import { Field, Input, Select } from '@kontourai/ui/react';
 import { useEffect, useId, useState } from 'react';
 import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
+import { ErrorState } from '../../components/state';
 import {
   type DeveloperHostAction,
   type DeveloperHostChannel,
@@ -114,9 +115,11 @@ export function DeveloperHostSelection() {
         </dd>
       </dl>
       {error && (
-        <p className="settings__field-hint" role="alert">
-          {error}
-        </p>
+        <ErrorState
+          variant="compact"
+          title="Couldn’t change the developer host"
+          description={error}
+        />
       )}
       {!state.enabled ? (
         <ActionRow
