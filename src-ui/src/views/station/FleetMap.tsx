@@ -13,10 +13,12 @@ import { Button } from '../../components/Button';
 import { GraphToggle } from '../../components/ConnectionGraph';
 import { InlineLink } from '../../components/InlineLink';
 import { ArrowRightGlyph, PlusGlyph } from '../../components/icons/Glyph';
+import { StatusSummary } from '../../components/StatusSummary';
 import { FilteredEmpty } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { needsAccess } from '../../lib/stationSwitcher';
 import { peerPlacementRefusals } from '../../utils/executionPlacement';
+import { absoluteTime, relativeTimeAgo } from '../../utils/relativeTime';
 import { COMPUTERS_PATH } from '../connections-hub/connection-sections';
 import { FleetGraphCanvas } from './FleetGraph';
 import { peerTaskAccess, StationHostIcon } from './StationPeerSetup';
@@ -64,8 +66,7 @@ function HostRoute({ host }: { host: FleetHost }) {
           <span>
             {peerPlacementRefusals(host.peer).length
               ? 'This connection doesn’t allow sending tasks.'
-              : 'The sender has saved permission to request tasks.'}{' '}
-            Only the address is checked here.
+              : 'The receiver decides whether to accept each task.'}
           </span>
           {host.connectionCheck}
         </>
@@ -88,6 +89,7 @@ function HostRoute({ host }: { host: FleetHost }) {
 }
 
 interface GraphProps {
+  now: number;
   local: FleetHost;
   hosts: FleetHost[];
   peers?: readonly PeerCredentialSummary[];
@@ -172,7 +174,7 @@ function deviceRoutes(profile: SavedConnection) {
   ).map((endpoint) => CONNECTION_ROUTE_LABELS[connectionRouteKind(endpoint)]);
 }
 
-function FleetGraph({ local, hosts, peers, canEnroll }: GraphProps) {
+function FleetGraph({ local, hosts, peers, canEnroll, now }: GraphProps) {
   const { activeConnection, connections } = useConnections();
   const scope = useHostRequestAuthorityScope();
   const [selected, select] = useState<string>();
@@ -260,6 +262,10 @@ function FleetGraph({ local, hosts, peers, canEnroll }: GraphProps) {
               : `Connect for tasks from ${local.name} to ${name}`;
             const deviceKey = `device-${key}`;
             const inspecting = selected === deviceKey;
+            const lastConnected = profiles.reduce(
+              (latest, profile) => Math.max(latest, profile.lastSuccessAt ?? 0),
+              0,
+            );
             return (
               <div key={key} className="fleet-graph__row" data-machine="">
                 {access && (
@@ -363,16 +369,33 @@ function FleetGraph({ local, hosts, peers, canEnroll }: GraphProps) {
                 )}
                 {(inspecting || selected === key) && (
                   <div className="station-map__actions" id={details}>
-                    <strong>
-                      <bdi>{inspecting ? 'This device' : local.name}</bdi> →{' '}
-                      <bdi>{name}</bdi>
-                    </strong>
+                    <StatusSummary
+                      compact
+                      title={
+                        <>
+                          <bdi>{inspecting ? 'This device' : local.name}</bdi> →{' '}
+                          <bdi>{name}</bdi>
+                        </>
+                      }
+                      current={
+                        !inspecting && host?.health === 'reachable'
+                          ? host.peer?.readiness?.software?.version
+                          : undefined
+                      }
+                      checkedAt={
+                        !inspecting && host?.trust
+                          ? host.peer?.readiness?.checkedAt
+                          : undefined
+                      }
+                    />
                     {inspecting ? (
                       <>
-                        <span>
-                          Opening a Station on this device doesn’t grant task
-                          access.
-                        </span>
+                        {!current && lastConnected > 0 && (
+                          <time title={absoluteTime(lastConnected)}>
+                            Last connected {relativeTimeAgo(lastConnected, now)}
+                          </time>
+                        )}
+                        <span>Device access is separate from task access.</span>
                         <InlineLink to={stationSectionPath('saved')}>
                           {stationSectionLabel('saved')}
                         </InlineLink>
@@ -417,15 +440,8 @@ function FleetGraph({ local, hosts, peers, canEnroll }: GraphProps) {
 }
 
 // The graph and cards use the same observation. Only the sender knows its routes.
-export function FleetMap({
-  local,
-  hosts,
-  now,
-  ...setup
-}: GraphProps & {
-  now: number;
-}) {
-  const [expanded, setExpanded] = useState(false);
+export function FleetMap({ local, hosts, now, ...setup }: GraphProps) {
+  const [expanded, setExpanded] = useState(true);
   const incoming = useIncomingConnections(local.health === 'connected', now);
   return (
     <div className="station-map-panel content-stack">
@@ -443,7 +459,9 @@ export function FleetMap({
           </span>
         )}
       </div>
-      {expanded && <FleetGraph local={local} hosts={hosts} {...setup} />}
+      {expanded && (
+        <FleetGraph local={local} hosts={hosts} now={now} {...setup} />
+      )}
       {incoming.length > 0 && (
         <section
           className="station-map__incoming"

@@ -80,6 +80,7 @@ vi.mock('@kontourai/station-connect', async (original) => ({
         id: 'other',
         name: 'Saved notebook',
         environmentId: 'saved-id',
+        lastSuccessAt: checkedAt - 120_000,
         url: 'https://lab.example.test',
         credentialState: 'saved',
         endpoints: [],
@@ -712,9 +713,8 @@ test('a fresh direct check updates the shared inventory while task access stays 
   const card = within(
     await screen.findByRole('article', { name: 'Remote VPS' }),
   );
-  fireEvent.click(screen.getByRole('button', { name: 'Graph' }));
   const graph = within(
-    screen.getByRole('region', { name: 'Station connections' }),
+    await screen.findByRole('region', { name: 'Station connections' }),
   );
   expect(
     graph.getByRole('button', { name: /Remote VPS.*Unreachable/ }),
@@ -906,7 +906,8 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(peer).getByText('Online')).toBeTruthy();
   expect(within(peer).getByText('Task access saved')).toBeTruthy();
   expect(within(peer).getByText('Tailscale HTTPS')).toBeTruthy();
-  fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
+  const toggle = within(fleet).getByRole('button', { name: 'Graph' });
+  expect(toggle.getAttribute('aria-expanded')).toBe('true');
   const graph = within(fleet).getByRole('region', {
     name: 'Station connections',
   });
@@ -917,7 +918,15 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
     }),
   );
   expect(document.activeElement).toBe(peer);
-  fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
+  fireEvent.click(toggle);
+  expect(toggle.getAttribute('aria-expanded')).toBe('false');
+  expect(
+    within(fleet).queryByRole('region', { name: 'Station connections' }),
+  ).toBeNull();
+  fireEvent.click(toggle);
+  expect(
+    within(fleet).getByRole('region', { name: 'Station connections' }),
+  ).toBeTruthy();
   expect(
     within(peer).getByText('Active sessions').nextElementSibling?.textContent,
   ).toBe('Not reported');
@@ -1021,9 +1030,8 @@ test('graph actions follow the selected direction without granting access or cha
     });
   });
   renderRoute('/station/fleet');
-  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
   const graph = within(
-    screen.getByRole('region', { name: 'Station connections' }),
+    await screen.findByRole('region', { name: 'Station connections' }),
   );
   const device = graph.getByRole('button', {
     name: 'Device access from this device to Studio Mac',
@@ -1084,7 +1092,16 @@ test('graph actions follow the selected direction without granting access or cha
       name: 'Task access saved from Studio Mac to Linux Studio',
     }),
   );
-  expect(graph.getByText(/saved permission to request tasks/)).toBeTruthy();
+  expect(graph.getByText(/receiver decides whether to accept/)).toBeTruthy();
+  expect(graph.getByText('1.2.3')).toBeTruthy();
+  expect(graph.getByText(/^Checked /)).toBeTruthy();
+  fireEvent.click(
+    graph.getByRole('button', {
+      name: 'Device access from this device to Saved notebook',
+    }),
+  );
+  expect(graph.getByText(/^Last connected /)).toBeTruthy();
+  expect(graph.queryByText('1.2.3')).toBeNull();
   expect(consumePendingConnectionsModal()).toBeNull();
   expect(state.navigate).not.toHaveBeenCalled();
 });
@@ -1092,9 +1109,8 @@ test('graph actions follow the selected direction without granting access or cha
 test('the map folds verified device routes into one host and starts separate task approval on the sender', async () => {
   state.enabled = true;
   renderRoute('/station/fleet');
-  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
   const graph = within(
-    screen.getByRole('region', { name: 'Station connections' }),
+    await screen.findByRole('region', { name: 'Station connections' }),
   );
   const device = await graph.findByRole('button', {
     name: 'Device access from this device to Linux Studio',
@@ -1145,9 +1161,8 @@ test('the sender offers verified destinations beyond the visible machines even w
   state.enabled = true;
   state.extraProfiles = 9;
   renderRoute('/station/fleet');
-  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
   const graph = within(
-    screen.getByRole('region', { name: 'Station connections' }),
+    await screen.findByRole('region', { name: 'Station connections' }),
   );
   const sender = await graph.findByRole('button', {
     name: 'Connect for tasks from Studio Mac',
@@ -1171,9 +1186,8 @@ test('same-name Stations stay distinct in the chooser and in task setup', async 
   state.enabled = true;
   state.duplicateName = true;
   renderRoute('/station/fleet');
-  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
   const graph = within(
-    screen.getByRole('region', { name: 'Station connections' }),
+    await screen.findByRole('region', { name: 'Station connections' }),
   );
   fireEvent.click(
     await graph.findByRole('button', {
@@ -1201,9 +1215,8 @@ test('an offline sender cannot start setup through a saved device route', async 
   state.enabled = true;
   state.health = 'disconnected';
   renderRoute('/station/fleet');
-  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
   const graph = within(
-    screen.getByRole('region', { name: 'Station connections' }),
+    await screen.findByRole('region', { name: 'Station connections' }),
   );
   fireEvent.click(
     graph.getByRole('button', { name: /Saved notebook Saved on device/ }),
@@ -1218,9 +1231,8 @@ test('an offline sender cannot start setup through a saved device route', async 
 test('the connection map moves focus to a host without switching Stations or treating SSH as a peer grant', async () => {
   state.enabled = true;
   renderRoute('/station/fleet');
-  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
   const map = within(
-    screen.getByRole('region', { name: 'Station connections' }),
+    await screen.findByRole('region', { name: 'Station connections' }),
   );
   const link = await map.findByRole('button', {
     name: /Linux Studio.*Online.*Tailscale HTTPS/,
@@ -1475,7 +1487,6 @@ test.skipIf(!browserAvailable)(
       ).getByRole('button', { name: 'Connection details' }),
     );
     fireEvent.click(await within(fleet).findByText('Manage capacity'));
-    fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
     fireEvent.click(
       within(fleet).getByRole('button', {
         name: 'Read-only from Studio Mac to Remote VPS',
