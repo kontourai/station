@@ -35,7 +35,7 @@ Use `#NNNN` here and `archive#NNNN` for [pre-2026-08-28 issues](https://github.c
 
 ## Read only the route you need
 
-For behavior or public-contract changes, use [documentation-audit](.agents/skills/documentation-audit/SKILL.md). Use a [Feature Preview](docs/guides/feature-previews.md) only for unhardened work whose off state protects the operator (spend, data leaving the Station, background work, hard-to-undo writes); otherwise ship it finished or as a setting. At most 15 may be offered, and above that an added preview must retire another in the same change.
+For behavior or public-contract changes, use [documentation-audit](.agents/skills/documentation-audit/SKILL.md). Add a [Feature Preview](docs/guides/feature-previews.md) only when its off state protects the operator; at most 15 may exist.
 
 Codex loads only this root. Read the routed scope. Claude imports it via `CLAUDE.md`.
 
