@@ -90,9 +90,8 @@ inventory polling. For an explicit scoped read, use
 `fetchStandingAgentInventory(scope, signal)` and handle transport errors.
 
 The [Ops Cockpit reference](../../examples/ops-cockpit/README.md) shows these
-general read-only hooks in a granted Chat layout. Its **Ops Cockpit** preview
-controls the reference pane's content. The Orbit route uses its
-own **Orbit** preview and Station access checks.
+general read-only hooks in a granted Chat layout. Installing it is the opt-in.
+The Orbit route uses its own **Orbit** preview and Station access checks.
 
 ## Terminal sessions
 

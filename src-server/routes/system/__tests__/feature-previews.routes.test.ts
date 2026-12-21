@@ -264,7 +264,12 @@ describe('feature preview routes', () => {
 
     const before = await app.request('/');
     const catalog = (await before.json()) as {
-      data: { transitional?: boolean; id: string }[];
+      data: {
+        transitional?: boolean;
+        graduated?: boolean;
+        enabled: boolean;
+        id: string;
+      }[];
     };
     expect(catalog.data).toContainEqual(
       expect.objectContaining({ id: 'permissions-preview', enabled: false }),
@@ -278,9 +283,23 @@ describe('feature preview routes', () => {
     });
     // Everything the registry lists, then only the graduated previews kept
     // for clients from before they did.
+    expect(catalog.data.filter((p) => !p.transitional && !p.graduated)).toEqual(
+      expectedCatalog,
+    );
+    // Previews retired on 2026-12-21 that clients from December still gate
+    // on; current clients keep graduated entries but offer no switch.
     expect(
-      catalog.data.filter((p: { transitional?: boolean }) => !p.transitional),
-    ).toEqual(expectedCatalog);
+      catalog.data
+        .filter((p) => p.graduated)
+        .map(({ id, enabled }) => [id, enabled]),
+    ).toEqual([
+      ['continue-in-project', true],
+      ['kept-worktree-sizes', true],
+      ['parallel-worktree', true],
+      ['project-pause-archive', true],
+      ['project-sharing-setting', true],
+      ['ops-cockpit', true],
+    ]);
     expect(
       catalog.data
         .filter((p: { transitional?: boolean }) => p.transitional)
@@ -291,11 +310,6 @@ describe('feature preview routes', () => {
       'visual-skills',
       'inbox-task-questions',
       'project-library',
-      'continue-in-project',
-      'kept-worktree-sizes',
-      'parallel-worktree',
-      'project-pause-archive',
-      'project-sharing-setting',
     ]);
     expect(catalog).toMatchObject({
       success: true,

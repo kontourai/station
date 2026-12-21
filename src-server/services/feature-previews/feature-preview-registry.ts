@@ -218,12 +218,6 @@ export class FeaturePreviewRegistry {
       description:
         'Move between recently visited pages from the desktop toolbar.',
     });
-    this.rememberConsumer({
-      id: 'ops-cockpit',
-      label: 'Ops Cockpit',
-      description:
-        'Show work lanes and Orbit in the installed Ops Cockpit reference layout.',
-    });
     this.chatWorkspace = this.bind({
       id: 'chat-workspace',
       label: 'Chat workspace',

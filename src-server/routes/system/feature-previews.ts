@@ -69,49 +69,56 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
-  // Retired 2026-12-21 (every preview but Chat workspace). An older client
-  // shows each of these controls only while its preview reads as on.
+] as const;
+
+/**
+ * Previews retired on 2026-12-21, when every preview but Chat workspace was
+ * retired. Clients released since December 4 drop `transitional` entries,
+ * and clients from then until the retirement still show each of these
+ * controls only while its preview reads as on, so each entry is
+ * `graduated`: the SDK keeps it and Settings shows no switch for it.
+ * Remove each entry once no supported client still reads it.
+ */
+const RETIRED_PREVIEWS = [
   {
     id: 'continue-in-project',
     label: 'Save to Project',
     description:
-      'Now part of Station, so it stays on. Save to Project is in a chat’s More menu.',
-    enabled: true,
-    transitional: true,
+      'Now part of a chat’s More menu. This switch can no longer be changed.',
   },
   {
     id: 'kept-worktree-sizes',
     label: 'Kept worktree sizes',
     description:
-      'Now part of Station, so it stays on. Project settings show each kept worktree’s size.',
-    enabled: true,
-    transitional: true,
+      'Now part of Project settings → Workspace. This switch can no longer be changed.',
   },
   {
     id: 'parallel-worktree',
     label: 'Parallel worktree changes',
     description:
-      'Now part of Station, so it stays on. Turn diffs, Undo and overlapping files show in checkpoint details.',
-    enabled: true,
-    transitional: true,
+      'Now part of checkpoint details. This switch can no longer be changed.',
   },
   {
     id: 'project-pause-archive',
     label: 'Pause Projects',
     description:
-      'Now part of Station, so it stays on. Pause is in Project settings → General.',
-    enabled: true,
-    transitional: true,
+      'Now part of Project settings → General. This switch can no longer be changed.',
   },
   {
     id: 'project-sharing-setting',
     label: 'Project sharing setting',
     description:
-      'Now part of Station, so it stays on. The operator turns sharing on in Settings → System.',
-    enabled: true,
-    transitional: true,
+      'Now part of Settings → System. This switch can no longer be changed.',
   },
-] as const;
+  // Older builds of the Ops Cockpit reference pane open only while this
+  // entry reads as on.
+  {
+    id: 'ops-cockpit',
+    label: 'Ops Cockpit',
+    description:
+      'Now part of the installed Ops Cockpit layout. This switch can no longer be changed.',
+  },
+].map((entry) => ({ ...entry, enabled: true, graduated: true as const }));
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
@@ -184,6 +191,7 @@ export function createFeaturePreviewRoutes(
   // coordinator.
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
+    ...RETIRED_PREVIEWS,
     ...(hostSettings
       ? [
           {

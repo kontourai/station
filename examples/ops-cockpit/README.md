@@ -21,10 +21,9 @@ station plugin install .
 From the Station source checkout, `npm run build` uses its local CLI bootstrap.
 Review the package and grant `layout.primaryChat`
 if you want Chat centered in this layout. In **Settings → Advanced → Feature
-previews**, enable **Ops Cockpit** on the selected Station. Enable **Orbit** for the strip and **Open and Settled inbox** to see personal
+previews**, enable **Orbit** for the strip and **Open and Settled inbox** to see personal
 settlement. In a Project, choose **Add layout → Ops Cockpit**, open it, and
-select **Work lanes**. Turning Ops Cockpit off hides both inventories when the
-pane next observes the setting. Manage the layout and Chat grant through the
+select **Work lanes**. Manage the layout and Chat grant through the
 ordinary Project and plugin controls.
 
 Each pill carries only metadata the Station supplied. Diff counts are
