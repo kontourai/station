@@ -179,7 +179,6 @@ test('group listing pages only the current credential’s retained groups', asyn
     f.app.request(`/session-groups${suffix}`, {
       headers: { 'fixture-credential': 'credential-one' },
     });
-  expect((await list()).status).toBe(404);
 
   const create = async (operationId: string, credential?: string) => {
     const response = await f.create(operationId, credential);

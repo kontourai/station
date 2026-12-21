@@ -102,7 +102,10 @@ const source: LearningReviewSourceSelection = {
 
 test('real owner activation contributes the exact revision after restart; retirement removes future contribution and retains receipts', async () => {
   const f = fixture();
-  expect(await f.runtime.forTask(f.task, 'person:operator')).toBeUndefined();
+  // Before any activation, a Task gets no reviewed guidance.
+  expect(
+    (await f.runtime.forTask(f.task, 'person:operator'))?.contributions,
+  ).toEqual([]);
   expect(existsSync(join(f.home, 'security', 'knowledge-learning'))).toBe(
     false,
   );

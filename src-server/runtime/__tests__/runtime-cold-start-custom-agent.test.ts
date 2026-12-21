@@ -117,6 +117,19 @@ async function createSchemaHome(prefix: string): Promise<string> {
   return home;
 }
 
+/**
+ * Save `codexBoundTools` as the operator would, before a runtime starts, so
+ * the write is not a mid-test config change the runtime reloads from disk.
+ */
+function saveCodexBoundToolsSetting(home: string): void {
+  const path = join(home, 'config', 'app.json');
+  const current = existsSync(path)
+    ? (JSON.parse(readFileSync(path, 'utf8')) as Record<string, unknown>)
+    : {};
+  mkdirSync(join(home, 'config'), { recursive: true });
+  writeFileSync(path, JSON.stringify({ ...current, codexBoundTools: true }));
+}
+
 const routeMocks = vi.hoisted(() => {
   const servicePairs: Array<{
     schedulerService: { stop: ReturnType<typeof vi.fn> };
@@ -585,7 +598,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       host: '127.0.0.1',
     });
     await runtime.initialize();
-    const subject = runtime as any;
+    let subject = runtime as any;
     let adapter = subject.codexAdapter;
     let child = new FakeCodexProcess();
     adapter.processFactory = () => child;
@@ -640,8 +653,19 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     const off = await start('preview-off');
     expect(off.dynamicTools).toBeUndefined();
     await adapter.stopSession('preview-off');
-    // Off by default; the setting that replaced the preview turns it on.
-    await subject.configLoader.updateAppConfig({ codexBoundTools: true });
+    await runtime.shutdown();
+    // Off by default; the setting that replaced the preview turns it on for
+    // Sessions started after it is saved.
+    saveCodexBoundToolsSetting(home);
+    runtime = new StationRuntime({
+      projectHomeDir: home,
+      port: TEST_PORT,
+      host: '127.0.0.1',
+    });
+    await runtime.initialize();
+    subject = runtime as any;
+    adapter = subject.codexAdapter;
+    adapter.processFactory = () => child;
     const policy = vi.spyOn(subject, 'resolveExternalPreToolPolicy');
     const dispatch = vi.spyOn(subject, 'codexToolDispatch');
     const enabled = await start('preview-on');
@@ -682,6 +706,8 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       }),
     );
     process.env[hostedRegistryFileEnv] = registryPath;
+    // A hosted runtime never offers the bound channel, whatever the setting.
+    saveCodexBoundToolsSetting(home);
     runtime = new StationRuntime({
       projectHomeDir: home,
       port: TEST_PORT,
@@ -689,8 +715,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     });
     await runtime.initialize();
     const hosted = runtime as any;
-    // A hosted runtime never offers the bound channel, whatever the setting.
-    await hosted.configLoader.updateAppConfig({ codexBoundTools: true });
     expect(hosted.codexBoundToolsEnabled()).toBe(false);
     adapter = hosted.codexAdapter;
     adapter.processFactory = () => child;
@@ -889,6 +913,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
         },
       }),
     );
+    saveCodexBoundToolsSetting(home);
     routeMocks.armRoutesConfigured();
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -898,7 +923,6 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await runtime.initialize();
     await routeMocks.routesConfigured;
     const subject = runtime as any;
-    await subject.configLoader.updateAppConfig({ codexBoundTools: true });
     const adapter = subject.codexAdapter;
     const child = new FakeCodexProcess();
     const spawned = vi.fn(() => child);
