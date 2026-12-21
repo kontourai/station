@@ -7,7 +7,10 @@ import {
   FeaturePreviewRegistry,
   featurePreviewStatePath,
 } from '../feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../retired-preview-choices.js';
+import {
+  liftChatServerLogApprovalChoice,
+  settleRetiredPreviewChoice,
+} from '../retired-preview-choices.js';
 
 vi.mock(
   '@kontourai/station-shared/lifecycle-events',
@@ -126,4 +129,71 @@ test('a setting the operator already saved is kept when the marker write was int
     'lifted',
   );
   expect(storedSetting(home)).toBe(false);
+});
+
+/** A home where an older build saved `id` through its own preview. */
+async function homeWithSavedChoice(id: string, enabled: boolean | undefined) {
+  const home = makeTempDir('station-retired-preview-');
+  if (enabled !== undefined) {
+    const olderBuild = new FeaturePreviewRegistry(home, logger);
+    olderBuild.bind({ id, label: id, description: `The ${id} preview.` });
+    await olderBuild.setEnabled(id, enabled);
+  }
+  return home;
+}
+const savedChoice = (home: string, id: string) =>
+  JSON.parse(readFileSync(featurePreviewStatePath(home), 'utf-8'))[id];
+
+test.each([
+  ['on', true],
+  ['off', false],
+  ['never saved', undefined],
+] as const)(
+  'a retired choice (%s) is settled once and marked, so a later start never decides again',
+  async (_state, enabled) => {
+    const home = await homeWithSavedChoice('installation-analytics', enabled);
+    const apply = vi.fn(async () => {});
+
+    expect(
+      await settleRetiredPreviewChoice(
+        home,
+        'installation-analytics',
+        'graduated',
+        apply,
+      ),
+    ).toBe('settled');
+    expect(apply).toHaveBeenCalledExactlyOnceWith(enabled);
+    // An older build still reads its own choice; one never saved reads off.
+    expect(savedChoice(home, 'installation-analytics')).toEqual({
+      enabled: enabled ?? false,
+      migratedTo: 'graduated',
+    });
+
+    expect(
+      await settleRetiredPreviewChoice(
+        home,
+        'installation-analytics',
+        'graduated',
+        apply,
+      ),
+    ).toBe('already-settled');
+    expect(apply).toHaveBeenCalledOnce();
+  },
+);
+
+test('a failed settlement leaves the choice unmarked so the next start repeats it', async () => {
+  const home = await homeWithSavedChoice('installation-analytics', false);
+  await expect(
+    settleRetiredPreviewChoice(
+      home,
+      'installation-analytics',
+      'graduated',
+      async () => {
+        throw new Error('withdrawal failed');
+      },
+    ),
+  ).rejects.toThrow('withdrawal failed');
+  expect(savedChoice(home, 'installation-analytics')).toEqual({
+    enabled: false,
+  });
 });

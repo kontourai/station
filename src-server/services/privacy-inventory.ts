@@ -71,7 +71,7 @@ const PRIVACY_INVENTORY: readonly PrivacyInventoryEntry[] = [
     usedForTracking: false,
     purpose: 'Analytics',
     collection:
-      'Optional installation analytics replaces anonymous reports to Kontour while active. A separate explicit choice in the disabled-by-default preview links daily outcomes across days with a random pseudonymous code. Reports include a random event ID, UTC day, enrollment flag, group, OS, version, channel and bounded completed, failed and aborted turn counts. No provider credentials, accounts, prompts, paths or device names. Keep the local deletion secret private. Stop linked reports or delete them under Privacy & sharing → Advanced.',
+      'Optional installation analytics replaces anonymous reports to Kontour while active. A separate explicit choice under Privacy & sharing → Advanced links daily outcomes across days with a random pseudonymous code. Reports include a random event ID, UTC day, enrollment flag, group, OS, version, channel and bounded completed, failed and aborted turn counts. No provider credentials, accounts, prompts, paths or device names. Keep the local deletion secret private. Stop linked reports or delete them under Privacy & sharing → Advanced.',
     destination:
       'Kontour installation receiver only. Activity days are retained for 90 UTC days including today. Deletion removes live reports and blocks late retries. Cloudflare recovery history may persist up to 30 days. The receiver sees transport metadata.',
     evidence: [

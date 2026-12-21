@@ -253,7 +253,10 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
+import {
+  liftChatServerLogApprovalChoice,
+  settleRetiredPreviewChoice,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -4559,14 +4562,7 @@ export class StationRuntime {
         continue;
       // HTTP is already listening: a saved withdrawal must survive late construction.
       const telemetry = new UsageTelemetryService({
-        installationPreview: isHostedTenantExecutionRequired()
-          ? undefined
-          : this.featurePreviews.bind({
-              id: 'installation-analytics',
-              label: 'Installation analytics',
-              description:
-                'Offer optional linked usage reports in Privacy & sharing. Sharing requires a separate choice.',
-            }),
+        installationAnalytics: !isHostedTenantExecutionRequired(),
         pluginTelemetry: this.registryTrustPolicyAuthority
           ? {
               homeDir: this.configLoader.getProjectHomeDir(),
@@ -4632,6 +4628,24 @@ export class StationRuntime {
       this.usageTelemetry = telemetry;
       // Assignment precedes this await so subsequent PUTs reach the live owner.
       await telemetry.loadDisclosureReceipt();
+      // Installation analytics graduated on 2026-12-21. Its preview being
+      // off paused an enrollment's reports; a saved off choice now stops
+      // that enrollment once, so graduating never resumes sharing.
+      const installations = telemetry.installationAnalytics;
+      if (installations)
+        await settleRetiredPreviewChoice(
+          this.configLoader.getProjectHomeDir(),
+          'installation-analytics',
+          'graduated',
+          async (saved) => {
+            if (saved === false) await installations.stopSharing();
+          },
+        ).catch((error: unknown) => {
+          this.logger.warn(
+            'Could not settle the installation analytics preview choice.',
+            { error },
+          );
+        });
       this.orchestrationService.setUsageTelemetry(telemetry);
       this.eventBus.subscribe((frame) => {
         if (

@@ -4877,12 +4877,12 @@ and qualification limits.
 `access:manage` from an operator or managing device. Agents and plugin panes
 cannot use it. The supported actions are `status`, `enroll`, `stop` and
 `erase`. Enrollment requires `revision: "station-installation/v1"` and
-`population` set to `external`, `internal` or `test`. A disabled or unsupported
-preview returns 404. Existing enrollments remain manageable for withdrawal
+`population` set to `external`, `internal` or `test`. An unsupported build, or
+one without confirmed anonymous usage counts, returns 404. Existing enrollments remain manageable for withdrawal
 and erasure. A consent mismatch returns 409. An unconfirmed deletion returns
 503 and leaves sending stopped. Successful replies carry status, group,
 pending and expired counts and recent day summaries, excluding secrets and
-codes. See [installation analytics](usage-telemetry.md#installation-analytics-feature-preview).
+codes. See [installation analytics](usage-telemetry.md#installation-analytics).
 
 `GET /api/usage-telemetry/status` uses the existing `orchestration:read` read
 scope and returns `data.publishers.kontour` and `data.publishers.operator`, each

@@ -48,3 +48,69 @@ export async function liftChatServerLogApprovalChoice(
   });
   return entry.enabled ? 'lifted' : 'unset';
 }
+
+/**
+ * Settles one retired preview's saved choice once per home (owner decision
+ * 2026-12-21: retire every preview but `chat-workspace`). `apply` receives
+ * the saved choice, or `undefined` when the home never saved one. The entry
+ * is then marked `migratedTo: marker`, written as an off choice when there
+ * was none, so a later start, or a later change to the setting that
+ * replaced the switch, is never decided by the old choice again. `apply`
+ * runs before the marker: a failure between the two repeats it at the next
+ * start, so it must be safe to repeat.
+ */
+export async function settleRetiredPreviewChoice(
+  homeDir: string,
+  previewId: string,
+  marker: string,
+  apply: (saved: boolean | undefined) => Promise<void>,
+): Promise<'settled' | 'already-settled'> {
+  const store = featurePreviewStateStore(homeDir);
+  const entry = store.read()[previewId];
+  if (entry?.migratedTo === marker) return 'already-settled';
+  await apply(entry?.enabled);
+  await store.mutate(previewId, (current) => {
+    current[previewId] = {
+      enabled: current[previewId]?.enabled ?? false,
+      migratedTo: marker,
+    };
+    return current;
+  });
+  return 'settled';
+}
+
+/**
+ * Carries a retired preview's saved "on" into the boolean setting that
+ * replaced it, as {@link liftChatServerLogApprovalChoice} does: the setting
+ * is set only while it is unset. A saved "off", or no saved choice, leaves
+ * it unset, which reads as its default (off).
+ */
+export function liftRetiredPreviewChoice(
+  homeDir: string,
+  configLoader: {
+    mutateAppConfig(
+      mutate: (current: Readonly<AppConfig>) => Partial<AppConfig>,
+    ): Promise<AppConfig>;
+  },
+  previewId: string,
+  settingKey: RetiredPreviewSettingKey,
+): Promise<'settled' | 'already-settled'> {
+  return settleRetiredPreviewChoice(
+    homeDir,
+    previewId,
+    settingKey,
+    async (saved) => {
+      if (saved === true)
+        await configLoader.mutateAppConfig((current) =>
+          current[settingKey] === undefined ? { [settingKey]: true } : {},
+        );
+    },
+  );
+}
+
+/** Boolean app settings that replaced a retired Feature Preview. */
+export type RetiredPreviewSettingKey = {
+  [K in keyof AppConfig]-?: NonNullable<AppConfig[K]> extends boolean
+    ? K
+    : never;
+}[keyof AppConfig];

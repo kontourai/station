@@ -95,11 +95,7 @@ export function createUsageTelemetryDisclosureRoutes(
         {
           success: false,
           error:
-            'Enable Installation analytics in Settings → Advanced → Feature previews and confirm anonymous usage counts.',
-          code: 'feature_preview_disabled',
-          previewId: 'installation-analytics',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
+            'Installation analytics needs a supported official build and confirmed anonymous usage counts.',
         },
         404,
       );
