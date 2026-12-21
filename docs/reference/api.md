@@ -667,9 +667,8 @@ looking again until none runs or `PROJECT_LIFECYCLE_STOP_WAIT_MS` (10 s)
 passes. `interrupted` counts stop requests, `stillRunning` counts turns
 still active, and `failed` counts interrupt failures observed by then.
 The scheduler skips held Projects. Only Unarchive can lift an archive.
-Pause requires the `project-pause-archive` Feature Preview (404
-`feature_preview_disabled` while it is off). Archive, Resume and Unarchive
-remain available with the preview off. Shared members cannot change a
+An older Station refuses Pause with 404 `feature_preview_disabled` while its
+`project-pause-archive` preview is off. Shared members cannot change a
 Project's lifecycle. `PUT /api/projects/:slug` and `POST /api/projects`
 refuse a body naming `lifecycle` (400).
 

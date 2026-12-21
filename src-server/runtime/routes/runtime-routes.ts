@@ -13576,7 +13576,6 @@ export function configureRuntimeRoutes(
         endProjectTerminals: async (projectId) =>
           scopedTerminals.sessions?.endProject(projectId),
         projectLifecycle: projectLifecycle.lifecycle,
-        projectLifecyclePreview: projectLifecycle.pauseArchivePreview,
         roomCoordinatorPreview,
         projectSchedules: {
           list: async (projectId) =>

@@ -103,7 +103,6 @@ import {
   grantedPairingScope,
   type PairingScopeContextStore,
 } from '../../security/pairing-route-scopes.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { StationKitObservabilityRegistry } from '../../services/kits/kit-observability-registry.js';
 import {
@@ -366,10 +365,6 @@ interface ProjectRouteDeps {
    * the lifecycle route answers 503 and Delete stops no turns.
    */
   projectLifecycle?: ProjectLifecycleService;
-  /**
-   * The `project-pause-archive` preview gates only Pause.
-   */
-  projectLifecyclePreview?: FeaturePreviewSelector;
   /**
    * #5063: the `project-room-coordinator` preview. Absent or off, the
    * coordinator settings write is refused.
@@ -1721,20 +1716,6 @@ export function createProjectRoutes(
         const { action } = getBody(c) as {
           action: (typeof PROJECT_LIFECYCLE_ACTIONS)[number];
         };
-        if (
-          action === 'pause' &&
-          deps.projectLifecyclePreview?.select({
-            enabled: () => false,
-            disabled: () => true,
-          }) !== false
-        )
-          return c.json(
-            new FeaturePreviewDisabledError(
-              'project-pause-archive',
-              'Pause Projects',
-            ).refusal,
-            404,
-          );
         const result = await deps.projectLifecycle.apply(slug, action);
         projectOps.add(1, { op: `lifecycle-${action}` });
         return c.json({ success: true, data: result });

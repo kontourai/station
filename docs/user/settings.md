@@ -331,9 +331,7 @@ with Project sharing and separate deployment sign-in disabled.
 
 ### Pause, archive, delete
 
-**General → Archive or delete** stops or removes a Project's work.
-Pause is a Feature Preview (`project-pause-archive`). Archive and Delete are
-always offered:
+**General → Archive or delete** stops or removes a Project's work:
 
 - **Pause** asks every running chat in the Project to stop. No message,
   schedule or restart starts a turn there until you **Resume**. Station
@@ -624,7 +622,6 @@ removed, or kept for a stated reason
 | `codex-tool-families` | Codex tool families | New Codex Sessions that use Station Control over its header token list a short index of tool families instead of every tool and load a family when they need it. Needs Codex 0.167.0 or later; never applies to the Codex browser and device tools channel, Claude or ACP engines. | A resumed Session starts at the index again and reloads the families it uses. Turning it on applies to new Sessions; a thread that started without families keeps every tool on resume. Turning it off also applies on resume. A running Session keeps what it started with. |
 | `copilot-sdk-engine` | GitHub Copilot through the Copilot SDK | Adds a GitHub Copilot engine (`copilot-sdk`) that drives your installed Copilot CLI through the Copilot SDK, with Station approvals, steering, rewind and subagent reporting. The engine appears at the next Station start after you turn it on, when `copilot` is on PATH. Separate from the ACP `copilot` connection. | Each message spends your Copilot requests. Uses the CLI's own sign-in. Approvals you saved in the Copilot CLI itself still apply. Not offered on hosted Stations; a managed policy with an allow list refuses it. Turning it off stops new sessions and messages; stop and open approvals stay available. See [the decision](https://github.com/kontourai/station/blob/main/docs/decisions/copilot-sdk-engine.md). |
 | `learning-lifecycle-review` | Learning lifecycle review | Shows evidence, decisions, active guidance, effects and retirement in Project Sources. | Personal POSIX hosts only. Owner-reviewed activation can change future Task context; it does not install or deploy a Skill. |
-| `project-pause-archive` | Pause Projects | Offers **Pause** in Project settings to stop running chats and hold turns and schedules. | Turning it off hides Pause. A paused project still offers Resume. |
 | `project-schedules` | Project schedules | Offers **Schedules** in Project settings and lets an agent propose a Project schedule. Each run starts a new Task in the Project. | Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs, and Run now is refused. |
 | `context-cache-inspector` | Context and cache inspector | Shows the latest Station Agent prompt size, estimated context breakdown, provider cache measurements and compaction settings in chat Usage. | Available on personal Stations. Missing provider measurements stay unknown. |
 | `context-tool-folding` | Tool folding | Replaces completed tool work with one-line status summaries in later VoltAgent prompts. | Uses no model credits. The transcript keeps the full results. |

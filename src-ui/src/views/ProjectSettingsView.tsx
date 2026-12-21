@@ -5,6 +5,7 @@ import { PROJECT_ROOM_COORDINATOR_PREVIEW_ID } from '@kontourai/station-contract
 import { PROJECT_GOAL_MAX_CHARS } from '@kontourai/station-contracts/project-session-context';
 import { PULL_REQUEST_FEEDBACK_PREVIEW_ID } from '@kontourai/station-contracts/pull-request-feedback';
 import {
+  useFeaturePreviewsQuery,
   useGitStatusQuery,
   useProjectLayoutsQuery,
   useUpdateProjectMutation,
@@ -231,6 +232,12 @@ function ProjectSettingsEditor({
   const { navigate } = useNavigation();
   const mobile = useIsMobile();
   const { flags, previewsLoading } = useSurfaceVisibility();
+  // Older hosts refuse Pause while their former `project-pause-archive`
+  // preview is off. Drop this check when those hosts age out.
+  const pauseEnabled =
+    useFeaturePreviewsQuery().data?.every(
+      ({ id, enabled }) => id !== 'project-pause-archive' || enabled,
+    ) === true;
   const coordinationOn = flags.has(PROJECT_COORDINATION_PREVIEW_ID);
   const coordinator = useProjectRoomCoordinatorCapability(
     flags.has(PROJECT_ROOM_COORDINATOR_PREVIEW_ID),
@@ -787,7 +794,7 @@ function ProjectSettingsEditor({
                     ? undefined
                     : false,
               graduated,
-              pauseEnabled: flags.has('project-pause-archive'),
+              pauseEnabled,
             }}
             pending={pending}
           />

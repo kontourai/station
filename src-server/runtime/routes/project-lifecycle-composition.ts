@@ -45,16 +45,9 @@ export function composeProjectLifecycle(context: {
 }): {
   lifecycle: ProjectLifecycleService;
   projectHold: ScheduledProjectHold;
-  /** Gates starting a Pause or Archive; Resume and Unarchive stay open. */
-  pauseArchivePreview: FeaturePreviewSelector;
   /** Gates creating, proposing and running Project schedules. */
   schedulesPreview: FeaturePreviewSelector;
 } {
-  const pauseArchivePreview = context.featurePreviews.bind({
-    id: 'project-pause-archive',
-    label: 'Pause Projects',
-    description: 'Pause a project.',
-  });
   const schedulesPreview = context.featurePreviews.bind({
     id: 'project-schedules',
     label: 'Project schedules',
@@ -90,7 +83,7 @@ export function composeProjectLifecycle(context: {
     // (none is claimed, and Run now is refused) until it is on again.
     projectRunsEnabled: () => enabled(schedulesPreview),
   };
-  return { lifecycle, projectHold, pauseArchivePreview, schedulesPreview };
+  return { lifecycle, projectHold, schedulesPreview };
 }
 
 export function composeScheduledProjectRuns(context: {

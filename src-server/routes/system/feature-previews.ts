@@ -95,6 +95,14 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
+  {
+    id: 'project-pause-archive',
+    label: 'Pause Projects',
+    description:
+      'Now part of Station, so it stays on. Pause is in Project settings → General.',
+    enabled: true,
+    transitional: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

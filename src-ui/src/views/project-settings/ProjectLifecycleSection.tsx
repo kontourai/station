@@ -58,7 +58,8 @@ export function ProjectLifecycleSection({
   name: string;
   lifecycle: ProjectLifecycle | undefined;
   /**
-   * The `project-pause-archive` preview controls Pause. A paused Project still offers Resume.
+   * False on an older host whose `project-pause-archive` preview is off. A
+   * paused Project still offers Resume.
    */
   pauseArchiveEnabled?: boolean;
   onDeleted: () => void;
