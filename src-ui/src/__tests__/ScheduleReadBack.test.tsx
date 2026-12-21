@@ -181,7 +181,15 @@ describe("ScheduleReadBack asks the server in the schedule's zone", () => {
   test.each([
     ['*/15 * * * *', 'Every 15 minutes'],
     ['30 */2 * * *', 'Every 2 hours at :30'],
-    ['*/15 9-17 * * 1-5', 'Every 15 min, 9 AM–5 PM, Monday through Friday'],
+    ['*/15 9-17 * * 1-5', 'Every 15 min, 9 AM–5:45 PM, Monday through Friday'],
+    ['0 8 * * 7', 'Sundays at 8:00 AM'],
+    ['0 8 * * 1-7', 'At 8:00 AM on Monday through Sunday'],
+    ['0 8 * * 1-5/2', 'Custom schedule'],
+    ['0 8 * 1-5 *', 'Custom schedule'],
+    ['0 8 1 * 3', 'Custom schedule'],
+    ['15-30/5 * * * *', 'Custom schedule'],
+    ['0 */5 * * *', 'Custom schedule'],
+    ['* 8 * * *', 'Custom schedule'],
     [
       '30 1,3,5,7,9,11,13,15,17,19,21,23 * * *',
       'Every 2 hours, including 1:30 AM',
