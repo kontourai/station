@@ -382,17 +382,26 @@ describe('configureRuntimeRoutes hosted station-control MCP composition', () => 
       );
       return previews;
     };
-    const ids = (previews: FeaturePreviewRegistry) =>
-      previews
+    // No switch is offered; a personal Station lists a graduated entry
+    // carrying the GitHub automation observations setting.
+    const ids = (previews: FeaturePreviewRegistry) => [
+      ...previews
         .list()
         .map((preview) => preview.id)
-        .filter((id) => id === 'github-automation-new-items');
+        .filter((id) => id === 'github-automation-new-items'),
+      ...previews
+        .graduated()
+        .map((preview) => `graduated:${preview.id}`)
+        .filter((id) => id === 'graduated:github-automation-new-items'),
+    ];
     const hosted = await offered(true);
     expect(ids(hosted)).toEqual([]);
     await expect(
       hosted.setEnabled('github-automation-new-items', true),
     ).rejects.toThrow();
-    expect(ids(await offered(false))).toEqual(['github-automation-new-items']);
+    expect(ids(await offered(false))).toEqual([
+      'graduated:github-automation-new-items',
+    ]);
   });
 
   test.each([false, true])(

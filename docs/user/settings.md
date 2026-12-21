@@ -625,9 +625,6 @@ removed, or kept for a stated reason
 | `context-cache-inspector` | Context and cache inspector | Shows the latest Station Agent prompt size, estimated context breakdown, provider cache measurements and compaction settings in chat Usage. | Available on personal Stations. Missing provider measurements stay unknown. |
 | `context-tool-folding` | Tool folding | Replaces completed tool work with one-line status summaries in later VoltAgent prompts. | Uses no model credits. The transcript keeps the full results. |
 | `context-compaction` | Context compaction | Offers a bounded summary cold start and opt-in threshold compaction where supported. | Summary generation can spend model tokens. Old messages stay retained; native tool and approval state is omitted, not transferred. Unknown capacity prevents automatic compaction. |
-| `github-automation-actions` | GitHub automation Tasks | Dispatches explicitly granted, matching rules into durable Tasks and their first inbox turn. | Can spend model tokens under retained budgets. Off by default; observation alone grants no execution authority. Repair publication requires credential separation. |
-| `automation-steps` | Automation steps | Lets a GitHub automation rule run in steps and wait for your answer between them. The question shows in Needs you and on the Task. Needs an Agent that runs on Station's own engine with a model from an Ollama or Amazon Bedrock provider. In a rule in steps that Agent answers in text and cannot use tools: it can draft, summarise and ask, and cannot change files or run commands. | Each step can spend model tokens under the rule's one budget. Needs GitHub automation Tasks. Turning it off stops runs that are waiting and holds stepped rules; it does not delete them. |
-| `isolated-github-repairs` | Isolated GitHub repairs | Runs explicitly granted GitHub repairs in Docker, retaining a Task and exact proposal for operator review. | Can spend provider credits. Separate single-use publication grants open drafts only, and turning it off ends unused ones; audit and cleanup remain available when disabled. |
 | `usage-views` | Usage views | Adds preset and custom views with bars and tables to Monitoring → Usage. | Saved views stay on this device. Splitting a view by provider reads one rollup per recorded provider. |
 | `session-goals` | Session goals | Adds engine Goal inspection and paused-objective editing to Chat settings. With Chat workspace on, open Details → Setup to see the goal and any Codex-reported budget progress. | The current Codex adapter supports read, save paused, pause and clear; Muse on `muse serve` supports read, pause and clear and reports no token or time figures. Activation and Station-managed goal loops are unavailable; reads do not start an engine. |
 | `permissions-preview` | Preview approval modes | In **Settings → Permissions and safety**, choose a Project, Agent, or engine to see which saved approval mode a new chat would request and where it comes from. | Uses existing settings reads. Preview changes no settings and starts no chat. |
@@ -678,8 +675,6 @@ removed, or kept for a stated reason
 | `pull-request-workspace` | Pull request workspace | Search loaded pull requests, review checks and files, and link pull requests opened from a chat. Wide panes keep the list beside the review. [Using the workspace](pull-request-guides.md). | Off by default. |
 | `pull-request-references` | Pull request references | In a chat reply, type `#` to pick a pull request from this chat's links or the repository's recent ones, search by title or type a number. The draft shows a chip; the sent message links it. Station offers to link the pull request to the chat. [Reference a pull request](getting-started.md#reference-a-pull-request). | Off by default. Opening the menu and each search read the repository through the host's `gh` or `glab` login; answers are reused for 30 seconds. |
 | `pull-request-head-review` | Pull request head review | Runs Station's independent review once on each new head of a pull request a chat owns, and sends its required findings to the agent. Turn it on per pull request with "Review each new head". | Needs Pull request agent feedback. Uses reviewer agents (provider charges may apply); at most one review per Project at a time and 10 per day. Reviews the Project's checkout and never fetches. Pull requests already set to review resume when you turn this on. |
-| `github-automation-observations` | GitHub automation observations | Observes configured GitHub workflow runs without starting agents. | Uses GitHub API requests and bounded private delivery storage. Off by default; management configuration is separate. Turning it off stops new observation effects and discards in-flight results; existing history remains. |
-| `github-automation-new-items` | GitHub new issue and pull request triggers | Watches for new issues and pull requests on GitHub automation sources with matching rules. | Off by default. Uses GitHub API requests and needs GitHub automation observations. GitHub automation Tasks lets live rules start Tasks. A rule that accepts outside contributors starts a Task with approval required. |
 | `adaptive-skill-questions` | Adaptive skill questions | [Answer visual skill questions](getting-started.md#prepare-a-visual-skill) one at a time in Guided or Alongside chat. | Grouped questions add a review step before sending. |
 | `draft-references` | Draft references | [Add Task context and visual replies to drafts](html-replies.md#draft-references) and include notes in Browser annotations. | Saved selections enter Task memory. New worktrees use disk space. |
 | `task-capabilities` | Task capabilities | Adds a capability and evidence path to Task Overview, with searchable Project tool setup. | Opening tool inspection reads configured catalogs and may contact their providers. It starts no Agent and changes no tools or permissions. |
@@ -1115,12 +1110,24 @@ its folder. With **Home folder**, a Codex chat that runs in Codex's sandbox
 still gets a private folder from Station, because rooting that sandbox in your
 home folder would let it change access to everything there.
 
-**Isolated GitHub repairs** (`isolated-github-repairs`) adds the personal operator
-repair API. Configured rules may spend provider credits in Docker; exact review
-and a separate single-use grant are required to publish a draft PR. It starts
-off and enables no source by itself. Disabling it stops new work and ends any
-unused publication grant, so turning it back on needs a new grant. Operator
-audit and cleanup remain available. See [setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/agent-efficiency.md#run-an-isolated-github-repair).
+**GitHub automation settings** live in **Settings → Agent runs**. Each starts
+off, and only the Station operator can change it. A saved on choice for a
+former preview turned its setting on.
+
+- **GitHub automation observations** watches configured GitHub automation
+  sources for workflow runs, and for new issues and pull requests where a rule
+  watches them. It uses GitHub API requests and starts no agents. Turning it
+  off stops new observations; history stays.
+- **GitHub automation Tasks** lets explicitly granted, live rules start Tasks,
+  including rules that run in steps and wait for your answer between them.
+  Each start can spend model tokens under the rule's budget. Turning it off
+  holds matching rules and stops stepped runs that are waiting.
+- **Isolated GitHub repairs** adds the personal operator repair API.
+  Configured rules may spend provider credits in Docker; exact review and a
+  separate single-use grant are required to publish a draft PR. It enables no
+  source by itself. Turning it off stops new work and ends any unused
+  publication grant, so turning it back on needs a new grant. Operator audit
+  and cleanup remain available. See [setup and recovery](https://github.com/kontourai/station/blob/main/docs/guides/agent-efficiency.md#run-an-isolated-github-repair).
 
 Turning a preview on affects everyone who uses this Station.
 

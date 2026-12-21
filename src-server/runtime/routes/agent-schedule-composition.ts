@@ -150,9 +150,9 @@ export interface AutomationProposalCompositionDeps {
   proposingTurn(sessionId: string): string | undefined;
   untrustedContent(conversationId: string): Promise<boolean>;
   operator(request: Request): Promise<AutomationProposalOperator | undefined>;
-  /** #5869: whether the `automation-steps` preview is on; absent means off. */
+  /** #5869: whether the `githubAutomationTasks` setting is on; absent means off. */
   stepsEnabled?(): boolean;
-  newItemsPreview?: AutomationProposalRoutesDeps['newItemsPreview'];
+  newItemsSetting?: AutomationProposalRoutesDeps['newItemsSetting'];
   /** #5869: whether a rule's Agent runs on an engine that may run steps. */
   steppedEngine?: SteppedEngineCheck;
 }
@@ -556,7 +556,7 @@ export function composeAgentSchedule(
       (await proposals?.untrustedContent(conversationId)) ?? true,
     projectName: (projectId) => proposals?.projectName(projectId),
     stepsEnabled: () => proposals?.stepsEnabled?.() === true,
-    newItemsPreview: proposals?.newItemsPreview,
+    newItemsSetting: proposals?.newItemsSetting,
     ...(proposals?.steppedEngine
       ? { steppedEngine: proposals.steppedEngine }
       : {}),

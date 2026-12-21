@@ -554,8 +554,8 @@ a reason on its Session and Task ([policy changes](../../design/automations.md#p
 The [operator routes](../../../src-server/routes/operations/automations.ts) serve
 `AUTOMATION_OPERATOR_SURFACE` ([operator surface](../../design/automations.md#operator-surface)).
 
-Behind the `automation-steps` preview a native Task action may run in ordered
-steps. The intent waits in the ledger between steps. Only a recorded answer
+While the default-off `githubAutomationTasks` setting is on, a native Task
+action may run in ordered steps. The intent waits in the ledger between steps. Only a recorded answer
 naming that wait can admit another step in the same Session
 ([steps](../../design/automations.md#steps)). The
 [route proofs](../../../src-server/routes/operations/automation-operator-proof.ts)

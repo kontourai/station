@@ -8675,7 +8675,7 @@ steps, Station's sentences about the steps and the wait
 (`description.opensSteps`) and about text-only execution
 (`description.authoritySteps`, shown in place of `description.authority`)
 are their own fields; `opens` and `authority` read as they do for the same
-rule without steps. With the `automation-steps` preview off, the schedule
+rule without steps. With the `githubAutomationTasks` setting off, the schedule
 read and `list_automation_proposals` leave both fields out, so the
 description is the one the same rule without steps gets. The proposal's
 `rule` is the stored rule and is returned as stored, `action.steps`
@@ -8935,9 +8935,11 @@ No payload, instructions, secret or delivery GUID is returned. A `limit` outside
 refused with 400 rather than clamped, an unavailable ledger answers 503 with
 `code: "policy_unavailable"`, and hosted mode answers 404. The route
 ([source](../../src-server/routes/operations/automations.ts)) needs the
-`access:manage` pairing scope and the enabled `github-automation-observations`
-Feature Preview. Disabled previews return 404 with `feature_preview_disabled`,
-`previewId` and `settingsPath`, before opening the ledger. The `polls` projection
+`access:manage` pairing scope and the default-off `githubAutomationObservations`
+setting. While it is off the route returns 404 with `setting_disabled`,
+`setting` and `settingsPath`, before opening the ledger (an older Station
+answers `feature_preview_disabled` for its `github-automation-observations`
+preview). The `polls` projection
 reports last-poll time, cursor and coverage/failure outcome; `partial` means the
 GitHub page omitted additional runs and did not advance the cursor. Each
 stream's `nextDueAt` is worked out when the record is read, from the last look
@@ -8986,8 +8988,7 @@ A missing proof returns 403.
 | `POST /automations/runs/:runId/answer` | `{waitId, choiceId}`: a person's choice at a stepped run's open question, naming that question's wait (`automation-steps` preview); `{runId, waitId, stepIndex, choiceId, next}`. |
 
 Everything except disable and delete also needs the
-`github-automation-observations` Feature Preview (404
-`feature_preview_disabled` otherwise). A missing source, rule or episode
+`githubAutomationObservations` setting (404 `setting_disabled` otherwise). A missing source, rule or episode
 answers 404 `automation_not_found`; a stale fingerprint or invalid change 409
 `invalid_automation`; an unreadable policy 503 `policy_unavailable`. A retry
 refusal answers 409 with `not-exhausted`, `indeterminate`, `active`,
@@ -9002,7 +9003,7 @@ with unverifiable assignments returns 409 `team-access-changed`. Answering
 without the named reviewer can return 403 `reviewer-required`.
 
 A `dispatch-task` rule's `action.steps` is accepted only while the
-`automation-steps` Feature Preview is on; off, it is refused with 400 like
+`githubAutomationTasks` setting is on; off, it is refused with 400 like
 any unknown field. The `runId` an answer names is
 `automation.steps.runId` on the Task (`GET /api/tasks/:taskId`), which also
 carries the open `question` with its `waitId`, `choices` and `expiresAt`,
@@ -9010,7 +9011,7 @@ and `answers`: every recorded choice (step, choice id and label, who, when),
 kept after the run settles. An answer must name the open question's
 `waitId`: choice ids repeat between questions, the wait id does not. An
 answer is refused with 404 `automation_not_found` (no such run) or
-`feature_preview_disabled`; 400 `automation_step_wait_required` (no
+`setting_disabled` (GitHub automation Tasks is off); 400 `automation_step_wait_required` (no
 `waitId`) or `unknown-choice`; or 409 `automation_step_wait_stale` (the
 `waitId` is not the open question's, for example a retry of an earlier
 answer), `not-waiting`, `taken-over`, `already-answered`, `expired` or
@@ -11972,10 +11973,11 @@ source bytes rather than a Station-maintained price table. See
 
 ## Isolated GitHub repair preview
 
-`/api/isolated-repairs` is a personal-host operator API behind
-`isolated-github-repairs`. Its transport tier is `access:manage`; it additionally
+`/api/isolated-repairs` is a personal-host operator API behind the
+default-off `isolatedGitHubRepairs` setting (404 `setting_disabled` while it is
+off). Its transport tier is `access:manage`; it additionally
 requires the current operator in person and rejects agent/MCP and hosted calls.
-An operator read may inspect retained audit state after disabling the preview.
+An operator read may inspect retained audit state after turning the setting off.
 Disabling, revoking, canceling, resolving and archiving remain maintenance;
 creation, enabling, review, grants and publication require the preview again
 inside their mutation authority. A grant given before the preview was last

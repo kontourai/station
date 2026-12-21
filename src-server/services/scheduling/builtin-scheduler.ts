@@ -2557,7 +2557,7 @@ export class BuiltinScheduler implements ISchedulerProvider {
     if (refusal) return refusal;
     return job.projectId &&
       this.options.projectHold?.projectRunsEnabled?.() === false
-      ? `Job '${target}' is a Project schedule. Enable Project schedules in Settings → Advanced → Feature previews to run it.`
+      ? `Job '${target}' is a Project schedule. Turn on Project schedules in Settings → Agent runs to run it.`
       : `Job '${target}' belongs to a paused or archived Project. Resume the Project to run it.`;
   }
 

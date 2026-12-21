@@ -201,7 +201,7 @@ describe('a Project job', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(ledger.logs('due-now')).toEqual({ kind: 'available', value: [] });
     await expect(scheduler.runJob('due-now')).rejects.toThrow(
-      'Enable Project schedules',
+      'Turn on Project schedules in Settings → Agent runs',
     );
     expect(invocations).toHaveLength(0);
     preview.on = true;

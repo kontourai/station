@@ -1212,7 +1212,7 @@ An agent cannot create an Automation source or rule. It can ask for one
 
 Set `match.type` to `github.workflow_run.completed` for completed workflow
 runs. Only these rules accept an `episode`. With a `github-poll` source and
-[the new item preview](../design/automations.md#new-issues-and-pull-requests),
+[new item triggers](../design/automations.md#new-issues-and-pull-requests),
 you can also propose `github.issue.opened` or `github.pull_request.opened`.
 Include `issue.author_association` or `pull_request.author_association`,
 respectively, in `match.where`. Station checks the preview again when the

@@ -2800,7 +2800,7 @@ verb under `/automations` (see
 management access. Configuration changes and retries require the operator
 in person. Agent sessions and Station Control cannot make those changes. Everything except `disable`,
 `source-disable`, `delete` and `source-delete` also needs the **GitHub
-automation observations** Feature Preview.
+automation observations** setting (Settings → Agent runs).
 
 `stream-reset` starts a stopped new issue or pull request stream again from
 now. Its next look takes a new baseline, so items opened while it was stopped
@@ -2840,7 +2840,7 @@ pending or running work, an event older than 72 hours, or a rule that may not
 act now.
 
 `answer-step` records your choice at a stepped run's open question (the
-**Automation steps** Feature Preview): the run then continues with its next
+**GitHub automation Tasks** setting): the run then continues with its next
 step or stops, as the choice says. The run id, the open question's wait id
 and the choice ids are on the Task (`automation.steps` in
 `GET /api/tasks/<task-id>`: `runId`, `question.waitId`,

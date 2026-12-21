@@ -171,7 +171,7 @@ import {
 } from '../../security/ui-bootstrap-capabilities.js';
 import { proposingTurnId } from '../../services/automation/automation-proposals.js';
 import { AutomationStore } from '../../services/automation/automation-store.js';
-import { bindGitHubNewItemsPreview } from '../../services/automation/github-poll.js';
+import { composeGitHubNewItemsSetting } from '../../services/automation/github-poll.js';
 import {
   type BrowserProjectAuthorizer,
   createBrowserOperatorAuthorizer,
@@ -1337,10 +1337,7 @@ import {
   createRequestDelegationResolver,
   type RequestDelegationSources,
 } from '../agents/request-delegation.js';
-import {
-  bindAutomationStepsPreview,
-  type createAutomationActionsRuntime,
-} from '../automation-actions-runtime.js';
+import { type createAutomationActionsRuntime } from '../automation-actions-runtime.js';
 import {
   accountBoundProjectRouteMayPass,
   installAccountBoundDeviceGate,
@@ -2195,10 +2192,25 @@ export function configureRuntimeRoutes(
     undefined,
     securityAuditLog,
   );
-  const automationNewItemsPreview = bindGitHubNewItemsPreview(
+  const automationNewItemsSetting = composeGitHubNewItemsSetting(
     context.featurePreviews,
+    context.configLoader,
     isHostedTenantExecutionRequired(),
   );
+  // Rules, and rules in steps, start Tasks only while the default-off
+  // `githubAutomationTasks` setting is on. Clients offer steps only while
+  // the graduated `automation-steps` entry reads as on.
+  const automationTasksSetting = booleanSettingSwitch(
+    context.configLoader,
+    'githubAutomationTasks',
+  );
+  context.featurePreviews.keepGraduated({
+    id: 'automation-steps',
+    label: 'Automation steps',
+    description:
+      'Now part of the GitHub automation Tasks setting in Settings → Agent runs. This switch can no longer be changed.',
+    enabled: () => automationTasksSetting.enabled(),
+  });
   const connectedClientPresence = new ClientConnectionPresence({
     record: (op) => connectedClientPresenceOps.add(1, { op }),
   });
@@ -9571,12 +9583,8 @@ export function configureRuntimeRoutes(
               context.projectService,
             ),
             // #5869: read at each proposal and each confirmation.
-            newItemsPreview: automationNewItemsPreview,
-            stepsEnabled: () =>
-              bindAutomationStepsPreview(context.featurePreviews).select({
-                enabled: () => true,
-                disabled: () => false,
-              }),
+            newItemsSetting: automationNewItemsSetting,
+            stepsEnabled: () => automationTasksSetting.enabled(),
             steppedEngine: composeSteppedEngine(context).check,
             projectSlugForId: (projectId: string) =>
               context.projectService
@@ -16794,7 +16802,7 @@ export function configureRuntimeRoutes(
     coordinatorWakes: () => coordinatorPlacement,
     focus: focusPresence,
     inAppLiveness: clientStreamPresence.inAppLiveness,
-    automationNewItemsPreview,
+    automationNewItemsSetting,
     ...(scheduledConversationRuns
       ? { conversationRuns: scheduledConversationRuns }
       : {}),
@@ -17377,8 +17385,8 @@ export function configureRuntimeRoutes(
                   );
               },
               actionsUnavailable: () => automationActions?.unavailable(),
-              stepsPreview: bindAutomationStepsPreview(context.featurePreviews),
-              newItemsPreview: automationNewItemsPreview,
+              stepsSetting: automationTasksSetting,
+              newItemsSetting: automationNewItemsSetting,
               steppedEngine: composeSteppedEngine(context).check,
               teamRuns: (rules) => automationActions?.teamRuns(rules),
               teamRun: (rule) => automationActions?.teamRun(rule),

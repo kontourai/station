@@ -1548,7 +1548,7 @@ The shared work-status selector keeps a settled conversation with an armed
 check-back in **Working**, labelled **Waiting**. Running work, failures and
 requests for the person retain their existing priority; an unapproved proposal
 does not claim that the conversation will resume.
-With the `automation-steps` preview on, a proposed automation rule's card
+With the `githubAutomationTasks` setting on, a proposed automation rule's card
 also lists its steps, read-only, with what the agent wrote, Station's own
 sentence about the steps and the wait (`description.opensSteps`), and, in
 place of the usual authority line, that the rule answers in text

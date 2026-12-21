@@ -259,7 +259,7 @@ function compose() {
       projectSlugForId: (id) => PROJECTS.get(id),
       projectName: (id) => (id === 'local-project-a' ? 'Project A' : undefined),
       stepsEnabled: () => facts.stepsEnabled,
-      newItemsPreview: {
+      newItemsSetting: {
         select: ({ enabled, disabled }) =>
           facts.newItemsEnabled ? enabled() : disabled(),
       },
@@ -1825,8 +1825,8 @@ describe('proposed rules respect the new item and Automation steps previews', ()
     const refused = await agent('bound', sessionId, 'POST', RULES, input);
     expect(refused.status).toBe(404);
     expect(refused.body).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'github-automation-new-items',
+      code: 'setting_disabled',
+      setting: 'githubAutomationObservations',
     });
     expect(
       (await agent('bound', sessionId, 'GET', LIST)).body.data,
@@ -1839,7 +1839,7 @@ describe('proposed rules respect the new item and Automation steps previews', ()
     facts.newItemsEnabled = false;
     const held = await person('POST', confirm);
     expect(held.status).toBe(404);
-    expect(held.body).toMatchObject({ code: 'feature_preview_disabled' });
+    expect(held.body).toMatchObject({ code: 'setting_disabled' });
     expect(configured().rules).toEqual(existing);
 
     facts.newItemsEnabled = true;
