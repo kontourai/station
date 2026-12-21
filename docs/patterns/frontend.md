@@ -379,6 +379,14 @@ Only **Use device languages** reads browser preferences. It follows
 for formatting. For example, `es-MX` selects Spanish messages and Mexican
 number and date formats.
 
+The picker and the Japanese and Arabic catalogs load
+[font declarations](../../src-ui/src/i18n/fonts.css) on demand. Station's
+default font stacks try system faces before falling back to local Noto
+subsets. When a translation adds a character outside those subsets, run
+[the subset generator](../../scripts/subset-ui-fonts.py) with the pinned
+upstream fonts, then run `npm run ui-glyph-coverage:ratchet`. Keep the
+licenses with the fonts and inspect the rendered text.
+
 The [user guide](../user/settings.md#language) lists the preview's
 coverage. Keep language and direction on translated regions with
 `{...locale.textProps}`. Use logical CSS properties for reading order.

@@ -79,6 +79,7 @@ describe('i18n foundation', () => {
         entries.filter(
           ([key, value]) =>
             !value.trim() ||
+            value.includes('\uFFFD') ||
             JSON.stringify(placeholders(key)) !==
               JSON.stringify(placeholders(value)),
         ),

@@ -343,9 +343,11 @@ export function FoundEngines({
             onClick={nothingInstalled.onCheckAgain}
             disabled={nothingInstalled.checking}
           >
-            {nothingInstalled.checking
-              ? locale.ui('Checking…')
-              : locale.ui('Already installed one? Check again')}
+            {locale.ui(
+              nothingInstalled.checking
+                ? 'Checking…'
+                : 'Already installed one? Check again',
+            )}
           </Button>
         ) : (
           <Button

@@ -1550,11 +1550,13 @@ function ChatInputAreaContent({
             'This conversation continues from its original workspace — start a new chat to work here',
           )
         : loadingConversation
-          ? allowDraftWhileDisabled
-            ? phoneCompact
-              ? locale.ui('Start typing…')
-              : locale.ui('Start typing. You can send once this chat opens…')
-            : locale.ui('Loading chat…')
+          ? locale.ui(
+              allowDraftWhileDisabled
+                ? phoneCompact
+                  ? 'Start typing…'
+                  : 'Start typing. You can send once this chat opens…'
+                : 'Loading chat…',
+            )
           : allowDraftWhileDisabled
             ? turnInFlight
               ? phoneCompact

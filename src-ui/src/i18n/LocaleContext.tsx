@@ -146,7 +146,10 @@ async function loadCatalog(language: Language | 'en-XA') {
       : enUSCatalog;
     return { language, catalog } as const;
   }
-  const { default: translation } = await loaders[language]();
+  const [{ default: translation }] = await Promise.all([
+    loaders[language](),
+    language === 'es' ? undefined : import('./fonts.css'),
+  ]);
   return { language, catalog: translation.messages, translation };
 }
 

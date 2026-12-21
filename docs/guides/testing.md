@@ -2171,15 +2171,14 @@ build and the resolved font families for exactly this reason.
 under one font set is not a claim about the UI alone; it is a claim about the
 UI as drawn by that container's fonts, and changing the image's fonts
 invalidates every baseline exactly as a product change would.
-`npm run ui-glyph-coverage:ratchet` (in `verify:static`) derives which
-codepoints that applies to, by parsing the `unicode-range` declarations out of
-`src-ui/src/fonts.css` and requiring every uncovered codepoint the UI ships to
-be declared in `scripts/ui-glyph-coverage-allowlist.json` with a reason
-(#1649). Read that allowlist as the list of glyphs the baseline is borrowing
-from the container. It does not prove any of them renders — nothing in this
-repository opens a font — only that the dependency is written down. Note that
-DM Sans is published in latin and latin-ext only, so this cannot be closed by
-re-subsetting; #1704 shrinks it by replacing the icon-shaped glyphs.
+`npm run ui-glyph-coverage:ratchet` (in `verify:static`) reads the
+`unicode-range` declarations in `src-ui/src/fonts.css` and
+`src-ui/src/i18n/fonts.css`. It scans UI source and JSON catalogs from U+0600
+upward, including Arabic and Japanese. Each uncovered character needs a reason
+in `scripts/ui-glyph-coverage-allowlist.json` (#1649). The list records which
+glyphs depend on host fonts. The check cannot establish how they render.
+See [Messages and locale formatting](../patterns/frontend.md#messages-and-locale-formatting)
+for the bundled script subsets. #1704 tracks replacing icon-shaped glyphs.
 
 Both Gallery workflows and the weekly UI journeys install `build-essential`
 and `python3` before `npm run dependencies:ci`. The Linux build of `node-pty`
