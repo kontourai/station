@@ -10,7 +10,12 @@ They are not a backup of ignored configuration, build output, or data outside
 the repository. A turn without a captured checkpoint has nothing to restore;
 checkpoints can also become unavailable after retention or Git object cleanup.
 
-Open the message or answer’s **⋯** menu and choose **Restore files to here…**.
+With the **Chat details** [Feature Preview](settings.md#feature-previews) on,
+open the message or answer’s **⋯** menu and choose **Restore files to here…**.
+The row appears only while you can continue the chat and the chat can take
+changes; on a chat from another Station, only while that Station is current
+and allows restoring. With the preview off, choose **Restore workspace to
+here…** in a turn’s changed-files details.
 A message uses the checkpoint before its answer. An answer uses the checkpoint
 at the end of its turn. Review the affected paths and choose **Restore N files**
 (the button counts them).

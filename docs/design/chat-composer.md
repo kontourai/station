@@ -1730,9 +1730,10 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    for a side chat to re-read, so the header leaves the row out until there is
    one (`buildChatActions`); any other reason it cannot run, such as an
    automation chat, keeps the row, disabled. The leading slot shows the side
-   chat's **Back to …** link. With
-   only `side-chats` enabled, `SideChatMenuRow` renders the action in the
-   composer menu. The desktop header and the phone's Actions sheet provide the
+   chat's **Back to …** link. With `side-chats` and `chat-details` enabled
+   but not `chat-workspace`, the dock's **More** menu lists the same row in its
+   chat group. With only `side-chats` enabled, `SideChatMenuRow` renders the
+   action in the composer menu. The desktop header and the phone's Actions sheet provide the
    return action. Both headers use `SideChatBackLink` when they display that
    link. A side chat is an ordinary fork with a marker and takes no
    question: the row calls the same fork action **Fork from here** uses and opens

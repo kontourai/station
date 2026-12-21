@@ -1045,8 +1045,8 @@ With the **Side chats** [Feature Preview](settings.md#feature-previews) on, you
 can ask about the work in a chat without adding to that chat. With **Chat
 workspace** enabled, choose **Open a side chat** in the chat header's **More**
 menu under **Continue elsewhere**; the row appears once the chat has a finished
-reply. The composer's **+** menu offers the action when **Chat workspace** is
-off. Station opens an empty side chat with
+reply. With **Chat workspace** off, the chat's **More** menu offers it when
+**Chat details** is on, and the composer's **+** menu offers it otherwise. Station opens an empty side chat with
 the same Agent, in the same Project (a side chat never goes to another
 Project), and you ask your question there. There is no slash
 command for it yet: typing `/side` is handled exactly as it is with the preview
