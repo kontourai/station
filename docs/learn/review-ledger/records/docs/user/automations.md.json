@@ -84,7 +84,13 @@
 
     "packages/contracts/src/external-monitor.ts",
 
-    "src-server/services/scheduling/scheduler-ledger.ts"
+    "src-server/services/scheduling/scheduler-ledger.ts",
+
+    "src-ui/src/components/scheduler/CronEditor.tsx",
+
+    "src-ui/src/components/scheduler/SchedulePresets.tsx",
+
+    "src-ui/src/lib/scheduleSentence.ts"
   ],
 
   "checks": [
