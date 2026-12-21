@@ -6,7 +6,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
 import { copyToClipboard } from '../../lib/clipboard';
-import { describeWriteFailure } from '../../utils/stationFailure';
+import { describeStationFailure } from '../../utils/stationFailure';
 import { ActionRow } from '../ActionRow';
 import { Button } from '../Button';
 import {
@@ -22,6 +22,14 @@ import './CodingInspectorPanel.css';
 const FLOW_DOCS_URL = 'https://kontourai.io/flow';
 const VERITAS_DOCS_URL = 'https://kontourai.io/veritas';
 const TRUST_DOCS_URL = 'https://kontourai.io/surface';
+
+function setupError(error: unknown, refusal: string) {
+  if (!error) return null;
+  return describeStationFailure(error, undefined, undefined, undefined, {
+    kind: 'write',
+    refusal,
+  }).body;
+}
 
 function SetupCta({
   label,
@@ -161,9 +169,6 @@ export function WorkflowPlanInspectorContent({
   configured: boolean;
 }) {
   const initFlow = useInitFlowMutation(projectSlug);
-  const initError = initFlow.error
-    ? describeWriteFailure(initFlow.error, 'add a delivery flow')
-    : null;
 
   // A plan artifact can still arrive from chat even without a `.flow/` layout;
   // only show the setup CTA when neither a flow layout nor a live artifact
@@ -181,7 +186,7 @@ export function WorkflowPlanInspectorContent({
             helper="What is Flow?"
             docsUrl={FLOW_DOCS_URL}
             pending={initFlow.isPending}
-            error={initError}
+            error={setupError(initFlow.error, 'add a delivery flow')}
             confirmation={{
               title: 'Add a delivery flow?',
               message: 'Writes a starter .flow/ folder to your project.',
@@ -209,9 +214,6 @@ export function ReadinessInspectorContent({
   projectSlug: string;
 }) {
   const initReadiness = useInitReadinessMutation(projectSlug);
-  const initError = initReadiness.error
-    ? describeWriteFailure(initReadiness.error, 'set up readiness')
-    : null;
   const result = initReadiness.data as ReadinessInitResultVM | undefined;
   const noCli = result?.outcome === 'no-cli';
 
@@ -234,7 +236,7 @@ export function ReadinessInspectorContent({
             helper="What is Veritas?"
             docsUrl={VERITAS_DOCS_URL}
             pending={initReadiness.isPending}
-            error={initError}
+            error={setupError(initReadiness.error, 'set up readiness')}
             confirmation={{
               title: 'Set up merge readiness?',
               message:
