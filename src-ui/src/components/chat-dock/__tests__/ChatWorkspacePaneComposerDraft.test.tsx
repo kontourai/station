@@ -4436,7 +4436,7 @@ describe('Session goals in Details with the Chat workspace preview off (#6294)',
       stationBinding: conversationConnection('relay').binding,
     });
     // Setup has drawn its rows, so the Goal block had its chance to read.
-    expect(await details.findByText('Agent and model')).toBeTruthy();
+    expect(await details.findByText('Workspace')).toBeTruthy();
     expect(details.queryByRole('region', { name: 'Goal' })).toBeNull();
     expect(sessionGoals.reads).toEqual([]);
   });

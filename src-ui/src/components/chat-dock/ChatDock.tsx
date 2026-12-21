@@ -5865,13 +5865,14 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
       }
     : undefined;
   // With neither preview, the sheet keeps its classic rows and gains only the
-  // homes of what retired in every layout: Usage (the stats modal) and Work
-  // (the inventory reader).
+  // homes of what retired in every layout: Usage (the stats modal), Work (the
+  // inventory reader) and the Session goal (the Chat settings panel).
   const previewDetails =
     detailsModel && !chatWorkspace && !chatDetailsPreview
       ? {
           canMutate: detailsModel.canMutate,
           target: detailsModel.target,
+          goalSessionId: detailsModel.goalSessionId,
           usage: detailsModel.usage,
           work: detailsModel.work,
         }
