@@ -365,7 +365,20 @@ const DEVICE_AGENT = {
   routes: [post('/api/device-agent/:operation')],
 } as const satisfies StationControlToolPolicy;
 
+/**
+ * Computer access: the operator's own sessions only, re-derived and
+ * re-checked by the route on every call (`computer-agent.ts`).
+ */
+const COMPUTER_AGENT = {
+  ...DEVICE_AGENT,
+  routes: [post('/api/computer-agent/:operation')],
+} as const satisfies StationControlToolPolicy;
+
 export const STATION_CONTROL_TOOL_POLICY = {
+  computer_request_access: COMPUTER_AGENT,
+  computer_status: COMPUTER_AGENT,
+  computer_screenshot: COMPUTER_AGENT,
+  computer_act: COMPUTER_AGENT,
   request_device_agent_access: {
     ...DEVICE_AGENT,
     routes: [post('/api/device-agent/request-access')],

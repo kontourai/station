@@ -176,6 +176,7 @@ describe('DiagnosticsService', () => {
         attention: {
           reads: 1,
           threadScopedReads: 0,
+          joinedReads: 0,
           totalMs: 12.3,
           maxTotalMs: 12.3,
           buildMs: 10,

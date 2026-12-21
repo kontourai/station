@@ -24,6 +24,7 @@ import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { isLoopbackOrigin } from '../../lib/accountSharingOrigin';
 import { useDecisionSurface } from '../../lib/custom-appearance/decision-surfaces';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { settingsRow } from './settings-catalog';
 
 /** How often to look again while the Station restarts into a change. */
 const RESTART_POLL_MS = 1_500;
@@ -49,6 +50,7 @@ const UNAVAILABLE_LABEL: Record<
 
 /** The Station-wide Feature Preview that offers this section. */
 export const ACCOUNT_SHARING_PREVIEW_ID = 'project-sharing-setting';
+const sharingRow = settingsRow('project-sharing');
 
 /**
  * #4305: Settings → System → Project sharing with local accounts. Operator
@@ -62,10 +64,12 @@ export function AccountSharingSection() {
     (preview) => preview.id === ACCOUNT_SHARING_PREVIEW_ID && preview.enabled,
   );
   return authority && offered ? (
-    <SharingControls
-      key={`${authority.apiBase}:${authority.authorityKey}`}
-      authority={authority}
-    />
+    <div {...sharingRow} tabIndex={-1}>
+      <SharingControls
+        key={`${authority.apiBase}:${authority.authorityKey}`}
+        authority={authority}
+      />
+    </div>
   ) : null;
 }
 
@@ -215,7 +219,7 @@ function SharingControls({
     }
   }
 
-  const title = 'Project sharing with local accounts';
+  const title = sharingRow.title;
   if (query.isPending)
     return <SkeletonBlock label="Loading sign-in setup" count={2} />;
   if (query.isError && !restarting) {

@@ -1,14 +1,18 @@
 import { useNavigationActions } from '../contexts/NavigationContext';
 import { useScopedProjectQuery } from '../contexts/ProjectsContext';
 import { useGitStatus } from '../hooks/useGitStatus';
-import { ProjectTasksSection } from '../views/project-page/ProjectTasksSection';
 import { useProjectSearch } from '../views/project-page/project-room-navigation';
+import { LazyBoundary } from './LazyBoundary';
+import { SkeletonBlock } from './state';
 import './TasksLayout.css';
 
-/**
- * The Tasks starter is deliberately a thin layout adapter: task records,
- * dispatch, and Flow status all remain owned by the existing project task UI.
- */
+const loadTasks = () =>
+  import('../views/project-page/ProjectTasksSection').then(
+    ({ ProjectTasksSection }) => ({
+      default: ProjectTasksSection,
+    }),
+  );
+
 export function TasksLayout({
   projectSlug,
 }: {
@@ -17,29 +21,34 @@ export function TasksLayout({
   config: Record<string, unknown>;
 }) {
   const { updateParams } = useNavigationActions();
-  const presentation =
-    new URLSearchParams(useProjectSearch()).get('view') === 'list'
-      ? 'list'
-      : 'board';
+  const search = useProjectSearch();
   const { data: project } = useScopedProjectQuery(projectSlug);
-
   const { data: gitStatus } = useGitStatus(
     projectSlug,
     project?.workingDirectory,
   );
-
   return (
     <section className="tasks-layout" aria-label="Tasks">
-      <ProjectTasksSection
-        slug={projectSlug}
-        projectId={project?.id}
-        projectWorkingDirectory={project?.workingDirectory}
-        gitStatus={gitStatus}
-        agents={project?.agents}
-        presentation={presentation}
-        onPresentationChange={(view) =>
-          updateParams({ view: view === 'list' ? 'list' : null })
-        }
+      <LazyBoundary
+        load={loadTasks}
+        surface={{ id: 'project-tasks', label: 'Tasks' }}
+        pending={<SkeletonBlock count={3} label="Loading Tasks" />}
+        componentProps={{
+          slug: projectSlug,
+          projectId: project?.id,
+          projectWorkingDirectory: project?.workingDirectory,
+          gitStatus,
+          agents: project?.agents,
+          search,
+          presentation:
+            new URLSearchParams(search).get('view') === 'list'
+              ? 'list'
+              : 'board',
+          onPresentationChange: (view: 'list' | 'board') =>
+            updateParams({ view: view === 'list' ? 'list' : null }),
+          onFilterChange: (enabled: boolean) =>
+            updateParams({ filter: enabled ? 'needs-you' : null }),
+        }}
       />
     </section>
   );

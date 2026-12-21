@@ -94,24 +94,30 @@ export function memberProjectChannelScreens() {
           channels.getByRole('button', { name: 'design', exact: true }),
         ).toBeVisible();
         await expect(
-          main.getByRole('button', {
-            name: 'Fix the login redirect on Safari, Task room, 2 unread',
+          main.getByRole('button', { name: /New channel/ }),
+        ).toHaveCount(0);
+        const views = main.getByRole('tablist', {
+          name: 'Onboarding revamp views',
+        });
+        await views.getByRole('tab', { name: 'Tasks' }).click();
+        const sharedWork = main.getByRole('region', { name: 'Shared work' });
+        await expect(
+          sharedWork.getByRole('button', {
+            name: 'Read shared item: Fix the login redirect on Safari',
           }),
         ).toBeVisible();
         await expect(
-          main.getByRole('button', { name: /New channel/ }),
+          sharedWork.getByText(/Draft the release notes/),
         ).toHaveCount(0);
-        await expect(
-          main.getByRole('button', { name: /Draft the release notes/ }),
-        ).toHaveCount(0);
+        await views.getByRole('tab', { name: 'Overview' }).click();
+        await expect(channels).toBeVisible();
 
         // Resize the phone's work area to make this real list scroll without
         // adding rows to the captured layout.
-        await page.setViewportSize({ width: 390, height: 440 });
-        const later = main.getByRole('button', {
-          name: 'Fix the login redirect on Safari, Task room, 2 unread',
-        });
-        await later.scrollIntoViewIfNeeded();
+        await page.setViewportSize({ width: 390, height: 360 });
+        await channels
+          .getByRole('button', { name: 'launch-plan, 1 unread', exact: true })
+          .scrollIntoViewIfNeeded();
         const design = channels.getByRole('button', {
           name: 'design',
           exact: true,

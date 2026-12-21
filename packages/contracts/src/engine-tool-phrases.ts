@@ -39,7 +39,8 @@ export type EngineToolActivity =
   | 'resource'
   | 'image'
   | 'input'
-  | 'time';
+  | 'time'
+  | 'script';
 
 export interface EngineToolPhrase {
   readonly text: string;
@@ -342,6 +343,13 @@ const ENGINE_TOOLS: Readonly<Record<string, EngineEntry>> = {
     'an image',
   ),
   currenttime: entry('time', ['Checked', 'Checking', 'Check'], 'the time'),
+  // OpenCode's code mode: `execute` runs a JavaScript snippet against its
+  // tool catalog (`{code}`), which is no shell command. A call with no `code`
+  // keeps the generic wording.
+  execute: {
+    ...entry('script', ['Ran', 'Running', 'Run'], 'a script'),
+    applies: (args) => typeof args.code === 'string' && args.code.trim() !== '',
+  },
 };
 
 function normalizedName(toolName: string): string {
@@ -437,6 +445,10 @@ export const ENGINE_ACTIVITY_SUMMARY: Readonly<
     done: () => 'Checked the time',
     pending: (n) => plural(n, 'time check', 'time checks'),
   },
+  script: {
+    done: (n) => `Ran ${plural(n, 'script', 'scripts')}`,
+    pending: (n) => plural(n, 'script', 'scripts'),
+  },
 };
 
 /** Fixed order for a batch's activity segments: stable, never call order. */
@@ -447,6 +459,7 @@ export const ENGINE_ACTIVITY_ORDER: readonly EngineToolActivity[] = [
   'web-fetch',
   'skill',
   'tool-load',
+  'script',
   'subagent',
   'question',
   'background',

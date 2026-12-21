@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 
 import type { ProjectPullRequestFeedbackDefaults } from '@kontourai/station-contracts/pull-request-feedback';
-import { StationHttpError } from '@kontourai/station-sdk/client';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import {
   cleanup,
@@ -10,6 +9,7 @@ import {
   screen,
   waitFor,
 } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
@@ -27,7 +27,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
 }));
 const sdk = vi.hoisted(() => ({
   read: vi.fn(),
-  write: vi.fn(),
+  change: vi.fn(),
 }));
 const flags = vi.hoisted(() => ({ headReview: false }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
@@ -37,11 +37,13 @@ vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
 vi.mock('@kontourai/station-sdk/pull-request-feedback', () => ({
   getProjectPullRequestFeedbackDefaults: (...args: unknown[]) =>
     sdk.read(...args),
-  writeProjectPullRequestFeedbackDefaults: (...args: unknown[]) =>
-    sdk.write(...args),
 }));
 
 import { AgentFeedbackDefaultsSection } from '../AgentFeedbackDefaultsSection';
+import {
+  type AgentFeedbackSwitches,
+  useAgentFeedbackDefaults,
+} from '../pull-request-settings-queries';
 
 const CONSENT = 'Existing pull requests keep their settings.';
 
@@ -63,10 +65,25 @@ function defaults(
   };
 }
 
+function Draft() {
+  const defaults = useAgentFeedbackDefaults('widgets', true);
+  const [draft, setDraft] = useState<AgentFeedbackSwitches>();
+  return (
+    <AgentFeedbackDefaultsSection
+      defaults={defaults}
+      draft={draft}
+      onChange={(next) => {
+        setDraft(next);
+        sdk.change(next);
+      }}
+    />
+  );
+}
+
 function renderSection() {
   return render(
     <QueryClientProvider client={new QueryClient()}>
-      <AgentFeedbackDefaultsSection slug="widgets" />
+      <Draft />
     </QueryClientProvider>,
   );
 }
@@ -76,7 +93,7 @@ const fixChecks = () =>
 
 beforeEach(() => {
   sdk.read.mockReset();
-  sdk.write.mockReset();
+  sdk.change.mockReset();
   flags.headReview = false;
 });
 afterEach(cleanup);
@@ -99,26 +116,24 @@ describe('Agent feedback defaults', () => {
     expect(screen.queryByText(CONSENT)).toBeNull();
   });
 
-  test('a switch saves at once, and the consent line shows while on', async () => {
+  test('a switch updates the draft and the consent line shows while on', async () => {
     sdk.read.mockResolvedValue(defaults());
-    sdk.write.mockResolvedValue(defaults({}, { fixFailingChecks: true }));
     renderSection();
     fireEvent.click(await fixChecks());
     await waitFor(() =>
-      expect(sdk.write).toHaveBeenCalledWith(
-        'http://station.test',
-        'widgets',
-        { fixFailingChecks: true, addressReviewComments: false },
-        expect.anything(),
-      ),
+      expect(sdk.change).toHaveBeenCalledWith({
+        fixFailingChecks: true,
+        addressReviewComments: false,
+      }),
     );
     expect(await screen.findByText(CONSENT)).toBeTruthy();
     expect((await fixChecks()).getAttribute('aria-checked')).toBe('true');
   });
 
   test('turned off with pull requests it turned on, says they keep feedback', async () => {
-    sdk.read.mockResolvedValue(defaults({}, { fixFailingChecks: true }));
-    sdk.write.mockResolvedValue(defaults({ stillOn: 3 }));
+    sdk.read.mockResolvedValue(
+      defaults({ stillOn: 3 }, { fixFailingChecks: true }),
+    );
     renderSection();
     fireEvent.click(await fixChecks());
     expect(
@@ -141,17 +156,6 @@ describe('Agent feedback defaults', () => {
     expect(screen.getByText(CONSENT)).toBeTruthy();
   });
 
-  test('a refused save shows inline and leaves the switch as it was', async () => {
-    sdk.read.mockResolvedValue(defaults());
-    sdk.write.mockRejectedValue(
-      new StationHttpError(404, 'Project unavailable'),
-    );
-    renderSection();
-    fireEvent.click(await fixChecks());
-    expect((await screen.findByRole('alert')).textContent).toBeTruthy();
-    expect((await fixChecks()).getAttribute('aria-checked')).toBe('false');
-  });
-
   test('a failed read offers Retry', async () => {
     sdk.read.mockRejectedValueOnce(new Error('network down'));
     renderSection();
@@ -165,9 +169,8 @@ describe('Agent feedback defaults', () => {
 });
 
 describe('"Review each new head" in the defaults', () => {
-  test('hidden while its preview is off, and left out of a write', async () => {
+  test('hidden while its preview is off, and omitted from the draft change', async () => {
     sdk.read.mockResolvedValue(defaults({}, { reviewEachHead: true }));
-    sdk.write.mockResolvedValue(defaults({}, { fixFailingChecks: true }));
     renderSection();
     fireEvent.click(await fixChecks());
     expect(
@@ -175,34 +178,26 @@ describe('"Review each new head" in the defaults', () => {
     ).toBeNull();
     // Review alone does nothing while off: no consent line for it.
     await waitFor(() =>
-      expect(sdk.write).toHaveBeenCalledWith(
-        'http://station.test',
-        'widgets',
-        { fixFailingChecks: true, addressReviewComments: false },
-        expect.anything(),
-      ),
+      expect(sdk.change).toHaveBeenCalledWith({
+        fixFailingChecks: true,
+        addressReviewComments: false,
+      }),
     );
   });
 
-  test('shown with its preview, saves at once, and alone counts as on', async () => {
+  test('shown with its preview, updates the draft, and alone counts as on', async () => {
     flags.headReview = true;
     sdk.read.mockResolvedValue(defaults());
-    sdk.write.mockResolvedValue(defaults({}, { reviewEachHead: true }));
     renderSection();
     fireEvent.click(
       await screen.findByRole('switch', { name: 'Review each new head' }),
     );
     await waitFor(() =>
-      expect(sdk.write).toHaveBeenCalledWith(
-        'http://station.test',
-        'widgets',
-        {
-          fixFailingChecks: false,
-          addressReviewComments: false,
-          reviewEachHead: true,
-        },
-        expect.anything(),
-      ),
+      expect(sdk.change).toHaveBeenCalledWith({
+        fixFailingChecks: false,
+        addressReviewComments: false,
+        reviewEachHead: true,
+      }),
     );
     expect(await screen.findByText(CONSENT)).toBeTruthy();
   });

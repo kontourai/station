@@ -124,6 +124,25 @@ describe('feature preview routes', () => {
     ).toMatchObject({ enabled: true });
   });
 
+  test('earlier clients can still see that Project Library is on, without a toggle', async () => {
+    const registry = registryWithConsumer();
+    const app = createFeaturePreviewRoutes(registry, logger);
+    const catalog = await app.request('/');
+    expect(catalog.status).toBe(200);
+    expect(
+      ((await catalog.json()) as { data: { id: string }[] }).data.filter(
+        (entry: { id: string }) => entry.id === 'project-library',
+      ),
+    ).toEqual([expect.objectContaining({ enabled: true, transitional: true })]);
+    const toggle = await app.request('/project-library', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ enabled: false }),
+    });
+    expect(toggle.status).toBe(404);
+    expect(await toggle.json()).toMatchObject({ persisted: false });
+  });
+
   test('older clients can find the budget editor only on hosts that offer it', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger, {
@@ -271,6 +290,7 @@ describe('feature preview routes', () => {
       'continue-interrupted-turn',
       'visual-skills',
       'inbox-task-questions',
+      'project-library',
     ]);
     expect(catalog).toMatchObject({
       success: true,

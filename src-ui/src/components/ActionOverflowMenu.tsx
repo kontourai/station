@@ -192,6 +192,7 @@ export function ActionOverflowMenu({
   badgeLabel,
   status,
   label,
+  menuLabel = label,
   inlineSingle = false,
   disabled = false,
   triggerClassName,
@@ -237,6 +238,7 @@ export function ActionOverflowMenu({
    * ("More skill actions", "More actions for Studio Mac") must be told apart.
    */
   label: string;
+  menuLabel?: string;
   /**
    * Render a menu of ONE command as that command's own labelled button — the
    * dock header's behaviour, where a list of one is a second click for
@@ -777,7 +779,7 @@ export function ActionOverflowMenu({
       {open && sheet ? (
         <ResponsiveDialogSurface
           layer="popover"
-          ariaLabel={label}
+          ariaLabel={menuLabel}
           onClose={() => setOpen(false)}
           historyMode="entry"
           returnFocusTarget={ownRef.current}
@@ -785,14 +787,14 @@ export function ActionOverflowMenu({
           panelClassName={`composer-popover-panel action-overflow__sheet ${sheetClassName ?? ''}`.trim()}
         >
           <ResponsiveDialogHeader
-            title={sheetTitle ?? label}
+            title={sheetTitle ?? menuLabel}
             closeLabel="Close actions menu"
             onClose={() => setOpen(false)}
           />
           <div
             className="action-overflow__sheet-rows"
             role="menu"
-            aria-label={label}
+            aria-label={menuLabel}
           >
             {rows}
           </div>

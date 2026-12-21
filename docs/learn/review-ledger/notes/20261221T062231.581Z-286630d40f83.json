@@ -1,0 +1,67 @@
+{
+  "revision": "ca967b475238e0da46f46b05d3b4652e7bf5426d",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Checked the spawn canaries, production confinement prerequisite and real credential-store qualification instructions. Skips and mock custody do not establish signed OS behavior.","inputs":["docs/guides/testing.md","scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/contexts/operations/CONTEXT.md","note":"Checked the spawn canaries, production confinement prerequisite and real credential-store qualification instructions. Skips and mock custody do not establish signed OS behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/guides/code-quality.md","note":"Checked the spawn canaries, production confinement prerequisite and real credential-store qualification instructions. Skips and mock custody do not establish signed OS behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/strategy/daily-driver-qualification.md","note":"Checked the spawn canaries, production confinement prerequisite and real credential-store qualification instructions. Skips and mock custody do not establish signed OS behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/AGENTS.md","note":"Checked the spawn canaries, production confinement prerequisite and real credential-store qualification instructions. Skips and mock custody do not establish signed OS behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"scripts/README.md","note":"Checked the spawn canaries, production confinement prerequisite and real credential-store qualification instructions. Skips and mock custody do not establish signed OS behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-server/AGENTS.md","note":"Checked the spawn canaries, production confinement prerequisite and real credential-store qualification instructions. Skips and mock custody do not establish signed OS behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"src-ui/AGENTS.md","note":"Checked the spawn canaries, production confinement prerequisite and real credential-store qualification instructions. Skips and mock custody do not establish signed OS behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"tests/AGENTS.md","note":"Checked the spawn canaries, production confinement prerequisite and real credential-store qualification instructions. Skips and mock custody do not establish signed OS behavior.","inputs":["docs/guides/testing.md"]},
+
+    {"path":"docs/architecture/module-map.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"docs/design/local-host-trust.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"docs/design/process-supervisor.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"packages/shared/README.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/child-workload.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/process-identity.mjs"]},
+
+    {"path":"docs/design/instance-registry.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/process-identity.mjs"]},
+
+    {"path":"docs/guides/native-releases.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/process-identity.mjs"]},
+
+    {"path":"docs/guides/native-shell-verification.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/process-identity.mjs"]},
+
+    {"path":"docs/guides/nightly.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["packages/shared/src/process-identity.mjs"]},
+
+    {"path":"docs/guides/testing.md","note":"The real-process security tests have resource classifications. The documented focused-test route, slot coordination and verification policy stay the same.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/AGENTS.md","note":"The real-process security tests have resource classifications. The documented focused-test route, slot coordination and verification policy stay the same.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"scripts/README.md","note":"The real-process security tests have resource classifications. The documented focused-test route, slot coordination and verification policy stay the same.","inputs":["scripts/vitest-resource-manifest.mjs"]},
+
+    {"path":"docs/contexts/workspace-surfaces/CONTEXT.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["src-server/routes/projects/coding.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["src-server/services/evidence/veritas-readiness-service.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["src-server/services/infra/process-utils.ts"]},
+
+    {"path":"docs/guides/local-collaboration-lab.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["src-server/services/infra/process-utils.ts"]},
+
+    {"path":"docs/guides/self-hosted-broker.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["src-server/services/infra/process-utils.ts"]},
+
+    {"path":"src-server/services/connections/pion-peer/README.md","note":"The shared child launcher, process identity probes, project command and evidence subprocesses strip Station credentials. Working directory, process birth comparison, project scope and tool selection remain unchanged.","inputs":["src-server/services/infra/process-utils.ts"]}
+  ]
+}

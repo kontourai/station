@@ -40,6 +40,9 @@ export function ComposerMentionChips({
       {tokens.map((token) => {
         if (isCitationAnchorToken(token)) {
           const citation = citations?.get(token.citationId);
+          // The draft shows only the anchor's number; its chip shows the words.
+          const words = citation?.text.replace(/\s+/gu, ' ').trim();
+          const name = `${token.label}${words ? ` “${words}”` : ''}`;
           return (
             <li
               key={`citation:${token.canonicalStart}`}
@@ -51,14 +54,17 @@ export function ComposerMentionChips({
                 title={citation?.text}
                 aria-label={
                   citation
-                    ? `Quote “${token.label}”${citation.comment ? ', with a comment' : ''}. Open`
-                    : `Quote “${token.label}” lost its source`
+                    ? `Quote ${name}${citation.comment ? ', with a comment' : ''}. Open`
+                    : `Quote ${name} lost its source`
                 }
                 disabled={!citation || !onOpenCitation}
                 onClick={() => onOpenCitation?.(token.citationId)}
               >
-                <span aria-hidden="true">{CITATION_GLYPH}</span>
-                <span className="composer-mentions__name">{token.label}</span>
+                <span aria-hidden="true">
+                  {CITATION_GLYPH}
+                  {token.label}
+                </span>
+                <span className="composer-mentions__name">{words}</span>
                 {citation?.comment && (
                   <span className="composer-mentions__note" aria-hidden="true">
                     · note
@@ -68,7 +74,7 @@ export function ComposerMentionChips({
               <button
                 type="button"
                 className="composer-mentions__remove"
-                aria-label={`Remove quote “${token.label}”`}
+                aria-label={`Remove quote ${name}`}
                 onClick={() => remove(token)}
               >
                 <span aria-hidden="true">×</span>
