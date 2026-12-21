@@ -1,5 +1,6 @@
 {
   "capabilities": { "name": "native_capability_report", "keys": [] },
+  "checkoutOpen": { "name": "station_checkout_open", "keys": ["request"] },
   "externalLink": { "name": "open_external_link", "keys": ["url"] },
   "audioActivity": { "name": "station_audio_activity", "keys": ["request"] },
   "badge": { "name": "station_attention_badge", "keys": ["count"] },

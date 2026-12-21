@@ -83,45 +83,43 @@
 }
 
 /* Keep native values and labels. In forced colors the OS paints the track. */
-@media (forced-colors: none) {
+meter {
+  --meter-fill: var(--st-accent);
+  appearance: var(--st-drawn-control, none);
+  block-size: var(--k-space-2);
+  border: 0;
+  border-radius: var(--st-radius-pill);
+  background: transparent;
+  accent-color: var(--meter-fill);
+}
+
+meter::-webkit-meter-inner-element {
+  display: block;
+}
+
+meter::-webkit-meter-bar {
+  height: 100%;
+  min-height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: var(--st-radius-pill);
+  background: var(--k-line-strong);
+}
+
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value,
+meter::-webkit-meter-even-less-good-value {
+  border-radius: var(--st-radius-pill);
+  background: var(--meter-fill);
+}
+
+@supports selector(meter::-moz-meter-bar) {
   meter {
-    --meter-fill: var(--st-accent);
-    appearance: none;
-    block-size: var(--k-space-2);
-    border: 0;
-    border-radius: var(--st-radius-pill);
-    background: transparent;
-    accent-color: var(--meter-fill);
-  }
-
-  meter::-webkit-meter-inner-element {
-    display: block;
-  }
-
-  meter::-webkit-meter-bar {
-    height: 100%;
-    min-height: 100%;
-    margin: 0;
-    border: 0;
-    border-radius: var(--st-radius-pill);
     background: var(--k-line-strong);
   }
+}
 
-  meter::-webkit-meter-optimum-value,
-  meter::-webkit-meter-suboptimum-value,
-  meter::-webkit-meter-even-less-good-value {
-    border-radius: var(--st-radius-pill);
-    background: var(--meter-fill);
-  }
-
-  @supports selector(meter::-moz-meter-bar) {
-    meter {
-      background: var(--k-line-strong);
-    }
-  }
-
-  meter::-moz-meter-bar {
-    border-radius: var(--st-radius-pill);
-    background: var(--meter-fill);
-  }
+meter::-moz-meter-bar {
+  border-radius: var(--st-radius-pill);
+  background: var(--meter-fill);
 }

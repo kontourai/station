@@ -26,6 +26,24 @@ const scope = {
 const account = vi.hoisted((): { windows: EngineAccountUsageWindow[] } => ({
   windows: [],
 }));
+const desktop = vi.hoisted(() => ({ enabled: false, invoke: vi.fn() }));
+vi.mock('../../../platform/PlatformProfileContext', async (original) => ({
+  ...(await original<
+    typeof import('../../../platform/PlatformProfileContext')
+  >()),
+  usePlatformProfile: () => ({
+    isDesktop: desktop.enabled,
+    isTauri: desktop.enabled,
+  }),
+}));
+vi.mock('../../../platform/native/tauriInvoke', () => ({
+  invokeTauri: desktop.invoke,
+}));
+vi.mock('../FileTreePanel', () => ({
+  FileTreePanel: ({ workingDir }: { workingDir: string }) => (
+    <p>Browsing {workingDir}</p>
+  ),
+}));
 const onOpen = vi.fn();
 const onOpenModel = vi.fn();
 const textDiff = [
@@ -120,6 +138,32 @@ vi.mock('@kontourai/station-sdk/conversation-pull-request-links', () => ({
           changedFiles: 2,
           additions: 59,
           deletions: 3,
+        },
+      },
+      {
+        provider: 'gitlab',
+        host: 'gitlab.com',
+        repository: { owner: 'org', name: 'project' },
+        ref: '42',
+        status: {
+          state: 'current',
+          pullRequestState: 'OPEN',
+          checks: 'pending',
+          title: 'Update docs',
+          url: 'https://gitlab.com/org/project/-/merge_requests/42',
+        },
+      },
+      {
+        provider: 'gitlab',
+        host: 'gitlab.example',
+        repository: { owner: 'org', name: 'infra' },
+        ref: '43',
+        status: {
+          state: 'current',
+          pullRequestState: 'MERGED',
+          checks: 'failing',
+          title: 'Deploy',
+          url: 'https://gitlab.example/org/infra/-/merge_requests/43',
         },
       },
     ],
@@ -333,6 +377,8 @@ function mount(
 }
 
 beforeEach(() => {
+  desktop.enabled = false;
+  desktop.invoke.mockReset();
   account.windows = [
     {
       id: 'five-hour',
@@ -413,19 +459,25 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
       .getByRole('meter', { name: 'Weekly limit: 62% left' })
       .getAttribute('value'),
   ).toBe('62');
-  expect(screen.queryByRole('region', { name: 'Checks' })).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
-  fireEvent.click(screen.getByRole('switch', { name: 'Checks' }));
-  const checks = within(screen.getByRole('region', { name: 'Checks' }));
+  const checks = within(await screen.findByRole('region', { name: 'Checks' }));
+  expect(await checks.findByText('Build docs')).toBeTruthy();
+  expect(checks.getByText('Open · CI failing')).toBeTruthy();
+  expect(checks.getByText('Open · CI pending')).toBeTruthy();
   expect(
-    await checks.findByText(
-      '#57 Build docs · org/project · Open, checks failing',
-    ),
-  ).toBeTruthy();
+    checks
+      .getByRole('link', { name: /^Open merge request !42/ })
+      .getAttribute('href'),
+  ).toBe('https://gitlab.com/org/project/-/merge_requests/42');
+  expect(checks.getByText('!42')).toBeTruthy();
+  expect(checks.queryByText('Deploy')).toBeNull();
+  fireEvent.click(checks.getByRole('button', { name: 'Show 1 more' }));
+  expect(checks.getByText('Merged')).toBeTruthy();
+  fireEvent.click(checks.getByRole('button', { name: 'Show fewer' }));
+  expect(checks.queryByText('Deploy')).toBeNull();
   expect(checks.getByText(/2 files \+59 −3/)).toBeTruthy();
   expect(
     checks
-      .getByRole('link', { name: 'Open pull request #57' })
+      .getByRole('link', { name: /^Open pull request #57/ })
       .getAttribute('href'),
   ).toBe('https://github.com/org/project/pull/57');
 });
@@ -489,7 +541,6 @@ test('section visibility and order survive closing and reopening the inspector',
   const first = mount();
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
   fireEvent.click(screen.getByRole('switch', { name: 'Lineage' }));
-  fireEvent.click(screen.getByRole('switch', { name: 'Checks' }));
   fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Checks' }), {
     key: 'ArrowUp',
   });
@@ -499,7 +550,7 @@ test('section visibility and order survive closing and reopening the inspector',
     screen
       .getAllByRole('region')
       .map((region) => region.getAttribute('aria-label')),
-  ).toEqual(['Details', 'Now running', 'Checks', 'Usage']);
+  ).toEqual(['Details', 'Checks', 'Now running', 'Usage']);
 });
 
 test('the empty Delegated section explains which work will appear', async () => {
@@ -611,4 +662,47 @@ test('engine history preserves returns, unknown sessions and earlier pages in De
     fireEvent.click(screen.getByRole('menuitemradio', { name: '2–4 of 4' }));
     expect(history.getByText('Release agent · GPT-5')).toBeTruthy();
   }
+});
+
+test('a web checkout opens Station Files without querying native applications', async () => {
+  mount('conv', 'codex', true);
+  fireEvent.click(screen.getByRole('button', { name: 'Open files' }));
+  expect(await screen.findByText('Browsing /repo/station')).toBeTruthy();
+  expect(desktop.invoke).not.toHaveBeenCalled();
+});
+
+test('desktop offers only installed destinations and opens the current checkout after selection', async () => {
+  desktop.enabled = true;
+  desktop.invoke
+    .mockResolvedValueOnce([
+      { id: 'files', label: 'Finder' },
+      { id: 'code', label: 'Visual Studio Code' },
+    ])
+    .mockResolvedValueOnce(false);
+  mount('conv', 'codex', true);
+  fireEvent.click(await screen.findByRole('button', { name: 'Open in' }));
+  expect(screen.getByRole('menuitem', { name: 'Finder' })).toBeTruthy();
+  expect(screen.queryByRole('menuitem', { name: 'Cursor' })).toBeNull();
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Visual Studio Code' }));
+  expect(desktop.invoke).toHaveBeenLastCalledWith('station_checkout_open', {
+    request: {
+      action: 'open',
+      station: scope.apiBase,
+      folder: '/repo/station',
+      target: 'code',
+    },
+  });
+  await act(async () => {});
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+test('a remote Station or older desktop keeps Files usable when discovery refuses', async () => {
+  desktop.enabled = true;
+  desktop.invoke.mockRejectedValueOnce(new Error('Local Station required'));
+  mount('conv', 'codex', true);
+  await act(async () => {});
+  expect(desktop.invoke).toHaveBeenCalledTimes(1);
+  expect(screen.queryByRole('button', { name: 'Open in' })).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Open files' }));
+  expect(await screen.findByText('Browsing /repo/station')).toBeTruthy();
 });

@@ -1,6 +1,7 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { devicePaneStorage } from '../../workspace-panes/devicePaneStateStorage';
 import { DisclosureToggle } from '../DisclosureToggle';
+import { SettingsGlyph } from '../icons/Glyph';
 import { SectionLayoutEditor } from '../SectionLayoutEditor';
 
 const previews = {
@@ -20,9 +21,9 @@ export type DetailSectionId = keyof typeof detailLabels;
 type SectionPreference = { id: DetailSectionId; shown: boolean };
 const defaults: SectionPreference[] = [
   { id: 'running', shown: true },
+  { id: 'checks', shown: true },
   { id: 'lineage', shown: true },
   { id: 'usage', shown: true },
-  { id: 'checks', shown: false },
 ];
 
 function readSections(): SectionPreference[] {
@@ -72,14 +73,24 @@ export function ChatInspectorCustomization({
   storageFailed,
 }: ReturnType<typeof useChatInspectorCustomization>) {
   const [open, setOpen] = useState(false);
+  const group = useRef<HTMLFieldSetElement>(null);
 
   return (
     <div className="chat-inspector__customization">
-      <DisclosureToggle expanded={open} onToggle={() => setOpen(!open)}>
-        Customize
+      <DisclosureToggle
+        expanded={open}
+        onToggle={() => {
+          setOpen(!open);
+          if (!open)
+            requestAnimationFrame(() =>
+              group.current?.scrollIntoView?.({ block: 'nearest' }),
+            );
+        }}
+      >
+        <SettingsGlyph /> Customize
       </DisclosureToggle>
       {open && (
-        <fieldset className="chat-inspector__section-picker">
+        <fieldset ref={group} className="chat-inspector__section-picker">
           <legend className="sr-only">Details sections</legend>
           <SectionLayoutEditor
             items={sections}

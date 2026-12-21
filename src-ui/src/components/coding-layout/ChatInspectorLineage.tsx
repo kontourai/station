@@ -15,7 +15,7 @@ import { ChoiceMenu } from '../ChoiceMenu';
 import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
 import { BrandIcon } from '../icons/BrandIcon';
 import { EngineGlyph } from '../icons/Glyph';
-import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { ErrorState, SkeletonBlock } from '../state';
 
 export function useChatInspectorLineage(
   conversationId: string,
@@ -44,9 +44,11 @@ export function useChatInspectorLineage(
 }
 
 export function InspectorLineage({
+  label,
   lineage,
   history,
 }: {
+  label: string;
   lineage?: {
     parent?: string;
     children: readonly string[];
@@ -75,8 +77,20 @@ export function InspectorLineage({
     (history.data?.sessionLineage?.length ?? 0) > 1 ||
     !!history.data?.handoffs?.length;
 
+  if (
+    !history.isLoading &&
+    !history.isError &&
+    !lineage?.parent &&
+    !lineage?.children.length &&
+    !hasSessions &&
+    !modelSwitches.length &&
+    !work.length
+  )
+    return null;
+
   return (
-    <>
+    <section aria-label={label}>
+      <h3>{label}</h3>
       {lineage?.parent && (
         <div>
           <span>Forked from </span>
@@ -118,16 +132,7 @@ export function InspectorLineage({
         (modelSwitches.length > 0 || work.length > 0) && (
           <p>Model switches and subagents shown for recent turns.</p>
         )}
-      {!history.isLoading &&
-        !history.isError &&
-        !lineage?.parent &&
-        !lineage?.children.length &&
-        !hasSessions &&
-        !modelSwitches.length &&
-        !work.length && (
-          <Empty variant="compact" label="Nothing recorded yet" />
-        )}
-    </>
+    </section>
   );
 }
 

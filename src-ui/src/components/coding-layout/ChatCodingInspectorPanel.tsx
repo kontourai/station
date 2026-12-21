@@ -198,6 +198,10 @@ export function ChatInspectorPanel({
         details={details}
         history={history}
         onOpenUsage={() => onSelect('usage')}
+        onOpenFiles={() => {
+          setFilePath(null);
+          onSelect('files');
+        }}
         checkout={
           project
             ? { projectSlug: project.slug, workingDir: project.workingDir }
@@ -330,7 +334,12 @@ export function ChatInspectorPanel({
     </>
   );
   return inline ? (
-    <aside id={id} className="chat-inspector" aria-label="This chat">
+    <aside
+      id={id}
+      className="chat-inspector"
+      aria-label="This chat"
+      data-summary={chatWorkspace && tab === 'details' ? '' : undefined}
+    >
       {content}
     </aside>
   ) : (

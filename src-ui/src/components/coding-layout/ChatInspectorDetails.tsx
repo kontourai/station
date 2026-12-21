@@ -1,5 +1,4 @@
 import type { ConnectionQuotaResult } from '@kontourai/station-contracts/connection-quota';
-import { linkedPullRequestDescription } from '@kontourai/station-contracts/conversation-pull-request-links';
 import type { EngineAccountUsage } from '@kontourai/station-contracts/engine-accounts';
 import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
 import {
@@ -21,16 +20,18 @@ import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
 import type { ConversationConnection } from '../conversation/ConversationConnectionContext';
 import { BrandIcon } from '../icons/BrandIcon';
 import {
+  AgentGlyph,
   ArrowRightGlyph,
   BranchGlyph,
+  ChartGlyph,
   EngineGlyph,
   FolderGlyph,
+  MonitorGlyph,
+  ShieldGlyph,
+  TimeGlyph,
 } from '../icons/Glyph';
-import {
-  linkKey,
-  useConversationPullRequestLinks,
-} from '../pull-requests/useConversationPullRequestLinks';
-import { Empty, ErrorState, SkeletonBlock } from '../state';
+import { ErrorState, SkeletonBlock } from '../state';
+import { ChatInspectorChecks } from './ChatInspectorChecks';
 import {
   ChatInspectorCustomization,
   detailLabels,
@@ -40,6 +41,7 @@ import {
   InspectorLineage,
   type useChatInspectorLineage,
 } from './ChatInspectorLineage';
+import { ChatInspectorOpenIn } from './ChatInspectorOpenIn';
 import { ChatInspectorUsage } from './ChatInspectorUsage';
 import { useWorkingTreeLineCounts } from './DiffPanel';
 
@@ -181,12 +183,14 @@ function Running({
   data,
   details,
   onOpenChanges,
+  onOpenFiles,
   checkout,
 }: {
   checkout?: { projectSlug: string; workingDir: string };
   data: ChatInspectorData;
   details: SessionContextCardProps;
   onOpenChanges: () => void;
+  onOpenFiles: () => void;
 }) {
   const since = data.since && formatDateTime(data.since);
   const git = details.gitStatus;
@@ -233,12 +237,24 @@ function Running({
   const title = data.model || engine;
   const subtitle = data.model && engine;
   const facts = [
-    ['Effort', title ? undefined : data.effort],
-    ['Agent', data.agent === engine ? undefined : data.agent],
-    ['Where', data.where],
-    ['Since', since],
-    ['Permissions', details.details?.approvals],
-  ].filter(([, value]) => Boolean(value));
+    {
+      label: 'Effort',
+      value: title ? undefined : data.effort,
+      icon: EngineGlyph,
+    },
+    {
+      label: 'Agent',
+      value: data.agent === engine ? undefined : data.agent,
+      icon: AgentGlyph,
+    },
+    { label: 'Where', value: data.where, icon: MonitorGlyph },
+    { label: 'Since', value: since, icon: TimeGlyph },
+    {
+      label: 'Permissions',
+      value: details.details?.approvals,
+      icon: ShieldGlyph,
+    },
+  ].filter(({ value }) => Boolean(value));
   const project = details.workspace?.projectName;
   const branch = git?.isRepo && git.branch;
   return (
@@ -265,29 +281,43 @@ function Running({
           </div>
         </div>
       )}
-      {facts.length > 0 && (
-        <dl className="chat-inspector__facts">
-          {facts.map(([label, value]) => (
+      {(facts.length > 0 || project || checkout || branch) && (
+        <dl className="chat-inspector__checkout">
+          {facts.map(({ label, value, icon: Icon }) => (
             <div key={label}>
-              <dt>{label}</dt>
+              <dt>
+                <Icon />
+                <span className="sr-only">{label}</span>
+              </dt>
               <dd>{value}</dd>
             </div>
           ))}
-        </dl>
-      )}
-      {(project || branch) && (
-        <dl className="chat-inspector__checkout">
-          {project && (
-            <>
+          {(project || checkout) && (
+            <div>
               <dt>
                 <FolderGlyph />
                 <span className="sr-only">Workspace</span>
               </dt>
-              <dd>{project}</dd>
-            </>
+              <dd className="chat-inspector__folder">
+                <span>{project || checkout?.projectSlug}</span>
+                {checkout && (
+                  <ChatInspectorOpenIn
+                    key={JSON.stringify([
+                      data.apiBase,
+                      data.requestScope?.authorityKey,
+                      data.conversationId,
+                      checkout.workingDir,
+                    ])}
+                    data={data}
+                    folder={checkout.workingDir}
+                    onOpenFiles={onOpenFiles}
+                  />
+                )}
+              </dd>
+            </div>
           )}
           {branch && (
-            <>
+            <div>
               <dt>
                 <BranchGlyph />
                 <span className="sr-only">Branch</span>
@@ -295,7 +325,7 @@ function Running({
               <dd>
                 <code>{branch}</code>
               </dd>
-            </>
+            </div>
           )}
         </dl>
       )}
@@ -340,60 +370,13 @@ function Running({
   );
 }
 
-function Checks({ conversationId }: { conversationId?: string }) {
-  const { links } = useConversationPullRequestLinks(conversationId ?? '');
-  if (links.isLoading)
-    return <SkeletonBlock count={1} label="Loading checks" />;
-  if (links.isError) {
-    return (
-      <ErrorState
-        variant="compact"
-        title="Couldn’t read checks"
-        action={<Button onClick={() => void links.refetch()}>Retry</Button>}
-      />
-    );
-  }
-  if (!links.data?.links.length)
-    return <Empty variant="compact" label="Nothing linked yet" />;
-  return (
-    <ul className="chat-inspector__list">
-      {links.data.links.map((link) => {
-        const status =
-          link.status.state === 'current' ? link.status : undefined;
-        const url = status?.url;
-        return (
-          <li key={linkKey(link)}>
-            <span>{linkedPullRequestDescription(link)}</span>
-            {status?.changedFiles !== undefined &&
-              status.additions !== undefined &&
-              status.deletions !== undefined && (
-                <span>
-                  {' · '}
-                  {status.changedFiles} files +{status.additions} −
-                  {status.deletions}
-                </span>
-              )}
-            {url && /^https?:\/\//i.test(url) && (
-              <>
-                {' · '}
-                <a href={url} target="_blank" rel="noreferrer">
-                  Open pull request #{link.ref}
-                </a>
-              </>
-            )}
-          </li>
-        );
-      })}
-    </ul>
-  );
-}
-
 export function ChatInspectorDetails({
   data,
   details,
   history,
   onOpenUsage,
   onOpenChanges,
+  onOpenFiles,
   checkout,
 }: {
   checkout?: { projectSlug: string; workingDir: string };
@@ -402,6 +385,7 @@ export function ChatInspectorDetails({
   history: ReturnType<typeof useChatInspectorLineage>;
   onOpenUsage: () => void;
   onOpenChanges: () => void;
+  onOpenFiles: () => void;
 }) {
   const preferences = useChatInspectorCustomization();
   const usage = (weeklyRemaining?: number) => (
@@ -418,10 +402,10 @@ export function ChatInspectorDetails({
         data={data}
         details={details}
         checkout={checkout}
+        onOpenFiles={onOpenFiles}
         onOpenChanges={onOpenChanges}
       />
     ),
-    lineage: <InspectorLineage lineage={data.lineage} history={history} />,
     usage:
       data.accountScope && data.connectionId ? (
         <ChatInspectorAccount
@@ -434,35 +418,52 @@ export function ChatInspectorDetails({
       ) : (
         usage()
       ),
-    checks: (
-      <Checks
-        conversationId={(data.accountScope && data.conversationId) || undefined}
-      />
-    ),
   };
   return (
     <div className="chat-inspector__details">
       {preferences.sections
         .filter(({ shown }) => shown)
-        .map(({ id }) => (
-          <section key={id} aria-label={detailLabels[id]}>
-            <h3>
-              {id === 'usage' ? (
-                <Button
-                  variant="ghost"
-                  aria-label="View usage"
-                  onClick={onOpenUsage}
-                >
-                  {detailLabels[id]}
-                  <ArrowRightGlyph />
-                </Button>
-              ) : (
-                detailLabels[id]
-              )}
-            </h3>
-            {sections[id]}
-          </section>
-        ))}
+        .map(({ id }) =>
+          id === 'checks' ? (
+            <ChatInspectorChecks
+              key={id}
+              label={detailLabels[id]}
+              conversationId={data.accountScope ? data.conversationId : ''}
+            />
+          ) : id === 'lineage' ? (
+            <InspectorLineage
+              key={id}
+              label={detailLabels[id]}
+              lineage={data.lineage}
+              history={history}
+            />
+          ) : (
+            <section key={id} aria-label={detailLabels[id]}>
+              <h3
+                className={
+                  id === 'running' && (data.model || data.engine)
+                    ? 'sr-only'
+                    : undefined
+                }
+              >
+                {id === 'usage' ? (
+                  <Button
+                    variant="ghost"
+                    aria-label="View usage"
+                    onClick={onOpenUsage}
+                  >
+                    <ChartGlyph />
+                    {detailLabels[id]}
+                    <ArrowRightGlyph />
+                  </Button>
+                ) : (
+                  detailLabels[id]
+                )}
+              </h3>
+              {sections[id]}
+            </section>
+          ),
+        )}
       <ChatInspectorCustomization {...preferences} />
     </div>
   );

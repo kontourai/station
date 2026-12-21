@@ -39,47 +39,46 @@
   accent-color: var(--st-accent);
 }
 
-@media (forced-colors: none) {
-  .appearance-studio__track {
-    position: relative;
-    display: grid;
-    align-items: center;
-  }
-  .appearance-studio__track::before,
-  .appearance-studio__track::after {
-    content: "";
-    position: absolute;
-    block-size: var(--k-space-1);
-    inset-inline-start: 0;
-    inline-size: 100%;
-    border-radius: var(--st-radius-pill);
-    background: var(--st-line-strong);
-    pointer-events: none;
-  }
-  .appearance-studio__track::after {
-    inline-size: var(--fill);
-    background: var(--st-accent);
-  }
-  input.appearance-studio__range {
-    appearance: none;
-    background: transparent;
-    position: relative;
-    z-index: 1;
-  }
-  .appearance-studio__range::-webkit-slider-thumb {
-    appearance: none;
-    inline-size: var(--k-space-5);
-    block-size: var(--k-space-5);
-    border-radius: 50%;
-    border: 2px solid var(--k-panel);
-    background: var(--st-accent);
-  }
-  .appearance-studio__range::-moz-range-thumb {
-    inline-size: var(--k-space-4);
-    block-size: var(--k-space-4);
-    border: 2px solid var(--k-panel);
-    background: var(--st-accent);
-  }
+.appearance-studio__track {
+  position: relative;
+  display: grid;
+  align-items: center;
+}
+.appearance-studio__track::before,
+.appearance-studio__track::after {
+  content: "";
+  display: var(--st-decoration-display, block);
+  position: absolute;
+  block-size: var(--k-space-1);
+  inset-inline-start: 0;
+  inline-size: 100%;
+  border-radius: var(--st-radius-pill);
+  background: var(--st-line-strong);
+  pointer-events: none;
+}
+.appearance-studio__track::after {
+  inline-size: var(--fill);
+  background: var(--st-accent);
+}
+input.appearance-studio__range {
+  appearance: var(--st-drawn-control, none);
+  background: transparent;
+  position: relative;
+  z-index: 1;
+}
+.appearance-studio__range::-webkit-slider-thumb {
+  appearance: var(--st-drawn-control, none);
+  inline-size: var(--k-space-5);
+  block-size: var(--k-space-5);
+  border-radius: 50%;
+  border: 2px solid var(--k-panel);
+  background: var(--st-accent);
+}
+.appearance-studio__range::-moz-range-thumb {
+  inline-size: var(--k-space-4);
+  block-size: var(--k-space-4);
+  border: 2px solid var(--k-panel);
+  background: var(--st-accent);
 }
 
 .appearance-studio__card {

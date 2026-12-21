@@ -201,13 +201,13 @@
   gap: var(--k-space-3);
 }
 .account-filters {
-  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-2);
 }
 .account-filters > * {
   flex: 1 1 auto;
+  max-inline-size: 14rem;
 }
 .account-filters label {
   display: grid;
@@ -252,9 +252,8 @@
   gap: var(--k-space-2);
 }
 .account-customize__body {
-  container-type: inline-size;
   display: grid;
-  grid-auto-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
   margin-block-start: var(--k-space-3);
   gap: var(--k-space-5);
 }
@@ -270,28 +269,9 @@
   color: var(--k-text-muted);
   font-weight: 600;
 }
-.account-customize__group + .account-customize__group {
+.account-customize__group {
   border-block-start: 1px solid var(--k-line);
-  padding-block-start: var(--k-space-5);
-}
-@container (min-width: 36rem) {
-  .account-filters > .choice-menu {
-    flex-grow: 0;
-  }
-}
-@container (min-width: 54rem) {
-  .account-customize__body > .account-customize__group {
-    grid-row: 1;
-    border: 0;
-    padding-block: 0;
-    margin-block: 0;
-  }
-  .account-customize__body
-    > .account-customize__group
-    + .account-customize__group {
-    padding-inline-start: var(--k-space-5);
-    border-inline-start: 1px solid var(--k-line);
-  }
+  padding-block-start: var(--k-space-4);
 }
 .account-customize__display {
   display: grid;

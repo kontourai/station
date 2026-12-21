@@ -1,11 +1,29 @@
 .chat-inspector {
   display: flex;
   flex-direction: column;
-  flex: 0 0 min(340px, calc(100% - 480px));
+  --inspector-width: min(340px, calc(100% - 480px));
+  flex: 0 0 var(--inspector-width);
   min-inline-size: 0;
   min-block-size: 0;
   border-inline-start: 1px solid var(--k-line);
   background: var(--k-bg);
+}
+
+/* A summary fits its rows. Editors and terminals keep the full side pane. */
+.chat-inspector[data-summary] {
+  align-self: flex-start;
+  margin: var(--k-space-3);
+  flex-basis: calc(var(--inspector-width) - 2 * var(--k-space-3));
+  max-block-size: calc(100% - 2 * var(--k-space-3));
+  border: 1px solid var(--k-line);
+  border-radius: var(--st-radius-card);
+  background: var(--st-overlay);
+  overflow: hidden;
+}
+
+.chat-inspector[data-summary] > .chat-inspector__panel {
+  flex: 0 1 auto;
+  overscroll-behavior: contain;
 }
 
 .chat-inspector--overlay {
@@ -56,12 +74,25 @@
 
 .chat-inspector > .responsive-dialog-header .choice-menu {
   inline-size: 100%;
-  min-block-size: var(--touch-target-min);
+  min-block-size: max(var(--st-control-h), var(--touch-target-min, 0px));
+  border-radius: var(--st-radius-control);
+  font-size: var(--k-text-sm);
+  font-weight: 600;
+}
+
+.chat-inspector
+  > .responsive-dialog-header
+  :is(.choice-menu, .responsive-dialog-close):not(
+    :hover,
+    [aria-expanded="true"]
+  ) {
+  background: transparent;
+  border-color: transparent;
 }
 
 .chat-inspector__details {
   display: grid;
-  gap: var(--k-space-5);
+  gap: var(--k-space-3);
   padding: var(--k-space-4);
   font-size: var(--k-text-sm);
   overflow-wrap: anywhere;
@@ -83,7 +114,7 @@
 
 .chat-inspector__details > section + section {
   border-block-start: 1px solid var(--k-line);
-  padding-block-start: var(--k-space-5);
+  padding-block-start: var(--k-space-3);
 }
 
 .chat-inspector__details :is(h3, p, dd) {
@@ -94,10 +125,20 @@
   gap: var(--k-space-3);
 }
 
+.chat-inspector__details h3 {
+  font-size: inherit;
+  font-weight: 600;
+}
+
 .chat-inspector__facts > div {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: var(--k-space-2);
+}
+
+.chat-inspector__facts dd {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 .chat-inspector__model {
@@ -107,19 +148,39 @@
 }
 
 .chat-inspector__model strong {
-  font-size: var(--k-text-lg);
+  font-size: var(--k-text-md);
 }
 
 .chat-inspector__checkout {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
-  gap: var(--k-space-2);
+  gap: var(--k-space-3);
   margin: 0;
-  padding-block-start: var(--k-space-1);
+}
+
+.chat-inspector__checkout > div {
+  display: grid;
+  grid-template-columns: var(--k-space-4) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--k-space-3);
+}
+
+.chat-inspector__folder {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--k-space-2);
+}
+
+.chat-inspector__checkout > div:has(.chat-inspector__folder) {
+  align-items: center;
 }
 
 .chat-inspector__checkout dt {
-  color: var(--st-link);
+  display: flex;
+  align-items: center;
+  min-block-size: 1lh;
+  color: var(--k-text-muted);
 }
 
 .chat-inspector__checkout code,
@@ -136,10 +197,29 @@
 
 .chat-inspector__details h3 .button {
   inline-size: 100%;
-  justify-content: space-between;
+  justify-content: flex-start;
+  gap: var(--k-space-3);
   padding-inline: 0;
   font: inherit;
   color: inherit;
+}
+
+.chat-inspector__details h3 .button > svg:last-child {
+  margin-inline-start: auto;
+}
+
+.chat-inspector__customization .disclosure-toggle {
+  inline-size: 100%;
+  justify-content: space-between;
+  flex-direction: row-reverse;
+  color: var(--k-text-muted);
+  border-radius: var(--st-radius-control);
+}
+
+.chat-inspector__customization .disclosure-toggle__label {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-3);
 }
 
 .chat-inspector__details :is(.button, .disclosure-toggle) {
@@ -193,9 +273,62 @@
 }
 
 .chat-inspector__history li[aria-current] span {
-  color: var(--st-link);
+  display: flex;
+  align-items: center;
+  min-block-size: 1lh;
+  color: var(--k-text-muted);
 }
 
 .chat-inspector__history li > div > div {
   color: var(--k-text-muted);
+}
+
+.chat-inspector__changes {
+  display: grid;
+  gap: var(--k-space-3);
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+
+.chat-inspector__changes li {
+  display: grid;
+  gap: var(--k-space-1);
+  color: var(--k-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-inspector__changes li > :is(a, .chat-inspector__unlinked) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--k-space-2);
+  min-block-size: var(--touch-target-min, var(--st-control-h));
+  color: var(--k-text);
+}
+
+.chat-inspector__changes a:not(:hover, :focus-visible) {
+  text-decoration: none;
+}
+
+.chat-inspector__changes a > span:nth-child(2) {
+  font-weight: 500;
+}
+
+.chat-inspector__repository {
+  font-size: var(--k-text-xs);
+}
+
+.chat-inspector__ci {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--k-space-1);
+}
+
+.chat-inspector__changes [data-checks="failing"] {
+  color: var(--st-danger-ink);
+}
+.chat-inspector__changes [data-checks="passing"] {
+  color: var(--st-success-ink);
 }
