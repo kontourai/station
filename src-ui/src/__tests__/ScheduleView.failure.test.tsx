@@ -608,6 +608,38 @@ describe('ScheduleView scheduler failure banner (station#3252)', () => {
     );
   });
 
+  test('a retained run cannot expose another provider’s same-name monitor or its actions', () => {
+    const run = starterRun('retained');
+    schedulerHooks.runs = [run];
+    seedStarterJob();
+    schedulerHooks.jobs.data = [
+      {
+        name: run.sourceId,
+        provider: 'other',
+        enabled: false,
+        prompt: 'check',
+        schedule: { kind: 'every', everyMs: 86400000 },
+        monitor: {
+          kind: 'github-pull-request',
+          objective: 'review-ready',
+          target: 'https://github.com/example/repository/pull/1',
+          projectId: 'alpha',
+          agentId: 'reviewer',
+        },
+        monitorState: { usageKnown: false, triggerId: 'other-trigger' },
+      },
+    ];
+    window.history.replaceState({}, '', `/schedule?run=${run.runId}`);
+    render(<ScheduleView />);
+    expect(screen.getByText('reviewer · a review Task')).toBeTruthy();
+    const kept = within(screen.getByRole('region', { name: 'Scheduled run' }));
+    expect(kept.getByRole('button', { name: 'Output' })).toBeTruthy();
+    expect(kept.queryByRole('region', { name: 'Monitor' })).toBeNull();
+    expect(
+      kept.queryByRole('button', { name: 'Resolve from Task evidence' }),
+    ).toBeNull();
+  });
+
   test('renders a deleted automation’s retained run when the link names its log id', async () => {
     const kept = {
       ...starterRun('retained-run-uuid'),

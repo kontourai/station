@@ -326,7 +326,7 @@ describe('JobFormModal schedule compatibility', () => {
         objective: 'review-ready' as const,
         target: 'https://github.com/example/example/pull/1',
         projectId: 'fixture-project',
-        agentId: 'station',
+        agentId: 'review-agent',
         budget: { maxTurns: 2, maxTokens: 200, maxRuntimeMs: 300 },
       },
     };
@@ -344,6 +344,9 @@ describe('JobFormModal schedule compatibility', () => {
     ).toContain(
       'Retries 3 times, 60 s apart · Watches a pull request · Runs on fixture-provider',
     );
+    expect(screen.getByText('review-agent')).toBeTruthy();
+    expect(screen.getByText('A review Task')).toBeTruthy();
+    expect(screen.queryByText('An output file')).toBeNull();
     fireEvent.change(screen.getByLabelText('What should it do?'), {
       target: { value: 'Check again' },
     });

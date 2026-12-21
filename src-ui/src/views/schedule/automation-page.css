@@ -156,7 +156,37 @@ p.automation-page__muted {
   color: var(--k-text-muted);
 }
 
-/* ── Who runs it ── */
+/* The monitor belongs to the job, even if its run history has expired. */
+.automation-page__monitor {
+  display: grid;
+  gap: var(--k-space-3);
+  margin-block-end: var(--k-space-4);
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.automation-page__monitor p,
+.automation-page__probe,
+.automation-page__probe dd {
+  margin: 0;
+}
+.automation-page__probe dt {
+  color: var(--k-text-muted);
+}
+.automation-page__probe dd + dt {
+  margin-block-start: var(--k-space-2);
+}
+.automation-page__monitor :is(a, button) {
+  min-block-size: var(--st-touch);
+  max-inline-size: 100%;
+  white-space: normal;
+  justify-self: start;
+}
+.automation-page__monitor a {
+  display: inline-flex;
+  align-items: center;
+}
+
+/* ── Monitor and Who runs it ── */
 
 .automation-page__facts {
   display: grid;

@@ -1,3 +1,4 @@
+import type { SchedulerJob } from '@kontourai/station-contracts/scheduler';
 import { expect } from '@playwright/test';
 import { installE2EMockedStationConnection } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
@@ -57,6 +58,7 @@ async function waitForDockToSettle(page: import('@playwright/test').Page) {
 async function mockScheduleRunsApi(
   page: import('@playwright/test').Page,
   runOverrides: Record<string, unknown> = {},
+  monitor: Pick<SchedulerJob, 'monitor' | 'monitorState'> = {},
 ) {
   await page.route('**/api/**', async (route) => {
     if (await fulfillStationShellRead(route)) return;
@@ -161,7 +163,7 @@ async function mockScheduleRunsApi(
   await page.route('**/scheduler/jobs', (route) =>
     route.fulfill({
       contentType: 'application/json',
-      body: JSON.stringify({ success: true, data: [job] }),
+      body: JSON.stringify({ success: true, data: [{ ...job, ...monitor }] }),
     }),
   );
   // The automation page's next runs: the schedule preview's answer for its
@@ -183,7 +185,13 @@ async function mockScheduleRunsApi(
       contentType: 'application/json',
       body: JSON.stringify({
         success: true,
-        data: [{ ...job, weekOccurrences: { times: [], truncated: false } }],
+        data: [
+          {
+            ...job,
+            ...monitor,
+            weekOccurrences: { times: [], truncated: false },
+          },
+        ],
       }),
     }),
   );
@@ -412,6 +420,104 @@ test.describe('Schedule run history', () => {
     await expect(
       page.getByText('Daily report output from opaque run ref'),
     ).toBeVisible();
+  });
+
+  test('a phone monitor keeps missing usage unknown through a refused resolution and reads the exact Task totals after retry', async ({
+    page,
+  }) => {
+    const fingerprint = 'a'.repeat(64);
+    const monitor: Pick<SchedulerJob, 'monitor' | 'monitorState'> = {
+      monitor: {
+        kind: 'github-pull-request',
+        objective: 'review-ready',
+        target: `https://github.com/example/${'long-repository-'.repeat(5)}/pull/42`,
+        projectId: 'example',
+        agentId: 'reviewer',
+        budget: {
+          maxTurns: 4,
+          maxTokens: 1000000,
+          maxRuntimeMs: 900000,
+          maxWallRuntimeMs: 1200000,
+        },
+      },
+      monitorState: {
+        lastOutcome: 'terminal',
+        lastTriggeredFingerprint: fingerprint,
+        triggeredTaskId: `task-${'b'.repeat(48)}`,
+        triggerId: 'receipt-1',
+        completedTurns: 1,
+        consumedTokens: 0,
+        consumedRuntimeMs: 0,
+        usageKnown: false,
+      },
+    };
+    await mockScheduleRunsApi(page, {}, monitor);
+    let attempts = 0;
+    await page.route(
+      '**/scheduler/jobs/daily-report/monitor/resolve',
+      (route) => {
+        const request = route.request();
+        if (request.method() !== 'POST')
+          return rejectUnexpectedFixtureRequest(route);
+        expect(request.postDataJSON()).toEqual({
+          triggerId: 'receipt-1',
+          action: 'resolve',
+        });
+        attempts++;
+        if (attempts === 1)
+          return route.fulfill({
+            status: 409,
+            json: {
+              success: false,
+              error: 'Monitor Task has no authoritative terminal usage yet',
+            },
+          });
+        monitor.monitorState = {
+          ...monitor.monitorState,
+          usageKnown: true,
+          consumedTokens: 0,
+          consumedRuntimeMs: 375,
+        };
+        return route.fulfill({
+          json: {
+            success: true,
+            data: { output: 'Resolved from Task evidence' },
+          },
+        });
+      },
+    );
+    await page.setViewportSize({ width: 320, height: 640 });
+    const panel = page.getByRole('region', { name: 'Monitor', exact: true });
+    await openScheduleRoute(page, '/automations/daily-report', panel);
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    await expect(panel).toContainText('Not reported');
+    const details = panel.getByRole('button', { name: 'Probe details' });
+    await expect(details).toHaveAttribute('aria-expanded', 'false');
+    await details.press('Enter');
+    await expect(panel.getByText(fingerprint)).toBeVisible();
+    await expect(details).toBeFocused();
+    expect(
+      await panel.evaluate(
+        (section) => section.scrollWidth - section.clientWidth,
+      ),
+    ).toBe(0);
+    const resolve = panel.getByRole('button', {
+      name: 'Resolve from Task evidence',
+    });
+    await resolve.click();
+    await expect(panel.getByRole('alert')).toContainText('Couldn’t resolve');
+    await expect(panel).toContainText('Not reported');
+    await resolve.click();
+    await expect(
+      panel.getByRole('button', { name: 'Restart monitor' }),
+    ).toBeVisible();
+    await expect(panel.getByRole('alert')).toHaveCount(0);
+    await expect(panel).toContainText('0 of 1,000,000');
+    await expect(panel).toContainText('375 ms');
+    expect(attempts).toBe(2);
   });
 
   test('renders a failed run reason and keeps Output enabled without an artifact', async ({

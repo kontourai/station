@@ -316,6 +316,102 @@ describe('what the page says about the automation', () => {
   });
 });
 
+describe('Monitor accounting', () => {
+  function showMonitor(monitorState?: Record<string, unknown>) {
+    state.jobs = [
+      job({
+        target: undefined,
+        monitor: {
+          kind: 'github-pull-request',
+          objective: 'review-ready',
+          target: 'https://github.com/example/repository/pull/1',
+          projectId: 'project-1',
+          agentId: 'reviewer',
+          budget: { maxTokens: 40000 },
+        },
+        monitorState,
+      }),
+    ];
+    render(<AutomationPage name="digest" />);
+    return within(screen.getByRole('region', { name: 'Monitor' }));
+  }
+
+  test.each([false, true])(
+    'opens the monitor Task with canonical navigation only for a plain click (metaKey=%s)',
+    (metaKey) => {
+      const monitor = showMonitor({ triggeredTaskId: 'task with space' });
+      const link = monitor.getByRole('link', { name: 'task with space' });
+      expect(link.getAttribute('href')).toBe('/tasks/task%20with%20space');
+      fireEvent.click(link, { metaKey });
+      if (metaKey) expect(navigate).not.toHaveBeenCalled();
+      else
+        expect(navigate).toHaveBeenCalledExactlyOnceWith(
+          '/tasks/task%20with%20space',
+        );
+    },
+  );
+
+  test('a monitor missing usage keeps its recovery action even without retained runs', () => {
+    const monitor = showMonitor({ usageKnown: false, triggerId: 'trigger-1' });
+    expect(screen.getByText('A review Task in Notes API')).toBeTruthy();
+    expect(screen.getByText('reviewer')).toBeTruthy();
+    expect(monitor.getByRole('status').textContent).toContain(
+      'the monitor is paused',
+    );
+    expect(
+      monitor.getByRole('button', { name: 'Resolve from Task evidence' }),
+    ).toBeTruthy();
+    expect(
+      monitor.queryByRole('button', { name: 'Restart monitor' }),
+    ).toBeNull();
+  });
+
+  test.each([
+    ['absent', undefined],
+    ['unconfirmed', { consumedTokens: 0 }],
+    [
+      'incomplete',
+      {
+        usageKnown: false,
+        completedTurns: 2,
+        consumedTokens: 0,
+        consumedRuntimeMs: 750,
+      },
+    ],
+  ] as const)(
+    'keeps %s usage distinct from zero and the configured limit',
+    (_, report) => {
+      state.runs = [logRun('r1', '2026-11-20T15:00:00.000Z')];
+      const monitor = showMonitor(report);
+      expect(monitor.getByText('Usage').nextElementSibling?.textContent).toBe(
+        'Not reported',
+      );
+      expect(monitor.getByText('Budget').nextElementSibling?.textContent).toBe(
+        `${(40000).toLocaleString()} tokens`,
+      );
+      expect(monitor.queryByText('Turns')).toBeNull();
+      expect(monitor.queryByText('Runtime')).toBeNull();
+    },
+  );
+
+  test('reports measured zero and keeps an absent runtime unknown', () => {
+    const monitor = showMonitor({
+      usageKnown: true,
+      completedTurns: 0,
+      consumedTokens: 12345,
+    });
+    expect(monitor.getByText('Turns').nextElementSibling?.textContent).toBe(
+      '0',
+    );
+    expect(monitor.getByText('Tokens').nextElementSibling?.textContent).toBe(
+      `${(12345).toLocaleString()} of ${(40000).toLocaleString()}`,
+    );
+    expect(monitor.getByText('Runtime').nextElementSibling?.textContent).toBe(
+      'Not reported',
+    );
+  });
+});
+
 describe('Runs', () => {
   function sixteenAndFailures() {
     const rows = [

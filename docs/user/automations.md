@@ -113,6 +113,20 @@ no forecast while the hold lasts. You can still pause or delete it.
   pauses the automation after 5 runs in a row that didn't work, and skips a
   run that would start more than 6 hours late.
 
+When a pull request is ready for review, its monitor can start a Task in
+the configured Project. **Runs** shows the Task and the monitor’s reported
+usage against the monitor’s budget. **Not reported** means Station lacks a
+complete usage report. A reported zero appears as **0**. Open **Probe details**
+to check the pull request, the last observation, its fingerprint and the wall
+time limit. The wall time limit bounds the reservation, independently of the
+runtime charged to the budget.
+
+If missing usage pauses the monitor, **Resolve from Task evidence** checks
+the original Task again. If the check fails, the monitor stays paused. You
+can try again when the Task has reported turns, tokens and runtime. Review
+the totals before choosing **Restart monitor**. Restarting clears the
+monitor’s accounting and allows it to start new Tasks.
+
 If Station pauses an automation because more than one provider is turned on
 for its model, choose **Open providers** to review the connections. If you
 lack permission to change them, ask the Station owner to turn one off.

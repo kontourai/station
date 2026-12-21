@@ -17,6 +17,7 @@ import { useRunsQuery } from '../../hooks/useScheduler';
 import { durationText } from '../../utils/runTime';
 import { WORK_STATUS_WORDS } from '../../utils/work-status-words';
 import { runMoment } from './AutomationFacts';
+import { AutomationMonitor } from './AutomationMonitor';
 import {
   type AutomationRun,
   automationRuns,
@@ -229,6 +230,7 @@ export function AutomationRunsSection({
         {plainLog ? (
           <JobDetail
             name={job.name}
+            displayName={job.displayName}
             providerId={job.provider}
             autoOpenRun={runTarget}
             showHistoryNotice={false}
@@ -280,6 +282,14 @@ export function AutomationRunsSection({
         >
           That run is no longer available.
         </p>
+      )}
+      {job.monitor && (
+        <AutomationMonitor
+          key={job.unattendedPrincipal?.jobId ?? job.name}
+          name={job.name}
+          monitor={job.monitor}
+          state={job.monitorState}
+        />
       )}
       {body}
     </PageSection>

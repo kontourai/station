@@ -144,9 +144,27 @@ export function lastOutcomeText(job: SchedulerJob): string | null {
     : `Last run ${OUTCOME_WORDS[last]}`;
 }
 
-/** The agent an automation runs: a dedicated chat's, else the job's own. */
+/** Monitor Tasks use their own Agent, even on jobs with a legacy agent field. */
 export function automationAgentSlug(job: SchedulerJob): string | undefined {
-  return job.target?.kind === 'dedicated' ? job.target.agent : job.agent;
+  return (
+    job.monitor?.agentId ??
+    (job.target?.kind === 'dedicated' ? job.target.agent : job.agent)
+  );
+}
+
+/** The destination on the list and on the automation itself. */
+export function automationDestination(
+  job: SchedulerJob,
+  projectName?: (id: string) => string | undefined,
+): string {
+  if (job.monitor) {
+    const project = projectName?.(job.monitor.projectId);
+    return project ? `A review Task in ${project}` : 'A review Task';
+  }
+  if (job.projectId)
+    return `A new task in ${projectName?.(job.projectId) ?? 'a project'}`;
+  if (job.target?.kind === 'dedicated') return 'Its own chat';
+  return job.target ? 'A chat' : 'An output file';
 }
 
 /** The new-automation form's start when a person duplicates this one. */
