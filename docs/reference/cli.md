@@ -1782,8 +1782,9 @@ scope; a person's fork is not.
 
 `settle` and `reopen` are the inbox's **Mark done** and **Reopen**: they move
 a conversation between **Open** and **Settled** in your own inbox
-(`PUT /api/conversations/:id/work-state`, SDK `setConversationWorkState`) and
-need the **Open and Settled inbox** Feature Preview. Your next message, a
+(`PUT /api/conversations/:id/work-state`, SDK `setConversationWorkState`). A
+Station released before December 21, 2026 needs its **Open and Settled inbox**
+Feature Preview on. Your next message, a
 question, a failure or a stop reopens it on its own. Any conversation you can
 read can be settled, including one that no longer opens. A conversation that
 is waiting on your answer or approval is refused (`conversation_needs_you`)
