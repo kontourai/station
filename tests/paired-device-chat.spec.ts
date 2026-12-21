@@ -409,6 +409,8 @@ test.describe('Paired-device chat round trip', () => {
             const peerTranscript = peer.getByRole('log', {
               name: 'Conversation transcript',
             });
+            // The dock opens before the saved conversation finishes loading.
+            await expect(hostTranscript).toBeVisible({ timeout: 30_000 });
             await expect(hostTranscript).toContainText(
               'Confirm the paired-device round trip.',
             );
