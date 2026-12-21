@@ -159,6 +159,10 @@ runs in that zone. An exact interval starts counting when you create the
 automation, so the form gives an approximate first run. If a required field
 is missing, the footer says what to add before creating the automation.
 
+Under **Custom** → **Cron**, enter the minute, hour, day of the month,
+month and weekday separately. Sunday is `0` or `7`. Clearing one field
+keeps the others in place. Correct any highlighted field before saving.
+
 **Once** defaults to tomorrow at 9:00 AM. **Remove it after it runs** starts
 unticked, so the automation and its run stay in the list.
 

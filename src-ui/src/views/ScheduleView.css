@@ -289,14 +289,13 @@ fieldset.schedule-mode-editor__presets {
 }
 .cron-editor__field {
   display: flex;
-  flex: 1 0 max-content;
+  flex: 1 0 max(5em, 4.75rem);
   flex-direction: column;
   min-width: var(--st-touch);
   cursor: pointer;
 }
-/* Size each column by its label, not the browser's default input width. */
 .cron-editor__field input {
-  contain: inline-size;
+  width: 100%;
   font-family: var(--k-font-mono);
   min-width: 0;
   padding-inline: var(--k-space-1);

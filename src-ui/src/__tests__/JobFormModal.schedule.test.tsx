@@ -1145,6 +1145,52 @@ describe('JobFormModal schedule compatibility', () => {
     expect(reason()).toBeUndefined();
   });
 
+  test('a blank or pasted cron hour cannot move the weekday into the month or save a different rule', () => {
+    editMutate.mockClear();
+    const schedule = {
+      kind: 'cron' as const,
+      expr: '0 8 * * 1-5',
+      timezone: 'America/Denver',
+    };
+    render(
+      <JobFormModal
+        job={{
+          name: 'weekdays',
+          provider: 'built-in',
+          schedule,
+          prompt: 'Summarize',
+          agent: 'station',
+          enabled: true,
+        }}
+        onClose={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Custom' }));
+    const save = screen.getByRole('button', { name: 'Save changes' });
+    const hour = () => screen.getByLabelText('hour');
+    for (const value of ['', '9 10']) {
+      fireEvent.change(hour(), { target: { value } });
+      expect(hour()).toHaveProperty('value', value);
+      expect(hour().getAttribute('aria-invalid')).toBe('true');
+      expect(screen.getByLabelText('month')).toHaveProperty('value', '*');
+      expect(screen.getByLabelText('weekday')).toHaveProperty('value', '1-5');
+      expect(save).toHaveProperty('disabled', true);
+      fireEvent.click(save);
+      expect(editMutate).not.toHaveBeenCalled();
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Exact interval' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cron' }));
+    expect(hour()).toHaveProperty('value', '9 10');
+    expect(save).toHaveProperty('disabled', true);
+    fireEvent.change(hour(), { target: { value: '9' } });
+    fireEvent.click(save);
+    expect(editMutate).toHaveBeenCalledTimes(1);
+    expect(editMutate.mock.calls[0][0].schedule).toEqual({
+      ...schedule,
+      expr: '0 9 * * 1-5',
+    });
+  });
+
   test('switching an existing custom cron to Weekdays uses the weekday default in its zone', () => {
     editMutate.mockClear();
     render(
