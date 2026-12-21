@@ -205,6 +205,19 @@ test('the worktree branch fits in both the Task header and Board card at phone a
           document.documentElement.style.setProperty('--st-font-scale', '1.25');
         });
       }
+      await page.getByRole('group', { name: 'Task lanes' }).waitFor({
+        state: width === 1440 ? 'hidden' : 'visible',
+      });
+      // The phone board scrolls the selected lane into view after layout.
+      await expect
+        .poll(
+          async () => {
+            const box = await lane.boundingBox();
+            return box !== null && box.x >= 0 && box.x + box.width <= width;
+          },
+          { message: `In review lane at ${width}px` },
+        )
+        .toBe(true);
       if (out) {
         for (const theme of ['light', 'dark']) {
           await page.evaluate((mode) => {
