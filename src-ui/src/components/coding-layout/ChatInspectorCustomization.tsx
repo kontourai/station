@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { devicePaneStorage } from '../../workspace-panes/devicePaneStateStorage';
 import { Button } from '../Button';
 import { Checkbox } from '../Checkbox';
@@ -73,15 +73,20 @@ export function ChatInspectorCustomization({
 }: ReturnType<typeof useChatInspectorCustomization>) {
   const [open, setOpen] = useState(false);
   const [picked, setPicked] = useState<number | null>(null);
-  const dragged = useRef(false);
+  const choose = (index: number) => {
+    if (picked === null) setPicked(index);
+    else {
+      if (picked !== index) save(reorderedItems(sections, picked, index));
+      setPicked(null);
+    }
+  };
   const { rowReorderProps, announcement } = useProjectListReorder(
     sections,
     (next) => {
-      dragged.current = true;
       setPicked(null);
       save(next);
     },
-    { labelFor: ({ id }) => detailLabels[id] },
+    { labelFor: ({ id }) => detailLabels[id], onPress: choose },
   );
 
   return (
@@ -133,18 +138,10 @@ export function ChatInspectorCustomization({
                         : `Move to position ${index + 1}`
                   }
                   title="Drag to reorder or tap to choose a position"
-                  onPointerDown={(event) => {
-                    dragged.current = false;
-                    handleProps.onPointerDown(event);
-                  }}
                   onClick={(event) => {
-                    if (event.detail && dragged.current) return;
-                    if (picked === null) setPicked(index);
-                    else {
-                      if (picked !== index)
-                        save(reorderedItems(sections, picked, index));
-                      setPicked(null);
-                    }
+                    // Pointer capture can suppress the browser click. Pointer
+                    // up owns those presses, click owns keyboard and AT.
+                    if (!event.detail) choose(index);
                   }}
                 >
                   {picked === null ? <GripGlyph /> : index + 1}
@@ -152,10 +149,7 @@ export function ChatInspectorCustomization({
               </div>
             );
           })}
-          <span
-            role="status"
-            className={picked === null ? 'sr-only' : undefined}
-          >
+          <span role="status" className="sr-only">
             {picked === null
               ? announcement
               : `Choose a position for ${detailLabels[sections[picked].id]}.`}

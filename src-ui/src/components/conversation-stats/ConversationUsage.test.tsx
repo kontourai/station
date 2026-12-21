@@ -152,7 +152,7 @@ test('engine changes keep each engine’s own cache-inclusive interpretation', (
   const table = within(screen.getByRole('table', { name: 'Tokens by engine' }));
   expect(table.getByRole('row', { name: 'Claude Code 2 265' })).toBeTruthy();
   expect(table.getByRole('row', { name: 'Codex 2 790' })).toBeTruthy();
-  expect(screen.getByText('Reported by engine')).toBeTruthy();
+  expect(screen.queryByText('Tokens per turn')).toBeNull();
   expect(screen.queryByText('1,055')).toBeNull();
 });
 

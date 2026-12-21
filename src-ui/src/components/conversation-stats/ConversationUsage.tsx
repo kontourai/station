@@ -144,12 +144,12 @@ export function ConversationUsage({
     <div className="conversation-usage">
       <h4>This chat used</h4>
       <dl className="chat-details-usage__totals">
-        <div>
-          <dt>Tokens</dt>
-          <dd>
-            {byEngine ? 'Reported by engine' : formatMeasuredTokens(total)}
-          </dd>
-        </div>
+        {!byEngine && (
+          <div>
+            <dt>Tokens</dt>
+            <dd>{formatMeasuredTokens(total)}</dd>
+          </div>
+        )}
         <div>
           <dt>Turns</dt>
           <dd>{stats.turns.toLocaleString()}</dd>

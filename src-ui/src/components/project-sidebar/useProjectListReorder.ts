@@ -79,6 +79,8 @@ interface ProjectListReorderOptions<T> {
    * slug — a rail with no names is still better announced than not at all.
    */
   labelFor?: (slug: T) => string;
+  /** An unmoved press on the grip can offer a non-drag alternative. */
+  onPress?: (index: number) => void;
 }
 
 export function useProjectListReorder<T>(
@@ -179,6 +181,16 @@ export function useProjectListReorder<T>(
           updateDrag(null);
           const to = targetIndex(index, event.clientY);
           if (to !== index) move(index, to);
+          else if (options?.onPress && current.to === index) {
+            const box = event.currentTarget.getBoundingClientRect();
+            if (
+              event.clientX >= box.left &&
+              event.clientX <= box.right &&
+              event.clientY >= box.top &&
+              event.clientY <= box.bottom
+            )
+              options.onPress(index);
+          }
         }
       },
       onPointerCancel: cancel,
