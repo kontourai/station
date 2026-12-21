@@ -1,6 +1,7 @@
 import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
 import type {
   UsageCoverage,
+  UsageProviderCoverage,
   UsageReceipt,
   UsageRollupRow,
 } from '@kontourai/station-contracts/usage-rollup';
@@ -8,15 +9,19 @@ import {
   type UsageRollupQuery,
   useUsageRollupQuery,
 } from '@kontourai/station-sdk/usage-rollup-query';
-import { useState } from 'react';
+import { Select } from '@kontourai/ui/react';
+import { useId, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { formatCost, useShowEstimatedCosts } from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { Dialog } from '../Dialog';
+import { CheckGlyph, InfoGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import './UsageRollupPanel.css';
 import { StatusChip } from '../StatusChip';
 import { EstimatedCostsSetting } from './EstimatedCostsSetting';
+
+const EMPTY_PAGE = 'No receipts on this page';
 
 type Days = 7 | 14 | 30;
 type GroupBy = NonNullable<UsageRollupQuery['groupBy']>;
@@ -50,10 +55,53 @@ function snapshotLabel(value: {
   return `${value.pricingSnapshotId}${value.pricingSnapshotSource ? ` from ${value.pricingSnapshotSource}` : ''}${capturedAt ? `, captured ${capturedAt}` : ''}`;
 }
 
+function SourceCoverage({
+  source,
+}: {
+  source: UsageCoverage | UsageProviderCoverage;
+}) {
+  const station = 'stationId' in source;
+  const name = station ? source.stationId : source.provider;
+  return (
+    <section className="usage-source" aria-label={name}>
+      <header>
+        <strong>{name}</strong>
+        <StatusChip tone={source.state === 'complete' ? 'positive' : 'caution'}>
+          {source.state}
+        </StatusChip>
+      </header>
+      {(source.observedTurnCount !== undefined ||
+        source.usageReportedTurnCount !== undefined) && (
+        <p>
+          {source.usageReportedTurnCount ?? '—'}/
+          {source.observedTurnCount ?? '—'} turns reported usage
+        </p>
+      )}
+      {source.reason && <p>{source.reason}</p>}
+      {station && source.droppedReceiptCount !== undefined && (
+        <p>
+          {source.droppedReceiptCount} receipts omitted
+          {source.droppedReceiptWindow &&
+            ` for ${source.droppedReceiptWindow.from} to ${source.droppedReceiptWindow.to}`}
+        </p>
+      )}
+      <p className="usage-source__time">
+        {source.window.from} to {source.window.to} ·{' '}
+        {source.freshness ?? 'unknown'} freshness
+        <br />
+        {source.observedThrough
+          ? `Observed through ${source.observedThrough}`
+          : 'Observation time unknown'}
+      </p>
+    </section>
+  );
+}
+
 /** Table-first read surface; coverage is displayed before any numeric claim. */
 export function UsageRollupPanel() {
   const scope = useHostRequestAuthorityScope();
   const showEstimates = useShowEstimatedCosts();
+  const groupId = useId();
   const [days, setDays] = useState<Days>(14);
   const [groupBy, setGroupBy] = useState<GroupBy>('provider');
   const scopeKey = JSON.stringify([scope?.apiBase, scope?.authorityKey]);
@@ -86,68 +134,63 @@ export function UsageRollupPanel() {
     },
   );
   const data = scope?.isCurrent() && !error ? response : undefined;
-  const coverage = error ? [] : (data?.coverage ?? []);
-  const hasGap =
-    coverage.length === 0 || coverage.some((item) => item.state !== 'complete');
-  const neverReported = !isLoading && !error && coverage.length === 0;
+  const coverage = data?.coverage ?? [];
+  const hasGap = coverage.some((item) => item.state !== 'complete');
+  const receipts = data?.receipts ?? [];
+  const emptyWindow =
+    !data?.rows?.length &&
+    !data?.taskOutcomes?.length &&
+    !receipts.length &&
+    !cursor &&
+    !data?.nextCursor;
 
   return (
     <section className="usage-rollup" aria-labelledby="usage-rollup-title">
       <div className="usage-rollup__header">
-        <div>
-          <h3 id="usage-rollup-title">Usage across Stations</h3>
-          <p>
-            Reported usage and estimates are shown separately. A dash (—) means
-            not reported.
-          </p>
-          <p>
-            Summary-generation tokens appear in compaction details, outside
-            these totals.
-          </p>
-        </div>
-        <button
-          type="button"
-          className={
-            hasGap
-              ? 'usage-rollup__coverage usage-rollup__coverage--gap'
-              : 'usage-rollup__coverage'
-          }
+        <h3 id="usage-rollup-title">Usage across Stations</h3>
+        <Button
+          className="usage-rollup__coverage"
+          aria-haspopup="dialog"
+          disabled={!data}
           onClick={() => setShowCoverage(true)}
         >
+          <InfoGlyph />
           {error
             ? 'Coverage unavailable'
             : !scope?.isCurrent()
               ? 'Connection required'
               : isLoading
                 ? 'Loading coverage'
-                : neverReported
-                  ? 'Usage never reported'
+                : coverage.length === 0
+                  ? 'Coverage unknown'
                   : hasGap
                     ? 'Coverage incomplete'
                     : 'Coverage complete'}
-        </button>
+        </Button>
       </div>
       <div className="usage-rollup__controls">
         <EstimatedCostsSetting />
         <fieldset>
           <legend>Window</legend>
           {([7, 14, 30] as const).map((value) => (
-            <button
+            <Button
               key={value}
-              type="button"
+              active={days === value}
               aria-pressed={days === value}
               onClick={() => {
                 setDays(value);
                 setCursor(undefined);
               }}
             >
+              {days === value && <CheckGlyph />}
               {value} days
-            </button>
+            </Button>
           ))}
         </fieldset>
-        <label>
-          Group{' '}
-          <select
+        <label htmlFor={groupId}>
+          Group
+          <Select
+            id={groupId}
             value={groupBy}
             onChange={(event) => {
               setGroupBy(event.target.value as GroupBy);
@@ -160,13 +203,13 @@ export function UsageRollupPanel() {
             <option value="conversation">Conversation</option>
             <option value="task">Task</option>
             <option value="day">Day</option>
-          </select>
+          </Select>
         </label>
       </div>
       {!scope?.isCurrent() ? (
         <Empty label="Connect to this Station to view authorized usage." />
       ) : isLoading ? (
-        <SkeletonBlock count={3} label="Loading usage receipts" />
+        <SkeletonBlock count={3} label="Loading usage" />
       ) : error ? (
         <ErrorState
           variant="compact"
@@ -177,22 +220,14 @@ export function UsageRollupPanel() {
             </Button>
           }
         />
+      ) : emptyWindow ? (
+        <Empty variant="compact" label="No usage reported for this window" />
       ) : (
         <>
-          <dl className="usage-rollup__cost-boundaries">
-            <div>
-              <dt>Account charges</dt>
-              <dd>Not reported</dd>
-            </div>
-            <div>
-              <dt>Subscription fee allocation</dt>
-              <dd>Not configured</dd>
-            </div>
-            <div>
-              <dt>Quota consumption</dt>
-              <dd>Not reported</dd>
-            </div>
-          </dl>
+          <p className="usage-rollup__legend">
+            A dash (—) means not reported. Estimates are separate from reported
+            cost.
+          </p>
           <div className="usage-rollup__table-wrap">
             <table>
               <thead>
@@ -237,6 +272,27 @@ export function UsageRollupPanel() {
               </tbody>
             </table>
           </div>
+          <details className="usage-rollup__details">
+            <summary>Cost and token details</summary>
+            <dl className="usage-rollup__cost-boundaries">
+              <div>
+                <dt>Account charges</dt>
+                <dd>Not reported</dd>
+              </div>
+              <div>
+                <dt>Subscription fee allocation</dt>
+                <dd>Not configured</dd>
+              </div>
+              <div>
+                <dt>Quota consumption</dt>
+                <dd>Not reported</dd>
+              </div>
+            </dl>
+            <p>
+              Summary-generation tokens appear in compaction details, outside
+              these totals.
+            </p>
+          </details>
           <section aria-labelledby="usage-task-outcomes-title">
             <h4 id="usage-task-outcomes-title">
               Task outcomes and recorded cost
@@ -299,18 +355,23 @@ export function UsageRollupPanel() {
             )}
           </section>
           <div className="usage-rollup__footer">
-            <button type="button" onClick={() => setShowReceipts(true)}>
-              Receipt drilldown ({data?.receipts?.length ?? 0})
-            </button>
+            {receipts.length ? (
+              <Button
+                aria-haspopup="dialog"
+                onClick={() => setShowReceipts(true)}
+              >
+                Receipt drilldown ({receipts.length})
+              </Button>
+            ) : (
+              <span>{EMPTY_PAGE}</span>
+            )}
             {cursor && (
-              <button type="button" onClick={() => setCursor(undefined)}>
-                First page
-              </button>
+              <Button onClick={() => setCursor(undefined)}>First page</Button>
             )}
             {data?.nextCursor && (
-              <button type="button" onClick={() => setCursor(data.nextCursor)}>
+              <Button onClick={() => setCursor(data.nextCursor)}>
                 Next receipts
-              </button>
+              </Button>
             )}
           </div>
         </>
@@ -321,44 +382,19 @@ export function UsageRollupPanel() {
           closeLabel="Close source coverage"
           onClose={() => setShowCoverage(false)}
         >
-          <p>
-            Counts and freshness cover only what each provider reported. Gaps
-            mean usage wasn't reported.
-          </p>
           {!isLoading && !error && coverage.length === 0 && (
-            <Empty label="Usage not reported for this window" />
+            <Empty
+              variant="compact"
+              label="No source coverage reported for this window"
+            />
           )}
           {error && <p>Coverage could not be refreshed.</p>}
           {isLoading && <SkeletonBlock count={1} label="Loading coverage" />}
-          {coverage.map((item: UsageCoverage) => (
+          {coverage.map((item) => (
             <div key={item.stationId}>
-              <p>
-                <strong>{item.stationId}</strong>: {item.state}
-                {item.reason ? ` — ${item.reason}` : ''}
-                {`; window ${item.window.from} to ${item.window.to}`}
-                {item.observedThrough
-                  ? `; observed through ${item.observedThrough}`
-                  : '; observation time unknown'}
-                {`; ${item.freshness ?? 'unknown'} freshness`}
-                {item.observedTurnCount !== undefined
-                  ? `; ${item.usageReportedTurnCount ?? '—'}/${item.observedTurnCount} turns reported usage`
-                  : ''}
-                {item.droppedReceiptCount !== undefined
-                  ? `; ${item.droppedReceiptCount} receipts omitted for ${item.droppedReceiptWindow?.from} to ${item.droppedReceiptWindow?.to}`
-                  : ''}
-              </p>
+              <SourceCoverage source={item} />
               {item.providers?.map((provider) => (
-                <p key={`${item.stationId}:${provider.provider}`}>
-                  {provider.provider}: {provider.state}; window{' '}
-                  {provider.window.from} to {provider.window.to};{' '}
-                  {provider.freshness ?? 'unknown'} freshness;{' '}
-                  {provider.usageReportedTurnCount ?? '—'}/
-                  {provider.observedTurnCount ?? '—'} turns reported
-                  {provider.observedThrough
-                    ? `; observed through ${provider.observedThrough}`
-                    : '; observation time unknown'}
-                  {provider.reason ? `; ${provider.reason}` : ''}
-                </p>
+                <SourceCoverage key={provider.provider} source={provider} />
               ))}
             </div>
           ))}
@@ -370,7 +406,8 @@ export function UsageRollupPanel() {
           closeLabel="Close usage receipts"
           onClose={() => setShowReceipts(false)}
         >
-          {(data?.receipts ?? []).map((receipt: UsageReceipt) => (
+          {!receipts.length && <Empty variant="compact" label={EMPTY_PAGE} />}
+          {receipts.map((receipt: UsageReceipt) => (
             <p key={receipt.id}>
               {receipt.provider} · {receipt.model ?? 'model unreported'} ·{' '}
               {tokens(receipt.inputTokens)} input ·{' '}

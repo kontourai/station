@@ -1158,8 +1158,14 @@ until retry. Pagination restarts when authority changes. Current cost cards say
 numeric. An empty retained history cannot certify a cost-per-message milestone.
 Cache-only and total-only engine measurements count in token-reporting coverage.
 
-The receipt panel reads an aggregate separately from its drilldown page. Local
-aggregate reads select at most 500 observations; a page selects at most 100.
+In **Usage across Stations**, select the coverage status to check each Station
+and provider. Unknown coverage means the source supplied no coverage details.
+Expand **Cost and token details** to see which charges and quotas are unreported.
+An empty receipt page leaves the window totals intact. Use **Next receipts**
+when available, even if the current page is empty. **Receipt drilldown**
+opens only when the page contains receipts.
+
+Local aggregate reads select at most 500 observations. A page selects at most 100.
 Reaching the aggregate limit produces partial coverage. Paired transfer applies
 replacement and deduplication before its separate 500-receipt limit, preserving
 explicit dropped-material coverage instead of failing the entire peer read.
