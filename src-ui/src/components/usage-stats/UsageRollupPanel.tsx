@@ -2,6 +2,7 @@ import { parseEngineId } from '@kontourai/station-contracts/agent-identity';
 import { taskStatusLabel } from '@kontourai/station-contracts/task-graph';
 import type { UsageRollupRow } from '@kontourai/station-contracts/usage-rollup';
 import { useUsageRollupQuery } from '@kontourai/station-sdk/usage-rollup-query';
+import { formatCostAmount } from '@kontourai/station-shared/usage-measurement';
 import { useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { formatCost, useShowEstimatedCosts } from '../../lib/cost-formatting';
@@ -49,14 +50,12 @@ function cost(
   single: { amount: number; currency: string } | undefined,
   buckets: Array<{ amount: number; currency: string }> | undefined,
 ) {
-  if (single) return `${single.amount.toFixed(4)} ${single.currency}`;
-  if (buckets?.length === 1)
-    return `${buckets[0]!.amount.toFixed(4)} ${buckets[0]!.currency}`;
-  if (buckets?.length)
-    return `Mixed: ${buckets
-      .map((bucket) => `${bucket.amount.toFixed(4)} ${bucket.currency}`)
-      .join(', ')}`;
-  return '—';
+  const amounts = single ? [single] : buckets;
+  if (!amounts?.length) return '—';
+  const labels = amounts.map(
+    ({ amount, currency }) => `${formatCostAmount(amount)} ${currency}`,
+  );
+  return labels.length === 1 ? labels[0]! : `Mixed: ${labels.join(', ')}`;
 }
 
 function snapshotLabel(value: {

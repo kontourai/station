@@ -220,6 +220,29 @@ describe('UsageRollupPanel (station#4135)', () => {
     }
   });
 
+  test('keeps small reported amounts distinct from zero across groups, Tasks and retail receipts', () => {
+    const saved = result.data;
+    const data = structuredClone(saved);
+    const amounts = data.rows[0]!.reportedCostBuckets!;
+    amounts[0]!.amount = 0.0000012;
+    amounts[1]!.amount = 0;
+    data.taskOutcomes[0]!.reportedCostBuckets[0]!.amount = 0.000004;
+    data.receipts[0]!.retailEquivalent.amount = 0.0000002;
+    result.data = data;
+    try {
+      render(<UsageRollupPanel />);
+      expect(screen.getByText('0.000004 USD')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
+      expect(screen.getByText('Mixed: 0.0000012 USD, 0.0000 EUR')).toBeTruthy();
+      fireEvent.click(
+        screen.getByRole('button', { name: 'View receipts (1)' }),
+      );
+      expect(screen.getByText('2e-7 USD est. (available)')).toBeTruthy();
+    } finally {
+      result.data = saved;
+    }
+  });
+
   test('does not claim cached complete coverage after a failed refetch', () => {
     const savedCoverage = result.data.coverage;
     result.data.coverage = [

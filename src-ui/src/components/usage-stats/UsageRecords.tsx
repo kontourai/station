@@ -5,6 +5,7 @@ import type {
   UsageProviderCoverage,
   UsageReceipt,
 } from '@kontourai/station-contracts/usage-rollup';
+import { formatCostAmount } from '@kontourai/station-shared/usage-measurement';
 import { formatCost } from '../../lib/cost-formatting';
 import { formatDateTime } from '../../utils/relativeTime';
 import { BrandIcon } from '../icons/BrandIcon';
@@ -152,7 +153,7 @@ export function UsageReceiptRecord({
             <dt>Published-rate retail</dt>
             <dd>
               {retail && retail.state !== 'unavailable'
-                ? `${retail.amount.toFixed(6)} ${retail.currency} est. (${retail.state})`
+                ? `${formatCostAmount(retail.amount, 6)} ${retail.currency} est. (${retail.state})`
                 : 'Unavailable'}
             </dd>
           </div>
