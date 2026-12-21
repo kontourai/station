@@ -1,7 +1,10 @@
 # Local model gateway and LSP code intelligence
 
-Both previews start off on personal Stations. Enable each one separately in
-**Settings → Advanced → Feature previews**.
+Both are personal-Station features. The local API gateway is a Feature
+Preview, off by default; enable it in **Settings → Advanced → Feature
+previews**. LSP code intelligence is available wherever the operator
+configures a language server; it graduated from a Feature Preview on
+2026-12-21.
 
 ## Local API gateway
 
@@ -58,7 +61,8 @@ runs with the Station OS account and may interpret workspace configuration or
 load plugins. The tools fence their file operations and returned locations to
 the session workspace. Process-level access follows the host's OS permissions.
 
-Native Project turns with a server-bound session workspace can call
+Native Project turns with a server-bound session workspace on a Station
+with `STATION_LSP_SERVERS` set can call
 `lsp_definition`, `lsp_references`, `lsp_hover` and `lsp_diagnostics`. Pass a
 workspace-relative file path and, for symbol queries, a zero-based line and
 UTF-16 character offset. Diagnostics require a server advertising pull
@@ -70,9 +74,8 @@ error with a reason.
 Station starts up to four stdio servers on demand, one query at a time per
 server. Each protocol request has an eight-second deadline and a 1 MiB frame
 limit. Station asks idle servers to shut down after one minute and tears down
-the owned process tree if needed. The preview switch applies to the next tool
-list and to every tool call. Accepted queries can finish, and existing servers
-retire on idle or Station shutdown.
+the owned process tree if needed. Existing servers retire on idle or Station
+shutdown. Servers use host CPU and memory.
 
 ## Preview qualification
 

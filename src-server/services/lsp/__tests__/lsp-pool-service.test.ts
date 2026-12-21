@@ -14,8 +14,6 @@ import {
   runWithNativeExecutionWorkspace,
 } from '../../../runtime/conversation/native-execution-workspace.js';
 import { loadLspTools } from '../../../runtime/tools/lsp-tools.js';
-import { createLogger } from '../../../utils/logger.js';
-import { FeaturePreviewRegistry } from '../../feature-previews/feature-preview-registry.js';
 import { LspPoolService } from '../lsp-pool-service.js';
 import { LspStdio } from '../lsp-stdio.js';
 
@@ -91,26 +89,15 @@ function makeWorkspace() {
 
 const position = { path: 'inside.ts', line: 0, character: 6 };
 
-test('the native tool list and retained handlers follow the preview and current workspace', async () => {
-  const { home, root, journal, server, file } = makeWorkspace();
+test('the native tool list and retained handlers follow the configured servers and current workspace', async () => {
+  const { root, journal, server, file } = makeWorkspace();
   const pool = new LspPoolService(JSON.stringify([server]));
   const workspace = createNativeExecutionWorkspace(root);
-  const registry = new FeaturePreviewRegistry(
-    home,
-    createLogger({ name: 'lsp-test' }),
-  );
-  const preview = registry.bind({
-    id: 'lsp-code-intelligence',
-    label: 'LSP code intelligence',
-    description: 'Fixture',
-  });
-  const register = () =>
-    runWithNativeExecutionWorkspace(workspace, () =>
-      loadLspTools(preview, pool),
-    );
+  const register = (from = pool) =>
+    runWithNativeExecutionWorkspace(workspace, () => loadLspTools(from));
   try {
-    expect(register()).toEqual([]);
-    await registry.setEnabled('lsp-code-intelligence', true);
+    // No configured server: no tools.
+    expect(register(new LspPoolService(undefined))).toEqual([]);
     const tools = register();
     expect(tools.map(({ name }) => name)).toEqual([
       'lsp_definition',
@@ -145,13 +132,6 @@ test('the native tool list and retained handlers follow the preview and current 
     expect(readFileSync(journal, 'utf8').trim().split('\n')).toEqual([
       `start ${pathToFileURL(root).href}`,
     ]);
-    await registry.setEnabled('lsp-code-intelligence', false);
-    expect(register()).toEqual([]);
-    expect(await invoke('lsp_hover', position)).toMatchObject({
-      isError: true,
-      code: 'feature_preview_disabled',
-    });
-    await registry.setEnabled('lsp-code-intelligence', true);
     workspace.close();
     expect(await invoke('lsp_hover', position)).toMatchObject({
       isError: true,

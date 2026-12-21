@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type {
   LspOperation,
   LspPoolService,
@@ -34,95 +32,81 @@ function currentWorkspace() {
   return currentNativeExecutionWorkspace() ?? currentNativeForegroundRelay();
 }
 
-export function loadLspTools(
-  preview: FeaturePreviewSelector,
-  pool: LspPoolService,
-): ITool[] {
-  if (!currentWorkspace()?.workspaceRoot) return [];
-  return preview.select({
-    disabled: () => [],
-    enabled: () =>
-      LSP_OPERATIONS.map((operation) => ({
-        name: `lsp_${operation}`,
-        description: descriptions[operation],
-        replay: 'safe' as const,
-        parameters: {
-          type: 'object',
-          properties: {
-            path: {
-              type: 'string',
-              maxLength: 1024,
-              description: 'File path relative to the session workspace.',
-            },
-            ...(operation === 'diagnostics'
-              ? {}
-              : {
-                  line: {
-                    ...coordinateSchema,
-                    description: 'Zero-based line.',
-                  },
-                  character: {
-                    ...coordinateSchema,
-                    description: 'Zero-based UTF-16 character offset.',
-                  },
-                }),
-          },
-          required:
-            operation === 'diagnostics'
-              ? ['path']
-              : ['path', 'line', 'character'],
-          additionalProperties: false,
+/**
+ * Read-only code navigation for a native Project turn, offered only where the
+ * operator configured a language server. Graduated from the
+ * `lsp-code-intelligence` Feature Preview on 2026-12-21.
+ */
+export function loadLspTools(pool: LspPoolService): ITool[] {
+  if (!pool.configured() || !currentWorkspace()?.workspaceRoot) return [];
+  return LSP_OPERATIONS.map((operation) => ({
+    name: `lsp_${operation}`,
+    description: descriptions[operation],
+    replay: 'safe' as const,
+    parameters: {
+      type: 'object',
+      properties: {
+        path: {
+          type: 'string',
+          maxLength: 1024,
+          description: 'File path relative to the session workspace.',
         },
-        execute: (input: unknown) =>
-          preview.select({
-            disabled: async () => ({
-              isError: true,
-              ...new FeaturePreviewDisabledError(
-                'lsp-code-intelligence',
-                'LSP code intelligence',
-              ).refusal,
+        ...(operation === 'diagnostics'
+          ? {}
+          : {
+              line: {
+                ...coordinateSchema,
+                description: 'Zero-based line.',
+              },
+              character: {
+                ...coordinateSchema,
+                description: 'Zero-based UTF-16 character offset.',
+              },
             }),
-            enabled: async () => {
-              try {
-                const root = currentWorkspace()?.workspaceRoot;
-                if (!root)
-                  throw new LspFailure(
-                    'lsp_workspace_unavailable',
-                    'A current authorized workspace is required.',
-                  );
-                if (operation === 'diagnostics') {
-                  const parsed = fileInput.safeParse(input);
-                  if (!parsed.success) throw invalidInput();
-                  return {
-                    result: await pool.query(root, operation, parsed.data),
-                  };
-                }
-                const parsed = symbolInput.safeParse(input);
-                if (!parsed.success) throw invalidInput();
-                const { path, line, character } = parsed.data;
-                return {
-                  result: await pool.query(root, operation, {
-                    path,
-                    position: { line, character },
-                  }),
-                };
-              } catch (error) {
-                return {
-                  isError: true,
-                  code:
-                    error instanceof LspFailure
-                      ? error.code
-                      : 'lsp_workspace_unavailable',
-                  error:
-                    error instanceof LspFailure
-                      ? error.message
-                      : 'The language server is unavailable.',
-                };
-              }
-            },
+      },
+      required:
+        operation === 'diagnostics' ? ['path'] : ['path', 'line', 'character'],
+      additionalProperties: false,
+    },
+    execute: async (input: unknown) => {
+      try {
+        const root = currentWorkspace()?.workspaceRoot;
+        if (!root)
+          throw new LspFailure(
+            'lsp_workspace_unavailable',
+            'A current authorized workspace is required.',
+          );
+        if (operation === 'diagnostics') {
+          const parsed = fileInput.safeParse(input);
+          if (!parsed.success) throw invalidInput();
+          return {
+            result: await pool.query(root, operation, parsed.data),
+          };
+        }
+        const parsed = symbolInput.safeParse(input);
+        if (!parsed.success) throw invalidInput();
+        const { path, line, character } = parsed.data;
+        return {
+          result: await pool.query(root, operation, {
+            path,
+            position: { line, character },
           }),
-      })),
-  });
+        };
+      } catch (error) {
+        return {
+          isError: true,
+          code:
+            error instanceof LspFailure
+              ? error.code
+              : 'lsp_workspace_unavailable',
+          error:
+            error instanceof LspFailure
+              ? error.message
+              : 'The language server is unavailable.',
+        };
+      }
+    },
+  }));
 }
 
 function invalidInput(): LspFailure {

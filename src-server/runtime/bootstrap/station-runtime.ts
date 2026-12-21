@@ -1544,10 +1544,7 @@ export class StationRuntime {
         }),
     });
   private localV1GatewayPreview?: FeaturePreviewSelector;
-  private lspCodeIntelligence?: {
-    preview: FeaturePreviewSelector;
-    pool: LspPoolService;
-  };
+  private lspCodeIntelligence?: { pool: LspPoolService };
   private readonly stationAgentPromptPolicy?: ConstructorParameters<
     typeof VoltAgentFramework
   >[0];
@@ -2312,12 +2309,6 @@ export class StationRuntime {
             'Serve configured model routes to scoped clients on this host. Requests can spend provider credits.',
         });
         this.lspCodeIntelligence = {
-          preview: this.featurePreviews.bind({
-            id: 'lsp-code-intelligence',
-            label: 'LSP code intelligence',
-            description:
-              'Give native Project turns read-only code navigation using operator-configured language servers. Servers use host CPU and memory.',
-          }),
           pool: new LspPoolService(process.env.STATION_LSP_SERVERS),
         };
         const inspector = this.featurePreviews.bind({
@@ -6549,7 +6540,7 @@ export class StationRuntime {
         const existing = await loadProjectTools(slug, projectSlug);
         const lsp = this.lspCodeIntelligence;
         if (!lsp) return existing;
-        const scoped = loadLspTools(lsp.preview, lsp.pool);
+        const scoped = loadLspTools(lsp.pool);
         return scoped.length ? [...(existing ?? []), ...scoped] : existing;
       },
       memoryAdapters: this.memoryAdapters,

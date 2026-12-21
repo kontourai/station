@@ -2373,7 +2373,7 @@ verification as a bearer. An enabled gateway can spend credits on the default
 models of configured connections. Station resolves the model again at
 execution, and gateway responses and observations omit provider credentials.
 
-The `lsp-code-intelligence` preview uses the native Project turn's private
+LSP code intelligence uses the native Project turn's private
 workspace binding. The operator chooses an absolute server command and a root
 that resolves to the session workspace in the Station process environment. Tool callers
 cannot select either one. Station confines requested files and returned
