@@ -290,8 +290,7 @@ function htmlReplyCandidate(
 ): { candidate: Candidate; at: number } | null {
   const selection = htmlReplySelectionStore.get();
   if (
-    !selection ||
-    !selection.frame.isConnected ||
+    !selection?.frame.isConnected ||
     (container && !container.contains(selection.frame))
   )
     return null;

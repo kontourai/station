@@ -172,7 +172,9 @@ describe('capturing a selection', () => {
     const lead = textOf('#lead');
     select(lead, 'for '.length, lead, 'for rhythm'.length);
     const captured = captureCitableSelection(window.getSelection(), list);
-    expect(captured.ok && captured.selector.suffix).toBe(' Column Value alpha 1 ');
+    expect(captured.ok && captured.selector.suffix).toBe(
+      ' Column Value alpha 1 ',
+    );
     // A selection across a row reads its cells as separate words.
     select(textOf('#a'), 0, textOf('#v'), 1);
     const row = captureCitableSelection(window.getSelection(), list);
