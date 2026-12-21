@@ -1,0 +1,7 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/guides/knowledge.md","note":"Only addition: Codex bound-channel registration of computer tools with device tools and in the proof-route tool set.","inputs":["src-server/runtime/mcp/station-control-in-process.ts"]}
+  ]
+}
