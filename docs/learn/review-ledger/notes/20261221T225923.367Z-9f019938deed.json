@@ -1,0 +1,7 @@
+{
+  "revision": "bf9ad8ed0db7da9f4fcfe33fb4e99d24a1e1aaaf",
+
+  "notes": [
+    {"path":"docs/reference/station-docs.md","note":"Retire-previews lane (2026-12-21). Regenerated bundle: the only change is the Task workspace paragraph from docs/reference/station-docs.md, which now says GitHub Task updates and Jira and Linear work on personal Stations without a preview.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}
