@@ -1,0 +1,49 @@
+{
+  "revision": "9e81fa2567a0f1dfaee443cda04da3c2cd2d2c30",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Checked SettingsView and CommandPalette. Both pass the same locale to existing Settings projections. Navigation and action owners are unchanged.","inputs":["docs/architecture/module-map.md","src-ui/src/components/CommandPalette.tsx","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Checked the device registry addition and citation menu labels. Language stays separate from Return in chat, draft state and citation payloads. Native menus were not tested.","inputs":["docs/design/chat-composer.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/developer-surface.md","note":"Reviewed SectionNavigation. Language, direction and the all-sections label are optional. Developer retains the existing links and phone picker defaults.","inputs":["docs/design/developer-surface.md","src-ui/src/components/SectionNavigation.tsx"]},
+
+    {"path":"docs/design/placement.md","note":"Checked the new device enum against regionArrangement. It changes no layout fields, defaults, migration or panel restoration.","inputs":["docs/design/placement.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/design/settings-architecture.md","note":"Traced the device-only opt-in from DeveloperFeatures through LocaleProvider, SettingsView, AppearancePage and the palette. Verified Arabic persistence on reload and withdrawal in Chromium. Updated the search and preview descriptions.","inputs":["docs/design/settings-architecture.md","docs/reference/settings-deep-links.md","src-ui/src/components/SectionNavigation.tsx","src-ui/src/pages/AppearancePage.tsx","src-ui/src/views/SettingsView.tsx","src-ui/src/views/settings/DeveloperFeatures.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/settings-launch-triage.md","note":"Checked the dated inventory against the new catalog row. The new selector starts off and respects the independent Developer tools gate. The historical counts describe the original baseline.","inputs":["docs/design/settings-launch-triage.md","packages/contracts/src/device-settings.ts","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/design/shared-task-channels.md","note":"Reviewed the Language preview addition to Settings. Coordinator in #general and its opt-in remain in the same section with no change to Task delivery.","inputs":["docs/design/shared-task-channels.md","docs/user/settings.md"]},
+
+    {"path":"docs/design/troubleshoot-in-app.md","note":"Checked the localized fallback in RouteViewBoundary. Generic errors retain Troubleshoot beside Retry and access errors retain it in overflow with the same request data.","inputs":["docs/design/troubleshoot-in-app.md","src-ui/src/app-shell/RouteViewBoundary.tsx"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"Checked the Settings cross-reference. The new local language choice grants no agent tools or access and leaves the Station preview section intact.","inputs":["docs/guides/agent-efficiency.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/browser-workspace.md","note":"Inspected SettingsView changes. Browser and device grants remain in Advanced and retain their authorization and configuration paths.","inputs":["docs/guides/browser-workspace.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/guides/desktop-tray.md","note":"Checked CommandPalette. Locale only reaches the Settings projection. The quit command and tray shortcut are unchanged.","inputs":["docs/guides/desktop-tray.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"Checked the device preview route and Settings instructions. Developer tools and a non-off language choice are both required. No Station-wide registration, permissions or background service added.","inputs":["docs/guides/feature-previews.md","docs/user/settings.md"]},
+
+    {"path":"docs/guides/keyboard-shortcuts.md","note":"Checked the palette Settings projection against shortcut and search instructions. Titles can change, while original keywords, shortcuts and command destinations remain available.","inputs":["docs/guides/keyboard-shortcuts.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/guides/starter-work.md","note":"Checked the device contract addition. The language preference leaves first-run progress, detection and starter work actions unchanged.","inputs":["docs/guides/starter-work.md","packages/contracts/src/device-settings.ts"]},
+
+    {"path":"docs/patterns/frontend.md","note":"Traced the typed catalogs, lazy imports, regional formatting, bidi isolation and pseudo-locale guard. Chromium exercised language switching, reload, localized search and a failed download. No native speaker or assistive technology qualification.","inputs":["docs/patterns/frontend.md"]},
+
+    {"path":"docs/plans/whole-app-ux-campaign.md","note":"Reviewed the preferences inventory. The catalog still owns row identities, including experimental-language. The UX campaign scope and evidence responsibilities are unchanged.","inputs":["docs/plans/whole-app-ux-campaign.md","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Checked the palette consumer change. Localized Settings details leave the SDK shortcut reservations, command contribution interface and account preference boundary intact.","inputs":["docs/reference/sdk.md","src-ui/src/components/CommandPalette.tsx"]},
+
+    {"path":"docs/reference/settings-deep-links.md","note":"Checked the generated experimental-language row against the device contract, search visibility, highlight gate and developer-tools destination. No URL or configuration keys depend on translation.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Reviewed SettingsView. Language affects navigation, search and presentation. Usage sharing choices, consent checks and save handling are unchanged.","inputs":["docs/reference/usage-telemetry.md","src-ui/src/views/SettingsView.tsx"]},
+
+    {"path":"docs/user/appearance.md","note":"Checked AppearancePage scope messages and the Settings text-size target. The default English label, existing English search term and navigation still apply. The preview translates its display name.","inputs":["docs/user/appearance.md","src-ui/src/pages/AppearancePage.tsx"]},
+
+    {"path":"docs/user/settings.md","note":"Checked the default-off selector against the device registry and Developer tools. In isolated Chromium, verified Spanish device matching, Japanese and Arabic selection, reload, translated search, English fallback on download failure and disabling. Most controls remain English.","inputs":["docs/user/settings.md","packages/contracts/src/device-settings.ts","src-ui/src/components/SectionNavigation.tsx","src-ui/src/views/settings/settings-catalog.ts"]},
+
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Compared SettingsView changes with the diagnostics guidance. The bundle action, warning, download and sharing flow remain unchanged.","inputs":["packages/shared/src/troubleshoot-playbook.md","src-ui/src/views/SettingsView.tsx"]}
+  ]
+}
