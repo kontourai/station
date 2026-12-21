@@ -186,6 +186,29 @@ service rechecks the selection, inventory revision and event sequences
 before applying the result. It resolves local adapter bindings at delivery.
 Agent run lists skip the extra queries.
 
+Session list calls with the same authority and scope [share one build](../../../src-server/services/orchestration/session-read-coalescer.ts).
+The key covers the deployment mode, principal, tenant authority, home
+possession, selected thread ids and newest limit. The caller's declared
+purpose is not part of the key. A call never joins a build that has already
+started, because that build may predate the caller's own write, a peer's
+write or a permission change. It joins the waiting batch instead. That batch
+starts in a microtask, or when the running build finishes. Each key
+therefore has at most one running build, and every result reflects the state
+after its caller arrived. One caller receives the build itself. Every other
+caller receives a copy made before any of them resumes. Cancelling one call
+rejects only that call. The build stops when every caller has left. A key
+does not admit a new build until the stopped build finishes.
+
+No list result is kept after its build. The per-thread projection cache
+remains the only reuse. It saves the projection of a thread whose latest
+event sequence has not moved, never its permissions. Each build takes a new
+listing snapshot and applies live permissions, receipts, archive state,
+wake-ups and in-memory turn state. These can change without advancing a
+revision. A build therefore refolds only changed threads, and a batch of
+callers runs one build. [Coalescing tests](../../../src-server/services/orchestration/__tests__/session-read-model-coalescing.test.ts)
+cover concurrent and arriving callers, peer writes, ownership changes,
+cancellation and result isolation.
+
 [Conversation history](../../../src-server/services/orchestration/conversation-history-read-service.ts)
 uses the same worker. It first [ranks rows](../../../src-server/services/orchestration/conversation-history-query.ts)
 by owner, tenant, Environment and conversation. The service hydrates the
