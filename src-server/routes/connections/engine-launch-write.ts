@@ -3,8 +3,6 @@ import type { Context } from 'hono';
 import { managedEngineBinaryPathLocked } from '../../security/managed-engine-limits.js';
 import { connectionEnvChangesExecution } from '../../services/connections/connection-env.js';
 import { connectionBinaryPath } from '../../services/connections/engine-program.js';
-import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import { refuseUngrantedCommandChoice } from '../working-directory-authority.js';
 
 const PROGRAM_PATH_HELP =
@@ -13,36 +11,15 @@ const PROGRAM_PATH_HELP_WINDOWS =
   'Enter the full path to the program, like C:\\Users\\you\\AppData\\Roaming\\npm\\claude.exe.';
 
 /**
- * The typed refusal for a program change while the `engine-launch-settings`
- * preview is off (docs/guides/feature-previews.md): 404 with the preview's id
- * and where to turn it on, built from the shared authored refusal.
- */
-function previewDisabledRefusal(c: Context): Response {
-  return c.json(
-    {
-      ...new FeaturePreviewDisabledError(
-        'engine-launch-settings',
-        'Engine program and environment',
-      ).refusal,
-      persisted: false,
-    },
-    404,
-  );
-}
-
-/**
- * Whether a write to an engine's launch settings may go ahead. `preview` is the
- * `engine-launch-settings` Feature Preview, read now: with it off, or with no
- * live binding at all, a change to the program is refused, and a value sent
- * back unchanged still passes. The command-authority check below does not
- * depend on the preview.
+ * Whether a write to an engine's launch settings may go ahead. A value sent
+ * back unchanged always passes; a changed program, or a code-affecting
+ * environment change, needs permission to run commands.
  */
 export function engineLaunchWriteRefusal(
   c: Context,
   engine: string,
   incoming: Record<string, unknown> | undefined,
   current: Record<string, unknown> | undefined,
-  preview: FeaturePreviewSelector | undefined,
 ): Response | undefined {
   const submittedPath = incoming?.binaryPath;
   const currentPath = current?.binaryPath;
@@ -58,17 +35,6 @@ export function engineLaunchWriteRefusal(
     (submittedPath === '' &&
       currentPath !== undefined &&
       savedPath === undefined);
-
-  // The capability is the preview's: while it is off, choosing or clearing a
-  // program is not offered, before any other check. Environment writes are not
-  // part of it and keep their own checks below.
-  if (
-    !unchanged &&
-    hasConfigurableEngineProgram(engine) &&
-    (submittedPath !== undefined || currentPath !== undefined) &&
-    !(preview?.select({ enabled: () => true, disabled: () => false }) ?? false)
-  )
-    return previewDisabledRefusal(c);
 
   if (
     !unchanged &&

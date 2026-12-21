@@ -727,7 +727,6 @@ removed, or kept for a stated reason
 | `send-and-start-another` | Send and start another | Send from the chat dock and keep a fresh draft open with the same setup. | While the new draft is open, its text stays until Station accepts the first send. If you leave, the notice points to the chat. |
 | `continue-in-project` | Save to Project | Adds **Save to Project…** to a chat’s More menu and **Setup recommendations** to a new Project. | Review the drafted Task or Project before creating it. Saving leaves the original chat available. |
 | `prompt-links` | Prompt links | Opens a new chat draft from a link, and adds **Copy link to this draft** to the start composer’s **⋯** menu. | A link fills the draft; you read it and press **Start**. Turning it off makes Station ignore such links. |
-| `engine-launch-settings` | Engine program and environment | Adds **Program** under Advanced on a Claude Code, Codex, Muse Code or GitHub Copilot SDK page, and write-only **Environment** variables under **Runs through** on a Claude Code or Codex page ([details](#engine-program-and-environment)). | Choosing a program is the preview's: with it off, the controls are hidden and a change to an engine's program is refused from the CLI and API as well, and a program already saved stays in force. Environment variables keep their own rules either way. Changing a program or a code-affecting variable always needs permission to run commands, with the preview on or off. A program that cannot run blocks the engine instead of falling back. |
 | `continue-unattended-after-restart` | Continue unattended work after restart | After a restart, continues Task and delegated work the restart cut off, once, with the restart note, oldest Task first. | Starts an agent turn per interrupted turn on its own; never for your chats, Automations or Tasks that are done, canceled or blocked. Waits for engine-start capacity. |
 | `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
 | `security-posture` | Security posture and audit | Lets the operator [inspect live security settings and verified audit events](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#security) with the CLI or HTTP API. | Each read verifies the full local log. Turning this off stops reads and leaves unattended grant auditing and revocation active. |
@@ -1045,35 +1044,6 @@ When a link opens:
 
 A link works for a browser that is signed in to the Station it names. The
 desktop and phone apps don’t open prompt links.
-
-<a id="engine-program-and-environment"></a>
-
-**Engine program and environment** (`engine-launch-settings`): on an engine's
-page, **Advanced** can name the program the engine starts, and **Runs through**
-lists the engine's environment variables by name. Both change what Station
-runs, so they are off until you turn the preview on.
-
-- **Program** (Claude Code, Codex, Muse Code, GitHub Copilot SDK). An
-  organization's locked pin comes first, then the program you set, then the
-  organization's unlocked pin, then Station's own search for the program by
-  name. A program you set that is missing, not runnable or not a full path stops
-  that engine and shows **Program not found**; Station does not start a
-  different program instead. Claude Code starts a program you set even when it
-  is older than the Claude Code bundled with Station.
-- **Environment** (Claude Code, Codex). Values are write-only: Station shows
-  names, never values. You can add or replace a variable whose name ends in
-  `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `PAT` and keep the
-  others. Adding, changing or removing any other variable, or changing the
-  program, asks you to enter the remaining values again, because it can change
-  where a credential goes or what runs.
-
-With the preview off, Station refuses to change an engine's program, from
-these controls, the CLI or the API, and says to turn the preview on; a program
-already saved keeps working, and sending it back unchanged is not a change.
-The engine page shows install steps for a missing program, as it did before,
-with a line pointing to the preview. The preview grants nothing: with it on,
-Station still refuses a program or environment change from a device that cannot
-run commands.
 
 **Continue after restart**: when Station
 restarts while an agent is working, the chat marks the cut-off turn ("Station

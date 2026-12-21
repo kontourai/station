@@ -492,11 +492,11 @@ at every consuming branch and never a cached boot value (lines 89–93), but
   `createModel`, and uses the AI SDK engine only when `runtime` is `ai-sdk`
   and the preview is on. Turning the preview off triggers the existing agent
   reload. Running agents keep their engine until they are rebuilt.
-- Refuse writes of `runtime: "ai-sdk"` while the preview is off, as
-  `engine-launch-settings` refuses its values
-  ([engine-launch-write.ts](../../src-server/routes/connections/engine-launch-write.ts),
-  lines 20–60). A saved `ai-sdk` value with the preview off boots VoltAgent
-  and reports why.
+- Refuse writes of `runtime: "ai-sdk"` while the preview is off, the way
+  the retired `engine-launch-settings` preview once refused program changes
+  in [engine-launch-write.ts](../../src-server/routes/connections/engine-launch-write.ts).
+  A saved `ai-sdk` value with the preview off boots VoltAgent and reports
+  why.
 
 ### 8.2 Step limits
 

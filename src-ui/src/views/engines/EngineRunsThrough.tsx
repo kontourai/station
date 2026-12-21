@@ -60,8 +60,8 @@ export function EngineRunsThrough({
   /** Save a config change, such as the environment editor's; true when it saved. */
   onConfigChange: (config: Record<string, unknown>) => Promise<boolean>;
   /**
-   * Offer the write-only environment editor (the `engine-launch-settings`
-   * Feature Preview). Off, the card is what it was before the editor.
+   * Offer the write-only environment editor (the host lists
+   * `engine-launch-settings` as on). Off, the card is what it was before it.
    */
   showEnvironment?: boolean;
   saving: boolean;

@@ -141,7 +141,6 @@ import {
 } from '../../services/connections/engine-proxy-routing.js';
 import { parseTrustedConsentOrigin } from '../../services/consent/consent-origin.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import {
   appConfigUpdateSchema,
   errorMessage,
@@ -440,10 +439,6 @@ export function createConfigRoutes(
       'id' | 'capabilities'
     >[];
   },
-  // The `engine-launch-settings` Feature Preview. Without it, a change to an
-  // engine's program is refused as the preview being off; the command check
-  // does not depend on it.
-  engineLaunchPreview?: FeaturePreviewSelector,
 ) {
   const app = new Hono();
   const logLevelEdits = new LogLevelEditService(configLoader);
@@ -1267,7 +1262,6 @@ export function createConfigRoutes(
                 id,
                 after[id]?.config,
                 before[id]?.config,
-                engineLaunchPreview,
               );
               if (refused) throw new EngineLaunchWriteRefused(refused);
             }

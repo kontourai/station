@@ -67,3 +67,31 @@ custom option under **Add engine**, which also lists the engines publishers
 put in the public Agent Client Protocol registry. What an engine accepts from
 Station, such as Station’s tools, skills and images, differs by engine. The
 engine’s page under **Customize → Engines** shows what applies to it.
+
+<a id="engine-program-and-environment"></a>
+
+## Choose the program and environment
+
+On an engine's page, **Advanced** can name the program the engine starts, and
+**Runs through** lists the engine's environment variables by name. Both
+change what Station runs, so changing either needs permission to run
+commands.
+
+- **Program** (Claude Code, Codex, Muse Code, GitHub Copilot SDK). An
+  organization's locked pin comes first, then the program you set, then the
+  organization's unlocked pin, then Station's own search for the program by
+  name. A program you set that is missing, not runnable or not a full path stops
+  that engine and shows **Program not found**; Station does not start a
+  different program instead. Claude Code starts a program you set even when it
+  is older than the Claude Code bundled with Station.
+- **Environment** (Claude Code, Codex). Values are write-only: Station shows
+  names, never values. You can add or replace a variable whose name ends in
+  `KEY`, `TOKEN`, `SECRET`, `PASSWORD`, `CREDENTIAL` or `PAT` and keep the
+  others. Adding, changing or removing any other variable, or changing the
+  program, asks you to enter the remaining values again, because it can change
+  where a credential goes or what runs.
+
+Sending a saved program back unchanged is not a change. Station refuses a
+program or environment change from a device that cannot run commands. See
+[the connections guide](https://github.com/kontourai/station/blob/main/docs/guides/connections.md#choose-the-program-and-manage-environment-values)
+for the API and managed-policy details.
