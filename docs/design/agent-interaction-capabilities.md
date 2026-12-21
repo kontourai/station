@@ -1,7 +1,8 @@
 # Agent browser and computer access
 
 Status: Proposal — unscheduled; no tracking issue as of 2026-10-20.
-The common capability layer below is not implemented.
+The common capability layer below is not implemented. A first,
+operator-attended Computer access slice is (see Current implementation).
 
 ## User experience
 
@@ -48,10 +49,21 @@ operator's computer.
   qualification remains separate from fixture evidence. See the
   [Device guide](../guides/mobile-device-workspace.md).
   This does not implement a general desktop computer-use backend.
+- [Computer access](../guides/computer-access.md) lets one operator-started,
+  bound Session observe and optionally click, scroll and type in one native
+  window the operator selects in **Settings › Advanced › Computer access**
+  (default off; personal Station on macOS, Windows or Linux X11). A
+  user-installed Cua Driver runs as a private bounded runtime whose manifest
+  names only that `{pid, window_id}`. The live view reuses the shared
+  live-surface lease for human takeover. Typing is limited to element rows
+  of the Agent's own fresh snapshot; there is no raw keyboard, desktop-wide
+  capture, multi-window process or command pass-through. It is an Agent
+  capability through Station tools, not an Agent-editor setting.
 - Codex can use the Station browser and Device tools through a default-off
   [bound-channel preview](../decisions/browser-agent-actions-and-bound-channel.md).
-  The editor setting alone does not enable it. General computer access and
-  managed Station browser delivery remain proposed.
+  The editor setting alone does not enable it. General (unattended,
+  desktop-wide or Agent-editor) computer access and managed Station browser
+  delivery remain proposed.
 
 ## Backend resolution
 

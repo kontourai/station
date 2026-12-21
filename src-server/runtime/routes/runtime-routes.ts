@@ -78,6 +78,8 @@ import {
 } from '../../routes/automation-chat-held-refusal.js';
 import { createBrowserRoutes } from '../../routes/browser.js';
 import { createBrowserAgentRoutes } from '../../routes/browser-agent.js';
+import { createComputerAccessRoutes } from '../../routes/computer-access.js';
+import { createComputerAgentRoutes } from '../../routes/computer-agent.js';
 import { createDeviceAgentRoutes } from '../../routes/device-agent.js';
 import { createDeviceArtifactRoutes } from '../../routes/device-artifacts.js';
 import { createDeviceHostRoutes } from '../../routes/device-hosts.js';
@@ -101,6 +103,7 @@ import { createSourceGrantExportRoutes } from '../../routes/operations/source-gr
 import { createHtmlReplyRoutes } from '../../routes/orchestration/html-replies.js';
 import { createTaskReviewCaptureRoutes } from '../../routes/orchestration/task-review-captures.js';
 import { createWorkFollowUpRoutes } from '../../routes/orchestration/work-follow-up.js';
+import { isNonPersonCaller } from '../../routes/plugins/plugin-person-approval.js';
 import { createProjectMembershipRoutes } from '../../routes/projects/project-membership-routes.js';
 import { createProjectRoomRoutes } from '../../routes/projects/project-room-routes.js';
 import { createProjectSharedTaskRoutes } from '../../routes/projects/project-shared-tasks.js';
@@ -190,6 +193,12 @@ import {
 } from '../../services/browser/browser-service.js';
 import { BrowserSessionError } from '../../services/browser/browser-session-registry.js';
 import { suggestLocalTargets } from '../../services/browser/local-port-scanner.js';
+import { ComputerAccessService } from '../../services/computer/computer-access-service.js';
+import {
+  defaultComputerHostProbeDeps,
+  probeComputerHost,
+} from '../../services/computer/computer-host.js';
+import { createCuaDriverLauncher } from '../../services/computer/cua-driver-runtime.js';
 import type { NativeSurfaceRegistry } from '../../services/connections/native-surface-registry.js';
 import type { RelayInvitationOwner } from '../../services/connections/relay-invitation-owner.js';
 import {
@@ -6342,6 +6351,60 @@ export function configureRuntimeRoutes(
                     localProjectIdFor(context.projectService, identity),
                 }
               : undefined,
+        }),
+      );
+    }
+    // Computer access: one operator-approved native window per Agent
+    // session, through a user-installed Cua Driver. Default off; personal
+    // hosts only, operator only, and never offered to a tenant runtime.
+    if (liveSurfaceRegistry && deviceShareAccess) {
+      const computerSurfaces = liveSurfaceRegistry;
+      const operatorAccess = deviceShareAccess;
+      const computerHome = join(
+        context.configLoader.getProjectHomeDir(),
+        'computer-access',
+      );
+      const computerProbe = defaultComputerHostProbeDeps({ hosted: false });
+      const computerAccess = new ComputerAccessService({
+        stationHome: context.configLoader.getProjectHomeDir(),
+        launcher: createCuaDriverLauncher({
+          manifestDir: join(computerHome, 'manifests'),
+        }),
+        probeHost: (runDriver) => probeComputerHost(computerProbe, runDriver),
+        surfaces: computerSurfaces,
+        isOperatorRequest: async (request) =>
+          !isNonPersonCaller(request) &&
+          (await operatorAccess.authorizeOperator(request)) === true,
+        onError: (message, error) =>
+          context.logger.warn(message, {
+            error: error instanceof Error ? error.message : String(error),
+          }),
+      });
+      context.app.route(
+        '/api/computer-access',
+        createComputerAccessRoutes({
+          service: computerAccess,
+          authorizeOperator: async (request) =>
+            (await operatorAccess.authorizeOperator(request)) === true,
+          isRequestPrincipalCurrent,
+        }),
+      );
+      context.app.route(
+        '/api/computer-agent',
+        createComputerAgentRoutes({
+          service: computerAccess,
+          isInternalRequest: isStationInternalRequest,
+          resolveCaller: (request) =>
+            resolveStationControlCallerForRequest(
+              request,
+              resolveStationControlCallerRecord,
+            ),
+          isOperatorPrincipal: (id) => id === LOCAL_OPERATOR_PRINCIPAL_ID,
+          networkRestrictedSession: (sessionId) =>
+            sessionNetworkRestricted(
+              context.orchestrationEventStore,
+              sessionId,
+            ),
         }),
       );
     }

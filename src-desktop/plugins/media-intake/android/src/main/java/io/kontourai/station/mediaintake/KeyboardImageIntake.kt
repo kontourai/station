@@ -78,6 +78,7 @@ object KeyboardImageIntake {
 
   @JvmStatic
   fun connection(view: WebView, original: InputConnection, info: EditorInfo): InputConnection {
+    SelectionCite.inputOpened(view, info)
     if (Build.VERSION.SDK_INT < 25 ||
         info.inputType and android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE == 0) return original
     val mimeTypes = arrayOf("image/png", "image/jpeg", "image/gif", "image/webp")

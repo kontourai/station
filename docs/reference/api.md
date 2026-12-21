@@ -11814,6 +11814,22 @@ Owners: [review routes](../../src-server/routes/orchestration/task-review.ts),
 [runtime route tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts)
 exercise the composed runtime and plan editing.
 
+### Computer access
+
+On a personal host, `/api/computer-access/*` is the operator's own surface:
+`GET /status` (`?recheck=1` re-probes the host), `POST /settings` with exactly
+`{"enabled": boolean}`, `GET /windows`, `POST /requests/:id/approve` with
+`{pid, windowId, control}`, `POST /requests/:id/decline` and
+`POST /bindings/:id/revoke`. Every route, reads included, requires
+`terminal:operate`, a current operator credential and a person; Station's
+agent callers are refused with `person-approval-required`. The Agent side,
+`POST /api/computer-agent/:operation` (`request`, `status`, `screenshot`,
+`act`), answers 404 to anything but Station's own internal tool requests and
+re-derives a bound operator caller each time. Owners:
+[operator routes](../../src-server/routes/computer-access.ts),
+[agent routes](../../src-server/routes/computer-agent.ts). See
+[Computer access](../guides/computer-access.md).
+
 ### Device lab
 
 On a personal host, the **Device lab** preview offers

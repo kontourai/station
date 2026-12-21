@@ -1,0 +1,7 @@
+{
+  "revision": "9390e273ff23d680611d143ccc54fdbabff0d5cb",
+
+  "notes": [
+    {"path":"docs/reference/contracts.md","note":"Edited the engine-tool-phrases entry for OpenCode's execute; checked against engine-tool-phrases.ts and its tests.","inputs":["docs/reference/contracts.md"]}
+  ]
+}

@@ -66,6 +66,12 @@ export const STATION_TOOL_FAMILY_MEMBERS = {
     'settle_conversation',
     'wait_session',
   ],
+  Computer: [
+    'computer_act',
+    'computer_request_access',
+    'computer_screenshot',
+    'computer_status',
+  ],
   Devices: [
     'device_capture_to_task',
     'device_close',
