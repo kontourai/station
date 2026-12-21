@@ -10,7 +10,6 @@ import type { TaskRecord } from '@kontourai/station-contracts/task-graph';
 import type { WorktreeSessionMetadata } from '@kontourai/station-contracts/workspace-isolation';
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
-import { createLogger } from '../../../utils/logger.js';
 import { createTaskBenchmarkRoutes } from '../task-benchmark-routes.js';
 
 const makeTempDir = trackTempDirs();

@@ -4,7 +4,6 @@
  * `OrchestrationService` over a real `EventStore`, the real run store and
  * runner. Only the engines are deterministic fakes.
  */
-import { join } from 'node:path';
 import type {
   TaskBenchmarkReplayArmRequest,
   TaskBenchmarkReplayEnginesView,
