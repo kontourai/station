@@ -133,7 +133,7 @@ function ReportedTokens({
         showValues
         hint={
           top.length < rows.length
-            ? `Showing ${top.length} of ${rows.length} groups for this period. Expand below for all rows.`
+            ? `Showing ${top.length} of ${rows.length} groups. See all in Tokens & costs.`
             : 'Select a bar for the breakdown.'
         }
         marks={top.map(({ row, value }) => ({
@@ -203,7 +203,11 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
   const coverage = error ? [] : (data?.coverage ?? []);
   const hasGap =
     coverage.length === 0 || coverage.some((item) => item.state !== 'complete');
-  const hasEstimate = data?.rows.some(
+  const rows = data?.rows ?? [];
+  const hasCost = rows.some(
+    (row) => row.reportedCost || row.reportedCostBuckets?.length,
+  );
+  const hasEstimate = rows.some(
     (row) =>
       row.estimatedCost ||
       row.estimatedCostBuckets?.length ||
@@ -276,19 +280,16 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
         />
       ) : (
         <>
-          <ReportedTokens rows={data?.rows ?? []} group={groupBy} />
-          <TokenCostDetails>
+          <ReportedTokens rows={rows} group={groupBy} />
+          <TokenCostDetails hasCost={hasCost}>
             <EstimatedCostsSetting />
-            {showEstimates && !!data?.rows.length && !hasEstimate && (
-              <p>
-                Estimates need matching rates and token counts. None were
-                available for this selection.
-              </p>
+            {showEstimates && rows.length > 0 && !hasEstimate && (
+              <p>Estimates need matching rates and token counts.</p>
             )}
             <UsageTable
               label="Tokens & costs"
               key={JSON.stringify([scopeKey, groupBy, days])}
-              rows={data?.rows ?? []}
+              rows={rows}
               rowKey={(row) => row.key}
               heading={{
                 label: groupLabels[groupBy],
@@ -310,18 +311,28 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
                 { label: 'Output', cell: (row) => tokens(row.outputTokens) },
                 {
                   label: 'Cache read',
+                  hidden: !rows.some(
+                    (row) => row.cacheReadTokens !== undefined,
+                  ),
                   cell: (row) => tokens(row.cacheReadTokens),
                 },
                 {
                   label: 'Cache write',
+                  hidden: !rows.some(
+                    (row) => row.cacheWriteTokens !== undefined,
+                  ),
                   cell: (row) => tokens(row.cacheWriteTokens),
                 },
                 {
                   label: 'Reasoning',
+                  hidden: !rows.some(
+                    (row) => row.reasoningTokens !== undefined,
+                  ),
                   cell: (row) => tokens(row.reasoningTokens),
                 },
                 {
                   label: 'Reported cost',
+                  hidden: !hasCost,
                   cell: (row) =>
                     cost(row.reportedCost, row.reportedCostBuckets),
                 },
@@ -333,7 +344,6 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
                 },
               ]}
             />
-            <p>Compaction details show summary tokens separately.</p>
           </TokenCostDetails>
           {!!data?.taskOutcomes?.length && (
             <section aria-labelledby="usage-task-outcomes-title">
@@ -440,7 +450,9 @@ export function UsageRollupPanel({ embedded = false }: { embedded?: boolean }) {
           closeLabel="Close usage receipts"
           onClose={() => setShowReceipts(false)}
         >
-          <p>Account charge: Not reported</p>
+          <p>
+            Receipts show engine usage. Check your provider account for charges.
+          </p>
           {(data?.receipts ?? []).map((receipt) => (
             <UsageReceiptRecord
               key={JSON.stringify([receipt.stationId, receipt.id])}

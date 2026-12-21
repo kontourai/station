@@ -43,6 +43,7 @@ test('Usage compares the selected period and group, keeping missing values and e
             : Array.from({ length: 7 }, (_, i) => ({
                 key: `model:LongModelIdentifierWithoutBreaks-${i}`,
                 inputTokens: i + 1,
+                cacheReadTokens: i === 0 ? 0 : undefined,
                 reportedCostBuckets: [
                   { currency: 'USD', amount: 0 },
                   { currency: 'EUR', amount: 12.25 },
@@ -74,7 +75,9 @@ test('Usage compares the selected period and group, keeping missing values and e
     });
     const button = (name: string) =>
       page.getByRole('button', { name, exact: true });
-    await browserExpect(button('Claude Code 132 tokens')).toBeVisible();
+    await browserExpect(
+      button('Claude Code 132 tokens').locator('.brand-icon svg'),
+    ).toBeVisible();
     await page.getByRole('radio', { name: '7 days' }).tap();
     await button('Claude Code 42 tokens').tap();
     await browserExpect(page.getByRole('tooltip')).toContainText(
@@ -96,6 +99,14 @@ test('Usage compares the selected period and group, keeping missing values and e
       page.getByRole('columnheader', { name: 'Estimate' }),
     ).toHaveCount(0);
     await browserExpect(page.getByText('Not configured')).toHaveCount(0);
+    await browserExpect(
+      page.getByText(/No engine reported cost/),
+    ).toBeVisible();
+    await browserExpect(page.getByRole('columnheader')).toHaveText([
+      'Provider',
+      'Input',
+      'Output',
+    ]);
     await estimateSwitch.tap();
     await browserExpect(
       page.getByText(/Estimates need matching rates/),
@@ -112,6 +123,9 @@ test('Usage compares the selected period and group, keeping missing values and e
     await button('Tokens & costs').tap();
     const table = page.getByRole('table', { name: 'Tokens & costs' });
     await browserExpect(table.getByRole('rowheader')).toHaveCount(5);
+    await browserExpect(
+      table.getByRole('columnheader', { name: 'Cache read' }),
+    ).toBeVisible();
     const next = button('Next rows in Tokens & costs');
     await next.tap();
     await browserExpect(table.getByRole('rowheader')).toHaveCount(2);

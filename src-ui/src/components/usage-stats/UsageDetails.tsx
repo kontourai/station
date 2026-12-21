@@ -26,10 +26,21 @@ export function UsageDetails({
   );
 }
 
-export function TokenCostDetails({ children }: { children: ReactNode }) {
+export function TokenCostDetails({
+  children,
+  hasCost,
+}: {
+  children: ReactNode;
+  hasCost: boolean;
+}) {
   return (
     <UsageDetails label="Tokens & costs">
-      <p>A dash (—) means not reported. Engine costs can be partial.</p>
+      <p>
+        A dash (—) means not reported.{' '}
+        {hasCost
+          ? 'Engine costs can be partial.'
+          : 'No engine reported cost for these rows.'}
+      </p>
       {children}
       <p>
         Check your provider account for actual charges, subscription fees and

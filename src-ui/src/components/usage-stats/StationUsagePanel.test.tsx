@@ -67,12 +67,16 @@ test('operator breakdown preserves measured zero, unknown attribution, and hides
   fireEvent.click(screen.getByRole('button', { name: 'View station usage' }));
   fireEvent.click(screen.getByText('Tokens & costs'));
   expect(screen.getByText(/Check your provider account/)).toBeTruthy();
+  expect(screen.getByText(/No engine reported cost/)).toBeTruthy();
+  expect(
+    screen.queryByRole('columnheader', { name: 'Cache write' }),
+  ).toBeNull();
   const provider = screen.getByRole('row', { name: /^codex/ });
   expect(
     within(provider)
       .getAllByRole('cell')
       .map((cell) => cell.textContent),
-  ).toEqual(['1', '10', '0', '25', '—', '—', '—']);
+  ).toEqual(['1', '10', '0', '25']);
   expect(
     screen.getByRole('row', { name: /^Unknown \/ unallocated/ }).textContent,
   ).toContain('——');

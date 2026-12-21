@@ -275,5 +275,6 @@ test('keeps Task workflow state, retail equivalent, engine cost and unknown acco
   expect(receipts.getByText('https://provider.example/pricing')).toBeTruthy();
   expect(receipts.getByText('tariff-1')).toBeTruthy();
   expect(receipts.getByText('provider-direct')).toBeTruthy();
-  expect(screen.getByText(/Account charge: Not reported/)).toBeTruthy();
+  expect(receipts.getByText(/Receipts show engine usage/)).toBeTruthy();
+  expect(receipts.queryByText(/Account charge: Not reported/)).toBeNull();
 });

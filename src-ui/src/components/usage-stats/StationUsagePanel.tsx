@@ -90,6 +90,7 @@ export function StationUsagePanel({
   if (sort === 'Name') rows.sort((a, b) => a.label.localeCompare(b.label));
   if (sort === 'Reported cost')
     rows.sort((a, b) => (b.reportedCostUsd ?? -1) - (a.reportedCostUsd ?? -1));
+  const hasCost = rows.some((row) => row.reportedCostUsd !== undefined);
   const peak = rows.reduce((max, row) => Math.max(max, row.messages), 1);
   return (
     <section
@@ -239,7 +240,7 @@ export function StationUsagePanel({
                 }
               />
             )}
-            <TokenCostDetails>
+            <TokenCostDetails hasCost={hasCost}>
               <UsageTable
                 key={JSON.stringify([group, search, sort])}
                 label="Tokens & costs"
@@ -267,6 +268,11 @@ export function StationUsagePanel({
                   },
                   {
                     label: 'Cache read',
+                    hidden: !rows.some(
+                      (row) =>
+                        row.tokenReports?.cacheRead &&
+                        row.cacheReadTokens !== undefined,
+                    ),
                     cell: (row) =>
                       row.tokenReports?.cacheRead
                         ? (row.cacheReadTokens?.toLocaleString() ?? '—')
@@ -274,6 +280,11 @@ export function StationUsagePanel({
                   },
                   {
                     label: 'Cache write',
+                    hidden: !rows.some(
+                      (row) =>
+                        row.tokenReports?.cacheWrite &&
+                        row.cacheWriteTokens !== undefined,
+                    ),
                     cell: (row) =>
                       row.tokenReports?.cacheWrite
                         ? (row.cacheWriteTokens?.toLocaleString() ?? '—')
@@ -281,11 +292,14 @@ export function StationUsagePanel({
                   },
                   {
                     label: 'Reported cost',
+                    hidden: !hasCost,
                     cell: (row) => amount(row.reportedCostUsd),
                   },
                   {
                     label: 'Estimate',
-                    hidden: !showEstimates,
+                    hidden:
+                      !showEstimates ||
+                      !rows.some((row) => row.estimatedCostUsd !== undefined),
                     cell: (row) =>
                       formatUsdBreakdown(
                         undefined,
