@@ -277,6 +277,7 @@ describe('feature preview routes', () => {
       'hidden-warnings',
       'attention-snooze',
       'conversation-resolution',
+      'appearance-studio',
     ];
     const personal = [
       'browser-experience',

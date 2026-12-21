@@ -8305,13 +8305,14 @@ where applicable and `ClientRequestOptions`. Library hooks
 `useCustomAppearanceLibraryMutation(requestScope)` use a separate library
 revision and authority-partitioned cache. Mutations use `save`, `update` or
 `remove`; they refresh that library cache without applying an appearance.
-A disabled or older host returns 404 and the caller must show that the new
-operation is unavailable. `useFeaturePreviewsQuery(apiBase, config,
+An older host, or one from before December 21, 2026 with the Appearance studio
+preview off, returns 404 and the caller must show that the new operation is
+unavailable. `useFeaturePreviewsQuery(apiBase, config,
 requestScope)` accepts an optional captured authority scope for protected
 cross-surface reads and partitions its cache by that authority.
 
 A personal save can select a built-in scene or an embedded background
-without enabling Appearance studio. Pass the existing palette, CSS and
+without the studio's style controls. Pass the existing palette, CSS and
 other visual settings to keep them. The host replaces the complete appearance.
 A saved null clears the background even on a home that starts in River valley.
 

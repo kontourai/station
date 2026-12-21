@@ -4259,12 +4259,13 @@ Every route but GET and the proposal refuses a request that may be an agent's
 (403 `custom_appearance_person_only`). A stale revision, or a report or keep
 for a proposal that is no longer pending, is 409 `custom_appearance_changed`.
 An invalid appearance is 400 `invalid_custom_appearance` with `violations`
-(shape, colour, role, CSS and contrast). Bodies over 160 KiB (1.5 MiB for personal saves or with Appearance studio enabled) are 413, and a
+(shape, colour, role, CSS and contrast). Bodies over 160 KiB (1.5 MiB for personal saves and Appearance studio) are 413, and a
 change that would take the stored document over 16 MiB is 413
 `custom_appearance_store_full`. The render report's `stripped` list holds one
 `{where: "(sheet)", what: "*"}` entry when the browser refused the whole sheet.
 
-Appearance studio (`appearance-studio`) adds the following person-only routes:
+Appearance studio (formerly the `appearance-studio` Feature Preview) adds the
+following person-only routes:
 
 | Method | Path | Body / result |
 | --- | --- | --- |

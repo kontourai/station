@@ -126,6 +126,12 @@ const GRADUATED_PREVIEWS = [
     description:
       'Now part of Station, so it stays on. Conversations stay Open until you settle them.',
   },
+  {
+    id: 'appearance-studio',
+    label: 'Appearance studio',
+    description:
+      'Now part of Station, so it stays on. Style controls, saved themes and theme files in Appearance.',
+  },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
 
 /** Graduated with {@link GRADUATED_PREVIEWS}; only a personal host serves them. */

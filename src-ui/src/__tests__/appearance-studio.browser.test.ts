@@ -128,7 +128,7 @@ test('real editor upload, portable file roundtrip, scoped library and inline tru
         return route.fulfill({
           json: {
             success: true,
-            data: [{ id: 'appearance-studio', enabled: true }],
+            data: [],
           },
         });
       const response = await api.request(route.request().url(), {

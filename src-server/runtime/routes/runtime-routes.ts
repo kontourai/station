@@ -12961,20 +12961,11 @@ export function configureRuntimeRoutes(
   // The person's own custom appearance. Station-control requests resolve to
   // the session's recorded owner, so an agent proposes into its person's
   // document; the route refuses agents every step but read and propose.
-  const appearanceStudioPreview = context.featurePreviews.bind({
-    id: 'appearance-studio',
-    label: 'Appearance studio',
-    description:
-      'Adjust panel opacity, rounding and text size, save and share themes, and preview agent proposals in chat. Backgrounds are available in Appearance. Accepted themes remain when this is turned off.',
-  });
   context.app.route(
     '/api/me',
     createCustomAppearanceRoutes({
-      studioEnabled: () =>
-        appearanceStudioPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+      // Graduated from the `appearance-studio` preview on 2026-12-21.
+      studioEnabled: () => true,
       resolveDelegatedAppearanceOwner: (request) =>
         connectedAccountOwnerIdForTurnAccount(
           resolveStationControlCallerForRequest(
