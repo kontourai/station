@@ -11989,18 +11989,10 @@ export function configureRuntimeRoutes(
       context.deploymentAuthentication &&
       !isHostedTenantExecutionRequired()
     ) {
-      const preview = context.featurePreviews.bind({
-        id: 'shared-task-presence',
-        label: 'Shared Task presence',
-        description:
-          'Let guests choose to show when they are here. Other members see a participant label while the Task is open.',
-      });
+      // Graduated from the `shared-task-presence` preview on 2026-12-21.
+      // Guests still start hidden and choose to show themselves.
       const host = createSharedTaskPresence({
-        enabled: () =>
-          !isHostedTenantExecutionRequired() &&
-          preview.select({ enabled: () => true, disabled: () => false }),
-        generation: () =>
-          context.featurePreviews.generation('shared-task-presence'),
+        enabled: () => !isHostedTenantExecutionRequired(),
         owners: {
           accounts: context.deploymentAuthentication.service,
           pairing: context.environmentSecurityService.devicePairing,
@@ -12016,14 +12008,10 @@ export function configureRuntimeRoutes(
             },
           ),
       });
-      const unsubscribe = context.featurePreviews.subscribe((id) => {
-        if (id === 'shared-task-presence') host.refresh();
-      });
       const leave = context.projectMembership.subscribe(() => host.refresh());
       registerConversationDeliveryShutdown(context.orchestrationService, {
         name: 'sharedTaskPresence',
         stop() {
-          unsubscribe();
           leave();
           host.stop();
         },

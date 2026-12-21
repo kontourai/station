@@ -211,7 +211,7 @@ fallback. Missing and unpublished Tasks give the same response. Membership
 grants no host execution or private Session access. The local account and
 route tests exercise two principals. Independent human use remains unverified.
 
-**Guest visibility.** The [presence preview](../reference/api.md#shared-task-presence)
+**Guest visibility.** [Shared Task presence](../reference/api.md#shared-task-presence)
 uses the same Project `view` action for observing and volunteering a label.
 Publishing also requires an approved participating browser and explicit
 confirmation for this visit. A Viewer can show a label. Sharing typing

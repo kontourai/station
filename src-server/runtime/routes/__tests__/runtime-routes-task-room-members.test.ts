@@ -2272,7 +2272,6 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
   const [alice, bob] = f.people;
   if (!alice || !bob) throw new Error('Expected two signed-in people');
   const path = `/api/projects/${f.project.slug}/shared-work/${f.task.id}/presence?share=${f.publication.shareId}`;
-  const preview = 'shared-task-presence';
   const presence = (person: typeof alice, command?: object) =>
     f.request(person, path, {
       method: command ? 'POST' : 'GET',
@@ -2302,13 +2301,6 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
     expect(data.shareId).toBe(f.publication.shareId);
     return data;
   };
-  const disabled = await presence(alice);
-  expect(disabled.status).toBe(404);
-  expect(await disabled.json()).toMatchObject({
-    code: 'feature_preview_disabled',
-    previewId: preview,
-  });
-  await f.featurePreviews.setEnabled(preview, true);
   const first = await read(alice);
   expect(first).toMatchObject({ canPublish: true, people: [] });
   expect((await read(bob)).people).toEqual([]);
@@ -2345,17 +2337,6 @@ test('shared Task presence starts hidden, requires each guest’s consent and dr
   await read(alice, { ...show, command: 'hide', leaseId: shown.leaseId });
   expect((await read(bob)).people).toEqual([]);
   await read(alice, { ...show, visitId: crypto.randomUUID() });
-  expect((await read(bob)).people).toHaveLength(1);
-  await f.featurePreviews.setEnabled(preview, false);
-  expect((await presence(bob)).status).toBe(404);
-  await f.featurePreviews.setEnabled(preview, true);
-  expect((await read(bob)).people).toEqual([]);
-  expect((await presence(alice, show)).status).toBe(404);
-  await read(alice, {
-    ...show,
-    generation: (await read(alice)).generation,
-    visitId: crypto.randomUUID(),
-  });
   expect((await read(bob)).people).toHaveLength(1);
   await f.membership.service.changeMember(
     f.scope,

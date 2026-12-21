@@ -452,7 +452,7 @@ delivery. A collaborator does not need to contribute a computer, checkout, or
 provider credentials to read that shared work. A Commenter can also reply when
 their browser has the **Participate in shared Projects** grant.
 
-The optional [Shared Task presence preview](deployment-authentication.md#let-a-guest-show-who-is-here)
+[Shared Task presence](deployment-authentication.md#let-a-guest-show-who-is-here)
 lets a signed-in guest see who chose to appear in one publication. Showing
 their own label requires a participating browser. A Viewer can do this
 without gaining permission to post a message. One person on two approved

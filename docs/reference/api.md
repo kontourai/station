@@ -1828,7 +1828,7 @@ loss can also end a stream.
 
 ### Shared Task presence
 
-On a personal Station, the **Shared Task presence** preview is off by default.
+Shared Task presence is served on personal Stations.
 The [guest endpoint](../../src-server/routes/projects/shared-task-presence.ts)
 uses `/api/projects/:slug/shared-work/:taskId/presence?share=<publication-id>`.
 Send exactly one `share` query parameter. Supply `X-Station-Presence` as
@@ -1882,12 +1882,13 @@ Eligible subscribers get `presence-available` on admission and
 the 10-second sweep while others are visible. `presence-unavailable` clears
 the roster. Each frame carries only `{}`. Losing access to the underlying
 publication can end the stream. Clear presence on disconnect and wait for
-a new admission. An older host or a disabled preview leaves the ordinary
+a new admission. A Station that does not serve presence leaves the ordinary
 Brief and Chat watch unchanged.
 
-A disabled preview returns 404 with `code: 'feature_preview_disabled'` and
-`previewId: 'shared-task-presence'`. Unknown routes, stale visits and denied
-requests can also return 404. Earlier authentication gates can refuse access
+A Station that does not serve presence returns 404. A host released before
+the `shared-task-presence` preview graduated (2026-12-21) returns 404 with
+`code: 'feature_preview_disabled'` while that preview is off. Unknown routes,
+stale visits and denied requests can also return 404. Earlier authentication gates can refuse access
 first. A full publication or exhausted lease capacity returns 429 on show.
 The service permits two live visits per person and 32 people per publication.
 Withdrawing and sharing again requires fresh consent. Restart clears all visits.

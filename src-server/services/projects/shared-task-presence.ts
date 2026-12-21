@@ -19,8 +19,8 @@ type Access = ReturnType<typeof createTaskMemberAdmission>;
 interface PresencePorts {
   owners: Parameters<typeof captureSharedTaskStanding>[0];
   access: Pick<Access, 'admit' | 'admitPrincipal'>;
+  /** Whether this Station serves presence now (never on hosted Stations). */
   enabled(): boolean;
-  generation(): number;
   mayAccess(
     request: Request,
     method: 'GET' | 'POST',
@@ -123,7 +123,6 @@ export function createSharedTaskPresence(ports: PresencePorts) {
   const visits = new Map<string, Set<Lease>>();
   const watchers = new Map<string, Set<Observer>>();
   let sweep: ReturnType<typeof setInterval> | undefined;
-  let epoch = ports.generation();
   let leaseCount = 0;
   let observerCount = 0;
 
@@ -220,12 +219,8 @@ export function createSharedTaskPresence(ports: PresencePorts) {
   }
 
   function enabled() {
-    const generation = ports.generation();
     const active = !lifetime.signal.aborted && safe(ports.enabled);
-    if (!active || generation !== epoch) {
-      reset();
-      epoch = generation;
-    }
+    if (!active) reset();
     return active;
   }
 
@@ -243,7 +238,6 @@ export function createSharedTaskPresence(ports: PresencePorts) {
 
   function open(request: Request, target: Target) {
     if (!enabled()) return;
-    const start = epoch;
     const { principalId, project, task, shareId } = target;
     const slug = project.localProjectSlug;
     const device = getRuntimeAuthenticatedRequestPrincipal(request);
@@ -264,7 +258,6 @@ export function createSharedTaskPresence(ports: PresencePorts) {
         if (
           request.signal.aborted ||
           lifetime.signal.aborted ||
-          ports.generation() !== start ||
           !ports.enabled() ||
           getRuntimeAuthenticatedRequestPrincipal(request) !== device ||
           !session.current() ||
@@ -289,7 +282,6 @@ export function createSharedTaskPresence(ports: PresencePorts) {
       });
     if (!current()) return;
     const key = JSON.stringify([
-      start,
       project.stationId,
       project.localProjectId,
       slug,
