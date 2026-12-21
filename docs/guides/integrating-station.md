@@ -22,7 +22,7 @@ experimental read-only S3 prefixes without turning every source into an
 execution directory. Each source keeps its own admission and readiness state.
 S3 is default-off pending real AWS acceptance; explicit Project sharing of a
 host AWS profile is separate from principal-owned connected-tool credentials.
-See [Knowledge sources](knowledge.md#project-settings--sources) for the current
+See [Knowledge sources](knowledge.md#project-files--folder-and-repositories) for the current
 workflow and [the source API](../reference/api.md#experimental-project-s3-sources)
 for bounded S3 reads.
 

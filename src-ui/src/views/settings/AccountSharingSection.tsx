@@ -50,6 +50,7 @@ const UNAVAILABLE_LABEL: Record<
 
 /** The Station-wide Feature Preview that offers this section. */
 export const ACCOUNT_SHARING_PREVIEW_ID = 'project-sharing-setting';
+const sharingRow = settingsRow('project-sharing');
 
 /**
  * #4305: Settings → System → Project sharing with local accounts. Operator
@@ -63,7 +64,7 @@ export function AccountSharingSection() {
     (preview) => preview.id === ACCOUNT_SHARING_PREVIEW_ID && preview.enabled,
   );
   return authority && offered ? (
-    <div {...settingsRow('project-sharing')} tabIndex={-1}>
+    <div {...sharingRow} tabIndex={-1}>
       <SharingControls
         key={`${authority.apiBase}:${authority.authorityKey}`}
         authority={authority}
@@ -218,7 +219,7 @@ function SharingControls({
     }
   }
 
-  const title = 'Project sharing with local accounts';
+  const title = sharingRow.title;
   if (query.isPending)
     return <SkeletonBlock label="Loading sign-in setup" count={2} />;
   if (query.isError && !restarting) {

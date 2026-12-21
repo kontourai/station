@@ -82,6 +82,8 @@ mod pinned_host;
 #[cfg(not(mobile))]
 mod pinned_local_service;
 #[cfg(not(mobile))]
+mod pinned_native_consumer;
+#[cfg(not(mobile))]
 mod pinned_socket;
 #[cfg(not(mobile))]
 mod plugin_bundle_protocol;
@@ -3273,7 +3275,7 @@ fn authorized_profile_context_in_store(
 }
 
 /// The host-authorized active Station's exact origin, when there is one.
-/// Native consumers pair it with `native_credential_for_origin`, which
+/// Native consumers pair it with `pinned_native_consumer::for_origin`, which
 /// re-validates the whole binding before any bearer is read.
 pub(crate) fn native_active_station_origin(app: &AppHandle) -> Option<String> {
     let authority = app.try_state::<NativeProfileAuthority>()?;
@@ -3284,25 +3286,6 @@ pub(crate) fn native_active_station_origin(app: &AppHandle) -> Option<String> {
         .bindings
         .get(&key)
         .map(|binding| binding.exact_origin.clone())
-}
-
-/// Native-only credential read for one already-validated origin. It reuses the
-/// same profile binding authority as authenticated requests; no caller can
-/// select a credential or return it through the WebView boundary.
-pub(crate) fn native_credential_for_origin(
-    app: &AppHandle,
-    origin: &str,
-) -> Result<String, String> {
-    let authority = app
-        .try_state::<NativeProfileAuthority>()
-        .ok_or_else(|| "Station native authority is unavailable".to_string())?;
-    let reference = authorized_profile_for_origin(app, &authority, origin)
-        .map_err(|error| error.to_string())?;
-    // Every caller sends this over an unpinned connection.
-    refuse_unpinned_credential(&reference)?;
-    credential_entry(&reference)?
-        .get_password()
-        .map_err(|error| format!("read OS credential store: {error}"))
 }
 
 /// Refuses a host-enrolled credential (#6019) on a path that does not pin

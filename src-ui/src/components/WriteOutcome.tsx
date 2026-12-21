@@ -204,3 +204,11 @@ export const INSTALL_WORDS: WriteWords = {
   whether: 'whether it was installed',
   notFound: 'Station found it not installed.',
 };
+
+export const ADD_VIEW_WORDS: WriteWords = {
+  done: 'Added',
+  pending: 'Adding…',
+  notDone: 'Not added',
+  whether: 'whether the view was added',
+  notFound: 'Station found no added view.',
+};

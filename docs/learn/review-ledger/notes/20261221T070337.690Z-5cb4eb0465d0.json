@@ -1,0 +1,9 @@
+{
+  "revision": "f576885b9dc6f924aaf4278f41caabaa7403e4b7",
+
+  "notes": [
+    {"path":"docs/conformance/tool-policy-delivery.md","note":"Reviewed the Claude spawn environment and transcript config-home cases against the adapter, the tool-policy matrix and smoke guidance. Native paths and the Windows directory check correct test expectations only. Unix still requires mode 0700. Tool availability, smoke commands and live provider evidence are unchanged. The selected Windows tests passed.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Reviewed the Claude spawn environment and transcript config-home cases against the adapter, the tool-policy matrix and smoke guidance. Native paths and the Windows directory check correct test expectations only. Unix still requires mode 0700. Tool availability, smoke commands and live provider evidence are unchanged. The selected Windows tests passed.","inputs":["src-server/providers/__tests__/claude-adapter.test.ts"]}
+  ]
+}

@@ -41,6 +41,7 @@ test('chat defaults show the selected engine, model, provider, account and appro
     engineLabel: 'Fixture engine',
     modelLabel: 'Fixture model',
     providerLabel: 'Fixture provider',
+    externalEngine: true,
     engineConnectionId: 'engine-connection',
     approvals: {},
   };
@@ -80,6 +81,8 @@ test('while the accounts are read the Account row holds its line', () => {
     <ProjectDefaultsCard
       defaults={{
         agent: { slug: agentId('docs-agent'), name: 'Docs helper' },
+        // Only an external engine has engine accounts to read.
+        externalEngine: true,
         engineConnectionId: 'engine-connection',
         approvals: {},
       }}
