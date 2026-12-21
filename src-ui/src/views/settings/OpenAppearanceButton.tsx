@@ -2,6 +2,7 @@ import { Button } from '../../components/Button';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useLocale } from '../../i18n/LocaleContext';
 import { formatSettingsMessage } from './settings-catalog';
+import { settingsPageForSection } from './settings-pages';
 
 /**
  * Color theme, flavor and accent moved to the Appearance page. Settings keeps
@@ -20,10 +21,13 @@ export function OpenAppearanceButton({
     section === 'theme' ? '/appearance' : `/appearance?section=${section}`;
   return (
     <Button {...locale.textProps} size="sm" onClick={() => navigate(path)}>
-      {formatSettingsMessage(
-        section === 'theme' ? 'openAppearance' : 'chooseAccent',
-        locale,
-      )}
+      {section === 'theme'
+        ? formatSettingsMessage('openPage', locale, {
+            page:
+              locale.translation?.pages.appearance ??
+              settingsPageForSection('appearance')!.title,
+          })
+        : formatSettingsMessage('chooseAccent', locale)}
     </Button>
   );
 }

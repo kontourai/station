@@ -63,7 +63,7 @@ export default {
     filter: 'Filtrar ajustes',
     clear: 'Borrar búsqueda',
     noMatches: 'Ningún ajuste coincide con «{query}».',
-    openAppearance: 'Abrir Apariencia',
+    openPage: 'Abrir {page}',
     chooseAccent: 'Elegir color',
     reset: 'Restablecer',
     resetTextSize: 'Restablecer el tamaño del texto',

@@ -61,7 +61,7 @@ export default {
     filter: '設定を絞り込む',
     clear: '検索をクリア',
     noMatches: '「{query}」に一致する設定はありません。',
-    openAppearance: '外観を開く',
+    openPage: '{page}を開く',
     chooseAccent: 'アクセントカラーを選択',
     reset: 'リセット',
     resetTextSize: '文字サイズをリセット',

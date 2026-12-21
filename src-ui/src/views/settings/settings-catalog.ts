@@ -1301,7 +1301,7 @@ export type SettingsCatalogId = (typeof SETTINGS_CATALOG_SOURCE)[number]['id'];
 type SettingsLocale = Pick<LocaleContextValue, 'locale' | 'translation'>;
 
 const SETTINGS_MESSAGES = {
-  openAppearance: 'Open Appearance',
+  openPage: 'Open {page}',
   chooseAccent: 'Choose accent',
   reset: 'Reset',
   resetTextSize: 'Reset text size',

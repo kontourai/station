@@ -60,7 +60,7 @@ export default {
     filter: 'تصفية الإعدادات',
     clear: 'مسح البحث',
     noMatches: 'لا توجد إعدادات تطابق «{query}».',
-    openAppearance: 'فتح المظهر',
+    openPage: 'فتح {page}',
     chooseAccent: 'اختيار لون التمييز',
     reset: 'إعادة ضبط',
     resetTextSize: 'إعادة ضبط حجم النص',
