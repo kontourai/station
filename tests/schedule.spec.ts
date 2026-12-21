@@ -533,6 +533,20 @@ test.describe('Schedule Page', () => {
     }
     await presets.getByRole('button', { name: 'Every few hours' }).click();
     await expect(dialog.getByLabel('Hours between runs')).toBeVisible();
+
+    await page.setViewportSize({ width: 320, height: 640 });
+    await presets.getByRole('button', { name: 'Weekdays' }).click();
+    await presets.getByRole('button', { name: 'Custom' }).click();
+    const weekday = dialog.getByRole('textbox', { name: 'weekday' });
+    await expect(weekday).toHaveValue('1-5');
+    expect(
+      await weekday.evaluate((field) => field.scrollWidth - field.clientWidth),
+    ).toBe(0);
+    await weekday.fill('1-7');
+    await expect(weekday).toHaveAttribute('aria-invalid', 'true');
+    await expect(dialog.getByText('range must be 0-6')).toBeVisible();
+    await weekday.fill('1-5');
+    await expect(weekday).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   test('lists active automations, then paused ones, each by the name people read, with what happens next', async ({

@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 
 const CRON_FIELDS = [
   { label: 'minute', range: '0-59', allowed: [0, 59] },
@@ -52,7 +52,6 @@ export function CronEditor({
   const parts = (value || '* * * * *').split(/\s+/);
   while (parts.length < 5) parts.push('*');
   const [active, setActive] = useState<number | null>(null);
-  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
 
   const setPart = (idx: number, val: string) => {
     const next = [...parts];
@@ -63,37 +62,24 @@ export function CronEditor({
   const errors = parts.map((p, i) =>
     validateCronField(p, CRON_FIELDS[i].allowed[0], CRON_FIELDS[i].allowed[1]),
   );
-  const hasError = errors.some((e) => e !== null);
 
   return (
     <div className="cron-editor">
-      <div
-        className={`cron-editor__fields ${hasError ? 'cron-editor__fields--error' : ''}`}
-      >
-        {parts.map((p, i) => (
-          <input
-            key={i}
-            id={`cron-field-${i}`}
-            ref={(el) => {
-              inputRefs.current[i] = el;
-            }}
-            className={`cron-editor__input ${errors[i] ? 'cron-editor__input--error' : ''}`}
-            aria-label={CRON_FIELDS[i].label}
-            value={p}
-            onChange={(e) => setPart(i, e.target.value)}
-            onFocus={() => setActive(i)}
-            onBlur={() => setActive(null)}
-          />
-        ))}
-      </div>
-      <div className="cron-editor__labels">
-        {CRON_FIELDS.map((f, i) => (
-          <label
-            key={f.label}
-            htmlFor={`cron-field-${i}`}
-            className={`cron-editor__label ${!errors[i] && parts[i] !== '*' ? 'cron-editor__label--active' : ''} ${active === i ? 'cron-editor__label--focused' : ''} ${errors[i] ? 'cron-editor__label--error' : ''}`}
-          >
-            {f.label}
+      <div className="cron-editor__fields">
+        {CRON_FIELDS.map((field, i) => (
+          <label key={field.label} className="cron-editor__field">
+            <input
+              aria-invalid={Boolean(errors[i])}
+              value={parts[i]}
+              onChange={(e) => setPart(i, e.target.value)}
+              onFocus={() => setActive(i)}
+              onBlur={() => setActive(null)}
+            />
+            <span
+              className={`cron-editor__label ${!errors[i] && parts[i] !== '*' ? 'cron-editor__label--active' : ''}`}
+            >
+              {field.label}
+            </span>
           </label>
         ))}
       </div>
