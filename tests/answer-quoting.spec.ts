@@ -251,7 +251,9 @@ test('a cited passage becomes a chip with a comment and a sent card that opens i
     'Keep existing draft ',
   );
   await selectAndCite(page, false);
-  await page.getByRole('button', { name: /^Quote 1 “selected words”/u }).click();
+  await page
+    .getByRole('button', { name: /^Quote 1 “selected words”/u })
+    .click();
   const editor = page.getByRole('dialog');
   await expect(editor.locator('mark')).toHaveText('selected words');
   await editor.getByLabel('Comment (optional)').fill('Say more about this');
@@ -286,7 +288,9 @@ for (const width of [320, 1440]) {
     await page.setViewportSize({ width, height: 900 });
     await mount(page, () => ({}));
     await selectAndCite(page, false);
-    const chip = page.getByRole('button', { name: /^Quote 1 “selected words”/u });
+    const chip = page.getByRole('button', {
+      name: /^Quote 1 “selected words”/u,
+    });
     await chip.click();
     const editor = page.getByRole('dialog');
     await editor.getByLabel('Comment (optional)').fill('Say more about this');

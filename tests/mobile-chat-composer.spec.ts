@@ -712,9 +712,7 @@ test('ChatDock sends scoped file and conversation references while preserving a 
   await referenceOption.click();
   await expect(mentionMenu).toBeHidden();
   await expect(composer).toBeFocused();
-  await expect(composer).toHaveValue(
-    '“1 Review @alpha.ts ↗Earlier work ',
-  );
+  await expect(composer).toHaveValue('“1 Review @alpha.ts ↗Earlier work ');
   await expect
     .poll(() =>
       page.evaluate((draftId) => {

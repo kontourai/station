@@ -7,7 +7,10 @@ import {
   reconcileComposerDisplay,
   removeComposerToken,
 } from '../components/chat/composer-mentions';
-import { parseSavedCitation, type SavedCitation } from '../utils/citation-model';
+import {
+  parseSavedCitation,
+  type SavedCitation,
+} from '../utils/citation-model';
 import {
   createTextQuoteSelector,
   findTextQuote,
