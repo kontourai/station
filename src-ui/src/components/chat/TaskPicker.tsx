@@ -218,8 +218,6 @@ export function TaskPicker<TTarget>({
                     setSearch(event.target.value);
                     setSelectedTaskId(null);
                   }}
-                  placeholder="Search Tasks"
-                  aria-label="Find a Task"
                 />
               </label>
               {adapter.error ? (
