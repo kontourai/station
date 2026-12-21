@@ -760,6 +760,7 @@ export default function StationFleet() {
         : connectionRouteKind(endpoint ?? { url: apiBase, kind: 'manual' });
   const local = {
     cardId: `${prefix}-local`,
+    environmentId: observation?.environmentId,
     name: useThisStationName() ?? 'This Station',
     health,
     transport: CONNECTION_ROUTE_LABELS[transport],
@@ -794,6 +795,7 @@ export default function StationFleet() {
         : undefined;
 
     return {
+      environmentId: id,
       cardId: `${prefix}-peer-${encodeURIComponent(id)}`,
       name: tunnel?.profile.name ?? (peer ? peerStationLabel(peer) : id),
       health: hostHealth,
@@ -814,15 +816,13 @@ export default function StationFleet() {
         !useTunnel && scopes.includes(PAIRING_SCOPE_INFERENCE_INVOKE),
     };
   });
+  const enrollment =
+    canRead && peers.isSuccess && health === 'connected'
+      ? canEnroll
+      : undefined;
   return (
     <section className="station-section" aria-label="Execution hosts">
-      <StationPeerSetup
-        canEnroll={
-          canRead && peers.isSuccess && health === 'connected'
-            ? canEnroll
-            : undefined
-        }
-      />
+      <StationPeerSetup canEnroll={enrollment} />
       {(!canRead || peersForbidden) && (
         <p>This sign-in can’t list saved task connections.</p>
       )}
@@ -842,7 +842,13 @@ export default function StationFleet() {
           }
         />
       )}
-      <FleetMap local={local} hosts={hosts} now={now} />
+      <FleetMap
+        local={local}
+        hosts={hosts}
+        now={now}
+        canEnroll={enrollment === true}
+        peers={canRead && peers.isSuccess ? peers.data : undefined}
+      />
       <div className="station-fleet__grid">
         <ThisStationCard identity={local} />
         {hosts.length > 0 && (

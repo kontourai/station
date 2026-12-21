@@ -1,28 +1,33 @@
-import { useConnections } from '@kontourai/station-connect';
+import {
+  CONNECTION_ROUTE_LABELS,
+  connectionRouteKind,
+  type SavedConnection,
+  useConnections,
+} from '@kontourai/station-connect';
 import {
   type PeerCredentialSummary,
   usePairedDevicesQuery,
 } from '@kontourai/station-sdk';
 import { type ReactNode, useId, useState } from 'react';
-import {
-  ConnectionGraph,
-  type ConnectionNode,
-  GraphToggle,
-} from '../../components/ConnectionGraph';
-import { DisclosureToggle } from '../../components/DisclosureToggle';
+import { Button } from '../../components/Button';
+import { GraphToggle } from '../../components/ConnectionGraph';
 import { InlineLink } from '../../components/InlineLink';
-import { ArrowRightGlyph } from '../../components/icons/Glyph';
+import { ArrowRightGlyph, PlusGlyph } from '../../components/icons/Glyph';
+import { FilteredEmpty } from '../../components/state';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { needsAccess } from '../../lib/stationSwitcher';
 import { peerPlacementRefusals } from '../../utils/executionPlacement';
 import { COMPUTERS_PATH } from '../connections-hub/connection-sections';
+import { FleetGraphCanvas } from './FleetGraph';
 import { peerTaskAccess, StationHostIcon } from './StationPeerSetup';
+import { openTaskSetup, savedTaskRoute } from './savedTaskRoute';
 import { STATION_SECTION_GLYPHS } from './station-glyphs';
 import { type StationHealth, stationHealthBadges } from './station-health';
 import { stationSectionLabel, stationSectionPath } from './station-sections';
 
 export interface FleetHost {
   cardId: string;
+  environmentId?: string | null;
   name: string;
   health: StationHealth;
   transport: string;
@@ -49,38 +54,6 @@ function useIncomingConnections(online: boolean, now: number) {
           !device.suspended,
       )
     : [];
-}
-
-function DeviceRoutes({ local }: { local: FleetHost }) {
-  const { activeConnection, connections } = useConnections();
-  const saved = connections.filter(({ id }) => id !== activeConnection?.id);
-  return (
-    <>
-      <span>
-        {local.health === 'connected' ? (
-          <>
-            This device has <bdi>{local.name}</bdi> open.{' '}
-          </>
-        ) : null}
-        Task access is separate.
-      </span>
-      {saved.length > 0 && (
-        <div className="station-map__saved">
-          <strong>Also saved on this device</strong>
-          {saved.map((connection) => (
-            <span key={connection.id}>
-              <StationHostIcon />
-              <bdi>{connection.name || 'Unnamed Station'}</bdi>
-              {needsAccess(connection) && <small>Needs access</small>}
-            </span>
-          ))}
-        </div>
-      )}
-      <InlineLink to={stationSectionPath('saved')}>
-        {stationSectionLabel('saved')}
-      </InlineLink>
-    </>
-  );
 }
 
 function HostRoute({ host }: { host: FleetHost }) {
@@ -114,68 +87,311 @@ function HostRoute({ host }: { host: FleetHost }) {
   );
 }
 
-function FleetGraph({
-  local,
-  hosts,
-}: {
+interface GraphProps {
   local: FleetHost;
   hosts: FleetHost[];
-}) {
+  peers?: readonly PeerCredentialSummary[];
+  canEnroll: boolean;
+}
+
+interface Machine {
+  key: string;
+  name: string;
+  host?: FleetHost;
+  profiles: SavedConnection[];
+}
+
+// Names and addresses are not identity. A device profile and a peer can
+// share a node only when the Station has confirmed its environment ID.
+function machines(
+  local: FleetHost,
+  hosts: FleetHost[],
+  connections: SavedConnection[],
+  active?: SavedConnection | null,
+) {
+  const rows: Machine[] = [local, ...hosts].map((host) => ({
+    key: host.cardId,
+    name: host.name,
+    host,
+    profiles: [],
+  }));
+  const known = new Map<string, Machine>();
+  for (const row of rows) {
+    const id = row.host?.environmentId;
+    if (id) known.set(id, row);
+  }
+  if (active) rows[0].profiles.push(active);
+  for (const profile of connections) {
+    if (profile.id === active?.id) continue;
+    const id = profile.environmentId;
+    let row = id ? known.get(id) : undefined;
+    if (!row) {
+      row = {
+        key: `profile-${profile.id}`,
+        name: profile.name || 'Unnamed Station',
+        profiles: [],
+      };
+      rows.push(row);
+      if (id) known.set(id, row);
+    }
+    row.profiles.push(profile);
+  }
+  return rows;
+}
+
+function deviceRoutes(profile: SavedConnection) {
+  if (!profile.endpoints.length && !profile.url) return [];
+  if (profile.brokerRoute || profile.nativeBrokerRoute)
+    return [CONNECTION_ROUTE_LABELS.relay];
+  if (profile.sshForward) return [CONNECTION_ROUTE_LABELS.ssh];
+  return (
+    profile.endpoints.length
+      ? profile.endpoints
+      : [{ url: profile.url, kind: 'manual' as const }]
+  ).map((endpoint) => CONNECTION_ROUTE_LABELS[connectionRouteKind(endpoint)]);
+}
+
+function FleetGraph({ local, hosts, peers, canEnroll }: GraphProps) {
+  const { activeConnection, connections } = useConnections();
+  const scope = useHostRequestAuthorityScope();
   const [selected, select] = useState<string>();
+  const [search, setSearch] = useState('');
+  const [limit, setLimit] = useState(8);
+  const [destinationLimit, setDestinationLimit] = useState(8);
   const details = useId();
-  function hostNode(host: FleetHost): ConnectionNode {
-    const localRoute = host === local;
-    const { label, tone } = stationHealthBadges[host.health];
-    const access = localRoute ? 'Device access' : (host.trust ?? 'SSH tunnel');
-    const from = localRoute ? 'This device' : local.name;
-    const expanded = selected === host.cardId;
+  const rows = machines(local, hosts, connections, activeConnection);
+  const eligible = canEnroll && scope?.isCurrent();
+  const [source, ...targets] = rows.map((row) => {
+    const routes = new Set(row.profiles.flatMap(deviceRoutes));
+    if (row.host === local) routes.add(local.transport);
+    const task = row.profiles
+      .filter((profile) => !needsAccess(profile))
+      .map((profile) =>
+        savedTaskRoute(profile, {
+          activeConnection,
+          scope,
+          peers,
+          canEnroll,
+          environmentId: local.environmentId,
+        }),
+      )
+      .find(Boolean);
+    return { ...row, routes: Array.from(routes), task };
+  });
+  const query = search.trim().toLowerCase();
+  const matches = targets.filter((row) =>
+    [row.name, ...row.profiles.map((p) => p.name)].some((name) =>
+      name.toLowerCase().includes(query),
+    ),
+  );
+  const visible = [source, ...matches.slice(0, limit)];
+  const destinations = targets.flatMap(({ name, key, task }) =>
+    typeof task === 'function' ? [{ key, name, open: task }] : [],
+  );
+  const choosing = selected === 'setup' && eligible;
+  function disclosure(key: string) {
+    const expanded = selected === key;
     return {
-      key: host.cardId,
-      name: host.name,
-      icon: STATION_SECTION_GLYPHS[localRoute ? 'overview' : 'stations'],
-      detail: localRoute ? label : `${label} · ${host.transport}`,
-      tone,
-      open: () => document.getElementById(host.cardId)?.focus(),
-      edge: (
-        <div className="station-map__edge">
-          <DisclosureToggle
-            expanded={expanded}
-            controls={expanded ? details : undefined}
-            onToggle={() => select(expanded ? undefined : host.cardId)}
-          >
-            {access}{' '}
-            <span className="sr-only">
-              from {localRoute ? 'this device' : from} to {host.name}
-            </span>
-          </DisclosureToggle>
-          {expanded && (
-            <div id={details} className="station-map__actions">
-              <strong>
-                <bdi>{from}</bdi> → <bdi>{host.name}</bdi>
-              </strong>
-              {localRoute ? (
-                <DeviceRoutes local={local} />
-              ) : (
-                <HostRoute host={host} />
-              )}
-            </div>
-          )}
-        </div>
-      ),
+      'aria-expanded': expanded,
+      'aria-controls': expanded ? details : undefined,
+      onClick: () => select(expanded ? undefined : key),
     };
   }
+
   return (
-    <ConnectionGraph
-      label="Station connections"
-      source={{
-        key: 'device',
-        name: 'This device',
-        detail: local.transport,
-        icon: STATION_SECTION_GLYPHS.devices,
-      }}
-      center={hostNode(local)}
-      links={hosts.map(hostNode)}
-    />
+    <section aria-label="Station connections" className="fleet-graph">
+      {(targets.length > 3 || search) && (
+        <input
+          type="search"
+          aria-label="Find a machine"
+          placeholder="Find a machine"
+          value={search}
+          onChange={(event) => {
+            setSearch(event.target.value);
+            setLimit(8);
+            select(undefined);
+          }}
+        />
+      )}
+      <FleetGraphCanvas>
+        <div data-anchor="device" className="fleet-graph__device">
+          {STATION_SECTION_GLYPHS.devices} This device
+        </div>
+        <div className="fleet-graph__machines">
+          {visible.map(({ key, name, host, profiles, routes, task }) => {
+            const current = host === local;
+            const access =
+              host && !current ? (host.trust ?? 'SSH tunnel') : undefined;
+            const badge = host && stationHealthBadges[host.health];
+            const locked = profiles.every(needsAccess);
+            const status =
+              badge?.label ?? (locked ? 'Needs access' : 'Saved on device');
+            const add =
+              current && eligible
+                ? destinations.length
+                  ? disclosure('setup')
+                  : { onClick: () => openTaskSetup(scope) }
+                : typeof task === 'function'
+                  ? { onClick: task }
+                  : undefined;
+            const setupLabel = current
+              ? `Connect for tasks from ${local.name}`
+              : `Connect for tasks from ${local.name} to ${name}`;
+            const deviceKey = `device-${key}`;
+            const inspecting = selected === deviceKey;
+            return (
+              <div key={key} className="fleet-graph__row" data-machine="">
+                {access && (
+                  <Button
+                    className="fleet-graph__link"
+                    data-anchor="link"
+                    aria-label={`${access} from ${local.name} to ${name}`}
+                    {...disclosure(key)}
+                  >
+                    <span>{access}</span>
+                  </Button>
+                )}
+                {routes.length > 0 && (
+                  <Button
+                    className="fleet-graph__routes"
+                    aria-label={`Device access from this device to ${name}`}
+                    aria-description={routes.join(', ')}
+                    {...disclosure(deviceKey)}
+                  >
+                    {routes.map((route) => (
+                      <span
+                        key={route}
+                        data-anchor="route"
+                        data-route={
+                          current &&
+                          local.health === 'connected' &&
+                          route === local.transport
+                            ? 'active'
+                            : 'saved'
+                        }
+                      >
+                        {route}
+                      </span>
+                    ))}
+                  </Button>
+                )}
+                <div
+                  className="fleet-graph__machine"
+                  data-anchor="host"
+                  data-tone={badge?.tone}
+                  data-current={current}
+                >
+                  <Button
+                    className="fleet-graph__node"
+                    {...(host
+                      ? {
+                          onClick: () =>
+                            document.getElementById(host.cardId)?.focus(),
+                        }
+                      : disclosure(deviceKey))}
+                  >
+                    <StationHostIcon local={current} />
+                    <span>
+                      <strong>{name}</strong>
+                      <small>
+                        {status}
+                        {access && host ? ` · ${host.transport}` : ''}
+                      </small>
+                    </span>
+                  </Button>
+                  {add && (
+                    <Button
+                      className="fleet-graph__plus"
+                      aria-label={setupLabel}
+                      title={setupLabel}
+                      {...add}
+                    >
+                      <PlusGlyph />
+                    </Button>
+                  )}
+                </div>
+                {current && choosing && (
+                  <div className="station-map__actions" id={details}>
+                    <strong>
+                      Send tasks from <bdi>{local.name}</bdi> to…
+                    </strong>
+                    {destinations
+                      .slice(0, destinationLimit)
+                      .map(({ key, name, open }) => (
+                        <Button key={key} onClick={open}>
+                          {name}
+                        </Button>
+                      ))}
+                    {destinations.length > destinationLimit && (
+                      <Button
+                        onClick={() =>
+                          setDestinationLimit(destinationLimit + 8)
+                        }
+                      >
+                        More destinations (
+                        {destinations.length - destinationLimit})
+                      </Button>
+                    )}
+                    <Button onClick={() => openTaskSetup(scope)}>
+                      Another address
+                    </Button>
+                    <Button variant="ghost" onClick={() => select(undefined)}>
+                      Cancel
+                    </Button>
+                  </div>
+                )}
+                {(inspecting || selected === key) && (
+                  <div className="station-map__actions" id={details}>
+                    <strong>
+                      <bdi>{inspecting ? 'This device' : local.name}</bdi> →{' '}
+                      <bdi>{name}</bdi>
+                    </strong>
+                    {inspecting ? (
+                      <>
+                        <span>
+                          Opening a Station on this device doesn’t grant task
+                          access.
+                        </span>
+                        <InlineLink to={stationSectionPath('saved')}>
+                          {stationSectionLabel('saved')}
+                        </InlineLink>
+                        {task === 'review' && (
+                          <InlineLink to={stationSectionPath('stations')}>
+                            Review task access
+                          </InlineLink>
+                        )}
+                        {add && !current && (
+                          <Button {...add}>Connect for tasks</Button>
+                        )}
+                      </>
+                    ) : (
+                      host && <HostRoute host={host} />
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </FleetGraphCanvas>
+      {!matches.length && query && (
+        <FilteredEmpty
+          query={search}
+          noun="machines"
+          onClear={() => setSearch('')}
+        />
+      )}
+      {matches.length > limit && (
+        <Button onClick={() => setLimit(limit + 8)}>
+          Show more ({matches.length - limit})
+        </Button>
+      )}
+      <div className="fleet-graph__key">
+        <span data-line="active">In use</span>
+        <span data-line="saved">Saved on device</span>
+        <span data-line="task">Station → Station</span>
+      </div>
+    </section>
   );
 }
 
@@ -184,9 +400,8 @@ export function FleetMap({
   local,
   hosts,
   now,
-}: {
-  local: FleetHost;
-  hosts: FleetHost[];
+  ...setup
+}: GraphProps & {
   now: number;
 }) {
   const [expanded, setExpanded] = useState(false);
@@ -199,9 +414,7 @@ export function FleetMap({
           toggle={() => setExpanded(!expanded)}
         />
         {expanded ? (
-          <span>
-            Choose a connection to manage it or a machine to see its status.
-          </span>
+          <span>Select a route for access or a machine for details.</span>
         ) : (
           <span>
             From this device through <strong>{local.name}</strong> to{' '}
@@ -209,7 +422,7 @@ export function FleetMap({
           </span>
         )}
       </div>
-      {expanded && <FleetGraph local={local} hosts={hosts} />}
+      {expanded && <FleetGraph local={local} hosts={hosts} {...setup} />}
       {incoming.length > 0 && (
         <section
           className="station-map__incoming"

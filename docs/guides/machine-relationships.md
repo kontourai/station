@@ -102,15 +102,21 @@ different drives. Only the owner sees this reading. A missing reading appears
 as **Not reported**. Task permissions alone do not share another Station’s
 storage or change where tasks run.
 
-In **Fleet**, choose **Graph**. Follow the arrows from **This device** to
-the open Station and then to its destinations. Select a Station to focus
-its card without switching Stations or changing your draft.
+In **Fleet**, choose **Graph**. Lines from **This device** show how you
+open each Station. A solid green line marks the route in use. Dashed
+lines are saved routes. Arrows between Stations show which way a task
+connection or SSH tunnel goes. Select a host to focus its card without
+switching Stations or changing your draft.
 
-- Select **Device access** to see the Stations saved on this device. Saving
-  an address here gives the open Station no permission to send tasks.
-- Select a task access label between Stations to **Check connection** or
-  **Review task access**. The check tests the saved address. The receiving
-  Station still decides whether to accept work.
+- Select a device route to manage **Stations you can open**. Saving an
+  address alone gives the open Station no permission to send tasks.
+- To send work, select **+** on the open Station and choose a saved
+  destination or enter another address. You can also start from **+**
+  on an eligible destination. Review the direction before requesting
+  access. The receiving Station must approve the request.
+- Select a task access label to **Check connection** or **Review task
+  access**. The check tests the saved address. The receiving Station
+  still decides whether to accept work.
 - Select **SSH tunnel** to manage the computer connection.
 
 **Incoming connections** lists grants on the receiving Station. Use

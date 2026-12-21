@@ -67,14 +67,13 @@
   font-weight: normal;
 }
 .connection-tree > .connection-node,
-.connection-tree__source,
-.connection-tree > ul:has(> li:only-child > .connection-edge) {
+.connection-tree__source {
   justify-self: center;
   position: relative;
   max-inline-size: 24rem;
   inline-size: 100%;
 }
-.connection-tree__source:not(:has(.connection-edge))::after,
+.connection-tree__source::after,
 .connection-tree > .connection-node:has(+ ul)::after {
   content: "";
   display: block;
@@ -133,68 +132,4 @@
 .connection-tree > button:last-child {
   margin-block-start: var(--k-space-2);
   justify-self: end;
-}
-
-/* Share the tree's wrapping columns. Each branch leaves the rail above
-   its access control, so expanding a label never obscures the arrow. */
-.connection-graph .connection-tree > ul:has(.connection-edge) {
-  grid-auto-rows: auto;
-}
-.connection-tree li:has(> .connection-edge) {
-  flex-direction: column;
-}
-.connection-tree li:has(> .connection-edge)::before {
-  block-size: var(--k-space-3);
-  inline-size: calc(50% + (var(--arm) - var(--k-space-2)) / 2);
-}
-.connection-tree li:has(> .connection-edge)::after {
-  /* Reach back across the preceding row even when its controls are open.
-     The tree clips the rail at its top, never below the last branch. */
-  inset-block-start: auto;
-  inset-block-end: 100%;
-  block-size: max(100%, 100vb);
-  pointer-events: none;
-}
-.connection-tree > ul:has(> li:only-child > .connection-edge) {
-  margin-block-start: 0;
-  overflow: visible;
-  & > li {
-    padding: 0;
-  }
-  &::before,
-  & > li::after,
-  & > li::before {
-    display: none;
-  }
-}
-.connection-tree
-  > .connection-node:has(+ ul > li:only-child > .connection-edge)::after {
-  display: none;
-}
-.connection-tree .connection-edge {
-  display: grid;
-  justify-items: center;
-  min-inline-size: 0;
-  position: relative;
-}
-.connection-tree .connection-edge::before,
-.connection-tree .connection-edge::after {
-  content: "";
-  block-size: var(--k-space-3);
-  border-inline-start: var(--wire);
-}
-.connection-tree .connection-edge + .connection-node {
-  position: relative;
-}
-.connection-tree .connection-edge + .connection-node::before,
-.connection-tree__source:has(.connection-edge) + .connection-node::before {
-  content: "";
-  position: absolute;
-  inset-block-end: 100%;
-  inset-inline-start: 50%;
-  transform: translate(-50%, -50%) rotate(45deg);
-  inline-size: var(--k-space-2);
-  block-size: var(--k-space-2);
-  border-block-end: var(--wire);
-  border-inline-end: var(--wire);
 }

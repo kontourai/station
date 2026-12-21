@@ -35,6 +35,7 @@ const remoteVps = {
 };
 
 const state = vi.hoisted(() => ({
+  extraProfiles: 0,
   enabled: false,
   catalogPending: false,
   operator: true,
@@ -67,8 +68,44 @@ vi.mock('@kontourai/station-connect', async (original) => ({
   useConnections: () => ({
     connections: [
       { id: 'current', name: 'Current alias' },
-      { id: 'other', name: 'Saved notebook', credentialState: 'saved' },
-      { id: 'removed', name: 'Old office', credentialState: 'required' },
+      ...Array.from({ length: state.extraProfiles }, (_, i) => ({
+        id: `extra-${i}`,
+        name: `Spare ${i}`,
+        url: `https://spare-${i}.example.test`,
+        credentialState: 'required',
+        endpoints: [],
+      })),
+      {
+        id: 'other',
+        name: 'Saved notebook',
+        environmentId: 'saved-id',
+        url: 'https://lab.example.test',
+        credentialState: 'saved',
+        endpoints: [],
+        accessMethods: [{ id: 'http', kind: 'direct-http' }],
+        selectedAccessMethodId: 'http',
+      },
+      {
+        id: 'also-peer',
+        name: 'Studio alias',
+        environmentId: 'peer',
+        url: 'http://192.168.0.10',
+        credentialState: 'saved',
+        selectedEndpointId: 'lan',
+        endpoints: [
+          { id: 'lan', url: 'http://192.168.0.10', kind: 'manual' },
+          { id: 'vpn', url: 'https://studio.example.ts.net', kind: 'manual' },
+        ],
+        accessMethods: [{ id: 'http', kind: 'direct-http' }],
+        selectedAccessMethodId: 'http',
+      },
+      {
+        id: 'removed',
+        name: 'Old office',
+        credentialState: 'required',
+        url: 'https://old.example.test',
+        endpoints: [],
+      },
     ],
     activeConnection: { id: 'current', endpoints: [] },
   }),
@@ -240,6 +277,7 @@ function renderRoute(path: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   consumePendingConnectionsModal();
+  state.extraProfiles = 0;
   state.enabled = false;
   state.catalogPending = false;
   state.operator = true;
@@ -993,7 +1031,9 @@ test('graph actions follow the selected direction without granting access or cha
   expect(graph.getByText('Saved notebook')).toBeTruthy();
   expect(graph.getByText('Needs access')).toBeTruthy();
   expect(graph.queryByText('Current alias')).toBeNull();
-  expect(graph.queryByRole('button', { name: /Saved notebook/ })).toBeNull();
+  expect(
+    graph.getByRole('button', { name: /Saved notebook Saved on device/ }),
+  ).toBeTruthy();
   expect(
     graph
       .getByRole('link', { name: 'Stations you can open' })
@@ -1045,6 +1085,102 @@ test('graph actions follow the selected direction without granting access or cha
   expect(graph.getByText(/saved permission to request tasks/)).toBeTruthy();
   expect(consumePendingConnectionsModal()).toBeNull();
   expect(state.navigate).not.toHaveBeenCalled();
+});
+
+test('the map folds verified device routes into one host and starts separate task approval on the sender', async () => {
+  state.enabled = true;
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
+  const graph = within(
+    screen.getByRole('region', { name: 'Station connections' }),
+  );
+  const device = await graph.findByRole('button', {
+    name: 'Device access from this device to Linux Studio',
+  });
+  expect(within(device).getByText('Local network')).toBeTruthy();
+  expect(within(device).getByText('Tailscale HTTPS')).toBeTruthy();
+  expect(graph.queryByText('Studio alias')).toBeNull();
+  expect(
+    graph.queryByRole('button', {
+      name: /Connect for tasks .* to Linux Studio/,
+    }),
+  ).toBeNull();
+  expect(
+    graph.queryByRole('button', { name: /Connect for tasks .* to Old office/ }),
+  ).toBeNull();
+  fireEvent.click(
+    graph.getByRole('button', { name: 'Connect for tasks from Studio Mac' }),
+  );
+  expect(graph.getByRole('button', { name: 'Saved notebook' })).toBeTruthy();
+  expect(graph.queryByRole('button', { name: 'Linux Studio' })).toBeNull();
+  fireEvent.click(graph.getByRole('button', { name: 'Cancel' }));
+  const search = graph.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'no results' } });
+  fireEvent.click(graph.getByRole('button', { name: 'Clear filter' }));
+  expect(graph.getByText('Linux Studio')).toBeTruthy();
+  fireEvent.change(search, { target: { value: 'notebook' } });
+  expect(graph.queryByText('Linux Studio')).toBeNull();
+  expect(
+    graph.getByRole('button', { name: /Studio Mac Connected/ }),
+  ).toBeTruthy();
+  expect(consumePendingConnectionsModal()).toBeNull();
+  fireEvent.click(
+    graph.getByRole('button', {
+      name: 'Connect for tasks from Studio Mac to Saved notebook',
+    }),
+  );
+  expect(consumePendingConnectionsModal()).toMatchObject({
+    mode: 'connect-station',
+    peerOnly: true,
+    address: 'https://lab.example.test',
+    name: 'Saved notebook',
+    savedTaskRoute: { environmentId: 'saved-id', senderAuthorityKey: 'owner' },
+  });
+  expect(state.navigate).not.toHaveBeenCalled();
+});
+
+test('the sender offers verified destinations beyond the visible machines even while searching', async () => {
+  state.enabled = true;
+  state.extraProfiles = 9;
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
+  const graph = within(
+    screen.getByRole('region', { name: 'Station connections' }),
+  );
+  const sender = await graph.findByRole('button', {
+    name: 'Connect for tasks from Studio Mac',
+  });
+  expect(graph.queryByText('Saved notebook')).toBeNull();
+  fireEvent.click(sender);
+  expect(graph.getByRole('button', { name: 'Saved notebook' })).toBeTruthy();
+  fireEvent.change(graph.getByRole('searchbox'), {
+    target: { value: 'Spare 1' },
+  });
+  expect(graph.queryByText('Saved notebook')).toBeNull();
+  fireEvent.click(sender);
+  fireEvent.click(graph.getByRole('button', { name: 'Saved notebook' }));
+  expect(consumePendingConnectionsModal()).toMatchObject({
+    peerOnly: true,
+    savedTaskRoute: { environmentId: 'saved-id', senderAuthorityKey: 'owner' },
+  });
+});
+
+test('an offline sender cannot start setup through a saved device route', async () => {
+  state.enabled = true;
+  state.health = 'disconnected';
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
+  const graph = within(
+    screen.getByRole('region', { name: 'Station connections' }),
+  );
+  fireEvent.click(
+    graph.getByRole('button', { name: /Saved notebook Saved on device/ }),
+  );
+  expect(
+    graph.getByRole('link', { name: 'Stations you can open' }),
+  ).toBeTruthy();
+  expect(graph.queryByRole('button', { name: /Connect for tasks/ })).toBeNull();
+  expect(consumePendingConnectionsModal()).toBeNull();
 });
 
 test('the connection map moves focus to a host without switching Stations or treating SSH as a peer grant', async () => {
@@ -1443,7 +1579,7 @@ test.skipIf(!browserAvailable)(
                 overflow: node.scrollWidth > node.clientWidth,
               })),
             );
-          expect(graphButtons).toHaveLength(9);
+          expect(graphButtons).toHaveLength(16);
           expect(
             graphButtons.every(
               ({ height, overflow }) => height >= 44 && !overflow,
