@@ -81,7 +81,7 @@ test.beforeAll(async () => {
   const styles = await build({
     stdin: {
       contents:
-        '@import "./src-ui/src/index.css";@import "./src-ui/src/views/page-layout.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionRow.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/coding-layout/PullRequestReviewPanel.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/chat/chat.css";',
+        '@import "./src-ui/src/index.css";@import "./src-ui/src/views/page-layout.css";@import "./src-ui/src/components/IconButton.css";@import "./src-ui/src/components/ActionRow.css";@import "./src-ui/src/components/ResponsiveDialogSurface.css";@import "./src-ui/src/components/ActionOverflowMenu.css";@import "./src-ui/src/components/header/HeaderMenu.css";@import "./src-ui/src/components/StatusChip.css";@import "./src-ui/src/components/AnchoredMenu.css";@import "./src-ui/src/components/coding-layout/PullRequestReviewPanel.css";@import "./src-ui/src/components/coding-layout/DiffPanel.css";@import "./src-ui/src/components/chat/chat.css";',
       resolveDir: ROOT,
       loader: 'css',
     },
@@ -291,6 +291,7 @@ test('review diff, comment, approve and merge the exact displayed head', async (
   await page.getByRole('button', { name: 'Post comment', exact: true }).click();
   let dialog = page.getByRole('dialog', { name: 'Post review comment' });
   await expect(dialog).toContainText(HEAD);
+  await page.screenshot({ path: testInfo.outputPath('confirm-comment.png') });
   await dialog
     .getByRole('button', { name: 'Post comment', exact: true })
     .click();
@@ -412,16 +413,17 @@ for (const [label, width, panel] of [
     for (const name of ['Add to chat', 'Refresh', 'Open in browser']) {
       expect(await right(name)).toBeLessThanOrEqual(limit + 0.5);
     }
-    // The bar is ONE row: Back, the title (its words wrapping) and the icons
-    // share it; nothing wraps under the title.
-    const bar = page.locator('.pull-request-review__bar');
+    // The repository and its tools share one row. The title can use the
+    // full pane below it, even with four buttons in a 320px side panel.
+    const bar = page.getByRole('group', { name: 'Pull request tools' });
     const barBox = (await bar.boundingBox())!;
-    const titleBox = (await bar
-      .locator('.pull-request-review__title')
-      .boundingBox())!;
-    expect(barBox.height).toBeLessThanOrEqual(
-      Math.max(titleBox.height, 44) + 1,
-    );
+    const title = page.getByRole('heading', {
+      name: 'Handle an empty selection',
+    });
+    const titleBox = (await title.boundingBox())!;
+    expect(titleBox.y).toBeGreaterThanOrEqual(barBox.y + barBox.height);
+    expect(titleBox.width).toBeGreaterThanOrEqual(barBox.width - 1);
+    expect(barBox.height).toBeLessThanOrEqual(45);
     for (const name of [
       'Back to pull requests',
       'Add to chat',
@@ -458,6 +460,26 @@ for (const [label, width, panel] of [
       'agent:1':
         'Existing chat draft\n\nCheck "Windows PR portable floor" failed on team/repo #17: https://forge.test/team/repo/actions/runs/3/job/4',
     });
+    // Posting a comment and approving the head are separate decisions.
+    const comment = page.getByRole('textbox', { name: 'Comment', exact: true });
+    const post = page.getByRole('button', { name: 'Post comment' });
+    const approve = page.getByRole('button', { name: 'Approve', exact: true });
+    await approve.scrollIntoViewIfNeeded();
+    const fieldBox = (await comment.boundingBox())!;
+    const postBox = (await post.boundingBox())!;
+    const approveBox = (await approve.boundingBox())!;
+    expect(postBox.y - fieldBox.y - fieldBox.height).toBeGreaterThanOrEqual(8);
+    expect(approveBox.y - postBox.y - postBox.height).toBeGreaterThanOrEqual(
+      12,
+    );
+    for (const action of [postBox, approveBox]) {
+      expect(
+        Math.abs(action.x + action.width - fieldBox.x - fieldBox.width),
+      ).toBeLessThanOrEqual(1);
+    }
+    await page.screenshot({
+      path: testInfo.outputPath(`discussion-${panel ?? width}.png`),
+    });
     // The merge menu opens inside the viewport.
     await page
       .getByRole('button', { name: 'Merge options' })
@@ -472,3 +494,59 @@ for (const [label, width, panel] of [
     });
   });
 }
+
+test.describe('Review confirmation at large text', () => {
+  test.use({ hasTouch: true });
+  for (const [width, theme] of [
+    [320, 'light'],
+    [390, 'dark'],
+  ] as const) {
+    test(`keeps the full revision readable and cancels without a write at ${width}`, async ({
+      page,
+    }, info) => {
+      await page.setViewportSize({ width, height: 844 });
+      const fixture = await mount(page, 'github');
+      await page.evaluate((mode) => {
+        document.documentElement.setAttribute('data-theme', mode);
+        document.documentElement.style.setProperty('--st-font-scale', '1.25');
+      }, theme);
+      const review = page.getByRole('region', { name: 'Pull request review' });
+      await expect(
+        review.getByRole('heading', { name: 'Handle an empty selection' }),
+      ).toBeVisible();
+      await page.screenshot({
+        path: info.outputPath(`large-review-${width}.png`),
+      });
+      expect(
+        await review.evaluate((el) => el.scrollWidth - el.clientWidth),
+      ).toBeLessThanOrEqual(1);
+      const approve = review.getByRole('button', {
+        name: 'Approve',
+        exact: true,
+      });
+      await approve.tap();
+      const dialog = page.getByRole('dialog', { name: 'Approve pull request' });
+      await expect(
+        dialog.getByRole('button', { name: 'Cancel' }),
+      ).toBeFocused();
+      await expect(dialog.getByText(HEAD, { exact: true })).toBeVisible();
+      await page.screenshot({
+        path: info.outputPath(`large-confirm-${width}.png`),
+        animations: 'disabled',
+      });
+      expect(
+        await dialog.evaluate((el) =>
+          Math.max(
+            ...[el, ...el.querySelectorAll('div,p,code')].map(
+              (child) => child.scrollWidth - child.clientWidth,
+            ),
+          ),
+        ),
+      ).toBeLessThanOrEqual(1);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(approve).toBeFocused();
+      expect(fixture.writes).toEqual([]);
+    });
+  }
+});
