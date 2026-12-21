@@ -83,6 +83,7 @@ describe('findMergeGroupVerdict', () => {
     });
     expect(result).toMatchObject({
       verified: true,
+      runId: 43514715024,
       reason: 'merge-group-run:43514715024/attempt:1',
     });
     expect(result.seen).toEqual([RUNS_PATH, JOBS_PATH]);
