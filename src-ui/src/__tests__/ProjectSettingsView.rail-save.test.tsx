@@ -340,6 +340,25 @@ test('the old Brief link opens General and a disabled Memory link explains how t
   ).toBeTruthy();
 });
 
+test('the project icon button names its visible initials, like the New Project form', async () => {
+  settings('general');
+  await screen.findByRole('heading', { name: 'Name and icon' });
+  const icon = screen.getByRole('button', { name: /^Choose project icon/ });
+  // label-content-name-mismatch: the visible initials are part of the name.
+  const visible = (icon.textContent ?? '').replace('Choose project icon', '');
+  expect(visible.trim()).not.toBe('');
+  expect(icon.getAttribute('aria-label')).toBeNull();
+  expect(icon).toHaveProperty(
+    'textContent',
+    expect.stringContaining(visible.trim()),
+  );
+  const ids = (icon.getAttribute('aria-labelledby') ?? '').split(' ');
+  expect(ids).toHaveLength(2);
+  expect(
+    ids.map((id) => document.getElementById(id)?.textContent ?? '').join(' '),
+  ).toContain(visible.trim());
+});
+
 test('General describes the display text, enforces the brief limits, and shows the Delete preview inline', async () => {
   settings('general');
   expect(
