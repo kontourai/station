@@ -71,7 +71,7 @@ test('operator breakdown preserves measured zero, unknown attribution, and hides
   expect(
     screen.queryByRole('columnheader', { name: 'Cache write' }),
   ).toBeNull();
-  const provider = screen.getByRole('row', { name: /^codex/ });
+  const provider = screen.getByRole('row', { name: /^Codex/ });
   expect(
     within(provider)
       .getAllByRole('cell')
@@ -79,12 +79,24 @@ test('operator breakdown preserves measured zero, unknown attribution, and hides
   ).toEqual(['1', '10', '0', '25']);
   expect(
     screen.getByRole('row', { name: /^Unknown \/ unallocated/ }).textContent,
-  ).toContain('——');
+  ).toContain('No tokens or costs reported');
+  expect(screen.queryByText('Reported cost')).toBeNull();
+  expect(screen.queryByText('Estimate')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Codex 1' }));
+  expect(screen.getByRole('tooltip').textContent).toContain(
+    'Input 10 · Output 0',
+  );
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Filter rows' }), {
+    target: { value: 'not in this list' },
+  });
+  expect(screen.getByText('No matching rows')).toBeTruthy();
+  expect(screen.queryByRole('button', { name: 'Tokens & costs' })).toBeNull();
   fireEvent.change(screen.getByRole('searchbox', { name: 'Filter rows' }), {
     target: { value: 'CodEX' },
   });
   expect(screen.queryByRole('row', { name: /^Unknown/ })).toBeNull();
-  expect(screen.getByRole('row', { name: /^codex/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'Tokens & costs' }));
+  expect(screen.getByRole('row', { name: /^Codex/ })).toBeTruthy();
   fireEvent.click(
     screen.getByRole('button', { name: 'Breakdown, Provider / engine' }),
   );

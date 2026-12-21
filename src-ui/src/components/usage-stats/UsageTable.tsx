@@ -2,6 +2,7 @@ import { type ReactNode, useState } from 'react';
 import { Button } from '../Button';
 import { ArrowLeftGlyph, ArrowRightGlyph } from '../icons/Glyph';
 import '../../views/page-layout.css';
+import './UsageTable.css';
 
 const pageSize = 5;
 
@@ -20,6 +21,7 @@ export function UsageTable<Row>({
   rowKey,
   heading,
   columns,
+  missingMeasurements,
 }: {
   label: string;
   caption?: boolean;
@@ -27,6 +29,8 @@ export function UsageTable<Row>({
   rowKey: (row: Row) => string;
   heading: Column<Row>;
   columns: readonly Column<Row>[];
+  /** A single explanation when every measurement after the count is absent. */
+  missingMeasurements?: { after: number; label: string };
 }) {
   const [page, setPage] = useState(0);
   const last = Math.max(0, Math.ceil(rows.length / pageSize) - 1);
@@ -34,7 +38,7 @@ export function UsageTable<Row>({
   const start = current * pageSize;
   const visible = columns.filter((column) => !column.hidden);
   return (
-    <div className="page-data-table">
+    <div className="page-data-table usage-table">
       {last > 0 && (
         <div className="page-data-table__pages">
           <span aria-live="polite">
@@ -72,17 +76,32 @@ export function UsageTable<Row>({
           </tr>
         </thead>
         <tbody>
-          {rows.slice(start, start + pageSize).map((row) => (
-            <tr key={rowKey(row)}>
-              <th scope="row">{heading.cell(row)}</th>
-              {visible.map(({ label, cell, wide }) => (
-                <td key={label} data-wide={wide || undefined}>
-                  <span aria-hidden="true" data-label={label} />
-                  <div>{cell(row)}</div>
-                </td>
-              ))}
-            </tr>
-          ))}
+          {rows.slice(start, start + pageSize).map((row) => {
+            const cells = visible.map((column) => column.cell(row));
+            const shown =
+              missingMeasurements &&
+              cells
+                .slice(missingMeasurements.after)
+                .every((value) => value == null)
+                ? missingMeasurements.after
+                : cells.length;
+            return (
+              <tr key={rowKey(row)}>
+                <th scope="row">{heading.cell(row)}</th>
+                {visible.slice(0, shown).map(({ label, wide }, index) => (
+                  <td key={label} data-wide={wide || undefined}>
+                    <span aria-hidden="true" data-label={label} />
+                    <div>{cells[index] ?? '—'}</div>
+                  </td>
+                ))}
+                {shown < cells.length && (
+                  <td colSpan={cells.length - shown}>
+                    {missingMeasurements?.label}
+                  </td>
+                )}
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     </div>

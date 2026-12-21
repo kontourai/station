@@ -1,4 +1,5 @@
 .station-usage.usage-rollup {
+  container: station-usage / inline-size;
   gap: var(--k-space-4);
 }
 
@@ -9,7 +10,7 @@
 
 .station-usage__totals {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8rem), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: var(--k-space-4);
   margin: 0;
   padding-block: var(--k-space-3);
@@ -30,50 +31,67 @@
 }
 
 .station-usage__totals dd {
-  font-size: var(--k-text-xl);
+  font-size: clamp(var(--k-text-md), 5.5cqi, var(--k-text-xl));
   font-weight: 600;
 }
 
-.station-usage__ranking {
+.station-usage__header.usage-rollup__header {
   display: grid;
-  gap: var(--k-space-4);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.station-usage__rank-label {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--k-space-4);
-  margin-bottom: var(--k-space-2);
-  font-size: var(--k-text-md);
-  font-variant-numeric: tabular-nums;
+.station-usage__header button {
+  min-inline-size: 44px;
+  min-block-size: 44px;
 }
 
-.station-usage__rank-label span {
-  overflow-wrap: anywhere;
+.station-usage__filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--k-space-2);
 }
 
-.station-usage__rank-label strong {
-  font-family: var(--k-font-mono);
-  font-weight: 500;
+.station-usage__filters .control {
+  min-block-size: 44px;
+  min-inline-size: 0;
+  inline-size: 100%;
 }
 
-.station-usage__track {
-  height: var(--k-space-2);
-  background: var(--k-panel-raised);
+.station-usage .usage-chart__mark {
+  min-block-size: 44px;
 }
 
-.station-usage__track span {
-  display: block;
-  height: 100%;
-  background: var(--k-brand);
+.station-usage .usage-chart__readout {
+  min-block-size: 1lh;
 }
 
-.station-usage__unknown .station-usage__track span {
-  background: var(--k-text-faint);
-  border-top: 1px dashed var(--k-text);
+.station-usage .usage-chart__bar {
+  background-image: repeating-linear-gradient(
+    115deg,
+    transparent 0 5px,
+    color-mix(in srgb, var(--k-panel) 24%, transparent) 5px 7px
+  );
+}
+
+@container station-usage (min-width: 32rem) {
+  .station-usage__filters {
+    grid-template-columns: 1.25fr 1fr;
+  }
+  .station-usage__filters .control {
+    grid-column: 1 / -1;
+  }
+}
+
+@container station-usage (min-width: 46rem) {
+  .station-usage__totals {
+    grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  }
+  .station-usage__filters {
+    grid-template-columns: 1.25fr 1fr 1fr;
+  }
+  .station-usage__filters .control {
+    grid-column: auto;
+  }
 }
 
 .station-usage__sources {
