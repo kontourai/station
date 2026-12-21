@@ -40,7 +40,14 @@ export function createComputerAccessRoutes(deps: ComputerAccessRoutesDeps) {
   });
   app.onError((error, c) =>
     error instanceof ComputerAccessError
-      ? c.json({ ok: false, code: error.code, message: error.message }, 409)
+      ? c.json(
+          {
+            ok: false,
+            code: error.code,
+            ...(error.detail ? { message: error.detail } : {}),
+          },
+          409,
+        )
       : c.json({ ok: false, code: 'driver-failed' }, 500),
   );
 

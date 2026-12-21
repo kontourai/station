@@ -165,7 +165,11 @@ function RequestApproval({
         </Button>
       </div>
       {approve.isError ? (
-        <p role="alert">{describeComputerFailure(approve.error)}</p>
+        <ErrorState
+          variant="compact"
+          title="Approval failed"
+          description={describeComputerFailure(approve.error)}
+        />
       ) : null}
     </li>
   );
@@ -233,7 +237,11 @@ function BindingRow({
         </div>
       ) : null}
       {revoke.isError ? (
-        <p role="alert">{describeComputerFailure(revoke.error)}</p>
+        <ErrorState
+          variant="compact"
+          title="Revoke failed"
+          description={describeComputerFailure(revoke.error)}
+        />
       ) : null}
     </li>
   );
@@ -311,7 +319,11 @@ export function ComputerAccessSection() {
               />
             </div>
             {toggle.isError ? (
-              <p role="alert">{describeComputerFailure(toggle.error)}</p>
+              <ErrorState
+                variant="compact"
+                title="Computer access could not be changed"
+                description={describeComputerFailure(toggle.error)}
+              />
             ) : null}
             {status.data.host.blockers.length > 0 ? (
               <div className="computer-access__blockers" role="status">

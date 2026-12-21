@@ -10,11 +10,15 @@ export class ComputerAccessError extends Error {
   /** Actions of a batch that completed before this refusal, when known. */
   completed?: number;
 
+  /**
+   * `detail` is Station-authored guidance safe to show the caller; it never
+   * carries driver output.
+   */
   constructor(
     readonly code: ComputerAgentRefusalCode,
-    message?: string,
+    readonly detail?: string,
   ) {
-    super(message ?? code);
+    super(detail ?? code);
     this.name = 'ComputerAccessError';
   }
 }

@@ -98,8 +98,8 @@ export function createComputerAgentRoutes(deps: ComputerAgentRoutesDeps) {
     return c.json({
       ok: false,
       code: error instanceof ComputerAccessError ? error.code : 'driver-failed',
-      ...(error instanceof ComputerAccessError && error.message !== error.code
-        ? { message: error.message }
+      ...(error instanceof ComputerAccessError && error.detail
+        ? { message: error.detail }
         : {}),
       ...(typeof completed === 'number' ? { completed } : {}),
     });
