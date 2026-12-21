@@ -11,6 +11,7 @@ import { resolveViewFromPath } from '../../app-shell/routing';
 import { withShortcutHint } from '../../contexts/KeyboardShortcutsContext';
 import { useNavigationActions } from '../../contexts/NavigationContext';
 import { useShortcutDisplay } from '../../hooks/useKeyboardShortcut';
+import { useLocale } from '../../i18n/LocaleContext';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { FOCUSABLE_SELECTOR } from '../../utils/focusable';
 import { useSidebarPins } from '../../views/customize/useSidebarPins';
@@ -68,6 +69,7 @@ function QuietFooter({
   activePath,
   onAfterNavigate,
 }: Omit<QuietSidebarPartProps, 'part'>) {
+  const locale = useLocale();
   const view = resolveViewFromPath(activePath);
   const [needsAttention, setNeedsAttention] = useState(false);
   const { pinned } = useSidebarPins();
@@ -96,11 +98,13 @@ function QuietFooter({
         <QuietRow
           // The dot's meaning joins the name: a dot alone says nothing to
           // assistive technology.
-          label={customize.label()}
+          label={locale.builtIn(customize.label())}
           accessibleLabel={
             needsAttention
-              ? `${customize.label()}, needs attention`
-              : customize.label()
+              ? locale.message('sidebar.attention', {
+                  name: locale.builtIn(customize.label()),
+                })
+              : locale.builtIn(customize.label())
           }
           icon={destinationIcon('customize')}
           current={customizeCurrent}
@@ -117,7 +121,7 @@ function QuietFooter({
       <div className="sidebar__quiet-settings">
         {settings && (
           <QuietRow
-            label={settings.label()}
+            label={locale.builtIn(settings.label())}
             icon={destinationIcon('settings')}
             current={view.type === 'settings'}
             collapsed={collapsed}
@@ -179,9 +183,10 @@ function QuietNewChat({
   isMobile,
   onCloseForChat,
 }: Omit<QuietSidebarPartProps, 'part'>) {
+  const locale = useLocale();
   const { setDockState } = useNavigationActions();
   const shortcut = useShortcutDisplay('dock.newChat');
-  const label = 'New chat';
+  const label = locale.ui('New chat');
   const hint = isMobile || shortcut === 'Not set' ? '' : shortcut;
   return (
     <QuietRow
@@ -198,7 +203,9 @@ function QuietNewChat({
         hint && !collapsed ? (
           <>
             {/* A space, so the words on screen read "New chat Ctrl+T". */}{' '}
-            <kbd className="sidebar__quiet-hint">{hint}</kbd>
+            <kbd dir="ltr" translate="no" className="sidebar__quiet-hint">
+              {hint}
+            </kbd>
           </>
         ) : null
       }
@@ -244,6 +251,7 @@ export default function QuietSidebarPart({
  * painted and the browser is idle, so a first visit does not wait on its code.
  */
 function QuietPlaces(props: Omit<QuietSidebarPartProps, 'part'>) {
+  const locale = useLocale();
   const onHome = props.activePath === '/';
   useEffect(
     () =>
@@ -261,7 +269,7 @@ function QuietPlaces(props: Omit<QuietSidebarPartProps, 'part'>) {
     )?.id === automations.id;
   return (
     <QuietRow
-      label={automations.label()}
+      label={locale.builtIn(automations.label())}
       icon={destinationIcon('schedule')}
       current={current}
       collapsed={props.collapsed}

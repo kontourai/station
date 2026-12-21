@@ -1,4 +1,5 @@
 import { useProjectWorkspacePanesQuery } from '@kontourai/station-sdk/workspace-pane';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { NavigationView } from '../../types';
 import { activatable } from '../../utils/activatable';
 import type { getHeaderBreadcrumb } from './utils';
@@ -42,6 +43,7 @@ export default function HeaderBreadcrumb({
   projectName?: string;
   onNavigate: (view: NavigationView) => void;
 }) {
+  const locale = useLocale();
   const { projectSlug, paneDescriptorId, section, sectionRoot, item, leaf } =
     breadcrumb;
   if (projectSlug) {
@@ -56,7 +58,7 @@ export default function HeaderBreadcrumb({
             },
           )}
         >
-          {projectName ?? projectSlug}
+          <bdi>{projectName ?? projectSlug}</bdi>
         </span>
         {paneDescriptorId && (
           <PaneCrumb
@@ -81,7 +83,7 @@ export default function HeaderBreadcrumb({
           },
         )}
       >
-        {section}
+        <bdi {...locale.textProps}>{locale.builtIn(section)}</bdi>
       </span>
       {item && (
         <>
@@ -91,14 +93,14 @@ export default function HeaderBreadcrumb({
               className="app-toolbar__breadcrumb-link"
               {...activatable(() => onNavigate(itemView), { role: 'link' })}
             >
-              {item.label}
+              {locale.builtIn(item.label)}
             </span>
           ) : (
             <span
               aria-current="page"
               className="app-toolbar__breadcrumb-current"
             >
-              {item.label}
+              {locale.builtIn(item.label)}
             </span>
           )}
         </>
@@ -107,7 +109,7 @@ export default function HeaderBreadcrumb({
         <>
           <Separator />
           <span aria-current="page" className="app-toolbar__breadcrumb-current">
-            {leaf}
+            {locale.builtIn(leaf)}
           </span>
         </>
       )}

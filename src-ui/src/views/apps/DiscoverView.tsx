@@ -39,6 +39,7 @@ import {
 import { INSTALL_WORDS, WriteOutcome } from '../../components/WriteOutcome';
 import { useNavigation } from '../../contexts/NavigationContext';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   appsKeptMessage,
   RemovePluginModal,
@@ -68,6 +69,7 @@ function PhoneFilters({
   count: number | undefined;
   children: ReactNode;
 }) {
+  const locale = useLocale();
   const [open, setOpen] = useState(false);
   const close = () => setOpen(false);
   return (
@@ -87,8 +89,8 @@ function PhoneFilters({
       </Button>
       {open && (
         <Dialog
-          title="More filters"
-          closeLabel="Close filters"
+          title={locale.ui('More filters')}
+          closeLabel={locale.ui('Close filters')}
           onClose={close}
           footer={
             <Button variant="primary" onClick={close}>
@@ -110,6 +112,7 @@ function PhoneFilters({
  * manifest says (`RegistryItem.app`). Facets offer only what the facts back.
  */
 export function DiscoverView() {
+  const locale = useLocale();
   const { navigate } = useNavigation();
   const invalidateQuery = useInvalidateQuery();
   const extensionAccess = useStationExtensionsAccess();
@@ -265,7 +268,7 @@ export function DiscoverView() {
     <FacetGroup
       className="discover__facet-group--works"
       shown={catalogueHasWorksWith}
-      title="Works with"
+      title={locale.ui('Works with')}
       allLabel="Everything"
       selected={filter.worksWith}
       values={worksWith}
@@ -287,7 +290,7 @@ export function DiscoverView() {
           kinds={['plugins']}
           manage="sidebar"
           manageAll
-          label="Sources"
+          label={locale.ui('Sources')}
         />
         {mixed && (
           <Checkbox
@@ -297,7 +300,7 @@ export function DiscoverView() {
               resetFacets();
             }}
           >
-            Show examples
+            {locale.ui('Show examples')}
           </Checkbox>
         )}
       </div>
@@ -305,7 +308,7 @@ export function DiscoverView() {
       <FacetGroup
         className="discover__facet-group--opens"
         shown={catalogueHasOpensAs}
-        title="Opens as"
+        title={locale.ui('Opens as')}
         allLabel="Anywhere"
         selected={filter.opensAs}
         values={opensAs}
@@ -313,8 +316,14 @@ export function DiscoverView() {
           setFilter((current) => ({ ...current, opensAs }))
         }
       />
-      <nav className="discover__elsewhere" aria-label="Explore more">
-        <h2 className="discover__facet-title">Explore more</h2>
+      <nav
+        {...locale.textProps}
+        className="discover__elsewhere"
+        aria-label={locale.ui('Explore more')}
+      >
+        <h2 {...locale.textProps} className="discover__facet-title">
+          {locale.ui('Explore more')}
+        </h2>
         <Button variant="ghost" onClick={() => navigate('/skills')}>
           <SparkleGlyph /> Skills <ArrowRightGlyph />
         </Button>
@@ -336,8 +345,8 @@ export function DiscoverView() {
         <input
           type="search"
           className="page__search-input discover__search"
-          placeholder="Search apps"
-          aria-label="Search apps"
+          placeholder={locale.ui('Search apps')}
+          aria-label={locale.ui('Search apps')}
           value={filter.query}
           onChange={(event) =>
             setFilter((current) => ({
@@ -347,7 +356,10 @@ export function DiscoverView() {
           }
         />
         {phone && worksFilter}
-        <aside className="discover__facets" aria-label="More filters">
+        <aside
+          className="discover__facets"
+          aria-label={locale.ui('More filters')}
+        >
           {phone ? (
             <PhoneFilters
               active={activeMoreFilters}
@@ -359,7 +371,7 @@ export function DiscoverView() {
             moreFilters
           )}
         </aside>
-        <section className="discover__results" aria-label="Apps">
+        <section className="discover__results" aria-label={locale.ui('Apps')}>
           {stale && (
             <p className="discover__notice" role="status">
               Some apps are from the last list Station could read from their
@@ -373,13 +385,14 @@ export function DiscoverView() {
               title="Couldn’t check the apps in Library"
               action={
                 <Button
+                  {...locale.textProps}
                   size="sm"
                   onClick={() => {
                     if (installedQuery.isError) void installedQuery.refetch();
                     if (pluginsQuery.isError) void pluginsQuery.refetch();
                   }}
                 >
-                  Retry
+                  {locale.ui('Retry')}
                 </Button>
               }
             />
@@ -390,22 +403,26 @@ export function DiscoverView() {
             </p>
           )}
           {catalog.isLoading && catalog.data === undefined ? (
-            <SkeletonList count={6} label="Loading apps" />
+            <SkeletonList count={6} label={locale.ui('Loading apps')} />
           ) : catalog.error && catalog.data === undefined ? (
             <ErrorState
-              title="Couldn't load apps"
+              title={locale.ui("Couldn't load apps")}
               description={describeReadFailure(catalog.error)}
               action={
-                <Button size="sm" onClick={() => void catalog.refetch()}>
-                  Retry
+                <Button
+                  {...locale.textProps}
+                  size="sm"
+                  onClick={() => void catalog.refetch()}
+                >
+                  {locale.ui('Retry')}
                 </Button>
               }
             />
           ) : available.length === 0 ? (
             <Empty
               variant="prominent"
-              label="Your sources list no apps yet"
-              description="Add a source to find apps to add."
+              label={locale.ui('Your sources list no apps yet')}
+              description={locale.ui('Add a source to find apps to add.')}
             />
           ) : shown.length === 0 ? (
             <FilteredEmpty
@@ -630,6 +647,7 @@ function DiscoverCard({
   refocusReview: boolean;
   onReviewFocused: () => void;
 }) {
+  const locale = useLocale();
   const reviewRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!refocusReview || added || pending || !reviewRef.current) return;
@@ -674,22 +692,22 @@ function DiscoverCard({
         <dl className="discover__facts">
           {facts.screens.length > 0 ? (
             <div>
-              <dt>Screens</dt>
+              <dt {...locale.textProps}>{locale.ui('Screens')}</dt>
               <dd>{facts.screens.join(' · ')}</dd>
             </div>
           ) : (
             <div>
-              <dt>Opens as</dt>
+              <dt {...locale.textProps}>{locale.ui('Opens as')}</dt>
               <dd>{opensAsLine(facts)}</dd>
             </div>
           )}
           <div>
-            <dt>Brings</dt>
+            <dt {...locale.textProps}>{locale.ui('Brings')}</dt>
             <dd>{brings ?? 'nothing extra'}</dd>
           </div>
           {facts.toolServers.length > 0 && (
             <div>
-              <dt>Needs</dt>
+              <dt {...locale.textProps}>{locale.ui('Needs')}</dt>
               <dd>
                 {facts.toolServers.join(', ')}{' '}
                 {facts.toolServers.length === 1
@@ -708,7 +726,8 @@ function DiscoverCard({
       )}
       {match && (
         <p className="discover__card-kind">
-          <StatusChip tone="neutral">In library</StatusChip> {match.name}
+          <StatusChip tone="neutral">{locale.ui('In library')}</StatusChip>{' '}
+          {match.name}
           {match.version ? ` v${match.version}` : ''} is installed separately.
           Review this source to check your options.
         </p>
@@ -719,7 +738,9 @@ function DiscoverCard({
         ) : item.showcase && !trust ? (
           <p className="discover__card-from">{from}</p>
         ) : trust === 'in-window' ? (
-          <span className="discover__trust">Runs in Station's window</span>
+          <span {...locale.textProps} className="discover__trust">
+            {locale.ui("Runs in Station's window")}
+          </span>
         ) : trust === 'sandboxed' ? (
           <span className="discover__trust discover__trust--sandboxed">
             <LockGlyph /> Sandboxed
@@ -730,18 +751,19 @@ function DiscoverCard({
         <div className="discover__card-actions">
           {match && (
             <Button
+              {...locale.textProps}
               variant="primary"
               size="sm"
               disabled={pending}
               aria-label={`Manage ${match.name}`}
               onClick={onManage}
             >
-              Manage
+              {locale.ui('Manage')}
             </Button>
           )}
           {added ? (
             <>
-              <StatusChip tone="active">Added</StatusChip>
+              <StatusChip tone="active">{locale.ui('Added')}</StatusChip>
               <Button
                 variant="secondary"
                 size="sm"
@@ -752,12 +774,13 @@ function DiscoverCard({
                 {pending ? 'Working…' : 'Remove'}
               </Button>
               <Button
+                {...locale.textProps}
                 variant="secondary"
                 size="sm"
                 aria-label={`Manage ${name}`}
                 onClick={onManage}
               >
-                Manage
+                {locale.ui('Manage')}
               </Button>
             </>
           ) : (

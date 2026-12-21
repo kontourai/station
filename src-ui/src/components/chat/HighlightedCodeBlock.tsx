@@ -123,7 +123,11 @@ const HighlightedCode = memo(function HighlightedCode({
 
   // Inline code (no language class) — render as-is
   if (!lang) {
-    return <code className={className}>{children}</code>;
+    return (
+      <code dir="ltr" translate="no" className={className}>
+        {children}
+      </code>
+    );
   }
 
   return <CodeBlockFrame lang={lang} code={code} html={html} />;
@@ -158,7 +162,11 @@ function MarkdownPre({
   node?: { children?: HastChild[] };
 }) {
   if (isFramedFence(node)) return <>{children}</>;
-  return <pre {...props}>{children}</pre>;
+  return (
+    <pre {...props} dir="ltr" translate="no">
+      {children}
+    </pre>
+  );
 }
 
 /**

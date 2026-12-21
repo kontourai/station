@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from 'react';
 import { LazyBoundary } from '../components/LazyBoundary';
 import { navigationStore } from '../contexts/navigation-store';
 import { useIsMobile } from '../hooks/useIsMobile';
+import { useLocale } from '../i18n/LocaleContext';
 import type { StationSection } from '../types';
 import './customize-shell.css';
 
@@ -94,8 +95,10 @@ export function CustomizeShell({
  * drawer. A view that publishes its own eyebrow replaces it.
  */
 function CustomizeEyebrow() {
+  const locale = useLocale();
   return (
     <a
+      {...locale.textProps}
       href="/customize"
       className="page__label-link"
       onClick={(event: MouseEvent<HTMLAnchorElement>) => {
@@ -105,7 +108,7 @@ function CustomizeEyebrow() {
         navigationStore.navigate('/customize');
       }}
     >
-      Customize
+      {locale.ui('Customize')}
     </a>
   );
 }

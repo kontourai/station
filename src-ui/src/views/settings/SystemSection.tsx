@@ -13,6 +13,7 @@ import {
   useDeviceSettingsActions,
 } from '../../contexts/DeviceSettingsContext';
 import { useThisStationName } from '../../hooks/useActiveStationName';
+import { useLocale } from '../../i18n/LocaleContext';
 import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { AppConfig } from '../../types';
@@ -26,7 +27,7 @@ import { DownloadPolicyOptions } from './DownloadPolicyOptions';
 import { ManagedFieldset, ManagedSettingBadge } from './SettingRowStatus';
 import { SettingsSection } from './SettingsSection';
 import { StationNameControl } from './StationNameControl';
-import { settingsRow } from './settings-catalog';
+import { localizedSettingsTargetLabel, settingsRow } from './settings-catalog';
 import { buildDeviceResetPlan } from './station-reset';
 
 export function SystemSection({
@@ -55,6 +56,7 @@ export function SystemSection({
   /** #4517: per-setting provenance, for the managed policy's badge and lock. */
   provenance?: Record<string, SettingProvenanceEntry>;
 }) {
+  const locale = useLocale();
   const [buildDetailsOpen, setBuildDetailsOpen] = useState(false);
   const stationName = useThisStationName() ?? '';
   const platformProfile = usePlatformProfile();
@@ -79,7 +81,7 @@ export function SystemSection({
   return (
     <SettingsSection
       icon={<SettingsGlyph />}
-      title="System"
+      title={locale.ui('System')}
       id="section-system"
     >
       {platformProfile.isDesktop && (
@@ -88,7 +90,7 @@ export function SystemSection({
           {...settingsRow('desktop-app-updates')}
           tabIndex={-1}
         >
-          <DesktopUpdateCheck title="Desktop app updates" />
+          <DesktopUpdateCheck title={locale.ui('Desktop app updates')} />
         </div>
       )}
 
@@ -120,7 +122,10 @@ export function SystemSection({
                 className="settings__field-label"
                 htmlFor="serverUpdateDownloadPolicy"
               >
-                {settingsRow('server-update-download-policy').title}
+                {localizedSettingsTargetLabel(
+                  'server-update-download-policy',
+                  locale,
+                )}
               </label>
               <ManagedSettingBadge
                 provenance={provenance?.serverUpdateDownloadPolicy}
@@ -160,7 +165,7 @@ export function SystemSection({
         tabIndex={-1}
         onToggle={(event) => setBuildDetailsOpen(event.currentTarget.open)}
       >
-        <summary>Build details</summary>
+        <summary>{locale.ui('Build details')}</summary>
         {platformProfile.isTauri ? (
           <InstalledAppBuildProvenance
             build={platformProfile.clientBuild}
@@ -176,7 +181,7 @@ export function SystemSection({
         tabIndex={-1}
       >
         <label className="settings__field-label" htmlFor="logLevel">
-          {settingsRow('log-level').title}
+          {localizedSettingsTargetLabel('log-level', locale)}
         </label>
         <ManagedSettingBadge provenance={provenance?.logLevel} />
         <ManagedFieldset provenance={provenance?.logLevel}>
@@ -208,15 +213,16 @@ export function SystemSection({
         tabIndex={-1}
       >
         <span className="settings__field-label">
-          {settingsRow('backup-restore').title}
+          {localizedSettingsTargetLabel('backup-restore', locale)}
         </span>
         <div className="settings__export-row">
           <button
+            {...locale.textProps}
             type="button"
             className="settings__secondary-btn"
             onClick={onExport}
           >
-            Export Settings
+            {locale.ui('Export Settings')}
           </button>
           <label className="settings__secondary-btn settings__import-label">
             Import Settings
@@ -253,12 +259,13 @@ export function SystemSection({
             the row's visible name, and the hint explains it. A separate
             label span would have repeated the button's own words. */}
         <button
+          {...locale.textProps}
           type="button"
           className="settings__danger-btn"
           disabled={deviceResetPlan.keys.length === 0}
           onClick={() => setShowDeviceResetModal(true)}
         >
-          Restore device defaults
+          {locale.ui('Restore device defaults')}
         </button>
         <span className="settings__field-hint">
           {deviceResetPlan.keys.length === 0
@@ -272,10 +279,10 @@ export function SystemSection({
 
       <ConfirmModal
         isOpen={showDeviceResetModal}
-        title="Restore device defaults"
+        title={locale.ui('Restore device defaults')}
         message={`This restores ${deviceResetPlan.keys.length} ${deviceResetPlan.keys.length === 1 ? 'setting on this device to its default' : 'settings on this device to their defaults'}: ${deviceResetPlan.labels.join(', ')}. Window layout, panel sizes and guided-run progress are left as they are, and no Station setting changes. This cannot be undone.`}
-        confirmLabel="Restore"
-        cancelLabel="Cancel"
+        confirmLabel={locale.ui('Restore')}
+        cancelLabel={locale.ui('Cancel')}
         variant="danger"
         onConfirm={() => {
           setShowDeviceResetModal(false);
@@ -292,12 +299,13 @@ export function SystemSection({
         tabIndex={-1}
       >
         <button
+          {...locale.textProps}
           type="button"
           className="settings__danger-btn"
           disabled={hasUnsavedChanges}
           onClick={onResetToDefaults}
         >
-          Reset Station settings
+          {locale.ui('Reset Station settings')}
         </button>
         <span className="settings__field-hint">
           Restores most Station settings to their defaults. Device settings are

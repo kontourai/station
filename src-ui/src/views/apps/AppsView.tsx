@@ -5,6 +5,7 @@ import {
 } from '../../components/registry/StationExtensionsAccess';
 import { Tabs, tabElementId, tabPanelElementId } from '../../components/Tabs';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useLocale } from '../../i18n/LocaleContext';
 import { PluginManagementView } from '../PluginManagementView';
 import { AppsLoadFailure } from './AppsLoadFailure';
 import { APPS_SUBTITLE } from './appsCopy';
@@ -22,12 +23,13 @@ const TABS = [
  * installed. Library hosts the installed-plugin management view as it is.
  */
 export function AppsView({ tab }: { tab: 'discover' | 'library' }) {
+  const locale = useLocale();
   const { navigate } = useNavigation();
   return (
     <div className="apps-view">
       <Tabs
         id={TABS_ID}
-        aria-label="Apps"
+        aria-label={locale.ui('Apps')}
         className="apps-view__tabs"
         // Each tab is its own address, so moving focus must not navigate.
         activation="manual"

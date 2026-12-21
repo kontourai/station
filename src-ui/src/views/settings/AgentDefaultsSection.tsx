@@ -15,6 +15,7 @@ import { CloseGlyph } from '../../components/icons/Glyph';
 import { ModelSelector } from '../../components/ModelSelector';
 import { ProvenanceBadge } from '../../components/ProvenanceBadge';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { AppConfig } from '../../types';
 import {
   preferredChatRuntime,
@@ -27,7 +28,7 @@ import {
 } from './SettingRowStatus';
 import { SettingsSection } from './SettingsSection';
 import type { StationConfigProjectOverride } from './StationConfigSection';
-import { settingsRow } from './settings-catalog';
+import { localizedSettingsTargetLabel, settingsRow } from './settings-catalog';
 
 function ProjectModelDefaults({
   config,
@@ -38,6 +39,7 @@ function ProjectModelDefaults({
   projectOverride: StationConfigProjectOverride;
   readReady: boolean;
 }) {
+  const locale = useLocale();
   const connections = useModelConnectionsQuery();
   const available = (connections.data ?? []).filter(
     (connection) =>
@@ -56,10 +58,11 @@ function ProjectModelDefaults({
   return (
     <>
       <label
+        {...locale.textProps}
         className="settings__field-label"
         htmlFor="project-model-connection"
       >
-        Provider
+        {locale.ui('Provider')}
       </label>
       <select
         id="project-model-connection"
@@ -84,7 +87,9 @@ function ProjectModelDefaults({
           );
         }}
       >
-        <option value="">Station default</option>
+        <option {...locale.textProps} value="">
+          {locale.ui('Station default')}
+        </option>
         {providerId && !selected && (
           <option value={providerId}>
             Unavailable connection: {providerId}
@@ -102,7 +107,7 @@ function ProjectModelDefaults({
         models={models}
         disabled={!readReady || !selected}
         onChange={(id) => projectOverride.onChange('defaultModel', id)}
-        placeholder="Select a model…"
+        placeholder={locale.ui('Select a model…')}
       />
       <span className="settings__field-hint">
         {connections.isError
@@ -161,6 +166,7 @@ export function AgentDefaultsSection({
    */
   children?: ReactNode;
 }) {
+  const locale = useLocale();
   const { navigate } = useNavigation();
   const { data: agentConnections = [] } = useEngineConnectionsQuery() as {
     data?: AgentConnectionView[];
@@ -184,7 +190,11 @@ export function AgentDefaultsSection({
   const effectiveRegionProvenance = regionProvenance ?? provenance?.region;
 
   return (
-    <SettingsSection icon="▾" title="Agent runs" id="section-agent-runs">
+    <SettingsSection
+      icon="▾"
+      title={locale.ui('Agent runs')}
+      id="section-agent-runs"
+    >
       <div className="agent-defaults__panel">
         <div
           className="settings__field"
@@ -192,7 +202,7 @@ export function AgentDefaultsSection({
           tabIndex={-1}
         >
           <label className="settings__field-label" htmlFor="defaultModel">
-            {settingsRow('default-model').title}
+            {localizedSettingsTargetLabel('default-model', locale)}
           </label>
           <ManagedSettingBadge provenance={modelProvenance} />
           <ManagedFieldset provenance={modelProvenance}>
@@ -218,7 +228,7 @@ export function AgentDefaultsSection({
                 onChange={(modelId) =>
                   onChange({ ...config, defaultModel: modelId })
                 }
-                placeholder="Select a model…"
+                placeholder={locale.ui('Select a model…')}
               />
             )}
           </ManagedFieldset>
@@ -232,11 +242,12 @@ export function AgentDefaultsSection({
               <span className="settings__field-hint">
                 Projects and agents can choose their own model.{' '}
                 <button
+                  {...locale.textProps}
                   type="button"
                   className="button button--link"
                   onClick={() => navigate('/agents')}
                 >
-                  Open Agents
+                  {locale.ui('Open Agents')}
                 </button>
               </span>
             </>
@@ -250,7 +261,7 @@ export function AgentDefaultsSection({
             tabIndex={-1}
           >
             <label className="settings__field-label" htmlFor="region">
-              {settingsRow('default-region').title}
+              {localizedSettingsTargetLabel('default-region', locale)}
             </label>
             <ManagedSettingBadge provenance={effectiveRegionProvenance} />
             <ProvenanceBadge provenance={effectiveRegionProvenance} />
@@ -273,11 +284,12 @@ export function AgentDefaultsSection({
             <span className="settings__field-hint">
               Agents can choose their own region.{' '}
               <button
+                {...locale.textProps}
                 type="button"
                 className="button button--link"
                 onClick={() => navigate('/agents')}
               >
-                Open Agents
+                {locale.ui('Open Agents')}
               </button>
             </span>
           </div>
@@ -289,7 +301,7 @@ export function AgentDefaultsSection({
           tabIndex={-1}
         >
           <label className="settings__field-label" htmlFor="systemPrompt">
-            {settingsRow('default-agent-instructions').title}
+            {localizedSettingsTargetLabel('default-agent-instructions', locale)}
           </label>
           <ManagedSettingBadge provenance={systemPromptProvenance} />
           <ManagedFieldset provenance={systemPromptProvenance}>
@@ -329,7 +341,7 @@ export function AgentDefaultsSection({
           tabIndex={-1}
         >
           <div className="settings__field-label">
-            {settingsRow('template-variables').title}
+            {localizedSettingsTargetLabel('template-variables', locale)}
           </div>
           <ManagedSettingBadge provenance={templateVariablesProvenance} />
           <p className="settings__field-hint">

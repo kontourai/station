@@ -5,7 +5,6 @@ import {
   SETTINGS_SECTIONS,
   type SettingsCatalogEntry,
 } from './settings-catalog';
-import { SETTINGS_PAGES } from './settings-pages';
 
 type RowMatches = readonly SettingsCatalogEntry[] | null;
 export const SettingsRowMatches = createContext<RowMatches>(null);
@@ -33,12 +32,7 @@ export function SettingsSection({
   const section = SETTINGS_SECTIONS.find(
     (entry) => `section-${entry.id}` === id,
   );
-  const page =
-    translation &&
-    SETTINGS_PAGES.find(
-      (entry) => entry.id === section?.id && entry.title === section.title,
-    );
-  const localizedTitle = page && translation?.pages[page.id];
+  const localizedTitle = section && translation?.sections[section.id];
   return (
     <PageSection
       id={id}

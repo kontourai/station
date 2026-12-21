@@ -6,6 +6,7 @@ import {
 import { getPathForView } from '../../app-shell/routing';
 import { useAccountPreferences } from '../../contexts/AccountPreferencesContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useLocale } from '../../i18n/LocaleContext';
 
 const NO_PINS: readonly string[] = [];
 
@@ -15,6 +16,7 @@ export type SidebarPin = Pick<CustomizeNavEntry, 'id' | 'route' | 'label'> & {
 
 /** Read sidebar rows without loading pin editing and account error handling on Home. */
 export function useSidebarPins() {
+  const locale = useLocale();
   const account = useAccountPreferences();
   const flags = useSurfaceVisibilityFlags();
   const list =
@@ -26,7 +28,7 @@ export function useSidebarPins() {
     const entries = APP_DESTINATION_REGISTRY.resolveCustomizePins(
       stored,
       flags,
-    );
+    ).map((entry) => ({ ...entry, label: locale.builtIn(entry.label) }));
     if (!flags.has('standing-agents')) return entries;
     // Preferences store only opaque ids. Resolve names from this person's
     // current Station inventory in the lazy sidebar, never from a saved label.
@@ -40,7 +42,7 @@ export function useSidebarPins() {
         pins.push({ id, orbitId, route, label: 'Orbit agent unavailable' });
     }
     return pins;
-  }, [stored, flags]);
+  }, [stored, flags, locale]);
   return {
     account,
     list,

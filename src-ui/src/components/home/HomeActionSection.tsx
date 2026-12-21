@@ -6,6 +6,7 @@ import { useGitLocationByThreadId } from '../../hooks/useGitLocationByThreadId';
 import { useProjectAccents } from '../../hooks/useProjectAccents';
 import { useProjectIcons } from '../../hooks/useProjectIcons';
 import { useProjectNames } from '../../hooks/useProjectNames';
+import { useLocale } from '../../i18n/LocaleContext';
 import { hasLocalStationForProfile } from '../../platform/client-origin-surface';
 import { usePlatformProfile } from '../../platform/PlatformProfileContext';
 import type { NavigationView } from '../../types';
@@ -111,6 +112,7 @@ export function HomeActionSection({
   onNavigate,
   showPrimary = true,
 }: HomeActionSectionProps) {
+  const locale = useLocale();
   const profile = usePlatformProfile();
   const canChooseFolder = hasLocalStationForProfile(profile);
   const projectSources = canChooseFolder
@@ -125,7 +127,10 @@ export function HomeActionSection({
     : undefined;
 
   return (
-    <section className="home-view__actions" aria-label="Work actions">
+    <section
+      className="home-view__actions"
+      aria-label={locale.ui('Work actions')}
+    >
       {/* V2: a label, the thing, and a detail only where one says something
           the title does not. The helper lines ("Resume your previous
           workspace", "1 project already available") explained the cards. */}
@@ -133,13 +138,13 @@ export function HomeActionSection({
         <HomeContinueCard model={model} />
       )}
       <HomeActionCard
-        label="Agents"
-        title="Explore agents"
+        label={locale.ui('Agents')}
+        title={locale.ui('Explore agents')}
         onClick={() => onNavigate({ type: 'agents' })}
       />
       <HomeActionCard
-        label="Project"
-        title="New Project"
+        label={locale.ui('Project')}
+        title={locale.ui('New Project')}
         detail={projectSources}
         returnKey="home-new-project"
         onClick={() => onNavigate({ type: 'project-new' })}
@@ -147,7 +152,7 @@ export function HomeActionSection({
       {continuation && (
         <HomeActionCard
           className="home-view__action--quiet"
-          label="Last project"
+          label={locale.ui('Last project')}
           leading={
             continuationSlug && accents.get(continuationSlug) ? (
               <span
@@ -185,6 +190,7 @@ export function HomeContinueCard({
    * the way to all work stays on the page, beside this heading.
    */
 }) {
+  const locale = useLocale();
   const coarsePointer = useCoarsePointer();
   const [detailsFor, setDetailsFor] = useState<string | null>(null);
   const [expandedFamilies, setExpandedFamilies] = useState<ReadonlySet<string>>(
@@ -209,7 +215,9 @@ export function HomeContinueCard({
       {/* A heading at the same rung as Recent work: the page's work starts
           here, not under a smaller label. */}
       <div className="home-view__section-heading">
-        <h2 id="home-continue-label">Continue</h2>
+        <h2 {...locale.textProps} id="home-continue-label">
+          {locale.ui('Continue')}
+        </h2>
         {refresh && (
           <ListRefreshStatus
             compact="phone"
@@ -221,7 +229,7 @@ export function HomeContinueCard({
         {refresh && (
           <ListRefreshActions
             direct
-            label="Recent work actions"
+            label={locale.ui('Recent work actions')}
             refreshLabel="Refresh recent work"
             refresh={refresh}
           />

@@ -4,10 +4,9 @@ import {
 } from '../../contexts/KeyboardShortcutsContext';
 import { KERNEL_RESERVED_SHORTCUTS } from '../../contexts/kernelReservedShortcuts';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useLocale } from '../../i18n/LocaleContext';
 import { SearchGlyph } from '../icons/Glyph';
 import { Keycap } from '../Keycap';
-
-const LABEL = 'Search or run a command';
 
 /**
  * The visible way into the command palette (#4694). Before this the palette
@@ -20,6 +19,8 @@ const LABEL = 'Search or run a command';
  * desktop also includes the configured shortcut in the accessible name.
  */
 export function CommandPaletteEntry() {
+  const locale = useLocale();
+  const label = locale.ui('Search or run a command');
   const isMobile = useIsMobile();
   const display =
     useOptionalShortcutRegistry()?.getDisplay(
@@ -38,15 +39,16 @@ export function CommandPaletteEntry() {
       : '';
   return (
     <button
+      {...locale.textProps}
       type="button"
       className={
         isMobile
           ? 'app-toolbar__icon-btn app-toolbar__palette-entry app-toolbar__palette-entry--compact'
           : 'app-toolbar__palette-entry'
       }
-      aria-label={chord ? `${LABEL} ${chord}` : LABEL}
+      aria-label={chord ? `${label} ${chord}` : label}
       aria-haspopup="dialog"
-      title={chord ? `${LABEL} (${chord})` : LABEL}
+      title={chord ? `${label} (${chord})` : label}
       onClick={(event) =>
         window.dispatchEvent(
           new CustomEvent('open-command-palette', {
@@ -57,7 +59,7 @@ export function CommandPaletteEntry() {
     >
       <SearchGlyph />
       {!isMobile && (
-        <span className="app-toolbar__palette-entry-label">{LABEL}</span>
+        <span className="app-toolbar__palette-entry-label">{label}</span>
       )}
       {chord && ' '}
       {chord && (

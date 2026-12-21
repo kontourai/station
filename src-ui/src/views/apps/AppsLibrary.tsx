@@ -19,6 +19,7 @@ import {
 } from '../../components/state';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useLocale } from '../../i18n/LocaleContext';
 import { AppDetailsDialog } from './AppDetailsDialog';
 import './AppsLibrary.css';
 
@@ -41,6 +42,7 @@ function Library({
   onOpen: (slug: string) => void;
   returnFocusTarget?: HTMLElement | null;
 }) {
+  const locale = useLocale();
   const [initialReturnFocusTarget] = useState(
     () =>
       returnFocusTarget ??
@@ -108,8 +110,8 @@ function Library({
     <>
       <Dialog
         open={!busy}
-        title="Apps"
-        closeLabel="Close Apps"
+        title={locale.ui('Apps')}
+        closeLabel={locale.ui('Close Apps')}
         subtitle="Your personal Boards and plugin layouts, ready to open."
         size="lg"
         returnFocusTarget={initialReturnFocusTarget}
@@ -124,37 +126,47 @@ function Library({
             Search apps
             <input
               type="search"
-              placeholder="Find a Board or plugin layout"
+              placeholder={locale.ui('Find a Board or plugin layout')}
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           </label>
           <Button
+            {...locale.textProps}
             variant="primary"
             disabled={query.isPending || query.isError}
             onClick={() => setEditor({})}
           >
-            New Board
+            {locale.ui('New Board')}
           </Button>
         </div>
-        {query.isPending && <SkeletonBlock count={3} label="Loading apps" />}
+        {query.isPending && (
+          <SkeletonBlock count={3} label={locale.ui('Loading apps')} />
+        )}
         {query.isError && (
           <ErrorState
-            title="Could not refresh your apps"
+            title={locale.ui('Could not refresh your apps')}
             description={
               query.data
                 ? 'Showing the last loaded library.'
                 : "Couldn't load your Boards."
             }
             action={
-              <Button onClick={() => void query.refetch()}>Retry apps</Button>
+              <Button
+                {...locale.textProps}
+                onClick={() => void query.refetch()}
+              >
+                {locale.ui('Retry apps')}
+              </Button>
             }
           />
         )}
         {!query.isPending && !query.isError && boards.length === 0 && (
           <Empty
-            label="Make room for your work"
-            description="Start a Board for daily work, Project watch or review."
+            label={locale.ui('Make room for your work')}
+            description={locale.ui(
+              'Start a Board for daily work, Project watch or review.',
+            )}
             icon={<DashboardGlyph />}
           />
         )}
@@ -203,13 +215,15 @@ function Library({
                       </button>
                       <div className="apps-library__actions">
                         <Button
+                          {...locale.textProps}
                           size="sm"
                           aria-label={`Edit ${board.name} details`}
                           onClick={() => setEditor({ board })}
                         >
-                          Details
+                          {locale.ui('Details')}
                         </Button>
                         <Button
+                          {...locale.textProps}
                           size="sm"
                           aria-label={`Delete ${board.name}`}
                           onClick={() => {
@@ -217,7 +231,7 @@ function Library({
                             setDeleting(board);
                           }}
                         >
-                          Delete
+                          {locale.ui('Delete')}
                         </Button>
                       </div>
                     </li>
@@ -242,9 +256,9 @@ function Library({
       )}
       <ConfirmModal
         isOpen={deleting !== null}
-        title="Delete Board?"
+        title={locale.ui('Delete Board?')}
         message={`Delete “${deleting?.name ?? ''}” and its saved layout?`}
-        confirmLabel="Delete Board"
+        confirmLabel={locale.ui('Delete Board')}
         variant="danger"
         pending={remove.isPending}
         error={

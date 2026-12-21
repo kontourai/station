@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/LocaleContext';
 import { Tag } from '../Tag';
 
 interface ProjectSidebarHeaderProps {
@@ -19,13 +20,14 @@ export function ProjectSidebarHeader({
   onCloseMobile,
   onGoHome,
 }: ProjectSidebarHeaderProps) {
+  const locale = useLocale();
   return (
     <div className="sidebar__header" data-tauri-drag-region>
       <button
         type="button"
         className="sidebar__home-button"
-        aria-label={`${homeLabel} home`}
-        title={`${homeLabel} home`}
+        aria-label={locale.message('sidebar.home', { product: homeLabel })}
+        title={locale.message('sidebar.home', { product: homeLabel })}
         onClick={onGoHome}
       >
         <img
@@ -43,10 +45,11 @@ export function ProjectSidebarHeader({
       </button>
       {isMobile && (
         <button
+          {...locale.textProps}
           type="button"
           className="sidebar__mobile-close"
-          aria-label="Close navigation"
-          title="Close navigation"
+          aria-label={locale.ui('Close navigation')}
+          title={locale.ui('Close navigation')}
           onClick={(event) => {
             event.stopPropagation();
             onCloseMobile();

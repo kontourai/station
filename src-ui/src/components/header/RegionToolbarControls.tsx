@@ -7,6 +7,7 @@ import { ShellSurfaceSuspension } from '../../app-shell/ShellSurfaceSuspension';
 import { useRegionModelOptional } from '../../contexts/RegionModelContext';
 import { useKeyboardShortcut } from '../../hooks/useKeyboardShortcut';
 import { useLongPress } from '../../hooks/useLongPress';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { RegisteredSurface } from '../../regions/region-model';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { ChartGlyph, HomeGlyph, MessageGlyph } from '../icons/Glyph';
@@ -300,6 +301,7 @@ function RegionToggleButton({
 }
 
 function ConnectedRegionToolbarControls() {
+  const locale = useLocale();
   const {
     bottomOnly,
     commandsInOverflowMenu,
@@ -389,7 +391,7 @@ function ConnectedRegionToolbarControls() {
     const label = 'Regions';
     return (
       <fieldset className="app-toolbar__regions">
-        <legend>Regions</legend>
+        <legend {...locale.textProps}>{locale.ui('Regions')}</legend>
         {shortcuts}
         <button
           type="button"
@@ -431,7 +433,7 @@ function ConnectedRegionToolbarControls() {
   // tab's own menu (`RegionChromeBar`).
   return (
     <fieldset className="app-toolbar__regions">
-      <legend>Regions</legend>
+      <legend {...locale.textProps}>{locale.ui('Regions')}</legend>
       {shortcuts}
       {regionToggles.map((toggle) => (
         <RegionToggleButton

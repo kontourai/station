@@ -61,6 +61,7 @@ import { useCloseShortcut } from '../hooks/useCloseShortcut';
 import { useIsMobile } from '../hooks/useIsMobile';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../hooks/useUrlSelection';
+import { useLocale } from '../i18n/LocaleContext';
 import { skillUsers } from '../lib/agentAttachments';
 import { stationViewReadQueryOptions } from '../lib/queryDefaults';
 import type { SkillFilter } from '../types';
@@ -179,6 +180,7 @@ export function SkillsView({
   filter?: SkillFilter;
   browse?: ReactNode;
 }) {
+  const locale = useLocale();
   const { selectedId: rawSelectedId } = useUrlSelection(basePath);
   const selectedId = skillNameForSelection(rawSelectedId);
   const [search, setSearch] = useState('');
@@ -687,12 +689,13 @@ export function SkillsView({
   const use =
     selected && !showEditor ? (
       <Button
+        {...locale.textProps}
         size="sm"
         variant="primary"
         onClick={() => setShowRunModal(true)}
         disabled={detailBusy || !form.body.trim()}
       >
-        Use
+        {locale.ui('Use')}
       </Button>
     ) : null;
   const attached = selected ? skillUsers(selected.name, agents) : [];
@@ -702,7 +705,7 @@ export function SkillsView({
     <div className="pane-host skills-view">
       <PageFrameActions>
         <ActionOverflowMenu
-          label="New skill"
+          label={locale.ui('New skill')}
           triggerText="New skill"
           triggerVariant="primary"
           actions={[
@@ -736,7 +739,7 @@ export function SkillsView({
       {browse ?? (
         <SplitPaneLayout
           label="skills"
-          title="Your skills"
+          title={locale.ui('Your skills')}
           subtitle={SKILLS_SUBTITLE}
           items={items}
           loading={isLoading}
@@ -751,7 +754,7 @@ export function SkillsView({
           searchInputRef={searchInputRef}
           listFilteredEmptyNoun="skills"
           collectionEmpty={tabFiltered.length === 0}
-          searchPlaceholder="Search skills…"
+          searchPlaceholder={locale.ui('Search skills…')}
           listEmptyTitle={
             filter ? 'No skills match this filter' : 'No skills yet'
           }
@@ -763,7 +766,7 @@ export function SkillsView({
           listIntro={
             <div className="skill-library__filters">
               <FilterChips
-                label="Filter skills"
+                label={locale.ui('Filter skills')}
                 options={FILTERS}
                 value={filter ?? 'all'}
                 onSelect={(choice) =>
@@ -861,16 +864,20 @@ export function SkillsView({
 
               {detailFailed ? (
                 <ErrorState
-                  title="Couldn't load skill"
+                  title={locale.ui("Couldn't load skill")}
                   description={describeStationFailure(detailError).body}
                   action={
-                    <Button size="sm" onClick={() => void refetchSkillDetail()}>
-                      Retry
+                    <Button
+                      {...locale.textProps}
+                      size="sm"
+                      onClick={() => void refetchSkillDetail()}
+                    >
+                      {locale.ui('Retry')}
                     </Button>
                   }
                 />
               ) : detailLoading ? (
-                <SkeletonBlock label="Loading skill" />
+                <SkeletonBlock label={locale.ui('Loading skill')} />
               ) : (
                 <>
                   {!isCreating && selected && (
@@ -903,8 +910,11 @@ export function SkillsView({
                             markup; framing was the whole attack. */}
                           {writeRefusal?.packageDirectory && (
                             <p className="skill-detail__source-path">
-                              <span className="skill-detail__source-path-label">
-                                Package directory
+                              <span
+                                {...locale.textProps}
+                                className="skill-detail__source-path-label"
+                              >
+                                {locale.ui('Package directory')}
                               </span>
                               <code>{writeRefusal.packageDirectory}</code>
                             </p>
@@ -917,7 +927,7 @@ export function SkillsView({
                   {!showEditor && selected && (
                     <section
                       className="page-columns"
-                      aria-label="Skill overview"
+                      aria-label={locale.ui('Skill overview')}
                     >
                       <div className="page-columns__main">
                         {form.description && (
@@ -929,9 +939,11 @@ export function SkillsView({
                         />
                       </div>
                       <aside className="page-columns__aside">
-                        <PageSection title="About" region>
+                        <PageSection title={locale.ui('About')} region>
                           <dl className="page-facts">
-                            <dt>Command</dt>
+                            <dt {...locale.textProps}>
+                              {locale.ui('Command')}
+                            </dt>
                             <dd>
                               {commandWord ? (
                                 <code>/{commandWord}</code>
@@ -939,18 +951,24 @@ export function SkillsView({
                                 'None'
                               )}
                             </dd>
-                            <dt>You’ll provide</dt>
+                            <dt {...locale.textProps}>
+                              {locale.ui('You’ll provide')}
+                            </dt>
                             <dd>
                               {variables.map(({ name }) => name).join(', ') ||
                                 'No inputs'}
                             </dd>
-                            <dt>Offered to</dt>
+                            <dt {...locale.textProps}>
+                              {locale.ui('Offered to')}
+                            </dt>
                             <dd>
                               {form.commandGlobal
                                 ? 'Every agent'
                                 : 'Agents you add it to'}
                             </dd>
-                            <dt>Used by</dt>
+                            <dt {...locale.textProps}>
+                              {locale.ui('Used by')}
+                            </dt>
                             <dd>
                               {attached.length ? (
                                 // biome-ignore lint/a11y/noRedundantRoles: Safari needs an explicit list role when CSS removes its markers.
@@ -971,7 +989,9 @@ export function SkillsView({
                             </dd>
                             {added && (
                               <>
-                                <dt>Added</dt>
+                                <dt {...locale.textProps}>
+                                  {locale.ui('Added')}
+                                </dt>
                                 <dd>{formatDateTime(added)}</dd>
                               </>
                             )}
@@ -993,8 +1013,12 @@ export function SkillsView({
                     >
                       <div className="agent-editor__section">
                         <div className="editor-field">
-                          <label className="editor-label" htmlFor="skill-name">
-                            Name
+                          <label
+                            {...locale.textProps}
+                            className="editor-label"
+                            htmlFor="skill-name"
+                          >
+                            {locale.ui('Name')}
                           </label>
                           <input
                             id="skill-name"
@@ -1008,10 +1032,11 @@ export function SkillsView({
                         </div>
                         <div className="editor-field">
                           <label
+                            {...locale.textProps}
                             className="editor-label"
                             htmlFor="skill-description"
                           >
-                            Description
+                            {locale.ui('Description')}
                           </label>
                           <input
                             id="skill-description"
@@ -1024,8 +1049,12 @@ export function SkillsView({
                           />
                         </div>
                         <div className="editor-field">
-                          <label className="editor-label" htmlFor="skill-body">
-                            Body
+                          <label
+                            {...locale.textProps}
+                            className="editor-label"
+                            htmlFor="skill-body"
+                          >
+                            {locale.ui('Body')}
                           </label>
                           <textarea
                             id="skill-body"
@@ -1049,17 +1078,21 @@ export function SkillsView({
                       <div className="agent-editor__section">
                         <details className="editor__expandable">
                           <summary className="editor__expandable-header">
-                            <span className="editor__section-title">
-                              Metadata
+                            <span
+                              {...locale.textProps}
+                              className="editor__section-title"
+                            >
+                              {locale.ui('Metadata')}
                             </span>
                           </summary>
                           <div className="editor__expandable-content">
                             <div className="editor-field">
                               <label
+                                {...locale.textProps}
                                 className="editor-label"
                                 htmlFor="skill-category"
                               >
-                                Category
+                                {locale.ui('Category')}
                               </label>
                               <input
                                 id="skill-category"
@@ -1073,10 +1106,11 @@ export function SkillsView({
                             </div>
                             <div className="editor-field">
                               <label
+                                {...locale.textProps}
                                 className="editor-label"
                                 htmlFor="skill-tags"
                               >
-                                Tags
+                                {locale.ui('Tags')}
                               </label>
                               <input
                                 id="skill-tags"

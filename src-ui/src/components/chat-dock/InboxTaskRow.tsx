@@ -10,6 +10,7 @@ import {
   type ContextMenuPoint,
   useContextMenuGesture,
 } from '../../hooks/useContextMenuGesture';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { HomeWorkItem } from '../../views/home/home-view-model';
 import { useObservedWorkStatus } from '../../views/home/useObservedWorkStatus';
 import { AnchoredMenuActions } from '../AnchoredMenuActions';
@@ -75,6 +76,7 @@ export function InboxTaskRow({
   preview?: boolean;
   attention?: { reason: string; actions: ReactNode };
 }) {
+  const locale = useLocale();
   const id = useId();
   const rowButtonRef = useRef<HTMLButtonElement>(null);
   const [context, setContext] = useState<ContextMenuPoint | null>(null);
@@ -158,7 +160,9 @@ export function InboxTaskRow({
             {selectedIds.has(item.id) ? <CheckGlyph /> : null}
           </span>
         )}
-        <span className="sr-only">Open task</span>{' '}
+        <span {...locale.textProps} className="sr-only">
+          {locale.ui('Open task')}
+        </span>{' '}
         <InboxRowSummary
           item={item}
           now={now}
@@ -176,7 +180,7 @@ export function InboxTaskRow({
           />
         </InboxRowSummary>
         {(preview || attention) && (
-          <Tag className="inbox-row__task-kind">Task</Tag>
+          <Tag className="inbox-row__task-kind">{locale.ui('Task')}</Tag>
         )}
         {pinned && <span className="sr-only">, Pinned</span>}
       </button>

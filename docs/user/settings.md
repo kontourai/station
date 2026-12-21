@@ -1161,12 +1161,18 @@ Device mode uses the first supported language in your browser’s list
 Choose **Off (English)** to reset it. Disabling Developer tools suspends
 the preview and keeps your choice.
 
-Try searching Settings, selecting text to cite or opening another view.
-The preview covers Settings navigation, search and Appearance rows, some
-command palette details, citation controls, and view loading and recovery.
-Most controls still use English. Arabic reads right to left in translated areas.
-Station loads a language file on demand. If it cannot load, English stays
-available. Your conversations, files and commands stay as written.
+Try opening Home, starting a chat or searching for Automations in the
+command palette. The preview covers parts of navigation, Home, project
+setup, chats, the Inbox, Customize, apps, skills, tools and automations.
+You can search Settings by translated titles or English terms. Some
+controls, guidance, notifications and errors still appear in English.
+
+Arabic reads right to left in translated areas. Chat drafts and rendered
+paragraphs follow the direction of their text. Code and keyboard shortcuts
+keep their left-to-right order. Station loads the selected translation on
+demand and uses English if it cannot load. Changing languages leaves your
+messages, files and commands as written. The preview uses bundled
+translations and does not send your content to a translation service.
 
 The Station UI team owns this device preview. Review by 2027-02-04.
 Before wider rollout, check the translations with native speakers, test

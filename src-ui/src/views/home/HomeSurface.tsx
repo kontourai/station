@@ -21,6 +21,7 @@ import { useInstallCheck } from '../../components/home/install-check';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { SkeletonBlock } from '../../components/state';
 import { useDegradedQueryState } from '../../hooks/useDegradedQueryState';
+import { useLocale } from '../../i18n/LocaleContext';
 import { OVERVIEW_PRODUCT_NAME } from '../../lib/productNames';
 import type { NavigationView } from '../../types';
 import {
@@ -90,6 +91,7 @@ export function HomeSurface({
   continuation,
   onNavigate,
 }: HomeSurfaceProps) {
+  const locale = useLocale();
   // Derived ONCE, here, and handed down. `HomeRecentWorkSection` used to
   // derive its own; a second `useHomeWorkLanes` instance carries its own
   // snooze snapshot, so the counts and the list they caption could disagree
@@ -187,7 +189,10 @@ export function HomeSurface({
       }
     />
   ) : model.actionsLoading ? (
-    <SkeletonBlock count={1} label="Finding available ways to help" />
+    <SkeletonBlock
+      count={1}
+      label={locale.ui('Finding available ways to help')}
+    />
   ) : (
     <HomeActionSection
       continuation={continuation}
@@ -246,7 +251,7 @@ export function HomeSurface({
         pending={
           <section
             id={RECENT_WORK_SECTION_ID}
-            aria-label="Recent work"
+            aria-label={locale.ui('Recent work')}
             aria-busy="true"
           />
         }
@@ -279,11 +284,12 @@ export function HomeSurface({
       aria-labelledby={ACTIVITY_HEADING_ID}
     >
       <h2
+        {...locale.textProps}
         id={ACTIVITY_HEADING_ID}
         className="home-view__activity-heading"
         tabIndex={-1}
       >
-        Where the work has been
+        {locale.ui('Where the work has been')}
       </h2>
       <ActivityBars
         rows={heatRows}
@@ -303,10 +309,11 @@ export function HomeSurface({
           on the work in one. */}
       {hasWork && (
         <a
+          {...locale.textProps}
           className="home-view__skip"
           href={`#${continueCard ? CONTINUE_SECTION_ID : RECENT_WORK_SECTION_ID}`}
         >
-          Skip to recent work
+          {locale.ui('Skip to recent work')}
         </a>
       )}
       {!showWelcome && <h1 className="sr-only">{OVERVIEW_PRODUCT_NAME}</h1>}
@@ -359,7 +366,11 @@ export function HomeSurface({
   // remounted when first run ends; it only stops offering the shared start.
   return (
     <FirstRunStartProvider found={found} enabled={model.firstSession}>
-      {homeShown ? page : <SkeletonBlock count={3} label="Loading your Home" />}
+      {homeShown ? (
+        page
+      ) : (
+        <SkeletonBlock count={3} label={locale.ui('Loading your Home')} />
+      )}
       {/* Closes by itself once the engine is found: the choice is made and
           the page moves on to its sign-in. */}
       {choosingEngine && installing && (

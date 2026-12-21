@@ -1,5 +1,6 @@
 import { NavRow } from '../../components/NavRow';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useLocale } from '../../i18n/LocaleContext';
 import { CustomizeItemLink } from './CustomizeItemLink';
 import { OVERVIEW_GLYPH } from './customize-glyphs';
 import { useCustomizeGroups } from './useCustomizeGroups';
@@ -11,18 +12,27 @@ import './customize.css';
  * Hidden on a phone, where the landing's list is the way in.
  */
 export function CustomizeNav({ activeId }: { activeId: string | null }) {
+  const locale = useLocale();
   const groups = useCustomizeGroups({ withCounts: true });
   const { isPinned } = useCustomizePins();
   const { navigate } = useNavigation();
   return (
-    <nav className="customize-nav" aria-label="Customize">
-      <p className="customize-nav__title" aria-hidden="true">
-        Customize
+    <nav
+      {...locale.textProps}
+      className="customize-nav"
+      aria-label={locale.ui('Customize')}
+    >
+      <p
+        {...locale.textProps}
+        className="customize-nav__title"
+        aria-hidden="true"
+      >
+        {locale.ui('Customize')}
       </p>
       <NavRow
         href="/customize"
         icon={OVERVIEW_GLYPH}
-        label="Overview"
+        label={locale.ui('Overview')}
         current={activeId === 'customize'}
         onClick={(event) => {
           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)

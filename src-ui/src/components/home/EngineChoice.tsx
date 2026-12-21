@@ -3,6 +3,7 @@ import { useEngineInstallTerminal } from '@kontourai/station-sdk/engine-setup';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useDevicePresentation } from '../../hooks/useDevicePresentation';
 import { useSystemStatus } from '../../hooks/useSystemStatus';
+import { useLocale } from '../../i18n/LocaleContext';
 import { Button } from '../Button';
 import { EngineInstallHint } from '../engine-install/EngineInstallHint';
 import {
@@ -128,6 +129,7 @@ function NativeCard({
   installCheck: InstallCheckState;
   onInstall: (engine: NativeInstallEngine) => void;
 } & Partial<ReadRetry>) {
+  const locale = useLocale();
   const devicePresentation = useDevicePresentation();
   const viewer = state.access === 'viewer';
   const headingId = `engine-choice-${engine.id}`;
@@ -201,10 +203,11 @@ function NativeCard({
             {SETTINGS_UNREADABLE_LINE}
           </p>
           <Button
+            {...locale.textProps}
             variant="secondary"
             onClick={() => installCheck.look(engine.id)}
           >
-            Try again
+            {locale.ui('Try again')}
           </Button>
         </div>
       ) : state.readError || check === 'could-not-check' ? (
@@ -216,13 +219,14 @@ function NativeCard({
             Station couldn’t check this install on {hostName}.
           </p>
           <Button
+            {...locale.textProps}
             variant="secondary"
             pending={state.readError ? retryPending : false}
             onClick={
               state.readError ? onRetryRead : () => installCheck.look(engine.id)
             }
           >
-            Try again
+            {locale.ui('Try again')}
           </Button>
         </div>
       ) : (
@@ -265,6 +269,7 @@ export function EngineChoice({
   onInstall: (engine: NativeInstallEngine) => void;
   onConnectProvider: () => void;
 }) {
+  const locale = useLocale();
   const scope = useHostRequestAuthorityScope();
   const status = useSystemStatus();
   return (
@@ -273,8 +278,12 @@ export function EngineChoice({
       aria-labelledby="engine-choice-heading"
       data-testid="home-engine-choice"
     >
-      <h1 id="engine-choice-heading" className="engine-choice__heading">
-        Pick what will do the work
+      <h1
+        {...locale.textProps}
+        id="engine-choice-heading"
+        className="engine-choice__heading"
+      >
+        {locale.ui('Pick what will do the work')}
       </h1>
       <p className="engine-choice__lede">
         Station uses coding engines, but none are on{' '}
@@ -320,21 +329,32 @@ export function EngineChoice({
                 markAfterHomePaint
               />
             </span>
-            <h2 id="engine-choice-station" className="engine-choice__name">
-              Station’s own engine
+            <h2
+              {...locale.textProps}
+              id="engine-choice-station"
+              className="engine-choice__name"
+            >
+              {locale.ui('Station’s own engine')}
             </h2>
           </div>
-          <p className="engine-choice__blurb">
-            Nothing to install. Connect a provider like OpenRouter or use a
-            local model in Ollama.
+          <p {...locale.textProps} className="engine-choice__blurb">
+            {locale.ui(
+              'Nothing to install. Connect a provider like OpenRouter or use a local model in Ollama.',
+            )}
           </p>
           <p className="engine-choice__line">
             <LockGlyph aria-hidden="true" />
-            <span>If a key is needed, enter it in a secure field</span>
+            <span {...locale.textProps}>
+              {locale.ui('If a key is needed, enter it in a secure field')}
+            </span>
           </p>
           <div className="engine-choice__action">
-            <Button variant="secondary" onClick={onConnectProvider}>
-              Connect a provider
+            <Button
+              {...locale.textProps}
+              variant="secondary"
+              onClick={onConnectProvider}
+            >
+              {locale.ui('Connect a provider')}
             </Button>
           </div>
         </li>

@@ -8,6 +8,7 @@ import {
 } from 'react';
 import { useAccountPreview } from '../../hooks/useAccountPreview';
 import { useIsMobile } from '../../hooks/useIsMobile';
+import { useLocale } from '../../i18n/LocaleContext';
 import { StationToolLibraryProvider } from '../../views/agent-editor/ToolLibraryContext';
 import { AnchoredMenu } from '../AnchoredMenu';
 import { QuestionGlyph, SettingsGlyph, ShieldGlyph } from '../icons/Glyph';
@@ -52,6 +53,7 @@ export function ProfileMenu({
   /** The trigger the menu opens from, in the sidebar footer. */
   anchor: HTMLElement | null;
 }) {
+  const locale = useLocale();
   const preview = useAccountPreview();
   const menuRef = useRef<HTMLDivElement>(null);
   const [placement, setPlacement] = useState<CSSProperties>();
@@ -134,7 +136,7 @@ export function ProfileMenu({
       className="menu-surface app-toolbar__profile-menu"
       style={placement}
       layer="--layer-toolbar-menu"
-      label="Profile and settings"
+      label={locale.ui('Profile and settings')}
       backdropLabel="Close profile menu"
       onClose={onClose}
     >
@@ -151,27 +153,37 @@ export function ProfileMenu({
           <StationToolLibraryProvider>
             <MyAccessPanel compact />
           </StationToolLibraryProvider>
-          {row('access', 'My access', <ShieldGlyph />, onOpenProfile)}
+          {row(
+            'access',
+            locale.ui('My access'),
+            <ShieldGlyph />,
+            onOpenProfile,
+          )}
           {row(
             'profile',
-            'Profile',
+            locale.ui('Profile'),
             <span className="app-toolbar__overflow-initials">
               {userInitials}
             </span>,
             onOpenProfile,
             { checked: isProfileActive },
           )}
-          {row('help', 'Ask Station for help', <QuestionGlyph />, onOpenHelp)}
+          {row(
+            'help',
+            locale.ui('Ask Station for help'),
+            <QuestionGlyph />,
+            onOpenHelp,
+          )}
           {row(
             'settings',
-            'Open settings',
+            locale.ui('Open settings'),
             <SettingsGlyph />,
             onOpenSettings,
             // The chord in the tooltip, not in the label: the row is one route to
             // Settings and ⌘, is the other, and a keycap printed in a menu row
             // reads as part of the command's name.
             {
-              title: `Open settings (${settingsShortcut})`,
+              title: `${locale.ui('Open settings')} (${settingsShortcut})`,
               checked: isSettingsActive,
             },
           )}

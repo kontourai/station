@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/LocaleContext';
 import { Empty, FilteredEmpty } from '../state';
 import type { useInboxPanelController } from './useInboxPanelController';
 
@@ -9,16 +10,22 @@ export function InboxSearchEmpty({
   ReturnType<typeof useInboxPanelController>,
   'query' | 'scope' | 'setQuery'
 >) {
+  const locale = useLocale();
   const project = scope.projectChoices.get(scope.effectiveValue);
   return (
     <FilteredEmpty
       query={query}
       title={
         project
-          ? `No chats match “${query.trim()}” in ${project.label}`
-          : `No chats match “${query.trim()}”`
+          ? locale.message('inbox.noProjectResults', {
+              query: query.trim(),
+              project: project.label,
+            })
+          : locale.message('inbox.noResults', { query: query.trim() })
       }
-      clearLabel={project ? 'Search all projects' : 'Clear search'}
+      clearLabel={
+        project ? locale.ui('Search all projects') : locale.ui('Clear search')
+      }
       onClear={() => {
         if (project) scope.onChange('all');
         else setQuery('');
@@ -40,15 +47,16 @@ export function InboxEmpty({
   filtered: boolean;
   onShowAll: () => void;
 }) {
+  const locale = useLocale();
   return filtered ? (
     <FilteredEmpty
       query=""
-      title="Nothing matches this filter"
+      title={locale.ui('Nothing matches this filter')}
       description=""
-      clearLabel="Show all"
+      clearLabel={locale.ui('Show all')}
       onClear={onShowAll}
     />
   ) : (
-    <Empty variant="compact" label="No chats yet" />
+    <Empty variant="compact" label={locale.ui('No chats yet')} />
   );
 }

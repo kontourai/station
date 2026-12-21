@@ -1318,7 +1318,7 @@ const SETTINGS_MESSAGES = {
     'Keep a text copy of each terminal for screen readers and announce new output.',
   accentHelp: 'Set the color of buttons, links and focus outlines.',
   languageDescription:
-    'Translate parts of Settings, citations and view recovery.',
+    'Translate parts of navigation, chat and Settings. Other text stays in English.',
   deviceLanguages: 'Use device languages',
   sections: 'Settings sections',
   section: 'Settings section',

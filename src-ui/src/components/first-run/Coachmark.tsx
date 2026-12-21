@@ -12,6 +12,7 @@
  */
 
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
+import { useLocale } from '../../i18n/LocaleContext';
 import { ResponsiveDialogSurface } from '../ResponsiveDialogSurface';
 import { FIRST_RUN_ANCHOR_ATTRIBUTE } from './tour-steps';
 import './Coachmark.css';
@@ -72,6 +73,7 @@ export function Coachmark({
   onSkip,
   isLastStep,
 }: CoachmarkProps) {
+  const locale = useLocale();
   const titleId = useId();
   const bodyId = useId();
   const cardRef = useRef<HTMLDivElement>(null);
@@ -241,20 +243,22 @@ export function Coachmark({
       </p>
       <div className="first-run-coachmark__actions">
         <button
+          {...locale.textProps}
           type="button"
           className="first-run-coachmark__secondary"
           onClick={onSkip}
         >
-          Skip the tour
+          {locale.ui('Skip the tour')}
         </button>
         <div className="first-run-coachmark__advance">
           {stepNumber > 1 && (
             <button
+              {...locale.textProps}
               type="button"
               className="first-run-coachmark__secondary"
               onClick={onBack}
             >
-              Back
+              {locale.ui('Back')}
             </button>
           )}
           <button
@@ -262,7 +266,7 @@ export function Coachmark({
             className="first-run-coachmark__primary"
             onClick={onNext}
           >
-            {isLastStep ? 'Done' : 'Next'}
+            {isLastStep ? locale.ui('Done') : locale.ui('Next')}
           </button>
         </div>
       </div>

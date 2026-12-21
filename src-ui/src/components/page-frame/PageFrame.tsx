@@ -7,6 +7,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { useLocale } from '../../i18n/LocaleContext';
 import './page-frame.css';
 import {
   PageFrameContext,
@@ -86,6 +87,7 @@ function FramedPage({
   routeIdentity: string;
   children: ReactNode;
 }) {
+  const locale = useLocale();
   const [actionsNode, setActionsNode] = useState<HTMLElement | null>(null);
   const [mobileDetailNode, setMobileDetailNode] = useState<HTMLElement | null>(
     null,
@@ -129,10 +131,12 @@ function FramedPage({
 
   // A published slot wins over the route table's default, per slot: a view
   // that only knows its subtitle does not have to restate its own title.
-  const eyebrow = override?.eyebrow ?? spec.eyebrow;
-  const title = override?.title ?? spec.title;
-  const subtitle = override?.subtitle ?? spec.subtitle;
-
+  const builtIn = (value: ReactNode) =>
+    typeof value === 'string' ? locale.builtIn(value) : value;
+  const eyebrow = override?.eyebrow ?? builtIn(spec.eyebrow);
+  const title = override?.title ?? builtIn(spec.title);
+  const subtitle = override?.subtitle ?? builtIn(spec.subtitle);
+  const translatedTitle = title !== spec.title && override?.title == null;
   const width = spec.width ?? 'full';
   const body = spec.body ?? 'flow';
   const className = [
@@ -152,10 +156,15 @@ function FramedPage({
         inert={mobileDetailSheetCount > 0 || undefined}
       >
         <div className="page-frame__header">
-          <div className="page__header">
+          <div
+            className="page__header"
+            {...(translatedTitle ? locale.textProps : {})}
+          >
             <div className="page__header-text">
               {eyebrow ? <div className="page__label">{eyebrow}</div> : null}
-              <h1 className="page__title">{title}</h1>
+              <h1 className="page__title" dir="auto">
+                {title}
+              </h1>
               {subtitle ? <p className="page__subtitle">{subtitle}</p> : null}
             </div>
             {/*

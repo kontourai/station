@@ -142,10 +142,11 @@ export function WorkspaceSearchBoundary({
   projectId?: string;
   initialFilter?: 'Messages';
 }) {
+  const locale = useLocale();
   const frame = (children: ReactNode) => (
     <Dialog
-      title="Search this Station"
-      closeLabel="Close search"
+      title={locale.ui('Search this Station')}
+      closeLabel={locale.ui('Close search')}
       historyMode="none"
       onClose={props.onClose}
     >
@@ -156,13 +157,19 @@ export function WorkspaceSearchBoundary({
     <LazyBoundary
       load={load}
       componentProps={props}
-      pending={frame(<SkeletonBlock count={1} label="Opening search" />)}
+      pending={frame(
+        <SkeletonBlock count={1} label={locale.ui('Opening search')} />,
+      )}
       unavailable={(retry) =>
         frame(
           <ErrorState
-            title="Search unavailable"
-            description="Couldn't load search."
-            action={<Button onClick={retry}>Retry search</Button>}
+            title={locale.ui('Search unavailable')}
+            description={locale.ui("Couldn't load search.")}
+            action={
+              <Button {...locale.textProps} onClick={retry}>
+                {locale.ui('Retry search')}
+              </Button>
+            }
           />,
         )
       }
@@ -648,11 +655,13 @@ export default function CommandPalette({
         (!shortcut.when || evaluateShortcutWhen(shortcut.when));
       list.push({
         id: `command:${shortcut.id}`,
-        label: shortcut.description,
+        label: LEADING_SHORTCUT_ACTIONS.has(shortcut.id)
+          ? locale.builtIn(shortcut.description)
+          : shortcut.description,
         group: LEADING_SHORTCUT_ACTIONS.has(shortcut.id)
           ? ACTIONS_GROUP
           : 'Commands',
-        keywords: ['command', 'shortcut', shortcut.id],
+        keywords: ['command', 'shortcut', shortcut.id, shortcut.description],
         shortcut: shortcut.disabled
           ? undefined
           : formatShortcutChord(shortcut.modifiers, shortcut.key),
@@ -666,7 +675,7 @@ export default function CommandPalette({
     if (permissionCommand) {
       list.push({
         id: 'action:chat-permission-mode',
-        label: 'Change this chat’s permission mode',
+        label: locale.ui('Change this chat’s permission mode'),
         group: ACTIONS_GROUP,
         icon: <ShieldGlyph />,
         detail: `Currently ${permissionCommand.modeLabel}`,
@@ -677,7 +686,7 @@ export default function CommandPalette({
     if (chatWorkspace) {
       list.push({
         id: COPY_LINK_COMMAND_ID,
-        label: 'Copy link',
+        label: locale.ui('Copy link'),
         group: ACTIONS_GROUP,
         icon: <LinkGlyph />,
         shortcut: formatShortcutChord(['cmd'], 'c'),
@@ -690,7 +699,7 @@ export default function CommandPalette({
         const label = waitingChatCount ? 'chat' : 'approval';
         list.push({
           id: 'action:review-approvals',
-          label: 'Review pending approvals',
+          label: locale.ui('Review pending approvals'),
           group: ACTIONS_GROUP,
           icon: <CheckGlyph />,
           keywords: [
@@ -713,7 +722,7 @@ export default function CommandPalette({
     // that actually opens a new chat, so this duplicate is gone.
     list.push({
       id: 'action:open-dock',
-      label: 'Open chat dock',
+      label: locale.ui('Open chat dock'),
       group: ACTIONS_GROUP,
       keywords: ['chat', 'dock', 'open', 'new'],
       run: () => showChatPageOrDock(() => setDockState(true)),
@@ -725,7 +734,7 @@ export default function CommandPalette({
     if (offersConnectDevice) {
       list.push({
         id: 'action:connect-device',
-        label: 'Connect a device',
+        label: locale.ui('Connect a device'),
         group: ACTIONS_GROUP,
         kind: 'Station',
         keywords: ['connect', 'device', 'pair', 'phone', 'invite', 'add'],
@@ -734,7 +743,7 @@ export default function CommandPalette({
     }
     list.push({
       id: 'action:add-provider',
-      label: 'Add a provider',
+      label: locale.ui('Add a provider'),
       group: ACTIONS_GROUP,
       kind: 'Customize',
       keywords: ['provider', 'model', 'api key', 'connect', 'add'],
@@ -745,7 +754,7 @@ export default function CommandPalette({
     // engine it falls back to Report a problem and the CLI command.
     list.push({
       id: 'action:troubleshoot',
-      label: 'Troubleshoot an issue',
+      label: locale.ui('Troubleshoot an issue'),
       group: ACTIONS_GROUP,
       keywords: [
         'troubleshoot',
@@ -765,22 +774,22 @@ export default function CommandPalette({
     // captured context before the user chooses GitHub issue or local bundle.
     list.push({
       id: 'action:report-problem',
-      label: 'Report a problem',
+      label: locale.ui('Report a problem'),
       group: ACTIONS_GROUP,
       keywords: ['report', 'problem', 'bug', 'feedback', 'issue', 'github'],
       run: () => requestReportProblem(),
     });
     list.push({
       id: 'action:reset-command-history',
-      label: 'Reset command history',
+      label: locale.ui('Reset command history'),
       group: ACTIONS_GROUP,
       keywords: ['history', 'frecency', 'recent', 'privacy', 'device'],
       closeOnRun: false,
       run: () => {
         setFrecencyNotice(
           commandFrecencyStorage.reset()
-            ? 'Command history reset on this device.'
-            : 'Command history could not be reset on this device.',
+            ? locale.ui('Command history reset on this device.')
+            : locale.ui('Command history could not be reset on this device.'),
         );
       },
     });
@@ -796,7 +805,7 @@ export default function CommandPalette({
       const label =
         destination.id === 'station' && stationName
           ? stationName
-          : (goTo?.label ?? destination.label());
+          : locale.builtIn(goTo?.label ?? destination.label());
       const settingsChord =
         destination.id === 'settings'
           ? getAllShortcuts().find(
@@ -814,9 +823,12 @@ export default function CommandPalette({
         shortcut: settingsChord
           ? formatShortcutChord(settingsChord.modifiers, settingsChord.key)
           : undefined,
-        detail: destination.palette?.detail,
+        detail:
+          destination.palette?.detail &&
+          locale.builtIn(destination.palette.detail),
         keywords: [
           ...(destination.keywords ?? []),
+          ...(goTo?.label ? [goTo.label] : []),
           ...(label === destination.label() ? [] : [destination.label()]),
         ],
         run: () => {
@@ -1012,6 +1024,7 @@ export default function CommandPalette({
 
     return list;
   }, [
+    locale,
     agents,
     projects,
     apps,
@@ -1113,11 +1126,11 @@ export default function CommandPalette({
     return {
       id: ASK_COMMAND_ID,
       label: chatWorkspace
-        ? `Ask Station: “${askText}”`
-        : `Ask Station about “${askText}”`,
+        ? locale.message('palette.ask', { query: askText })
+        : locale.message('palette.askAbout', { query: askText }),
       group: ASK_GROUP,
       detail: chatWorkspace
-        ? 'Open a new chat draft with your question'
+        ? locale.ui('Open a new chat draft with your question')
         : undefined,
       shortcut: chatWorkspace
         ? formatShortcutChord(['cmd'], 'Enter')
@@ -1130,7 +1143,7 @@ export default function CommandPalette({
         );
       },
     };
-  }, [actionsOnly, askText, chatWorkspace, setDockState]);
+  }, [actionsOnly, askText, chatWorkspace, setDockState, locale]);
   const canOfferAsk =
     settingsCatalogLoadState !== 'failed' &&
     !!settingsCatalog &&
@@ -1283,7 +1296,9 @@ export default function CommandPalette({
         sheet={isMobileLayout}
         searchRef={searchRef}
         label={
-          connectedSearch ? 'Search connected Stations' : 'Command palette'
+          connectedSearch
+            ? locale.ui('Search connected Stations')
+            : locale.ui('Command palette')
         }
         onKeyDown={onKeyDown}
       >
@@ -1297,8 +1312,8 @@ export default function CommandPalette({
             }
           >
             {connectedSearch
-              ? 'Back to Station search'
-              : 'Search tasks and messages'}
+              ? locale.ui('Back to Station search')
+              : locale.ui('Search tasks and messages')}
           </Button>
           {/* One wrapping unit: on a narrow palette the field moves to its
               own line under the button instead of being squeezed (#4694). */}
@@ -1307,6 +1322,7 @@ export default function CommandPalette({
             <input
               ref={searchRef}
               className="command-palette__input"
+              dir={rawQuery ? 'auto' : locale.textProps.dir}
               type="text"
               role="combobox"
               aria-expanded={ordered.length > 0}
@@ -1316,8 +1332,8 @@ export default function CommandPalette({
               aria-autocomplete="list"
               aria-label={
                 connectedSearch
-                  ? 'Search connected Stations'
-                  : 'Search commands, projects and chats'
+                  ? locale.ui('Search connected Stations')
+                  : locale.ui('Search commands, projects and chats')
               }
               // Focus stays in the input while the arrows move `activeIndex`,
               // so without this a screen reader announces nothing at all as the
@@ -1339,8 +1355,8 @@ export default function CommandPalette({
               // #4407: the long form was cut off at the palette's width.
               placeholder={
                 connectedSearch
-                  ? 'Search connected Stations…'
-                  : 'Search commands, projects and chats…'
+                  ? locale.ui('Search connected Stations…')
+                  : locale.ui('Search commands, projects and chats…')
               }
               value={rawQuery}
               onChange={(e) => {
@@ -1349,7 +1365,9 @@ export default function CommandPalette({
               }}
             />
             {showKeyboardHints && (
-              <kbd className="command-palette__key">esc</kbd>
+              <kbd dir="ltr" translate="no" className="command-palette__key">
+                esc
+              </kbd>
             )}
           </div>
         </div>
@@ -1382,13 +1400,20 @@ export default function CommandPalette({
         )}
 
         {settingsCatalogLoadState === 'loading' && query.trim() && (
-          <SkeletonBlock count={1} label="Loading additional commands" />
+          <SkeletonBlock
+            count={1}
+            label={locale.ui('Loading additional commands')}
+          />
         )}
 
         {settingsCatalogLoadState === 'failed' && query.trim() && (
           <div className="command-palette__pane-notice" role="status">
-            <strong>Additional commands are unavailable.</strong>
-            <span>The rest of command search is still available.</span>
+            <strong {...locale.textProps}>
+              {locale.ui('Additional commands are unavailable.')}
+            </strong>
+            <span {...locale.textProps}>
+              {locale.ui('The rest of command search is still available.')}
+            </span>
           </div>
         )}
 
@@ -1425,20 +1450,20 @@ export default function CommandPalette({
           )}
 
         {ordered.length === 0 ? (
-          <Empty variant="compact" label="No matching commands" />
+          <Empty variant="compact" label={locale.ui('No matching commands')} />
         ) : (
           <ul
             className="command-palette__results"
             id="command-palette-listbox"
             // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: ul/li IS the canonical listbox/option markup.
             role="listbox"
-            aria-label="Command results"
+            aria-label={locale.ui('Command results')}
           >
             {groups.map((group) => (
               <li key={group.label} role="presentation">
                 {group.label && (
                   <div className="command-palette__group-label">
-                    {group.label}
+                    {locale.builtIn(group.label)}
                   </div>
                 )}
                 <ul
@@ -1449,7 +1474,7 @@ export default function CommandPalette({
                   }
                   aria-label={
                     chatWorkspace && !isEmptyQuery
-                      ? group.label || undefined
+                      ? locale.builtIn(group.label) || undefined
                       : undefined
                   }
                   className={`command-palette__group-rows${
@@ -1501,7 +1526,10 @@ export default function CommandPalette({
                             {(cmd.icon as ReactNode) ?? <ArrowRightGlyph />}
                           </span>
                         )}
-                        <span className="command-palette__option-label">
+                        <span
+                          className="command-palette__option-label"
+                          dir="auto"
+                        >
                           {cmd.label}
                           {cmd.detail && (
                             <small className="command-palette__option-detail">
@@ -1510,19 +1538,23 @@ export default function CommandPalette({
                           )}
                         </span>
                         {cmd.shortcut && showKeyboardHints ? (
-                          <kbd className="command-palette__key">
+                          <kbd
+                            dir="ltr"
+                            translate="no"
+                            className="command-palette__key"
+                          >
                             {cmd.shortcut}
                           </kbd>
                         ) : cmd.kind ? (
                           <span className="command-palette__option-group">
-                            {cmd.kind}
+                            {locale.builtIn(cmd.kind)}
                           </span>
                         ) : !isEmptyQuery &&
                           !actionsOnly &&
                           (!chatWorkspace || !group.label) &&
                           cmd.id !== ASK_COMMAND_ID ? (
                           <span className="command-palette__option-group">
-                            {cmd.group}
+                            {locale.builtIn(cmd.group)}
                           </span>
                         ) : null}
                       </li>

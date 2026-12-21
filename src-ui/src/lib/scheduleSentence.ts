@@ -1,5 +1,6 @@
 import type { SchedulerSchedule } from '@kontourai/station-contracts/scheduler';
 import { formatSchedule } from '../components/scheduler/scheduleValue';
+import type { LocaleContextValue } from '../i18n/LocaleContext';
 
 const WEEKDAYS = [
   'Sundays',
@@ -39,6 +40,7 @@ function zoneSuffix(zone: string, readerZone: string | undefined): string {
 export function scheduleSentence(
   schedule: SchedulerSchedule,
   readerZone: string | undefined,
+  locale?: LocaleContextValue,
 ): string {
   if (schedule.kind === 'every') return formatSchedule(schedule);
   if (schedule.kind === 'at')
@@ -55,7 +57,13 @@ export function scheduleSentence(
   const plain = (value: string | undefined) =>
     value !== undefined && /^\d{1,2}$/.test(value);
   if (fields.length === 5 && plain(minute) && plain(hour) && dom === '*') {
-    const time = wallClock(Number(hour), Number(minute));
+    const time = locale?.translation
+      ? locale.formatDate(Date.UTC(2001, 0, 1, Number(hour), Number(minute)), {
+          hour: 'numeric',
+          minute: '2-digit',
+          timeZone: 'UTC',
+        })
+      : wallClock(Number(hour), Number(minute));
     const days =
       month !== '*'
         ? null
@@ -68,6 +76,17 @@ export function scheduleSentence(
               : /^[0-6]$/.test(dow ?? '')
                 ? WEEKDAYS[Number(dow)]
                 : null;
+    if (days && locale?.translation) {
+      // January 7, 2001 is a Sunday, cron day zero. Keep the rule's wall clock.
+      const dayLabel = /^[0-6]$/.test(dow)
+        ? locale.formatDate(Date.UTC(2001, 0, 7 + Number(dow)), {
+            weekday: 'long',
+            timeZone: 'UTC',
+          })
+        : locale.builtIn(days);
+      const phrase = locale.message('schedule.time', { days: dayLabel, time });
+      return zone === readerZone ? phrase : `${phrase} · \u2068${zone}\u2069`;
+    }
     if (days) return `${days} at ${time}${zoneSuffix(zone, readerZone)}`;
   }
   const description = describeCron(schedule.expr) ?? 'Custom schedule';

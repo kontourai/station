@@ -17,6 +17,7 @@ import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useChatPaneFileDrop } from '../../hooks/useChatPaneFileDrop';
 import { useFileAttachment } from '../../hooks/useFileAttachment';
 import { useDockSlotDevice } from '../../hooks/useIsMobile';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   composerReturnSends,
   isComposerSubmitKey,
@@ -46,10 +47,10 @@ import './StartComposer.css';
 const loadVoiceOrb = () =>
   import('../voice/VoiceOrb').then(({ VoiceOrb }) => ({ default: VoiceOrb }));
 const pendingMic = <Skeleton variant="circle" width="44px" height="44px" />;
-const WORKSPACE_LABELS: Record<WorkspaceIsolationMode, string> = {
+const WORKSPACE_LABELS = {
   shared: 'Current checkout',
   worktree: 'New worktree',
-};
+} as const satisfies Record<WorkspaceIsolationMode, string>;
 
 export function RemovableStartChip({
   label,
@@ -119,6 +120,7 @@ function StartAttachButton({
   disabled?: boolean;
   disabledReason?: string;
 }) {
+  const locale = useLocale();
   const { fileInputRef, attachButtonRef, handleFileSelect, openFilePicker } =
     useFileAttachment({
       onFilesSelected: (files) => {
@@ -137,11 +139,12 @@ function StartAttachButton({
         hidden
       />
       <button
+        {...locale.textProps}
         type="button"
         ref={attachButtonRef}
         className="start-composer__tool"
-        aria-label="Attach files"
-        title="Attach files"
+        aria-label={locale.ui('Attach files')}
+        title={locale.ui('Attach files')}
         disabled={disabled}
         aria-describedby={disabled ? disabledReason : undefined}
         onClick={openFilePicker}
@@ -297,7 +300,7 @@ function fitCompactTextarea(element: HTMLTextAreaElement) {
  */
 export function StartComposer({
   prompt,
-  placeholder = 'Tell Station what you want done…',
+  placeholder,
   onPromptChange,
   textareaRef,
   compact = false,
@@ -330,7 +333,7 @@ export function StartComposer({
   onStart,
   startAction,
   signInFirst = false,
-  startLabel = 'Start',
+  startLabel,
   startBlockedReason,
   startUnavailableReason,
   hideHeading = false,
@@ -424,6 +427,7 @@ export function StartComposer({
   /** Feedback and setup that belong to this draft. */
   children?: ReactNode;
 }) {
+  const locale = useLocale();
   const { coarsePointer } = useDockSlotDevice();
   // The reply composer's submit keys (#4387): Return (per the device setting)
   // and Ctrl/Cmd+Return start the chat, so the first prompt sends the way
@@ -507,10 +511,10 @@ export function StartComposer({
     agent: agentName,
     model: agentModel,
     effort: readyAgent?.effortLabel,
-    fallback: 'Choose agent',
+    fallback: locale.ui('Choose agent'),
   });
   const agentText = onOpenModel
-    ? (agentName ?? 'Choose agent')
+    ? (agentName ?? locale.ui('Choose agent'))
     : agentIdentity.label;
   const agentNote = onOpenModel ? undefined : readyAgent?.modelNote;
   // Only a `route/model` label can be shortened, so only it reads the list.
@@ -547,6 +551,11 @@ export function StartComposer({
   const workspaceReasonId = useId();
   const workspaceReason =
     workspace?.lockedReason ?? workspace?.unavailableReason;
+  const promptHeading =
+    heading ??
+    (locale.translation || locale.locale === 'en-XA'
+      ? locale.ui('What would you like to do?')
+      : undefined);
   const projectControl = (
     <>
       {project.status === 'ready' && (
@@ -554,7 +563,12 @@ export function StartComposer({
           type="button"
           className={`choice-trigger start-composer__project${draft ? ' start-composer__chip' : ''}`}
           aria-haspopup={projectFixed ? undefined : 'dialog'}
-          aria-label={`Project: ${project.label}`}
+          aria-label={locale.message('chat.project', {
+            project:
+              project.isGlobal && project.label === 'No project'
+                ? locale.ui('No project')
+                : project.label,
+          })}
           title={project.folder}
           disabled={projectFixed || promptReadOnly}
           aria-describedby={promptReadOnly ? pendingReasonId : undefined}
@@ -567,14 +581,19 @@ export function StartComposer({
               accent={project.accent}
             />
           )}
-          <span>{project.label}</span>
+          <bdi>
+            {project.isGlobal && project.label === 'No project'
+              ? locale.ui('No project')
+              : project.label}
+          </bdi>
           {!projectFixed && <ArrowDownGlyph className="choice-caret" />}
         </button>
       )}
       {project.status === 'loading' && (
         <span
+          {...locale.textProps}
           role="status"
-          aria-label="Checking which project the chat starts in"
+          aria-label={locale.ui('Checking which project the chat starts in')}
         >
           <Skeleton variant="line" width="6rem" />
         </span>
@@ -599,6 +618,7 @@ export function StartComposer({
   );
   return (
     <form
+      {...locale.textProps}
       ref={rootRef}
       onDragEnter={drop.onDragEnter}
       onDragOver={drop.onDragOver}
@@ -610,7 +630,7 @@ export function StartComposer({
       }}
       className={`start-composer${compact ? ' start-composer--compact' : ''}${draft ? ' start-composer--draft' : ''}${firstRun ? ' start-composer--first-run' : ''}`}
       data-coarse-pointer={coarsePointer || undefined}
-      aria-label="Start work"
+      aria-label={locale.ui('Start work')}
       onSubmit={(event) => {
         event.preventDefault();
         if (canStart && !pending) onStart();
@@ -619,8 +639,8 @@ export function StartComposer({
       {!hideHeading && (
         <div className="start-composer__destination">
           <Heading>
-            {heading ?? 'What would you like to do'}
-            {!heading && (
+            {promptHeading ?? 'What would you like to do'}
+            {!promptHeading && (
               <>
                 {project.status === 'ready' && !project.isGlobal && (
                   <> in {projectControl}</>
@@ -629,9 +649,13 @@ export function StartComposer({
               </>
             )}
           </Heading>
-          {firstRun && lede && <p className="start-composer__lede">{lede}</p>}
+          {firstRun && lede && (
+            <p dir="auto" className="start-composer__lede">
+              {lede}
+            </p>
+          )}
           {!firstRun &&
-          (heading ||
+          (promptHeading ||
             project.status === 'loading' ||
             (project.status === 'ready' && project.isGlobal))
             ? projectControl
@@ -642,12 +666,13 @@ export function StartComposer({
             !project.isGlobal &&
             onClearProject && (
               <Button
+                {...locale.textProps}
                 variant="link"
                 className="start-composer__without-project"
                 disabled={promptReadOnly}
                 onClick={onClearProject}
               >
-                or start without a project
+                {locale.ui('or start without a project')}
               </Button>
             )}
         </div>
@@ -656,14 +681,19 @@ export function StartComposer({
         className={`start-composer__box${drop.isDraggingFiles ? ' start-composer__box--file-drag' : ''}`}
       >
         {drop.isDraggingFiles && (
-          <div className="start-composer__drop-hint" role="status">
-            Drop images or files to attach
+          <div
+            {...locale.textProps}
+            className="start-composer__drop-hint"
+            role="status"
+          >
+            {locale.ui('Drop images or files to attach')}
           </div>
         )}
         {contextItems && contextItems.length > 0 && (
           <fieldset
+            {...locale.textProps}
             className="start-composer__context"
-            aria-label="Context for this chat"
+            aria-label={locale.ui('Context for this chat')}
             disabled={promptReadOnly}
             aria-describedby={promptReadOnly ? pendingReasonId : undefined}
           >
@@ -702,8 +732,11 @@ export function StartComposer({
               : undefined
           }
           className="editor-textarea start-composer__input"
-          aria-label="What would you like done?"
-          placeholder={placeholder}
+          aria-label={locale.ui('What would you like done?')}
+          placeholder={
+            placeholder ?? locale.ui('Tell Station what you want done…')
+          }
+          dir={prompt ? 'auto' : locale.textProps.dir}
           rows={compact ? 1 : 3}
           value={prompt}
           readOnly={promptReadOnly}
@@ -729,7 +762,7 @@ export function StartComposer({
         {files && files.list.length > 0 && (
           <ul
             className="start-composer__files"
-            aria-label="Files for this chat"
+            aria-label={locale.ui('Files for this chat')}
           >
             {files.list.map((file, index) => (
               <li
@@ -750,7 +783,9 @@ export function StartComposer({
                 <button
                   type="button"
                   className="start-composer__chip-remove"
-                  aria-label={`Remove ${file.name}`}
+                  aria-label={locale.message('chat.removeFile', {
+                    file: file.name,
+                  })}
                   disabled={promptReadOnly}
                   onClick={() => files.onRemove(index)}
                 >
@@ -803,7 +838,7 @@ export function StartComposer({
                 overflowActions &&
                 overflowActions.length > 0 && (
                   <ActionOverflowMenu
-                    label="More start options"
+                    label={locale.ui('More start options')}
                     actions={overflowActions}
                     triggerClassName="action-overflow__trigger start-composer__more"
                   />
@@ -813,9 +848,10 @@ export function StartComposer({
             <StartRunGroup stacked={firstRun}>
               {!startBlockedReason && (
                 <fieldset
+                  {...locale.textProps}
                   className="composer-choices start-composer__chips"
                   data-several-models={Boolean(modelChips) || undefined}
-                  aria-label="Chat setup"
+                  aria-label={locale.ui('Chat setup')}
                   disabled={promptReadOnly}
                   aria-describedby={
                     promptReadOnly ? pendingReasonId : undefined
@@ -847,9 +883,12 @@ export function StartComposer({
                   >
                     {agent.status === 'loading' ? (
                       <span
+                        {...locale.textProps}
                         className="start-composer__chip start-composer__chip--loading"
                         role="status"
-                        aria-label="Checking which Agent will start"
+                        aria-label={locale.ui(
+                          'Checking which Agent will start',
+                        )}
                       >
                         <Skeleton variant="line" width="9rem" />
                       </span>
@@ -934,10 +973,12 @@ export function StartComposer({
                     : undefined
                 }
                 pending={pending}
-                pendingLabel="Starting…"
+                pendingLabel={locale.ui('Starting…')}
               >
                 {signInFirst && <LockGlyph />}
-                {signInFirst ? 'Sign in and start' : startLabel}
+                {signInFirst
+                  ? locale.ui('Sign in and start')
+                  : (startLabel ?? locale.ui('Start'))}
               </Button>
             </StartRunGroup>
           </div>
@@ -962,10 +1003,12 @@ export function StartComposer({
             // the choice. The select over it takes the press and the keys
             // and keeps the phone field size, so focus does not zoom a page.
             <span className="choice-trigger start-composer__workspace">
-              <span aria-hidden="true">{WORKSPACE_LABELS[workspace.mode]}</span>
+              <span aria-hidden="true">
+                {locale.ui(WORKSPACE_LABELS[workspace.mode])}
+              </span>
               <ArrowDownGlyph className="choice-caret" />
               <Select
-                aria-label="Workspace"
+                aria-label={locale.ui('Workspace')}
                 aria-describedby={
                   pending || promptReadOnly
                     ? pendingReasonId
@@ -983,12 +1026,14 @@ export function StartComposer({
                   )
                 }
               >
-                <option value="shared">{WORKSPACE_LABELS.shared}</option>
+                <option value="shared">
+                  {locale.ui(WORKSPACE_LABELS.shared)}
+                </option>
                 <option
                   value="worktree"
                   disabled={Boolean(workspace.unavailableReason)}
                 >
-                  {WORKSPACE_LABELS.worktree}
+                  {locale.ui(WORKSPACE_LABELS.worktree)}
                 </option>
               </Select>
             </span>
@@ -998,14 +1043,16 @@ export function StartComposer({
               {workspaceReason}
             </span>
           ) : workspace?.mode === 'worktree' ? (
-            <span className="start-composer__folder">
-              Runs in a new worktree
+            <span {...locale.textProps} className="start-composer__folder">
+              {locale.ui('Runs in a new worktree')}
             </span>
           ) : (
             project.status === 'ready' &&
             project.folder &&
             (project.folderIsHelp ? (
-              <InfoTip label="this chat’s folder">{project.folder}</InfoTip>
+              <InfoTip label={locale.ui('this chat’s folder')}>
+                {project.folder}
+              </InfoTip>
             ) : (
               <span
                 className="start-composer__folder"

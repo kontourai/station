@@ -81,11 +81,13 @@ function MarkdownParagraph({
     });
   const containsVisual = link?.projectSlug && hasVisual(children);
   return containsVisual ? (
-    <div {...props} className="markdown-visual-paragraph">
+    <div dir="auto" {...props} className="markdown-visual-paragraph">
       {children}
     </div>
   ) : (
-    <p {...props}>{children}</p>
+    <p dir="auto" {...props}>
+      {children}
+    </p>
   );
 }
 

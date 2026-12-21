@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   type DesktopSetupState,
   desktopSetup,
@@ -48,6 +49,7 @@ export function DesktopSetup({
   localService,
   onUseLocalService,
 }: Props) {
+  const locale = useLocale();
   const viewport = useMobileVisualViewport();
   const localDetails = useId();
   const serviceDetails = useId();
@@ -157,6 +159,7 @@ export function DesktopSetup({
       )}
       {ready ? (
         <Button
+          {...locale.textProps}
           className="desktop-setup__restart"
           variant="primary"
           disabled={busy}
@@ -164,7 +167,7 @@ export function DesktopSetup({
             navigationStore.runNavigationGuards(() => void run('restart'))
           }
         >
-          Restart Station
+          {locale.ui('Restart Station')}
         </Button>
       ) : (
         <>
@@ -175,10 +178,13 @@ export function DesktopSetup({
             primary={
               running ? (
                 <Button
+                  {...locale.textProps}
                   className="desktop-setup__choice"
                   variant="primary"
                   disabled={busy}
-                  aria-label="Use the Station already running on this computer"
+                  aria-label={locale.ui(
+                    'Use the Station already running on this computer',
+                  )}
                   aria-describedby={serviceDetails}
                   pending={pending === 'use-local-service'}
                   pendingLabel="Connecting…"
@@ -186,12 +192,15 @@ export function DesktopSetup({
                 >
                   <MonitorGlyph />
                   <span>
-                    <strong>
-                      Use the Station already running on this computer
+                    <strong {...locale.textProps}>
+                      {locale.ui(
+                        'Use the Station already running on this computer',
+                      )}
                     </strong>
-                    <span id={serviceDetails}>
-                      No address or code needed. It keeps running when you close
-                      the app.
+                    <span {...locale.textProps} id={serviceDetails}>
+                      {locale.ui(
+                        'No address or code needed. It keeps running when you close the app.',
+                      )}
                     </span>
                   </span>
                   <ArrowRightGlyph />
@@ -199,10 +208,11 @@ export function DesktopSetup({
               ) : (
                 enabled && (
                   <Button
+                    {...locale.textProps}
                     className="desktop-setup__choice"
                     variant="primary"
                     disabled={busy}
-                    aria-label="Set up on this computer"
+                    aria-label={locale.ui('Set up on this computer')}
                     aria-describedby={localDetails}
                     pending={pending === 'install'}
                     pendingLabel="Setting up Station…"
@@ -210,10 +220,13 @@ export function DesktopSetup({
                   >
                     <MonitorGlyph />
                     <span>
-                      <strong>Set up on this computer</strong>
-                      <span id={localDetails}>
-                        Download once, then run Station locally while the app is
-                        open.
+                      <strong {...locale.textProps}>
+                        {locale.ui('Set up on this computer')}
+                      </strong>
+                      <span {...locale.textProps} id={localDetails}>
+                        {locale.ui(
+                          'Download once, then run Station locally while the app is open.',
+                        )}
                       </span>
                     </span>
                     <ArrowRightGlyph />
@@ -223,17 +236,20 @@ export function DesktopSetup({
             }
             secondary={
               <Button
+                {...locale.textProps}
                 className="desktop-setup__choice"
                 disabled={busy}
-                aria-label="Connect to a Station"
+                aria-label={locale.ui('Connect to a Station')}
                 aria-describedby={connectDetails}
                 onClick={onConnect}
               >
                 <LinkGlyph />
                 <span>
-                  <strong>Connect to a Station</strong>
-                  <span id={connectDetails}>
-                    via an address, sign-in link or pairing code.
+                  <strong {...locale.textProps}>
+                    {locale.ui('Connect to a Station')}
+                  </strong>
+                  <span {...locale.textProps} id={connectDetails}>
+                    {locale.ui('via an address, sign-in link or pairing code.')}
                   </span>
                 </span>
                 <ArrowRightGlyph />
@@ -242,8 +258,8 @@ export function DesktopSetup({
           />
           {!firstRun && localSetup && !running && (
             <div className="desktop-setup__preview">
-              <label htmlFor={previewId}>
-                Local setup preview on this device
+              <label {...locale.textProps} htmlFor={previewId}>
+                {locale.ui('Local setup preview on this device')}
               </label>
               <Toggle
                 id={previewId}

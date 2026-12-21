@@ -37,7 +37,7 @@ export function DeveloperFeatures() {
   const title = localizedSettingsTargetLabel('experimental-language', locale);
   return (
     <div className="settings__experimental-features">
-      <h3>Developer previews</h3>
+      <h3 {...locale.textProps}>{locale.ui('Developer previews')}</h3>
       <SettingsPageRow
         {...settingsRow('experimental-language')}
         title={<span {...locale.textProps}>{title}</span>}
@@ -108,7 +108,7 @@ export function DeveloperFeatures() {
             description={definition.description}
             control={
               <Toggle
-                label={definition.label}
+                label={locale.translation?.targets[id] ?? definition.label}
                 checked={settings[key] === true}
                 onChange={(enabled) => setDeviceSetting(key, enabled)}
               />

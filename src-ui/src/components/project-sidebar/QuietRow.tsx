@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from 'react';
+import { useLocale } from '../../i18n/LocaleContext';
 
 /**
  * One labelled sidebar row: the quiet sidebar's rows and the Customize items a
@@ -32,8 +33,10 @@ export function QuietRow({
   onIntent?: () => void;
   onContextMenu?: (event: MouseEvent<HTMLButtonElement>) => void;
 }) {
+  const locale = useLocale();
   return (
     <button
+      {...locale.textProps}
       type="button"
       className={`sidebar__project-btn${
         current ? ' sidebar__project-btn--active' : ''

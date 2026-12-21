@@ -33,6 +33,7 @@ import { hasUploadsInFlight } from '../../hooks/useComposerAttachments';
 import { useDockSlotDevice, useIsMobile } from '../../hooks/useIsMobile';
 import { useMobileVisualViewport } from '../../hooks/useMobileVisualViewport';
 import type { SlashCommand } from '../../hooks/useSlashCommands';
+import { useLocale } from '../../i18n/LocaleContext';
 import { DEFAULT_CHAT_SEND_MODE } from '../../lib/account-preference-values';
 import {
   commandQueryAt,
@@ -1146,6 +1147,7 @@ function ChatInputAreaContent({
   loadingConversation = false,
   onStartNewChat,
 }: ComposerProps) {
+  const locale = useLocale();
   const textareaDisabled = disabled && !allowDraftWhileDisabled;
   useEffect(() => {
     onEnabledChange?.(textareaDisabled ? null : textareaRef.current);
@@ -1289,12 +1291,14 @@ function ChatInputAreaContent({
     (attachments.length > 0 || attachmentStages.length > 0);
   const canSteer = busyFollowUp === 'steer' && !queuesFiles;
   const steeringSelected = sendMode === 'steer' && canSteer;
-  const modeLabel = `Send mode: ${steeringSelected ? 'Steer' : 'Queue'}`;
+  const modeLabel = steeringSelected
+    ? locale.ui('Send mode: Steer')
+    : locale.ui('Send mode: Queue');
   const sendLabel = compactSendMode
     ? steeringSelected
-      ? 'Steer current turn'
-      : 'Queue for next turn'
-    : (submitAction?.label ?? 'Send');
+      ? locale.ui('Steer current turn')
+      : locale.ui('Queue for next turn')
+    : (submitAction?.label ?? locale.ui('Send'));
   useEffect(() => {
     void sessionId;
     setSendModeOverride(undefined);
@@ -1537,39 +1541,41 @@ function ChatInputAreaContent({
   // chat flips between hints while its first turn starts). Send's disabled
   // state still says a draft waits; `/` still opens commands.
   const placeholder =
-    (childReply ? 'Type a message…' : undefined) ??
+    (childReply ? locale.ui('Type a message…') : undefined) ??
     submitAction?.placeholder ??
     (sendRefused
       ? ''
       : workspaceRefused
-        ? 'This conversation continues from its original workspace — start a new chat to work here'
+        ? locale.ui(
+            'This conversation continues from its original workspace — start a new chat to work here',
+          )
         : loadingConversation
           ? allowDraftWhileDisabled
             ? phoneCompact
-              ? 'Start typing…'
-              : 'Start typing. You can send once this chat opens…'
-            : 'Loading chat…'
+              ? locale.ui('Start typing…')
+              : locale.ui('Start typing. You can send once this chat opens…')
+            : locale.ui('Loading chat…')
           : allowDraftWhileDisabled
             ? turnInFlight
               ? phoneCompact
-                ? 'Draft a follow-up…'
-                : 'Draft a follow-up while this turn finishes…'
-              : 'Waiting on this chat — check again above to send…'
+                ? locale.ui('Draft a follow-up…')
+                : locale.ui('Draft a follow-up while this turn finishes…')
+              : locale.ui('Waiting on this chat — check again above to send…')
             : turnInFlight
               ? followUpPresentation
-                ? 'Write a message…'
+                ? locale.ui('Write a message…')
                 : steeringSelected
                   ? busySteeringKind === 'native'
-                    ? 'Steer this turn…'
-                    : 'Send at a safe boundary…'
-                  : 'Queue a follow-up…'
+                    ? locale.ui('Steer this turn…')
+                    : locale.ui('Send at a safe boundary…')
+                  : locale.ui('Queue a follow-up…')
               : phoneCompact
                 ? // A phone's field is too narrow for the hints, and its +
                   // menu lists files and commands.
-                  'Type a message…'
+                  locale.ui('Type a message…')
                 : mentionAutocompleteAvailable
-                  ? 'Type a message — @ to mention, / for commands…'
-                  : 'Type a message — / for commands…');
+                  ? locale.ui('Type a message — @ to mention, / for commands…')
+                  : locale.ui('Type a message — / for commands…'));
   const modelPickerOpen =
     modelQuery !== null &&
     (Boolean(pendingModel) || !input.startsWith('/model '));
@@ -2282,7 +2288,11 @@ function ChatInputAreaContent({
             panelClassName="composer-popover-panel chat-input__model-popover-panel"
           >
             <div className="session-model-picker__loading">
-              <SkeletonList count={3} withIcon={false} label="Loading models" />
+              <SkeletonList
+                count={3}
+                withIcon={false}
+                label={locale.ui('Loading models')}
+              />
             </div>
           </ResponsiveDialogSurface>
         }
@@ -2475,7 +2485,9 @@ function ChatInputAreaContent({
               </Button>
             )}
             {stagedAgentNotice.onUndo && (
-              <Button onClick={stagedAgentNotice.onUndo}>Undo</Button>
+              <Button {...locale.textProps} onClick={stagedAgentNotice.onUndo}>
+                {locale.ui('Undo')}
+              </Button>
             )}
           </p>
         )}
@@ -2584,7 +2596,9 @@ function ChatInputAreaContent({
             attachmentStages.length > 0 ||
             Boolean(refusedAttachments?.length)) && (
             <React.Suspense
-              fallback={<SkeletonBlock label="Attachment controls" />}
+              fallback={
+                <SkeletonBlock label={locale.ui('Attachment controls')} />
+              }
             >
               <ComposerAttachmentStrip
                 attachments={attachments}
@@ -2625,11 +2639,12 @@ function ChatInputAreaContent({
               {removalUnblocksSend && !startPending && (
                 <span className="chat-input__blocked-actions">
                   <button
+                    {...locale.textProps}
                     type="button"
                     className="chat-input__blocked-action"
                     onClick={onClearAttachments}
                   >
-                    Remove attachments
+                    {locale.ui('Remove attachments')}
                   </button>
                 </span>
               )}
@@ -2644,11 +2659,12 @@ function ChatInputAreaContent({
               {sendAfterUploads && (
                 <span className="chat-input__blocked-actions">
                   <button
+                    {...locale.textProps}
                     type="button"
                     className="chat-input__blocked-action"
                     onClick={() => setSendAfterUploads(false)}
                   >
-                    Don't send
+                    {locale.ui("Don't send")}
                   </button>
                 </span>
               )}
@@ -2681,8 +2697,13 @@ function ChatInputAreaContent({
           {!startPending && composerTokens.length > 0 && (
             <React.Suspense
               fallback={
-                <button type="button" disabled aria-label="Loading attachments">
-                  Attach
+                <button
+                  {...locale.textProps}
+                  type="button"
+                  disabled
+                  aria-label={locale.ui('Loading attachments')}
+                >
+                  {locale.ui('Attach')}
                 </button>
               }
             >
@@ -2884,7 +2905,9 @@ function ChatInputAreaContent({
             }
             // The placeholder changes with the turn and is empty while
             // sending is refused, so it cannot be the field's name (#4403).
-            aria-label="Message"
+            aria-label={locale.ui('Message')}
+            lang={locale.locale}
+            dir={displayInput ? 'auto' : locale.textProps.dir}
             aria-autocomplete={
               mentionAutocompleteAvailable || !childReply ? 'list' : undefined
             }
@@ -3296,7 +3319,7 @@ function ChatInputAreaContent({
           )}
           {!startPending && (isMobile || coarsePointer) && !phoneCompact && (
             <ActionOverflowMenu
-              label="More draft options"
+              label={locale.ui('More draft options')}
               actions={[
                 {
                   key: 'drafts',
@@ -3317,7 +3340,7 @@ function ChatInputAreaContent({
           )}
           {!startPending && input && !isMobile && !coarsePointer && (
             <ComposerIconAction
-              label="Clear message"
+              label={locale.ui('Clear message')}
               className="chat-input__clear"
               onClick={onClearInput}
             >
@@ -3328,19 +3351,21 @@ function ChatInputAreaContent({
             <span className="chat-input__queued-retry-actions">
               {queuedRetryNotice.confirm ? (
                 <button
+                  {...locale.textProps}
                   type="button"
                   aria-describedby={queuedRetryDescriptionId}
                   {...queuedDiscard.triggerProps}
                 >
-                  Discard…
+                  {locale.ui('Discard…')}
                 </button>
               ) : (
                 <button
+                  {...locale.textProps}
                   type="button"
                   aria-describedby={queuedRetryDescriptionId}
                   onClick={queuedRetryNotice.onDiscard}
                 >
-                  Discard
+                  {locale.ui('Discard')}
                 </button>
               )}
               <span id={queuedRetryDescriptionId} className="sr-only">
@@ -3490,7 +3515,9 @@ function ChatInputAreaContent({
                       attachments.length === 0)
                 }
                 tabIndex={hideMobileSubmit ? -1 : 0}
-                aria-label={workspaceRefused ? 'Start new chat' : sendLabel}
+                aria-label={
+                  workspaceRefused ? locale.ui('Start new chat') : sendLabel
+                }
                 data-submit-action={submitAction ? 'continuation' : undefined}
                 aria-describedby={
                   pendingDescription ??
@@ -3500,7 +3527,7 @@ function ChatInputAreaContent({
                 }
                 title={
                   workspaceRefused
-                    ? 'Start new chat'
+                    ? locale.ui('Start new chat')
                     : (sendBlockedReason ?? sendLabel)
                 }
                 className={`send-button chat-input__send-btn ${
@@ -3537,11 +3564,12 @@ function ChatInputAreaContent({
               panelClassName="composer-popover-panel"
             >
               <Button
+                {...locale.textProps}
                 variant="ghost"
                 className="chat-input__mode-option"
                 disabled
               >
-                Steer this turn
+                {locale.ui('Steer this turn')}
               </Button>
               <p role="status" className="chat-input__mode-note">
                 {queuesFiles
@@ -3616,6 +3644,7 @@ export function ChildInstructionForm({
   sending: boolean;
   onSubmit?: () => Promise<void>;
 }) {
+  const locale = useLocale();
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const { chatFontSize } = useDeviceSettings();
   if (run)
@@ -3657,10 +3686,13 @@ export function ChildInstructionForm({
         if (ready) void onSubmit?.();
       }}
     >
-      <label htmlFor={editorId}>Send to {name}</label>
+      <label htmlFor={editorId}>
+        {locale.message('chat.sendTo', { name })}
+      </label>
       <textarea
         id={editorId}
-        aria-label={`Send to ${name}`}
+        aria-label={locale.message('chat.sendTo', { name })}
+        dir={text ? 'auto' : locale.textProps.dir}
         className="editor-textarea"
         rows={3}
         value={text}
@@ -3669,12 +3701,13 @@ export function ChildInstructionForm({
         maxLength={CHAT_INPUT_MAX_CHARS}
       />
       <Button
+        {...locale.textProps}
         type="submit"
         className="tap-target"
         disabled={!ready}
         pending={sending}
       >
-        Send
+        {locale.ui('Send')}
       </Button>
     </form>
   );

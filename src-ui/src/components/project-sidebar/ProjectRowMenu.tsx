@@ -10,6 +10,7 @@ import type { ProjectMetadata } from '../../contexts/ProjectsContext';
 import { useToast } from '../../contexts/ToastContext';
 import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { dismissOnEscape } from '../../hooks/useMenuFocus';
+import { useLocale } from '../../i18n/LocaleContext';
 import { dispatchNewChatIntent } from '../../lib/newChatIntent';
 import { ProjectDeleteConfirm } from '../../views/project-settings/ProjectDeleteConfirm';
 import {
@@ -35,6 +36,7 @@ export function ProjectRowMenu({
   phone: boolean;
   onNavigate?: () => void;
 }) {
+  const locale = useLocale();
   const menu = useRef<OverflowMenuHandle>(null);
   const handled = useRef(0);
   useEffect(() => {
@@ -184,8 +186,8 @@ export function ProjectRowMenu({
       )}
       {editing === 'icon' && (
         <Dialog
-          title="Change icon"
-          closeLabel="Close"
+          title={locale.ui('Change icon')}
+          closeLabel={locale.ui('Close')}
           onClose={() => setEditing(undefined)}
         >
           <ProjectIconPicker
@@ -249,6 +251,7 @@ function ProjectRenameInput({
   write: ReturnType<typeof useConfirmedWrite<string>>;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   const [value, setValue] = useState(name);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
@@ -270,7 +273,7 @@ function ProjectRenameInput({
     >
       <input
         ref={input}
-        aria-label="Project name"
+        aria-label={locale.ui('Project name')}
         value={value}
         disabled={pending}
         onChange={(event) => setValue(event.target.value)}

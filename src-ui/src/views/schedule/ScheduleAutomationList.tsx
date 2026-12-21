@@ -15,6 +15,7 @@ import {
 import { Tag } from '../../components/Tag';
 import type { AgentData } from '../../contexts/AgentsContext';
 import { useNavigation } from '../../contexts/NavigationContext';
+import { useLocale } from '../../i18n/LocaleContext';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 import { isPlainLeftClick } from '../../utils/attentionOpen';
 import { keepMeridiem } from '../../utils/runTime';
@@ -241,6 +242,7 @@ function AutomationRow({
   readerZone: ReturnType<typeof browserTimeZone>;
 }) {
   const { navigate } = useNavigation();
+  const locale = useLocale();
   const runNow = useRunNow(job, {
     onStarted: () => actions.onRunStarted(job),
     onError: (error) => actions.onRunFailed(job, error),
@@ -297,8 +299,10 @@ function AutomationRow({
         </p>
       </div>
       <div className="automations-row__when">
-        <span>
-          {keepMeridiem(scheduleSentence(scheduleForJob(job), readerZone))}
+        <span dir="auto">
+          {keepMeridiem(
+            scheduleSentence(scheduleForJob(job), readerZone, locale),
+          )}
         </span>
         <span className="automations-row__muted">
           {keepMeridiem(nextRunText(job, now))}

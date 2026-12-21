@@ -16,7 +16,11 @@ export function Keycap({
   className?: string;
 }) {
   return (
-    <kbd className={className ? `keycap ${className}` : 'keycap'}>
+    <kbd
+      dir="ltr"
+      translate="no"
+      className={className ? `keycap ${className}` : 'keycap'}
+    >
       {children}
     </kbd>
   );

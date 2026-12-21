@@ -6,6 +6,7 @@ import {
   type CustomizeNavGroupId,
 } from '../../app-shell/destination-registry';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { ConnectionProblem } from '../connections-hub/connection-problems';
 import { useConnectionSectionSignals } from '../connections-hub/connection-section-signals';
 import {
@@ -64,6 +65,7 @@ export function useCustomizeGroups({
   /** The view draws each item's count (the Customize list), so it pays for them. */
   withCounts?: boolean;
 } = {}): CustomizeGroup[] {
+  const locale = useLocale();
   const entries = APP_DESTINATION_REGISTRY.getCustomizeNav(
     useSurfaceVisibilityFlags(),
   );
@@ -84,7 +86,7 @@ export function useCustomizeGroups({
     const problems = connection ? signals.problems(connection) : [];
     return {
       id: entry.id,
-      label: entry.label,
+      label: locale.builtIn(entry.label),
       route: entry.route,
       icon: CUSTOMIZE_ITEM_GLYPHS[entry.id],
       count,
@@ -94,7 +96,8 @@ export function useCustomizeGroups({
   };
   return CUSTOMIZE_NAV_GROUP_ORDER.map((id) => ({
     id,
-    ...GROUP_WORDS[id],
+    label: locale.builtIn(GROUP_WORDS[id].label),
+    description: locale.builtIn(GROUP_WORDS[id].description),
     items: entries.filter((entry) => entry.group === id).map(item),
   })).filter((group) => group.items.length > 0);
 }

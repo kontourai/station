@@ -1,4 +1,5 @@
 import { useNavigationActions } from '../../contexts/NavigationContext';
+import { useLocale } from '../../i18n/LocaleContext';
 import {
   ChartGlyph,
   EditGlyph,
@@ -22,6 +23,7 @@ export function AccountRows({
   onNavigate?: (path: string) => void;
   menu?: boolean;
 }) {
+  const locale = useLocale();
   const { name, avatar } = useAccountIdentity();
   const { navigate } = useNavigationActions();
   const go = onNavigate ?? navigate;
@@ -54,6 +56,7 @@ export function AccountRows({
       {rows.map(([label, icon, path]) => (
         <button
           key={label}
+          {...locale.textProps}
           type="button"
           role={menu ? 'menuitem' : undefined}
           className="menu-row account-menu-item"
@@ -67,7 +70,7 @@ export function AccountRows({
           <span className="menu-row__glyph" aria-hidden="true">
             {icon}
           </span>
-          {label}
+          {locale.builtIn(label)}
         </button>
       ))}
     </>

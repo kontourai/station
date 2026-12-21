@@ -75,7 +75,10 @@ type TextualTier = 0 | 1 | 2;
  * so that "ag" ranks "Agents" above "Manage" and an exact prefix wins.
  */
 export function fuzzyScore(query: string, text: string): number {
-  return fuzzyScoreLowered(query.toLowerCase(), text.toLowerCase());
+  return fuzzyScoreLowered(
+    query.normalize('NFKC').toLowerCase(),
+    text.normalize('NFKC').toLowerCase(),
+  );
 }
 
 /** `fuzzyScore` over text both sides have already lower-cased. */
@@ -137,7 +140,7 @@ const LABEL_PREFIX_FLOOR = 500;
  * weaker label matches, is unchanged.
  */
 export function scoreCommand(query: string, command: PaletteCommand): number {
-  return scoreLoweredCommand(query.toLowerCase(), command);
+  return scoreLoweredCommand(query.normalize('NFKC').toLowerCase(), command);
 }
 
 /**
@@ -153,9 +156,9 @@ function lowered(command: PaletteCommand) {
   let text = loweredCommandText.get(command);
   if (!text) {
     text = {
-      label: command.label.toLowerCase(),
+      label: command.label.normalize('NFKC').toLowerCase(),
       keywords: (command.keywords ?? []).map((keyword) =>
-        keyword.toLowerCase(),
+        keyword.normalize('NFKC').toLowerCase(),
       ),
     };
     loweredCommandText.set(command, text);
@@ -214,7 +217,7 @@ export function rankCommands(
   }
 
   const byId = new Map(frecency.map((entry) => [entry.commandId, entry]));
-  const normalized = trimmed.toLowerCase();
+  const normalized = trimmed.normalize('NFKC').toLowerCase();
   const scored: Array<
     ScoredCommand & { _idx: number; _tier: TextualTier; _boost: number }
   > = [];

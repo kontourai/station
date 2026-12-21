@@ -378,13 +378,21 @@ Only **Use device languages** reads browser preferences. It follows
 for formatting. For example, `es-MX` selects Spanish messages and Mexican
 number and date formats.
 
-The preview covers view loading and recovery, citation controls including
-the native menu label, and parts of Settings. Most of the shell, panes,
-native UI and server messages remain English. Keep language and direction
-on translated regions with `{...locale.textProps}`. Keep source code, URLs,
-paths, command IDs and user text intact. When text mixes scripts, isolate
-insertions with `bdi` or the shared formatter’s Unicode isolates for Arabic.
+The [user guide](../user/settings.md#developer-tools) lists the preview's
+coverage. Keep language and direction on translated regions with
+`{...locale.textProps}`. Use logical CSS properties for reading order.
+Keep physical positions such as a dock edge and its resize handle stable.
+Use `dir="auto"` for drafts and mixed-language paragraphs. Isolate names
+with `bdi` or the shared formatter's Unicode isolates for Arabic. Keep code
+and key chords left to right with `translate="no"`.
 
+- Use `locale.ui('New chat')` for fixed labels. Add the exact English
+  text to [UiText](../../src-ui/src/i18n/ui.ts) and each catalog's `ui`
+  map. These type-only keys keep a second copy of the English labels out
+  of the startup bundle. Use `locale.builtIn` only at a Station-owned
+  registry boundary where a missing translation should keep the default.
+  Never look up arbitrary rendered text, user names, plugin titles, paths,
+  commands, prompts or other content in the label map.
 - Call `const locale = useLocale()`, then `locale.message('route.loading')`.
   Add shell messages to [the English catalog](../../src-ui/src/i18n/catalog.en-US.ts)
   and each translated catalog. Write complete sentences with named
@@ -393,7 +401,7 @@ insertions with `bdi` or the shared formatter’s Unicode isolates for Arabic.
   check translations and the set of shell calls. Add new calling files there.
 - Keep Settings text in [the Settings catalog](../../src-ui/src/views/settings/settings-catalog.ts)
   and the corresponding translations. Use stable page and target IDs.
-  A target without a translation keeps its English title. Settings search
+  Each catalog must cover every section and target title. Settings search
   accepts translated titles and English terms. The palette keeps the same
   command IDs, keywords, permissions and links.
 - Use `formatDate`, `formatNumber` and `compare` for display and sorting.

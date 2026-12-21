@@ -1,3 +1,4 @@
+import { useLocale } from '../../i18n/LocaleContext';
 import './ChatDockMobileOverflowSheet.css';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import { useContextPercentage } from '../conversation-stats/ContextPercentage';
@@ -64,6 +65,7 @@ export function ChatDockMobileOverflowSheet({
   returnFocusTarget?: HTMLElement | null;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   const { onOpenInbox, onBrowseConversations } = overflow;
   const run = (action: () => void) => {
     onClose();
@@ -81,26 +83,28 @@ export function ChatDockMobileOverflowSheet({
       panelClassName="composer-popover-panel chat-dock__mobile-overflow-panel"
     >
       <ResponsiveDialogHeader
-        title="Actions"
-        closeLabel="Close actions menu"
+        title={locale.ui('Actions')}
+        closeLabel={locale.ui('Close actions menu')}
         onClose={onClose}
       />
       <div
+        {...locale.textProps}
         className="composer-actions-menu__list"
         role="menu"
-        aria-label="Chat actions"
+        aria-label={locale.ui('Chat actions')}
       >
         {overflow.sideChatParent && (
           <SideChatBackMenuRow parent={overflow.sideChatParent} run={run} />
         )}
         {onNewChat && (
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="composer-actions-menu__item"
             onClick={() => run(onNewChat)}
           >
-            New chat
+            {locale.ui('New chat')}
           </button>
         )}
         {overflow.onOpenSessionContext && (
@@ -122,6 +126,7 @@ export function ChatDockMobileOverflowSheet({
         )}
         {overflow.sessionInventory && (
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="composer-actions-menu__item"
@@ -132,11 +137,12 @@ export function ChatDockMobileOverflowSheet({
               )
             }
           >
-            Browse turns
+            {locale.ui('Browse turns')}
           </button>
         )}
         {overflow.onOpenInventory && (
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="composer-actions-menu__item"
@@ -146,7 +152,7 @@ export function ChatDockMobileOverflowSheet({
               run(() => overflow.onOpenInventory?.(trigger));
             }}
           >
-            Chat inventory
+            {locale.ui('Chat inventory')}
           </button>
         )}
         {overflow.conversationStats && (
@@ -192,22 +198,24 @@ export function ChatDockMobileOverflowSheet({
         ))}
         {onOpenInbox && (
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="composer-actions-menu__item"
             onClick={() => run(onOpenInbox)}
           >
-            Chats
+            {locale.ui('Chats')}
           </button>
         )}
         {onBrowseConversations && (
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="composer-actions-menu__item"
             onClick={() => run(onBrowseConversations)}
           >
-            Browse all conversations
+            {locale.ui('Browse all conversations')}
           </button>
         )}
         {overflow.onTurnIntoTask && (
@@ -222,12 +230,13 @@ export function ChatDockMobileOverflowSheet({
         )}
         {overflow.onOpenConversationHistory && (
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="composer-actions-menu__item"
             onClick={() => run(overflow.onOpenConversationHistory!)}
           >
-            History
+            {locale.ui('History')}
           </button>
         )}
         {overflow.onOpenBackgroundTasks && (
@@ -292,21 +301,23 @@ export function ChatDockMobileOverflowSheet({
             reversible action so the gesture is optional. */}
         {overflow.dockControls !== false && overflow.isDockMaximized ? (
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="composer-actions-menu__item"
             onClick={() => run(overflow.onRestoreDock)}
           >
-            Exit full screen
+            {locale.ui('Exit full screen')}
           </button>
         ) : overflow.dockControls !== false ? (
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="composer-actions-menu__item"
             onClick={() => run(overflow.onExpandDock)}
           >
-            Full screen
+            {locale.ui('Full screen')}
           </button>
         ) : null}
         {/* #2046 2b: the region's other panes. No tab strip on a coarse
@@ -333,10 +344,11 @@ export function ChatDockMobileOverflowSheet({
           : null}
         {projectScope && (
           <button
+            {...locale.textProps}
             type="button"
             role="menuitem"
             className="composer-actions-menu__item"
-            aria-label="Clear project chat scope"
+            aria-label={locale.ui('Clear project chat scope')}
             onClick={() => run(projectScope.onClear)}
           >
             Clear project scope
@@ -349,12 +361,13 @@ export function ChatDockMobileOverflowSheet({
           </button>
         )}
         <button
+          {...locale.textProps}
           type="button"
           role="menuitem"
           className="composer-actions-menu__item"
           onClick={() => run(overflow.onOpenChatSettings)}
         >
-          Chat settings
+          {locale.ui('Chat settings')}
         </button>
       </div>
     </ResponsiveDialogSurface>

@@ -18,6 +18,9 @@ import {
   type Translation,
 } from './language';
 
+import { pseudoLocalize } from './pseudo';
+import type { UiText } from './ui';
+
 type MessageTemplate = (typeof enUSCatalog)[MessageKey];
 type PlaceholderName<Template extends string> =
   Template extends `${string}{${infer Name}}${infer Rest}`
@@ -41,6 +44,9 @@ export interface LocaleContextValue {
   readonly textProps: { lang: string; dir: 'ltr' | 'rtl' };
   readonly translation?: Translation;
   readonly loadFailed: boolean;
+  ui(text: UiText): string;
+  /** For Station labels from registries with an English fallback. Never pass names supplied by users or plugins. */
+  builtIn(text: string): string;
   formatCount(count: number, forms: CountForms): string;
   message<Key extends MessageKey>(
     key: Key,
@@ -81,11 +87,21 @@ function createLocaleValue(
   loadFailed = false,
 ): LocaleContextValue {
   const rtl = isRightToLeft(locale);
+  const labels: Readonly<Partial<Record<string, string>>> | undefined =
+    translation?.ui;
+  function localize(text: string) {
+    if (import.meta.env.DEV && locale === 'en-XA') return pseudoLocalize(text);
+    return labels && Object.hasOwn(labels, text)
+      ? (labels[text] ?? text)
+      : text;
+  }
   let pluralRules: Intl.PluralRules | undefined;
   return {
     locale,
     translation,
     loadFailed,
+    ui: localize,
+    builtIn: localize,
     textProps: { lang: locale, dir: rtl ? 'rtl' : 'ltr' },
     formatCount(count, forms) {
       pluralRules ??= new Intl.PluralRules(locale);

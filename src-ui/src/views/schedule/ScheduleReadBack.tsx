@@ -6,6 +6,7 @@ import {
 import { useQuery } from '@tanstack/react-query';
 import { browserTimeZone } from '../../components/scheduler/scheduleValue';
 import { usePreviewSchedule } from '../../hooks/useScheduler';
+import { useLocale } from '../../i18n/LocaleContext';
 import { scheduleSentence } from '../../lib/scheduleSentence';
 import { runInstant } from '../../utils/runTime';
 import '../ScheduleView.css';
@@ -86,6 +87,7 @@ function ReadBack({
 }: ReadBackProps & {
   result: { data?: string[]; isLoading?: boolean; isError?: boolean };
 }) {
+  const locale = useLocale();
   const timezone =
     schedule.kind === 'cron' ? (schedule.timezone ?? 'UTC') : undefined;
   const dates = (previewEnabled === false ? [] : (data ?? []))
@@ -99,6 +101,7 @@ function ReadBack({
   const sentence = scheduleSentence(
     schedule,
     showScheduleZone ? timezone : browserTimeZone(),
+    locale,
   );
   const resumeTime = schedule.kind === 'cron' ? dates[0] : undefined;
   const detail = paused
@@ -120,7 +123,7 @@ function ReadBack({
                 : undefined;
   return (
     <div className="schedule-read-back" aria-live="polite">
-      <p className="schedule-read-back__rule">
+      <p className="schedule-read-back__rule" dir="auto">
         {sentence}
         {showScheduleZone && timezone && ` · ${timezone}`}
       </p>

@@ -14,6 +14,7 @@ import {
   formatSettingsMessage,
   localizedSettingsTargetLabel,
   SETTINGS_CATALOG,
+  SETTINGS_SECTIONS,
   settingsRow,
 } from '../../views/settings/settings-catalog';
 import ar from '../catalog.ar';
@@ -50,6 +51,23 @@ describe('i18n foundation', () => {
   ] as const)(
     '%s keeps named substitutions intact across shell and Settings messages',
     (_locale, translation: Translation) => {
+      expect(Object.keys(translation.targets).sort()).toEqual(
+        SETTINGS_CATALOG.map(({ id }) => id).sort(),
+      );
+      expect(Object.keys(translation.sections).sort()).toEqual(
+        SETTINGS_SECTIONS.map(({ id }) => id).sort(),
+      );
+      expect(Object.keys(translation.ui).sort()).toEqual(
+        Object.keys(es.ui).sort(),
+      );
+      for (const group of [
+        translation.ui,
+        translation.targets,
+        translation.sections,
+      ]) {
+        for (const text of Object.values(group))
+          expect(text.trim()).not.toBe('');
+      }
       const placeholders = (value: string) =>
         value.match(/\{[^}]+\}/g)?.sort() ?? [];
       for (const [key, text] of Object.entries(enUSCatalog)) {
@@ -90,14 +108,29 @@ describe('i18n foundation', () => {
         'components/chat/CitationSelectionToolbar.tsx',
         'components/chat/CitationPill.tsx',
         'components/header/ThemeToggle.tsx',
+        'lib/scheduleSentence.ts',
+        'components/CommandPalette.tsx',
+        'components/home/found-engines.ts',
+        'components/home/FoundEngines.tsx',
+        'components/chat/ChatInputArea.tsx',
+        'components/modals/NewProjectModalContent.tsx',
+        'components/chat-dock/InboxEmpty.tsx',
+        'components/chat-start/StartComposer.tsx',
+        'components/modals/NewProjectSourceChoice.tsx',
+        'components/modals/NewProjectFormFields.tsx',
+        'components/project-sidebar/ProjectSidebar.tsx',
+        'components/project-sidebar/ProjectSidebarHeader.tsx',
+        'components/project-sidebar/QuietSidebar.tsx',
+        'components/project-sidebar/SidebarAccountControl.tsx',
+        'views/settings/SettingsPageRow.tsx',
       ].map((path) => readFile(resolve('src-ui/src', path), 'utf8')),
     );
     const calls = routeShell.flatMap((source) =>
-      [...source.matchAll(/message\('([^']+)'/g)].map((match) => match[1]),
+      [...source.matchAll(/\bmessage\(\s*'([^']+)'/g)].map((match) => match[1]),
     );
 
     expect(new Set(calls)).toEqual(new Set(Object.keys(enUSCatalog)));
-    expect(routeShell.join('\n')).not.toMatch(/message\((?!')/);
+    expect(routeShell.join('\n')).not.toMatch(/\bmessage\((?!\s*')/);
   });
 
   test('formats lazy Settings fragments from actual catalog ids and preserves substitutions', () => {

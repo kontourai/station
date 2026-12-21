@@ -9,6 +9,7 @@ import {
 } from '../../hooks/useExecutionStationCatalog';
 import { useStationModelCatalog } from '../../hooks/useStationModelCatalog';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
+import { useLocale } from '../../i18n/LocaleContext';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { modelChoiceKey } from '../../settings/modelPickerSelection';
 import {
@@ -128,6 +129,7 @@ export function StartAgentMenu({
   onSearch: (value: string) => void;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   const anchorRef = useRef<HTMLElement | null>(anchor);
   const searchRef = useRef<HTMLInputElement>(null);
   const selected = flatList.findIndex((agent) => agent.slug === selectedSlug);
@@ -139,7 +141,7 @@ export function StartAgentMenu({
   return (
     <ResponsiveDialogSurface
       layer={layer}
-      ariaLabel="Choose agent"
+      ariaLabel={locale.ui('Choose agent')}
       onClose={onClose}
       historyMode="entry"
       anchorRef={anchorRef}
@@ -150,16 +152,16 @@ export function StartAgentMenu({
       panelClassName="composer-popover-panel start-menu__panel"
     >
       <ResponsiveDialogHeader
-        title="Agent"
-        closeLabel="Close agent list"
+        title={locale.ui('Agent')}
+        closeLabel={locale.ui('Close agent list')}
         onClose={onClose}
       />
       <input
         ref={searchRef}
         type="text"
         className="new-chat-modal__search start-menu__search"
-        aria-label="Search agents"
-        placeholder="Search agents…"
+        aria-label={locale.ui('Search agents')}
+        placeholder={locale.ui('Search agents…')}
         value={search}
         onChange={(event) => {
           onSearch(event.target.value);
@@ -204,13 +206,17 @@ export function StartAgentMenu({
         )}
         {flatList.length === 0 &&
           (loading ? (
-            <SkeletonList count={3} label="Loading agents" />
+            <SkeletonList count={3} label={locale.ui('Loading agents')} />
           ) : error ? (
             <ErrorState
               variant="compact"
-              title="Couldn't load engines or models"
+              title={locale.ui("Couldn't load engines or models")}
               description={describeReadFailure(error)}
-              action={<Button onClick={onRetry}>Retry</Button>}
+              action={
+                <Button {...locale.textProps} onClick={onRetry}>
+                  {locale.ui('Retry')}
+                </Button>
+              }
             />
           ) : search ? (
             <FilteredEmpty
@@ -221,10 +227,12 @@ export function StartAgentMenu({
           ) : (
             <Empty
               variant="compact"
-              label="Nothing to chat with yet"
+              label={locale.ui('Nothing to chat with yet')}
               description={NO_AGENT_SETUP_HINT}
               action={
-                <Button onClick={onSetUpConnections}>Open Customize</Button>
+                <Button {...locale.textProps} onClick={onSetUpConnections}>
+                  {locale.ui('Open Customize')}
+                </Button>
               }
             />
           ))}
@@ -282,6 +290,7 @@ export function StartProjectMenu({
   onCreate?: () => void;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   const anchorRef = useRef<HTMLElement | null>(anchor);
   const [search, setSearch] = useState('');
   const query = search.toLowerCase();
@@ -291,7 +300,7 @@ export function StartProjectMenu({
   return (
     <ResponsiveDialogSurface
       layer={layer}
-      ariaLabel="Choose project"
+      ariaLabel={locale.ui('Choose project')}
       onClose={onClose}
       historyMode="entry"
       anchorRef={anchorRef}
@@ -301,14 +310,16 @@ export function StartProjectMenu({
       panelClassName="composer-popover-panel start-menu__panel"
     >
       <ResponsiveDialogHeader
-        title="Project"
-        closeLabel="Close project list"
+        title={locale.ui('Project')}
+        closeLabel={locale.ui('Close project list')}
         onClose={onClose}
       />
       {'path' in workspaceHint ? (
         // One line: the folder's parent gives way, its leaf stays readable.
         <p className="start-menu__hint start-menu__hint--path">
-          <span className="start-menu__hint-lead">Runs in</span>
+          <span {...locale.textProps} className="start-menu__hint-lead">
+            {locale.ui('Runs in')}
+          </span>
           {workspaceHint.kind === 'project' && workspaceHint.repository ? (
             <span
               title={[workspaceHint.repositoryRemote, workspaceHint.path]
@@ -321,7 +332,9 @@ export function StartProjectMenu({
             <CwdBreadcrumb path={workspaceHint.path} />
           )}
           {workspaceHint.kind === 'unverified' && (
-            <span className="start-menu__hint-lead">(not checked yet)</span>
+            <span {...locale.textProps} className="start-menu__hint-lead">
+              {locale.ui('(not checked yet)')}
+            </span>
           )}
         </p>
       ) : (
@@ -402,6 +415,7 @@ export function StartStationMenu({
   onChoose: (station: ExecutionStation) => void;
   onClose: () => void;
 }) {
+  const locale = useLocale();
   const anchorRef = useRef<HTMLElement | null>(anchor);
   const fleet = useSurfaceVisibilityFlags().has(STATION_FLEET_PREVIEW);
   const now = useCoarseNow(undefined, {
@@ -420,8 +434,8 @@ export function StartStationMenu({
       panelClassName="composer-popover-panel start-menu__panel"
     >
       <ResponsiveDialogHeader
-        title="Where this work runs"
-        closeLabel="Close Station list"
+        title={locale.ui('Where this work runs')}
+        closeLabel={locale.ui('Close Station list')}
         onClose={onClose}
       />
       <div className="start-menu__list station-choices">
@@ -483,10 +497,14 @@ export function StartStationMenu({
         {stationsUnavailable && (
           <ErrorState
             variant="compact"
-            title="Couldn’t list other Stations"
+            title={locale.ui('Couldn’t list other Stations')}
             description="Check this device’s access and the host Station’s version."
             action={
-              onRetry ? <Button onClick={onRetry}>Retry</Button> : undefined
+              onRetry ? (
+                <Button {...locale.textProps} onClick={onRetry}>
+                  {locale.ui('Retry')}
+                </Button>
+              ) : undefined
             }
           />
         )}
@@ -653,6 +671,7 @@ function StationScopedModelPicker(
     onEnvironmentChange: (id: string) => void;
   },
 ) {
+  const locale = useLocale();
   const environmentId = props.choice?.environmentId ?? 'current';
   const catalog = useStationModelCatalog(
     props.profile,
@@ -672,7 +691,7 @@ function StationScopedModelPicker(
       <label>
         On
         <select
-          aria-label="Execution Station"
+          aria-label={locale.ui('Execution Station')}
           className="editor-select"
           value={environmentId}
           onChange={(event) => props.onEnvironmentChange(event.target.value)}
@@ -680,8 +699,8 @@ function StationScopedModelPicker(
           {!catalog.stations.some(
             (station) => station.id === environmentId,
           ) && (
-            <option value={environmentId}>
-              Selected Station · unavailable
+            <option {...locale.textProps} value={environmentId}>
+              {locale.ui('Selected Station · unavailable')}
             </option>
           )}
           {catalog.stations.map((station) => (
@@ -694,9 +713,14 @@ function StationScopedModelPicker(
       {catalog.stationsUnavailable && (
         <ErrorState
           variant="compact"
-          title="Couldn’t list other Stations"
+          title={locale.ui('Couldn’t list other Stations')}
           action={
-            <Button onClick={() => void catalog.retryStations()}>Retry</Button>
+            <Button
+              {...locale.textProps}
+              onClick={() => void catalog.retryStations()}
+            >
+              {locale.ui('Retry')}
+            </Button>
           }
         />
       )}

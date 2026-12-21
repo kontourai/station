@@ -30,6 +30,7 @@ import { Tag } from '../components/Tag';
 import { type AgentData, useAgents } from '../contexts/AgentsContext';
 import { useUnsavedGuard } from '../hooks/useUnsavedGuard';
 import { useUrlSelection } from '../hooks/useUrlSelection';
+import { useLocale } from '../i18n/LocaleContext';
 import { toolServerUsers } from '../lib/agentAttachments';
 import { AddToolServerDialog } from './integrations/AddToolServerDialog';
 import { DeleteIntegrationModal } from './integrations/DeleteIntegrationModal';
@@ -87,6 +88,7 @@ export function IntegrationsView({
   };
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const locale = useLocale();
   const list = useIntegrationsQuery();
   const agents = useAgents();
   const urlSelection = useUrlSelection(basePath);
@@ -136,36 +138,42 @@ export function IntegrationsView({
       <div className="content-stack">
         <section
           className="tool-server-flow"
-          aria-label="How tool servers reach chats"
+          aria-label={locale.ui('How tool servers reach chats')}
         >
-          <Tag>Tool server</Tag>
+          <Tag>{locale.ui('Tool server')}</Tag>
           <span aria-hidden="true">→</span>
-          <Tag>Agents you give it to</Tag>
+          <Tag>{locale.ui('Agents you give it to')}</Tag>
           <span aria-hidden="true">→</span>
-          <Tag>Their chats</Tag>
+          <Tag>{locale.ui('Their chats')}</Tag>
         </section>
-        <p className="page__subtitle">
-          Add a tool server once. Agents you give it to can use it in new chats.
+        <p {...locale.textProps} className="page__subtitle">
+          {locale.ui(
+            'Add a tool server once. Agents you give it to can use it in new chats.',
+          )}
         </p>
       </div>
       <input
         className="editor-input"
         type="search"
-        aria-label="Search tool servers"
-        placeholder="Search tool servers…"
+        aria-label={locale.ui('Search tool servers')}
+        placeholder={locale.ui('Search tool servers…')}
         value={search}
         onChange={(event) => setSearch(event.target.value)}
       />
       {list.error && (
         <ErrorState
-          title="Couldn't load tool servers"
-          action={<Button onClick={() => void list.refetch()}>Retry</Button>}
+          title={locale.ui("Couldn't load tool servers")}
+          action={
+            <Button {...locale.textProps} onClick={() => void list.refetch()}>
+              {locale.ui('Retry')}
+            </Button>
+          }
         />
       )}
       {list.isLoading ? (
-        <SkeletonList count={3} label="Loading tool servers" />
+        <SkeletonList count={3} label={locale.ui('Loading tool servers')} />
       ) : servers.length === 0 && !list.error ? (
-        <Empty label="No tool servers yet" />
+        <Empty label={locale.ui('No tool servers yet')} />
       ) : rows.length === 0 && search ? (
         <FilteredEmpty
           query={search}
@@ -175,14 +183,14 @@ export function IntegrationsView({
       ) : (
         <>
           {added.length > 0 && (
-            <PageGroup label="Added">
+            <PageGroup label={locale.ui('Added')}>
               <PageGroupList>{added.map(renderRow)}</PageGroupList>
             </PageGroup>
           )}
           {builtIn.length > 0 && (
             <PageGroup
-              label="Built into Station"
-              description="Can be turned off, not removed."
+              label={locale.ui('Built into Station')}
+              description={locale.ui('Can be turned off, not removed.')}
             >
               <PageGroupList>{builtIn.map(renderRow)}</PageGroupList>
             </PageGroup>
@@ -287,6 +295,7 @@ function ToolServerEditor({
   onClose: () => void;
   onDirtyChange?: (dirty: boolean) => void;
 }) {
+  const locale = useLocale();
   const detail = useIntegrationQuery(id);
   const previews = useFeaturePreviewsQuery();
   const [draft, setDraft] = useState<IntegrationViewModel>();
@@ -505,11 +514,15 @@ function ToolServerEditor({
   if (!form) {
     return detail.error ? (
       <ErrorState
-        title="Tool server unavailable"
-        action={<Button onClick={() => void detail.refetch()}>Retry</Button>}
+        title={locale.ui('Tool server unavailable')}
+        action={
+          <Button {...locale.textProps} onClick={() => void detail.refetch()}>
+            {locale.ui('Retry')}
+          </Button>
+        }
       />
     ) : (
-      <SkeletonList count={3} label="Loading tool server" />
+      <SkeletonList count={3} label={locale.ui('Loading tool server')} />
     );
   }
   return (

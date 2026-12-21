@@ -1,6 +1,7 @@
 import type { ProjectIconCandidate } from '@kontourai/station-contracts/project';
 import { type ReactNode, type RefObject, useId } from 'react';
 import type { ProjectNameConflict } from '../../hooks/useNewProjectSubmit';
+import { useLocale } from '../../i18n/LocaleContext';
 import { Button } from '../Button';
 import { ProjectIcon } from '../icons/ProjectIcon';
 import { PathAutocomplete } from '../PathAutocomplete';
@@ -42,6 +43,7 @@ export function NewProjectDirectoryField({
   onDirectoryBlur,
   status,
 }: DirectoryFieldProps) {
+  const locale = useLocale();
   const described = error ?? notice;
   // Whichever one message is showing (an error or a notice, which win, else
   // what the server found) describes the input.
@@ -59,7 +61,7 @@ export function NewProjectDirectoryField({
   return (
     <div className="editor-field">
       <label className="editor-label" htmlFor="new-project-directory">
-        Folder on {stationName}
+        {locale.message('project.folderLabel', { station: stationName })}
       </label>
       <PathAutocomplete
         autoFocus={false}
@@ -121,12 +123,17 @@ export function NewProjectIdentityField({
   hint,
   inputRef,
 }: IdentityFieldProps) {
+  const locale = useLocale();
   const iconLabelId = useId();
   const iconPreviewId = useId();
   return (
     <div className="editor-field">
-      <label className="editor-label" htmlFor="new-project-name">
-        Name
+      <label
+        {...locale.textProps}
+        className="editor-label"
+        htmlFor="new-project-name"
+      >
+        {locale.ui('Name')}
       </label>
       <div className="new-project-modal__identity-row">
         <button
@@ -136,8 +143,8 @@ export function NewProjectIdentityField({
           aria-expanded={showIconChoices}
           onClick={onToggleIconChoices}
         >
-          <span id={iconLabelId} hidden>
-            Choose project icon
+          <span {...locale.textProps} id={iconLabelId} hidden>
+            {locale.ui('Choose project icon')}
           </span>
           <span id={iconPreviewId} aria-hidden="true">
             <ProjectIcon
@@ -149,6 +156,7 @@ export function NewProjectIdentityField({
         </button>
         <input
           ref={inputRef}
+          dir="auto"
           id="new-project-name"
           className={`editor-input new-project-modal__name-input${
             derived ? ' new-project-modal__name-input--derived' : ''
@@ -167,7 +175,7 @@ export function NewProjectIdentityField({
           id="new-project-name-error"
         >
           <span role="alert">
-            <StatusChip tone="negative">Name taken</StatusChip>
+            <StatusChip tone="negative">{locale.ui('Name taken')}</StatusChip>
           </span>
           <Button
             variant="secondary"
@@ -212,16 +220,23 @@ export function NewProjectDescriptionField({
   description: string;
   onChange: (description: string) => void;
 }) {
+  const locale = useLocale();
   return (
     <div className="editor-field">
       <label className="editor-label" htmlFor="new-project-description">
-        Description <span className="editor-hint">optional</span>
+        {locale.ui('Description')}{' '}
+        <span {...locale.textProps} className="editor-hint">
+          {locale.ui('optional')}
+        </span>
       </label>
       <textarea
         id="new-project-description"
+        dir="auto"
         className="editor-textarea"
         value={description}
-        placeholder="A short note about what lives in this workspace."
+        placeholder={locale.ui(
+          'A short note about what lives in this workspace.',
+        )}
         rows={3}
         onChange={(event) => onChange(event.target.value)}
       />

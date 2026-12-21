@@ -8,6 +8,7 @@ import {
   useShortcutDisplay,
   useShortcutDisplayLookup,
 } from '../../hooks/useKeyboardShortcut';
+import { useLocale } from '../../i18n/LocaleContext';
 import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
@@ -187,6 +188,7 @@ export function ChatDockHeader({
   sessionContextChip,
   backgroundTasksBadgeHidden = false,
 }: ChatDockHeaderProps) {
+  const locale = useLocale();
   const identity = useRef<HTMLDivElement>(null);
   useFoldSplit(identity);
   const isDockOpen = regionVisible;
@@ -478,10 +480,11 @@ export function ChatDockHeader({
           enough to keep its own icon beside the menu (it was a row of it). */}
       {chatControls ? (
         <button
+          {...locale.textProps}
           type="button"
           className="chat-dock__icon-btn chat-dock__settings-btn"
-          aria-label="Chat settings"
-          title="Chat settings"
+          aria-label={locale.ui('Chat settings')}
+          title={locale.ui('Chat settings')}
           onClick={() =>
             chatControls.setShowChatSettings((previous) => !previous)
           }
