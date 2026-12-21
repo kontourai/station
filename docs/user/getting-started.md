@@ -1191,8 +1191,9 @@ Where a Station's own engine already runs chats, Home keeps its usual
 arrangement instead.
 
 With engines installed but none signed in, **Start** reads **Sign in and start**.
-It opens that engine's sign-in, keeps your message in the field while you sign
-in, and sends it on that engine once it can run. That engine also becomes the
+You can cancel while the sign-in window loads. Switching Stations during that
+step closes the window and keeps your draft. If you finish signing in, Station
+sends your message on the selected engine once it can run. That engine also becomes the
 default for new chats, as the line under the message says, unless Station
 already has one. The message is sent only to what you asked for: if, once you are
 signed in, that engine is on a different connection or Station, the page is now

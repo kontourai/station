@@ -1569,8 +1569,10 @@ without the directory retain the explicitly labelled loaded-window map.
 
 - **Turn rail.** A 16px gutter over the transcript's right edge, inside its
   scrollbar, with one tick per indexed turn placed by its ordinal position. The loaded
-  fallback places ticks by their positions among transcript rows. The rows on screen are drawn as a band, and their turns' ticks are
-  highlighted; both are written from the scroll handler, once per frame. At rest
+  fallback places ticks by their positions among transcript rows. A band marks
+  the visible rows and highlights their turns. Scrolling and mounting a new
+  range of rows schedule the same measurement once per frame, so a jump to
+  an unmounted turn updates the map when its rows appear. At rest
   the ticks are faint, so a long chat's packed ticks do not read as a dashed
   bar; pointing at or focusing the rail brings them up, and the current turn
   and marked turns stay at full strength. Hover
