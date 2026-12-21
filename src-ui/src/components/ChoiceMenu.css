@@ -24,15 +24,15 @@ button.choice-trigger.choice-menu:is(:hover, [aria-expanded="true"]) {
 button.choice-menu > .choice-menu__value {
   color: inherit;
   font: inherit;
+  margin-inline-end: auto;
 }
 button.choice-menu > .choice-menu__label {
   color: var(--st-text-muted);
   font-weight: var(--st-w-regular);
   flex-shrink: 0;
 }
-.choice-menu__label + .choice-menu__value,
-.choice-menu:not(:has(.choice-menu__label)) > span:last-child {
-  margin-inline-start: auto;
+button.choice-menu > .choice-menu__label + .choice-menu__value {
+  margin-inline: auto 0;
 }
 .choice-menu > span:last-child {
   flex: none;
