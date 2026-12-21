@@ -130,7 +130,7 @@ describe('coding git-ops routes (real git, no mocks)', () => {
     writeFileSync(join(repo, 'draft.txt'), 'draft\n');
     const snapshot = () => ({
       head: git(repo, 'rev-parse', 'HEAD'),
-      index: git(repo, 'ls-files', '--stage'),
+      index: execGitSync(['ls-files', '--stage'], { cwd: repo }),
       readme: readFileSync(join(repo, 'README.md')),
       draft: readFileSync(join(repo, 'draft.txt')),
     });
