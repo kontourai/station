@@ -25,6 +25,7 @@ import {
   revokeStationControlMcpToken,
   verifyStationControlMcpToken,
 } from '../../runtime/mcp/station-control-mcp-token.js';
+import { stationChatWorkspaceRoot } from '../../services/infra/managed-engine-workspace.js';
 import { EventBus } from '../../services/orchestration/event-bus.js';
 import { EventStore } from '../../services/orchestration/event-store.js';
 import { prepareNoProjectChatScratch } from '../../services/orchestration/no-project-chat-folder.js';
@@ -5723,21 +5724,33 @@ describe('CodexAdapter', () => {
 
   test('a private workspace preparation failure refuses the session before spawning', async () => {
     const stationHome = makeSessionWorkspace('codex-workspace-failure-');
-    writeFileSync(join(stationHome, 'runtime'), 'not a directory');
-    const spawn = vi.fn(() => new FakeCodexProcess());
-    const adapter = new CodexAdapter({
-      processFactory: spawn,
-      managedWorkspaceHomeDir: stationHome,
-    });
-    await expect(
-      adapter.startSession({
-        provider: 'codex',
-        threadId: 'cannot-prepare',
-        cwd: stationHome,
-        cwdDefaulted: true,
-      }),
-    ).rejects.toThrow();
-    expect(spawn).not.toHaveBeenCalled();
+    // On Windows the chat workspace root lives in the user profile, which
+    // os.homedir() reads from USERPROFILE: point it at a disposable folder
+    // so nothing is written to the real profile. Elsewhere the root is the
+    // Station home and this changes nothing.
+    vi.stubEnv('USERPROFILE', makeSessionWorkspace('codex-workspace-profile-'));
+    try {
+      // Obstruct the runtime folder where production prepares it.
+      const root = stationChatWorkspaceRoot(stationHome);
+      mkdirSync(root, { recursive: true });
+      writeFileSync(join(root, 'runtime'), 'not a directory');
+      const spawn = vi.fn(() => new FakeCodexProcess());
+      const adapter = new CodexAdapter({
+        processFactory: spawn,
+        managedWorkspaceHomeDir: stationHome,
+      });
+      await expect(
+        adapter.startSession({
+          provider: 'codex',
+          threadId: 'cannot-prepare',
+          cwd: stationHome,
+          cwdDefaulted: true,
+        }),
+      ).rejects.toThrow();
+      expect(spawn).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   test('the default orchestration set is held to its list on the thread without reading Codex configuration', async () => {

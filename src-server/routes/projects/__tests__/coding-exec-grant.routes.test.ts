@@ -157,7 +157,26 @@ async function fixture(options: { hostCli?: string } = {}) {
       { kind: 'presented-credential' },
     );
 
-  return { operator, pair, exec, grant };
+  /** POSTs `command` and returns what the route answered. */
+  const run = async (credential: string, command: string) => {
+    const res = await app.request('/api/coding/exec', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${credential}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ projectSlug: 'acme', command }),
+    });
+    return {
+      status: res.status,
+      body: (await res.json()) as {
+        success: boolean;
+        data?: { stdout: string };
+      },
+    };
+  };
+
+  return { operator, pair, exec, grant, run };
 }
 
 test('a paired device without the grant is refused with a stable code, and nothing runs', async () => {
@@ -257,3 +276,27 @@ test('an authorized project command does not run when workload admission refuses
     admission.mockRestore();
   }
 });
+
+test.skipIf(process.platform === 'win32')(
+  "#6019 S3: a command runs without the server's credentials or supervisor settings",
+  async () => {
+    const f = await fixture();
+    // The server's own environment holds these; the command must not.
+    vi.stubEnv('STATION_INTERNAL_API_TOKEN', 'canary-coding-exec-internal');
+    vi.stubEnv('STATION_UI_BOOTSTRAP_TOKEN', 'canary-coding-exec-bootstrap');
+    vi.stubEnv('STATION_CONTROL_CALLER_TOKEN', 'canary-coding-exec-caller');
+    vi.stubEnv('STATION_STDOUT_LOGS', '0');
+    vi.stubEnv('STATION_SPAWN_ABSENCE_CONTROL', 'inherited');
+
+    const res = await f.run(f.operator.credential, '/usr/bin/env');
+
+    expect(res.status).toBe(200);
+    const stdout = res.body.data?.stdout ?? '';
+    // The command really ran with the server's environment beneath it.
+    expect(stdout).toContain('STATION_SPAWN_ABSENCE_CONTROL=inherited');
+    expect(stdout).not.toContain('canary-coding-exec');
+    expect(stdout).not.toMatch(
+      /^(STATION_INTERNAL_API_TOKEN|STATION_UI_BOOTSTRAP_TOKEN|STATION_CONTROL_CALLER_TOKEN|STATION_STDOUT_LOGS)=/m,
+    );
+  },
+);

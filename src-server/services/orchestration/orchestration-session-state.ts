@@ -608,13 +608,13 @@ export function buildOrchestrationSessionSummary(options: {
    */
   conversationDraftFacts?: ConversationDraftFacts;
   /**
-   * #5050: the admitted Station runtime home, for the "is `cwd` a folder
-   * Station made" check. A READER so a list builder admits the home once per
-   * build and only when some row has a `cwd`; resolving it per row repeated
-   * the whole admission filesystem walk for every session. Omitted, the check
-   * resolves the home itself.
+   * #5050: "is `cwd` a folder Station made". A list builder passes one
+   * per-build classifier (`stationChatFolderClassifier`) so the runtime home
+   * and its scratch roots are resolved once per build and each distinct
+   * `cwd` once, not one filesystem walk per root for every row. Omitted, the
+   * check resolves the home itself.
    */
-  readStationHome?: () => string;
+  isStationChatFolder?: (cwd: string) => boolean;
 }): OrchestrationSessionSummary {
   const base = options.loaded ?? options.persisted;
   const persistedNativeState =
@@ -749,7 +749,8 @@ export function buildOrchestrationSessionSummary(options: {
     ...(base.model ? { model: base.model } : {}),
     ...(base.cwd ? { cwd: base.cwd } : {}),
     // #4389: a no-project chat's scratch folder is one Station made too.
-    ...(base.cwd && isStationChatFolder(base.cwd, options.readStationHome?.())
+    ...(base.cwd &&
+    (options.isStationChatFolder?.(base.cwd) ?? isStationChatFolder(base.cwd))
       ? { cwdManagedWorkspace: true as const }
       : {}),
     ...(appliedApprovalMode ? { appliedApprovalMode } : {}),

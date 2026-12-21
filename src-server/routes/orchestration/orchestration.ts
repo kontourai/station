@@ -1651,6 +1651,13 @@ const sessionEventPageQuerySchema = z.object({
 const CLIENT_CLOSED_REQUEST_STATUS: number = 499;
 /** The most sessions one `GET /sessions/read-model?limit` asks for. */
 const SESSION_READ_MODEL_MAX_LIMIT = 1_000;
+/**
+ * #4992: the shortest interval between snapshot reconciles on one `/events`
+ * stream that has fallen back from per-frame delivery. One second bounds the
+ * read model rebuilds a backlogged subscriber can cause during sustained
+ * streaming; its non-durable state is at most that much older.
+ */
+const SSE_OVERFLOW_RECONCILE_MIN_INTERVAL_MS = 1_000;
 
 const sessionEventWindowQuerySchema = z.object({
   direction: z.literal('newest').optional(),
@@ -10178,6 +10185,11 @@ export function createOrchestrationRoutes(
         };
         let pendingFrameLimit = 16_384;
         let projectionRevision = 0;
+        // #4992: when this stream has fallen back to snapshots, start at most
+        // one reconcile per interval. Revisions that arrive meanwhile fold
+        // into the next one, so sustained streaming cannot rebuild the read
+        // model back to back for a subscriber that overflowed.
+        let lastReconcileAt = Number.NEGATIVE_INFINITY;
         let draining = false;
         let replaying = false;
         let replayTarget = 0;
@@ -10223,8 +10235,21 @@ export function createOrchestrationRoutes(
                     await new Promise<void>((resolve) => setImmediate(resolve));
                   }
                   if (reconciledRevision !== projectionRevision) {
+                    const wait =
+                      lastReconcileAt +
+                      SSE_OVERFLOW_RECONCILE_MIN_INTERVAL_MS -
+                      performance.now();
+                    if (wait > 0) {
+                      await new Promise<void>((resolve) =>
+                        setTimeout(resolve, wait),
+                      );
+                      if (stream.aborted) return;
+                      // Durable frames that arrived while waiting go first.
+                      continue;
+                    }
                     // Compacted non-durable notifications require current state.
                     reconciledRevision = projectionRevision;
+                    lastReconcileAt = performance.now();
                     const sessions =
                       await orchestrationService.listSessionReadModel(
                         authority,

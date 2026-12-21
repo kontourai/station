@@ -1,0 +1,9 @@
+{
+  "revision": "3c402a01ec60135716551642d5d168ae14871f2b",
+
+  "notes": [
+    {"path":"docs/design/first-release.md","note":"Reviewed item 6 of first-release-projects.md as changed on this branch (the created toast is withheld on the Overview landing because the ready card confirms the Project). Pages that cite it describe the first-release plan and Projects at a level this does not contradict.","inputs":["docs/design/first-release-projects.md"]},
+
+    {"path":"docs/plans/first-release-ui.md","note":"Reviewed item 6 of first-release-projects.md as changed on this branch (the created toast is withheld on the Overview landing because the ready card confirms the Project). Pages that cite it describe the first-release plan and Projects at a level this does not contradict.","inputs":["docs/design/first-release-projects.md"]}
+  ]
+}
