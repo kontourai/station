@@ -79,6 +79,14 @@ const TRANSITIONAL_PREVIEWS = [
     enabled: true,
     transitional: true,
   },
+  {
+    id: 'kept-worktree-sizes',
+    label: 'Kept worktree sizes',
+    description:
+      'Now part of Station, so it stays on. Project settings show each kept worktree’s size.',
+    enabled: true,
+    transitional: true,
+  },
 ] as const;
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */

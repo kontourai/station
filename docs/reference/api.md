@@ -188,8 +188,7 @@ Each list caller can wait up to eight seconds, after which the route returns
 outstanding. These probes share two filesystem slots with the size reader.
 
 `GET /api/projects/:slug/worktrees/sizes` has the same person-only Project
-and Session read checks. It returns a typed `feature_preview_disabled` 404
-before starting the worktree read when **Kept worktree sizes** is off. It
+and Session read checks. It
 returns cached results and queues only visible, verified kept folders.
 The response is
 `{success: true, data: {sizes: [{conversationId, size}], complete}}`.

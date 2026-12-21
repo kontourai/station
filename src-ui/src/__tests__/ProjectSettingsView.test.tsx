@@ -574,123 +574,110 @@ describe('Kept worktrees in Workspace', () => {
     vi.unstubAllGlobals();
   });
 
-  test.each([false, true])(
-    'requests worktree sizes only with the preview on (%s)',
-    async (enabled) => {
-      sdkMocks.previews = [{ id: 'kept-worktree-sizes', enabled }];
-      const kept = ['Measured', 'Partial', 'Unknown', 'Unchecked'].map(
-        (title) => ({
-          conversationId: title.toLowerCase(),
-          title,
-          branch: 'chat/worktree',
-          path: `/workspace/${title}`,
-          lastActivityAt: '2026-12-01T00:00:00.000Z',
-          turnRunning: false,
-          folderState: title === 'Unchecked' ? 'unread' : 'present',
-          canDiscard: false,
-          discardPending: false,
-        }),
-      );
-      let sendSizes!: (response: Response) => void;
-      const pending = new Promise<Response>((resolve) => {
-        sendSizes = resolve;
-      });
-      let sizeRequests = 0;
-      vi.stubGlobal(
-        'fetch',
-        vi.fn(async (input: string) => {
-          switch (new URL(input).pathname) {
-            case '/api/projects/demo/worktrees':
-              return Response.json({
-                success: true,
-                data: {
-                  kept,
-                  repositories: [],
-                  unrecorded: [],
-                  inventoryLimited: false,
-                },
-              });
-            case '/api/projects/demo/worktrees/sizes':
-              sizeRequests++;
-              return pending;
-            default:
-              throw new Error(`Unexpected request: ${input}`);
-          }
-        }),
-      );
-      renderProjectSettings('thread-execution', true);
-      const measured = await screen.findByRole('button', { name: 'Measured' });
-      expect(screen.getByText('Could not check folder')).toBeTruthy();
-      if (!enabled) {
-        expect(sizeRequests).toBe(0);
-        expect(screen.queryByText('Measuring…')).toBeNull();
-        expect(measured.getAttribute('aria-describedby')).toBeNull();
-        return;
-      }
-      await waitFor(() => expect(sizeRequests).toBe(1));
-      expect(screen.queryByText('Measuring…')).toBeNull();
-      sendSizes(
-        Response.json({
-          success: true,
-          data: {
-            complete: true,
-            sizes: [
-              {
-                conversationId: 'measured',
-                size: {
-                  state: 'measured',
-                  bytes: 1024,
-                  measuredAt: '2026-12-01T00:00:00.000Z',
-                },
+  test('requests worktree sizes and shows each measured size', async () => {
+    const kept = ['Measured', 'Partial', 'Unknown', 'Unchecked'].map(
+      (title) => ({
+        conversationId: title.toLowerCase(),
+        title,
+        branch: 'chat/worktree',
+        path: `/workspace/${title}`,
+        lastActivityAt: '2026-12-01T00:00:00.000Z',
+        turnRunning: false,
+        folderState: title === 'Unchecked' ? 'unread' : 'present',
+        canDiscard: false,
+        discardPending: false,
+      }),
+    );
+    let sendSizes!: (response: Response) => void;
+    const pending = new Promise<Response>((resolve) => {
+      sendSizes = resolve;
+    });
+    let sizeRequests = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: string) => {
+        switch (new URL(input).pathname) {
+          case '/api/projects/demo/worktrees':
+            return Response.json({
+              success: true,
+              data: {
+                kept,
+                repositories: [],
+                unrecorded: [],
+                inventoryLimited: false,
               },
-              {
-                conversationId: 'partial',
-                size: {
-                  state: 'partial',
-                  atLeastBytes: 2048,
-                  stoppedBy: 'entries',
-                },
+            });
+          case '/api/projects/demo/worktrees/sizes':
+            sizeRequests++;
+            return pending;
+          default:
+            throw new Error(`Unexpected request: ${input}`);
+        }
+      }),
+    );
+    renderProjectSettings('thread-execution', true);
+    const measured = await screen.findByRole('button', { name: 'Measured' });
+    expect(screen.getByText('Could not check folder')).toBeTruthy();
+    await waitFor(() => expect(sizeRequests).toBe(1));
+    expect(screen.queryByText('Measuring…')).toBeNull();
+    sendSizes(
+      Response.json({
+        success: true,
+        data: {
+          complete: true,
+          sizes: [
+            {
+              conversationId: 'measured',
+              size: {
+                state: 'measured',
+                bytes: 1024,
+                measuredAt: '2026-12-01T00:00:00.000Z',
               },
-              { conversationId: 'unknown', size: { state: 'unreadable' } },
-            ],
-          },
-        }),
-      );
-      expect(
-        await screen.findByRole('button', {
-          name: 'Measured',
-          description:
-            '1.0 KB Sizes are estimates. Shared storage can change how much space removal frees.',
-        }),
-      ).toBe(measured);
-      expect(
-        screen.getByText(
-          'Sizes are estimates. Shared storage can change how much space removal frees.',
-        ).hidden,
-      ).toBe(false);
-      expect(screen.getByText('Reached one million entries.').hidden).toBe(
-        false,
-      );
-      expect(
-        screen.getByRole('button', {
-          name: 'Partial',
-          description: 'At least 2.0 KB Reached one million entries.',
-        }),
-      ).toBeTruthy();
-      expect(
-        screen.getByRole('button', {
-          name: 'Unknown',
-          description: 'Size unknown Could not read folder.',
-        }),
-      ).toBeTruthy();
-    },
-  );
+            },
+            {
+              conversationId: 'partial',
+              size: {
+                state: 'partial',
+                atLeastBytes: 2048,
+                stoppedBy: 'entries',
+              },
+            },
+            { conversationId: 'unknown', size: { state: 'unreadable' } },
+          ],
+        },
+      }),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: 'Measured',
+        description:
+          '1.0 KB Sizes are estimates. Shared storage can change how much space removal frees.',
+      }),
+    ).toBe(measured);
+    expect(
+      screen.getByText(
+        'Sizes are estimates. Shared storage can change how much space removal frees.',
+      ).hidden,
+    ).toBe(false);
+    expect(screen.getByText('Reached one million entries.').hidden).toBe(false);
+    expect(
+      screen.getByRole('button', {
+        name: 'Partial',
+        description: 'At least 2.0 KB Reached one million entries.',
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Unknown',
+        description: 'Size unknown Could not read folder.',
+      }),
+    ).toBeTruthy();
+  });
 
   function mountSizeRows(
     answer: (search: string) => Response,
     turnRunning = false,
   ) {
-    sdkMocks.previews = [{ id: 'kept-worktree-sizes', enabled: true }];
     const sizeRead = vi.fn(answer);
     vi.stubGlobal(
       'fetch',

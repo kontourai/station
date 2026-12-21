@@ -318,8 +318,8 @@ names used for chats, Tasks or reviews are excluded. Station
 shows the folder path and offers Copy only for paths with the safe characters
 listed in the [API reference](../reference/api.md#kept-project-worktrees).
 
-The **Kept worktree sizes** preview queues a separate background metadata
-read after listing verified folders. Its request can reuse the list's recent
+Kept worktree sizes queue a separate background metadata read after
+listing verified folders. Its request can reuse the list's recent
 Git scan while the same worktrees and activity remain current. It checks Session
 read access, checkout paths, and Git's registration again before using them.
 The request can return before the walk starts. A single reader rotates across

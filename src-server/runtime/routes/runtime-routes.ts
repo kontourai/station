@@ -14453,17 +14453,6 @@ export function configureRuntimeRoutes(
     const worktreeSizes = createProjectWorktreeSizer(filesystemBudget, (id) =>
       context.orchestrationService.hasActiveTurn(sessionId(id)),
     );
-    const keptWorktreeSizesPreview = context.featurePreviews.bind({
-      id: 'kept-worktree-sizes',
-      label: 'Kept worktree sizes',
-      description:
-        'Show how much disk each kept chat worktree uses. Station reads each folder to measure it.',
-    });
-    const unsubscribePreview = context.featurePreviews.subscribe(
-      (id, enabled) => {
-        if (id === 'kept-worktree-sizes' && !enabled) worktreeSizes.clear();
-      },
-    );
     const unsubscribeTurns = context.eventBus.subscribe((frame) => {
       if (frame.event !== SERVER_EVENTS.ORCHESTRATION_EVENT) return;
       const event = frame.data?.event as
@@ -14477,7 +14466,6 @@ export function configureRuntimeRoutes(
       }
     });
     stopWorktreeSizes = () => {
-      unsubscribePreview();
       unsubscribeTurns();
       worktreeSizes.stop();
     };
@@ -14503,7 +14491,6 @@ export function configureRuntimeRoutes(
         authority: conversationReadAuthorityForRequest,
         current: isRequestPrincipalCurrent,
         canReachDiscard: (request) => !isAdmittedAccountBoundRequest(request),
-        sizesPreview: keptWorktreeSizesPreview,
         worktreeSizes,
         canReadUnrecorded: (request) =>
           isPersonalHost &&

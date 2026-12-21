@@ -292,6 +292,7 @@ describe('feature preview routes', () => {
       'inbox-task-questions',
       'project-library',
       'continue-in-project',
+      'kept-worktree-sizes',
     ]);
     expect(catalog).toMatchObject({
       success: true,

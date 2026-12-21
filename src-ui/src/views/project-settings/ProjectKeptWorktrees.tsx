@@ -1,5 +1,4 @@
 import type { ProjectWorktreeSize } from '@kontourai/station-contracts/project-worktree-sizes';
-import { useFeaturePreviewsQuery } from '@kontourai/station-sdk';
 import { StationHttpError } from '@kontourai/station-sdk/client';
 import {
   getProjectWorktreeSizes,
@@ -152,16 +151,6 @@ export function ProjectKeptWorktrees({
   );
   const sizeId = useId();
   const estimateId = useId();
-  const previews = useFeaturePreviewsQuery(
-    scope?.apiBase,
-    { enabled: !!scope?.isCurrent(), keepPreviousData: false },
-    scope ?? undefined,
-  );
-  const sizesEnabled =
-    !previews.isError &&
-    previews.data?.some(
-      ({ id, enabled }) => id === 'kept-worktree-sizes' && enabled,
-    );
   const present = data?.kept.filter(
     ({ folderState }) => folderState === 'present',
   );
@@ -189,7 +178,7 @@ export function ProjectKeptWorktrees({
         retry,
       });
     },
-    enabled: !!scope?.isCurrent() && !!sizesEnabled && !!present?.length,
+    enabled: !!scope?.isCurrent() && !!present?.length,
     retry: false,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: false,
@@ -206,15 +195,15 @@ export function ProjectKeptWorktrees({
   });
   const anyQueued = sizes.data?.sizes.some(({ size }) => queuedSize(size));
   useEffect(() => {
-    if (!sizesEnabled || !anyQueued || poll.slow) return;
+    if (!anyQueued || poll.slow) return;
     const timer = setTimeout(() => {
       setPoll((current) => ({ ...current, slow: true }));
     }, SIZE_FAST_POLL_WINDOW_MS);
     return () => clearTimeout(timer);
-  }, [sizesEnabled, anyQueued, poll]);
-  const showSizes =
-    sizesEnabled &&
-    !(sizes.error instanceof StationHttpError && sizes.error.status === 404);
+  }, [anyQueued, poll]);
+  const showSizes = !(
+    sizes.error instanceof StationHttpError && sizes.error.status === 404
+  );
   const sizeByConversation = new Map(
     sizes.data?.sizes.map(({ conversationId, size }) => [conversationId, size]),
   );
