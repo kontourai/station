@@ -197,18 +197,44 @@ test.describe
       expect(dispatch.success).toBe(true);
 
       await page.goto(`${live.ui}/tasks/${encodeURIComponent(primaryTaskId)}`);
-      await page.getByRole('tab', { name: 'Details', exact: true }).click();
-      await page
-        .getByText('Task identity and workspace', { exact: true })
-        .click();
-      await expect(
-        page.getByText(primaryGitTopLevel, { exact: true }),
-      ).toHaveCount(3);
-      await expect(
-        page
-          .getByRole('tabpanel', { name: 'Details', exact: true })
-          .getByText('task-primary', { exact: true }),
-      ).toBeVisible();
+      const details = page.getByRole('tabpanel', {
+        name: 'Details',
+        exact: true,
+      });
+      const workspace = details.getByRole('region', {
+        name: 'Local workspace',
+      });
+      const binding = (label: string) =>
+        workspace
+          .locator('dl > div')
+          .filter({ has: page.getByText(label, { exact: true }) })
+          .getByRole('definition');
+      async function checkWorkspace(
+        taskId: string,
+        path: string,
+        branch: string,
+      ) {
+        await page.getByRole('tab', { name: 'Details', exact: true }).click();
+        await details
+          .getByText('Task identity and workspace', { exact: true })
+          .click();
+        await expect(
+          details
+            .getByRole('region', { name: 'Task identity' })
+            .getByText(taskId, { exact: true }),
+        ).toBeVisible();
+        await expect(workspace).toBeVisible();
+        for (const label of [
+          'Project working directory',
+          'Project Git top-level',
+          'Working directory',
+          'Task worktree',
+        ]) {
+          await expect(binding(label)).toHaveText(path);
+        }
+        await expect(binding('Branch')).toHaveText(branch);
+      }
+      await checkWorkspace(primaryTaskId, primaryGitTopLevel, 'task-primary');
       await page.getByRole('button', { name: /artifact.md/ }).click();
       await expect(page.getByText('artifact evidence')).toBeVisible();
       await page.getByRole('button', { name: /local.md/ }).click();
@@ -290,21 +316,13 @@ test.describe
         secondaryRepo,
         'task-secondary',
       );
-      await page.getByRole('tab', { name: 'Details', exact: true }).click();
-      await page
-        .getByText('Task identity and workspace', { exact: true })
-        .click();
-      await expect(
-        page.getByText(secondaryGitTopLevel, { exact: true }),
-      ).toHaveCount(3);
-      await expect(
-        page
-          .getByRole('tabpanel', { name: 'Details', exact: true })
-          .getByText('task-secondary', { exact: true }),
-      ).toBeVisible();
-      await expect(page.getByText('Unavailable', { exact: true })).toHaveCount(
-        2,
+      await checkWorkspace(
+        secondaryTaskId,
+        secondaryGitTopLevel,
+        'task-secondary',
       );
+      await expect(binding('Session')).toHaveText('Unavailable');
+      await expect(binding('Agent')).toHaveText('Unavailable');
       await expect(page.getByText('References not recorded yet')).toBeVisible();
       await expect(
         page.getByRole('heading', { name: 'Task inspection' }),
@@ -327,17 +345,14 @@ test.describe
       await expect(
         page.getByText('artifact.md', { exact: true }),
       ).toBeVisible();
-      await expect(page.getByText(secondaryRepo, { exact: true })).toHaveCount(
-        0,
-      );
+      await expect(
+        page.getByText(secondaryGitTopLevel, { exact: true }),
+      ).toHaveCount(0);
 
       await stopStation(live);
       await startStation(live, false);
       await page.goto(`${live.ui}/tasks/${encodeURIComponent(primaryTaskId)}`);
-      await page.getByRole('tab', { name: 'Details', exact: true }).click();
-      await expect(
-        page.getByText(primaryGitTopLevel, { exact: true }),
-      ).toHaveCount(3);
+      await checkWorkspace(primaryTaskId, primaryGitTopLevel, 'task-primary');
       await expect(
         page.getByText('artifact.md', { exact: true }),
       ).toBeVisible();
