@@ -174,6 +174,9 @@ test.describe('Paired-device chat round trip', () => {
           FIXTURE_REPLY,
           broadcast
             ? (stream, body) => {
+                // Station acknowledges dispatch when the model stream opens.
+                // Flush headers before either client waits for the receipt.
+                stream.text('');
                 streams.push(stream);
                 streamRequests.push(body as ModelRequest);
               }
