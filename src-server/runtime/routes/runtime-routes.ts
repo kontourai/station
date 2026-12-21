@@ -5169,14 +5169,17 @@ export function configureRuntimeRoutes(
         resolveRequestPrincipal: resolveOrchestrationRequestPrincipal,
         deploymentAuthentication: context.deploymentAuthentication,
         store: context.orchestrationEventStore,
-        preview: context.featurePreviews.bind({
-          id: 'linked-conversation-history',
-          label: 'Linked conversation history',
-          description:
-            'Read personal chats on the same device over direct and Tailscale connections.',
-        }),
       }),
     );
+    // Graduated 2026-12-21. History and Station offer Linked history only
+    // while this entry reads as on, so it is kept only where the routes serve.
+    context.featurePreviews.keepGraduated({
+      id: 'linked-conversation-history',
+      label: 'Linked conversation history',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   }
   context.app.route(
     '/api/secret-bindings',

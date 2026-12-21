@@ -11242,7 +11242,7 @@ does not grant execution permission.
 ## Linked conversation history
 
 The personal [history routes](../../src-server/routes/system/linked-conversation-history.ts)
-require the **Linked conversation history** preview. Read
+are served only on personal Stations. Read
 `GET /api/auth/history-link` on the paired device. To link, use the connection
 where Tailscale verifies the account. Review the Station, device and account
 and POST the exact returned `decision` to the same path. To unlink, repeat

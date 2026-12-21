@@ -2469,7 +2469,8 @@ production support. See the [hook](../../packages/sdk/src/hooks/operations.ts),
 
 ### Linked conversation history
 
-On personal Stations offering the `linked-conversation-history` preview,
+On personal Stations, which list `linked-conversation-history` as a
+graduated catalog entry,
 `@kontourai/station-sdk/linked-conversation-history-query` exports
 `useConversationHistoryLinkQuery(scope, open)` and
 `useChangeConversationHistoryLink(scope)`. Present the Station, device,

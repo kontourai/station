@@ -321,6 +321,12 @@ the phone. The same approval applies when you make the Station reachable on
 your tailnet. Cancel an unused invitation to prevent it being redeemed.
 Removing a device ends access it already received.
 
+On a personal Station, a paired phone that also opens the same Station
+through Tailscale can read your personal chats over either connection.
+Choose **Linked history** in History or Station, review the device and
+account, then choose **Link history on this device**. **Unlink history**
+removes this view and keeps the originals.
+
 From a terminal, run `station-nightly environment offer` on the computer
 running Station Nightly, whether the desktop app or `station-nightly start`
 started it (or `./station environment offer` from a source checkout). This
