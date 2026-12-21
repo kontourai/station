@@ -18,7 +18,7 @@
     "src-server/providers/adapters/acp-engine-extension-events.ts": 1015,
     "src-server/providers/adapters/acp-tool-update-supervisor.ts": 1273,
     "src-server/providers/adapters/claude-adapter-events.ts": 2063,
-    "src-server/providers/adapters/claude-adapter.ts": 6991,
+    "src-server/providers/adapters/claude-adapter.ts": 7045,
     "src-server/providers/adapters/claude-skills-materialization.ts": 1312,
     "src-server/providers/adapters/codex-adapter-child-work.ts": 1133,
     "src-server/providers/adapters/codex-adapter-transport.ts": 1887,
@@ -271,7 +271,7 @@
   "functions": {
     "src-server/providers/adapters/acp-adapter.ts > AcpAdapter > startReservedSession": 1467,
     "src-server/providers/adapters/claude-adapter-events.ts > mapClaudeSdkMessage": 939,
-    "src-server/providers/adapters/claude-adapter.ts > ClaudeAdapter > buildOptions": 858,
+    "src-server/providers/adapters/claude-adapter.ts > ClaudeAdapter > buildOptions": 861,
     "src-server/providers/adapters/codex-adapter.ts > CodexAdapter > startReservedSession": 905,
     "src-server/routes/agents/agents.ts > createAgentRoutes": 867,
     "src-server/routes/agents/enriched-agents.ts > createEnrichedAgentRoutes": 703,
