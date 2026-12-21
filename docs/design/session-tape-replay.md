@@ -101,8 +101,13 @@ The browser matrix in `tests/chat-replay.spec.ts` pairs each frame's screenshot
 with its observation. It covers waiting and thinking timers, text streaming,
 concurrent and sequential tools, approval, errors after partial text,
 reconnecting, catch-up, revoked credentials, multiple turns, incomplete history,
-virtualized long history, and reduced motion in both themes. This is browser
-evidence; native lifecycle and device delivery require separate verification.
+virtualized long history, and reduced motion in both themes. It also steps a
+Claude-shaped turn (reasoning streamed a few words at a time between tool
+calls, then the answer) at desktop and phone widths and measures what moves:
+any block of the assistant row that shrinks while the turn streams, and the
+answer's first line moving within the row, including when the turn settles.
+This is browser evidence; native lifecycle and device delivery require
+separate verification.
 
 Chat activity uses elapsed duration words such as `2m 1s`: the clock is the
 open turn's, so the timed phrase names the turn, never its current phase.

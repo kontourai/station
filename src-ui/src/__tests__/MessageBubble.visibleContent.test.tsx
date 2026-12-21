@@ -114,7 +114,7 @@ describe('settled assistant rows with no answer text', () => {
     expect(container.querySelector('.message-row')).toBeNull();
   });
 
-  test('a row with an answer keeps reasoning out of the bubble (#2211)', () => {
+  test('a row with an answer keeps its reasoning where it streamed, as one closed headlined line', () => {
     const row = projectedReasoningOnlyRow();
     renderSettledRow(
       {
@@ -128,7 +128,17 @@ describe('settled assistant rows with no answer text', () => {
       true,
     );
     expect(screen.getByText('The answer.')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Reasoning\b/u })).toBeNull();
+    // Removing it when the turn settled moved the answer up under the reader.
+    const step = screen.getByRole('button', {
+      name: /^Reasoning: .* · 6 words$/u,
+    });
+    expect(step.getAttribute('aria-expanded')).toBe('false');
+    expect(document.querySelector('.reasoning-section__body')).toBeNull();
+    // It sits above the answer, in the order the turn produced them.
+    expect(
+      step.compareDocumentPosition(screen.getByText('The answer.')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   test('an empty user row still renders its bubble', () => {

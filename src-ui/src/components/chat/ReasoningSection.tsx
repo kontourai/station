@@ -9,8 +9,12 @@ interface ReasoningSectionProps {
   content: string;
   fontSize: number;
   show: boolean;
-  hasAnswerText: boolean;
-  autoExpand?: boolean;
+  /**
+   * The turn is thinking this step now: the row reads "Thinking" and the
+   * step's headline sits under it, the same two lines a tool batch shows
+   * while it runs, so the first call arriving changes words, not shape.
+   */
+  live?: boolean;
 }
 
 type DisclosureIntent = 'automatic' | 'user-open' | 'user-closed';
@@ -71,43 +75,49 @@ export function ReasoningSection({
   content,
   fontSize,
   show,
-  hasAnswerText,
-  autoExpand = true,
+  live = false,
 }: ReasoningSectionProps) {
   const detailsId = useId();
   const summaryId = `${detailsId}-summary`;
   const key = intentKey(content);
-  // Automatic mode follows streaming content. An explicit activation leaves
-  // that mode for the rest of this message's life — including across the
-  // streaming -> settled remount — so answer arrival never overrides a
-  // reader's choice.
+  // A step opens only when the reader opens it. Opening it on its own while
+  // it streamed, then closing it when the answer arrived, made the row grow
+  // by the whole step and collapse again under the reader. The choice holds
+  // for the rest of this message's life, across the streaming -> settled
+  // remount.
   const [intent, setIntent] = useState<DisclosureIntent>(
     () => EXPLICIT_INTENTS.get(key) ?? 'automatic',
   );
   const registeredKey = useRef<number | null>(null);
   useEffect(() => {
     if (intent === 'automatic') return;
-    if (registeredKey.current === key) return;
-    if (registeredKey.current !== null) {
+    if (registeredKey.current !== null && registeredKey.current !== key) {
       EXPLICIT_INTENTS.delete(registeredKey.current);
     }
+    // Also when only the choice changed: opened then closed, the step must
+    // not reopen when the settled row looks it up.
     rememberIntent(key, intent);
     registeredKey.current = key;
   }, [key, intent]);
 
   if (!show) return null;
 
-  const isOpen =
-    intent === 'user-open' ||
-    (intent === 'automatic' && autoExpand && !hasAnswerText);
+  const isOpen = intent === 'user-open';
   const wordCount = countWords(content);
   const words = `${wordCount.toLocaleString()} ${
     wordCount === 1 ? 'word' : 'words'
   }`;
   // A closed step says what it is about ("Checking the adapter's tool
   // names"), so a reader can skim the run and open only the step they care
-  // about. Open, the body says it, so the row is just "Reasoning".
+  // about. While it is being thought, the row says so and the headline is
+  // the line under it. Open, the body says it, so the row is just
+  // "Reasoning".
   const headline = isOpen ? undefined : reasoningHeadline(content);
+  const label = isOpen
+    ? 'Reasoning'
+    : live
+      ? 'Thinking'
+      : (headline ?? 'Reasoning');
 
   // Reasoning is activity, not answer: it renders as one more quiet line in
   // the reading column, at the same weight as a collapsed tool-call batch,
@@ -123,9 +133,9 @@ export function ReasoningSection({
         // The glyph that marks this row as reasoning is decorative, so the
         // name says it.
         aria-label={
-          headline
+          headline && !live
             ? `Reasoning: ${headline} · ${words}`
-            : `Reasoning · ${words}`
+            : `${label} · ${words}`
         }
         onClick={() => {
           // The effect above owns registration (including re-keying as the
@@ -136,14 +146,13 @@ export function ReasoningSection({
         <span className="tool-call__glyph" aria-hidden="true">
           <BrainGlyph />
         </span>
-        <span className="reasoning-section__label">
-          {headline ?? 'Reasoning'}
-        </span>
+        <span className="reasoning-section__label">{label}</span>
         <span className="reasoning-section__meta">{` · ${words}`}</span>
         <span className="reasoning-section__chevron" aria-hidden="true">
           {isOpen ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
       </button>
+      <LiveThought text={live ? headline : undefined} />
       {isOpen && (
         <section
           id={detailsId}
@@ -153,6 +162,37 @@ export function ReasoningSection({
           {content}
         </section>
       )}
+    </div>
+  );
+}
+
+/**
+ * What the agent is thinking now, as one indented line (two at most) under a
+ * live reasoning row or tool batch. When the step stops being live it folds
+ * by height with its last words still on screen, so the rows below glide up
+ * rather than jump. Nothing renders for a row that was never live.
+ */
+export function LiveThought({ text }: { text?: string }) {
+  const [shown, setShown] = useState(text);
+  if (text && text !== shown) setShown(text);
+  if (!shown) return null;
+  const open = Boolean(text);
+  return (
+    <div
+      className="live-thought"
+      data-open={open ? 'true' : 'false'}
+      aria-hidden={open ? undefined : true}
+    >
+      <div className="live-thought__inner">
+        <div className="live-thought__line">
+          <span className="tool-call__glyph" aria-hidden="true">
+            <BrainGlyph />
+          </span>
+          <span className="live-thought__text" title={shown}>
+            {shown}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

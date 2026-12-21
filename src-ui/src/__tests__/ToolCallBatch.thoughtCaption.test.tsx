@@ -32,8 +32,6 @@ const renderInterlude = (part: ToolCallLike, index: number) => (
     content={typeof part.content === 'string' ? part.content : ''}
     fontSize={14}
     show
-    hasAnswerText
-    autoExpand={false}
   />
 );
 
@@ -52,7 +50,16 @@ const command = (id: string, state: string): ToolCallLike => ({
 });
 
 const caption = () =>
-  document.querySelector('.tool-call-batch__thought')?.textContent ?? null;
+  document.querySelector('.live-thought[data-open="true"]')?.textContent ??
+  null;
+const openSlots = () =>
+  [
+    ...document.querySelectorAll('.tool-call-batch__slot[data-open="true"]'),
+  ].map((slot) =>
+    slot
+      .querySelector('[data-tool-call-id]')
+      ?.getAttribute('data-tool-call-id'),
+  );
 const summaryButton = () =>
   document.querySelector('button.tool-call-batch__summary') as HTMLElement;
 
@@ -97,6 +104,44 @@ describe('ToolCallBatch — the live thought caption', () => {
       <ToolCallBatch run={runFor(between)} renderCall={renderCall} live />,
     );
     expect(caption()).toBe('Checking the output.');
+  });
+
+  test('at the live edge the last call keeps its row between calls; a settled batch closes it', () => {
+    const between = [
+      reasoning('Checking the output.'),
+      command('a', 'completed'),
+      command('b', 'completed'),
+    ];
+    const view = render(
+      <ToolCallBatch run={runFor(between)} renderCall={renderCall} live />,
+    );
+    // Nothing runs, but the row that showed call b stays: the next call
+    // takes its place instead of the row closing and opening again.
+    expect(openSlots()).toEqual(['b']);
+
+    view.rerender(
+      <ToolCallBatch run={runFor(between)} renderCall={renderCall} />,
+    );
+    expect(openSlots()).toEqual([]);
+  });
+
+  test('when the batch stops being live its thought folds by height, still worded', () => {
+    const between = [
+      reasoning('Checking the output.'),
+      command('a', 'completed'),
+    ];
+    const view = render(
+      <ToolCallBatch run={runFor(between)} renderCall={renderCall} live />,
+    );
+    expect(caption()).toBe('Checking the output.');
+
+    view.rerender(
+      <ToolCallBatch run={runFor(between)} renderCall={renderCall} />,
+    );
+    const folding = document.querySelector('.live-thought');
+    expect(folding?.getAttribute('data-open')).toBe('false');
+    expect(folding?.getAttribute('aria-hidden')).toBe('true');
+    expect(folding?.textContent).toBe('Checking the output.');
   });
 
   test('a settled batch folds the caption into its summary', () => {

@@ -618,12 +618,14 @@ async function measureLiveWork(
   type Sample = {
     blocks: Array<{ name: string; height: number }>;
     answerTop?: number;
+    openSteps: number;
   };
   const frames: Array<{
     index: number;
     method?: string;
     collapse: number;
     answerMoved: number;
+    openSteps: number;
     shape: string;
   }> = [];
   let previous: Sample | undefined;
@@ -652,6 +654,8 @@ async function measureLiveWork(
               block.tagName.toLowerCase(),
             height: block.getBoundingClientRect().height,
           })),
+        openSteps:
+          message?.querySelectorAll('.reasoning-section__body').length ?? 0,
         answerTop: answer
           ? answer.getBoundingClientRect().top - top
           : undefined,
@@ -679,6 +683,7 @@ async function measureLiveWork(
       method: observation.cursor.method,
       collapse: Math.round(collapse),
       answerMoved: Math.round(answerMoved),
+      openSteps: sample.openSteps,
       shape: `${sample.blocks
         .map((block) => `${block.name}(${Math.round(block.height)})`)
         .join(
@@ -708,7 +713,7 @@ async function measureLiveWork(
       )
       .join('\n')}`,
   );
-  return summary;
+  return { summary, frames };
 }
 
 test.describe('live work keeps its shape while a turn streams', () => {
@@ -722,7 +727,7 @@ test.describe('live work keeps its shape while a turn streams', () => {
       }, testInfo) => {
         const tape = liveWorkReplayTape({ tools });
         await openReplayScenario(page, tape, viewport);
-        const summary = await measureLiveWork(
+        const { summary, frames } = await measureLiveWork(
           page,
           testInfo,
           tape,
@@ -732,5 +737,17 @@ test.describe('live work keeps its shape while a turn streams', () => {
           page.getByRole('log', { name: 'Conversation transcript' }),
         ).toContainText('nothing to change on the server');
         expect(summary.frames).toBe(tape.frames?.length);
+        // No step opens itself to stream, so none can collapse under the reader.
+        expect(frames.filter((frame) => frame.openSteps > 0)).toEqual([]);
+        // A call starting or finishing never shrinks the row: the last call
+        // keeps its line until the next one takes it.
+        expect(
+          frames.filter(
+            (frame) => frame.method?.startsWith('tool.') && frame.collapse > 1,
+          ),
+        ).toEqual([]);
+        // The answer's first line never moves, while streaming or on settle.
+        expect(summary.liveAnswerMovedPx).toBe(0);
+        expect(summary.settleAnswerMovedPx).toBe(0);
       });
 });

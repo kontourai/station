@@ -5,3 +5,45 @@
   color: var(--k-text-muted);
   white-space: pre;
 }
+
+/* The live step's headline under a reasoning row or a running batch: the
+   agent's own words for what it is doing, two lines at most, indented under
+   the row's glyph. It folds by height (grid rows 1fr -> 0fr) when the step
+   stops being live, so what is below glides up instead of jumping. */
+.live-thought {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition:
+    grid-template-rows var(--motion-base) var(--ease-standard),
+    opacity var(--motion-base) var(--ease-standard);
+}
+
+.live-thought[data-open="false"] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.live-thought__inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.live-thought__line {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding: 1px 4px 1px 22px;
+  color: var(--k-text-muted);
+  font-size: 0.85em;
+  line-height: 1.5;
+}
+
+.live-thought__text {
+  display: -webkit-box;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}

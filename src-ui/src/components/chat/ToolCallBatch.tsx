@@ -2,6 +2,7 @@ import { type ReactNode, useId, useMemo, useState } from 'react';
 import { useChatWorkspacePreview } from '../../app-shell/chat-workspace-preview';
 import { attentionWord } from '../../views/home/work-status';
 import { BrainGlyph, PlugGlyph } from '../icons/Glyph';
+import { LiveThought } from './ReasoningSection';
 import { reasoningHeadline } from './reasoning-headline';
 import { useStationSessionTitle } from './station-session-titles';
 import { ToolCallBatchTiming } from './ToolCallBatchTiming';
@@ -173,16 +174,12 @@ export function ToolCallBatch<P extends ToolCallLike>({
       </button>
       {/* While the turn runs, the latest reasoning step's headline says why
           the calls below are happening; opening the batch shows every step
-          in full. Once the turn settles it folds into the summary. */}
-      {!isOpen && (live || group.inProgress) && thought && (
-        <div className="tool-call-batch__child tool-call-batch__thought">
-          <span className="tool-call__glyph" aria-hidden="true">
-            <BrainGlyph />
-          </span>
-          <span className="tool-call-batch__thought-text">{thought}</span>
-        </div>
+          in full. Once the answer follows or the turn settles it folds into
+          the summary. */}
+      {!isOpen && (
+        <LiveThought text={live || group.inProgress ? thought : undefined} />
       )}
-      {!isOpen && <LiveCallRows group={group} />}
+      {!isOpen && <LiveCallRows group={group} live={live} />}
       {!isOpen &&
         group.calls
           .filter(
@@ -297,12 +294,27 @@ const liveCallKey = (call: LiveCall) =>
 /**
  * The calls a running batch is executing right now, each on its own row
  * under the stable summary: at most {@link MAX_LIVE_CALL_ROWS}, then
- * "+N more". Empty (and collapsed to no height) once nothing runs.
+ * "+N more". At the live edge of a turn, the last call stays on its row
+ * between calls (the agent is thinking about its result), so each call does
+ * not close the row only for the next to open it again. Otherwise empty (and
+ * collapsed to no height) once nothing runs.
  * A call awaiting a grant elsewhere in the batch already renders its running
  * siblings in full below, so they are not repeated here.
  */
-function LiveCallRows({ group }: { group: ToolCallGroup }) {
-  const live = group.awaitingApprovalCount > 0 ? [] : group.activeCalls;
+function LiveCallRows({
+  group,
+  live: atLiveEdge,
+}: {
+  group: ToolCallGroup;
+  live: boolean;
+}) {
+  const latest = group.calls.at(-1);
+  const live =
+    group.awaitingApprovalCount > 0
+      ? []
+      : group.activeCalls.length > 0 || !atLiveEdge || !latest
+        ? group.activeCalls
+        : [latest];
   const overflow = Math.max(0, live.length - MAX_LIVE_CALL_ROWS);
   return (
     <div className="tool-call-batch__live">
