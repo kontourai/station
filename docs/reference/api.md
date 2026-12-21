@@ -2474,6 +2474,8 @@ open through the existing chat inbox resolver, independently of dispatch Session
 identity. See [Task contracts](contracts.md#task-deliverable-and-work-chat-relationships)
 and [SDK Task mutations](sdk.md#task-mutations).
 
+<a id="personal-session-group-preview"></a>
+
 ## Personal Session groups
 
 Personal Stations serve **Session groups**; hosted Stations do not. The
