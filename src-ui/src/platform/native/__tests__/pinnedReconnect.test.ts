@@ -31,8 +31,8 @@ describe('the pinned reconnect adapter (#6019)', () => {
   test('a connection that is not a saved Station is refused without asking the shell', async () => {
     expect(savedStationName('tailnet-station')).toBeUndefined();
     expect(savedStationName('station-profile:')).toBeUndefined();
-    await expect(reconnectPinnedStation('tailnet-station')).rejects.toMatch(
-      /not one the app connected to/,
+    await expect(reconnectPinnedStation('tailnet-station')).rejects.toBe(
+      'This saved Station is not a local Station the app connected to.',
     );
     expect(invokeTauri).not.toHaveBeenCalled();
   });
