@@ -1644,6 +1644,25 @@ export const PAIRING_SCOPE_ROUTE_TABLE: readonly PairingScopeRouteRule[] = [
       origin: 'explicit',
     }),
   ),
+  // Computer access: every route describes or drives the operator's own
+  // desktop windows, reads included, so all need the terminal authority;
+  // the routes additionally require the operator in person.
+  {
+    id: '/api/computer-access:terminal-operate',
+    method: '*',
+    prefix: '/api/computer-access',
+    scope: PAIRING_SCOPE_TERMINAL_OPERATE,
+    origin: 'explicit',
+  },
+  // Computer tools' REST side: only Station's internal requests with a
+  // bound operator caller are admitted; paired credentials are refused.
+  {
+    id: '/api/computer-agent:terminal-operate',
+    method: '*',
+    prefix: '/api/computer-agent',
+    scope: PAIRING_SCOPE_TERMINAL_OPERATE,
+    origin: 'explicit',
+  },
   // Device tools' REST side: only internal requests with bound, opted-in
   // callers are admitted. Paired credentials need terminal authority even
   // to reach the route, which then refuses them as non-internal.

@@ -1,0 +1,7 @@
+{
+  "revision": "7075e259fea64f1d9959e1aece4a80515da666fd",
+
+  "notes": [
+    {"path":"docs/reference/settings-deep-links.md","note":"Regenerated registry adds one station-scope entry, computer-access in section computer-access. The page shows four example rows and describes registry fields, scopes, healing and previews generically; it lists no full set or count, and stays accurate.","inputs":["docs/reference/settings-deep-links.md","src-server/generated/settings-registry.json"]}
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "revision": "3b591975a2d7b1c3b808a86a332026308c2c6634",
+
+  "notes": [
+    {"path":"docs/architecture/modules/workspace-surfaces.md","note":"Added the ComputerAccessService section; checked purpose, bounded runtimes, routes, host probe, single-owner and single-window rules, lease fencing, lifecycle and test scope against the service, runtime, window driver, producer and routes. Other sections unchanged.","inputs":["docs/architecture/modules/workspace-surfaces.md","src-server/services/computer/computer-access-service.ts"]}
+  ]
+}

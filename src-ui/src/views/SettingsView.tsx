@@ -113,6 +113,7 @@ import { AgentDefaultsSection } from './settings/AgentDefaultsSection';
 import { AnswerSharesSection } from './settings/AnswerSharesSection';
 import { AutomationsSection } from './settings/AutomationsSection';
 import { BrowserDevicesSection } from './settings/BrowserDevicesSection';
+import { ComputerAccessSection } from './settings/ComputerAccessSection';
 import { DeviceHostsSection } from './settings/DeviceHostsSection';
 import {
   DIAGNOSTICS_SHARING_WARNING,
@@ -1490,6 +1491,8 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
         for a caller the route refuses as a non-operator. */}
           {sectionVisible('plugin-visibility') && <PluginVisibilitySection />}
           {sectionVisible('browser-devices') && <BrowserDevicesSection />}
+          {/* Operator-only; renders nothing for a caller the routes refuse. */}
+          {sectionVisible('computer-access') && <ComputerAccessSection />}
           {/* #1973: SSH device hosts. Operator-only (the same gate as
         plugin visibility); the panel itself is lazy-loaded. */}
           {sectionVisible('device-hosts') && developerToolsEnabled && (

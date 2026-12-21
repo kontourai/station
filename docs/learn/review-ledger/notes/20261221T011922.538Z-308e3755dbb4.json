@@ -1,0 +1,7 @@
+{
+  "revision": "10b8724d58242efed270c8bbf096d25a6dac798d",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"Settings readiness copy now names the Station computer instead of this computer (the viewer may be on another device). The guide's readiness step says the section lists what is not ready and offers Check again; it quotes neither string and stays accurate.","inputs":["docs/guides/computer-access.md","src-ui/src/views/settings/ComputerAccessSection.tsx","src-ui/src/views/settings/computerAccessApi.ts"]}
+  ]
+}
