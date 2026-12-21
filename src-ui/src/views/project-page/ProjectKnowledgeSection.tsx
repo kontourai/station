@@ -1,4 +1,5 @@
 import {
+  StationHttpError,
   updateKnowledgeNamespace,
   uploadKnowledge,
   useGlobalKnowledgeStatusQuery,
@@ -12,6 +13,7 @@ import {
 } from '@kontourai/station-sdk';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
+import { ActionRow } from '../../components/ActionRow';
 import { Button } from '../../components/Button';
 import {
   AttachmentGlyph,
@@ -349,29 +351,45 @@ export function ProjectKnowledgeSection({
 
       <ProjectKnowledgeStores slug={slug} projectId={projectId} />
       {!docsError && docs.length > 0 && (
-        <details>
+        <details className="editor-disclosure editor-field">
           <summary>Migrate existing knowledge</summary>
-          <p>
-            Copy records into a project Knowledge store and build its index.
-            Source documents stay in place.
-          </p>
-          <Button
-            pending={migrate.isPending}
-            onClick={() => migrate.mutate({ projectSlug: slug })}
-          >
-            Migrate this project's existing knowledge
-          </Button>
-          {migrate.isError && (
-            <ErrorState variant="compact" title="Couldn't migrate knowledge" />
-          )}
-          {migrate.data && (
-            <p role="status">
-              Migrated {plural(migrate.data.documentsMigrated, 'document')}.
-              {migrate.data.namespaceResults.some(
-                ({ status }) => status === 'error',
-              ) && ' Some document categories could not be migrated.'}
+          <div className="content-stack">
+            <p>
+              Copy documents to a Project library and build its index. Originals
+              stay in place.
             </p>
-          )}
+            <ActionRow
+              overflowLabel="Migration actions"
+              primary={
+                <Button
+                  pending={migrate.isPending}
+                  onClick={() => migrate.mutate({ projectSlug: slug })}
+                >
+                  Copy and index
+                </Button>
+              }
+            />
+            {migrate.isError && (
+              <ErrorState
+                variant="compact"
+                title="Couldn't migrate knowledge"
+                description={
+                  migrate.error instanceof StationHttpError &&
+                  migrate.error.code === 'no_embedding_provider'
+                    ? 'Enable an embedding model in Customize → Providers, then try again.'
+                    : 'Check the destination library before trying again.'
+                }
+              />
+            )}
+            {migrate.data && (
+              <p role="status">
+                Migrated {plural(migrate.data.documentsMigrated, 'document')}.
+                {migrate.data.namespaceResults.some(
+                  ({ status }) => status === 'error',
+                ) && ' Some document categories could not be migrated.'}
+              </p>
+            )}
+          </div>
         </details>
       )}
 
