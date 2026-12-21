@@ -466,7 +466,7 @@ test.describe('Automation save recovery', () => {
 });
 
 test.describe('Schedule Page', () => {
-  test('on a phone the automation form opens full height with pinned actions and 44px weekday chips', async ({
+  test('the full-height phone form keeps actions pinned and weekday and preset targets at least 44px tall', async ({
     page,
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
@@ -503,6 +503,36 @@ test.describe('Schedule Page', () => {
     await expect(dialog.getByLabel('Name')).toBeInViewport();
     await expect.poll(async () => (await create.boundingBox())?.y).toBe(y);
     await expect(cancel).toBeInViewport();
+
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
+    const presets = dialog.getByRole('group', { name: 'Schedule preset' });
+    await presets.scrollIntoViewIfNeeded();
+    const options = presets.getByRole('button');
+    await expect(options).toHaveCount(6);
+    for (const option of await options.all()) {
+      // The shared control extends its hit area beyond the button. Check
+      // both edges where the next row could intercept a tap.
+      const target = await option.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const x = box.x + box.width / 2;
+        const y = box.y + box.height / 2;
+        return {
+          fits: button.scrollWidth <= button.clientWidth,
+          reachable: [-21.5, 21.5].every((offset) =>
+            button.contains(document.elementFromPoint(x, y + offset)),
+          ),
+        };
+      });
+      expect.soft(target, await option.innerText()).toEqual({
+        fits: true,
+        reachable: true,
+      });
+    }
+    await presets.getByRole('button', { name: 'Every few hours' }).click();
+    await expect(dialog.getByLabel('Hours between runs')).toBeVisible();
   });
 
   test('lists active automations, then paused ones, each by the name people read, with what happens next', async ({

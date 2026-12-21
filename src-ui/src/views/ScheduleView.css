@@ -103,8 +103,8 @@
 .schedule__field select,
 .schedule__field .agent-picker__trigger {
   box-sizing: border-box;
-  min-height: 2.5rem;
-  padding: 0.5rem 0.75rem;
+  min-height: max(2.5rem, var(--touch-target-min, 0px));
+  padding-block: 0.5rem;
   font-size: var(--st-prose);
   /* The UI font: a name, a chat choice or an instruction is prose. Mono stays
      in the cron fields, the syntax table and the next-fire times below. */
@@ -116,6 +116,12 @@
   transition:
     border-color var(--motion-fast) var(--ease-standard),
     box-shadow var(--motion-fast) var(--ease-standard);
+}
+/* Select reserves its own inline space for the chevron. */
+.schedule__field input,
+.schedule__field textarea,
+.schedule__field .agent-picker__trigger {
+  padding-inline: var(--k-space-3);
 }
 /* The text controls draw their focus as the ring below; the Agent trigger
    keeps the global keyboard-focus outline. */
@@ -444,18 +450,18 @@ fieldset.schedule-mode-editor__presets {
     grid-template-columns: repeat(3, 1fr);
   }
 
-  /* Keep the preset labels readable on a phone. */
-  .schedule-mode-editor__tab {
-    padding-inline: var(--k-space-2);
+  /* A second row must not steal the first row's extended hit area. */
+  .schedule-mode-editor__tabs > .segmented__option {
+    height: auto;
+    min-height: var(--st-touch);
+    padding-inline: var(--k-space-1);
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
-  /* Agent picker is a primary form control — meet the 44px tap target */
-  .agent-picker__trigger {
-    min-height: 44px;
-  }
-
+  label.schedule-mode-editor__time-row,
   .agent-picker__option {
-    min-height: 44px;
+    min-height: var(--st-touch);
   }
 }
 
