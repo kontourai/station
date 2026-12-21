@@ -60,7 +60,6 @@ async function station() {
     '/',
     createConversationWorkStateRoutes({
       store: new ConversationWorkStateStore(home),
-      preview: { select: (branches) => branches.enabled() },
       authorityFor: (request) =>
         sessionReadAuthorityFromRequest(
           request.headers.get('x-person') ?? OWNER,

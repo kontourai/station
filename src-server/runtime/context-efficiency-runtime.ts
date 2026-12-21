@@ -1180,30 +1180,28 @@ export function composeContextEfficiencyRuntime(
     try {
       await options.questionWake()?.reconcile();
       if (supervisionEnabled()) await supervision.reconcile();
-      if (compactionEnabled()) {
-        await compactions.reconcile();
-        for (const saved of events.contextCompactionStore().policies()) {
-          if (!saved.autoEnabled) continue;
-          const observed = await observe(saved.conversationId, saved.actorId);
-          if (!observed?.atRest || !observed.usage) continue;
-          if (
-            observed.contextKind !== 'task-state' &&
-            !context.getLiveAppConfig().structureModel
-          )
-            continue;
-          await compactions.request({
-            conversationId: saved.conversationId,
-            expectedSessionId: observed.sessionId,
-            actorId: saved.actorId,
-            mode: 'auto',
-            operationId: hash([
-              saved.conversationId,
-              observed.sessionId,
-              observed.sourceRevision,
-              saved.revision,
-            ]).slice(0, 64),
-          });
-        }
+      await compactions.reconcile();
+      for (const saved of events.contextCompactionStore().policies()) {
+        if (!saved.autoEnabled) continue;
+        const observed = await observe(saved.conversationId, saved.actorId);
+        if (!observed?.atRest || !observed.usage) continue;
+        if (
+          observed.contextKind !== 'task-state' &&
+          !context.getLiveAppConfig().structureModel
+        )
+          continue;
+        await compactions.request({
+          conversationId: saved.conversationId,
+          expectedSessionId: observed.sessionId,
+          actorId: saved.actorId,
+          mode: 'auto',
+          operationId: hash([
+            saved.conversationId,
+            observed.sessionId,
+            observed.sourceRevision,
+            saved.revision,
+          ]).slice(0, 64),
+        });
       }
     } catch {
       context.logger.warn('Context efficiency reconciliation remains pending');
