@@ -162,6 +162,8 @@ async function composeOver(
   closers: Array<() => Promise<void> | void>,
 ) {
   const delegationResultStore = vi.fn(() => store.delegationResultStore());
+  // The effective app config the runtime reads settings from.
+  const appConfig: Record<string, unknown> = {};
   const notifications = new NotificationService(
     new EventBus(),
     homeDir,
@@ -192,7 +194,8 @@ async function composeOver(
     eventBus: bus,
     configLoader: {
       getProjectHomeDir: () => homeDir,
-      loadAppConfig: () => ({}),
+      loadAppConfig: () => ({ ...appConfig }),
+      readAppConfigSync: () => ({ ...appConfig }),
     },
     logger: { debug() {}, info() {}, warn() {}, error() {} },
     activeAgents: new Map(),
@@ -399,6 +402,7 @@ async function composeOver(
     publisher,
     delegationResultStore,
     featurePreviews: context.featurePreviews,
+    appConfig,
     shutdown: stopRuntime,
   };
 }
@@ -510,9 +514,9 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     engine: 'claude',
   };
 
-  test('Task recovery reads are preview-gated and scoped to the operator and current Task lead', async () => {
+  test('Task recovery reads follow the setting and are scoped to the operator and current Task lead', async () => {
     support.taskLead = PARENT;
-    const { base, store, featurePreviews } = await setup();
+    const { base, store, appConfig } = await setup();
     const binding = {
       environmentId: 'remote-runner',
       intentDigest: 'private-intent',
@@ -535,10 +539,11 @@ describe('configureRuntimeRoutes: delegated result delivery wiring (#3158)', () 
     expect([off.status, await off.json()]).toEqual([
       404,
       expect.objectContaining({
-        code: 'feature_preview_disabled',
+        code: 'setting_disabled',
+        settingKey: 'peerDelegationRecovery',
       }),
     ]);
-    await featurePreviews.setEnabled('peer-delegation-recovery', true);
+    appConfig.peerDelegationRecovery = true;
     const asAgent = await fetch(url, {
       headers: callerHeaders('sdk-in-process'),
     });

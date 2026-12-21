@@ -1603,8 +1603,9 @@ and whole-home transfer.
 
 `GET /api/tasks/:taskId/remote-delegations` returns up to 20 recent attempts
 for the Task's lead conversation on a personal Station. The read requires
-the Remote delegation recovery preview, the current Station operator in
-person, and access to the Task and conversation. The response is private
+the **Remote delegation recovery** setting (`peerDelegationRecovery`; off, it
+answers `404` with `code: "setting_disabled"`), the current Station operator
+in person, and access to the Task and conversation. The response is private
 and uncached.
 
 Each attempt identifies the original runner and attempt ID and records

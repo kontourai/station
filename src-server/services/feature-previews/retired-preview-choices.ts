@@ -197,3 +197,21 @@ export function keepRetiredPreviewSetting(
     enabled,
   });
 }
+
+/**
+ * The refusal body for an operation whose retired-preview setting is off:
+ * answered with 404, as the preview's own refusal was, and naming where the
+ * operator turns it on.
+ */
+export function retiredPreviewSettingRefusal(
+  settingKey: RetiredPreviewSettingKey,
+  label: string,
+  settingsPlace: string,
+) {
+  return {
+    success: false as const,
+    error: `Turn on ${label} in Settings → ${settingsPlace}.`,
+    code: 'setting_disabled' as const,
+    settingKey,
+  };
+}

@@ -965,11 +965,13 @@ import {
 import { TrustBundleService } from '../../services/evidence/trust-bundle-service.js';
 import { VeritasReadinessService } from '../../services/evidence/veritas-readiness-service.js';
 import { WorkflowSidecarService } from '../../services/evidence/workflow-sidecar-service.js';
-import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
+import { requireFeaturePreview } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  keepRetiredPreviewSetting,
+  retiredPreviewSetting,
+  retiredPreviewSettingRefusal,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
 import { FlowMcpUiEvidenceBridge } from '../../services/flow/flow-mcp-ui-evidence-bridge.js';
@@ -9250,14 +9252,24 @@ export function configureRuntimeRoutes(
     }
   })();
 
-  const peerDelegationRecoveryPreview = isPersonalHost
-    ? context.featurePreviews.bind({
+  // The `peerDelegationRecovery` setting (was the `peer-delegation-recovery`
+  // preview), read at each tracked request and Task read. Personal only.
+  const peerDelegationRecoveryEnabled = isPersonalHost
+    ? retiredPreviewSetting(
+        () => context.configLoader.readAppConfigSync(),
+        'peerDelegationRecovery',
+      )
+    : undefined;
+  if (peerDelegationRecoveryEnabled)
+    keepRetiredPreviewSetting(
+      context.featurePreviews,
+      {
         id: 'peer-delegation-recovery',
         label: 'Remote delegation recovery',
-        description:
-          'Recover portable delegations after this Station restarts. Station checks pending attempts on the paired runner and returns verified results to the calling Task.',
-      })
-    : undefined;
+        settingsPlace: 'Agent runs',
+      },
+      peerDelegationRecoveryEnabled,
+    );
   const peerDelegationRecovery = (() => {
     const eventStore = context.orchestrationEventStore;
     if (!isPersonalHost || !eventStore || !delegationResults) return;
@@ -9304,22 +9316,19 @@ export function configureRuntimeRoutes(
 
   const peerDelegationEvents = context.orchestrationEventStore;
   if (
-    peerDelegationRecoveryPreview &&
+    peerDelegationRecoveryEnabled &&
     peerDelegationRecovery &&
     peerDelegationEvents
   ) {
     context.app.get('/api/tasks/:taskId/remote-delegations', (c) => {
       c.header('Cache-Control', 'private, no-store');
-      const enabled = peerDelegationRecoveryPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
-      if (!enabled)
+      if (!peerDelegationRecoveryEnabled())
         return c.json(
-          new FeaturePreviewDisabledError(
-            'peer-delegation-recovery',
+          retiredPreviewSettingRefusal(
+            'peerDelegationRecovery',
             'Remote delegation recovery',
-          ).refusal,
+            'Agent runs',
+          ),
           404,
         );
       const request = c.req.raw;
@@ -9930,10 +9939,7 @@ export function configureRuntimeRoutes(
       ...(delegationResults ? { delegationResults } : {}),
       peerDelegationRecovery,
       peerDelegationRecoveryEnabled: () =>
-        peerDelegationRecoveryPreview?.select({
-          enabled: () => true,
-          disabled: () => false,
-        }) ?? false,
+        peerDelegationRecoveryEnabled?.() ?? false,
       ...(threadInbox ? { threadInbox } : {}),
       ...(memoryContinuation && threadInbox ? { memoryContinuation } : {}),
       logger: context.logger,

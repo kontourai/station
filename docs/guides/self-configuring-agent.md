@@ -1571,7 +1571,7 @@ link to your conversation was derived or attested, never for a claim.
 
 To require a Git commit on a paired Station, use the
 [prepared request](delegation-attempt-claims.md#recover-a-paired-delegation-after-restart)
-with **Remote delegation recovery** enabled. A verified operator session can
+with the **Remote delegation recovery** setting on. A verified operator session can
 name one offered repository and a full commit in `preparedProject`. After
 a lost reply, check **Remote delegations** before starting different work.
 
