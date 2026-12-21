@@ -1,0 +1,7 @@
+{
+  "revision": "8cff6dc0681ec5b1b5797b5542f1542e0d25535a",
+
+  "notes": [
+    {"path":"docs/guides/e2e-coverage-matrix.md","note":"mobile-chat-composer.spec.ts only updates the citation assertions to the numbered “1 marker and checks focus after Cite; the matrix rows' coverage claims are unchanged.","inputs":["docs/guides/e2e-coverage-matrix.md","tests/mobile-chat-composer.spec.ts"]}
+  ]
+}

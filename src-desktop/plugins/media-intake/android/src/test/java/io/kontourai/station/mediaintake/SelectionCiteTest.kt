@@ -1,8 +1,13 @@
 package io.kontourai.station.mediaintake
 
+import android.os.Looper
+import android.text.InputType
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import android.webkit.ValueCallback
 import android.webkit.WebView
 import org.junit.After
@@ -11,6 +16,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -329,6 +335,79 @@ class SelectionCiteTest {
     for (bad in listOf(null, "", "   ", "x".repeat(SelectionCite.LABEL_MAX + 1), "Cite\nnow", "Cite\rnow", "Cite\tnow", "Cite\u2028now", "Cite\u2029now", "Cite\u0085now", "Cite\u0000")) {
       assertEquals("label ${bad?.let { "\"$it\"" }}", SelectionCite.TITLE, SelectionCite.label(bad))
     }
+  }
+
+  private fun editable() = EditorInfo().apply { inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE }
+  private fun keyboard(view: WebView) = shadowOf(view.context.getSystemService(InputMethodManager::class.java))
+
+  /** A page view that has just had Cite tapped, with the page's reply delivered. */
+  private fun citedView(): PageView {
+    val view = pageView()
+    SelectionCite.setAvailable(view, true)
+    val menu = menuFor(view)
+    val mode = Mode(menu)
+    val callback = SelectionCite.actionMode(view, Chromium(listOf(android.R.id.copy)))
+    callback.onCreateActionMode(mode, menu)
+    assertTrue(callback.onActionItemClicked(mode, menu.getItem(0)))
+    view.replies.single()!!.onReceiveValue("null")
+    return view
+  }
+
+  /** The generated `onCreateInputConnection` override's entry, as Chromium opens a connection for a focused field. */
+  private fun openInput(view: WebView, info: EditorInfo) {
+    KeyboardImageIntake.connection(view, BaseInputConnection(view, true), info)
+    shadowOf(Looper.getMainLooper()).idle()
+  }
+
+  @Test fun theFieldThePageFocusesAfterCiteGetsTheKeyboardOnce() {
+    val view = citedView()
+    assertFalse("nothing is raised before the page focuses a field", keyboard(view).isSoftInputVisible)
+    openInput(view, EditorInfo()) // a connection for no editable field does not use up the tap
+    assertFalse(keyboard(view).isSoftInputVisible)
+
+    openInput(view, editable())
+    assertTrue(keyboard(view).isSoftInputVisible)
+
+    view.context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(view.windowToken, 0)
+    assertFalse(keyboard(view).isSoftInputVisible)
+    openInput(view, editable())
+    assertFalse("one Cite tap raises the keyboard once", keyboard(view).isSoftInputVisible)
+  }
+
+  @Test fun focusWithoutACiteTapOrAfterTheWindowLeavesTheKeyboardAlone() {
+    val plain = pageView()
+    openInput(plain, editable())
+    assertFalse("only a Cite tap arms the keyboard", keyboard(plain).isSoftInputVisible)
+
+    val late = citedView()
+    shadowOf(Looper.getMainLooper()).idleFor(java.time.Duration.ofMillis(SelectionCite.KEYBOARD_WINDOW_MS + 1))
+    openInput(late, editable())
+    assertFalse("a focus long after the tap is not the cite's", keyboard(late).isSoftInputVisible)
+  }
+
+  @Test fun aStaleCiteTapOrADetachedViewArmsNothing() {
+    val view = pageView()
+    SelectionCite.setAvailable(view, true)
+    val menu = menuFor(view)
+    val callback = SelectionCite.actionMode(view, Chromium(listOf(android.R.id.copy)))
+    callback.onCreateActionMode(Mode(menu), menu)
+    val cite = menu.getItem(0)
+    SelectionCite.setAvailable(view, false)
+    callback.onActionItemClicked(Mode(menu), cite)
+    openInput(view, editable())
+    assertFalse("a tap that dispatched nothing raises nothing", keyboard(view).isSoftInputVisible)
+
+    val detached = citedView()
+    KeyboardImageIntake.detached(detached)
+    openInput(detached, editable())
+    assertFalse(keyboard(detached).isSoftInputVisible)
+  }
+
+  @Test fun aNavigatedPageNeverGetsTheKeyboard() {
+    val view = citedView()
+    view.pageUrl = "http://tauri.localhost.attacker/"
+    openInput(view, editable())
+    assertFalse(keyboard(view).isSoftInputVisible)
   }
 
   @Test fun aDetachedViewForgetsThePagesLabel() {

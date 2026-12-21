@@ -69,19 +69,26 @@ const SECTIONS = [
   ['general', 'General'],
   ['workspace', 'Workspace'],
   ['chat-defaults', 'Chat defaults'],
-  ['tools', 'Tools'],
+  ['tools', 'Tools', 'panel'],
   ['views', 'Views'],
   ['pull-requests', 'Pull requests'],
   ['people', 'People'],
-  ['memory', 'Memory'],
-  ['usage', 'Usage'],
-  ['coordinator', 'Coordinator'],
-  ['schedules', 'Schedules'],
-  ['task-connections', 'Task connections'],
-  ['open-factory', 'Factory'],
-  ['open-factory-runs', 'Factory runs'],
+  ['memory', 'Memory', 'panel'],
+  ['usage', 'Usage', 'panel'],
+  ['coordinator', 'Coordinator', 'panel'],
+  ['schedules', 'Schedules', 'panel'],
+  ['task-connections', 'Task connections', 'panel'],
+  ['open-factory', 'Factory', 'panel'],
+  ['open-factory-runs', 'Factory runs', 'panel'],
 ] as const;
 const SECTION_IDS = SECTIONS.map(([id]) => id);
+function sectionHeadingId(section: string) {
+  const anchor = SECTIONS.find(([key]) => key === section)?.[2];
+  return anchor === 'panel'
+    ? `section-${section}-heading`
+    : `section-${section}`;
+}
+
 const ALIASES = {
   'basic-info': 'general',
   brief: 'general',
@@ -237,6 +244,7 @@ function ProjectSettingsEditor({
   const { activeSection, hasSection, hrefForSection, navigateToSection } =
     useSectionNavigation(SECTION_IDS, 'general', {
       scrollOnNavigate: false,
+      focusIdForSection: sectionHeadingId,
       sectionAliases: ALIASES,
     });
   const repository = useProjectPullRequestContext(
@@ -508,6 +516,7 @@ function ProjectSettingsEditor({
     showSelection: !list,
     onNavigate: navigateToSection,
   };
+  const headingId = sectionHeadingId(activeSection);
   const title = SECTIONS.find(([id]) => id === activeSection)?.[1] ?? 'General';
 
   let unavailable: React.ReactNode;
@@ -815,7 +824,7 @@ function ProjectSettingsEditor({
         {!list && (
           <>
             <div className="project-settings__title">
-              <h2 id={`section-${activeSection}`} tabIndex={-1}>
+              <h2 id={headingId} tabIndex={-1}>
                 <CustomizeDetailTitle icon={<SettingsGlyph />} name={title} />
               </h2>
               {!mobile && !unavailable && saveBar}
@@ -829,7 +838,7 @@ function ProjectSettingsEditor({
             {unavailable ?? (
               <fieldset
                 className="project-settings__fields"
-                aria-labelledby={`section-${activeSection}`}
+                aria-labelledby={headingId}
                 disabled={write.pending}
               >
                 {renderSection()}

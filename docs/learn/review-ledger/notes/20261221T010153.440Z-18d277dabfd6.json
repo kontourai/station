@@ -1,0 +1,11 @@
+{
+  "revision": "3b591975a2d7b1c3b808a86a332026308c2c6634",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"settings.md only renamed the Computer access toggle label; linking pages unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/agent-efficiency.md","note":"settings.md only renamed the Computer access toggle label; linking pages unaffected.","inputs":["docs/user/settings.md"]},
+
+    {"path":"docs/guides/feature-previews.md","note":"settings.md only renamed the Computer access toggle label; linking pages unaffected.","inputs":["docs/user/settings.md"]}
+  ]
+}

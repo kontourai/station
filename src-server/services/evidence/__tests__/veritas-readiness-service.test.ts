@@ -610,6 +610,17 @@ describe.skipIf(!process.env.VERITAS_READINESS_E2E_BIN)(
       const bin = process.env.VERITAS_READINESS_E2E_BIN;
       if (!bin) throw new Error('Missing Veritas binary');
       execGitSync(['init', '-q'], { cwd });
+      // Veritas reads HEAD, so the fixture needs a commit before its staged
+      // changes. Identity is this repository's own, and only this empty
+      // commit skips signing.
+      execGitSync(['config', 'user.email', 'veritas-fixture@example.invalid'], {
+        cwd,
+      });
+      execGitSync(['config', 'user.name', 'Veritas Fixture'], { cwd });
+      execGitSync(
+        ['commit', '--allow-empty', '--no-gpg-sign', '-q', '-m', 'initial'],
+        { cwd },
+      );
       writeFileSync(
         join(cwd, 'package.json'),
         JSON.stringify({
