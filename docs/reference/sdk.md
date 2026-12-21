@@ -2661,6 +2661,12 @@ For `updateACPConnection` and `installACPConnectionRegistryEntry` it is the
 third argument. Preserve the confirmed command as the install’s second
 argument when installing a public listing.
 
+Read the built-in Agent’s engine with the same `readTarget` on
+`useConfigQuery` and `useEngineConnectionsQuery` to keep the selection
+and available engines together. For a direct save, pass `requestScope` to
+`useUpdateConfigMutation` in the hook options or as the second argument
+to `updateAppConfig`. The Settings picker stages the choice until Save.
+
 For engine accounts, pass `readTarget` to `useCredentialRecoveryQuery` to
 separate the policy and profile list by Station and account. Pass the same
 `requestScope` to the profile, enrollment, import, application and automatic

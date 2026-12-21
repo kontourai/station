@@ -26,10 +26,12 @@ import {
   useUpdateACPConnectionMutation,
 } from '../query-domains/acpWorkspace';
 import {
+  useConfigQuery,
   useConnectAndMaterializeEngineMutation,
   useCreateAgentDetailedMutation,
   useDeleteAgentMutation,
   useMaterializeEngineAgentMutation,
+  useUpdateConfigMutation,
 } from '../query-domains/agentAdmin';
 import {
   useDeleteAgentConnectionMutation,
@@ -163,6 +165,7 @@ test.each([
   'delete',
   'enable',
   'registry',
+  'binding',
   'native',
   'acp',
   'addCommand',
@@ -189,16 +192,19 @@ test.each([
         }),
       );
     try {
-      const inventory = [
-        'native',
-        'apply',
-        'policy',
-        'removeNative',
-        'verify',
-        'refresh',
-      ].includes(action)
-        ? ['connections']
-        : ['agents'];
+      const inventory =
+        action === 'binding'
+          ? ['config']
+          : [
+                'native',
+                'apply',
+                'policy',
+                'removeNative',
+                'verify',
+                'refresh',
+              ].includes(action)
+            ? ['connections']
+            : ['agents'];
       client.setQueryData(inventory, []);
       const onSuccess = vi.fn();
       const observer = renderHook(
@@ -208,6 +214,7 @@ test.each([
           const remove = useDeleteAgentMutation(options);
           const enable = useMaterializeEngineAgentMutation(options);
           const registry = useConnectAndMaterializeEngineMutation(options);
+          const binding = useUpdateConfigMutation(options);
           const native = useSaveAgentConnectionMutation(options);
           const acp = useUpdateACPConnectionMutation(options);
           const addCommand = useCreateACPConnectionMutation(options);
@@ -229,6 +236,10 @@ test.each([
             delete: () => remove.mutateAsync('writer'),
             enable: () => enable.mutateAsync('claude'),
             registry: () => registry.mutateAsync('kiro-cli'),
+            binding: () =>
+              binding.mutateAsync({
+                builtinAgentEngineConnectionId: engineConnectionId('claude'),
+              }),
             addCommand: () =>
               addCommand.mutateAsync({
                 id: 'custom',
@@ -301,7 +312,7 @@ test.each([
       expect(fetch.mock.calls[0]?.[1]?.method).toBe(
         ['delete', 'removeCommand', 'removeNative'].includes(action)
           ? 'DELETE'
-          : ['native', 'acp', 'policy'].includes(action)
+          : ['native', 'acp', 'policy', 'binding'].includes(action)
             ? 'PUT'
             : 'POST',
       );
@@ -311,6 +322,68 @@ test.each([
     }
   },
 );
+
+test('a failed engine probe refreshes the scoped engine list', async () => {
+  const { client, wrapper, started, release } = delayedMutation(() =>
+    Response.json({ success: false, error: 'Engine unavailable' }),
+  );
+  const key = ['connections', scopeA.apiBase, scopeA.authorityKey, 'engines'];
+  try {
+    client.setQueryData(key, []);
+    const view = renderHook(
+      () => useReconnectACPConnectionMutation({ requestScope: scopeA }),
+      { wrapper },
+    );
+    const pending = view.result.current.mutateAsync('custom');
+    await started;
+    await act(async () => {
+      release();
+      await expect(pending).rejects.toThrow(/Engine unavailable/);
+    });
+    expect(client.getQueryState(key)?.isInvalidated).toBe(true);
+  } finally {
+    client.clear();
+  }
+});
+
+test('the picker cannot recover an old account’s engine from config after a refused read', async () => {
+  const { wrapper, client, fetch, switchAccount } = delayedMutation(() =>
+    Response.json({
+      success: true,
+      data: { builtinAgentEngineConnectionId: 'claude' },
+    }),
+  );
+  try {
+    const view = renderHook(
+      (scope: typeof scopeA) =>
+        useConfigQuery({
+          readTarget: { targetApiBase: scope.apiBase, requestScope: scope },
+          retry: false,
+        }),
+      { wrapper, initialProps: scopeA },
+    );
+    await waitFor(() =>
+      expect(view.result.current.data?.builtinAgentEngineConnectionId).toBe(
+        'claude',
+      ),
+    );
+    fetch.mockResolvedValueOnce(
+      Response.json({ success: false, error: 'denied' }, { status: 403 }),
+    );
+    switchAccount();
+    view.rerender(scopeB);
+    expect(view.result.current.data).toBeUndefined();
+    await waitFor(() => expect(view.result.current.isError).toBe(true));
+    expect(
+      client.getQueryData(['config', scopeB.apiBase, scopeB.authorityKey]),
+    ).toBeUndefined();
+    expect(
+      client.getQueryData(['config', scopeA.apiBase, scopeA.authorityKey]),
+    ).toEqual({ builtinAgentEngineConnectionId: 'claude' });
+  } finally {
+    client.clear();
+  }
+});
 
 test('recovery permissions and account names follow the signed-in account even at the same URL', async () => {
   const { wrapper, client, fetch, switchAccount } = delayedMutation(() =>

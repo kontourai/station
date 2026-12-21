@@ -552,11 +552,15 @@ export function useModelCapabilitiesQuery(config?: QueryConfig<any>) {
 }
 
 export function useConfigQuery(config?: QueryConfig<any>) {
+  const readTarget = captureConnectionReadTarget(config?.readTarget);
   return useApiQuery(
-    ['config'],
+    connectionQueryKey('config', readTarget),
     async () => {
-      const apiBase = await _getApiBase();
-      const response = await authenticatedFetch(`${apiBase}/config/app`);
+      const apiBase = readTarget?.targetApiBase ?? (await _getApiBase());
+      const response = await authenticatedFetch(
+        `${apiBase}/config/app`,
+        ...(readTarget ? [{ requestScope: readTarget.requestScope }] : []),
+      );
       const result = await response.json();
       if (!result.success) {
         throw new Error(result.error);
@@ -635,9 +639,11 @@ export interface UpdateAppConfigResult {
  */
 export async function updateAppConfig(
   config: Partial<AppConfig>,
+  requestScope?: ApiRequestScope,
 ): Promise<UpdateAppConfigResult> {
-  const apiBase = await _getApiBase();
+  const apiBase = requestScope?.apiBase ?? (await _getApiBase());
   const response = await authenticatedFetch(`${apiBase}/config/app`, {
+    requestScope,
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(config),
@@ -657,16 +663,23 @@ export async function updateAppConfig(
 }
 
 export function useUpdateConfigMutation(
-  options?: MutationOptions<UpdateAppConfigResult, Partial<AppConfig>>,
+  options?: AgentWriteOptions<UpdateAppConfigResult, Partial<AppConfig>>,
 ) {
-  return useApiMutation<UpdateAppConfigResult, Partial<AppConfig>>(
-    (config) => updateAppConfig(config),
-    {
-      invalidateKeys: [['config']],
-      onSuccess: options?.onSuccess,
-      onError: options?.onError,
+  const queryClient = useQueryClient();
+  const requestScope = captureConnectionWriteScope(options?.requestScope);
+  return useMutation({
+    mutationKey: ['config-update', requestScope],
+    mutationFn: (config: Partial<AppConfig>) =>
+      updateAppConfig(config, requestScope),
+    onSuccess: (data, variables) => {
+      try {
+        options?.onSuccess?.(data, variables);
+      } finally {
+        void queryClient.invalidateQueries({ queryKey: ['config'] });
+      }
     },
-  );
+    onError: (error, variables) => options?.onError?.(error, variables),
+  });
 }
 
 /**

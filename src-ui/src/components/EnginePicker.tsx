@@ -2,14 +2,7 @@
  * archive#1194: the picker that binds Station's
  * built-in DEFAULT agent to an engine.
  *
- * Where it renders (and why that changed twice): it began as the first-run
- * modal behind `OnboardingGate`'s `setupBannerVariant` gate. archive#1359 retired
- * that call site — chat readiness no longer routes through a chooser — and
- * archive#1441 revived the component as the Settings "Change…" action
- * (`views/settings/BuiltinEngineRow.tsx`), which is now its ONE consumer.
- * That matters for the empty state below: the modal no longer appears on its
- * own, it appears because the user clicked a button, and a button that opens
- * nothing is worse than no button.
+ * Settings stages the choice in its draft. Chat setup saves it immediately.
  *
  * Deliberately does NOT cover `station-voice` ( 2): Voice is a
  * speech-to-speech agent (`voice-session.ts`'s `IS2SProvider`, e.g. Nova
@@ -35,11 +28,11 @@ import {
 import {
   useConfigQuery,
   useEngineConnectionsQuery,
-  useQueryClient,
   useReconnectACPConnectionMutation,
   useUpdateConfigMutation,
 } from '@kontourai/station-sdk';
 import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
 import { useSystemStatus } from '../hooks/useSystemStatus';
 import {
   capableEngineOptions,
@@ -55,6 +48,7 @@ import {
   ResponsiveDialogSurface,
   ResponsiveSurfaceActions,
 } from './ResponsiveDialogSurface';
+import { ErrorState, SkeletonBlock } from './state';
 import './EnginePicker.css';
 
 /**
@@ -126,7 +120,19 @@ export interface EnginePickerProps {
   onTitleChange?: (title: string) => void;
 }
 
-export function EnginePicker({
+export function EnginePicker(props: EnginePickerProps) {
+  const requestScope = useHostRequestAuthorityScope();
+  return (
+    <EngineChoices
+      key={JSON.stringify([requestScope?.apiBase, requestScope?.authorityKey])}
+      {...props}
+      requestScope={requestScope}
+    />
+  );
+}
+
+function EngineChoices({
+  requestScope,
   onChosen,
   onDismiss,
   eyebrow = 'First run',
@@ -135,13 +141,34 @@ export function EnginePicker({
   onSelect,
   variant = 'modal',
   onTitleChange,
-}: EnginePickerProps) {
-  const { data: status } = useSystemStatus();
-  const { data: connections = [] } = useEngineConnectionsQuery();
-  const { data: config } = useConfigQuery();
-  const updateConfig = useUpdateConfigMutation();
+}: EnginePickerProps & {
+  requestScope: ReturnType<typeof useHostRequestAuthorityScope>;
+}) {
+  const status = useSystemStatus();
+  const query = {
+    enabled: !!requestScope,
+    staleTime: 0,
+    refetchOnMount: true,
+    readTarget: requestScope && {
+      targetApiBase: requestScope.apiBase,
+      requestScope,
+    },
+  };
+  const engines = useEngineConnectionsQuery(query);
+  const settings = useConfigQuery(query);
+  const config = settings.data;
+  const connections = engines.data ?? [];
+  const reads = [engines, settings, status];
+  const failed = reads.filter((read) => read.isError);
+  const failedRead = failed.length > 0;
+  const loading = reads.some(
+    (read) => read.isLoading || (read.isFetching && !read.isFetchedAfterMount),
+  );
+  const updateConfig = useUpdateConfigMutation({ requestScope });
 
-  const stationChatReady = status ? isStationChatReady(status) : false;
+  const stationChatReady = status.data
+    ? isStationChatReady(status.data)
+    : false;
   const readyOptions = readyEngineOptions({ stationChatReady, connections });
   // Owner directive (archive#1194): offer ONLY engines that can actually
   // power the assistant. Chat readiness is already decoupled from this
@@ -189,28 +216,11 @@ export function EnginePicker({
   const resolvedSelectedId =
     selectedId !== undefined ? selectedId : computedDefaultId;
 
-  // archive#1549: opening the picker is the moment the user asks the
-  // question, so it is the moment to go and answer it. Probing is already
-  // this connection's own standing job (the ACP probe runs a
-  // spawn+initialize cycle on a cadence); this only asks for one now, so a
-  // row that says "not checked yet" can resolve in place while the modal is
-  // open instead of making the user close it and come back.
-  //
-  // Scoped to rows that are ACTUALLY unresolved and fired ONCE per
-  // connection per mount: a probe is a real child process, and re-firing it
-  // on every render (or for connections whose answer is already known)
-  // would turn an explanation into a spawn loop.
-  // `mutateAsync`, NOT `mutate` with an `onSettled` option:
-  // a `useMutation` observer holds ONE options slot and ONE current mutation,
-  // so a second `mutate(...)` in the same pass overwrites the first's
-  // callbacks and detaches its observer — with two unobserved connections,
-  // only the LAST one's settle handler would ever run and the other row would
-  // read "Checking…" forever, asserting an answer was coming when nothing was
-  // in flight. `mutateAsync` returns the promise for THAT call, so the
-  // bookkeeping is genuinely per connection. It is also referentially stable,
-  // unlike the mutation object, so the effect is not re-run per state change.
-  const { mutateAsync: probeConnection } = useReconnectACPConnectionMutation();
-  const queryClient = useQueryClient();
+  // Each probe starts a process. Run it once per unresolved connection and
+  // track its own promise even when several probes share a mutation observer.
+  const { mutateAsync: probeConnection } = useReconnectACPConnectionMutation({
+    requestScope,
+  });
   const probedRef = useRef<Set<string>>(new Set());
   const [checkingIds, setCheckingIds] = useState<string[]>([]);
   const pendingIds = pendingOptions
@@ -218,28 +228,22 @@ export function EnginePicker({
     .filter((id): id is EngineConnectionId => id !== null)
     .join(',');
   useEffect(() => {
-    if (!pendingIds) return;
+    if (!pendingIds || loading || failedRead || !requestScope?.isCurrent())
+      return;
     for (const id of pendingIds.split(',')) {
       if (probedRef.current.has(id)) continue;
       probedRef.current.add(id);
       setCheckingIds((current) =>
         current.includes(id) ? current : [...current, id],
       );
-      // Success and failure land in the same place on purpose: either the
-      // probe produced an observation (and the refreshed connection list
-      // resolves the row) or it did not (and the row honestly goes back to
-      // "not checked yet"). Neither outcome may leave the row spinning, so
-      // the cleanup hangs off `finally`, never off the success path.
+      // The SDK refreshes engine inventory after a successful or failed probe.
       void Promise.resolve(probeConnection(id))
         .catch(() => undefined)
         .finally(() => {
-          void queryClient.invalidateQueries({
-            queryKey: ['connections', 'runtimes'],
-          });
           setCheckingIds((current) => current.filter((each) => each !== id));
         });
     }
-  }, [pendingIds, probeConnection, queryClient]);
+  }, [pendingIds, probeConnection, requestScope, failedRead, loading]);
 
   // archive#1549: the not-yet-observed rows, shared by both panels below.
   // Rendered as plain rows with no `<input type="radio">` — the absence of a
@@ -276,7 +280,8 @@ export function EnginePicker({
 
   // The title THIS render put on screen, which is not always the one the
   // caller asked for: the none-capable panel answers a different question.
-  const noneCapable = options.length === 0;
+  const noneCapable =
+    requestScope && !failedRead && !loading && options.length === 0;
   const resolvedTitle = noneCapable
     ? pendingOptions.length > 0
       ? 'No connected engine can run the Station agent yet'
@@ -326,6 +331,34 @@ export function EnginePicker({
         {body}
       </ResponsiveDialogSurface>
     );
+
+  if (!requestScope || failedRead || loading) {
+    return shell(
+      <>
+        {!requestScope ? (
+          <ErrorState
+            variant="compact"
+            title="Reconnect to Station to choose an engine"
+          />
+        ) : failedRead ? (
+          <ErrorState
+            variant="compact"
+            title="Couldn't load engine choices"
+            retrying={failed.some((read) => read.isFetching)}
+            onRetry={() => {
+              if (!requestScope.isCurrent()) return;
+              for (const read of failed) void read.refetch();
+            }}
+          />
+        ) : (
+          <SkeletonBlock label="Loading engine choices" />
+        )}
+        <Button variant="secondary" onClick={onDismiss}>
+          Decide later
+        </Button>
+      </>,
+    );
+  }
 
   if (options.length === 0) {
     // Nothing to choose from. This is a REACHABLE steady state once
@@ -399,27 +432,13 @@ export function EnginePicker({
   }
 
   const saving = updateConfig.isPending;
-  // Same guard, whichever chrome renders it. UX audit 2026-09-05 A7: with two
-  // or more capable external engines and no Station model provider, the
-  // resolver has no default (`resolveBuiltinAgentEngineBinding` returns null
-  // when the choice is ambiguous), so no radio is preselected. An enabled
-  // primary in that state saved `builtinAgentEngineConnectionId: null` while
-  // reading "Saving…", left the built-in assistant unrunnable, and the wizard
-  // moved on as if a choice had been made.
-  //
-  // `null` is only "nothing chosen" when NO row carries it. When a Station
-  // model provider is chat-ready, `readyEngineOptions` offers a "Station" row
-  // whose value IS null, and an explicit Station binding is a sticky
-  // first-class config value — so the guard asks whether a null row is on
-  // offer, not whether null is selected. It reads `options` (the array that
-  // renders the radios) rather than `stationChatReady`, so the guard can
-  // never disagree with the rows on screen if the Station row's derivation
-  // changes.
+  // Station is a real option with a null ID. Any selected engine can
+  // disappear during a refresh, including that one.
   const confirmDisabled =
     saving ||
-    (resolvedSelectedId === null &&
-      !options.some((option) => option.connectionId === null));
+    !options.some((option) => option.connectionId === resolvedSelectedId);
   const confirm = () => {
+    if (confirmDisabled || !requestScope.isCurrent()) return;
     if (onSelect) {
       // route the choice through the caller's own draft/save cycle — no
       // network mutation here.
@@ -429,7 +448,11 @@ export function EnginePicker({
     }
     updateConfig.mutate(
       { builtinAgentEngineConnectionId: resolvedSelectedId },
-      { onSuccess: onChosen },
+      {
+        onSuccess: () => {
+          if (requestScope.isCurrent()) onChosen();
+        },
+      },
     );
   };
 
@@ -467,6 +490,9 @@ export function EnginePicker({
       </div>
 
       {pendingRows}
+      {updateConfig.isError ? (
+        <ErrorState variant="compact" title="Couldn't save the engine" />
+      ) : null}
 
       {variant === 'step' ? (
         <ResponsiveSurfaceActions className="first-run-chapter__actions">
