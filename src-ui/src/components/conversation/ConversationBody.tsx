@@ -169,7 +169,7 @@ import { UsageLimitBanner } from '../chat-dock/UsageLimitBanner';
 import { useChatStatusPill } from '../chat-dock/useChatStatusPill';
 import { useSessionWorktreeFacts } from '../chat-dock/useSessionWorktree';
 import { ContextPercentage } from '../conversation-stats/ContextPercentage';
-import { canShowContextCache } from '../conversation-stats/chatUsageSource';
+import { canShowContextCache } from '../conversation-stats/canShowContextCache';
 import ProgressSilenceObservation from '../home/ProgressSilenceObservation';
 import { AgentIcon, agentIconEngineId } from '../icons/AgentIcon';
 import { LazyBoundary } from '../LazyBoundary';

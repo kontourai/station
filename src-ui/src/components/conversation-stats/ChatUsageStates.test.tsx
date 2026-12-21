@@ -16,7 +16,8 @@ import {
 } from '../../connections/station-connection';
 import { installNotificationOpener } from '../../lib/notificationStationOpen';
 import { ChatDetailsUsage, SharedChatUsage } from './ContextPercentage';
-import { canShowContextCache, chatUsageSource } from './chatUsageSource';
+import { canShowContextCache } from './canShowContextCache';
+import { chatUsageSource } from './chatUsageSource';
 
 const scope = {
   apiBase: 'https://usage-station.example.test',
