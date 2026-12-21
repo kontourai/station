@@ -2292,8 +2292,8 @@ and [ToolCallDisplay](../../src-ui/src/components/chat/ToolCallDisplay.tsx).
 [Selection capture](../../src-ui/src/components/chat/citation-selection.ts)
 reads a region's visible text, skipping controls, hidden content and nested
 regions, so a selection that brushes a code block's copy button still cites
-the highlighted words. A selection across two messages is refused. A
-citation keeps a text-quote selector: the words, 32 characters of
+the highlighted words, and keeps a table's cells apart as separate words. A
+selection across two messages is refused. A citation keeps a text-quote selector: the words, 32 characters of
 whitespace-collapsed context on each side, and an offset hint
 ([citations](../../src-ui/src/utils/citations.ts)). Finding it again tries
 the offset, then the single occurrence whose context matches, then the only
