@@ -98,12 +98,13 @@ test('Chats leaves room for Search chats beside the reader at 125% text size', a
     });
     const list = page.getByRole('complementary', { name: 'Chats' });
     const search = list.getByRole('searchbox', { name: 'Search chats' });
-    await expectBrowser(
-      list.getByRole('button', { name: 'New chat', exact: true }),
-    ).toBeVisible();
-    await expectBrowser(
-      list.getByRole('button', { name: 'Row details', exact: true }),
-    ).toBeVisible();
+    for (const name of ['New chat', 'Row details']) {
+      const action = list.getByRole('button', { name, exact: true });
+      await action.click({ trial: true });
+      const box = await action.boundingBox();
+      expect(box!.width, name).toBeGreaterThanOrEqual(44);
+      expect(box!.height, name).toBeGreaterThanOrEqual(44);
+    }
     await expectBrowser(search).toHaveAttribute('placeholder', 'Search chats');
     const space = await search.evaluate((input: HTMLInputElement) => {
       const style = getComputedStyle(input);

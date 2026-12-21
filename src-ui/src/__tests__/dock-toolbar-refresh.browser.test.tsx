@@ -28,6 +28,7 @@ const fixture = `
   import React from 'react';
   import {createRoot} from 'react-dom/client';
   import {QueryClient, QueryClientProvider} from '@tanstack/react-query';
+  import {ChatWorkspacePreviewContext, DEFAULT_CHAT_WORKSPACE_PREVIEW} from './src-ui/src/app-shell/chat-workspace-preview';
   import {ChatDockInboxPanel} from './src-ui/src/components/chat-dock/ChatDockInboxPanel';
   import {MobileInboxPanel} from './src-ui/src/components/chat-dock/MobileInboxPanel';
   import {useListRefresh} from './src-ui/src/components/refresh/ListRefresh';
@@ -88,7 +89,11 @@ const fixture = `
     };
     createRoot(document.getElementById('root')).render(
       <QueryClientProvider client={new QueryClient()}><NavigationProvider><ToastProvider>
-        {mobile ? <Phone {...props} /> : <Desktop {...props} maxWidth={maxWidth} onNewChat={() => {}} />}
+        {mobile ? <Phone {...props} /> : (
+          <ChatWorkspacePreviewContext.Provider value={{...DEFAULT_CHAT_WORKSPACE_PREVIEW, enabled: maxWidth !== undefined}}>
+            <Desktop {...props} maxWidth={maxWidth} onNewChat={() => {}} />
+          </ChatWorkspacePreviewContext.Provider>
+        )}
       </ToastProvider></NavigationProvider></QueryClientProvider>,
     );
   };
@@ -150,7 +155,10 @@ async function open(
     },
     { mobile, maxWidth },
   );
-  await page.getByRole('button', { name: /^Review the inbox\b/ }).waitFor();
+  await page
+    .getByRole('button')
+    .filter({ has: page.getByText('Review the inbox', { exact: true }) })
+    .waitFor();
   return fixtureResult;
 }
 
@@ -217,8 +225,31 @@ test('keyboard resizing gives search a separate line only in a narrow dock', asy
     const edge = page.getByRole('separator', { name: 'Resize chats column' });
     const search = page.getByRole('searchbox', { name: 'Search chats' });
     const scope = page.getByRole('combobox', { name: 'Scope for Chats' });
+    await page.evaluate(() => {
+      document.documentElement.dataset.density = 'compact';
+      document.documentElement.style.setProperty('--st-font-scale', '1.25');
+    });
     await edge.press('Home');
     await expectBrowser(edge).toHaveAttribute('aria-valuenow', '240');
+    await expectBrowser(
+      page.getByRole('button', { name: 'Row details' }),
+    ).toBeVisible();
+    const label = await scope.evaluate((select: HTMLSelectElement) => {
+      const style = getComputedStyle(select);
+      const context = document.createElement('canvas').getContext('2d')!;
+      context.font = style.font;
+      const text = select.selectedOptions[0]!.text;
+      return {
+        text,
+        available:
+          select.clientWidth -
+          parseFloat(style.paddingLeft) -
+          parseFloat(style.paddingRight),
+        required: context.measureText(text).width,
+      };
+    });
+    expect(label.text).toBe('All work');
+    expect(label.available).toBeGreaterThanOrEqual(label.required);
     const narrow = await search.boundingBox();
     expect(narrow!.width).toBeGreaterThan(180);
     expect(narrow!.y + narrow!.height).toBeLessThanOrEqual(

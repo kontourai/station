@@ -262,6 +262,7 @@
 }
 .chat-dock-inbox__scope--inline select {
   width: 100%;
+  padding-inline-start: var(--k-space-2);
   text-overflow: ellipsis;
 }
 
@@ -306,7 +307,7 @@
 
 .chat-dock-inbox__toolbar {
   flex-wrap: wrap;
-  padding: var(--k-space-3);
+  padding: var(--k-space-3) var(--k-space-2);
   border-bottom: 1px solid var(--k-line);
 }
 
@@ -317,7 +318,7 @@
 .chat-dock-inbox__tools {
   display: flex;
   align-items: center;
-  gap: inherit;
+  gap: var(--k-space-1);
   max-inline-size: 100%;
 }
 
@@ -335,7 +336,8 @@
 .chat-dock-inbox__group--collapsed + .chat-dock-inbox__group--collapsed {
   margin-block-start: 0;
 }
-.chat-dock-inbox__tools > button {
+/* New chat sits inside a tooltip trigger. Keep both icon targets full size. */
+.chat-dock-inbox__tools :is(.new-chat-action, .action-overflow__trigger) {
   min-inline-size: 44px;
   min-block-size: 44px;
 }
