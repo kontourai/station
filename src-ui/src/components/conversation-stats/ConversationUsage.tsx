@@ -19,7 +19,7 @@ import {
 } from '../../lib/cost-formatting';
 import { Button } from '../Button';
 import { BrandIcon } from '../icons/BrandIcon';
-import { EngineGlyph } from '../icons/Glyph';
+import { ArrowDownGlyph, ChartGlyph, EngineGlyph, glyph } from '../icons/Glyph';
 import { pairedStationName } from '../StationRunLabel';
 import { ErrorState, SkeletonBlock } from '../state';
 import { UsageViewChart } from '../usage-stats/UsageViewChart';
@@ -41,6 +41,8 @@ function who(node: ThreadUsageNode): string {
   const kind = node.kind === 'engine-subagent' ? 'subagent' : 'delegated task';
   return node.title ? `${node.title} · ${kind}` : (node.kindLabel ?? kind);
 }
+
+const TableGlyph = glyph('M2 3h12v10H2zM2 6.5h12M2 10h12M7 6.5V13');
 
 function tokenSplit(stats: ConversationStatsResponse) {
   const cache = providerPromptCacheInclusivity(stats.measurement?.provider);
@@ -125,6 +127,17 @@ export function ConversationUsage({
         )
       : [];
   const treeTotal = tree?.total.tokens.totalTokens;
+  const legend = [
+    {
+      label: 'New input',
+      value:
+        stats.inputTokens === undefined && stats.cacheWriteTokens === undefined
+          ? undefined
+          : (stats.inputTokens ?? 0) + (stats.cacheWriteTokens ?? 0),
+    },
+    { label: 'Output', value: stats.outputTokens },
+    { label: 'Reused from cache', value: stats.cacheReadTokens },
+  ];
   const hasSplit = measuredSegments.length > 0;
   const modelIds = Object.keys(stats.modelStats ?? {});
   const singleModel =
@@ -134,7 +147,7 @@ export function ConversationUsage({
   const missing = [
     !hasContext && 'Context size',
     !hasSplit && !byEngine && 'Tokens',
-    !singleModel && modelIds.length === 0 && 'Models',
+    modelIds.length === 0 && 'Models',
     stats.estimatedCost === undefined && reported.length === 0 && 'Cost',
     !accountKind && 'Account limits',
   ].filter(Boolean);
@@ -143,13 +156,30 @@ export function ConversationUsage({
   return (
     <div className="conversation-usage">
       <h4>This chat used</h4>
-      <dl className="chat-details-usage__totals">
-        {!byEngine && (
-          <div>
-            <dt>Tokens</dt>
-            <dd>{formatMeasuredTokens(total)}</dd>
+      <dl className="conversation-usage__summary">
+        <div>
+          <dt>Tokens</dt>
+          <dd>
+            {byEngine ? 'Reported by engine' : formatMeasuredTokens(total)}
+          </dd>
+        </div>
+        {(costs.length > 0 || accountKind !== 'model') && (
+          <div
+            className={
+              costs.length > 1 ? 'conversation-usage__costs' : undefined
+            }
+          >
+            <dt>Cost</dt>
+            <dd>
+              {costs.join(' · ') ||
+                (stats.estimatedCost !== undefined && !showEstimates
+                  ? 'Estimates hidden'
+                  : 'Not reported')}
+            </dd>
           </div>
         )}
+      </dl>
+      <dl className="conversation-usage__counts">
         <div>
           <dt>Turns</dt>
           <dd>{stats.turns.toLocaleString()}</dd>
@@ -158,12 +188,6 @@ export function ConversationUsage({
           <dt>Tool calls</dt>
           <dd>{stats.toolCalls.toLocaleString()}</dd>
         </div>
-        {(costs.length > 0 || accountKind !== 'model') && (
-          <div>
-            <dt>Cost</dt>
-            <dd>{costs.join(' · ') || 'Not reported'}</dd>
-          </div>
-        )}
       </dl>
       {sparse && !byEngine && missing.length > 0 && (
         <section aria-label="Unreported usage">
@@ -226,7 +250,7 @@ export function ConversationUsage({
             aria-pressed={!table}
             onClick={() => setTable(false)}
           >
-            Chart
+            <ChartGlyph /> Chart
           </Button>
           <Button
             size="sm"
@@ -234,7 +258,7 @@ export function ConversationUsage({
             aria-pressed={table}
             onClick={() => setTable(true)}
           >
-            Table
+            <TableGlyph /> Table
           </Button>
         </fieldset>
       )}
@@ -282,7 +306,10 @@ export function ConversationUsage({
           </dl>
         ) : (
           <>
-            <div className="usage-chart__track" aria-hidden="true">
+            <div
+              className="usage-chart__track conversation-usage__split"
+              aria-hidden="true"
+            >
               {measuredSegments.map((part) => (
                 <span
                   key={part.label}
@@ -297,37 +324,44 @@ export function ConversationUsage({
               ))}
             </div>
             <dl className="chat-details-usage__totals">
-              <div>
-                <dt>
-                  {stats.cacheWriteTokens === undefined
-                    ? 'New input'
-                    : 'New input (includes cache write)'}
-                </dt>
-                <dd>
-                  {formatMeasuredTokens(
-                    stats.inputTokens === undefined &&
-                      stats.cacheWriteTokens === undefined
-                      ? undefined
-                      : (stats.inputTokens ?? 0) +
-                          (stats.cacheWriteTokens ?? 0),
-                  )}
-                </dd>
-              </div>
-              <div>
-                <dt>Output</dt>
-                <dd>{formatMeasuredTokens(stats.outputTokens)}</dd>
-              </div>
-              <div>
-                <dt>Reused from cache</dt>
-                <dd>{formatMeasuredTokens(stats.cacheReadTokens)}</dd>
-              </div>
+              {legend.map(({ label, value }, index) => (
+                <div key={label}>
+                  <dt>
+                    {value !== undefined && (
+                      <span
+                        className="usage-chart__bar"
+                        aria-hidden="true"
+                        data-color={index}
+                      />
+                    )}
+                    {label}
+                  </dt>
+                  <dd>{formatMeasuredTokens(value)}</dd>
+                </div>
+              ))}
             </dl>
-            {stats.cacheWriteTokens !== undefined && (
-              <p>New input includes cache writes.</p>
-            )}
+            {stats.cacheWriteTokens !== undefined &&
+              stats.cacheWriteTokens > 0 && (
+                <p>New input includes cache writes.</p>
+              )}
           </>
         ))}
-      {rows.length === 0 && singleModel && <p>All on {singleModel}</p>}
+      {rows.length === 0 && singleModel && (
+        <details className="conversation-usage__model" key={modelIds[0]}>
+          <summary>
+            <ArrowDownGlyph />
+            Model
+            <span>{singleModel}</span>
+          </summary>
+          <textarea
+            aria-label="Model ID"
+            value={modelIds[0]}
+            readOnly
+            rows={2}
+            onFocus={(event) => event.currentTarget.select()}
+          />
+        </details>
+      )}
       {treeLoading && (
         <SkeletonBlock count={1} label="Loading usage by agent" />
       )}
@@ -378,6 +412,7 @@ export function ConversationUsage({
           ) : (
             <UsageViewChart
               label="Usage by agent"
+              showValues
               marks={rows.map((node) => {
                 const value = node.own?.totalTokens;
                 const share =
@@ -411,7 +446,10 @@ export function ConversationUsage({
         (averageCost !== undefined &&
           (showEstimates || costSource === 'reported'))) && (
         <details>
-          <summary>More</summary>
+          <summary>
+            <ArrowDownGlyph />
+            More
+          </summary>
           <dl className="chat-details-usage__totals">
             {average && (
               <div>
