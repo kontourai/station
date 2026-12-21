@@ -67,12 +67,10 @@ const DIALOG_ID = /^d[0-9]{1,12}$/;
 const PROMPT_TEXT_MAX = 4_096;
 const CONSOLE_AFTER = /^(0|[1-9][0-9]{0,14})$/;
 const TARGET_ID = /^lt_[0-9a-f-]{36}$/;
+/** A composition without Browser zoom, appearance and person control. */
 const EXPERIENCE_DISABLED = {
   success: false,
-  error: 'Enable Browser experience in Settings → Advanced → Feature previews.',
-  code: 'feature_preview_disabled',
-  previewId: 'browser-experience',
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+  error: 'Browser zoom, appearance and control are not available here.',
 } as const;
 
 interface CapturedView {
@@ -86,12 +84,10 @@ const sameView = (a: CapturedView, b: CapturedView) =>
   a.viewport.height === b.viewport.height &&
   (a.zoomFactor ?? 1) === (b.zoomFactor ?? 1);
 
+/** A composition without Browser recording and network diagnostics. */
 const ARTIFACTS_DISABLED = {
   success: false,
-  error: 'Enable Browser artifacts in Feature previews.',
-  code: 'feature_preview_disabled',
-  previewId: 'browser-artifacts',
-  settingsPath: '/settings?view=feature-previews&highlight=feature-previews',
+  error: 'Browser recording and network diagnostics are not available here.',
 } as const;
 
 /** A Project as the routes see it: canonical ID plus its current slug. */

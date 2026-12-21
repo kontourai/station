@@ -184,7 +184,7 @@ or native shell.
 
 ## Browser shortcuts
 
-With the Browser experience Feature Preview enabled, Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod means Command on macOS and Control elsewhere.
+Mod+Shift+J opens or focuses Browser from Coding. When Browser has focus, Mod+L focuses the address, Mod+R reloads, Mod+Shift+R reloads without cache, Mod+[/] moves through history, and Alt+Left/Right moves through history on non-macOS platforms. Mod+=, Mod+- and Mod+0 change or reset page zoom. Mod means Command on macOS and Control elsewhere.
 
 With this preview on in the desktop app, **Mod+T** opens a Browser tab and
 **Mod+Shift+T** reopens one. **Mod+W** asks before ending the selected Browser session for everyone.
@@ -197,8 +197,7 @@ Mod+Shift+S takes a Browser screenshot even with the preview off and while the l
 ## Device commands
 
 With a Device pane focused, Mod+Shift+S saves its screenshot, including while
-the streamed keyboard input has focus. With **Browser experience** enabled,
-the command palette offers the same Capture and more-actions entries as the
+the streamed keyboard input has focus. The command palette offers the same Capture and more-actions entries as the
 pane, plus Home, Back (Android), Rotate, Take control and Hand control back to
 agent. Actions use the pane's current host, session, permissions and busy state.
 Commands retire when focus leaves the pane or the pane closes. Tab leaves the

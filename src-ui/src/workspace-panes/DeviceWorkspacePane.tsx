@@ -1047,20 +1047,19 @@ function DeviceStage({
   const narrow = useNarrowViewport();
   const [captureError, setCaptureError] = useState(false);
   const previews = useFeaturePreviewsQuery(requestScope.apiBase);
-  const deviceLoopEnabled =
-    previews.data?.some(
-      (preview) => preview.id === 'device-developer-loop' && preview.enabled,
-    ) === true;
+  // Graduated on 2026-12-21. A Station from before then still lists each
+  // preview and refuses its requests while it is off.
+  const graduated = (id: string) =>
+    previews.data !== undefined &&
+    !previews.data.some((preview) => preview.id === id && !preview.enabled);
+  const deviceLoopEnabled = graduated('device-developer-loop');
   const canRecord =
     !!projectSlug &&
     deviceLoopEnabled &&
     previews.data?.some(
       (preview) => preview.id === 'walkthroughs' && preview.enabled,
     ) === true;
-  const experienceEnabled =
-    previews.data?.some(
-      (preview) => preview.id === 'browser-experience' && preview.enabled,
-    ) === true;
+  const experienceEnabled = graduated('browser-experience');
   const [pickingTask, setPickingTask] = useState(false);
   const [recording, setRecording] = useState<{
     taskId: string;
@@ -1187,11 +1186,7 @@ function DeviceStage({
           ? { projectSlug }
           : undefined
       }
-      agentActionsEnabled={
-        previews.data?.some(
-          (preview) => preview.id === 'browser-experience' && preview.enabled,
-        ) === true
-      }
+      agentActionsEnabled={experienceEnabled}
       fit={{
         aspect: DEVICE_PLACEHOLDER_ASPECT[platform],
         cornerRadius: (box) => deviceCornerRadius(platform, box),

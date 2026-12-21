@@ -1085,7 +1085,7 @@ generation (agent-capable requests read it only under `browserEvaluate`), and
 the registry's `captureScreenshot` serves the pane's screenshot, one capture
 in flight per session.
 
-The default-off Browser artifacts preview also binds `browser-network-log.ts`,
+Browser artifacts also bind `browser-network-log.ts`,
 which retains bounded, redacted request metadata in memory per generation.
 `browser-pick.ts` inspects a viewport point in an isolated world and captures
 an optional target PNG crop after checking page identity. The Browser pane's
@@ -1128,8 +1128,8 @@ view/input/control decisions; absent authority fails closed.
 **Agent feedback.** Device automation publishes accepted tap/swipe geometry in
 the producer's shown-pixel input space, including rotation, and publishes
 non-spatial keyboard/app activity without input text, URLs or app identifiers.
-Both require the Browser experience preview and the current surface/control
-fence. The hub retains at most twelve events per kind of feedback. The existing
+Both require a personal host (Browser experience, formerly a Feature Preview)
+and the current surface/control fence. The hub retains at most twelve events per kind of feedback. The existing
 frames route negotiates `agentActions=2` for activity plus geometry; version 1
 keeps its old geometry-only payload. A viewer falls back to version 1 only when
 the host returns HTTP 400 with `invalid-request` and either names

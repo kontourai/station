@@ -21,7 +21,7 @@ vi.mock('../../../contexts/ApiBaseContext', () => ({
   useHostRequestAuthorityScope: () => null,
 }));
 vi.mock('../../../hooks/useSurfaceVisibilityFlags', () => ({
-  useSurfaceVisibilityFlags: () => new Set(['browser-experience']),
+  useSurfaceVisibilityFlags: () => new Set(),
 }));
 vi.mock('../../../live-surface/LiveSurfaceCanvas', () => ({
   LiveSurfaceCanvas: () => <div data-testid="live-canvas" />,

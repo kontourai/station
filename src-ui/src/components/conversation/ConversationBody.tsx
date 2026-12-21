@@ -2504,7 +2504,7 @@ function LiveConversationBody({
       {displayedTranscriptMessages.length > 0 && (
         <BoundBrowserActivityProvider
           enabled={visibilityFlags.has('inline-browser-activity')}
-          experienceEnabled={visibilityFlags.has('browser-experience')}
+          experienceEnabled
           apiBase={apiBase}
           requestScope={mentionRequestScope}
           routeKind={station?.routeKind}

@@ -4249,6 +4249,10 @@ export function configureRuntimeRoutes(
     '/api/feature-previews',
     createFeaturePreviewRoutes(context.featurePreviews, context.logger, {
       hostSettings,
+      // The Browser and Device panes' host: never a shared tenant.
+      personalHost:
+        hostedTenantRegistry === undefined &&
+        !isHostedTenantExecutionRequired(),
       coordinatorNotes:
         servesCoordinatorSession({
           hosted: hostedTenantRegistry !== undefined,
@@ -5891,19 +5895,10 @@ export function configureRuntimeRoutes(
   // never a shared tenant: neither is mounted on a hosted deployment.
   const isPersonalHost =
     !hostedTenantRegistry && !isHostedTenantExecutionRequired();
-  const browserExperiencePreview = isPersonalHost
-    ? context.featurePreviews.bind({
-        id: 'browser-experience',
-        label: 'Browser experience',
-        description:
-          'Try Browser zoom and appearance, Device commands, and visible agent actions in both panes.',
-      })
-    : undefined;
-  const browserExperienceEnabled = () =>
-    browserExperiencePreview?.select({
-      enabled: () => true,
-      disabled: () => false,
-    }) === true;
+  // Browser zoom and appearance, Device commands and visible agent actions
+  // (graduated from the `browser-experience` preview on 2026-12-21): served
+  // wherever the Browser pane is, on a personal host.
+  const browserExperienceEnabled = () => isPersonalHost;
   const mediaTools = context.mediaTools;
   const localMediaPreviews = isPersonalHost
     ? bindLocalMediaPreviews(context.featurePreviews)
@@ -11477,17 +11472,9 @@ export function configureRuntimeRoutes(
     const authorizeBrowserProject =
       createBrowserProjectAuthorizer(browserAccess);
     browserProjectAuthorizer = authorizeBrowserProject;
-    const browserArtifactsPreview = context.featurePreviews.bind({
-      id: 'browser-artifacts',
-      label: 'Browser artifacts',
-      description:
-        'Try Browser annotations, recording and network diagnostics.',
-    });
-    const browserArtifactsEnabled = () =>
-      browserArtifactsPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      });
+    // Annotation, chat attachment, recording and network diagnostics
+    // (graduated from the `browser-artifacts` preview on 2026-12-21).
+    const browserArtifactsEnabled = () => true;
     const recordingLimiter = new RecordingLimiter();
     browserService = createBrowserService({
       stationHome: context.configLoader.getProjectHomeDir(),

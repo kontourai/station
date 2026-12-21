@@ -456,8 +456,7 @@ internal principal, an Agent-tool marker, a delegation device) reads it only
 where the Project allows **Let agents run JavaScript in this Project's pages**;
 otherwise it is refused `403`. Agents have no console tool.
 
-With the **Browser artifacts** Feature Preview enabled, the **Network**
-drawer shows requests for the current browser generation, starting when the
+The **Network** drawer shows requests for the current browser generation, starting when the
 drawer or agent tool first reads it. Filter it to failed requests or XHR and
 Fetch requests. Station keeps at most 500 entries
 in memory and discards them when capture stops. It records request method,
@@ -497,7 +496,7 @@ and, where the viewer's clipboard accepts PNGs, **Copy image**. With Browser
 artifacts enabled, **Attach to chat** adds it and its provenance through the same
 intake path.
 
-With **Browser artifacts** enabled, **Capture → Record** starts a
+**Capture → Record** starts a
 silent Browser clip. The indicator stays visible while capturing; **Stop
 recording** finishes it, and **Save clip** downloads a WebM. Capture also stops
 at 30 seconds, 300 frames or 64 MiB of raw JPEGs and encodes the frames captured so far. A first frame over the byte limit is refused. The encoded
@@ -626,9 +625,10 @@ handoff, annotations/recordings, document preview and connection admission remai
 separate acceptance work under #90. The epic must remain open until its remaining
 behavior and platform receipts exist.
 
-### Browser experience preview
+### Browser experience
 
-The preview also enables Device commands and visible agent action feedback.
+Browser experience (formerly a Feature Preview) also offers Device commands and
+visible agent action feedback on a personal host.
 Accepted taps and swipes use the same shown-pixel viewport as device input,
 including rotation. Keyboard and app actions use brief status messages with no
 typed text, key values, app IDs or URLs. Neither an accepted input packet nor a
@@ -637,12 +637,11 @@ status messages expire after 2.5 seconds and do not replay after reconnection.
 The frame query `agentActions=2` requests both bounded streams (twelve events
 each). Version 1 remains geometry-only for older viewers. New viewers fall back
 to version 1 on a typed refusal of the newer action query; other failures keep
-their normal denied, unavailable or reconnecting behavior. Turning the preview
-off suppresses both streams. Reduced motion disables the tap animation.
+their normal denied, unavailable or reconnecting behavior. Reduced motion disables the tap animation.
 
-Enable **Browser experience** in Feature Previews to try per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with the preview off or focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
+Browser experience offers per-tab zoom, page appearance, the Float over chat button, Browser shortcuts, and the agent action overlay. A Station released before December 21, 2026 offers them only while its **Browser experience** Feature Preview is on. Appearance uses the same browser emulation operation as the agent color-scheme tool. The driver chip opens recent session actions. Screenshot to chat is a separate action that attaches to the active chat for the same Project. Mod+Shift+S opens the screenshot view, including with focus in the live page. See [keyboard shortcuts](../guides/keyboard-shortcuts.md#browser-shortcuts). Find in page is not currently supported on the streamed host.
 
-A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. With Browser artifacts enabled, viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
+A current device paired by the operator can view Browser sessions and agent reveals within its granted scope. Viewing includes element picking, which reads attributes and selected computed styles; Station redacts the attribute excerpt. It also includes bounded, redacted network metadata without request or response headers or bodies. The Browser access response identifies this standing as `operator-device`, separately from `operator` and `project-admin`. Viewing does not grant drive authority; an operator or Project administrator must have the separate authority and scope needed to control a session. A stale credential or missing Project standing is reported in the pane.
 
 ## Devices
 

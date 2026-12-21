@@ -11722,8 +11722,9 @@ reachability or that the review was addressed. Tags and blobs remain claims.
 resolve to the exact current passing evaluation. A passing gate linked only
 to another Task stays claimed. Receipt references remain claims.
 
-Browser artifact routes on personal hosts require the `browser-artifacts`
-feature preview and Browser view authority:
+Browser artifact routes on personal hosts require Browser view authority
+(they graduated from the `browser-artifacts` Feature Preview on December 21,
+2026):
 
 - `POST /api/browser/sessions/:browserSessionId/pick` takes target viewport
   coordinates `{x, y, generation, screenshot?}`. It returns element metadata

@@ -83,8 +83,7 @@ opens Feature previews; it needs a Project, **Device developer loop** and
   disconnecting everyone. Return a reservation separately in **Device lab**.
 
 Mod+Shift+S saves a screenshot while this pane has focus, including from its
-keyboard input. With **Browser experience** enabled, the command palette also
-offers this device's menu actions, hardware controls, Take control and Hand
+keyboard input. The command palette also offers this device's menu actions, hardware controls, Take control and Hand
 control back to agent. Commands follow current permissions and input liveness;
 focus another pane to leave this device's command scope. Tab leaves the streamed
 screen without sending a key to the device.

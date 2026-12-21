@@ -256,6 +256,50 @@ describe('feature preview routes', () => {
     ]);
   });
 
+  test('previews retired on 2026-12-21 read as on for older clients, cannot be changed, and Browser entries appear only on a personal host', async () => {
+    const registry = registryWithConsumer();
+    const read = async (personalHost: boolean) =>
+      (
+        (await (
+          await createFeaturePreviewRoutes(registry, logger, {
+            personalHost,
+          }).request('/')
+        ).json()) as {
+          data: { id: string; enabled: boolean; graduated?: boolean }[];
+        }
+      ).data;
+    const everywhere = [
+      'draft-references',
+      'adaptive-skill-questions',
+      'global-find',
+      'conversation-mcp',
+      'apps-library',
+      'hidden-warnings',
+      'attention-snooze',
+      'conversation-resolution',
+    ];
+    const personal = ['browser-experience', 'browser-artifacts'];
+    const hosted = await read(false);
+    for (const id of everywhere)
+      expect(hosted).toContainEqual(
+        expect.objectContaining({ id, enabled: true, graduated: true }),
+      );
+    for (const id of personal)
+      expect(hosted.some((entry) => entry.id === id)).toBe(false);
+    const own = await read(true);
+    for (const id of [...everywhere, ...personal]) {
+      expect(own).toContainEqual(
+        expect.objectContaining({ id, enabled: true, graduated: true }),
+      );
+      await expect(registry.setEnabled(id, false)).rejects.toThrow(
+        'is not currently offered',
+      );
+    }
+    const offered = registry.list().map((preview) => preview.id);
+    for (const id of [...everywhere, ...personal])
+      expect(offered).not.toContain(id);
+  });
+
   test('serializes the bound catalog and persists a server-side toggle', async () => {
     const registry = registryWithConsumer();
     const app = createFeaturePreviewRoutes(registry, logger);

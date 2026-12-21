@@ -128,17 +128,36 @@ const GRADUATED_PREVIEWS = [
   },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
 
+/** Graduated with {@link GRADUATED_PREVIEWS}; only a personal host serves them. */
+const PERSONAL_HOST_GRADUATED_PREVIEWS = [
+  {
+    id: 'browser-experience',
+    label: 'Browser experience',
+    description:
+      'Now part of Station, so it stays on. Browser zoom, appearance, shortcuts and visible agent actions.',
+  },
+  {
+    id: 'browser-artifacts',
+    label: 'Browser artifacts',
+    description:
+      'Now part of Station, so it stays on. Browser annotation, recording and network diagnostics.',
+  },
+].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
+
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
 export function createFeaturePreviewRoutes(
   previews: FeaturePreviewRegistry,
   logger: Logger,
   {
     hostSettings = false,
+    personalHost = false,
     coordinatorNotes = false,
     externalSessionHistory,
     chatLogRequests,
   }: {
     hostSettings?: boolean;
+    /** Not a shared tenant: this Station serves the Browser and Device panes. */
+    personalHost?: boolean;
     /** This Station keeps coordinator notes (not hosted, durable store). */
     coordinatorNotes?: boolean;
     /**
@@ -200,6 +219,7 @@ export function createFeaturePreviewRoutes(
   const compatibilityEntries = [
     ...TRANSITIONAL_PREVIEWS,
     ...GRADUATED_PREVIEWS,
+    ...(personalHost ? PERSONAL_HOST_GRADUATED_PREVIEWS : []),
     ...(hostSettings
       ? [
           {
