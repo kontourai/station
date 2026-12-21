@@ -301,6 +301,12 @@ remain pending with bounded deferral; they are not acknowledged as delivered.
 
 ## Compare usage and outcomes honestly
 
+Open **Usage across Stations** and select a provider bar to see its reported
+input and output tokens. Expand **Tokens & costs** to compare all groups,
+including those without token counts. **Partially priced** means that the
+estimate covers only some of the usage. Choose **View receipts** to inspect
+individual records and their rate sources.
+
 Usage views separate engine-reported cost, immutable estimates and optional
 published-rate retail value from account charges, subscription allocation and
 quota. Missing billing or quota remains unknown, including when an engine reports
@@ -331,7 +337,9 @@ read refused in the same captured component, with synthetic owner data. They do
 not establish a live account, installed app or causal savings result. The
 learning comparisons show the current dialogs, with the formatted source time,
 the shared dialog layout and the **Review proposal** step.
-Use them to compare access states. Follow the current review steps above.
+Use them to compare access states. The compaction and usage examples show
+an earlier layout. Automatic compaction now uses a switch, and token and cost
+rows appear under **Tokens & costs**.
 
 ## Run an isolated GitHub repair
 
