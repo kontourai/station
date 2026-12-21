@@ -226,6 +226,12 @@ export function SpatialPin({
           size="sm"
           disabled={replace.isPending || remove.isPending}
           aria-label={`Remove ${referenceLabel(pin.reference)} from canvas`}
+          onMouseDown={(event) => {
+            // WebKit blurs a focused pin before click, dropping it behind overlapping pins.
+            if (event.button !== 0 || !selected) return;
+            event.preventDefault();
+            event.currentTarget.focus({ preventScroll: true });
+          }}
           onClick={() =>
             remove.mutate({ expectedRevision: board.revision, pinId: pin.id })
           }

@@ -23,6 +23,9 @@ type Task = { id: string; projectId: string; title: string };
 
 test.describe
   .serial('Work Board real product journey', () => {
+    // The drag and container-width checks require a fine pointer, even in WebKit.
+    test.use({ isMobile: false, hasTouch: false });
+
     test.beforeAll(() => {
       directory = mkdtempSync(join(tmpdir(), 'station-work-board-'));
     });
@@ -40,6 +43,7 @@ test.describe
     });
 
     test('opens from a Project and persists pins, geometry, title, camera, cleanup, and undo', async ({
+      browserName,
       page,
       authenticatedRequest,
     }) => {
@@ -282,11 +286,16 @@ test.describe
         element.scrollTop = 0;
       });
       await canvas.scrollIntoViewIfNeeded();
-      await page.keyboard.press('Tab');
+      // macOS WebKit includes buttons in keyboard traversal with Option-Tab.
+      const nextControl =
+        browserName === 'webkit' && process.platform === 'darwin'
+          ? 'Alt+Tab'
+          : 'Tab';
+      await page.keyboard.press(nextControl);
       await expect(move).toBeFocused();
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(nextControl);
       await expect(resize).toBeFocused();
-      await page.keyboard.press('Tab');
+      await page.keyboard.press(nextControl);
       await expect(removeProject).toBeFocused();
       await expect(removeProject).toBeInViewport();
       const removeBox = await removeProject.boundingBox();
@@ -392,49 +401,80 @@ test.describe
       await expect(page.getByLabel('Zoom level')).toHaveText('125%');
     });
 
-    test('pins a current Task through its exact Project slug without owner repair', async ({
-      page,
-      authenticatedRequest,
-    }) => {
-      const taskResponse = await authenticatedRequest.post(`${API}/api/tasks`, {
-        data: {
+    test.describe('Touch input', () => {
+      test.use({
+        isMobile: true,
+        hasTouch: true,
+        viewport: { width: 1280, height: 900 },
+      });
+
+      test('pins a current Task through its exact Project slug without owner repair', async ({
+        page,
+        authenticatedRequest,
+      }) => {
+        const taskResponse = await authenticatedRequest.post(
+          `${API}/api/tasks`,
+          {
+            data: {
+              projectId: slug,
+              title: 'Current Work Board task',
+            },
+          },
+        );
+        expect(taskResponse.status(), 'create current Task').toBe(201);
+        const task = (await taskResponse.json()).data as Task;
+        expect(task).toMatchObject({
           projectId: slug,
           title: 'Current Work Board task',
-        },
-      });
-      expect(taskResponse.status(), 'create current Task').toBe(201);
-      const task = (await taskResponse.json()).data as Task;
-      expect(task).toMatchObject({
-        projectId: slug,
-        title: 'Current Work Board task',
-      });
+        });
 
-      await openProjectPane(page, slug, 'Work Board');
-      await expect(
-        page.getByRole('region', { name: 'Personal Work Board' }),
-      ).toBeVisible({ timeout: 20_000 });
-      await page.getByLabel('Reference kind').selectOption('task');
-      await page.getByLabel('Exact reference ID').fill(task.id);
-      await page.getByLabel('Exact Task Project slug').fill(slug);
-      await page.getByRole('button', { name: 'Pin work' }).click();
+        await openProjectPane(page, slug, 'Work Board');
+        await expect(
+          page.getByRole('region', { name: 'Personal Work Board' }),
+        ).toBeVisible({ timeout: 20_000 });
+        await page.getByLabel('Reference kind').selectOption('task');
+        await page.getByLabel('Exact reference ID').fill(task.id);
+        await page.getByLabel('Exact Task Project slug').fill(slug);
+        await page.getByRole('button', { name: 'Pin work' }).tap();
 
-      await expect(
-        page.getByText('Current Work Board task').first(),
-      ).toBeVisible({
-        timeout: 20_000,
+        const list = page.getByRole('list', { name: 'Pinned work in order' });
+        const canvas = page.getByRole('region', { name: 'Spatial canvas' });
+        const board = page.getByRole('region', { name: 'Personal Work Board' });
+        // A wide touch device must exercise the pointer rule independently of
+        // the narrow-pane fallback.
+        expect(
+          await board.evaluate(
+            (el) =>
+              el.clientWidth /
+              parseFloat(getComputedStyle(document.documentElement).fontSize),
+          ),
+        ).toBeGreaterThan(42);
+        for (const width of [1280, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          await expect(list.getByText(task.title, { exact: true })).toBeVisible(
+            { timeout: 20_000 },
+          );
+          await expect(canvas).toBeHidden();
+          await page.getByRole('button', { name: 'Open canvas' }).tap();
+          await expect(
+            canvas.getByText(task.title, { exact: true }),
+          ).toBeVisible();
+          await page.getByRole('button', { name: 'Hide canvas' }).tap();
+          await expect(canvas).toBeHidden();
+        }
+        const resolved = await authenticatedRequest.get(
+          `${API}/api/spatial-board/resolved`,
+        );
+        expect(resolved.status(), 'resolve current Task pin').toBe(200);
+        expect((await resolved.json()).data.pins).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({
+              reference: { kind: 'task', id: task.id, projectId: slug },
+              state: 'current',
+              title: 'Current Work Board task',
+            }),
+          ]),
+        );
       });
-      const resolved = await authenticatedRequest.get(
-        `${API}/api/spatial-board/resolved`,
-      );
-      expect(resolved.status(), 'resolve current Task pin').toBe(200);
-      expect((await resolved.json()).data.pins).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({
-            reference: { kind: 'task', id: task.id, projectId: slug },
-            state: 'current',
-            title: 'Current Work Board task',
-          }),
-        ]),
-      );
     });
   });
