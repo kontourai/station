@@ -58,9 +58,9 @@ before running it. Finding an engine does not sign you in.
 | Junie | Agent Client Protocol | [Junie CLI](https://junie.jetbrains.com/docs/junie-cli.html) |
 | Auggie | Agent Client Protocol | [Auggie](https://docs.augmentcode.com/cli/acp/agent) |
 
-With the **copilot-sdk-engine** Feature Preview on, Station can also run
-GitHub Copilot through its own adapter. See
-[Feature previews](settings.md#feature-previews).
+On a personal Station, Station can also run GitHub Copilot through its own
+adapter, the GitHub Copilot (SDK) engine. Each message spends your Copilot
+requests, and it uses the Copilot CLI's own sign-in.
 
 Any other command that speaks the Agent Client Protocol can be added with the
 custom option under **Add engine**, which also lists the engines publishers

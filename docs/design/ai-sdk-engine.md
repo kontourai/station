@@ -484,7 +484,7 @@ at every consuming branch and never a cached boot value (lines 89–93), but
   (#6647, `durable-agent-conformance.test.ts`, line 284) then fails until the
   engine has a registry entry, which is the intended order.
 - Bind `ai-sdk-engine` in runtime composition, skipped on hosted runtimes for
-  now, like `copilot-sdk-engine` (station-runtime.ts, lines 2413–2425). Add
+  now, as the retired `copilot-sdk-engine` preview was. Add
   its lifecycle record under `config/feature-previews/` and its row in
   [settings](../user/settings.md).
 - Select the engine when an agent is built, not at boot: a small selecting

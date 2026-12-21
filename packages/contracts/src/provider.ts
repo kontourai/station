@@ -756,7 +756,7 @@ export function readApprovalMode(
 export const PROVIDER_ACP = 'acp';
 export const PROVIDER_OLLAMA = 'ollama';
 export const PROVIDER_MUSE = 'muse';
-/** GitHub Copilot through the Copilot SDK (Feature Preview `copilot-sdk-engine`). */
+/** GitHub Copilot through the Copilot SDK (personal Stations). */
 export const PROVIDER_COPILOT_SDK = 'copilot-sdk';
 
 /**

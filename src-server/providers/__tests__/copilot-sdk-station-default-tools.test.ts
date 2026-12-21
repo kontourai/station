@@ -71,7 +71,7 @@ function rig(
   );
   const revoke = vi.fn(realStationToolsMint.revokeStationControlMcpAuth);
   const adapter = new CopilotSdkAdapter({
-    preview: { select: (branches) => branches.enabled() },
+    available: () => true,
     clientFactory: async () => client,
     resolveCliPath: () => '/opt/copilot/bin/copilot',
     env: { COPILOT_HOME: `${cwd}/.copilot-home`, PATH: '/usr/bin' },

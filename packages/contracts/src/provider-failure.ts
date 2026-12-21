@@ -123,6 +123,8 @@ export const ADOPTION_ENGINE_NOT_READY_CODE = 'continuation_engine_not_ready';
  * is off (docs/guides/feature-previews.md). Same code as the HTTP refusal.
  */
 export const FEATURE_PREVIEW_DISABLED_CODE = 'feature_preview_disabled';
+/** This Station never offers the engine (a hosted Station); nothing started. */
+export const ENGINE_NOT_OFFERED_CODE = 'engine_not_offered';
 export const ADOPTION_CONTINUATION_IN_PROGRESS_CODE =
   'adoption_continuation_in_progress';
 /**
@@ -296,6 +298,7 @@ export const PROVIDER_FAILURE_KINDS = {
   [CONVERSATION_CHECKPOINT_MISSING_CODE]: 'conflict',
   [ADOPTION_ENGINE_NOT_READY_CODE]: 'unavailable',
   [FEATURE_PREVIEW_DISABLED_CODE]: 'unavailable',
+  [ENGINE_NOT_OFFERED_CODE]: 'unavailable',
   [ADOPTION_SOURCE_ACTIVE_CODE]: 'busy',
   // A second consumer violates Station's internal queue-ownership invariant.
   async_event_queue_consumer_conflict: 'conflict',

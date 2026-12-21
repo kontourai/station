@@ -708,7 +708,7 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     await adapter.stopSession('hosted');
   });
 
-  it('runs the Copilot SDK engine only through its preview, which a hosted runtime never offers', async () => {
+  it('offers the Copilot SDK engine on a personal runtime and never on a hosted one', async () => {
     home = await createSchemaHome('station-copilot-sdk-runtime-');
     runtime = new StationRuntime({
       projectHomeDir: home,
@@ -726,19 +726,8 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
       (entry: { id: string }) => entry.id === 'copilot-sdk',
     );
     expect(candidate.cli).toBe('copilot');
-    // Off by default: no start, no adoption.
-    expect(adapter.previewEnabled()).toBe(false);
-    expect(candidate.allowed()).toBe(false);
-    await expect(
-      adapter.startSession({
-        threadId: 'copilot-off',
-        provider: 'copilot-sdk',
-        cwd: home,
-      }),
-    ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
-    // A choice made after composition is read at the next operation.
-    await subject.featurePreviews.setEnabled('copilot-sdk-engine', true);
-    expect(adapter.previewEnabled()).toBe(true);
+    // A personal runtime offers it, so native adoption may take it.
+    expect(adapter.available()).toBe(true);
     expect(candidate.allowed()).toBe(true);
     await runtime.shutdown();
     runtime = undefined;
@@ -761,19 +750,14 @@ describe('StationRuntime.initialize() — cold boot with a custom agent (#208)',
     });
     await runtime.initialize();
     const hosted = runtime as any;
-    // Never bound, so the adapter's lazy selector takes the disabled branch.
-    expect(hosted.copilotSdkPreview).toBeUndefined();
-    await expect(
-      hosted.featurePreviews.setEnabled('copilot-sdk-engine', true),
-    ).rejects.toBeInstanceOf(FeaturePreviewNotOfferedError);
-    expect(hosted.copilotSdkAdapter.previewEnabled()).toBe(false);
+    expect(hosted.copilotSdkAdapter.available()).toBe(false);
     await expect(
       hosted.copilotSdkAdapter.startSession({
         threadId: 'copilot-hosted',
         provider: 'copilot-sdk',
         cwd: home,
       }),
-    ).rejects.toMatchObject({ code: 'feature_preview_disabled' });
+    ).rejects.toMatchObject({ code: 'engine_not_offered' });
   });
 
   it('codex tool families: a qualified Codex header credential starts at the family index', async () => {

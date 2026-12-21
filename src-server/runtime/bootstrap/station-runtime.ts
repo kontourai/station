@@ -1365,11 +1365,8 @@ export class StationRuntime {
     },
   });
   // GitHub Copilot through the Copilot SDK (docs/decisions/copilot-sdk-engine.md).
-  // Built here, before the preview registry exists, so it reads the
-  // `copilot-sdk-engine` preview through a lazy selector: until the bind in
-  // the constructor runs, and on a hosted runtime where it never binds,
-  // every selection takes the disabled branch.
-  private copilotSdkPreview: FeaturePreviewSelector | undefined;
+  // It runs the operator's own Copilot CLI and sign-in, so a hosted
+  // multi-tenant runtime never offers it.
   private copilotSdkAdapter = new CopilotSdkAdapter({
     ...this.stationDefaultToolsMcp,
     getConnectionLaunch: async () => ({
@@ -1377,12 +1374,9 @@ export class StationRuntime {
         'copilot-sdk'
       ]?.config?.binaryPath,
     }),
-    preview: {
-      select: (branches) =>
-        this.copilotSdkPreview
-          ? this.copilotSdkPreview.select(branches)
-          : branches.disabled(),
-    },
+    available: () =>
+      !isHostedTenantExecutionRequired() &&
+      !loadHostedTenantRegistryFromEnvironment(),
     logger: {
       warn: (msg: string, context?: unknown) =>
         (this.logger?.warn as ((...a: unknown[]) => void) | undefined)?.(
@@ -2472,14 +2466,6 @@ export class StationRuntime {
           label: 'Codex browser and device tools',
           description:
             'Let Codex Sessions use authorized browser and device tools through a bound channel. New Sessions also get Station Control there instead of a header token, adding about 110 KB of tool definitions to each thread.',
-        });
-        // Runs the operator's own Copilot CLI and sign-in, so a hosted
-        // multi-tenant runtime never offers it.
-        this.copilotSdkPreview = this.featurePreviews.bind({
-          id: 'copilot-sdk-engine',
-          label: 'GitHub Copilot through the Copilot SDK',
-          description:
-            'Add a GitHub Copilot engine that drives your installed Copilot CLI through the Copilot SDK, with Station approvals, rewind and subagent reporting. Each message spends your Copilot requests.',
         });
       }
       // Journal consumers wire after the quarantine notice: the runtime must
@@ -5846,14 +5832,14 @@ export class StationRuntime {
       logger: this.logger,
       timers: this.timers,
       signal: this.nativeEngineAdoptionAbort.signal,
-      // The Copilot SDK engine is adopted only while its preview is on. It
-      // shares the `copilot` CLI with the ACP built-in `copilot`, a separate
+      // The Copilot SDK engine is adopted only where this Station offers it
+      // (never on a hosted Station). It shares the `copilot` CLI with the ACP built-in `copilot`, a separate
       // connection this never touches.
       previewCandidates: [
         {
           id: 'copilot-sdk',
           cli: 'copilot',
-          allowed: () => this.copilotSdkAdapter.previewEnabled(),
+          allowed: () => this.copilotSdkAdapter.available(),
         },
       ],
     }).catch((error: unknown) => {

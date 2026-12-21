@@ -1170,7 +1170,7 @@ captured.
 | Goose | `goose acp` | Agent Client Protocol |
 | Qwen Code | `qwen --acp` | Agent Client Protocol |
 | GitHub Copilot | `copilot --acp` | Agent Client Protocol |
-| GitHub Copilot (SDK) | `copilot` | Native adapter through the Copilot SDK; only with the `copilot-sdk-engine` [Feature Preview](../user/settings.md#feature-previews) on, adopted at startup |
+| GitHub Copilot (SDK) | `copilot` | Native adapter through the Copilot SDK on personal Stations, adopted at startup |
 | Grok Build | `grok agent stdio` | Agent Client Protocol |
 | Mistral Vibe | `vibe-acp` | Agent Client Protocol |
 | Google Antigravity | `agy acp --process-per-session` | Agent Client Protocol; needs Antigravity CLI 1.5.0 or later, and Station names an older install and says to run `agy update` |
@@ -1351,10 +1351,9 @@ still need attention.
 
 An installed engine that Station did not adopt appears under **Found on this
 computer** on Home and Engines. Choose **Add** to bring it into Station.
-With the `copilot-sdk-engine` Feature Preview on,
-it also registers the GitHub Copilot (SDK) engine when `copilot` is on `PATH`.
-The preview registers the engine before its first sign-in check. Turning the
-preview on takes effect at the next start. That engine runs your own Copilot
+On a personal Station
+it also registers the GitHub Copilot (SDK) engine when `copilot` is on `PATH`,
+before its first sign-in check. That engine runs your own Copilot
 CLI and its sign-in, and is separate from the ACP `copilot`
 connection; see [the decision](../decisions/copilot-sdk-engine.md) for what it
 binds and what it does not. Automatic adoption respects an engine's recorded
