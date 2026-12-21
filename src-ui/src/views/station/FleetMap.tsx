@@ -313,7 +313,7 @@ function FleetGraph({ local, hosts, peers, canEnroll }: GraphProps) {
                   >
                     <StationHostIcon local={current} />
                     <span>
-                      <strong>{name}</strong>
+                      <strong>{name}</strong>{' '}
                       <small>
                         {status}
                         {access && host ? ` · ${host.transport}` : ''}
