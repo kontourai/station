@@ -526,7 +526,14 @@ export function OpenFactoryRunDetail({
           <ConfirmModal
             isOpen={policyOpen}
             title="Require review for Task dispatch and resume?"
-            message="Every Task in this Project will need its own approval with this blueprint, agent and model before Station can dispatch or resume it. This replaces any existing review requirement. Turning the preview off will block those operations until you remove the requirement. Existing sessions and direct git operations are unaffected."
+            message="Each Task in this Project will need approval with this blueprint, agent and model. This replaces any current review requirement."
+            details={
+              <p>
+                Turning the preview off blocks dispatch and resume while the
+                requirement is active. Existing sessions and Git commands are
+                unaffected.
+              </p>
+            }
             confirmLabel="Require review"
             pending={applyPolicy.isPending}
             error={applyPolicy.isError ? message(applyPolicy.error) : null}
@@ -535,7 +542,13 @@ export function OpenFactoryRunDetail({
           />
         </section>
       )}
-      {run.attention && !active && <p role="alert">{run.attention.message}</p>}
+      {run.attention && !active && (
+        <ErrorState
+          variant="compact"
+          title="Run stopped"
+          description={run.attention.message}
+        />
+      )}
       {active && run.attention?.code === 'local-turn-claimed' && (
         <p role="status">{run.attention.message}</p>
       )}

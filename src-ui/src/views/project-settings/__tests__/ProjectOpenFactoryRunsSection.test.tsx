@@ -689,6 +689,23 @@ describe('Project settings → Factory runs', () => {
     expect(screen.getByRole('button', { name: 'Cancel run…' })).toBeTruthy();
   });
 
+  test('retries a lost policy read without changing the requirement or launching a run', async () => {
+    s.transport.dropNextResponseTo = `${OPEN_FACTORY_RUNS_API_PATH}/policy`;
+    mount(
+      <ProjectOpenFactoryRunsSection
+        projectId={PROJECT_ID}
+        authority={ui.authority}
+      />,
+    );
+    const title = 'Couldn’t check the Task review requirement';
+    await screen.findByText(title);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry check' }));
+    await waitFor(() => expect(screen.queryByText(title)).toBeNull());
+    expect(runCalls(s, '/policy', 'GET')).toHaveLength(2);
+    expect(runCalls(s, '/policy')).toHaveLength(0);
+    expect(runCalls(s, '/runs')).toHaveLength(0);
+  });
+
   test('a refused request never renders host paths', async () => {
     vi.stubGlobal(
       'fetch',

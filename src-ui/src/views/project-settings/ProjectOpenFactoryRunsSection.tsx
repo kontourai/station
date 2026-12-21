@@ -97,9 +97,19 @@ export function ProjectOpenFactoryRunsSection({
       <div className="open-factory-run content-stack">
         <RehearsalLimits />
         {mode.kind === 'list' && !unsupported && policy.isError && (
-          <p role="alert">
-            Could not check whether this Project requires a Task review.
-          </p>
+          <ErrorState
+            variant="compact"
+            title="Couldn’t check the Task review requirement"
+            description="Station could not check whether this Project requires a Task review."
+            action={
+              <Button
+                disabled={policy.isFetching}
+                onClick={() => void policy.refetch()}
+              >
+                Retry check
+              </Button>
+            }
+          />
         )}
         {mode.kind === 'list' && policy.data?.runId && (
           <section className="open-factory-run__group">
@@ -121,7 +131,7 @@ export function ProjectOpenFactoryRunsSection({
             <ConfirmModal
               isOpen={remove}
               title="Remove the review requirement?"
-              message="Station will allow Task dispatch and resume in this Project without an Open Factory review."
+              message="You’ll be able to dispatch and resume Tasks in this Project without this review."
               confirmLabel="Remove requirement"
               variant="danger"
               pending={clear.isPending}

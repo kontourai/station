@@ -477,10 +477,13 @@ export function OpenFactoryRehearsalSetup({
               <fieldset className="open-factory-run__gate" disabled={locked}>
                 <legend>Local model</legend>
                 <p>
-                  Review checks your local Ollama installation. Launch sends the
-                  worker and stage text, previous results, your answers and
-                  selected change facts to that server. The agent has no tools
-                  or file access.
+                  Review checks local Ollama. The agent has no tools or file
+                  access.
+                </p>
+                <p>
+                  Launch sends Ollama the agent instructions, worker and stage
+                  text, previous results, your answers and selected change
+                  facts.
                 </p>
                 <Field
                   label="Project agent ID"
