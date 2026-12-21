@@ -1,0 +1,11 @@
+{
+  "revision": "90ba699d1be0b8c8a618c3126a970f5a3329cd12",
+
+  "notes": [
+    {"path":"docs/design/shared-task-channels.md","note":"api.md only gained a Computer access subsection; pages that link to it for other routes are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/design/terminal.md","note":"api.md only gained a Computer access subsection; pages that link to it for other routes are unaffected.","inputs":["docs/reference/api.md"]},
+
+    {"path":"docs/guides/integrating-station.md","note":"api.md only gained a Computer access subsection; pages that link to it for other routes are unaffected.","inputs":["docs/reference/api.md"]}
+  ]
+}

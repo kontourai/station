@@ -44,8 +44,18 @@ export function handshakeSummary(samples) {
 
 // One probe reset spans all batches. Its checkpoints are cumulative, never
 // summed. The receipt retains the last verified boundary on an interrupted run.
-export async function sustainedReads(progress, rounds, batch, sample) {
-  const observed = { samples: [], identity: undefined };
+export async function sustainedReads(
+  progress,
+  rounds,
+  batch,
+  sample,
+  { identity = false } = {},
+) {
+  const observed = {
+    samples: [],
+    identity: undefined,
+    ...(identity ? { identitySamples: [] } : {}),
+  };
   let listReads = 0;
   while (progress.observedMs < progress.requestedMs) {
     const index = progress.completedBatches + 1;
@@ -56,6 +66,12 @@ export async function sustainedReads(progress, rounds, batch, sample) {
       index * rounds,
       'missing batch handshakes',
     );
+    if (identity)
+      assert.equal(
+        observed.identitySamples.length,
+        index * rounds,
+        'missing batch identity reads',
+      );
     const checkpoint = await sample();
     assert(
       Number.isFinite(checkpoint.elapsedMs) &&
@@ -71,5 +87,8 @@ export async function sustainedReads(progress, rounds, batch, sample) {
     windowReads: observed.samples.length,
     listReads,
     handshakeMs: handshakeSummary(observed.samples),
+    ...(identity
+      ? { identityMs: handshakeSummary(observed.identitySamples) }
+      : {}),
   };
 }

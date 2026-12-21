@@ -1,0 +1,143 @@
+{
+  "revision": "2835abeb2344c84df0014e667e2c6884daaafde3",
+
+  "notes": [
+    {"path":"docs/architecture/modules/orchestration.md","note":"Checked the new folder classifier, separate root failures, snapshot spacing and durable replay order. The cache is scoped to one build and the timing rule applies only during overflow recovery. Event storage, spill and replay cursors keep their contracts.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Checked the new folder classifier, separate root failures, snapshot spacing and durable replay order. The cache is scoped to one build and the timing rule applies only during overflow recovery. Event storage, spill and replay cursors keep their contracts.","inputs":["docs/architecture/modules/orchestration.md"]},
+
+    {"path":"docs/adr/0010-route-managed-chat-through-orchestration-behind-a-flag.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/adr/0018-sse-is-the-realtime-transport-because-resume-rides-last-event-id.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/acp.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/delegation-attempt-claims.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/reference/skill-experiences.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/concepts.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"examples/self-configuring-agent/README.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/CONTEXT.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"packages/monument/README.md","note":"Compared the overflow branch with SSE resume and the HTTP contracts. Durable frames still precede the snapshot. Changes received during the interval fold into the next reconcile. Normal delivery, session authority, approval ordering, event fields and other endpoints are unchanged.","inputs":["src-server/routes/orchestration/orchestration.ts"]},
+
+    {"path":"docs/guides/development.md","note":"Checked scratch and managed paths with both roots, first-match behavior, unresolved paths and symbolic links. No change to folder creation, isolation, project selection, checkpoint locations, or the configured default.","inputs":["src-server/services/orchestration/no-project-chat-folder.ts"]},
+
+    {"path":"docs/adr/0012-decorate-session-summaries-with-read-time-answerability.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/abstraction-review.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/architecture/modules/runtime-and-infra.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/contexts/agent-runtime/CONTEXT.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/decisions/engine-workload-memory-on-macos.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/approval-posture-server-ordered.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/channel-home-authority.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/connections-onboarding.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/event-content-spill.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/harness-conduit-alignment.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/notification-delivery.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/orchestration-decomposition-map.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/portable-project-identity.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/agent-configuration.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/connections.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/guides/self-configuring-agent.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.png","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/media/inspect-request.webm","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/learn/walkthroughs.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/config.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/env-vars.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/reference/usage-telemetry.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/getting-started.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/user/workspace-checkpoints.md","note":"Only one classifier per list build is shared. We verified owner filtering and folder flags across real HTTP responses. The answerability, request inspection, agent configuration, transcript, task routing and reporting contracts are unchanged, including the existing inspection captures.","inputs":["src-server/services/orchestration/orchestration-service.ts"]},
+
+    {"path":"docs/design/chat-composer.md","note":"The optional classifier supplies the same managed workspace flag and falls back to the single-folder check when absent. It adds no wire fields or persistence and preserves the read-time permission and approval projections.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/guides/development.md","note":"The optional classifier supplies the same managed workspace flag and falls back to the single-folder check when absent. It adds no wire fields or persistence and preserves the read-time permission and approval projections.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/agent-smoke-confidence.md","note":"The optional classifier supplies the same managed workspace flag and falls back to the single-folder check when absent. It adds no wire fields or persistence and preserves the read-time permission and approval projections.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/api.md","note":"The optional classifier supplies the same managed workspace flag and falls back to the single-folder check when absent. It adds no wire fields or persistence and preserves the read-time permission and approval projections.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/contracts.md","note":"The optional classifier supplies the same managed workspace flag and falls back to the single-folder check when absent. It adds no wire fields or persistence and preserves the read-time permission and approval projections.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/sdk.md","note":"The optional classifier supplies the same managed workspace flag and falls back to the single-folder check when absent. It adds no wire fields or persistence and preserves the read-time permission and approval projections.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/session-api.md","note":"The optional classifier supplies the same managed workspace flag and falls back to the single-folder check when absent. It adds no wire fields or persistence and preserves the read-time permission and approval projections.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"The optional classifier supplies the same managed workspace flag and falls back to the single-folder check when absent. It adds no wire fields or persistence and preserves the read-time permission and approval projections.","inputs":["src-server/services/orchestration/orchestration-session-state.ts"]},
+
+    {"path":"docs/reference/station-docs.md","note":"Regenerated and reviewed the shipped SessionQueryModule topic against the canonical source. No change to the reference's retrieval interface or other topic content.","inputs":["src-server/tools/station-docs-content.ts"]}
+  ]
+}

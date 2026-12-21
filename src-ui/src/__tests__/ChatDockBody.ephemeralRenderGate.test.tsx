@@ -283,9 +283,9 @@ describe('ChatDockBody ephemeral render gate (station#1292)', () => {
       start: 0,
     };
     next.onCite(citation, 'touch');
-    // A touch cite leaves the keyboard down: the composer is not focused.
+    // A touch cite focuses the composer too, so the person types on.
     expect(input.insertCitation).toHaveBeenCalledWith(citation, {
-      focus: false,
+      focus: true,
     });
     next.onNewChatFromMessage('quoted question');
     expect(onNewChat).toHaveBeenCalledWith('quoted question');

@@ -1374,7 +1374,9 @@ mod host {
         let Some(origin) = crate::native_active_station_origin(app) else {
             return;
         };
-        let Ok(credential) = crate::native_credential_for_origin(app, &origin) else {
+        // A host-enrolled Station is read only over its pinned listener,
+        // under the binding beside its exact credential (#6019).
+        let Ok(consumer) = crate::pinned_native_consumer::for_origin(app, &origin) else {
             return;
         };
         let Some(installation) =
@@ -1386,8 +1388,13 @@ mod host {
         let Some((after, epoch)) = state.consumer.request(init_consumer(app), &origin) else {
             return;
         };
-        let Some(feed) = read_feed(&origin, &credential, &installation, after, epoch.as_deref())
-        else {
+        let Some(feed) = read_feed(
+            &consumer.target,
+            &consumer.credential,
+            &installation,
+            after,
+            epoch.as_deref(),
+        ) else {
             return;
         };
         let focused = main_window_focused(app);
@@ -1410,17 +1417,16 @@ mod host {
         );
     }
 
-    fn read_feed(
-        origin: &str,
+    /// One read of the feed. The cursor stays keyed by the Station's
+    /// authorized origin; `target` is only where this read goes.
+    pub(crate) fn read_feed(
+        target: &crate::pinned_native_consumer::ConsumerTarget,
         credential: &str,
         installation: &str,
         after: u64,
         epoch: Option<&str>,
     ) -> Option<Feed> {
-        let mut url = url::Url::parse(origin)
-            .ok()?
-            .join("/api/notifications/deliveries")
-            .ok()?;
+        let mut url = target.url("/api/notifications/deliveries")?;
         url.query_pairs_mut()
             .append_pair("after", &after.to_string());
         if let Some(epoch) = epoch {
@@ -1435,7 +1441,7 @@ mod host {
             .header("X-Station-Desktop-Installation", installation)
             .body(Vec::new())
             .ok()?;
-        let agent = crate::native_http_agent();
+        let agent = target.agent(crate::native_http_agent_config());
         let request = agent
             .configure_request(request)
             .timeout_global(Some(REQUEST_TIMEOUT))
@@ -3042,5 +3048,54 @@ mod tests {
             shared.request(|| None, ORIGIN),
             Some((1, Some("run-1".into())))
         );
+    }
+
+    /// The feed reader itself, against the production host's pinned
+    /// listener and authentication middleware (#6019).
+    #[test]
+    fn the_feed_is_read_over_the_pinned_listener_as_the_enrolled_device() {
+        use crate::pinned_host::tests::{station_home, Station};
+        use crate::pinned_native_consumer::tests::{
+            enrolled_with_custody, pinned_target, recording_listener,
+        };
+        use crate::pinned_native_consumer::ConsumerTarget;
+        let home = station_home();
+        let station = Station::start(home.path());
+        let enrolled = enrolled_with_custody(home.path());
+        let installation = uuid::Uuid::new_v4().to_string();
+        let target = pinned_target(&enrolled, "https://127.0.0.1:1");
+        let feed = read_feed(&target, &enrolled.credential, &installation, 0, None)
+            .expect("the pinned listener answers the feed");
+        // The stand-in names the credential that reached it.
+        assert_eq!(feed.epoch, "desktop-host");
+        // A wrong credential gets nothing back.
+        assert!(read_feed(&target, "not-the-credential", &installation, 0, None).is_none());
+        // The same credential on the plain listener is refused.
+        assert!(read_feed(
+            &ConsumerTarget::plain(&station.plain),
+            &enrolled.credential,
+            &installation,
+            0,
+            None
+        )
+        .is_none());
+        // A plain listener on the pinned port hears no request.
+        let (port, received) = recording_listener();
+        let pinned_url = url::Url::parse(target.origin()).unwrap();
+        assert!(pinned_url.port().is_some());
+        let host = crate::pinned_host::resolve(home.path(), Some(&enrolled.pin))
+            .unwrap()
+            .on_port(port);
+        assert!(read_feed(
+            &ConsumerTarget::pinned(host),
+            &enrolled.credential,
+            &installation,
+            0,
+            None
+        )
+        .is_none());
+        let text = String::from_utf8_lossy(&received.join().unwrap()).to_lowercase();
+        assert!(!text.contains(&enrolled.credential.to_lowercase()));
+        assert!(!text.contains("authorization") && !text.contains("/api/notifications"));
     }
 }
