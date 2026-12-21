@@ -63,6 +63,8 @@ let notifications: Notification[];
 let personFeed: Notification[] = [];
 const markPersonRead = vi.fn(async () => 'read');
 let previews: { id: string; enabled: boolean }[];
+/** A Station from before Attention snooze graduated, with it turned off. */
+const OLDER_SNOOZE_OFF = { id: 'attention-snooze', enabled: false };
 let noticeError: Error | undefined;
 let noticesReadable: boolean;
 let noticesLoading: boolean;
@@ -374,7 +376,8 @@ test('tabs All, Needs you and Snoozed replace category chips and dates', () => {
   expect(screen.queryByText('Build approval alpha')).toBeNull();
 });
 
-test('Snoozed is unavailable while the preview is off', () => {
+test('Snoozed is unavailable on an older Station with the preview off', () => {
+  previews = [OLDER_SNOOZE_OFF];
   window.history.replaceState({}, '', '/inbox?tab=snoozed');
   mount();
   expect(screen.queryByRole('tab', { name: /Snoozed/ })).toBeNull();
@@ -676,7 +679,8 @@ test('a snoozed approval link focuses the Snoozed row and keeps Wake now', () =>
   );
 });
 
-test('a snoozed approval link keeps its stored copy out of All when the preview is off', () => {
+test('a snoozed approval link keeps its stored copy out of All on an older Station with the preview off', () => {
+  previews = [OLDER_SNOOZE_OFF];
   attention.items = [snoozedApproval];
   notifications = [snoozedApprovalCopy, stored()];
   window.history.replaceState({}, '', '/inbox?approval=paused');
@@ -2651,7 +2655,7 @@ describe('Notification inbox preview', () => {
     ['wide', false],
     ['phone', true],
   ])(
-    'the %s inbox detail snoozes the selected attention item only while Attention snooze is on',
+    'the %s inbox detail snoozes the selected attention item unless an older Station has Attention snooze off',
     async (_, phone) => {
       vi.stubGlobal('matchMedia', (query: string) => ({
         matches: phone,
@@ -2660,6 +2664,7 @@ describe('Notification inbox preview', () => {
         removeEventListener: () => {},
       }));
       const writes = matrixServer();
+      previews = [...previews, OLDER_SNOOZE_OFF];
       const view = mount();
       const detail = () =>
         within(screen.getByRole('region', { name: 'Notification details' }));
@@ -2673,6 +2678,8 @@ describe('Notification inbox preview', () => {
       expect(writes).toEqual([]);
       fireEvent.click(menu());
 
+      // The Station upgrades: its catalog no longer lists the preview.
+      previews = previews.filter((preview) => preview !== OLDER_SNOOZE_OFF);
       view.refresh();
       fireEvent.click(menu());
       fireEvent.click(screen.getByRole('menuitem', snoozeOption));
@@ -2728,6 +2735,8 @@ describe('Notification inbox preview', () => {
   });
 
   test('a failed activity read keeps attention actionable and a missing link never selects another decision', () => {
+    // Without snooze the row's only menu action needs the activity read.
+    previews = [...previews, OLDER_SNOOZE_OFF];
     noticeError = new TypeError('Failed to fetch');
     window.history.replaceState({}, '', '/inbox?pairing=gone');
     const view = mount();

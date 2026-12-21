@@ -208,6 +208,18 @@ export function stubDeviceFetch(plan: DeviceFetchPlan = {}): DeviceFetchLog {
         return json({
           success: true,
           data: [
+            // `false`: a Station from before the 2026-12-21 graduation that
+            // lists the preview off. Absent: a current Station, which serves it.
+            ...(plan.deviceLoopPreview === false
+              ? [
+                  {
+                    id: 'device-developer-loop',
+                    label: 'Device developer loop',
+                    description: 'Device diagnostics',
+                    enabled: false,
+                  },
+                ]
+              : []),
             ...(plan.deviceLoopPreview
               ? [
                   {

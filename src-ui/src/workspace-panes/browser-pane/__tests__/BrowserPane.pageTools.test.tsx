@@ -734,6 +734,7 @@ describe('the toolbar', () => {
       'Viewport: Desktop',
       'Rotate viewport',
       'Console',
+      'Network',
       'Reload without cache',
       'Stop loading',
       'Sessions',

@@ -410,7 +410,7 @@
     {
       "id": "conversation-retention",
       "label": "Archive older conversations",
-      "help": "Moves older settled conversations into a local archive while Station is idle. Archived conversations stay readable.",
+      "help": "Moves older settled conversations into a local archive while Station is idle, where they stay readable.",
       "scope": "station",
       "section": "host-runtime",
       "route": "/settings?view=host-runtime&highlight=conversation-retention",

@@ -624,7 +624,7 @@ export const APP_SETTINGS_REGISTRY = [
     scope: 'station',
     descriptor: { kind: 'boolean' },
     label: 'Archive older conversations',
-    help: 'Moves older settled conversations into a local archive while Station is idle. Archived conversations stay readable.',
+    help: 'Moves older settled conversations into a local archive while Station is idle, where they stay readable.',
     // Read before every pass of the retention job (runtime-routes.ts
     // `startConversationRetention`); personal Stations only.
     description:

@@ -332,11 +332,17 @@ describe('APP_SETTINGS_REGISTRY completeness', () => {
         // #4769: confirmed against `confinedNetworkPlan`, which reads an
         // absent value as an open network.
         'confinedNetwork',
+        // Confirmed against the retention job's `enabled` in runtime-routes.ts
+        // (`=== true`) — absent is off.
+        'conversationRetention',
         'defaultChatFontSize',
         'defaultMaxTurns',
         // #2144 slice 2: confirmed against `resolveWorkspaceIsolationMode`
         // — every reader falls through to 'shared'.
         'defaultWorkspaceIsolation',
+        // Confirmed against the desktop admission route in feature-previews.ts
+        // (`=== true`) — absent is off.
+        'desktopNearbyDiscovery',
         'knowledgeStores',
         'lanDiscoveryEnabled',
         // #6048: confirmed against `LanListeners.configure` (`=== true`) —

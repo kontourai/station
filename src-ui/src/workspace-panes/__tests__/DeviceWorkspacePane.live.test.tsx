@@ -968,8 +968,14 @@ describe('opening a device', () => {
 });
 
 describe('the device toolbar', () => {
-  async function live(device = IOS_DEVICE) {
-    const log = stubDeviceFetch({ inventory: readyInventory([device]) });
+  async function live(
+    device = IOS_DEVICE,
+    options: { deviceLoopPreview?: boolean } = {},
+  ) {
+    const log = stubDeviceFetch({
+      inventory: readyInventory([device]),
+      ...options,
+    });
     renderInQueryClient(<DeviceWorkspacePane />);
     await openFirst(`Open ${device.name}`);
     await waitFor(() => expect(log.streams).toHaveLength(1));
@@ -1055,8 +1061,8 @@ describe('the device toolbar', () => {
       within(within(menu).getByRole('group', { name: group }))
         .getAllByRole('menuitem')
         .map((row) => row.getAttribute('aria-label'));
-    // No Project and no preview: no Record to Task and no Logs.
-    expect(rows('Tools')).toEqual(['Apps', 'Device settings']);
+    // No Project: no Record to Task. Logs graduated with the developer loop.
+    expect(rows('Tools')).toEqual(['Logs', 'Apps', 'Device settings']);
     expect(rows('Session')).toEqual([
       'Recents',
       'Float in the next chat you open',
@@ -1110,8 +1116,8 @@ describe('the device toolbar', () => {
     expect(log.inputs).toHaveLength(0);
   });
 
-  test('Logs is offered in the ⋯ menu only under the device developer loop preview, and opens the Logs view', async () => {
-    const plain = await live(IOS_DEVICE);
+  test('Logs is hidden on an older Station with the developer loop off, and otherwise opens the Logs view', async () => {
+    const plain = await live(IOS_DEVICE, { deviceLoopPreview: false });
     await plain.stream.push(
       stateRecord(plain.surfaceId, { inputChannel: 'connected' }),
     );

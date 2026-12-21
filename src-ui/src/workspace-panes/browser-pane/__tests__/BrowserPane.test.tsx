@@ -298,8 +298,7 @@ async function runRegisteredCommand(id: string) {
 }
 
 describe('BrowserPane honest states', () => {
-  test('Capture is discoverable and annotation setup opens the preview settings without enabling anything', async () => {
-    const navigate = vi.spyOn(navigationStore, 'navigate');
+  test('Capture is discoverable and offers Screenshot, Annotate and Record without writing anything', async () => {
     const { calls } = renderPane({
       'GET /api/browser/projects/alpha/access': OPERATOR_ACCESS,
       [`GET /api/browser/sessions/${SESSION}?view=summary`]: ok(sessionView()),
@@ -308,15 +307,10 @@ describe('BrowserPane honest states', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Capture page' }));
     const menu = screen.getByRole('menu', { name: 'Capture page' });
     expect(
-      within(menu).getByRole('menuitem', { name: 'Screenshot' }),
-    ).toBeTruthy();
-    fireEvent.click(
-      within(menu).getByRole('menuitem', { name: /Set up annotation/ }),
-    );
-    expect(navigate).toHaveBeenCalledWith('/settings', {
-      view: 'advanced',
-      highlight: 'feature-previews',
-    });
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((item) => item.getAttribute('aria-label')),
+    ).toEqual(['Screenshot', 'Annotate', 'Record']);
     expect(calls.filter((call) => call.method !== 'GET')).toEqual([]);
   });
 

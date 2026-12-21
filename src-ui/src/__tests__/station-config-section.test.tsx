@@ -96,6 +96,9 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'knowledgeStores',
   // Agents asking in chat to read the server logs (was a Feature Preview).
   'chatServerLogApproval',
+  // Were the conversation-retention and desktop-nearby Feature Previews.
+  'conversationRetention',
+  'desktopNearbyDiscovery',
 ] as const;
 
 test('#2182: the split renders every key the one card used to, and no other', () => {
