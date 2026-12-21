@@ -31,20 +31,21 @@ async function latest(name) {
 function install(directory, engine, version) {
   assert.match(version, stable);
   const platform = `${process.platform}-${process.arch}`;
-  const spec =
+  // Keep registry data out of every component of the executable path.
+  const packageName =
     engine === 'claude'
-      ? `@anthropic-ai/claude-agent-sdk-${platform}@${version}`
-      : `@openai/codex@${version}-${platform}`;
-  const cwd = join(directory, `${engine}-${version}`);
+      ? `@anthropic-ai/claude-agent-sdk-${platform}`
+      : '@openai/codex';
+  const release = engine === 'claude' ? version : `${version}-${platform}`;
   const manifest = {
     private: true,
     packageManager: readPackage('.').packageManager,
   };
-  const work = mkdtempSync(`${cwd}-`);
+  const work = mkdtempSync(join(directory, 'install-'));
   writeFileSync(join(work, 'package.json'), JSON.stringify(manifest));
   execFileSyncBounded(
     'pnpm',
-    ['add', '--ignore-scripts', '--save-exact', spec],
+    ['add', '--ignore-scripts', '--save-exact', `${packageName}@${release}`],
     {
       cwd: work,
       timeout: 150000,
@@ -52,8 +53,8 @@ function install(directory, engine, version) {
       stdio: 'pipe',
     },
   );
-  const root = join(work, 'node_modules', spec.slice(0, spec.lastIndexOf('@')));
-  assert.equal(readPackage(root).version, spec.split('@').at(-1));
+  const root = join(work, 'node_modules', packageName);
+  assert.equal(readPackage(root).version, release);
   if (engine === 'claude') return join(root, 'claude');
   const triple =
     (process.arch === 'arm64' ? 'aarch64' : 'x86_64') +
