@@ -416,19 +416,25 @@ export function AddToolServerDialog({
               />
             ) : (
               (own || entry) && (
-                <div className="tool-server-add-actions">
-                  <Button disabled={pending} onClick={onClose}>
-                    Cancel
-                  </Button>
-                  <Button
-                    variant="primary"
-                    pending={pending}
-                    disabled={!ready}
-                    onClick={() => void addAndCheck()}
-                  >
-                    {action}
-                  </Button>
-                </div>
+                <ActionRow
+                  className="tool-server-add-actions"
+                  overflowLabel="More tool server actions"
+                  secondary={
+                    <Button disabled={pending} onClick={onClose}>
+                      Cancel
+                    </Button>
+                  }
+                  primary={
+                    <Button
+                      variant="primary"
+                      pending={pending}
+                      disabled={!ready}
+                      onClick={() => void addAndCheck()}
+                    >
+                      {action}
+                    </Button>
+                  }
+                />
               )
             )}
           </div>

@@ -463,8 +463,14 @@ test.describe('Plugin Update Flow', () => {
     await page
       .getByRole('button', { name: 'Install plugin', exact: true })
       .click();
-    await page.locator('.plugins__install-input').fill('/tmp/network-kit');
-    await page.locator('.plugins__install-btn').click();
+    const install = page.getByRole('dialog', {
+      name: 'Install Plugin',
+      exact: true,
+    });
+    await install
+      .getByRole('textbox', { name: 'Plugin source' })
+      .fill('/tmp/network-kit');
+    await install.getByRole('button', { name: 'Install', exact: true }).click();
     const preview = page.getByRole('dialog', { name: 'Install preview' });
     await expect(
       preview.getByRole('region', {
@@ -584,10 +590,14 @@ test.describe('Plugin Update Flow', () => {
     await page
       .getByRole('button', { name: 'Install plugin', exact: true })
       .click();
-    await page
-      .locator('.plugins__install-input')
+    const install = page.getByRole('dialog', {
+      name: 'Install Plugin',
+      exact: true,
+    });
+    await install
+      .getByRole('textbox', { name: 'Plugin source' })
       .fill('/tmp/responsive-plugin');
-    await page.locator('.plugins__install-btn').click();
+    await install.getByRole('button', { name: 'Install', exact: true }).click();
 
     const preview = page.getByRole('dialog', { name: 'Install preview' });
     await expect(preview).toBeVisible();
@@ -619,10 +629,9 @@ test.describe('Plugin Update Flow', () => {
 
     await page.keyboard.press('Escape');
     await expect(preview).toBeHidden();
-    const installDialog = page.getByRole('dialog', { name: 'Install Plugin' });
-    await expect(installDialog).toBeVisible();
-    await installDialog.press('Escape');
-    await expect(installDialog).toBeHidden();
+    await expect(install).toBeVisible();
+    await install.press('Escape');
+    await expect(install).toBeHidden();
     await setVisualViewport(page, 844, 0);
 
     await page.getByRole('button', { name: /Lifecycle Plugin/ }).click();

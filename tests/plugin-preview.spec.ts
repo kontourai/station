@@ -2,6 +2,7 @@
 
 import { fileURLToPath } from 'node:url';
 import { expect, test } from './helpers/authenticated-request';
+import { contrastRatio } from './helpers/color-contrast';
 import { buildExamplePlugin } from './helpers/install-plugin';
 import { MIN_TOUCH_TARGET_PX } from './helpers/touch-target';
 
@@ -110,6 +111,15 @@ test('phone shows a failed source, retries and reports a refusal before installa
   ).toBe(true);
   await source.fill(kit);
   await expect(error).toBeHidden();
+  // The global button hover fill used to hide the enabled retry label.
+  await submit.hover();
+  await submit.evaluate(async (node) => {
+    getComputedStyle(node).backgroundColor;
+    await Promise.all(
+      node.getAnimations().map((animation) => animation.finished),
+    );
+  });
+  expect(await contrastRatio(submit)).toBeGreaterThanOrEqual(4.5);
   await submit.click();
   const preview = page.getByRole('dialog', { name: 'Install preview' });
   await expect(preview).toContainText('Portable Author Kit');

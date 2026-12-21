@@ -1,4 +1,6 @@
 import type { PluginLifecycleProposal } from '@kontourai/station-contracts/plugin';
+import { Button } from '../../components/Button';
+import { IconButton } from '../../components/IconButton';
 import { FolderGlyph } from '../../components/icons/Glyph';
 import { PathAutocomplete } from '../../components/PathAutocomplete';
 import { PluginProposalSummary } from '../../components/plugins/PluginProposalSummary';
@@ -71,22 +73,19 @@ export function InstallPluginModal({
             value={installSource}
             onChange={onChangeSource}
             onSubmit={previewPending ? undefined : onInstall}
-            placeholder="git@github.com:org/plugin.git or /local/path"
+            placeholder="/path/to/plugin"
             disabled={installPending}
           />
-          <button
-            type="button"
-            className="plugins__browse-btn"
+          <IconButton
             onClick={onBrowse}
             disabled={installPending}
             title="Browse local folders"
             aria-label="Browse local plugin folders"
           >
             <FolderGlyph />
-          </button>
-          <button
-            type="button"
-            className="plugins__install-btn"
+          </IconButton>
+          <Button
+            variant="primary"
             onClick={onInstall}
             disabled={installPending || previewPending || !installSource.trim()}
           >
@@ -95,7 +94,7 @@ export function InstallPluginModal({
               : previewPending
                 ? 'Validating…'
                 : 'Install'}
-          </button>
+          </Button>
         </div>
         {proposal ? (
           <div
@@ -114,7 +113,7 @@ export function InstallPluginModal({
           </div>
         ) : (
           <p className="plugins__install-hint">
-            Paste a git URL or local path to a Station plugin.
+            Paste a Git URL or local path to a Station plugin.
           </p>
         )}
       </div>
