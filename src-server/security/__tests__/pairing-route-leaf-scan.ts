@@ -55,8 +55,9 @@
  * Scoped honestly, same spirit as `scanMountedRouteBases()`'s own disclosed
  * limits: beyond the two calling conventions above (`context.app.route(...)`
  * / `context.app.<method>(...)`, and a local `const app = new Hono()`
- * handed to a `register*Routes`/`configure*Routes` sibling), nothing else is
- * walked. In particular `configureDevicePairingHostRoutes(context.app, ...)`
+ * handed to a `register*Routes`/`configure*Routes` sibling), and the named
+ * top-level registrars of point 6 below, nothing else is walked. In
+ * particular `configureDevicePairingHostRoutes(context.app, ...)`
  * (registering every `/api/pairing/**` leaf) is NOT walked — audited by
  * hand instead (archive#1131): every route family reached
  * that way already carries its own hand-authored, all-methods
@@ -66,6 +67,20 @@
  * never through the generic family split this guard exists to backstop.
  * See `docs/security/remote-access-threat-model.md` and this module's
  * sibling `pairing-route-scopes.ts` for that distinction.
+ *
+ * 6. Named top-level registrars (#6019): `FOLLOWED_TOP_LEVEL_REGISTRARS`
+ *    lists the `configure*Routes(context.app, ...)` helpers this scan does
+ *    walk, by name. `configureLocalHostAuthorityRoutes` is one: it registers
+ *    `POST /api/auth/device-proof/nonce` under the `/api/auth` family, which
+ *    has no hand-authored all-methods rule, so its leaves need the same
+ *    declaration check as any other. Only an executable call (found with
+ *    TypeScript's parser) whose first argument is exactly `context.app`
+ *    counts, and the helper is walked with its own first parameter as the
+ *    app variable. Every other top-level helper stays excluded as described
+ *    above. A path constant imported from `@kontourai/station-shared/<subpath>`
+ *    resolves through that package's own `exports` map; a subpath the map
+ *    does not point at a `.ts` source leaves the constant unresolved, which
+ *    fails closed like any other unparsed path.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -106,6 +121,29 @@ function readSource(path: string): string {
   return readFileSync(path, 'utf8');
 }
 
+const STATION_SHARED_SPECIFIER = '@kontourai/station-shared/';
+let stationSharedExports: Readonly<Record<string, unknown>> | undefined;
+
+/**
+ * Resolves `@kontourai/station-shared/<subpath>` to its source file through
+ * the package's own `exports` map, so the scan reads the file the runtime
+ * imports. Undefined unless the subpath maps directly to a `.ts` file.
+ */
+function resolveStationSharedSubpath(specifier: string): string | undefined {
+  const packageRoot = join(process.cwd(), 'packages/shared');
+  if (!stationSharedExports) {
+    const manifest = JSON.parse(
+      readSource(join(packageRoot, 'package.json')),
+    ) as { exports?: Record<string, unknown> };
+    stationSharedExports = manifest.exports ?? {};
+  }
+  const subpath = specifier.slice(STATION_SHARED_SPECIFIER.length);
+  const target = stationSharedExports[`./${subpath}`];
+  return typeof target === 'string' && target.endsWith('.ts')
+    ? join(packageRoot, target)
+    : undefined;
+}
+
 /** Local name -> resolved absolute .ts file, from a source file's own relative imports. */
 function buildImportMap(
   sourceFile: string,
@@ -138,7 +176,9 @@ function buildImportMap(
             'packages/contracts/src',
             `${rawPath.slice('@kontourai/station-contracts/'.length)}.ts`,
           )
-        : undefined;
+        : rawPath.startsWith(STATION_SHARED_SPECIFIER)
+          ? resolveStationSharedSubpath(rawPath)
+          : undefined;
     if (!resolved) continue;
     addNamed(m[1], resolved);
     addNamed(m[3], resolved);
@@ -184,6 +224,42 @@ function extractFunctionBody(
   return body ? source.slice(body.getStart(sourceFile), body.end) : undefined;
 }
 
+/**
+ * Returns a named function declaration's body and first parameter name, or
+ * undefined when it has no body or its first parameter is not a plain name.
+ */
+function extractRegistrar(
+  source: string,
+  functionName: string,
+): { readonly body: string; readonly appVar: string } | undefined {
+  const sourceFile = ts.createSourceFile(
+    'pairing-route-registrar.ts',
+    source,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  let found: ts.FunctionDeclaration | undefined;
+  const visit = (node: ts.Node): void => {
+    if (
+      !found &&
+      ts.isFunctionDeclaration(node) &&
+      node.name?.text === functionName
+    ) {
+      found = node;
+      return;
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(sourceFile);
+  const appParam = found?.parameters[0]?.name;
+  if (!found?.body || !appParam || !ts.isIdentifier(appParam)) return undefined;
+  return {
+    body: source.slice(found.body.getStart(sourceFile), found.body.end),
+    appVar: appParam.text,
+  };
+}
+
 /** Hono's own base+leaf join: `''`/`'/'` leaf means "the base itself". */
 function composePath(base: string, leaf: string): string {
   const normalizedBase = base === '/' ? '' : base;
@@ -220,6 +296,14 @@ function isLocalHonoBinding(source: string, varName: string): boolean {
 }
 
 const REGISTRATION_HELPER_NAME_RE = /^(register|configure)[A-Za-z0-9_]*Routes$/;
+
+/**
+ * Top-level helpers handed `context.app` that this scan walks (docblock
+ * point 6). Every other such helper stays a disclosed exclusion.
+ */
+const FOLLOWED_TOP_LEVEL_REGISTRARS: ReadonlySet<string> = new Set([
+  'configureLocalHostAuthorityRoutes',
+]);
 
 /**
  * Textually unrolls `for (const X of ['a', 'b'] as const) { ... }` blocks
@@ -584,11 +668,73 @@ function scanBody(
 }
 
 /**
+ * Walks each executable `name(context.app, ...)` call in the entry body whose
+ * callee is in `FOLLOWED_TOP_LEVEL_REGISTRARS`, at the root base. Throws when
+ * such a call cannot be resolved to a declaration with a named app parameter.
+ */
+function scanFollowedTopLevelRegistrars(
+  body: string,
+  sourceFile: string,
+  fileSource: string,
+  state: ScanState,
+): void {
+  const parsed = ts.createSourceFile(
+    'pairing-route-entry-body.ts',
+    body,
+    ts.ScriptTarget.Latest,
+    true,
+    ts.ScriptKind.TS,
+  );
+  const calls: string[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isCallExpression(node) &&
+      ts.isIdentifier(node.expression) &&
+      FOLLOWED_TOP_LEVEL_REGISTRARS.has(node.expression.text) &&
+      node.arguments[0]?.getText(parsed) === 'context.app'
+    ) {
+      calls.push(node.expression.text);
+    }
+    ts.forEachChild(node, visit);
+  };
+  visit(parsed);
+  if (calls.length === 0) return;
+
+  const importMap = buildImportMap(sourceFile, fileSource);
+  for (const ident of calls) {
+    const targetFile = importMap.get(ident) ?? sourceFile;
+    const key = `${targetFile}::${ident}::`;
+    if (state.visited.has(key)) continue;
+    state.visited.add(key);
+    const targetSource =
+      targetFile === sourceFile ? fileSource : readSource(targetFile);
+    const registrar = extractRegistrar(targetSource, ident);
+    if (!registrar) {
+      throw new Error(
+        `pairing-route-leaf-scan: "${ident}(context.app, ...)" in ${sourceFile} is a followed ` +
+          `top-level registrar, but ${targetFile} declares no function "${ident}" with a body ` +
+          'and a named first parameter. Its leaves would be outside the pairing-scope guard.',
+      );
+    }
+    scanBody(
+      registrar.body,
+      targetFile,
+      targetSource,
+      registrar.appVar,
+      '',
+      state,
+      1,
+    );
+  }
+}
+
+/**
  * Walks `configureRuntimeRoutes` (or `entryFunction`, for a fixture) in
  * `runtimeRoutesPath` and returns every authenticated HTTP leaf reachable
  * through the `context.app.route(...)` / `context.app.<method>(...)`
- * calling convention. See this module's docblock for exactly what is and
- * is not followed.
+ * calling convention, plus the named top-level registrars in
+ * `FOLLOWED_TOP_LEVEL_REGISTRARS`. See this module's docblock for exactly
+ * what is and is not followed.
  */
 export function scanRegisteredLeafRoutes(
   runtimeRoutesPath: string,
@@ -603,5 +749,6 @@ export function scanRegisteredLeafRoutes(
   }
   const state: ScanState = { leaves: [], visited: new Set() };
   scanBody(body, runtimeRoutesPath, source, 'context.app', '', state, 0);
+  scanFollowedTopLevelRegistrars(body, runtimeRoutesPath, source, state);
   return state.leaves;
 }
