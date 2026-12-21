@@ -123,6 +123,7 @@ test('local execution does not accept endpoints, credentials, cloud tags or call
     { apiKey: 'value' },
     { modelId: 'widget:cloud' },
     { modelId: 'widget-cloud' },
+    { agentId: 'ab345678-1234-4321-8321-123456789abc' },
     { subject: { ...local.subject, taskDigest: 'caller' } },
   ])
     expect(() =>

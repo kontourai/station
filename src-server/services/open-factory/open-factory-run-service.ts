@@ -1055,6 +1055,9 @@ export class OpenFactoryRunService {
         this.touch(current);
         return current;
       });
+      // Revocation or a preview change can also invalidate this HTTP request.
+      // Persist the terminal Task state even when we must withhold the reply.
+      if (run.state.status === 'failed') await this.syncTask(run);
       await actor.assertCurrent();
       if (!this.taskAllowed(run, actor))
         refusal(

@@ -15,6 +15,8 @@
  * Pure shapes and boundary parsers only (see packages/contracts/AGENTS.md).
  */
 
+import { assertCleanIdentity } from './agent-identity.js';
+
 export const OPEN_FACTORY_RUNS_API_PATH = '/api/open-factory-runs';
 export const OPEN_FACTORY_RUNS_PREVIEW_ID = 'open-factory-runs';
 export const OPEN_FACTORY_LOCAL_ENGINE = 'station.local-ollama';
@@ -578,8 +580,12 @@ function previewFields(
     onlyKeys(choice, ['agentId', 'modelId', 'subject'], 'local');
     const agentId = string(choice.agentId, 'local.agentId');
     const modelId = string(choice.modelId, 'local.modelId', 256);
+    try {
+      assertCleanIdentity(agentId);
+    } catch {
+      fail('Choose a local Agent.');
+    }
     if (
-      !/^[a-z](?:[a-z0-9-]{0,62}[a-z0-9])?$/.test(agentId) ||
       !/^[a-zA-Z0-9][a-zA-Z0-9._:/-]*$/.test(modelId) ||
       /[:-]cloud$/i.test(modelId)
     )

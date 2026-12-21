@@ -208,6 +208,8 @@ function station(repo: string) {
     new Hono().route(
       OPEN_FACTORY_RUNS_API_PATH,
       createOpenFactoryRunRoutes({
+        previewGeneration: () =>
+          featurePreviews.generation('open-factory-runs'),
         service: async () => service,
         enabled: () =>
           preview.select({ enabled: () => true, disabled: () => false }),

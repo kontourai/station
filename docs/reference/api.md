@@ -817,7 +817,9 @@ Stations with the off-by-default `open-factory-runs` preview. The rehearsal
 host `station.read-only-review` records Git change facts without a model.
 The `station.local-ollama` host sends bounded text to the local Ollama
 server through a private provider Session. It supplies no tools or credentials.
-Each stage records its inputs and results. A model stage also reports
+Each stage records its inputs and results. A completed local stage reports
+`promptSent: true`. The legacy `promptFollowed` stays false because Station
+cannot verify that a model followed the instructions. A model stage also reports
 `inference` with the Agent, model, Session, turn, input digest and answer.
 See the
 [routes](../../src-server/routes/projects/open-factory-run-routes.ts) and

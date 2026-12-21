@@ -244,6 +244,7 @@ function station(
   const routes = new Hono().route(
     OPEN_FACTORY_RUNS_API_PATH,
     createOpenFactoryRunRoutes({
+      previewGeneration: () => featurePreviews.generation('open-factory-runs'),
       service: () => {
         access.serviceRequests++;
         return loadService();
@@ -1327,7 +1328,7 @@ describe('isolated local Blueprint execution', () => {
   afterEach(() => vi.unstubAllGlobals());
   const mapping = { workers: { foreman: 'station.local-ollama' } };
   const local = { agentId: 'reviewer', modelId: 'local:small' };
-  function engine() {
+  function engine(onSend?: () => Promise<void>) {
     const turns: string[] = [];
     const state = { digest: 'a'.repeat(64), current: true, fail: false };
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
@@ -1356,6 +1357,7 @@ describe('isolated local Blueprint execution', () => {
         content: 'Review the supplied data.',
       });
       turns.push(body.messages[1].content);
+      await onSend?.();
       if (state.fail) return new Response('private failure', { status: 500 });
       return Response.json({
         model: local.modelId,
@@ -1548,6 +1550,45 @@ describe('isolated local Blueprint execution', () => {
     );
     expect(turns).toHaveLength(2);
   });
+  test('discard a reply across an off and on preview change without repeating the turn', async () => {
+    const { repo } = fixtureRepository(FACTORY, false);
+    const { resolveAgent, turns } = engine(async () => {
+      await s.disable();
+      await s.enable();
+    });
+    const s = station(repo, { resolveAgent });
+    await s.enable();
+    const request = previewRequest(null, { mapping, local });
+    const preview = await ok<OpenFactoryRunPreview>(
+      await call(s.app, 'POST', '/preview', request),
+    );
+    const grant = await ok<OpenFactoryRunGrantView>(
+      await call(s.app, 'POST', '/grants', {
+        ...request,
+        reviewDigest: preview.reviewDigest,
+      }),
+      201,
+    );
+    const launch = {
+      grantId: grant.id,
+      reviewDigest: grant.reviewDigest,
+      idempotencyKey: 'preview-interruption',
+    };
+    await refused(
+      await call(s.app, 'POST', '/runs', launch),
+      404,
+      'feature_preview_disabled',
+    );
+    const retry = await ok<{ run: OpenFactoryRunView; replayed: boolean }>(
+      await call(s.app, 'POST', '/runs', launch),
+    );
+    expect(retry.replayed).toBe(true);
+    expect(retry.run.status).toBe('failed');
+    expect(retry.run.taskStatus.status).toBe('blocked');
+    expect(s.taskGraph.readTaskView(retry.run.task.id)?.status).toBe('blocked');
+    expect(JSON.stringify(retry.run)).not.toContain('Advice 1');
+    expect(turns).toHaveLength(1);
+  }, 120000);
   test('fails once on an unavailable engine and keeps provider diagnostics private', async () => {
     const { repo } = fixtureRepository(FACTORY, false);
     const { resolveAgent, turns, state } = engine();
@@ -1620,6 +1661,44 @@ describe('isolated local Blueprint execution', () => {
     });
   }, 120000);
 
+  test('a newer refusal supersedes the same Task’s earlier approval', async () => {
+    const { repo } = fixtureRepository(FACTORY, false);
+    const { resolveAgent } = engine();
+    const s = station(repo, { resolveAgent });
+    await s.enable();
+    const task = await s.taskGraph.createTask({
+      projectId: 'widget',
+      title: 'Hold for review',
+    });
+    const choice = {
+      ...local,
+      subject: { taskId: task.id, requiredAnswer: 'approve' },
+    };
+    const { run } = await launchToGate(s, null, { mapping, local: choice });
+    await ok(await respond(s, run, 'approve'));
+    await ok(
+      await call(s.app, 'POST', '/policy', {
+        projectId: PROJECT_ID,
+        expectedRunId: null,
+        runId: run.id,
+      }),
+    );
+    const later = await launchToGate(s, null, { mapping, local: choice });
+    await ok(
+      await respond(s, later.run, 'revise', { note: 'Needs a new plan.' }),
+    );
+    const decision = await composeTestTaskDispatcher(s.taskGraph).dispatch(
+      task.id,
+      {
+        ownerUserId: 'operator',
+        fullAccessGrant: null,
+      },
+    );
+    expect(decision).toMatchObject({
+      reason: expect.stringContaining('Open Factory'),
+    });
+    expect(s.taskGraph.readTaskView(task.id)?.sessionId).toBeFalsy();
+  }, 120000);
   test('requires a current approval for Task dispatch only after the operator opts in', async () => {
     const { repo } = fixtureRepository(FACTORY, false);
     const { resolveAgent, turns } = engine();

@@ -17304,6 +17304,8 @@ export function configureRuntimeRoutes(
     context.app.route(
       '/api/open-factory-runs',
       createOpenFactoryRunRoutes({
+        previewGeneration: () =>
+          context.featurePreviews.generation('open-factory-runs'),
         service: composeOpenFactoryRunService({
           enabled: () =>
             openFactoryRunsPreview.select({
