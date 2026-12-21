@@ -33,7 +33,7 @@ driver: it builds every call and always names the approved window.
    - **Linux:** an X11 (Xorg) session. Wayland sessions are refused, even
      with XWayland; sign in to an Xorg session instead.
 4. Open **Settings › Advanced › Computer access** as the Station operator
-   and turn on **Let Agents ask to use a window on this computer**. Station
+   and turn on **Let agents ask to use a window**. Station
    runs the driver only after you turn this on. The section lists anything
    that is not ready yet and how to fix it; choose **Check again** after a
    change.

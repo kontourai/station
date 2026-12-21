@@ -1356,7 +1356,7 @@ because agents control devices through the device helper.
 ## Computer access
 
 Only the Station operator sees this section, on a personal Station. Turn on
-**Let Agents ask to use a window on this computer** to let your own Agent
+**Let agents ask to use a window** to let your own Agent
 sessions ask for one window at a time. It is off by default, and turning it
 off ends every approval. The section lists anything this computer still
 needs (for example Cua Driver, or an X11 session instead of Wayland) with

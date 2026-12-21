@@ -279,13 +279,13 @@ export function ComputerAccessSection() {
 
   return (
     <SettingsSection
-      icon="▣"
+      icon="◉"
       title="Computer access"
       id="section-computer-access"
     >
       <div {...settingsRow('computer-access')} tabIndex={-1}>
         {status.isPending ? (
-          <SkeletonBlock count={2} label="Loading Computer access" />
+          <SkeletonBlock count={2} label="Loading window access" />
         ) : status.isError ? (
           <ErrorState
             variant="compact"
@@ -301,19 +301,17 @@ export function ComputerAccessSection() {
           <div className="computer-access">
             <div className="computer-access__toggle">
               <span>
-                <strong>Let Agents ask to use a window on this computer</strong>
+                <strong>Let agents ask to use a window</strong>
                 <span id={descriptionId} className="settings__field-hint">
-                  You choose the exact window for each Agent session and can
-                  watch, take control or revoke at any time. Screenshots of that
-                  window go to the Agent’s model provider. Needs Cua Driver
-                  installed on this computer.
+                  You pick each window and can take control or revoke it.
+                  Screenshots go to the agent’s model provider.
                 </span>
               </span>
               <Toggle
                 checked={status.data.enabled}
                 disabled={toggle.isPending}
                 describedBy={descriptionId}
-                label="Let Agents ask to use a window on this computer"
+                label="Let agents ask to use a window"
                 onChange={(next) => toggle.mutate(next)}
                 showStateLabel
               />
@@ -349,8 +347,8 @@ export function ComputerAccessSection() {
               </div>
             ) : status.data.enabled ? (
               <p className="settings__field-hint">
-                Ready: Cua Driver {status.data.host.driver.version ?? ''} on{' '}
-                {status.data.host.platform}.
+                Ready on {status.data.host.platform}, driver{' '}
+                {status.data.host.driver.version ?? 'unknown'}.
               </p>
             ) : null}
             {status.data.enabled ? (
@@ -358,7 +356,7 @@ export function ComputerAccessSection() {
                 <h3 className="computer-access__heading">Requests</h3>
                 {status.data.requests.length === 0 ? (
                   <p className="settings__field-hint">
-                    No Agent is asking right now.
+                    No agent is asking right now.
                   </p>
                 ) : (
                   <ul className="computer-access__list">

@@ -102,25 +102,24 @@ export const computerAccessKeys = {
 
 /** What each host blocker means and the next step, in plain words. */
 export const COMPUTER_BLOCKER_COPY: Record<ComputerHostBlocker, string> = {
-  'unsupported-platform':
-    'Computer access works on macOS, Windows and Linux (X11) only.',
+  'unsupported-platform': 'This works on macOS, Windows and Linux (X11) only.',
   'wayland-unsupported':
-    'This Linux desktop uses Wayland. Sign in to an X11 (Xorg) session to use Computer access.',
+    'This Linux desktop uses Wayland. Sign in to an X11 (Xorg) session instead.',
   'no-display':
     'Station cannot reach an X11 display. Start Station from your signed-in desktop session.',
   'not-interactive':
     'Station is running as a background service or over SSH. Start it from your signed-in desktop session.',
-  'hosted-runtime': 'Computer access is only available on a personal Station.',
+  'hosted-runtime': 'This is only available on a personal Station.',
   'driver-missing':
-    'Install Cua Driver so `cua-driver` is on Station’s PATH, then restart Station. See cua.ai/docs/cua-driver.',
+    'Install `cua-driver` on Station’s PATH, then restart Station.',
   'driver-path-invalid':
-    'The Cua Driver path is not a local executable file. Check STATION_CUA_DRIVER_PATH or your PATH.',
+    'The `cua-driver` path is not a local executable file. Check STATION_CUA_DRIVER_PATH or your PATH.',
   'driver-path-unsafe':
-    'The Cua Driver file or its folder can be changed by other users. Install it somewhere only you (or the system) can write.',
+    'Other users can change `cua-driver` or its folder. Install it where only you or the system can write.',
   'driver-version-unsupported':
-    'This Cua Driver is too old or did not report a version. Update it to 0.79.3 or later.',
+    'This `cua-driver` is too old or reports no version. Update it to 0.79.3 or later.',
   'os-permission-missing':
-    'Allow Accessibility and Screen Recording for the app that runs Station in System Settings › Privacy & Security, then restart it.',
+    'In macOS privacy settings, allow accessibility and screen recording for the app that runs Station, then restart it.',
 };
 
 export function describeComputerFailure(error: unknown): string {
@@ -130,11 +129,11 @@ export function describeComputerFailure(error: unknown): string {
   switch (error.code) {
     case 'operator-only':
     case 'person-approval-required':
-      return 'Only the Station operator can manage Computer access.';
+      return 'Only the Station operator can manage this.';
     case 'computer-access-disabled':
-      return 'Turn on Computer access first.';
+      return 'Turn on window access first.';
     case 'host-blocked':
-      return 'This computer is not ready for Computer access yet.';
+      return 'This computer is not ready yet.';
     case 'window-gone':
       return 'That window closed or changed. Refresh the list and choose again.';
     case 'screen-locked':
@@ -142,6 +141,6 @@ export function describeComputerFailure(error: unknown): string {
     case 'not-approved':
       return 'This request is no longer waiting for a decision.';
     default:
-      return 'Cua Driver could not complete that. Try again.';
+      return 'The driver could not complete that. Try again.';
   }
 }

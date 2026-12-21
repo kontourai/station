@@ -90,7 +90,7 @@ test('is off by default and turning it on posts exactly { enabled: true }', asyn
   );
   renderSection();
   const toggle = await screen.findByRole('switch', {
-    name: 'Let Agents ask to use a window on this computer',
+    name: 'Let agents ask to use a window',
   });
   expect(toggle.getAttribute('aria-checked')).toBe('false');
   expect(screen.queryByText('Requests')).toBeNull();
@@ -104,7 +104,7 @@ test('is off by default and turning it on posts exactly { enabled: true }', asyn
       }),
     ),
   );
-  expect(await screen.findByText('No Agent is asking right now.')).toBeTruthy();
+  expect(await screen.findByText('No agent is asking right now.')).toBeTruthy();
 });
 
 test('names an actionable blocker such as Wayland', async () => {
