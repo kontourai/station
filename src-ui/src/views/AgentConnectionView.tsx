@@ -23,7 +23,6 @@ import {
   useAppHomeProfileQuery,
   useApplyCredentialProfileMutation,
   useClearAppHomeProfileMutation,
-  useCredentialRecoveryQuery,
   useDeleteACPConnectionMutation,
   useDeleteAgentConnectionMutation,
   useDeleteCredentialProfileMutation,
@@ -84,6 +83,10 @@ import {
   useUnregisteredACPConnections,
 } from '../hooks/useACPConnections';
 import { useDevicePresentation } from '../hooks/useDevicePresentation';
+import {
+  accountSwitchWarning,
+  useEngineRecovery,
+} from '../hooks/useEngineRecovery';
 import { useManagedEngineStateFor } from '../hooks/useManagedEngines';
 import { chatEngineConnectionId } from '../hooks/useNewChatDefaultEngineId';
 import { useSetEngineEnabled } from '../hooks/useSetEngineEnabled';
@@ -384,7 +387,7 @@ export function AgentConnectionView({
         setCommit({
           id,
           section,
-          error: new Error('Your access changed. Reopen Engines.'),
+          error: new Error('Your access changed. Reopen the engine list.'),
         });
         return false;
       }
@@ -1041,6 +1044,11 @@ export function AgentConnectionView({
                         managementOnly
                       >
                         <AppHomeProfileField
+                          key={JSON.stringify([
+                            hostScope?.apiBase,
+                            hostScope?.authorityKey,
+                            form.id,
+                          ])}
                           connectionId={form.id}
                           engineLabel={
                             engineDisplayLabel(
@@ -1444,11 +1452,24 @@ function CredentialRecoveryField({
   connectionId: string;
   engineLabel: string;
 }) {
+  const state = useCredentialRecoveryState(connectionId);
+  if (!state.hasAccess) return null;
+  if (state.isLoading)
+    return <SkeletonBlock count={2} label="Loading accounts" />;
+  if (state.isError) {
+    return (
+      <ErrorState
+        title="Couldn't load accounts"
+        description={describeReadFailure(state.error)}
+        action={<Button onClick={() => void state.refetch()}>Retry</Button>}
+      />
+    );
+  }
   return (
     <CredentialRecoveryLayout
       connectionId={connectionId}
       engineLabel={engineLabel}
-      state={useCredentialRecoveryState(connectionId)}
+      state={state}
     />
   );
 }
@@ -1456,26 +1477,41 @@ function CredentialRecoveryField({
 function useCredentialRecoveryState(connectionId: string) {
   const [profileToApply, setProfileToApply] = useState<string | null>(null);
   const {
-    data: recovery,
-    isLoading,
-    isError,
-    error,
-    refetch,
-  } = useCredentialRecoveryQuery(connectionId);
-  const upsertMutation = useUpsertCredentialProfileMutation();
-  const deleteMutation = useDeleteCredentialProfileMutation();
-  const enrollmentMutation = useSetCredentialProfileEnrollmentMutation();
-  const policyMutation = useSetCredentialRecoveryAutomaticPolicyMutation();
-  const importMutation = useImportCredentialProfileSnapshotMutation();
-  const applyMutation = useApplyCredentialProfileMutation();
+    scope: requestScope,
+    recovery: { data: recovery, isLoading, isError, error, refetch },
+  } = useEngineRecovery(connectionId);
+  const upsertMutation = useUpsertCredentialProfileMutation({ requestScope });
+  const deleteMutation = useDeleteCredentialProfileMutation({ requestScope });
+  const enrollmentMutation = useSetCredentialProfileEnrollmentMutation({
+    requestScope,
+  });
+  const policyMutation = useSetCredentialRecoveryAutomaticPolicyMutation({
+    requestScope,
+  });
+  const importMutation = useImportCredentialProfileSnapshotMutation({
+    requestScope,
+  });
+  const applyMutation = useApplyCredentialProfileMutation({ requestScope });
   const hasCompleteRecoveryState =
+    !!requestScope &&
+    !isError &&
     recovery != null &&
     !Array.isArray(recovery) &&
     recovery.group != null &&
     recovery.policy != null &&
     recovery.application != null;
 
+  const unsupported =
+    !hasCompleteRecoveryState ||
+    recovery.application.capability !== 'restart_resume';
+  const confirmable =
+    !unsupported &&
+    !applyMutation.isPending &&
+    !recovery?.application?.pendingProfileRef &&
+    recovery?.profiles?.some((profile) => profile.ref === profileToApply);
+  if (profileToApply && !confirmable) setProfileToApply(null);
   return {
+    hasAccess: !!requestScope,
     recovery,
     isLoading,
     isError,
@@ -1484,11 +1520,11 @@ function useCredentialRecoveryState(connectionId: string) {
     profiles: recovery?.profiles ?? [],
     enrolledProfileRefs: recovery?.group?.enrolledProfileRefs ?? [],
     automatic: recovery?.policy?.automatic === true,
-    unsupported:
-      !hasCompleteRecoveryState ||
-      recovery?.application?.capability !== 'restart_resume',
+    unsupported,
     pendingRef: recovery?.application?.pendingProfileRef,
-    applyingRef: applyMutation.isPending ? profileToApply : null,
+    applyingRef: applyMutation.isPending
+      ? (applyMutation.variables?.ref ?? null)
+      : null,
     outcome: applyMutation.data?.outcome ?? recovery?.application?.outcome,
     errors: [
       upsertMutation.error,
@@ -1519,7 +1555,7 @@ function useCredentialRecoveryState(connectionId: string) {
     requestApply: setProfileToApply,
     cancelApply: () => setProfileToApply(null),
     confirmApply: () => {
-      if (profileToApply) {
+      if (profileToApply && confirmable && requestScope?.isCurrent()) {
         applyMutation.mutate({
           id: connectionId,
           ref: profileToApply,
@@ -1581,25 +1617,6 @@ function CredentialRecoveryManagement({
   engineLabel: string;
   state: ReturnType<typeof useCredentialRecoveryState>;
 }) {
-  if (state.isLoading) {
-    return <SkeletonBlock count={2} label="Loading accounts" />;
-  }
-  // archive#771: this used to fall straight through to the (empty) management
-  // UI on a settled error, reading as "no accounts" instead of "the
-  // read failed". A retry that never had cached data has nothing to preserve.
-  if (state.isError && !state.recovery) {
-    return (
-      <ErrorState
-        title="Couldn't load accounts"
-        description={describeReadFailure(state.error)}
-        action={
-          <button type="button" onClick={() => state.refetch()}>
-            Retry
-          </button>
-        }
-      />
-    );
-  }
   return (
     <>
       <CredentialProfileEditor connectionId={connectionId} state={state} />
@@ -1670,7 +1687,7 @@ function CredentialProfileApplyConfirmation({
     <ConfirmModal
       isOpen={state.profileToApply !== null}
       title="Switch to this account"
-      message="One engine turn checks this account first and may be billed. If the check fails, the current account stays active."
+      message={accountSwitchWarning}
       confirmLabel="Check and switch"
       cancelLabel="Cancel"
       variant="warning"

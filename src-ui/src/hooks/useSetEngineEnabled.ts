@@ -29,7 +29,7 @@ export function useSetEngineEnabled() {
     if (!requestScope?.isCurrent()) {
       setError({
         id,
-        cause: new Error('Your access changed. Reopen Engines.'),
+        cause: new Error('Your access changed. Reopen the engine list.'),
       });
       return;
     }

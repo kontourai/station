@@ -20,7 +20,7 @@ export function useAddFoundEngine(
     if (!requestScope?.isCurrent()) {
       setFailure({
         authorityKey,
-        message: 'Your access changed. Reopen Engines.',
+        message: 'Your access changed. Reopen the engine list.',
       });
       return;
     }

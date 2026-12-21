@@ -120,7 +120,7 @@ function foundFacts(entry: ACPConnectionRegistryEntry): string {
   return version ? `Version ${version} · its own sign-in` : 'Its own sign-in';
 }
 
-const accessChanged = 'Your access changed. Reopen Engines.';
+const accessChanged = 'Your access changed. Reopen the engine list.';
 
 // Per-call callbacks detach when setup closes. A saved connection may still
 // need an explicit Add receipt before it belongs to the operator.

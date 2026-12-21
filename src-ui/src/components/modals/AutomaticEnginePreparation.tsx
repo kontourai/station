@@ -138,7 +138,7 @@ export function AutomaticEnginePreparation({
     return (
       <ErrorState
         variant="compact"
-        title="Your access changed. Reopen New chat."
+        title="Your access changed. Open a new chat."
       />
     );
   if (status.error || error)

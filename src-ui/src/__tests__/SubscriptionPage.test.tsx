@@ -27,6 +27,7 @@ const state: {
   usage: Record<string, Usage>;
   active: string | undefined;
   capability: string;
+  pendingProfileRef?: string;
   automatic: boolean | undefined;
   accountsError: boolean;
   usageError: boolean;
@@ -50,6 +51,8 @@ vi.mock('../hooks/useDevicePresentation', () => ({
 }));
 
 const applyMutate = vi.fn();
+const refetchAccounts = vi.fn();
+let authorityKey = 'test';
 const policyMutate = vi.fn();
 
 vi.mock('@kontourai/station-sdk', () => ({
@@ -59,6 +62,7 @@ vi.mock('@kontourai/station-sdk', () => ({
     data: {
       application: {
         capability: state.capability,
+        pendingProfileRef: state.pendingProfileRef,
         activeProfileRef: state.active,
       },
       policy: { automatic: state.automatic },
@@ -86,7 +90,7 @@ vi.mock('@kontourai/station-sdk/engine-accounts', () => ({
     isLoading: false,
     isError: state.accountsError,
     error: Object.assign(new Error('refused'), { status: 403 }),
-    refetch: vi.fn(),
+    refetch: refetchAccounts,
   }),
   useEngineAccountUsageQuery: (_engine: string, ref: string | null) => ({
     data: state.usage[String(ref)],
@@ -111,10 +115,14 @@ vi.mock('../views/providers/useSubscriptionProviders', () => ({
 }));
 
 vi.mock('../contexts/ApiBaseContext', () => ({
-  useHostRequestAuthorityScope: () => ({
-    apiBase: 'http://station.test',
-    authorityKey: 'test',
-  }),
+  useHostRequestAuthorityScope: () => {
+    const captured = authorityKey;
+    return {
+      apiBase: 'http://station.test',
+      authorityKey: captured,
+      isCurrent: () => authorityKey === captured,
+    };
+  },
 }));
 
 vi.mock('../contexts/NavigationContext', () => {
@@ -140,6 +148,8 @@ const weekly = {
 beforeEach(() => {
   device.presentation = { deviceClass: 'host', hostName: 'Studio Mac' };
   applyMutate.mockReset();
+  refetchAccounts.mockReset();
+  authorityKey = 'test';
   policyMutate.mockReset();
   state.accounts = [
     { ref: 'personal', label: 'Personal Max', authState: 'authenticated' },
@@ -157,6 +167,7 @@ beforeEach(() => {
   state.capability = 'restart_resume';
   state.automatic = false;
   state.accountsError = false;
+  state.pendingProfileRef = undefined;
   state.usageError = false;
 });
 
@@ -292,7 +303,7 @@ describe('a subscription provider’s page', () => {
   });
 
   test('the account in use is tagged, and another can be used after a confirmation', () => {
-    render(<SubscriptionPage engineId="claude" />);
+    const view = render(<SubscriptionPage engineId="claude" />);
 
     expect(
       within(account('Personal Max')).getByText('In use by Claude Code'),
@@ -306,19 +317,71 @@ describe('a subscription provider’s page', () => {
         name: 'Use Work for Claude Code',
       }),
     );
-    // Nothing is applied until the person confirms the change for every chat.
+    // Nothing is applied until the person confirms the change to the shared default.
     expect(applyMutate).not.toHaveBeenCalled();
     expect(
-      screen.getByText(
-        'This changes the account for every Claude Code chat on this Station.',
-      ),
+      screen.getByText(/may be billed.*default for everyone on this Station/),
     ).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Use account' }));
-    expect(applyMutate).toHaveBeenCalledWith({
-      id: 'claude',
-      ref: 'work',
-      confirmed: true,
+    fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
+    expect(applyMutate).toHaveBeenCalledExactlyOnceWith(
+      {
+        id: 'claude',
+        ref: 'work',
+        confirmed: true,
+      },
+      expect.anything(),
+    );
+    expect(refetchAccounts).not.toHaveBeenCalled();
+    refetchAccounts.mockImplementation(() => {
+      state.active = 'work';
     });
+    applyMutate.mock.calls[0][1].onSuccess();
+    expect(refetchAccounts).toHaveBeenCalledOnce();
+    view.rerender(<SubscriptionPage engineId="claude" />);
+    expect(
+      within(account('Work')).getByText('In use by Claude Code'),
+    ).toBeTruthy();
+    expect(
+      within(account('Personal Max')).queryByText('In use by Claude Code'),
+    ).toBeNull();
+  });
+
+  test.each([
+    'cancel',
+    'change before click',
+    'change before render',
+    'another switch in progress',
+    'sign out',
+  ])('a pending account switch stops on %s', (change) => {
+    const view = render(<SubscriptionPage engineId="claude" />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Use Work for Claude Code' }),
+    );
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.textContent).toContain('may be billed');
+    if (change === 'cancel')
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    else if (change === 'change before click') {
+      authorityKey = 'second';
+      fireEvent.click(
+        within(dialog).getByRole('button', { name: 'Check and switch' }),
+      );
+    } else {
+      if (change === 'sign out')
+        state.accounts[1].authState = 'unauthenticated';
+      else if (change === 'another switch in progress')
+        state.pendingProfileRef = 'work';
+      else authorityKey = 'second';
+      view.rerender(<SubscriptionPage engineId="claude" />);
+    }
+    expect(screen.queryByRole('dialog')).toBeNull();
+    authorityKey = 'test';
+    state.pendingProfileRef = undefined;
+    state.accounts[1].authState = 'authenticated';
+    view.rerender(<SubscriptionPage engineId="claude" />);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(applyMutate).not.toHaveBeenCalled();
+    expect(refetchAccounts).not.toHaveBeenCalled();
   });
 
   test('an engine that cannot switch accounts offers no Use button', () => {
@@ -378,13 +441,11 @@ describe('a subscription provider’s page', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  test('the footer says switching affects every chat and who reports the numbers', () => {
+  test('the footer identifies the source and explains the exception for pinned agents', () => {
     render(<SubscriptionPage engineId="claude" />);
     expect(
-      screen.getByText(
-        /Switching the account changes it for every Claude Code chat/,
-      ),
+      screen.getByText(/Agents pinned to an account keep using it/),
     ).toBeTruthy();
-    expect(screen.getByText(/Claude Code reports these numbers/)).toBeTruthy();
+    expect(screen.getByText(/Claude Code reports these limits/)).toBeTruthy();
   });
 });

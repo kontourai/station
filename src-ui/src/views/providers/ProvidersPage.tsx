@@ -2,7 +2,6 @@ import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import { isAutomaticCredentialRecoveryEnabled } from '@kontourai/station-contracts/connection-recovery';
 import type { AgentConnectionView } from '@kontourai/station-contracts/tool';
 import {
-  useCredentialRecoveryQuery,
   useEngineConnectionsQuery,
   useFeaturePreviewsQuery,
   useGlobalKnowledgeStatusQuery,
@@ -34,6 +33,7 @@ import { Tag } from '../../components/Tag';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { navigationStore } from '../../contexts/navigation-store';
 import { useCoarseNow } from '../../hooks/useCoarseNow';
+import { useEngineRecovery } from '../../hooks/useEngineRecovery';
 import { allowancePercent } from '../../lib/accountAllowance';
 import { joinNames } from '../../utils/joinNames';
 import {
@@ -144,7 +144,7 @@ function SubscriptionRow({
   scope: ApiScope;
 }) {
   const accounts = useEngineAccountsQuery(provider.id, scope, true);
-  const recovery = useCredentialRecoveryQuery(provider.id);
+  const { recovery } = useEngineRecovery(provider.id);
   // Absence of the record, a refused or failed read (even one that kept its
   // earlier answer) and `automatic: false` all mean off.
   const switching =

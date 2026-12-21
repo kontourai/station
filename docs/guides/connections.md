@@ -1043,8 +1043,15 @@ reset time does not imply a refill. These percentages describe an allowance
 and do not measure tokens or cost.
 
 Station tags the account the engine is using and offers **Use for <engine>**
-on another one after a
-confirmation that it changes every chat on that engine. **When an account runs out** is **Ask me**
+on another signed-in account when switching is supported. **Check and switch**
+sends one test message that may be billed. **Cancel** sends nothing. After a
+successful check, the engine uses the new default for chats that start or
+restart on this Station, including other people’s chats. Changing the default
+doesn’t change an Agent’s pinned account. If you
+switch Stations or users during the check, return to the original account
+and check the active label before retrying.
+
+**When an account runs out** is **Ask me**
 unless you choose **Automatically**, and the page says the engine reports the numbers and
 Station does not estimate them. A proxy's page says what is left is not visible to Station and
 shows what Station's own engine sent in the last 7 days, with the cost "Not priced" unless a

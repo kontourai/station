@@ -52,7 +52,7 @@ export function useAgentEnable({
     if (!target) return;
     if (inFlightRef.current || !isCurrent()) return;
     if (!requestScope?.isCurrent()) {
-      onFeedback('Your access changed. Reopen New chat.');
+      onFeedback('Your access changed. Open a new chat.');
       return;
     }
     // FIND over the scope-filtered set: an out-of-scope authored Agent must

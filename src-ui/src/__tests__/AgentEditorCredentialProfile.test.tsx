@@ -12,6 +12,13 @@ let recovery: unknown = null;
 let isLoading = false;
 let isError = false;
 
+vi.mock('../contexts/ApiBaseContext', () => ({
+  useHostRequestAuthorityScope: () => ({
+    apiBase: 'http://station.test',
+    authorityKey: 'editor',
+    isCurrent: () => true,
+  }),
+}));
 vi.mock('@kontourai/station-sdk', () => ({
   useCredentialRecoveryQuery: () => ({ data: recovery, isLoading, isError }),
 }));

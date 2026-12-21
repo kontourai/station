@@ -1,6 +1,6 @@
-import { useCredentialRecoveryQuery } from '@kontourai/station-sdk';
 import { Select } from '@kontourai/ui/react';
 import { InfoTip } from '../../components/InfoTip';
+import { useEngineRecovery } from '../../hooks/useEngineRecovery';
 import type { AgentEditorFormProps } from './types';
 
 /** The saved Agent can follow the engine account or pin a profile by ref. */
@@ -11,17 +11,16 @@ export function AgentEditorCredentialProfile({
 }: Pick<AgentEditorFormProps, 'form' | 'setForm' | 'locked'>) {
   const connectionId = form.execution.agentConnectionId;
   const {
-    data: recovery,
-    isLoading,
-    isError,
-  } = useCredentialRecoveryQuery(connectionId || undefined);
+    scope,
+    recovery: { data: recovery, isLoading, isError },
+  } = useEngineRecovery(connectionId || undefined);
 
   const pinned = form.execution.credentialProfileRef ?? '';
   const profiles = recovery?.profiles ?? [];
   const connectionActiveRef = recovery?.application?.activeProfileRef;
 
   // Failed reads cannot establish whether a saved profile still exists.
-  if (isLoading || isError) {
+  if (!scope || isLoading || isError) {
     return (
       <div className="editor-field">
         <span className="editor-label">Account</span>
@@ -104,9 +103,8 @@ export function AgentEditorCredentialProfile({
       </Select>
       {missingPin && (
         <span className="editor-hint" id="ae-credential-profile-hint">
-          <strong>{pinned}</strong> is unavailable on this engine. Station won’t
-          switch accounts automatically. Choose the engine’s account or another
-          available account before starting a chat.
+          <strong>{pinned}</strong> is unavailable on this engine. Choose the
+          engine’s account or another account before starting a chat.
         </span>
       )}
     </div>

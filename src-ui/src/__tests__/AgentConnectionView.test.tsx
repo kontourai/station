@@ -3514,7 +3514,7 @@ describe('AgentConnectionView', () => {
         'Uses the address and key saved for Team proxy',
       );
       expect(notes[1]).toBe(
-        'Changing this affects every Claude Code chat on this Station, including ones already open.',
+        'Changing providers affects every Claude Code chat on this Station, including ones already open.',
       );
       const details = screen
         .getByRole('heading', { name: 'Details' })
@@ -3880,7 +3880,7 @@ describe('AgentConnectionView', () => {
       const panel = await open();
       expect(
         within(panel).getByText(
-          'Changing this affects every Claude Code chat on this Station, including ones already open.',
+          'Changing providers affects every Claude Code chat on this Station, including ones already open.',
         ),
       ).toBeTruthy();
       // Nothing to save until something changes here.
@@ -3894,13 +3894,38 @@ describe('AgentConnectionView', () => {
         { target: { value: 'work' } },
       );
       expect(applyMutate).not.toHaveBeenCalled();
-      expect(screen.getByText('Switch to this account')).toBeTruthy();
+      expect(screen.getByText('Use Work for Claude Code?')).toBeTruthy();
       expect(applyMutate).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole('button', { name: 'Check and switch' }));
       expect(applyMutate).toHaveBeenCalledWith(
         { id: 'claude', ref: 'work', confirmed: true },
         expect.anything(),
       );
+    });
+
+    test('the account check cancels without a billable request when access changes', async () => {
+      const panel = await open();
+      const picker = await within(panel).findByRole('combobox', {
+        name: 'Account',
+      });
+      fireEvent.change(picker, { target: { value: 'work' } });
+      const warning = screen.getByRole('dialog');
+      expect(warning.textContent).toContain('may be billed');
+      fireEvent.click(within(warning).getByRole('button', { name: 'Cancel' }));
+      expect(applyMutate).not.toHaveBeenCalled();
+      fireEvent.change(picker, { target: { value: 'work' } });
+      const access = vi
+        .spyOn(operatorScope, 'isCurrent')
+        .mockReturnValue(false);
+      try {
+        fireEvent.click(
+          screen.getByRole('button', { name: 'Check and switch' }),
+        );
+        expect(applyMutate).not.toHaveBeenCalled();
+        expect(screen.queryByRole('dialog')).toBeNull();
+      } finally {
+        access.mockRestore();
+      }
     });
 
     test('names the way back to Providers as a link, not a button', async () => {
@@ -4315,35 +4340,57 @@ describe('AgentConnectionView', () => {
   // archive#771 regression: a settled credential-recovery error used to fall
   // through to the same management UI a genuinely-empty response renders
   // ("No credential entries added yet."), with no indication the read failed.
-  test('renders an error state with retry when the credential-recovery query fails', async () => {
-    connectionQueryData = {
-      id: 'codex',
-      kind: 'agent',
-      type: 'codex',
-      name: 'Codex',
-      enabled: true,
-      status: 'ready',
-      capabilities: ['agent-runtime'],
-      prerequisites: [],
-      config: { useAppHome: true },
-      setup: { state: 'ready', detected: true, configured: false },
-    };
-    credentialRecoveryQueryData = undefined;
-    credentialRecoveryQueryError = new Error('credential recovery unavailable');
+  test.each([false, true])(
+    'a failed recovery read hides profile actions and offers retry (cached %s)',
+    async (cached) => {
+      connectionQueryData = {
+        id: 'codex',
+        kind: 'agent',
+        type: 'codex',
+        name: 'Codex',
+        enabled: true,
+        status: 'ready',
+        capabilities: ['agent-runtime'],
+        prerequisites: [],
+        config: { useAppHome: true },
+        setup: { state: 'ready', detected: true, configured: false },
+      };
+      credentialRecoveryQueryData = cached
+        ? {
+            profiles: [{ ref: 'private-profile' }],
+            group: {
+              profileRefs: ['private-profile'],
+              enrolledProfileRefs: [],
+            },
+            policy: { automatic: true },
+            application: {
+              capability: 'restart_resume',
+              activeProfileRef: 'private-profile',
+            },
+          }
+        : undefined;
+      credentialRecoveryQueryError = new Error(
+        'credential recovery unavailable',
+      );
 
-    await render(
-      <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
-    );
-    await openAdvanced();
+      await render(
+        <AgentConnectionView selectedRuntimeId="codex" onNavigate={vi.fn()} />,
+      );
+      await openAdvanced();
 
-    expect(screen.getByText("Couldn't load accounts")).toBeTruthy();
-    expect(screen.getByText('Try again in a moment.')).toBeTruthy();
-    expect(screen.queryByText('credential recovery unavailable')).toBeNull();
-    expect(screen.queryByText('None added yet.')).toBeNull();
+      expect(screen.getByText("Couldn't load accounts")).toBeTruthy();
+      expect(screen.getByText('Try again in a moment.')).toBeTruthy();
+      expect(screen.queryByText('credential recovery unavailable')).toBeNull();
+      expect(screen.queryByText(/private-profile/)).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: 'Switch to this account' }),
+      ).toBeNull();
+      expect(screen.queryByText('None added yet.')).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    expect(refetchCredentialRecovery).toHaveBeenCalledTimes(1);
-  });
+      fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+      expect(refetchCredentialRecovery).toHaveBeenCalledTimes(1);
+    },
+  );
 
   // One gate: recovery is unsupported unless group, policy, and application
   // state are all present AND the capability is restart_resume. The enabled
@@ -4823,7 +4870,7 @@ test('guided proxy setup saves a reference and checks only saved settings', asyn
   // The scope warning is in view before this change can be saved.
   expect(
     within(runsThroughCard()).getByText(
-      'Changing this affects every Codex chat on this Station, including ones already open.',
+      'Changing providers affects every Codex chat on this Station, including ones already open.',
     ),
   ).toBeTruthy();
   expect(
@@ -4891,7 +4938,7 @@ test('the warning about existing chats stays in view on a saved proxy and when o
   );
   const panel = runsThroughCard();
   const warning =
-    'Changing this affects every Codex chat on this Station, including ones already open.';
+    'Changing providers affects every Codex chat on this Station, including ones already open.';
   // Saved on a proxy, nothing changed yet: the route line and the warning.
   expect(
     within(panel).getByText(/Uses the address and key saved for home-media/),
