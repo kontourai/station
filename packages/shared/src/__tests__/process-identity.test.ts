@@ -11,7 +11,8 @@
  * test here reds; everything else stays green, which is exactly how the
  * defect shipped the first time.
  */
-import { describe, expect, test } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
+import { withoutStationCredentials } from '../child-workload.js';
 import {
   birthProvesReuse,
   describeProcessBirthProbe,
@@ -863,5 +864,128 @@ describe('lookupWindowsProcessImageIdentity (#2675)', () => {
     expect(describeRecentProcessBirthProbeFailures(4243)).toContain(
       'powershell.exe exited 3',
     );
+  });
+});
+
+/**
+ * #6019 S3: no probe this module starts receives the server's credentials.
+ * The names are the server's reserved credential names; the first case
+ * proves `withoutStationCredentials` withholds every one of them too, so the
+ * two lists cannot drift apart in that direction. Only names and booleans
+ * are kept as evidence, never an environment's values.
+ */
+describe('probe environments carry no Station credential (#6019 S3)', () => {
+  const RESERVED = [
+    'STATION_INTERNAL_API_TOKEN',
+    'STATION_UI_BOOTSTRAP_TOKEN',
+    'STATION_CONTROL_CALLER_TOKEN',
+    'STATION_INTERNAL_TENANT',
+    'STATION_OTEL_API_KEY',
+    'STATION_TELEMETRY_API_KEY',
+    'STATION_PRODUCT_TELEMETRY_KEY',
+    'STATION_USAGE_TELEMETRY_KEY',
+  ];
+  const SENTINEL = 'synthetic-probe-sentinel';
+  afterEach(() => vi.unstubAllEnvs());
+
+  type ProbeOptions = { env?: NodeJS.ProcessEnv } | undefined;
+  type SyncProbe = (
+    command: string,
+    args: readonly string[],
+    options?: ProbeOptions,
+  ) => string;
+  type AsyncProbe = (
+    command: string,
+    args: readonly string[],
+    options?: ProbeOptions,
+  ) => Promise<string>;
+
+  function plant(): void {
+    for (const name of RESERVED) vi.stubEnv(name, SENTINEL);
+    // A Windows spelling of one of them.
+    vi.stubEnv('Station_Internal_Api_Token', SENTINEL);
+    vi.stubEnv('STATION_PROBE_CONTROL', 'kept');
+  }
+
+  /** What each probe was started with: names and booleans only. */
+  function evidence(calls: ReadonlyArray<Parameters<SyncProbe>>) {
+    return calls.map(([command, , options]) => {
+      const env = options?.env;
+      return {
+        command,
+        envGiven: env !== undefined,
+        withheldNamesPresent: Object.keys(env ?? {}).filter((name) =>
+          RESERVED.includes(name.toUpperCase()),
+        ),
+        sentinelPresent: Object.values(env ?? {}).includes(SENTINEL),
+        controlKept: env?.STATION_PROBE_CONTROL === 'kept',
+      };
+    });
+  }
+
+  function expectClean(calls: ReadonlyArray<Parameters<SyncProbe>>): void {
+    expect(calls.length).toBeGreaterThan(0);
+    for (const seen of evidence(calls)) {
+      expect(seen).toEqual({
+        command: seen.command,
+        // An omitted env would inherit everything: it must be given.
+        envGiven: true,
+        withheldNamesPresent: [],
+        sentinelPresent: false,
+        controlKept: true,
+      });
+    }
+  }
+
+  test('the server scrub withholds the same names', () => {
+    const env = Object.fromEntries(RESERVED.map((name) => [name, 'x']));
+    expect(withoutStationCredentials(env)).toEqual({});
+  });
+
+  test('ps on macOS and the boot-time read, sync and async', async () => {
+    plant();
+    const exec = vi.fn<SyncProbe>((command) =>
+      command === 'sysctl'
+        ? '{ sec = 1, usec = 0 }'
+        : 'Mon Jan  1 00:00:00 2026',
+    );
+    lookupProcessBirthFingerprint(4242, { platform: 'darwin', exec });
+    processBirthPredatesCurrentBoot('Mon Jan  1 00:00:00 2026', {
+      platform: 'darwin',
+      exec,
+    });
+    const execAsync = vi.fn<AsyncProbe>(async () => 'Mon Jan  1 00:00:00 2026');
+    await lookupProcessBirthFingerprintAsync(4242, {
+      platform: 'darwin',
+      exec: execAsync,
+    });
+    expect(exec.mock.calls.map(([command]) => command)).toEqual([
+      'ps',
+      'sysctl',
+    ]);
+    expectClean(exec.mock.calls);
+    expectClean(execAsync.mock.calls);
+  });
+
+  test('the Windows PowerShell probes, sync and async', async () => {
+    plant();
+    const windowsEnv = { SystemRoot: 'C:\\Windows' };
+    const exec = vi.fn<SyncProbe>(() => '');
+    lookupProcessBirthFingerprint(4242, {
+      platform: 'win32',
+      exec,
+      env: windowsEnv,
+      fileExists: () => false,
+    });
+    lookupWindowsProcessImageIdentity(4242, { exec, env: windowsEnv });
+    const execAsync = vi.fn<AsyncProbe>(async () => '');
+    await lookupProcessBirthFingerprintAsync(4242, {
+      platform: 'win32',
+      exec: execAsync,
+      env: windowsEnv,
+      fileExists: () => false,
+    });
+    expectClean(exec.mock.calls);
+    expectClean(execAsync.mock.calls);
   });
 });

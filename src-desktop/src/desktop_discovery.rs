@@ -1,5 +1,8 @@
+use crate::pinned_native_consumer::ConsumerTarget;
 use std::{io::Read, time::Duration};
 use tauri::{AppHandle, Manager};
+
+const ADMISSION_PATH: &str = "/api/feature-previews/desktop-nearby/admission";
 
 pub(crate) fn admitted(app: &AppHandle) -> bool {
     let Some(authority) = app.try_state::<crate::NativeProfileAuthority>() else {
@@ -17,25 +20,14 @@ pub(crate) fn admitted(app: &AppHandle) -> bool {
         };
         context
     };
-    let Ok(credential) = crate::native_credential_for_origin(app, &context.exact_origin) else {
+    // A host-enrolled Station is asked only over its pinned listener, under
+    // the binding beside its exact credential (#6019).
+    let Ok(consumer) = crate::pinned_native_consumer::for_origin(app, &context.exact_origin) else {
         return false;
     };
-    let request = ureq::http::Request::builder()
-        .method("GET")
-        .uri(format!(
-            "{}/api/feature-previews/desktop-nearby/admission",
-            context.exact_origin
-        ))
-        .header("Authorization", format!("Bearer {credential}"))
-        .body(Vec::new());
-    let Ok(request) = request else {
+    if consumer.reference != context.reference {
         return false;
-    };
-    let agent = crate::native_http_agent_with(
-        crate::native_http_agent_config()
-            .timeout_global(Some(Duration::from_secs(2)))
-            .build(),
-    );
+    }
     if crate::revalidate_native_http_profile(
         app,
         &authority,
@@ -47,6 +39,32 @@ pub(crate) fn admitted(app: &AppHandle) -> bool {
     {
         return false;
     }
+    ask(&consumer.target, &consumer.credential)
+        && crate::native_http_profile_for_origin(
+            app,
+            &authority,
+            Some(&context.binding_id),
+            &context.exact_origin,
+        )
+        .is_ok()
+}
+
+/// Whether the Station at `target` admits desktop nearby browsing for this
+/// credential. Anything but an explicit `enabled: true` is a refusal.
+fn ask(target: &ConsumerTarget, credential: &str) -> bool {
+    let Some(url) = target.url(ADMISSION_PATH) else {
+        return false;
+    };
+    let request = ureq::http::Request::builder()
+        .method("GET")
+        .uri(url.as_str())
+        .header("Authorization", format!("Bearer {credential}"))
+        .body(Vec::new());
+    let Ok(request) = request else {
+        return false;
+    };
+    let agent = target
+        .agent(crate::native_http_agent_config().timeout_global(Some(Duration::from_secs(2))));
     let Ok(mut response) = agent.run(request) else {
         return false;
     };
@@ -72,11 +90,40 @@ pub(crate) fn admitted(app: &AppHandle) -> bool {
             .pointer("/data/enabled")
             .and_then(serde_json::Value::as_bool)
             == Some(true)
-        && crate::native_http_profile_for_origin(
-            app,
-            &authority,
-            Some(&context.binding_id),
-            &context.exact_origin,
-        )
-        .is_ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::pinned_host::tests::{station_home, Station};
+    use crate::pinned_native_consumer::tests::{
+        enrolled_with_custody, pinned_target, recording_listener,
+    };
+
+    /// The admission reader against the production host (#6019). The
+    /// stand-in admits only a `desktop-host` credential, so `true` means the
+    /// enrolled credential reached it over the pinned listener.
+    #[test]
+    fn admission_is_asked_over_the_pinned_listener_and_nowhere_else() {
+        let home = station_home();
+        let station = Station::start(home.path());
+        let enrolled = enrolled_with_custody(home.path());
+        let target = pinned_target(&enrolled, "https://127.0.0.1:1");
+        assert!(ask(&target, &enrolled.credential));
+        assert!(!ask(&target, "not-the-credential"));
+        // The plain listener refuses the same credential.
+        assert!(!ask(
+            &ConsumerTarget::plain(&station.plain),
+            &enrolled.credential
+        ));
+        // A plain listener on the pinned port hears no request.
+        let (port, received) = recording_listener();
+        let host = crate::pinned_host::resolve(home.path(), Some(&enrolled.pin))
+            .unwrap()
+            .on_port(port);
+        assert!(!ask(&ConsumerTarget::pinned(host), &enrolled.credential));
+        let text = String::from_utf8_lossy(&received.join().unwrap()).to_lowercase();
+        assert!(!text.contains(&enrolled.credential.to_lowercase()));
+        assert!(!text.contains("authorization") && !text.contains("desktop-nearby"));
+    }
 }

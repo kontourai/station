@@ -1,0 +1,9 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"docs/design/ended-task-resume.md","note":"Only addition: agent-self exemptions for the four computer_* tools.","inputs":["scripts/cli-mcp-parity.json"]},
+
+    {"path":"docs/reference/api.md","note":"Only addition: agent-self exemptions for the four computer_* tools.","inputs":["scripts/cli-mcp-parity.json"]}
+  ]
+}

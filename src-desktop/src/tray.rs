@@ -2042,20 +2042,32 @@ fn connected_clients_label(app: &AppHandle, context: &TrayContext) -> String {
     let Some(origin) = context.snapshot.api_origin.as_deref() else {
         return "Devices with access: unavailable".to_string();
     };
-    let Ok(credential) = crate::native_credential_for_origin(app, &origin) else {
+    // The tray counts only for the local server it trusts. A host-enrolled
+    // active Station counts there only when its binding names this runtime's
+    // home, and is read only over its pinned listener (#6019).
+    let Ok(consumer) = crate::pinned_native_consumer::for_local_station(app, origin) else {
         return "Devices with access: unavailable".to_string();
     };
-    let endpoint = format!("{origin}/api/client-presence/summary");
+    connected_clients_label_at(&consumer.target, &consumer.credential)
+}
+
+fn connected_clients_label_at(
+    target: &crate::pinned_native_consumer::ConsumerTarget,
+    credential: &str,
+) -> String {
+    let Some(endpoint) = target.url("/api/client-presence/summary") else {
+        return "Devices with access: unavailable".to_string();
+    };
     let request = match ureq::http::Request::builder()
         .method("GET")
-        .uri(endpoint)
+        .uri(endpoint.as_str())
         .header("Authorization", format!("Bearer {credential}"))
         .body(Vec::new())
     {
         Ok(request) => request,
         Err(_) => return "Devices with access: unavailable".to_string(),
     };
-    let mut response = match crate::native_http_agent().run(request) {
+    let mut response = match target.agent(crate::native_http_agent_config()).run(request) {
         Ok(response) if response.status().as_u16() == 200 => response,
         _ => return "Devices with access: unavailable".to_string(),
     };
@@ -3928,6 +3940,46 @@ mod tests {
             error,
             "native opener rejected http://127.0.0.1:3000: OS opener unavailable"
         );
+    }
+    /// The tray's count reader against the production host (#6019).
+    #[test]
+    fn the_client_count_is_read_over_the_pinned_listener_only() {
+        use crate::pinned_host::tests::{station_home, Station};
+        use crate::pinned_native_consumer::tests::{
+            enrolled_with_custody, pinned_target, recording_listener,
+        };
+        use crate::pinned_native_consumer::ConsumerTarget;
+        let home = station_home();
+        let station = Station::start(home.path());
+        let enrolled = enrolled_with_custody(home.path());
+        let target = pinned_target(&enrolled, "https://127.0.0.1:1");
+        assert_eq!(
+            connected_clients_label_at(&target, &enrolled.credential),
+            "Devices with access: 1 device · 1 client"
+        );
+        let unavailable = "Devices with access: unavailable";
+        assert_eq!(
+            connected_clients_label_at(&target, "not-the-credential"),
+            unavailable
+        );
+        assert_eq!(
+            connected_clients_label_at(
+                &ConsumerTarget::plain(&station.plain),
+                &enrolled.credential
+            ),
+            unavailable
+        );
+        let (port, received) = recording_listener();
+        let host = crate::pinned_host::resolve(home.path(), Some(&enrolled.pin))
+            .unwrap()
+            .on_port(port);
+        assert_eq!(
+            connected_clients_label_at(&ConsumerTarget::pinned(host), &enrolled.credential),
+            unavailable
+        );
+        let text = String::from_utf8_lossy(&received.join().unwrap()).to_lowercase();
+        assert!(!text.contains(&enrolled.credential.to_lowercase()));
+        assert!(!text.contains("authorization") && !text.contains("client-presence"));
     }
 }
 

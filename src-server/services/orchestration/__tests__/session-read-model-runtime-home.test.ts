@@ -8,11 +8,12 @@
  * Real EventStore and OrchestrationService; the admission resolver is spied
  * at its package boundary and still runs for real.
  */
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { INTERNAL_SESSION_READ_SCOPE } from '@kontourai/station-contracts/tenancy';
 import { resolveAdmittedRuntimeHome } from '@kontourai/station-shared/runtime-path-resolver';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { canonicalPathThroughExistingAncestor } from '../../../utils/path-containment.js';
 import { resolveHomeDir } from '../../../utils/paths.js';
 import { EventBus } from '../event-bus.js';
 import { EventStore } from '../event-store.js';
@@ -26,6 +27,17 @@ vi.mock('@kontourai/station-shared/runtime-path-resolver', async (load) => {
   return {
     ...actual,
     resolveAdmittedRuntimeHome: vi.fn(actual.resolveAdmittedRuntimeHome),
+  };
+});
+
+vi.mock('../../../utils/path-containment.js', async (load) => {
+  const actual =
+    await load<typeof import('../../../utils/path-containment.js')>();
+  return {
+    ...actual,
+    canonicalPathThroughExistingAncestor: vi.fn(
+      actual.canonicalPathThroughExistingAncestor,
+    ),
   };
 });
 
@@ -122,6 +134,26 @@ describe('session read model runtime-home admission (#5050)', () => {
     const { service } = world(4);
     expect((await admissionsDuringRead(service)).admissions).toBe(1);
     expect((await admissionsDuringRead(service)).admissions).toBe(1);
+  });
+
+  // Each canonicalization walks path components with `lstat`/`realpath`.
+  // The scratch roots were walked again for every row; a build now walks
+  // them once and each distinct cwd once.
+  test('a build canonicalizes the scratch roots once and each distinct cwd once', async () => {
+    const { service, expected } = world(40);
+    await service.listSessions(INTERNAL_SESSION_READ_SCOPE);
+    const walk = vi.mocked(canonicalPathThroughExistingAncestor);
+    walk.mockClear();
+    await service.listSessionReadModel(INTERNAL_SESSION_READ_SCOPE, {
+      purpose: 'session-list',
+    });
+    const walked = walk.mock.calls.map(([path]) => path);
+    const roots = walked.filter((path) => !expected.has(basename(path)));
+    // Off Windows the chat workspace root is the home: one root walk.
+    expect(roots).toHaveLength(process.platform === 'win32' ? 2 : 1);
+    // Managed workspaces are recognized lexically; every other cwd once.
+    expect(walked.length - roots.length).toBe(expected.size);
+    expect(new Set(walked).size).toBe(walked.length);
   });
 
   test('scratch-root and outside sessions keep their classification', async () => {
