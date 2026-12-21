@@ -58,9 +58,11 @@
 }
 
 .coding-inspector__cta-link {
+  min-width: var(--touch-target-min, 0px);
   min-height: var(--touch-target-min, 0px);
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   color: var(--text-secondary);
   font-size: var(--k-text-sm);
   text-decoration: underline;
@@ -79,7 +81,8 @@
   color: var(--text-primary);
   font-family: var(--font-mono);
   font-size: var(--k-text-sm);
-  word-break: break-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
 }
 
 .coding-inspector__cta-error {

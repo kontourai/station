@@ -348,6 +348,39 @@ test.describe('Review stack — setup CTA (not configured)', () => {
     expect(button!.y).toBeGreaterThanOrEqual(text!.y + text!.height);
     expect(button!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
   });
+
+  test('manual setup keeps the Veritas command and Docs link usable on a phone', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await seedCommonRoutes(page, { withChat: false });
+    await seedInspectorConfig(page, {
+      readiness: { configured: false, reason: 'no-veritas-dir' },
+    });
+    const command = 'npx veritas init --non-interactive';
+    await page.route('**/api/projects/dev/readiness/init', (route) => {
+      expect(route.request().method()).toBe('POST');
+      return route.fulfill({
+        json: { success: true, data: { outcome: 'no-cli', command } },
+      });
+    });
+    await openReviewStack(page);
+    await selectCodingPane(page, 'Readiness');
+    await page.getByRole('button', { name: 'Set up readiness' }).click();
+    await page.getByRole('button', { name: 'Set up', exact: true }).click();
+    await expect(page.getByText(command, { exact: true })).toBeVisible();
+    const panel = page.getByRole('region', { name: 'Merge readiness' });
+    for (const control of [
+      panel.getByRole('link', { name: 'Docs' }),
+      panel.getByRole('button', { name: 'Copy command' }),
+    ]) {
+      await expect(control).toBeVisible();
+      const box = await control.boundingBox();
+      expect(Math.min(box!.width, box!.height)).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+    }
+  });
 });
 
 test.describe('Review stack — mobile single-panel workspace', () => {
