@@ -2917,54 +2917,53 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     }
     return snapshot;
   };
-  const saveToProject =
-    turnIntoTask
-      ? async () => {
-          if (!activeSession || !requestAuthority) return;
-          const action = await import('../../lib/continue-in-project').catch(
-            () => null,
+  const saveToProject = turnIntoTask
+    ? async () => {
+        if (!activeSession || !requestAuthority) return;
+        const action = await import('../../lib/continue-in-project').catch(
+          () => null,
+        );
+        if (!action) return void showToast("Couldn't load Save to Project.");
+        const snapshot = currentTranscript();
+        if (!snapshot) return;
+        const conversation = action.continuedConversationFromChat(
+          { ...activeSession, messages: snapshot.messages },
+          sessionDisplayCwd ?? undefined,
+        );
+        let sourceProjectSlug: string | undefined;
+        if (conversation.latestTurnId) {
+          const answerSession = orchestrationSessions.find(
+            (session) =>
+              session.threadId === conversation.sessionId &&
+              (!session.conversationId ||
+                session.conversationId === conversation.conversationId),
           );
-          if (!action) return void showToast("Couldn't load Save to Project.");
-          const snapshot = currentTranscript();
-          if (!snapshot) return;
-          const conversation = action.continuedConversationFromChat(
-            { ...activeSession, messages: snapshot.messages },
-            sessionDisplayCwd ?? undefined,
-          );
-          let sourceProjectSlug: string | undefined;
-          if (conversation.latestTurnId) {
-            const answerSession = orchestrationSessions.find(
-              (session) =>
-                session.threadId === conversation.sessionId &&
-                (!session.conversationId ||
-                  session.conversationId === conversation.conversationId),
-            );
-            const opening = activeSession.conversationOpenState;
-            const openedProjectSlug =
-              opening?.status === 'resolved' &&
-              opening.conversation.id === conversation.conversationId
-                ? opening.conversation.projectSlug
-                : undefined;
-            const answerProjectSlug = answerSession?.projectSlug;
-            sourceProjectSlug = answerProjectSlug ?? openedProjectSlug;
-            if (
-              answerSession?.projectAttribution ||
-              (answerProjectSlug &&
-                openedProjectSlug &&
-                answerProjectSlug !== openedProjectSlug) ||
-              (!sourceProjectSlug && activeSession.projectSlug)
-            ) {
-              showToast('Couldn’t verify the Project that owns this answer.');
-              return;
-            }
+          const opening = activeSession.conversationOpenState;
+          const openedProjectSlug =
+            opening?.status === 'resolved' &&
+            opening.conversation.id === conversation.conversationId
+              ? opening.conversation.projectSlug
+              : undefined;
+          const answerProjectSlug = answerSession?.projectSlug;
+          sourceProjectSlug = answerProjectSlug ?? openedProjectSlug;
+          if (
+            answerSession?.projectAttribution ||
+            (answerProjectSlug &&
+              openedProjectSlug &&
+              answerProjectSlug !== openedProjectSlug) ||
+            (!sourceProjectSlug && activeSession.projectSlug)
+          ) {
+            showToast('Couldn’t verify the Project that owns this answer.');
+            return;
           }
-          setContinueInProject({
-            conversation,
-            ownerKey: action.projectCreationRecoveryIdentity(requestAuthority),
-            sourceProjectSlug,
-          });
         }
-      : undefined;
+        setContinueInProject({
+          conversation,
+          ownerKey: action.projectCreationRecoveryIdentity(requestAuthority),
+          sourceProjectSlug,
+        });
+      }
+    : undefined;
 
   // Put in Orbit: only this person's messages leave the chat, for review in
   // Orbit setup. Nothing is saved or sent until they save there.
