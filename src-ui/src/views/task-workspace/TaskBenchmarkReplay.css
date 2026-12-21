@@ -16,6 +16,7 @@
 }
 
 .task-benchmark__run {
+  container-type: inline-size;
   display: grid;
   gap: var(--k-space-2);
   margin: 0;
@@ -30,7 +31,8 @@
 }
 
 .task-benchmark__table-scroll {
-  --measure-width: 15ch;
+  --measure-width: min(8rem, 38cqi);
+  --model-width: min(13rem, 100cqi - var(--measure-width));
   font-size: var(--k-text-sm);
   overflow-x: auto;
   scroll-padding-inline-start: var(--measure-width);

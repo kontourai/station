@@ -1007,7 +1007,7 @@ function RunComparison({
           className="task-benchmark__table"
           aria-label="Model comparison"
           style={{
-            minWidth: `calc(var(--measure-width) + ${run.arms.length} * 20ch)`,
+            minWidth: `calc(var(--measure-width) + ${run.arms.length} * var(--model-width))`,
           }}
         >
           <thead>
