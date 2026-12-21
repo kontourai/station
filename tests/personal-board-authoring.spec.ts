@@ -392,6 +392,7 @@ for (const width of [390, 1440]) {
         await page
           .getByRole('textbox', { name: 'Note', exact: true })
           .fill('Keep this note through retry.');
+        await workspace.getByRole('button', { name: 'Add a section' }).click();
         await workspace
           .getByRole('button', { name: 'Tasks', exact: true })
           .click();
@@ -472,6 +473,12 @@ for (const width of [390, 1440]) {
         await workspace
           .getByRole('button', { name: 'Edit Board', exact: true })
           .click();
+        await workspace
+          .getByRole('button', { name: 'Edit Tasks', exact: true })
+          .click();
+        await workspace
+          .getByRole('button', { name: 'Edit Note', exact: true })
+          .click();
         await expect(
           page.getByRole('combobox', { name: 'Project', exact: true }),
         ).toHaveValue(slug);
@@ -500,6 +507,9 @@ for (const width of [390, 1440]) {
           });
           await expect(projectWatch).toBeEnabled();
           await revealTemplate(projectWatch, 'project-watch');
+          await workspace
+            .getByRole('button', { name: 'Edit Tasks', exact: true })
+            .click();
           await expect(
             page
               .getByRole('group', { name: 'Tasks', exact: true })
@@ -567,10 +577,15 @@ for (const width of [1280, 390]) {
       });
       await page.getByRole('button', { name: /Daily brief/ }).click();
       await page.getByLabel('Board name').fill('Morning desk');
+      const editNote = page.getByRole('button', {
+        name: 'Edit Note',
+        exact: true,
+      });
+      await editNote.click();
       await page
-        .getByLabel('Note', { exact: true })
+        .getByRole('textbox', { name: 'Note', exact: true })
         .fill('Review pending decisions before starting new work.');
-      await page.getByText('Arrange sections', { exact: true }).click();
+      await editNote.click();
       await page.getByRole('button', { name: 'Reorder Note' }).click();
       await page.getByRole('button', { name: 'Move to position 3' }).click();
       await page.getByRole('button', { name: 'Preview', exact: true }).click();

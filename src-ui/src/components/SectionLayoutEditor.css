@@ -13,18 +13,11 @@
   overflow-wrap: anywhere;
 }
 
+.section-layout__row > .disclosure-toggle,
 .section-layout__row > .section-layout__label,
 .section-layout__row .cb__label {
   flex: 1;
   min-inline-size: 0;
-}
-
-.section-layout__preview {
-  flex: none;
-  inline-size: var(--st-control-h-lg, 2.5rem);
-  color: var(--st-link);
-  background: var(--st-hover);
-  border-radius: var(--k-radius-sm);
 }
 
 .section-layout__row[data-hidden] .section-layout__label,
@@ -32,7 +25,11 @@
   color: var(--k-text-muted);
 }
 
-.section-layout__row :is(.button, .cb) {
+.section-layout__row .disclosure-toggle__label {
+  white-space: normal;
+}
+
+.section-layout__row :is(.button, .cb, .disclosure-toggle) {
   min-block-size: var(--touch-target-min, var(--st-control-h));
 }
 

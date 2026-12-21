@@ -134,7 +134,15 @@
   gap: var(--k-space-1);
 }
 
-.chat-inspector__details :is(.button--small, .disclosure-toggle) {
+.chat-inspector__details h3 .button {
+  inline-size: 100%;
+  justify-content: space-between;
+  padding-inline: 0;
+  font: inherit;
+  color: inherit;
+}
+
+.chat-inspector__details :is(.button, .disclosure-toggle) {
   min-block-size: var(--touch-target-min, var(--st-control-h-sm));
 }
 
@@ -177,7 +185,7 @@
 
 .chat-inspector__history li {
   position: relative;
-  padding-block: var(--k-space-1);
+  padding-block: var(--k-space-2);
 }
 
 .chat-inspector__history li + li::before {

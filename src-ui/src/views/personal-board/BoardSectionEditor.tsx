@@ -1,6 +1,9 @@
 import type { PersonalBoardSection } from '@kontourai/station-contracts/personal-board';
+import { useId } from 'react';
 import { Button } from '../../components/Button';
-import { SectionPreview } from '../../components/SectionLayoutEditor';
+import { Checkbox } from '../../components/Checkbox';
+import { SectionPreview } from '../../components/SectionPreview';
+import { SegmentedChoice } from '../../components/SegmentedChoice';
 
 export function BoardSectionEditor({
   section,
@@ -13,9 +16,10 @@ export function BoardSectionEditor({
   onRemove: () => void;
   projects: { slug: string; name: string }[];
 }) {
+  const widthName = useId();
   return (
     <fieldset className="personal-board__section-editor">
-      <legend>{section.title}</legend>
+      <legend className="sr-only">{section.title || section.kind}</legend>
       <label>
         Section title
         <input
@@ -26,24 +30,19 @@ export function BoardSectionEditor({
           }
         />
       </label>
-      <label>
-        <span className="section-layout__label">
-          <SectionPreview preview={section.width} />
-          Width
-        </span>
-        <select
-          value={section.width}
-          onChange={(event) =>
-            onChange({
-              ...section,
-              width: event.target.value === 'full' ? 'full' : 'half',
-            })
-          }
-        >
-          <option value="half">Half width</option>
-          <option value="full">Full width</option>
-        </select>
-      </label>
+      <SegmentedChoice
+        name={widthName}
+        label="Section width"
+        options={
+          [
+            { value: 'half', label: 'Half width' },
+            { value: 'full', label: 'Full width' },
+          ] as const
+        }
+        preview={(width) => <SectionPreview preview={width} />}
+        value={section.width}
+        onChange={(width) => onChange({ ...section, width })}
+      />
       {'projectSlug' in section ||
       ['tasks', 'attention', 'recent-work'].includes(section.kind) ? (
         <label>
@@ -95,16 +94,14 @@ export function BoardSectionEditor({
         </label>
       )}
       {section.kind === 'tasks' && (
-        <label className="personal-board__check">
-          <input
-            type="checkbox"
-            checked={section.includeCompleted ?? false}
-            onChange={(event) =>
-              onChange({ ...section, includeCompleted: event.target.checked })
-            }
-          />
+        <Checkbox
+          checked={section.includeCompleted ?? false}
+          onChange={(includeCompleted) =>
+            onChange({ ...section, includeCompleted })
+          }
+        >
           Include completed tasks
-        </label>
+        </Checkbox>
       )}
       {section.kind === 'note' && (
         <label>

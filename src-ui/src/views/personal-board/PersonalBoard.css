@@ -22,7 +22,7 @@
   max-width: 100%;
 }
 .personal-board__toolbar button,
-.personal-board__section-actions button,
+.personal-board__editor button,
 .personal-board-workspace .personal-board__retry-projects.button {
   min-height: 44px;
 }
@@ -158,32 +158,25 @@
   gap: var(--k-space-3);
 }
 .personal-board__arrange {
-  margin-block-start: var(--k-space-4);
-}
-
-.personal-board__arrange summary {
-  cursor: pointer;
-  padding-block: var(--k-space-3);
-  min-block-size: var(--touch-target-min, var(--st-control-h));
+  display: grid;
+  margin-block-start: var(--k-space-6);
+  gap: var(--k-space-3);
 }
 
 .personal-board__section-editor {
-  margin: var(--k-space-4) 0;
-  padding: var(--k-space-4);
-  border: 1px solid var(--k-line);
-  border-radius: var(--k-radius-md);
+  min-inline-size: 0;
+  margin: 0;
+  padding: var(--k-space-3) 0 var(--k-space-5);
+  border: 0;
+  border-block-end: 1px solid var(--k-line);
 }
-.personal-board__section-editor legend {
-  font-weight: 600;
-  padding: 0 var(--k-space-2);
-}
-.personal-board-workspace label {
+.personal-board-workspace label:where(:not(.segmented__option, .cb)) {
   display: flex;
   flex-direction: column;
   gap: var(--k-space-2);
   font-size: var(--k-text-sm);
 }
-.personal-board-workspace input,
+.personal-board-workspace input:where(:not([type="radio"], [type="checkbox"])),
 .personal-board-workspace textarea,
 .personal-board-workspace select {
   width: 100%;
@@ -195,12 +188,12 @@
   color: var(--k-text);
   font: inherit;
 }
-.personal-board-workspace .personal-board__check {
-  flex-direction: row;
-  align-items: center;
+.personal-board__section-editor .cb {
+  min-block-size: var(--touch-target-min, var(--st-control-h));
 }
-.personal-board__check input {
-  width: auto;
+
+.personal-board__section-editor .segmented {
+  width: 100%;
 }
 .personal-board__section-actions,
 .personal-board__proposal,
@@ -234,8 +227,8 @@
 .personal-board__add {
   margin: var(--k-space-5) 0;
 }
-.personal-board__add h2 {
-  margin-bottom: var(--k-space-3);
+.personal-board__add > div {
+  margin-top: var(--k-space-3);
 }
 
 .personal-board-workspace

@@ -79,6 +79,11 @@ test('the phone inspector keeps its picker and close target clear of system bars
         await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
       ).toBe(true);
     }
+    const usage = dialog.getByRole('button', { name: 'View usage' });
+    expect((await usage.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    await usage.tap();
+    expect(await picker.inputValue()).toBe('usage');
+    await picker.selectOption({ label: 'Details' });
     const customize = dialog.getByRole('button', { name: 'Customize' });
     expect((await customize.boundingBox())!.height).toBeGreaterThanOrEqual(44);
     await customize.tap();

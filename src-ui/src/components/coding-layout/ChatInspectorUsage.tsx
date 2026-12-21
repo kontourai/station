@@ -6,7 +6,6 @@ import {
 } from '../../lib/cost-formatting';
 import { AllowanceMeter } from '../AllowanceMeter';
 import { Button } from '../Button';
-import { ArrowRightGlyph } from '../icons/Glyph';
 import { ErrorState, SkeletonBlock } from '../state';
 
 export function ChatInspectorUsage({
@@ -14,13 +13,11 @@ export function ChatInspectorUsage({
   apiBase,
   station,
   weeklyRemaining,
-  onOpenUsage,
 }: {
   conversationId: string;
   apiBase: string;
   station?: StationConnection;
   weeklyRemaining?: number;
-  onOpenUsage: () => void;
 }) {
   const showEstimates = useShowEstimatedCosts();
   const canRead = station?.routeKind !== 'relay';
@@ -81,9 +78,6 @@ export function ChatInspectorUsage({
           </div>
         </dl>
       )}
-      <Button variant="ghost" onClick={onOpenUsage}>
-        View usage <ArrowRightGlyph />
-      </Button>
     </>
   );
 }

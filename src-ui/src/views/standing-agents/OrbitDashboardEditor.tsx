@@ -76,16 +76,13 @@ export function OrbitDashboardEditor({
       <fieldset disabled={update.isPending} className="content-stack">
         <legend>Cards</legend>
         <SectionLayoutEditor
-          items={[
-            ...sections,
-            ...ORBIT_SECTIONS.filter((key) => !sections.includes(key)),
-          ]}
+          items={sections}
+          inactive={ORBIT_SECTIONS.filter((key) => !sections.includes(key))}
           describe={(key) => ({
             id: key,
             label: sectionNames[key],
             preview: previews[key],
             shown: sections.includes(key),
-            movable: sections.includes(key) && sections.length > 1,
           })}
           onToggle={(key, shown) =>
             change({
@@ -95,12 +92,7 @@ export function OrbitDashboardEditor({
                 : sections.filter((item) => item !== key),
             })
           }
-          onReorder={(order) =>
-            change({
-              ...value,
-              sections: order.filter((key) => sections.includes(key)),
-            })
-          }
+          onReorder={(sections) => change({ ...value, sections })}
         />
       </fieldset>
       <fieldset disabled={update.isPending} className="content-stack">

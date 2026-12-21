@@ -583,7 +583,10 @@ test('the Changes option has no count when the checkout is clean', () => {
 test('engine history preserves returns, unknown sessions and earlier pages in Details and Usage', async () => {
   mount('conv', 'codex');
   for (const tab of ['details', 'usage']) {
-    selectSection(tab);
+    if (tab === 'usage') {
+      fireEvent.click(screen.getByRole('button', { name: 'View usage' }));
+      expect(screen.queryByRole('region', { name: 'Now running' })).toBeNull();
+    } else selectSection(tab);
     const history = within(
       await screen.findByRole('region', { name: 'Engine history' }),
     );

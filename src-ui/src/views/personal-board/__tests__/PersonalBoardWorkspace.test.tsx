@@ -94,10 +94,14 @@ test('template sections can be edited, reordered and previewed before the exact 
   fireEvent.change(screen.getByLabelText('Board name'), {
     target: { value: 'My morning' },
   });
-  fireEvent.change(screen.getByLabelText('Note'), {
+  expect(screen.queryByRole('textbox', { name: 'Note' })).toBeNull();
+  const editNote = screen.getByRole('button', { name: 'Edit Note' });
+  fireEvent.click(editNote);
+  fireEvent.click(screen.getByRole('radio', { name: 'Full width' }));
+  fireEvent.change(screen.getByRole('textbox', { name: 'Note' }), {
     target: { value: 'Review the release before lunch.' },
   });
-  fireEvent.click(screen.getByText('Arrange sections'));
+  fireEvent.click(editNote);
   fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Note' }), {
     key: 'ArrowUp',
   });
@@ -109,6 +113,7 @@ test('template sections can be edited, reordered and previewed before the exact 
   const input: PersonalBoardSaveInput = state.mutate.mock.calls[0][0];
   expect(input.revision).toBe('a'.repeat(64));
   expect(input.definition.name).toBe('My morning');
+  expect(input.definition.sections[2].width).toBe('full');
   expect(input.definition.sections.map((section) => section.kind)).toEqual([
     'attention',
     'tasks',

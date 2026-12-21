@@ -20,7 +20,12 @@ import { Button } from '../Button';
 import type { SessionContextCardProps } from '../chat-dock/SessionContextCard';
 import type { ConversationConnection } from '../conversation/ConversationConnectionContext';
 import { BrandIcon } from '../icons/BrandIcon';
-import { BranchGlyph, EngineGlyph, FolderGlyph } from '../icons/Glyph';
+import {
+  ArrowRightGlyph,
+  BranchGlyph,
+  EngineGlyph,
+  FolderGlyph,
+} from '../icons/Glyph';
 import {
   linkKey,
   useConversationPullRequestLinks,
@@ -404,7 +409,6 @@ export function ChatInspectorDetails({
       conversationId={data.conversationId}
       apiBase={data.apiBase}
       station={data.station}
-      onOpenUsage={onOpenUsage}
       weeklyRemaining={weeklyRemaining}
     />
   );
@@ -442,7 +446,20 @@ export function ChatInspectorDetails({
         .filter(({ shown }) => shown)
         .map(({ id }) => (
           <section key={id} aria-label={detailLabels[id]}>
-            <h3>{detailLabels[id]}</h3>
+            <h3>
+              {id === 'usage' ? (
+                <Button
+                  variant="ghost"
+                  aria-label="View usage"
+                  onClick={onOpenUsage}
+                >
+                  {detailLabels[id]}
+                  <ArrowRightGlyph />
+                </Button>
+              ) : (
+                detailLabels[id]
+              )}
+            </h3>
             {sections[id]}
           </section>
         ))}

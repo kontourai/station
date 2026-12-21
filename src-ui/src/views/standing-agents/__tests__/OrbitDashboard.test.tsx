@@ -365,7 +365,10 @@ test('reordering visible cards updates the draft and saves only the chosen cards
   const writes = await open();
   fireEvent.click(await screen.findByRole('button', { name: 'Customize' }));
   fireEvent.click(screen.getByLabelText('Next run'));
-  fireEvent.click(screen.getByRole('button', { name: 'Reorder Next run' }));
+  const last = screen.getByRole('button', { name: 'Reorder Next run' });
+  fireEvent.keyDown(last, { key: 'ArrowDown' });
+  expect(screen.queryByText(/moved to position/)).toBeNull();
+  fireEvent.click(last);
   fireEvent.click(screen.getByRole('button', { name: 'Move to position 1' }));
   expect(writes).toHaveLength(0);
   fireEvent.click(screen.getByRole('button', { name: 'Save dashboard' }));
