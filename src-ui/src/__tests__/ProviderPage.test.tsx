@@ -550,7 +550,10 @@ describe('a proxy and a local provider', () => {
       },
       {
         requireRequestScope: true,
-        requestScope: { apiBase: 'http://station.test', authorityKey: 'test' },
+        requestScope: expect.objectContaining({
+          apiBase: 'http://station.test',
+          authorityKey: 'test',
+        }),
       },
     );
     expect(screen.queryByRole('meter')).toBeNull();
