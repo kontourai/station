@@ -82,7 +82,9 @@ test('operator breakdown preserves measured zero, unknown attribution, and hides
   ).toContain('No tokens or costs reported');
   expect(screen.queryByText('Reported cost')).toBeNull();
   expect(screen.queryByText('Estimate')).toBeNull();
-  fireEvent.click(screen.getByRole('button', { name: 'Codex 1' }));
+  const codex = screen.getByRole('button', { name: 'Codex 1' });
+  expect(codex.querySelector('[data-series="codex"]')).toBeTruthy();
+  fireEvent.click(codex);
   expect(screen.getByRole('tooltip').textContent).toContain(
     'Input 10 · Output 0',
   );

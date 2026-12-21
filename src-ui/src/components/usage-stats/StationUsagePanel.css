@@ -65,14 +65,6 @@
   min-block-size: 1lh;
 }
 
-.station-usage .usage-chart__bar {
-  background-image: repeating-linear-gradient(
-    115deg,
-    transparent 0 5px,
-    color-mix(in srgb, var(--k-panel) 24%, transparent) 5px 7px
-  );
-}
-
 @container station-usage (min-width: 32rem) {
   .station-usage__filters {
     grid-template-columns: 1.25fr 1fr;

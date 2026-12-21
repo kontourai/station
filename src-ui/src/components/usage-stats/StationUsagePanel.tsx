@@ -253,6 +253,9 @@ export function StationUsagePanel({
                       />
                     ) : undefined,
                     value: row.messages,
+                    segments: row.provider
+                      ? [{ key: row.provider, value: row.messages }]
+                      : undefined,
                     measurement: row.messages.toLocaleString(),
                     muted: row.id === 'unallocated',
                     detail: `Input ${tokenCount(row, 'input') ?? 'not reported'} · Output ${tokenCount(row, 'output') ?? 'not reported'}`,
