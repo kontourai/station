@@ -266,7 +266,8 @@ inherited file/signature: new legacy-token references (pre-`--k-*` families:
 space, text, radius, font, background, border, accent, color, status and shadow), standard-action
 native-button recipes, native `dialog`/`alertdialog` shells, literal alert
 roles outside the canonical owner, alerts that hold their own button
-(`alert-with-action`), a native `select` (`raw-select`), a solid fill
+(`alert-with-action`), a native `select` (`raw-select`), a shell checkbox input outside the shared
+`Checkbox` component (`raw-checkbox`), a solid fill
 that reads the kit action token instead of `--st-accent` (`kit-accent-fill`) and a
 callout whose action is a primary button (`callout-action:…:primary`) or holds a
 second control (`callout-action:…:extra`, one per extra control) fail. The two

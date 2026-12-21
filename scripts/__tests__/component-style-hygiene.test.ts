@@ -12,6 +12,25 @@ import { spawnSyncBounded } from '../lib/bounded-capture.mjs';
 const GATE = resolve(__dirname, '../component-style-hygiene.mjs');
 
 describe('component and style policy', () => {
+  it('flags new shell checkbox inputs while allowing the shared owner and other fields', () => {
+    const field = '<input type="checkbox" />';
+    const file = 'src-ui/src/views/Checkbox.tsx';
+    const findings = inspectComponentStyle(
+      file,
+      `<>${field}<input type={many ? 'checkBox' : 'text'} /><input type="date" /><Checkbox /><Toggle /></>`,
+    );
+    expect(findings).toEqual([
+      { kind: 'raw-checkbox', key: 'input' },
+      { kind: 'raw-checkbox', key: 'input' },
+    ]);
+    expect(
+      inspectComponentStyle('src-ui/src/components/Checkbox.tsx', field),
+    ).toEqual([]);
+    expect(
+      inspectComponentStyle('packages/board-pane/src/view.tsx', field),
+    ).toEqual([]);
+  });
+
   it('allows only the SDK package dialog panel in the frame file', () => {
     const file = 'packages/sdk/src/components/PackageDialog.tsx';
     const panel =

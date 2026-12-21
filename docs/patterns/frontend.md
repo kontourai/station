@@ -222,7 +222,21 @@ with its feature. A new rule should have real consumers and one style owner.
   paragraphs, lists, and field groups semantic instead of spacing each child
   with feature-specific margins. This recipe is opt-in; it does not reset
   unrelated pages or long-form prose.
-- `ActionRow` owns action order, wrapping and gaps. Give the main action
+- **Review the whole screen.** At 320px, 390px and desktop, compare the
+  resting, expanded and saved states with a shipped sibling in both themes.
+  At 125% text, verify that words stay intact and actions wrap as a group.
+  Follow the eye from the task to its result. Remove a duplicate frame, label
+  or secondary control before making a target smaller. Put occasional choices
+  behind a disclosure. Keep equal gutters and more space between groups than
+  within them. Check keyboard focus, touch, empty states and recovery separately.
+- **Show what changes.** Use previews for spacing, proportions and appearance.
+  For a short list, show the value and an icon on a choice trigger. Use a
+  labelled switch for an immediate setting. Reserve the shared `Checkbox`
+  for choosing several items. Reorder with a grip, a tap alternative and
+  keyboard controls. Give the shared owner the behavior and verify its callers.
+- `ActionRow` owns action order, wrapping and gaps. Align editor and dialog
+  actions to the trailing edge, with the primary last. Keep guided steps
+  in reading order and row-specific actions beside the item they affect. Give the main action
   the filled `Button` treatment. Keep navigation beside the title or in the
   dialog header. Use secondary or ghost variants for other actions, choosing
   an outline when a text-only choice could be mistaken for a label. Group

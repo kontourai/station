@@ -38,7 +38,7 @@ Follow [journey profiling and mutation](../docs/guides/testing.md#fixture-fideli
 
 Reuse `.choice-trigger`, `.choice-caret` and `ArrowDownGlyph` for compact pickers. Keep picker behavior in its owner. `ResponsiveDialogSurface` supplies behavior and geometry. Consumers own overlay, background and foreground styles. Preserve visible keyboard focus and 44px mobile targets. Check every affected caller at narrow widths and in both themes.
 
-Before writing feature CSS, find a shipped caller and review `@kontourai/ui/react` and the [shared presentation recipes](../docs/patterns/frontend.md#styling-and-responsive-behavior). Use `ActionRow` for commands with one primary, `Field`/`Select` for form choices, `StatusSummary` for identity, status and check metadata, and `content-stack` for semantic flow.
+Before styling, check a shipped caller, `@kontourai/ui/react` and the [shared presentation recipes](../docs/patterns/frontend.md#styling-and-responsive-behavior). Preview choices. Prefer switches and menus. Use checkboxes for multi-select. Right-align actions, primary last, except guided steps.
 
 In framed shell routes, `PageFrame` owns gutters, `PageSection` owns titled sections, and `PageRow` owns label/description/control rows. Parents own child gaps. Controls own type, padding and states. Keep feature geometry local. Change the common owner and remove matching overrides together.
 
@@ -53,7 +53,7 @@ In framed shell routes, `PageFrame` owns gutters, `PageSection` owns titled sect
 ## UI definition of done
 
 - Make status and the next action clear at a glance. Group controls. Give icon buttons accessible names. Label unfamiliar or risky actions. Give charts units and a text equivalent. Never rely on color alone.
-- Render loading, empty, failed with retry and partial reads. Inspect native-size PNGs at 390px and 1440px in both themes. Check clipping, alignment, hit targets and focus.
+- Render loading, empty, failed with retry and partial reads. Inspect native-size PNGs at 390px and 1440px in both themes. Check 320px too. Fix clipping, double frames, split words, crowding and stray actions. Verify focus and targets.
 - Walk from real entry to saved result. Compare a shipped sibling. Keep one primary action and a way back. Cut duplicate choices, wrappers and copy.
 - In a temporary home, test defaults then [combined previews](../docs/guides/testing.md#combined-preview-journey). Reload, verify switches and record paths tested.
 - Check long values at Compact 125% and editable phone fields at 90% (16px floor). Open folded controls. Review [Gallery measurements](../docs/guides/testing.md#gallery-product-assertions).

@@ -72,6 +72,8 @@ const REMEDIES = Object.freeze({
     'a solid accent fill reads var(--st-accent) (and var(--st-on-accent) for its text), so a custom accent reaches it.',
   'callout-action':
     'a callout offers one link action (Button variant="ghost" tone="link"), never a filled primary button or a second control.',
+  'raw-checkbox':
+    'use Toggle for a setting, a visual choice for layout, or Checkbox for multi-selection.',
   'raw-select':
     'use Select from @kontourai/ui/react (a trigger with .choice-trigger for a menu); a native select has OS chrome.',
   'alert-with-action':
@@ -858,6 +860,17 @@ export function inspectComponentStyle(file, source) {
           if (!ts.isJsxAttribute(attribute) || !attribute.initializer) continue;
           const name = attribute.name.getText(ast);
           const value = attribute.initializer.getText(ast);
+          if (
+            tag === 'input' &&
+            name === 'type' &&
+            file.startsWith('src-ui/src/') &&
+            file !== 'src-ui/src/components/Checkbox.tsx' &&
+            literalAttributeValues(attribute.initializer).some(
+              (type) => type.toLowerCase() === 'checkbox',
+            )
+          ) {
+            findings.push({ kind: 'raw-checkbox', key: 'input' });
+          }
           if (
             tag === 'button' &&
             name === 'className' &&
