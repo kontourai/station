@@ -1,6 +1,11 @@
 import { expect } from '@playwright/test';
 import { installE2EMockedStationConnection } from './helpers/current-station-contract';
 import { rejectUnexpectedFixtureRequest, test } from './helpers/fixture-audit';
+import { LAZY_CHUNK_ALLOWANCE_MS } from './helpers/lazy-chunk-allowance';
+import {
+  LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS,
+  waitForLocalUiAccessReadiness,
+} from './helpers/local-ui-access-readiness';
 import { STATUS_READY } from './helpers/orchestration';
 import { fulfillStationShellRead } from './helpers/station-shell-fixtures';
 
@@ -12,6 +17,23 @@ const outputRef = {
   artifactId: 'log-1',
   kind: 'output',
 };
+
+// Each full navigation boots the shell and loads the Automations view.
+// Keep those waits separate from the URL, focus and action assertions.
+async function openScheduleRoute(
+  page: import('@playwright/test').Page,
+  url: string,
+  target: import('@playwright/test').Locator,
+) {
+  test.setTimeout(
+    test.info().timeout +
+      LOCAL_UI_ACCESS_READINESS_TIMEOUT_MS +
+      LAZY_CHUNK_ALLOWANCE_MS,
+  );
+  await page.goto(url);
+  await waitForLocalUiAccessReadiness(page);
+  await expect(target).toBeVisible({ timeout: LAZY_CHUNK_ALLOWANCE_MS });
+}
 
 /**
  * Wait for the Chat dock to finish loading before pressing a control on the
@@ -216,7 +238,8 @@ test.describe('Schedule run history', () => {
     await mockScheduleRunsApi(page);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto('/automations');
+      const row = page.getByTestId('job-row-daily-report');
+      await openScheduleRoute(page, '/automations', row);
 
       await expect(
         page.getByRole('heading', {
@@ -224,10 +247,7 @@ test.describe('Schedule run history', () => {
           exact: true,
           level: 1,
         }),
-      ).toBeVisible({
-        timeout: 15_000,
-      });
-      const row = page.getByTestId('job-row-daily-report');
+      ).toBeVisible();
       // The list's own facts: the rule as a sentence, the next run, the run
       // strip and the state word.
       await expect(
@@ -313,12 +333,15 @@ test.describe('Schedule run history', () => {
 
   test('deep-links to the exact run and opens its output', async ({ page }) => {
     await mockScheduleRunsApi(page);
-    await page.goto(`/schedule?run=${encodeURIComponent(runId)}`);
+    const runs = page.getByRole('table');
+    await openScheduleRoute(
+      page,
+      `/schedule?run=${encodeURIComponent(runId)}`,
+      runs,
+    );
 
     // The link lands on that automation's page, with the run focused.
     await expect(page).toHaveURL(/\/automations\/daily-report\?run=/);
-    const runs = page.getByRole('table');
-    await expect(runs).toBeVisible();
     const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
     await waitForDockToSettle(page);
@@ -341,18 +364,21 @@ test.describe('Schedule run history', () => {
     page,
   }) => {
     await mockScheduleRunsApi(page);
-    await page.goto('/automations');
-    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    const row = page.getByTestId('job-row-daily-report');
+    await openScheduleRoute(page, '/automations', row);
     // The shape a starter-work receipt links to: the list's URL with a
     // qualified run id, which names the automation's page.
-    await page.goto(`/automations?run=${encodeURIComponent(runId)}`);
+    await openScheduleRoute(
+      page,
+      `/automations?run=${encodeURIComponent(runId)}`,
+      page.getByRole('table'),
+    );
     await expect(page).toHaveURL(/\/automations\/daily-report\?run=/);
-    await expect(page.getByRole('table')).toBeVisible();
     // The redirect replaced the qualified entry: Back leaves, and stays left
     // (a pushed entry would be redirected forward again).
     await page.goBack();
     await expect(page).toHaveURL(/\/automations$/);
-    await expect(page.getByTestId('job-row-daily-report')).toBeVisible();
+    await expect(row).toBeVisible();
     await expect(page).toHaveURL(/\/automations$/);
   });
 
@@ -360,10 +386,9 @@ test.describe('Schedule run history', () => {
     page,
   }) => {
     await mockScheduleRunsApi(page);
-    await page.goto('/automations/daily-report?run=log-1');
-    const focusedRun = page
-      .getByRole('table')
-      .locator(`[data-run-id="${runId}"]`);
+    const runs = page.getByRole('table');
+    await openScheduleRoute(page, '/automations/daily-report?run=log-1', runs);
+    const focusedRun = runs.locator(`[data-run-id="${runId}"]`);
     await expect(focusedRun).toBeFocused();
     await waitForDockToSettle(page);
     await focusedRun.getByRole('button', { name: 'Output' }).click();
@@ -380,9 +405,8 @@ test.describe('Schedule run history', () => {
       outputRef: undefined,
       failureMessage: 'Agent connection was refused',
     });
-    await page.goto('/automations');
-
     const row = page.getByTestId('job-row-daily-report');
+    await openScheduleRoute(page, '/automations', row);
     await expect(
       row.getByRole('img', { name: 'One run: 1 failed' }),
     ).toBeVisible();
