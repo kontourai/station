@@ -254,8 +254,8 @@ import {
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
 import {
-  liftChatServerLogApprovalChoice,
   keepRetiredPreviewSetting,
+  liftChatServerLogApprovalChoice,
   liftRetiredPreviewChoice,
   RETIRED_PREVIEW_SETTINGS,
   retiredPreviewSetting,

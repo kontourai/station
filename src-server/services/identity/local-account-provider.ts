@@ -23,13 +23,13 @@ import {
   raceWithSignal,
 } from '../../utils/bounded-async.js';
 import { openPrivateSqlite } from '../../utils/private-sqlite.js';
+import { retiredPreviewSettingRefusal } from '../feature-previews/retired-preview-choices.js';
 import { localAccountSignOutOrigin } from './account-signout-origins.js';
 import { LocalAccountAdministration } from './local-account-administration.js';
 import {
   createOidcAccountSubject,
   type LocalAccountOidcProvider,
 } from './local-account-oidc.js';
-import { retiredPreviewSettingRefusal } from '../feature-previews/retired-preview-choices.js';
 import {
   createMemberPasskeys,
   MEMBER_PASSKEY_ENDPOINTS,
