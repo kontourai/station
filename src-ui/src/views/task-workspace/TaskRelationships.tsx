@@ -177,21 +177,19 @@ function SubtaskDraft({
       },
     });
   }
+  const trimmed = title.trim();
+  const canCreate =
+    !request && !!trimmed && trimmed.length <= MAX_TASK_TITLE_LENGTH;
   const form = (
     <>
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          if (
-            !title.trim() ||
-            title.trim().length > MAX_TASK_TITLE_LENGTH ||
-            request
-          )
-            return;
+          if (!canCreate) return;
           submit({
             operationId: randomCorrelationId(),
             parent: identity(task),
-            task: { projectId: task.projectId, title: title.trim() },
+            task: { projectId: task.projectId, title: trimmed },
           });
         }}
       >
@@ -204,7 +202,11 @@ function SubtaskDraft({
             onChange={(event) => setTitle(event.target.value)}
           />
         </Field>
-        <Button type="submit" disabled={!title.trim() || !!request}>
+        <Button
+          type="submit"
+          variant={canCreate ? 'primary' : 'secondary'}
+          disabled={!canCreate}
+        >
           Add subtask
         </Button>
       </form>
@@ -347,6 +349,17 @@ function WorkChats({
   const chatsReadable = chats.isSuccess && scope.isCurrent();
   const inventoryReadable = inventory.isSuccess && scope.isCurrent();
   const readsReady = chatsReadable && inventoryReadable;
+  const candidates = readsReady
+    ? inventory.data.items.filter(
+        (item) =>
+          !chats.data.chats.some((chat) => chat.conversationId === item.id),
+      )
+    : [];
+  const canLink =
+    !!selected &&
+    !preparing &&
+    !request &&
+    candidates.some((item) => item.id === selected);
   function currentChats() {
     return (
       scope.isCurrent() &&
@@ -375,15 +388,7 @@ function WorkChats({
     });
   }
   async function link() {
-    if (
-      !selected ||
-      preparing ||
-      request ||
-      !currentReads() ||
-      !inventory.data?.items.some((item) => item.id === selected) ||
-      chats.data?.chats.some((chat) => chat.conversationId === selected)
-    )
-      return;
+    if (!canLink || !currentReads()) return;
     const operationId = randomCorrelationId();
     const conversationId = selected;
     setPreparing(true);
@@ -486,27 +491,24 @@ function WorkChats({
           <Select
             id={chatId}
             value={selected}
-            disabled={!readsReady || !!request || preparing}
+            disabled={!candidates.length || !!request || preparing}
             onChange={(event) => setSelected(event.target.value)}
           >
-            <option value="">Choose a chat</option>
-            {readsReady &&
-              inventory.data.items
-                .filter(
-                  (item) =>
-                    !chats.data?.chats.some(
-                      (chat) => chat.conversationId === item.id,
-                    ),
-                )
-                .map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.title || 'Untitled chat'}
-                  </option>
-                ))}
+            <option value="">
+              {readsReady && !candidates.length
+                ? 'No other recent chats'
+                : 'Choose a chat'}
+            </option>
+            {candidates.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.title || 'Untitled chat'}
+              </option>
+            ))}
           </Select>
         </Field>
         <Button
-          disabled={!readsReady || !selected || !!request || preparing}
+          disabled={!canLink}
+          variant={canLink ? 'primary' : 'secondary'}
           type="submit"
         >
           Link chat

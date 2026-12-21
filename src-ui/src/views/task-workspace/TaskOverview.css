@@ -51,14 +51,17 @@
 }
 .task-relationships form {
   align-items: end;
+  justify-content: flex-end;
 }
 .task-relationships .field {
   flex: 1 1 14rem;
   grid-template-columns: minmax(0, 1fr);
   min-inline-size: 0;
 }
-.task-relationships .button {
+.task-relationships :is(.control, .button) {
   min-block-size: 44px;
+}
+.task-relationships .button {
   max-inline-size: 100%;
   white-space: normal;
   overflow-wrap: anywhere;
