@@ -74,10 +74,10 @@ export function SectionLayoutEditor<T>({
             >
               {editor ? (
                 <DisclosureToggle
+                  aria-label={`Edit ${label}`}
                   expanded={editor.expanded}
                   onToggle={editor.toggle}
                 >
-                  <span className="sr-only">Edit </span>
                   {content}
                 </DisclosureToggle>
               ) : onToggle ? (
