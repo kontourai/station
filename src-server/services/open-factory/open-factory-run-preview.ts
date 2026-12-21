@@ -16,7 +16,13 @@ import {
   type OpenFactoryRunPreview,
   type OpenFactoryRunPreviewRequest,
 } from '@kontourai/station-contracts/open-factory-run';
+import { currentFactorySource } from '../projects/project-open-factory.js';
 import { githubRepositoryFromRemote } from '../remote-task-engines/repository.js';
+import {
+  LOCAL_HOST,
+  type LocalAgentBinding,
+  type LocalAgentResolver,
+} from './open-factory-agent-host.js';
 import { gatePolicyDiagnostics } from './open-factory-gate-policy.js';
 import {
   type OpenFactoryChangeFacts,
@@ -31,10 +37,15 @@ import {
   planView,
   READ_ONLY_REVIEW_HOST,
   readOnlyHostCapabilities,
-  readOnlyHostSubsetDiagnostics,
   sha256Digest,
+  stageHostSubsetDiagnostics,
 } from './open-factory-review-host.js';
 import { refusal } from './open-factory-run-refusal.js';
+import type {
+  OpenFactoryRunActor,
+  OpenFactoryTaskPort,
+} from './open-factory-run-service.js';
+import { taskBrief } from './open-factory-task-policy.js';
 
 export interface OpenFactoryProjectPort {
   /** The Project by id with its checkout folder, read now. */
@@ -49,6 +60,7 @@ type GateBindings = Record<string, Record<string, OpenFactoryGateBinding>>;
 
 /** A preview request with every revision resolved to a commit id. */
 export interface BoundRequest {
+  local?: OpenFactoryRunPreviewRequest['local'];
   projectId: string;
   revision: string;
   change: { base: string; head: string } | null;
@@ -58,6 +70,9 @@ export interface BoundRequest {
 
 /** Everything a preview computed, kept server-side for grant and launch. */
 interface Evaluation {
+  binding?: LocalAgentBinding;
+  subject?: ReturnType<typeof taskBrief>;
+  files?: ReadonlyMap<string, Uint8Array>;
   checkoutRoot: string;
   preview: OpenFactoryRunPreview;
   bound: BoundRequest;
@@ -93,8 +108,14 @@ function changeView(facts: OpenFactoryChangeFacts): OpenFactoryChangeView {
 }
 
 export async function evaluateFactoryRun(
-  deps: { projects: OpenFactoryProjectPort; git: OpenFactoryGitReader },
+  deps: {
+    projects: OpenFactoryProjectPort;
+    git: OpenFactoryGitReader;
+    resolveAgent?: LocalAgentResolver;
+    tasks: OpenFactoryTaskPort;
+  },
   request: OpenFactoryRunPreviewRequest,
+  actor?: Pick<OpenFactoryRunActor, 'mayUseTask'>,
 ): Promise<Evaluation> {
   const project = deps.projects.find(request.projectId);
   if (!project)
@@ -121,6 +142,7 @@ export async function evaluateFactoryRun(
       : null;
     bound = {
       projectId: project.id,
+      ...(request.local ? { local: structuredClone(request.local) } : {}),
       revision: commit,
       change: resolvedChange,
       mapping: { workers: { ...request.mapping.workers } },
@@ -212,6 +234,86 @@ export async function evaluateFactoryRun(
             ...(diagnostic.pointer ? { pointer: diagnostic.pointer } : {}),
           });
   }
+  const host = bound.local ? LOCAL_HOST : READ_ONLY_REVIEW_HOST;
+  let binding: LocalAgentBinding | undefined;
+  let subject: ReturnType<typeof taskBrief> | undefined;
+  if (plan && bound.local) {
+    const problem = (code: string, message: string, hint: string) =>
+      diagnostics.push({
+        source: 'station',
+        category: 'refused',
+        code,
+        message,
+        hint,
+      });
+    const source =
+      result && (await currentFactorySource(root, result.inspection));
+    if (source?.kind !== 'git')
+      problem(
+        'local.source-unavailable',
+        'Station could not safely verify this checkout.',
+        'Check the local Git configuration and access to the checkout.',
+      );
+    else if (source.commit !== commit || source.changed)
+      problem(
+        'local.head',
+        'Local execution requires the current commit and clean Factory files.',
+        'Commit the definition and review HEAD again.',
+      );
+    const target = bound.local.subject;
+    if (target) {
+      const task = deps.tasks.readTask(target.taskId);
+      if (!task || task.projectId !== project.slug || !actor?.mayUseTask(task))
+        refusal(
+          'open_factory_task_not_permitted',
+          'Task access required.',
+          403,
+        );
+      subject = taskBrief(task);
+      const pauses = plan.stages.flatMap((stage) => stage.pauses);
+      if (
+        !pauses.length ||
+        !pauses.every((pause) =>
+          pause.answers?.includes(target.requiredAnswer),
+        ) ||
+        plan.unreachableStages.length
+      )
+        problem(
+          'local.gate',
+          'Every reachable gate needs the selected approval answer.',
+          'Use a connected blueprint with at least one gate and the same approval answer at each gate.',
+        );
+    }
+    binding = await deps.resolveAgent?.(project.slug, bound.local);
+    if (!binding?.current())
+      problem(
+        'local.unavailable',
+        'The Project agent or local model is unavailable.',
+        'Choose a Project agent with an enabled default local Ollama connection and an installed model tag.',
+      );
+    if (
+      plan.stages.length > 24 ||
+      plan.workers.some(
+        (worker) =>
+          worker.selection.kind !== 'model' ||
+          worker.selection.model !== 'auto' ||
+          worker.requiredRepos.repositories.length > 0,
+      )
+    )
+      problem(
+        'local.unsupported',
+        'Unsupported model, repository requirement or workflow size.',
+        'Use up to 24 inline stages, model auto and no worker checkout requirement.',
+      );
+  }
+  const local = binding
+    ? {
+        ...binding.receipt,
+        ...(subject
+          ? { taskDigest: digestOfValue(subject), taskTitle: subject.title }
+          : {}),
+      }
+    : undefined;
   if (plan)
     diagnostics.push(
       ...gatePolicyDiagnostics(
@@ -219,10 +321,11 @@ export async function evaluateFactoryRun(
         plan,
         bound.gates,
       ),
-      ...readOnlyHostSubsetDiagnostics(
+      ...stageHostSubsetDiagnostics(
         plan,
         bound.mapping.workers,
         bound.gates,
+        host.id,
       ),
     );
   const ready =
@@ -246,6 +349,12 @@ export async function evaluateFactoryRun(
     inspectionStatus: result?.inspection.status ?? 'refused',
   };
   const requiredGrants = plan ? grantsFor(project, plan, bound) : [];
+  if (local)
+    requiredGrants.push({
+      kind: 'map-worker',
+      subject: `agent:${local.agentId}`,
+      text: `Use ${local.agentId} on ${local.modelId} from ${local.connectionId} (${local.modelDigest}). Send the worker, stage text, previous answers and change facts${subject ? ` and the title and description of Task ${subject.id} (${subject.title})` : ''} to this computer’s Ollama server. Software on this computer must be trusted.`,
+    });
   const reviewDigest = ready
     ? digestOfValue({
         projectId: project.id,
@@ -262,10 +371,11 @@ export async function evaluateFactoryRun(
           ? { base: change.base, head: change.head, digest: change.digest }
           : null,
         mapping: bound.mapping,
+        ...(local ? { local } : {}),
         gates: bound.gates,
         stageHost: {
-          id: READ_ONLY_REVIEW_HOST.id,
-          version: READ_ONLY_REVIEW_HOST.version,
+          id: host.id,
+          version: host.version,
         },
         // Kinds and subjects, not display text: renaming the Project does
         // not change what was granted.
@@ -279,10 +389,14 @@ export async function evaluateFactoryRun(
   return {
     bound,
     checkoutRoot: root,
+    binding,
+    subject,
+    files: snapshot?.files,
     plan,
     change,
     preview: {
       format: OPEN_FACTORY_RUN_PREVIEW_FORMAT,
+      ...(local ? { local } : {}),
       approval: 'not-granted',
       status: ready ? 'ready' : 'blocked',
       project: { id: project.id, slug: project.slug, name: project.name },
@@ -291,7 +405,7 @@ export async function evaluateFactoryRun(
       host: {
         name: OPEN_FACTORY_HOST_NAME,
         version: OPEN_FACTORY_HOST_VERSION,
-        stageHosts: [READ_ONLY_REVIEW_HOST],
+        stageHosts: [host],
         capabilities,
       },
       plan: plan ? planView(plan, bound.mapping.workers, bound.gates) : null,
@@ -339,12 +453,14 @@ function grantsFor(
     {
       kind: 'read-checkout-objects',
       subject: `project:${project.id}@${bound.revision}`,
-      text: `Read Git objects of ${project.name} at ${bound.revision}${bound.change ? ` and the change ${bound.change.base}..${bound.change.head}` : ''}. No working-tree file, script or network is used.`,
+      text: `Read Git objects of ${project.name} at ${bound.revision}${bound.change ? ` and the change ${bound.change.base}..${bound.change.head}` : ''}. Only Git objects are read for this step.`,
     },
     ...plan.workers.map((worker) => ({
       kind: 'map-worker' as const,
       subject: `worker:${worker.name}`,
-      text: `Run worker ${worker.name} on ${bound.mapping.workers[worker.name] ?? 'nothing'}: no model, no tools, no secrets, no network.`,
+      text: bound.local
+        ? `Run worker ${worker.name} with text-only local inference. No tools or credentials.`
+        : `Run worker ${worker.name} on ${bound.mapping.workers[worker.name] ?? 'nothing'}: no model, no tools, no secrets, no network.`,
     })),
     ...plan.stages.flatMap((stage) =>
       stage.pauses.map((pause) => ({
@@ -361,7 +477,9 @@ function grantsFor(
     {
       kind: 'network',
       subject: 'network',
-      text: 'No outbound network. The read-only host has no network code path.',
+      text: bound.local
+        ? 'Only local Ollama inference. No model tools or external endpoints.'
+        : 'No outbound network. The read-only host has no network code path.',
     },
   ];
 }

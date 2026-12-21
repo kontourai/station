@@ -1182,15 +1182,13 @@ describe('ProjectSettingsView (#250 shell port)', () => {
             .querySelectorAll('option'),
         ).map((option) => option.textContent),
       ).not.toContain('Factory runs');
-      expect(screen.queryByText('Rehearsal only. No model runs.')).toBeNull();
+      expect(screen.queryByText('Choose how stages run')).toBeNull();
       expect(runReads()).toBe(0);
       off.unmount();
       sdkMocks.previews = [{ id: 'open-factory-runs', enabled: true }];
       renderProjectSettings('open-factory-runs');
       expect(screen.getByRole('link', { name: 'Factory runs' })).toBeTruthy();
-      expect(
-        await screen.findByText('Rehearsal only. No model runs.'),
-      ).toBeTruthy();
+      expect(await screen.findByText('Choose how stages run')).toBeTruthy();
       // On, opening the section asks for this Project's runs (this harness
       // has no Station credential, so the read fails and offers a retry).
       await screen.findByText('Couldn’t read factory runs');

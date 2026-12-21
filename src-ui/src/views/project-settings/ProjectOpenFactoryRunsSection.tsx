@@ -1,7 +1,8 @@
 import type { ApiRequestScope } from '@kontourai/station-sdk/client';
-import { useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Button } from '../../components/Button';
+import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageSection } from '../../components/PageSection';
 import { StatusChip } from '../../components/StatusChip';
 import { Empty, ErrorState, SkeletonList } from '../../components/state';
@@ -20,6 +21,8 @@ import {
   listOpenFactoryRuns,
   OpenFactoryRunRequestError,
   openFactoryRunKeys,
+  readFactoryPolicy,
+  updateFactoryPolicy,
 } from './openFactoryRunClient';
 import './OpenFactoryRuns.css';
 
@@ -43,6 +46,23 @@ export function ProjectOpenFactoryRunsSection({
   const [mode, setMode] = useState<Mode>(
     initialRunId ? { kind: 'run', runId: initialRunId } : { kind: 'list' },
   );
+  const [remove, setRemove] = useState(false);
+  const policy = useQuery({
+    queryKey: [...openFactoryRunKeys.list(authority, projectId), 'policy'],
+    queryFn: ({ signal }) => readFactoryPolicy(authority, projectId, signal),
+    enabled: mode.kind === 'list',
+    gcTime: 0,
+    retry: false,
+    refetchOnWindowFocus: false,
+  });
+  const clear = useMutation({
+    mutationFn: (runId: string) =>
+      updateFactoryPolicy(authority, projectId, null, runId),
+    onSuccess: () => {
+      setRemove(false);
+      void policy.refetch();
+    },
+  });
   const runs = useQuery({
     queryKey: openFactoryRunKeys.list(authority, projectId),
     enabled: mode.kind === 'list',
@@ -61,11 +81,11 @@ export function ProjectOpenFactoryRunsSection({
       id="section-open-factory-runs"
       className="project-settings__section"
       title="Factory runs"
-      description="Rehearse this Project’s blueprint and answer its gates yourself."
+      description="Review this Project’s blueprint and choose how to run its stages."
       actions={
         mode.kind === 'list' && !unsupported ? (
           <Button variant="primary" onClick={() => setMode({ kind: 'new' })}>
-            New rehearsal
+            New run
           </Button>
         ) : (
           <Button variant="ghost" onClick={() => setMode({ kind: 'list' })}>
@@ -76,6 +96,45 @@ export function ProjectOpenFactoryRunsSection({
     >
       <div className="open-factory-run content-stack">
         <RehearsalLimits />
+        {mode.kind === 'list' && !unsupported && policy.isError && (
+          <p role="alert">
+            Could not check whether this Project requires a Task review.
+          </p>
+        )}
+        {mode.kind === 'list' && policy.data?.runId && (
+          <section className="open-factory-run__group">
+            <h4>Task review required</h4>
+            <p>
+              Dispatch and resume need an approved local run for each Task. This
+              applies even if Factory runs are turned off.
+            </p>
+            <Button
+              onClick={() =>
+                setMode({ kind: 'run', runId: policy.data.runId! })
+              }
+            >
+              View required review
+            </Button>
+            <Button variant="ghost" onClick={() => setRemove(true)}>
+              Remove requirement…
+            </Button>
+            <ConfirmModal
+              isOpen={remove}
+              title="Remove the review requirement?"
+              message="Station will allow Task dispatch and resume in this Project without an Open Factory review."
+              confirmLabel="Remove requirement"
+              variant="danger"
+              pending={clear.isPending}
+              error={
+                clear.isError
+                  ? 'The requirement may have changed. Refresh and check it again.'
+                  : null
+              }
+              onConfirm={() => clear.mutate(policy.data.runId!)}
+              onCancel={() => setRemove(false)}
+            />
+          </section>
+        )}
         {mode.kind !== 'run' && <SupportMatrix />}
         {mode.kind === 'new' && (
           <OpenFactoryRehearsalSetup
@@ -123,7 +182,7 @@ export function ProjectOpenFactoryRunsSection({
           !runs.isFetching &&
           runs.data.length === 0 && (
             <Empty
-              label="Start your first rehearsal"
+              label="Start your first run"
               description="Start one to walk the blueprint and answer its gates."
             />
           )}

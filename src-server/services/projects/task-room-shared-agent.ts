@@ -30,7 +30,7 @@ export interface SharedAgentSelection {
 }
 
 // FileStorageAdapter validates the list, not the provider-specific configuration.
-const localOllama = z
+export const localOllama = z
   .object({
     id: z.string().min(1),
     name: z.string().min(1),

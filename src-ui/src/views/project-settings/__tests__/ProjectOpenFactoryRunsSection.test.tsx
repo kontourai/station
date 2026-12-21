@@ -188,6 +188,16 @@ function station(repo: string) {
       projectId === 'widget' ? repo : undefined,
   });
   const service = new OpenFactoryRunService({
+    resolveAgent: async (_, choice) => ({
+      instructions: 'Project instructions',
+      current: () => true,
+      receipt: {
+        ...choice,
+        configurationDigest: `sha256:${'a'.repeat(64)}`,
+        connectionId: 'local',
+        modelDigest: 'b'.repeat(64),
+      },
+    }),
     homeDir: home,
     git: createOpenFactoryGitReader(),
     projects: openFactoryProjectPort(projects),
@@ -223,6 +233,16 @@ function station(repo: string) {
     'fetch',
     vi.fn(async (input: string | Request, init?: RequestInit) => {
       const url = String(input);
+      if (url === 'http://localhost:11434/v1/chat/completions')
+        return Response.json({
+          model: 'widget:small',
+          choices: [
+            {
+              finish_reason: 'stop',
+              message: { role: 'assistant', content: 'Local opinion: approve' },
+            },
+          ],
+        });
       const method = init?.method ?? 'GET';
       calls.push({
         url,
@@ -337,6 +357,53 @@ describe('Project settings → Factory runs', () => {
     ui.flags = new Set(['open-factory-runs']);
   });
 
+  test('runs the selected local agent, keeps model text separate and requires explicit Project opt-in', async () => {
+    const task = await s.taskGraph.createTask({
+      title: 'Review this Task',
+      projectId: 'widget',
+    });
+    mount(
+      <ProjectOpenFactoryRunsSection
+        projectId={PROJECT_ID}
+        authority={ui.authority}
+      />,
+    );
+    const click = (name: string) =>
+      fireEvent.click(screen.getByRole('button', { name }));
+    await screen.findByText('Start your first run');
+    click('New run');
+    click('Check blueprint');
+    await screen.findByText('Can rehearse');
+    const enter = (name: string, value: string) =>
+      fireEvent.change(screen.getByLabelText(name), { target: { value } });
+    enter('Run foreman on', 'station.local-ollama');
+    enter('Project agent ID', 'reviewer');
+    enter('Installed model tag', 'widget:small');
+    enter('Task ID to review (optional)', task.id);
+    enter('Required answer at every gate', 'approve');
+    click('Use approve, revise, cancel');
+    fireEvent.click(screen.getByRole('button', { name: /^Review/ }));
+    await screen.findByText('Ready to grant', {}, { timeout: 10000 });
+    click('Grant access');
+    await screen.findByText('Access granted', {}, { timeout: 10000 });
+    click('Run on local model');
+    await screen.findByText('Needs your answer', {}, { timeout: 20000 });
+    expect(screen.getAllByText('Local opinion: approve')).toHaveLength(2);
+    expect(runCalls(s, '/responses')).toHaveLength(0);
+    fireEvent.click(screen.getByRole('radio', { name: /approve/ }));
+    click('Record answer');
+    await screen.findByText('Finished', {}, { timeout: 15000 });
+    expect(runCalls(s, '/policy')).toHaveLength(0);
+    click('Require this review across the Project…');
+    expect(runCalls(s, '/policy')).toHaveLength(0);
+    click('Require review');
+    await screen.findByText(
+      'Required for dispatch and resume',
+      {},
+      { timeout: 10000 },
+    );
+    expect(runCalls(s, '/policy')).toHaveLength(1);
+  }, 60000);
   test('walks check, choices, review, grant and an unconfirmed launch to the gate, then records the answer', async () => {
     // A Station opened over plain HTTP on a LAN address is not a secure
     // context: `crypto.randomUUID` is absent there.
@@ -350,13 +417,14 @@ describe('Project settings → Factory runs', () => {
       />,
     );
     // The limit is on screen before anything can be started.
-    expect(screen.getByText('Rehearsal only. No model runs.')).toBeTruthy();
-    await screen.findByText('Start your first rehearsal');
+    expect(screen.getByText('Choose how stages run')).toBeTruthy();
+    await screen.findByText('Start your first run');
     expect(s.calls.map((call) => new URL(call.url).pathname)).toEqual([
+      `${OPEN_FACTORY_RUNS_API_PATH}/policy`,
       `${OPEN_FACTORY_RUNS_API_PATH}/runs`,
     ]);
 
-    fireEvent.click(screen.getByRole('button', { name: 'New rehearsal' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New run' }));
     fireEvent.click(
       screen.getByRole('checkbox', {
         name: 'Record a change between two commits',
@@ -382,9 +450,9 @@ describe('Project settings → Factory runs', () => {
     expect(host.value).toBe('');
     expect(
       within(host).getByRole('option', {
-        name: 'Agents and providers (not supported yet)',
+        name: 'Project agent on local Ollama',
       }),
-    ).toHaveProperty('disabled', true);
+    ).toHaveProperty('disabled', false);
     fireEvent.change(host, { target: { value: 'station.read-only-review' } });
     fireEvent.click(
       screen.getByRole('button', { name: 'Use approve, revise, cancel' }),
@@ -658,8 +726,8 @@ describe('Project settings → Factory runs', () => {
         authority={ui.authority}
       />,
     );
-    await screen.findByText('Start your first rehearsal');
-    fireEvent.click(screen.getByRole('button', { name: 'New rehearsal' }));
+    await screen.findByText('Start your first run');
+    fireEvent.click(screen.getByRole('button', { name: 'New run' }));
     fireEvent.click(screen.getByRole('button', { name: 'Check blueprint' }));
     await screen.findByText('Can’t rehearse here');
     expect(screen.getByText('Not supported on this Station')).toBeTruthy();
@@ -680,7 +748,7 @@ describe('Project settings → Factory runs', () => {
       />,
     );
     await screen.findByText('This Station doesn’t offer factory runs.');
-    expect(screen.queryByRole('button', { name: 'New rehearsal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'New run' })).toBeNull();
   });
 });
 

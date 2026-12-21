@@ -16,6 +16,7 @@
  * can be satisfied by a response (the planner refuses that ordering, and this
  * host plans no evidence at all).
  */
+
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -45,8 +46,13 @@ import {
 import { acquireFileMutationLockAsync } from '@kontourai/station-shared/lifecycle-events';
 import type { Logger } from '../../utils/logger.js';
 import { JsonFileStore } from '../infra/json-store.js';
+import {
+  executeFactoryStage,
+  type LocalAgentResolver,
+} from './open-factory-agent-host.js';
 import { type OpenFactoryGitReader } from './open-factory-git-snapshot.js';
 import {
+  digestOfValue,
   notesRequiredFor,
   READ_ONLY_REVIEW_HOST,
   runReadOnlyStage,
@@ -65,6 +71,12 @@ import {
   openGate,
   type RunRecord,
 } from './open-factory-run-view.js';
+import {
+  approvedTaskRun,
+  type FactoryPolicy,
+  policyApproval,
+  taskBrief,
+} from './open-factory-task-policy.js';
 
 const GRANT_LIFETIME_MS = 30 * 60 * 1000;
 const TASK_NAMESPACE = 'open-factory-run';
@@ -74,6 +86,7 @@ export interface OpenFactoryRunActor {
   readonly id: string;
   assertCurrent(): Promise<void>;
   assertLaunchCurrent(): void;
+  signal?: AbortSignal;
   /** Current Task read + execution authority for this actor. */
   mayUseTask(task: OpenFactoryTaskRecord): boolean;
 }
@@ -83,6 +96,11 @@ export interface OpenFactoryTaskRecord {
   createdAt: string;
   projectId: string;
   status: TaskStatus;
+  title: string;
+  description: string;
+  agentId?: string;
+  skillName?: string;
+  workItemRef?: string;
 }
 
 /** The TaskGraph operations this service uses. */
@@ -120,6 +138,7 @@ interface StoreData {
   version: 1;
   grants: GrantRecord[];
   runs: RunRecord[];
+  policies?: FactoryPolicy[];
 }
 
 const EMPTY: StoreData = { version: 1, grants: [], runs: [] };
@@ -129,7 +148,12 @@ function decodeStore(text: string): StoreData {
   if (
     value?.version !== 1 ||
     !Array.isArray(value.grants) ||
-    !Array.isArray(value.runs)
+    !Array.isArray(value.runs) ||
+    (value.policies !== undefined &&
+      (!Array.isArray(value.policies) ||
+        value.policies.some(
+          (p) => !p?.projectId || !p.slug || !p.runId || !p.at,
+        )))
   )
     throw new Error('Unrecognized Open Factory run store');
   return value as StoreData;
@@ -158,6 +182,7 @@ export class OpenFactoryRunService {
     private readonly deps: {
       homeDir: string;
       git: OpenFactoryGitReader;
+      resolveAgent?: LocalAgentResolver;
       projects: OpenFactoryProjectPort;
       tasks: OpenFactoryTaskPort;
       logger: Pick<Logger, 'warn'>;
@@ -216,7 +241,7 @@ export class OpenFactoryRunService {
     request: OpenFactoryRunPreviewRequest,
     actor: OpenFactoryRunActor,
   ): Promise<OpenFactoryRunPreview> {
-    const evaluation = await evaluateFactoryRun(this.deps, request);
+    const evaluation = await evaluateFactoryRun(this.deps, request, actor);
     await actor.assertCurrent();
     return evaluation.preview;
   }
@@ -227,7 +252,7 @@ export class OpenFactoryRunService {
     request: OpenFactoryRunGrantRequest,
     actor: OpenFactoryRunActor,
   ): Promise<OpenFactoryRunGrantView> {
-    const evaluation = await evaluateFactoryRun(this.deps, request);
+    const evaluation = await evaluateFactoryRun(this.deps, request, actor);
     const { preview } = evaluation;
     if (
       preview.status !== 'ready' ||
@@ -274,6 +299,8 @@ export class OpenFactoryRunService {
       if (!grant)
         refusal('open_factory_grant_not_found', 'Grant not found.', 404);
       grant.revokedAt ??= this.now().toISOString();
+      if (grant.reservation)
+        this.pendingTurns.get(grant.reservation.runId)?.abort();
       return this.grantView(grant);
     });
   }
@@ -348,12 +375,7 @@ export class OpenFactoryRunService {
       return { grant: structuredClone(grant), existing: null };
     });
     if (reserved.existing) {
-      const task = this.deps.tasks.readTask(reserved.existing.task.id);
-      if (
-        !task ||
-        task.createdAt !== reserved.existing.task.createdAt ||
-        !actor.mayUseTask(task)
-      )
+      if (!this.taskAllowed(reserved.existing, actor))
         refusal(
           'open_factory_task_not_permitted',
           'Task access required.',
@@ -366,7 +388,11 @@ export class OpenFactoryRunService {
     if (!runId)
       refusal('open_factory_unavailable', 'Missing launch reservation.', 503);
     // 2. Recheck the definition, mapping and plan against the grant.
-    const evaluation = await evaluateFactoryRun(this.deps, grant.request);
+    const evaluation = await evaluateFactoryRun(
+      this.deps,
+      grant.request,
+      actor,
+    );
     if (
       evaluation.preview.status !== 'ready' ||
       evaluation.preview.reviewDigest !== grant.reviewDigest ||
@@ -403,11 +429,17 @@ export class OpenFactoryRunService {
       {
         projectId: slug,
         createdBy: 'open-factory',
-        title: `Open Factory rehearsal: ${plan.factory.name}`.slice(0, 200),
+        title:
+          `${evaluation.binding ? 'Open Factory run' : 'Open Factory rehearsal'}: ${plan.factory.name}`.slice(
+            0,
+            200,
+          ),
         description: [
-          `Open Factory rehearsal of "${plan.factory.name}" at ${grant.request.revision}.`,
+          `${evaluation.binding ? 'Open Factory run' : 'Open Factory rehearsal'} of "${plan.factory.name}" at ${grant.request.revision}.`,
           `Factory digest ${plan.binding.factoryDigest}; plan ${evaluation.preview.planDigest}.`,
-          `Stage host: ${READ_ONLY_REVIEW_HOST.label}. No model runs or stage prompts are executed.`,
+          evaluation.binding
+            ? `Local Ollama agent: ${evaluation.binding.receipt.agentId}. Human decisions are separate.`
+            : `Stage host: ${READ_ONLY_REVIEW_HOST.label}. No model runs or stage prompts are executed.`,
         ].join('\n'),
       },
       TASK_NAMESPACE,
@@ -426,7 +458,7 @@ export class OpenFactoryRunService {
     );
     if (!actor.mayUseTask(task))
       refusal('open_factory_task_not_permitted', 'Task access required.', 403);
-    // 4. The run, started and advanced to its first pause.
+    // 4. Commit the run before the first local inference claim.
     const run = await this.mutate(actor, (data) => {
       const existing = data.runs.find((entry) => entry.id === runId);
       if (existing) return existing;
@@ -453,6 +485,9 @@ export class OpenFactoryRunService {
         launchedAt: now,
         updatedAt: now,
         request: grant.request,
+        local: evaluation.preview.local,
+        checkoutDigest: digestOfValue(evaluation.checkoutRoot),
+        subjectCreatedAt: evaluation.subject?.createdAt,
         reviewDigest: grant.reviewDigest,
         definition: evaluation.preview.definition,
         change: evaluation.change,
@@ -469,7 +504,10 @@ export class OpenFactoryRunService {
       data.runs.push(record);
       return record;
     });
-    return { run: this.view(await this.syncTask(run)), replayed: false };
+    return {
+      run: this.view(await this.syncTask(await this.drive(run, actor))),
+      replayed: false,
+    };
   }
 
   // ---------------------------------------------------------------- reads
@@ -551,7 +589,7 @@ export class OpenFactoryRunService {
     });
     if (run.replayed) return { run: this.view(run.current), replayed: true };
     return {
-      run: this.view(await this.syncTask(run.current)),
+      run: this.view(await this.syncTask(await this.drive(run.current, actor))),
       replayed: false,
     };
   }
@@ -634,10 +672,14 @@ export class OpenFactoryRunService {
 
   private assertGrantUsable(run: RunRecord, data: StoreData) {
     const grant = data.grants.find((entry) => entry.id === run.grantId);
-    if (!grant || grant.revokedAt)
+    if (
+      !grant ||
+      grant.revokedAt ||
+      (run.local && !(Date.parse(grant.expiresAt) > this.now().getTime()))
+    )
       refusal(
         'open_factory_grant_unusable',
-        'The grant for this run was revoked; it can only be canceled.',
+        'The grant was revoked or expired. Cancel this run.',
         409,
       );
   }
@@ -649,8 +691,9 @@ export class OpenFactoryRunService {
    */
   private async recheck(run: RunRecord, actor: OpenFactoryRunActor) {
     let reason: string | null = null;
+    let evaluation: Awaited<ReturnType<typeof evaluateFactoryRun>> | undefined;
     try {
-      const evaluation = await evaluateFactoryRun(this.deps, run.request);
+      evaluation = await evaluateFactoryRun(this.deps, run.request, actor);
       if (
         evaluation.preview.status !== 'ready' ||
         evaluation.preview.reviewDigest !== run.reviewDigest ||
@@ -663,7 +706,7 @@ export class OpenFactoryRunService {
       reason = `The bound definition could not be read again: ${error.message}`;
     }
     await actor.assertCurrent();
-    if (!reason) return;
+    if (!reason) return evaluation;
     await this.mutate(actor, (data) => {
       const current = this.authorizedRun(data, run.id, actor);
       this.assertActive(current);
@@ -696,6 +739,8 @@ export class OpenFactoryRunService {
       refusal('open_factory_stale', 'The run moved since it was read.', 409, {
         revision: before.revision,
       });
+    if (before.claim)
+      refusal('open_factory_blocked', 'Turn already claimed.', 409);
     this.assertGrantUsable(before, snapshot);
     await this.recheck(before, actor);
     const run = await this.mutate(actor, (data) => {
@@ -711,7 +756,7 @@ export class OpenFactoryRunService {
       this.touch(current);
       return current;
     });
-    return this.view(await this.syncTask(run));
+    return this.view(await this.syncTask(await this.drive(run, actor)));
   }
 
   async cancel(
@@ -737,6 +782,8 @@ export class OpenFactoryRunService {
       if (!applied.accepted)
         refusal('open_factory_terminal', applied.message, 409);
       current.state = applied.state;
+      this.pendingTurns.get(runId)?.abort();
+      delete current.claim;
       current.cancellation = {
         by: actor.id,
         reason: request.reason,
@@ -753,10 +800,287 @@ export class OpenFactoryRunService {
     };
   }
 
+  projectPolicy(projectId: string) {
+    return (
+      this.read().policies?.find((p) => p.projectId === projectId)?.runId ??
+      null
+    );
+  }
+
+  async setProjectPolicy(
+    input: {
+      projectId: string;
+      runId: string | null;
+      expectedRunId: string | null;
+    },
+    actor: OpenFactoryRunActor,
+  ) {
+    const project = this.deps.projects.find(input.projectId);
+    if (!project)
+      refusal('open_factory_project_not_found', 'Unknown Project.', 404);
+    if (input.runId) {
+      actor.assertLaunchCurrent();
+      const data = this.read();
+      const run = this.authorizedRun(data, input.runId, actor);
+      if (run.projectId !== input.projectId || !approvedTaskRun(run))
+        refusal(
+          'open_factory_blocked',
+          'A completed Task approval is required.',
+          409,
+        );
+      this.assertGrantUsable(run, data);
+      const checked = await evaluateFactoryRun(this.deps, run.request, actor);
+      if (checked.preview.reviewDigest !== run.reviewDigest)
+        refusal(
+          'open_factory_definition_changed',
+          'Review the current definition.',
+          409,
+        );
+    }
+    return this.mutate(actor, (data) => {
+      const previous = data.policies?.find((p) => p.projectId === project.id);
+      if ((previous?.runId ?? null) !== input.expectedRunId)
+        refusal('open_factory_stale', 'Project policy changed.', 409);
+      data.policies = (data.policies ?? []).filter(
+        (p) => p.projectId !== project.id,
+      );
+      if (input.runId) {
+        actor.assertLaunchCurrent();
+        const run = this.authorizedRun(data, input.runId, actor);
+        this.assertGrantUsable(run, data);
+        const rule = {
+          projectId: project.id,
+          slug: project.slug,
+          runId: input.runId,
+          by: actor.id,
+          at: this.now().toISOString(),
+        };
+        const target = this.deps.tasks.readTask(
+          run.local?.subject?.taskId ?? '',
+        );
+        if (
+          !target ||
+          !actor.mayUseTask(target) ||
+          policyApproval(data, rule, target)?.id !== run.id
+        )
+          refusal('open_factory_stale', 'Task review changed.', 409);
+        data.policies.push(rule);
+      }
+      return { runId: input.runId };
+    });
+  }
+
+  /** Capture expensive Git and compute checks outside the TaskGraph lock.
+   * Recheck the exact Task, current policy and latest approval at the write. */
+  async prepareTaskAdmission(
+    task: OpenFactoryTaskRecord,
+    enabled: () => boolean,
+  ) {
+    const ruleFor = (data: StoreData, record: OpenFactoryTaskRecord) =>
+      data.policies?.find(
+        (p) =>
+          p.slug === record.projectId ||
+          p.projectId === record.projectId ||
+          this.deps.projects.find(p.projectId)?.slug === record.projectId,
+      );
+    const snapshot = this.read();
+    const policy = ruleFor(snapshot, task);
+    if (!policy)
+      return (current: OpenFactoryTaskRecord) => !ruleFor(this.read(), current);
+    const approved = policyApproval(snapshot, policy, task);
+    if (!approved || !enabled()) return () => false;
+    // This path may check the existing record, never start a run or read a
+    // different Task on behalf of the dispatcher.
+    const checked = await evaluateFactoryRun(this.deps, approved.request, {
+      mayUseTask: (target) =>
+        target.id === task.id && target.createdAt === task.createdAt,
+    });
+    return (current: OpenFactoryTaskRecord) => {
+      const data = this.read();
+      const rule = ruleFor(data, current);
+      return (
+        enabled() &&
+        checked.binding?.current() === true &&
+        checked.preview.reviewDigest === approved.reviewDigest &&
+        rule?.runId === policy.runId &&
+        rule.at === policy.at &&
+        policyApproval(data, rule, current)?.id === approved.id
+      );
+    };
+  }
+
+  private readonly pendingTurns = new Map<string, AbortController>();
+
+  /** Never hold a file lock across inference. A committed claim precedes
+   * the only possible send. A lost process cannot replay a claimed turn. */
+  private async drive(
+    initial: RunRecord,
+    actor: OpenFactoryRunActor,
+  ): Promise<RunRecord> {
+    let run = initial;
+    while (
+      run.request.local &&
+      run.state.status === 'active' &&
+      run.state.cursor?.phase === 'work'
+    ) {
+      const { id, revision } = run;
+      if (run.claim) return run;
+      if (run.taskStatus.status !== 'in_progress') await this.syncTask(run);
+      const evaluation = await this.recheck(run, actor);
+      if (!evaluation?.binding || !evaluation.files)
+        refusal(
+          'open_factory_definition_changed',
+          'Local agent unavailable.',
+          409,
+        );
+      const { binding, files, subject } = evaluation;
+      const cursor = run.state.cursor;
+      const stage = run.plan.stages.find((x) => x.name === cursor.stage);
+      const worker = run.plan.workers.find((x) => x.name === stage?.worker);
+      if (!worker || !stage)
+        refusal('open_factory_blocked', 'No bound worker.', 409);
+      const claim = this.newId();
+      const claimed = await this.mutate(actor, (data) => {
+        const current = this.authorizedRun(data, id, actor);
+        if (
+          current.revision !== revision ||
+          current.claim ||
+          current.state.status !== 'active'
+        )
+          return false;
+        this.assertGrantUsable(current, data);
+        current.claim = claim;
+        current.attention = {
+          code: 'local-turn-claimed',
+          message:
+            'A local turn was submitted. Refresh to see the result. If interrupted, cancel and review a new run. Station will never resend this turn.',
+          at: this.now().toISOString(),
+        };
+        this.touch(current);
+        return true;
+      });
+      if (!claimed) return this.authorizedRun(this.read(), id, actor);
+      const controller = new AbortController();
+      this.pendingTurns.set(id, controller);
+      const signal = AbortSignal.any([
+        controller.signal,
+        AbortSignal.timeout(120000),
+        ...(actor.signal ? [actor.signal] : []),
+      ]);
+      const live = () => {
+        try {
+          actor.assertLaunchCurrent();
+          const data = this.read();
+          const current = this.authorizedRun(data, id, actor);
+          this.assertGrantUsable(current, data);
+          const target = subject && this.deps.tasks.readTask(subject.id);
+          return (
+            current.claim === claim &&
+            current.state.status === 'active' &&
+            !signal.aborted &&
+            binding.current() &&
+            (!subject ||
+              (!!target &&
+                actor.mayUseTask(target) &&
+                digestOfValue(taskBrief(target)) === run.local?.taskDigest))
+          );
+        } catch {
+          return false;
+        }
+      };
+      let output: RunRecord['outputs'][string] | undefined;
+      try {
+        const change = run.change;
+        const facts = runReadOnlyStage({
+          plan: run.plan,
+          state: run.state,
+          stage,
+          worker,
+          attempt: cursor.attempt,
+          change: change ? { ...change, pathCount: change.totalPaths } : null,
+        }).output;
+        const result = await executeFactoryStage(
+          run,
+          binding,
+          files,
+          facts,
+          subject && { title: subject.title, description: subject.description },
+          signal,
+          live,
+        );
+        const checked = await evaluateFactoryRun(this.deps, run.request, actor);
+        await actor.assertCurrent();
+        if (checked.preview.reviewDigest === run.reviewDigest && live())
+          output = result;
+      } catch {
+        // Provider errors can include credentials or untrusted prompt text.
+      } finally {
+        this.pendingTurns.delete(id);
+      }
+      run = await this.mutate(null, (data) => {
+        const current = data.runs.find((x) => x.id === id);
+        if (!current)
+          refusal('open_factory_run_not_found', 'Run missing.', 404);
+        if (current.claim !== claim || current.state.status !== 'active')
+          return current;
+        const base = { stage: stage.name, attempt: cursor.attempt };
+        const completed = output && live() ? output : undefined;
+        const reason =
+          'The local turn failed or authorization changed. Review and launch a new run.';
+        const event = completed
+          ? {
+              ...base,
+              type: 'stage-completed' as const,
+              output: digestOfValue(completed),
+            }
+          : { ...base, type: 'stage-failed' as const, reason };
+        const applied = applyOpenFactoryRunEvent(
+          current.plan,
+          current.state,
+          event,
+        );
+        if (!applied.accepted) throw new Error('Stage transition refused.');
+        delete current.claim;
+        current.attention = completed
+          ? null
+          : {
+              code: 'local-turn-failed',
+              message: reason,
+              at: this.now().toISOString(),
+            };
+        if (completed)
+          current.outputs[`${stage.name}#${cursor.attempt}`] = completed;
+        current.state = applied.state;
+        this.advance(current);
+        this.touch(current);
+        return current;
+      });
+      await actor.assertCurrent();
+      if (!this.taskAllowed(run, actor))
+        refusal(
+          'open_factory_task_not_permitted',
+          'Task access required.',
+          403,
+        );
+    }
+    return run;
+  }
+
   // ------------------------------------------------------------- helpers
 
   private taskAllowed(run: RunRecord, actor: OpenFactoryRunActor): boolean {
     const task = this.deps.tasks.readTask(run.task.id);
+    const subject = run.local?.subject;
+    if (subject) {
+      const target = this.deps.tasks.readTask(subject.taskId);
+      if (
+        !target ||
+        !actor.mayUseTask(target) ||
+        target.projectId !== task?.projectId ||
+        target.createdAt !== run.subjectCreatedAt
+      )
+        return false;
+    }
     return (
       task !== null &&
       task.createdAt === run.task.createdAt &&
@@ -786,7 +1110,7 @@ export class OpenFactoryRunService {
     run.updatedAt = this.now().toISOString();
   }
 
-  /** Runs read-only stage work until the run ends or waits on a person. */
+  /** Applies pure transitions until the next external turn or human gate. */
   private advance(run: RunRecord) {
     const plan = run.plan;
     let state = run.state;
@@ -800,6 +1124,7 @@ export class OpenFactoryRunService {
         throw new Error('Run state does not match its plan');
       let event: Parameters<typeof applyOpenFactoryRunEvent>[2];
       if (cursor.phase === 'work') {
+        if (run.request.local) break;
         const { output, digest } = runReadOnlyStage({
           plan,
           state,
@@ -879,6 +1204,10 @@ export class OpenFactoryRunService {
 
   private view(run: RunRecord): OpenFactoryRunView {
     const grant = this.read().grants.find((entry) => entry.id === run.grantId);
-    return factoryRunView(run, grant?.revokedAt ?? null);
+    const policyRunId = this.projectPolicy(run.projectId);
+    return {
+      ...factoryRunView(run, grant?.revokedAt ?? null),
+      ...(policyRunId ? { policyRunId } : {}),
+    };
   }
 }

@@ -7323,11 +7323,9 @@ function factoryRehearsalScreens(): Screen[] {
               return;
             }
             await expect(
-              section.getByText('Rehearsal only. No model runs.'),
+              section.getByText('Choose how stages run'),
             ).toBeVisible();
-            await section
-              .getByRole('button', { name: 'New rehearsal' })
-              .click();
+            await section.getByRole('button', { name: 'New run' }).click();
             await section
               .getByRole('button', { name: 'Check blueprint' })
               .click();

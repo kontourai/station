@@ -248,6 +248,13 @@ function inspectedFiles(inspection: OpenFactoryInspection): string[] {
  * HEAD of the checkout, and whether the inspected files differ from it, from
  * a snapshot of the repository (`readProjectRepository`). Local refs only.
  */
+export async function currentFactorySource(
+  root: string,
+  inspection: OpenFactoryInspection,
+) {
+  return readFactorySource(root, inspectedFiles(inspection));
+}
+
 async function readFactorySource(
   root: string,
   files: readonly string[],

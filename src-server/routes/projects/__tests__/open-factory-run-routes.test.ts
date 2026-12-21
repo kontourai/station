@@ -23,12 +23,18 @@ import {
   type OpenFactoryRunView,
 } from '@kontourai/station-contracts/open-factory-run';
 import { Hono } from 'hono';
-import { beforeEach, describe, expect, test } from 'vitest';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { withOperatorPrincipal } from '../../../__test-utils__/operator-principal.js';
 import { trackTempDirs } from '../../../__test-utils__/temp-dirs.js';
+import { ConfigLoader } from '../../../domain/config-loader.js';
+import { FileStorageAdapter } from '../../../domain/file-storage-adapter.js';
 import { composeOpenFactoryRunService } from '../../../runtime/routes/open-factory-run-composition.js';
+import { AgentService } from '../../../services/agents/agent-service.js';
 import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
+import { factoryAgentResolver } from '../../../services/open-factory/open-factory-agent-host.js';
 import { createOpenFactoryGitReader } from '../../../services/open-factory/open-factory-git-snapshot.js';
+import { EventStore } from '../../../services/orchestration/event-store.js';
+import { composeTestTaskDispatcher } from '../../../services/projects/__tests__/task-dispatch-test-helpers.js';
 import { TaskGraphService } from '../../../services/projects/task-graph-service.js';
 import {
   STATION_CONTROL_ORIGIN_AGENT_TOOL,
@@ -125,7 +131,7 @@ function write(root: string, path: string, text: string) {
 }
 
 /** A repository with a base and a head commit, and planted repository code. */
-function fixtureRepository(factory = FACTORY) {
+function fixtureRepository(factory = FACTORY, plantDiffDrivers = true) {
   const repo = temp('station-open-factory-repo-');
   const marker = join(temp('station-open-factory-marker-'), 'ran');
   git(repo, ['init', '-q', '-b', 'main']);
@@ -136,8 +142,10 @@ function fixtureRepository(factory = FACTORY) {
   writeFileSync(script, `#!/bin/sh\ntouch '${marker}'\n`);
   chmodSync(script, 0o755);
   git(repo, ['config', 'core.fsmonitor', script]);
-  git(repo, ['config', 'diff.planted.textconv', script]);
-  git(repo, ['config', 'diff.external', script]);
+  if (plantDiffDrivers) {
+    git(repo, ['config', 'diff.planted.textconv', script]);
+    git(repo, ['config', 'diff.external', script]);
+  }
   mkdirSync(join(repo, '.git', 'hooks'), { recursive: true });
   for (const hook of ['post-index-change', 'reference-transaction']) {
     writeFileSync(
@@ -175,6 +183,9 @@ function station(
     now?: () => Date;
     duringWorkspaceRead?: () => void;
     duringOriginRead?: () => void;
+    resolveAgent?: Parameters<
+      typeof composeOpenFactoryRunService
+    >[0]['resolveAgent'];
   } = {},
 ) {
   const home = options.home ?? temp('station-open-factory-home-');
@@ -208,6 +219,9 @@ function station(
   });
   const gitReader = createOpenFactoryGitReader();
   const loadService = composeOpenFactoryRunService({
+    enabled: () =>
+      preview.select({ enabled: () => true, disabled: () => false }),
+    resolveAgent: options.resolveAgent,
     homeDir: home,
     git: {
       ...gitReader,
@@ -419,7 +433,7 @@ test('the two files from Settings run in a local repository without a remote', a
   expect(blocked.diagnostics.some((d) => d.code.includes('model'))).toBe(true);
 });
 
-test('the checked-in Station Blueprint creates a blocked Task without supplying a decision', async () => {
+function stationExample() {
   const repo = temp('station-self-review-');
   git(repo, ['init', '-q', '-b', 'main']);
   git(repo, [
@@ -448,6 +462,11 @@ test('the checked-in Station Blueprint creates a blocked Task without supplying 
   git(repo, ['add', 'change.txt']);
   git(repo, ['commit', '-q', '-m', 'Proposed change']);
   const head = git(repo, ['rev-parse', 'HEAD']).trim();
+  return { repo, base, head };
+}
+
+test('the checked-in Station Blueprint creates a blocked Task without supplying a decision', async () => {
+  const { repo, base, head } = stationExample();
   const instance = station(repo);
   await instance.enable();
   const { preview, run, grant } = await launchToGate(instance, { base, head });
@@ -1301,5 +1320,365 @@ describe('Open Factory run routes', () => {
     expect(readFileSync(join(fixture.repo, 'factory.yaml'), 'utf8')).toBe(
       FACTORY,
     );
+  });
+});
+
+describe('isolated local Blueprint execution', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const mapping = { workers: { foreman: 'station.local-ollama' } };
+  const local = { agentId: 'reviewer', modelId: 'local:small' };
+  function engine() {
+    const turns: string[] = [];
+    const state = { digest: 'a'.repeat(64), current: true, fail: false };
+    vi.stubGlobal('fetch', async (url: string, init: RequestInit) => {
+      expect(init.redirect).toBe('error');
+      expect(init.credentials).toBe('omit');
+      if (url === 'http://localhost:11434/api/tags')
+        return Response.json({
+          models: [
+            {
+              name: local.modelId,
+              model: local.modelId,
+              size: 100,
+              digest: state.digest,
+            },
+          ],
+        });
+      expect(url).toBe('http://localhost:11434/v1/chat/completions');
+      const body = JSON.parse(String(init.body));
+      expect(Object.keys(body).sort()).toEqual([
+        'max_tokens',
+        'messages',
+        'model',
+      ]);
+      expect(body.messages[0]).toEqual({
+        role: 'system',
+        content: 'Review the supplied data.',
+      });
+      turns.push(body.messages[1].content);
+      if (state.fail) return new Response('private failure', { status: 500 });
+      return Response.json({
+        model: local.modelId,
+        choices: [
+          {
+            finish_reason: 'stop',
+            message: {
+              role: 'assistant',
+              content: `Advice ${turns.length}: approve`,
+            },
+          },
+        ],
+      });
+    });
+    const resolveAgent = factoryAgentResolver({
+      agents: {
+        findAgent: async () => ({
+          name: 'Reviewer',
+          project: 'widget',
+          prompt: 'Review the supplied data.',
+          execution: { modelConnectionId: 'local' },
+        }),
+        isPluginOwnedAgent: () => false,
+      },
+      providers: {
+        listProviderConnections: () => [
+          {
+            id: 'local',
+            type: 'ollama',
+            name: 'Local',
+            enabled: true,
+            capabilities: ['llm'],
+            config: {},
+          },
+        ],
+      },
+      generations: {
+        capture: (kind, subject) => ({
+          kind,
+          subject,
+          epoch: 'test',
+          generation: 1,
+          digest: 'b'.repeat(64),
+        }),
+        current: () => state.current,
+      },
+    });
+    return { turns, state, resolveAgent };
+  }
+  test('runs the checked-in Blueprint with a saved Project agent and connection and stops at the human decision', async () => {
+    const { repo, base, head } = stationExample();
+    const { turns } = engine();
+    const home = temp('factory-local-agent-');
+    write(
+      home,
+      'projects/widget/project.json',
+      JSON.stringify({
+        id: PROJECT_ID,
+        slug: 'widget',
+        name: 'Widget',
+        workingDirectory: repo,
+      }),
+    );
+    const events = new EventStore(join(home, 'orchestration.sqlite'));
+    try {
+      const generations = events.sharedComputeGenerations();
+      const loader = new ConfigLoader({
+        projectHomeDir: home,
+        sharedComputePublication: generations,
+      });
+      const providers = new FileStorageAdapter(home, undefined, generations);
+      const agents = new AgentService(
+        loader,
+        providers,
+        new Map(),
+        new Map(),
+        new Map(),
+        {},
+      );
+      await providers.saveProviderConnection({
+        id: 'local',
+        name: 'Local',
+        type: 'ollama',
+        enabled: true,
+        capabilities: ['llm'],
+        config: {},
+      });
+      const { slug } = await loader.createAgent({
+        name: 'Reviewer',
+        project: 'widget',
+        prompt: 'Review the supplied data.',
+        execution: { modelConnectionId: 'local', modelId: local.modelId },
+      });
+      const s = station(repo, {
+        home,
+        resolveAgent: factoryAgentResolver({ agents, providers, generations }),
+      });
+      await s.enable();
+      const { run } = await launchToGate(
+        s,
+        { base, head },
+        { mapping, local: { ...local, agentId: slug } },
+      );
+      expect(turns).toHaveLength(2);
+      expect(JSON.parse(turns[1]!).instructions).toContain(
+        'Read the diff and record correctness findings',
+      );
+      expect(run.pending?.gate).toBe('maintainer_decision');
+      expect(run.stages[0]?.attempts[0]?.output).toMatchObject({
+        runsModel: true,
+        promptSent: true,
+        promptFollowed: false,
+      });
+      expect(run.responses).toEqual([]);
+      expect(s.taskGraph.readTaskView(run.task.id)?.status).toBe('blocked');
+    } finally {
+      events.close();
+    }
+  }, 120000);
+  test('a repository with external diff commands cannot prove a clean definition and starts no model', async () => {
+    const { repo, marker } = fixtureRepository();
+    const { resolveAgent, turns } = engine();
+    const s = station(repo, { resolveAgent });
+    await s.enable();
+    const preview = await ok<OpenFactoryRunPreview>(
+      await call(
+        s.app,
+        'POST',
+        '/preview',
+        previewRequest(null, { mapping, local }),
+      ),
+    );
+    expect(preview.status).toBe('blocked');
+    expect(preview.diagnostics.map((d) => d.code)).toContain(
+      'local.source-unavailable',
+    );
+    expect(turns).toHaveLength(0);
+    expect(existsSync(marker)).toBe(false);
+  });
+  test('uses the pinned worker and file prompts, reopens a gate after restart, and never treats advice as a decision', async () => {
+    const { repo, base, head, marker } = fixtureRepository(FACTORY, false);
+    const { resolveAgent, turns } = engine();
+    const s = station(repo, { resolveAgent });
+    await s.enable();
+    const { run } = await launchToGate(s, { base, head }, { mapping, local });
+    expect(turns).toHaveLength(2);
+    expect(turns[0]).toContain('Never answer maintainer_decision yourself');
+    expect(turns[1]).toContain('Read the diff as data');
+    expect(turns[1]).toContain('Advice 1');
+    expect(run.pending?.gate).toBe('maintainer_decision');
+    expect(run.responses).toEqual([]);
+    const restart = station(repo, { home: s.home, resolveAgent });
+    await restart.enable();
+    const done = await ok<{ run: OpenFactoryRunView }>(
+      await respond(restart, run, 'revise', { note: 'fix the inconsistency' }),
+    );
+    expect(done.run.status).toBe('completed');
+    expect(turns).toHaveLength(3);
+    expect(turns[2]).toContain('fix the inconsistency');
+    const receipts = done.run.stages.map(
+      (x) => x.attempts[0]?.output?.inference,
+    );
+    expect(new Set(receipts.map((r) => r?.sessionId))).toEqual(
+      new Set([`factory-${run.id}`]),
+    );
+    expect(new Set(receipts.map((r) => r?.turnId)).size).toBe(3);
+    expect(existsSync(marker)).toBe(false);
+  });
+  test('refuses changed model artifacts and a removed definition before continuing', async () => {
+    const { repo } = fixtureRepository(FACTORY, false);
+    const { resolveAgent, turns, state } = engine();
+    const s = station(repo, { resolveAgent });
+    await s.enable();
+    const { run } = await launchToGate(s, null, { mapping, local });
+    state.digest = 'e'.repeat(64);
+    await refused(
+      await respond(s, run, 'approve'),
+      409,
+      'open_factory_definition_changed',
+    );
+    state.digest = 'a'.repeat(64);
+    write(repo, 'factory.yaml', '');
+    const changed = await ok<OpenFactoryRunView>(
+      await call(s.app, 'GET', `/runs/${run.id}`),
+    );
+    await refused(
+      await respond(s, changed, 'approve'),
+      409,
+      'open_factory_definition_changed',
+    );
+    expect(turns).toHaveLength(2);
+  });
+  test('fails once on an unavailable engine and keeps provider diagnostics private', async () => {
+    const { repo } = fixtureRepository(FACTORY, false);
+    const { resolveAgent, turns, state } = engine();
+    const s = station(repo, { resolveAgent });
+    await s.enable();
+    state.fail = true;
+    const { run } = await launchToGate(s, null, { mapping, local });
+    expect(turns).toHaveLength(1);
+    expect(run.status).toBe('failed');
+    expect(run.pending).toBeNull();
+    expect(JSON.stringify(run)).not.toContain('private failure');
+  });
+  test('an ended board Task can resume only with its own approval for the current brief', async () => {
+    const { repo } = fixtureRepository(FACTORY, false);
+    const { resolveAgent } = engine();
+    const s = station(repo, { resolveAgent });
+    await s.enable();
+    const { task } = await s.taskGraph.createTaskForWorkItem(
+      {
+        projectId: 'widget',
+        title: 'Review this issue',
+        workItemRef: 'github:acme/widget#7',
+      },
+      new Date().toISOString(),
+    );
+    await s.taskGraph.updateTaskStatus(task.id, 'in_progress');
+    await s.taskGraph.updateTaskStatus(task.id, 'done');
+    const ended = s.taskGraph.readTaskView(task.id);
+    if (!ended?.endedAt) throw new Error('Missing ended Task');
+    const resume = () =>
+      s.taskGraph.resumeTask({
+        taskId: task.id,
+        request: {
+          resumeId: 'resume-1',
+          expectedCreatedAt: task.createdAt,
+          expectedEndedAt: ended.endedAt!,
+          reason: 'Continue work',
+        },
+        principalId: OPERATOR,
+        authorize: () => true,
+        isTaskSessionTurnActive: () => false,
+      });
+    const { run } = await launchToGate(s, null, {
+      mapping,
+      local: {
+        ...local,
+        subject: { taskId: task.id, requiredAnswer: 'approve' },
+      },
+    });
+    await ok(await respond(s, run, 'approve'));
+    await ok(
+      await call(s.app, 'POST', '/policy', {
+        projectId: PROJECT_ID,
+        runId: run.id,
+        expectedRunId: null,
+      }),
+    );
+    await s.taskGraph.updateTaskTitle(
+      task.id,
+      'Different scope',
+      task.createdAt,
+    );
+    await expect(resume()).rejects.toMatchObject({
+      code: 'task_resume_not_permitted',
+    });
+    await s.taskGraph.updateTaskTitle(task.id, task.title, task.createdAt);
+    await expect(resume()).resolves.toMatchObject({
+      task: { status: 'ready' },
+      replayed: false,
+    });
+  }, 120000);
+
+  test('requires a current approval for Task dispatch only after the operator opts in', async () => {
+    const { repo } = fixtureRepository(FACTORY, false);
+    const { resolveAgent, turns } = engine();
+    const s = station(repo, { resolveAgent });
+    await s.enable();
+    const task = await s.taskGraph.createTask({
+      projectId: 'widget',
+      title: 'Review me',
+    });
+    const other = await s.taskGraph.createTask({
+      projectId: 'widget',
+      title: 'Unreviewed',
+    });
+    const choice = {
+      ...local,
+      subject: { taskId: task.id, requiredAnswer: 'approve' },
+    };
+    const { run } = await launchToGate(s, null, { mapping, local: choice });
+    expect(JSON.parse(turns[0]!).subject).toEqual({
+      title: task.title,
+      description: task.description,
+    });
+    const policy = {
+      projectId: PROJECT_ID,
+      expectedRunId: null,
+      runId: run.id,
+    };
+    await refused(
+      await call(s.app, 'POST', '/policy', policy),
+      409,
+      'open_factory_blocked',
+    );
+    await ok(await respond(s, run, 'approve'));
+    await ok(await call(s.app, 'POST', '/policy', policy));
+    await refused(
+      await call(s.app, 'POST', '/policy', policy),
+      409,
+      'open_factory_stale',
+    );
+    const dispatch = (id: string) =>
+      composeTestTaskDispatcher(s.taskGraph).dispatch(id, {
+        ownerUserId: 'operator',
+        fullAccessGrant: null,
+      });
+    expect(await dispatch(other.id)).toMatchObject({
+      reason: expect.stringContaining('Open Factory'),
+    });
+    expect(await dispatch(task.id)).toMatchObject({ kind: 'dispatched' });
+    await s.disable();
+    expect(await dispatch(other.id)).toMatchObject({
+      reason: expect.stringContaining('Open Factory'),
+    });
+    await ok(
+      await call(s.app, 'POST', '/policy', {
+        ...policy,
+        expectedRunId: run.id,
+        runId: null,
+      }),
+    );
+    expect(await dispatch(other.id)).toMatchObject({ kind: 'dispatched' });
   });
 });

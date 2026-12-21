@@ -20,6 +20,7 @@ import {
   InvalidOpenFactoryRunRequestError,
   OPEN_FACTORY_RUN_REQUEST_MAX_BYTES,
   OPEN_FACTORY_RUNS_PREVIEW_ID,
+  parseOpenFactoryPolicyRequest,
   parseOpenFactoryRunCancelRequest,
   parseOpenFactoryRunGrantRequest,
   parseOpenFactoryRunLaunchRequest,
@@ -100,6 +101,7 @@ export function createOpenFactoryRunRoutes(deps: OpenFactoryRunRouteDeps) {
       const request = c.req.raw;
       const actor: OpenFactoryRunActor = {
         id: operator.id,
+        signal: request.signal,
         assertCurrent: async () => {
           request.signal.throwIfAborted();
           await operator.assertCurrent();
@@ -189,6 +191,21 @@ export function createOpenFactoryRunRoutes(deps: OpenFactoryRunRouteDeps) {
       }
     };
 
+  app.get(
+    '/policy',
+    handle(false, async (service, c) => ({
+      data: { runId: service.projectPolicy(c.req.query('projectId') ?? '') },
+    })),
+  );
+  app.post(
+    '/policy',
+    handle(false, async (service, _c, actor, body) => ({
+      data: await service.setProjectPolicy(
+        parseOpenFactoryPolicyRequest(await body()),
+        actor,
+      ),
+    })),
+  );
   app.post(
     '/preview',
     handle(true, async (service, _c, actor, body) => ({
