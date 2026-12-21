@@ -6,13 +6,13 @@ import { pairedStationName, StationRunLabel } from '../StationRunLabel';
 import { StatusChip } from '../StatusChip';
 import './SessionDetail.css';
 
-/** The sender's record stays read only even when the receiver can show the transcript. */
 export function PeerTaskHeader({
   session,
   view,
   title,
   badge,
   children,
+  canReply,
   actions,
 }: {
   session: OrchestrationSessionSummary;
@@ -20,6 +20,7 @@ export function PeerTaskHeader({
   title?: string;
   badge?: { label: string; tone: SemanticTone };
   children?: ReactNode;
+  canReply?: boolean;
   actions?: ReactNode;
 }) {
   const label = {
@@ -33,10 +34,12 @@ export function PeerTaskHeader({
         {title && <h2>{title}</h2>}
         <h3 className="peer-task-header__heading">
           <span>{label}</span>
-          <span className="peer-task-header__access">
-            <LockGlyph />
-            Read only
-          </span>
+          {!canReply && view !== 'pending' && (
+            <span className="peer-task-header__access">
+              <LockGlyph />
+              Read only
+            </span>
+          )}
           <StationRunLabel
             label={pairedStationName(session.delegation?.environmentName)}
           />

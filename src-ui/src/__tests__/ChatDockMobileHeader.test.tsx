@@ -913,7 +913,7 @@ describe('full-screen and peek control (#4391)', () => {
       dockToggle: { state: 'collapsed', onExpand, onCollapse: vi.fn() },
     });
     fireEvent.click(
-      screen.getByRole('button', { name: /Open read-only task on Studio/ }),
+      screen.getByRole('button', { name: /Open task on Studio/ }),
     );
     expect(screen.getByText('Studio')).toBeTruthy();
     expect(onExpand).toHaveBeenCalledOnce();

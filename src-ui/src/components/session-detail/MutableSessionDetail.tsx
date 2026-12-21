@@ -120,7 +120,6 @@ export function MutableSessionDetail({
     isDelegated,
     isStreaming,
     isStopped,
-    sessionUnanswerable,
     sessionUnanswerableNotice,
     rows,
     viewportIsCompact,
@@ -192,8 +191,19 @@ export function MutableSessionDetail({
   // Open in chat goes through the shared open-chat focus (archive#1297), the
   // seam Home and the project page use: the chat dock rehydrates the real
   // conversation. Absent when there is no chat to rehydrate.
-  // A peer Task uses its receiver connection for reads; Task writes keep their own protocol.
+  // A receiver conversation never becomes a host tab.
   const isPeerRecord = isPeerDelegationRecord(session);
+  const canReply =
+    isPeerRecord &&
+    conversationSession !== undefined &&
+    conversationWritable === true;
+  // The sender's task can be complete while the receiver still accepts replies.
+  const composeDeniedReason = canReply
+    ? undefined
+    : (sessionUnanswerableNotice ??
+      (conversationWritable === false
+        ? 'This conversation is read only for this connection.'
+        : undefined));
   const chatOpenTarget = isPeerRecord ? null : sessionChatOpenTarget(session);
   const openInChat = chatOpenTarget
     ? (onOpenConversation ?? (() => openChatsStore.focus(chatOpenTarget)))
@@ -395,6 +405,7 @@ export function MutableSessionDetail({
       currentActivity={
         currentTool ? currentToolActivity(currentTool) : undefined
       }
+      canReply={canReply}
       onOpenInChat={openInChat}
       menuActions={menuActions}
     />
@@ -411,13 +422,14 @@ export function MutableSessionDetail({
         density="record"
         connection={connection}
         session={conversationSession ?? session}
-        readOnly={isPeerRecord || conversationWritable === false}
+        readOnly={isPeerRecord ? !canReply : conversationWritable === false}
+        replyOnly={canReply}
         answeringDeniedReason={sessionUnanswerableNotice ?? undefined}
         reader={{
           fontSize: chatFontSize,
           agentLabel,
           agents,
-          isStreaming,
+          isStreaming: conversationSession?.hasActiveTurn ?? isStreaming,
           failureShownAbove: !isPeerRecord && Boolean(failureText),
           notices: historyNotices,
           onSettledChange: onTranscriptSettledChange,
@@ -426,19 +438,23 @@ export function MutableSessionDetail({
         scrollContainerRef={transcriptScrollRef}
         onChanged={onTaskChanged}
         composer={
-          hideGenericCompose || isPeerRecord
+          (isPeerRecord ? !canReply : hideGenericCompose)
             ? undefined
             : {
                 input,
                 onInputChange: setInput,
                 onSent: (submitted) =>
                   setInput((current) => (current === submitted ? '' : current)),
-                disabled: sessionUnanswerable || conversationWritable === false,
-                reason:
-                  sessionUnanswerableNotice ??
-                  (conversationWritable === false
-                    ? 'This conversation is read only for this connection.'
-                    : undefined),
+                submitAction: canReply
+                  ? {
+                      label: 'Send',
+                      placeholder: conversationSession?.hasActiveTurn
+                        ? 'Draft a reply…'
+                        : 'Reply…',
+                    }
+                  : undefined,
+                disabled: composeDeniedReason !== undefined,
+                reason: composeDeniedReason,
               }
         }
         beforeTranscript={
