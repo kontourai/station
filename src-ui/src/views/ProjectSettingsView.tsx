@@ -123,6 +123,7 @@ const PREVIEWS = {
 const RETIRED_PREVIEW_SECTIONS: ReadonlySet<string> = new Set([
   'memory',
   'usage',
+  'coordinator',
 ]);
 const loadGeneral = () => import('./project-settings/GeneralSection');
 const loadWorkspace = () => import('./project-settings/WorkspaceSection');

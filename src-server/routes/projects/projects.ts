@@ -56,7 +56,6 @@ import {
 } from '@kontourai/station-contracts/project-reference-integrity';
 import {
   MAX_COORDINATOR_CONCURRENT_TASKS,
-  PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
   parseProjectRoomCoordinatorSettings,
 } from '@kontourai/station-contracts/project-room-coordinator';
 import {
@@ -366,10 +365,11 @@ interface ProjectRouteDeps {
    */
   projectLifecycle?: ProjectLifecycleService;
   /**
-   * #5063: the `project-room-coordinator` preview. Absent or off, the
+   * #5063: whether this Station serves the `#general` coordinator (a
+   * personal Station with shared Project rooms). Absent or false, the
    * coordinator settings write is refused.
    */
-  roomCoordinatorPreview?: FeaturePreviewSelector;
+  roomCoordinatorServed?: boolean;
   /** #5070: the scheduled jobs that belong to a Project. */
   projectSchedules?: {
     list(projectId: string): Promise<ProjectSchedule[]>;
@@ -2356,21 +2356,11 @@ export function createProjectRoutes(
         .strict(),
     ),
     async (c) => {
-      const enabled =
-        deps.roomCoordinatorPreview?.select({
-          enabled: () => true,
-          disabled: () => false,
-        }) === true;
-      if (!enabled)
+      if (deps.roomCoordinatorServed !== true)
         return c.json(
           {
             success: false,
-            error:
-              'Enable Coordinator in #general in Settings → Advanced → Feature previews.',
-            code: 'feature_preview_disabled',
-            previewId: PROJECT_ROOM_COORDINATOR_PREVIEW_ID,
-            settingsPath:
-              '/settings?view=feature-previews&highlight=feature-previews',
+            error: 'The #general coordinator is not available on this Station.',
           },
           404,
         );

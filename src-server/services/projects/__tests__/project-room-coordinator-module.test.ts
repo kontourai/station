@@ -54,12 +54,10 @@ describe('the #general coordinator in the room agent module', () => {
       },
       async cancel() {},
     };
-    let enabled = true;
     const db = new DatabaseSync(join(home, 'coordinator.sqlite'));
     const coordinator = new ProjectRoomCoordinator(
       new ProjectRoomCoordinatorStore(db),
       {
-        enabled: () => enabled,
         settings: () => ({
           startWithoutAsking: false,
           maxConcurrentTasks: 2,
@@ -106,9 +104,7 @@ describe('the #general coordinator in the room agent module', () => {
       answer(text: string) {
         answerText = text;
       },
-      previewOff() {
-        enabled = false;
-      },
+      close: () => coordinator.close(),
     };
   }
 
@@ -214,9 +210,9 @@ describe('the #general coordinator in the room agent module', () => {
     ).toThrow();
   });
 
-  it('leaves the room agent as it was with the preview off', async () => {
+  it('leaves the room agent as it was once the coordinator is closed', async () => {
     const f = fixture();
-    f.previewOff();
+    await f.close();
     const handle = await f.module.request(f.authority, ask('Plan the work'));
     const frame = JSON.parse(f.contexts[0]!.split('\n')[0]!);
     expect(frame.coordinator).toBeUndefined();

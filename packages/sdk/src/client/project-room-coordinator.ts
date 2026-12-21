@@ -20,7 +20,7 @@ import {
 /**
  * The `#general` coordinator (#5063): its suggested-Tasks cards, Start, the
  * status sweep and the Project's limits. Served where the host advertises
- * `projectRoomCoordinator`, and answered only while the
+ * `projectRoomCoordinator`. An older host answers only while its
  * `project-room-coordinator` Feature Preview is on.
  */
 type Envelope<T> = { success?: boolean; data?: T; error?: unknown };

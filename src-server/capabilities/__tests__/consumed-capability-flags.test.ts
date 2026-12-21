@@ -673,7 +673,6 @@ const CONSUMED_FLAGS: Record<
           ? {}
           : {
               coordinator: {
-                enabled: () => true,
                 service: {
                   view: () => ({
                     projectSlug: 'project',

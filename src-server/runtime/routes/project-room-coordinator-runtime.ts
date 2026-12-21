@@ -19,7 +19,6 @@ import type { ProjectMembershipScope } from '@kontourai/station-contracts/projec
 import { effectiveProjectRoomCoordinatorSettings } from '@kontourai/station-contracts/project-room-coordinator';
 import { SERVER_EVENTS } from '@kontourai/station-contracts/runtime-events';
 import type { SessionReadAuthority } from '@kontourai/station-contracts/tenancy';
-import type { FeaturePreviewSelector } from '../../services/feature-previews/feature-preview-registry.js';
 import type { EventBus } from '../../services/orchestration/event-bus.js';
 import type { EventStore } from '../../services/orchestration/event-store.js';
 import type { OrchestrationService } from '../../services/orchestration/orchestration-service.js';
@@ -42,7 +41,6 @@ const RECONCILE_INTERVAL_MS = 60_000;
 
 export interface ProjectRoomCoordinatorRuntimeDeps {
   home: string;
-  preview: FeaturePreviewSelector;
   rooms: Pick<ProjectRoomStore, 'append' | 'lookupRoom'>;
   getProject(slug: string): ProjectConfig | undefined;
   currentScope(slug: string): ProjectMembershipScope | undefined;
@@ -114,8 +112,6 @@ export function composeProjectRoomCoordinatorRuntime(
   deps: ProjectRoomCoordinatorRuntimeDeps,
 ) {
   const opened = openProjectRoomCoordinatorStore(deps.home);
-  const enabled = () =>
-    deps.preview.select({ enabled: () => true, disabled: () => false });
   const assistantText = async (input: {
     sessionId: string;
     turnId?: string;
@@ -149,7 +145,6 @@ export function composeProjectRoomCoordinatorRuntime(
     return text || undefined;
   };
   const coordinator = new ProjectRoomCoordinator(opened.store, {
-    enabled,
     settings: (slug) =>
       effectiveProjectRoomCoordinatorSettings(
         deps.getProject(slug)?.roomCoordinator,
@@ -240,7 +235,6 @@ export function composeProjectRoomCoordinatorRuntime(
   interval.unref();
   return {
     coordinator,
-    enabled,
     async close(): Promise<void> {
       clearInterval(interval);
       unsubscribe();

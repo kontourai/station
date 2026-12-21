@@ -1490,9 +1490,10 @@ or every proposed row when none are named), `runProjectRoomStatusSweep` and
 asked only when enabled), `useProjectRoomCoordinator` (one query per
 Project's `#general`, rechecked every five seconds while a Task waits, starts
 or works), `useStartProjectRoomCoordinatorTasks`, `useProjectRoomStatusSweep`
-and `useSetProjectRoomCoordinatorSettingsMutation`. Gate on the capability and
-the `project-room-coordinator` Feature Preview; with the preview off every
-route answers `feature_preview_disabled`. See the
+and `useSetProjectRoomCoordinatorSettingsMutation`. Gate on the capability
+and on the `project-room-coordinator` catalog entry, which current hosts list
+as graduated; an older host with that preview off answers every route with
+`feature_preview_disabled`. See the
 [client](../../packages/sdk/src/client/project-room-coordinator.ts) and
 [hooks](../../packages/sdk/src/query-domains/projectRoomCoordinator.ts).
 

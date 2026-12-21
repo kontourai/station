@@ -2363,15 +2363,15 @@ write deadline. See the [transport decision](../decisions/project-room-realtime.
 
 ### The coordinator in #general
 
-Behind the `project-room-coordinator` Feature Preview and the
-`projectRoomCoordinator` capability flag (personal Stations with Project sharing and
-deployment sign-in disabled), an Agent
+Behind the `projectRoomCoordinator` capability flag (personal Stations with
+Project sharing and deployment sign-in disabled), an Agent
 request in a Project's default channel is answered by the Project's
 coordinator. Its answer ends with a `<station_routing>` block that Station
 parses (`parseCoordinatorReply`) and replaces with a line saying where the
 message went: answered in place, proposed Tasks (a card), or sent to a
-coordinator Task's chat. The leaves exist under `/:slug/room` only. Each
-answers 404 with `code: 'feature_preview_disabled'` while the preview is off.
+coordinator Task's chat. The leaves exist under `/:slug/room` only. An older
+Station answers each with 404 `code: 'feature_preview_disabled'` while its
+`project-room-coordinator` preview is off.
 
 - `GET /api/projects/:slug/room/coordinator` (the room's view action) returns
   `ProjectRoomCoordinatorView`: the Project's effective

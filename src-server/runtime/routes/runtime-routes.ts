@@ -12601,17 +12601,20 @@ export function configureRuntimeRoutes(
       });
     },
   );
-  const roomCoordinatorPreview = servesProjectRoomCoordinator({
+  const roomCoordinatorServed = servesProjectRoomCoordinator({
     hosted: Boolean(hostedTenantRegistry) || isHostedTenantExecutionRequired(),
     sharedProjectRooms,
-  })
-    ? context.featurePreviews.bind({
-        id: 'project-room-coordinator',
-        label: 'Coordinator in #general',
-        description:
-          "Make the Agent you ask in a Project's #general its coordinator: it answers, proposes Tasks you start from a card, or passes your message to a running Task, and posts each result back. Each Task runs an agent and can spend model credits.",
-      })
-    : undefined;
+  });
+  // Graduated 2026-12-21. Clients show the coordinator only while the
+  // catalog lists this entry as on, so it is listed only where it serves.
+  if (roomCoordinatorServed)
+    context.featurePreviews.keepGraduated({
+      id: 'project-room-coordinator',
+      label: 'Coordinator in #general',
+      description:
+        'Now part of Project rooms. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   const coordinatorScope = (
     slug: string,
   ): ProjectMembershipScope | undefined => {
@@ -12633,10 +12636,9 @@ export function configureRuntimeRoutes(
     }
   };
   const roomCoordinator =
-    roomCoordinatorPreview && threadInbox && context.orchestrationEventStore
+    roomCoordinatorServed && threadInbox && context.orchestrationEventStore
       ? composeProjectRoomCoordinatorRuntime({
           home: roomHome,
-          preview: roomCoordinatorPreview,
           rooms: roomStore.store,
           getProject: (slug) => {
             try {
@@ -12760,7 +12762,6 @@ export function configureRuntimeRoutes(
         ...(roomCoordinator
           ? {
               coordinator: {
-                enabled: roomCoordinator.enabled,
                 service: roomCoordinator.coordinator,
                 roomId: (scope) => roomStore.store.lookupRoom(scope)?.roomId,
                 // A sweep is a new message each time, under the asking
@@ -13566,7 +13567,7 @@ export function configureRuntimeRoutes(
         endProjectTerminals: async (projectId) =>
           scopedTerminals.sessions?.endProject(projectId),
         projectLifecycle: projectLifecycle.lifecycle,
-        roomCoordinatorPreview,
+        roomCoordinatorServed,
         projectSchedules: {
           list: async (projectId) =>
             ((await projectScheduler?.listBuiltinJobs()) ?? []).filter(
