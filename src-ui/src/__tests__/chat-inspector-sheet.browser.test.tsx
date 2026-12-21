@@ -84,14 +84,49 @@ test('the phone inspector keeps its picker and close target clear of system bars
     await customize.tap();
     const group = dialog.getByRole('group', { name: 'Details sections' });
     const checks = group.getByRole('checkbox', { name: 'Checks' });
-    const move = group.getByRole('button', { name: 'Move Checks up' });
+    const move = group.getByRole('button', { name: 'Reorder Checks' });
     for (const control of [checks, move]) {
       const bounds = (await control.boundingBox())!;
       expect(bounds.height).toBeGreaterThanOrEqual(44);
       expect(bounds.width).toBeGreaterThanOrEqual(44);
     }
     await checks.tap();
+    await group.scrollIntoViewIfNeeded();
+    const grips = group.getByRole('button');
+    const order = () =>
+      grips.evaluateAll((elements) =>
+        elements.map((el) => el.getAttribute('aria-label')),
+      );
+    const point = async (index: number) => {
+      const box = (await grips.nth(index).boundingBox())!;
+      return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    };
+    const original = await order();
+    const start = await point(3);
+    const end = await point(0);
+    const cdp = await page.context().newCDPSession(page);
+    for (const type of ['touchCancel', 'touchEnd'] as const) {
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [start],
+      });
+      await cdp.send('Input.dispatchTouchEvent', {
+        type: 'touchMove',
+        touchPoints: [{ ...end, y: end.y - 6 }],
+      });
+      await group.locator('[data-drop="top"]').waitFor({ timeout: 3000 });
+      await cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [] });
+      if (type === 'touchCancel') expect(await order()).toEqual(original);
+    }
+    expect(await order()).toEqual([original[3], ...original.slice(0, 3)]);
+    await page.mouse.move(end.x, end.y);
+    await page.mouse.down();
+    await page.mouse.move(start.x, start.y + 6, { steps: 6 });
+    await page.mouse.up();
+    expect(await order()).toEqual(original);
     await move.tap();
+    await group.getByRole('button', { name: 'Move to position 3' }).tap();
+    expect(await checks.isChecked()).toBe(true);
     await picker.selectOption({ label: 'Usage' });
     await picker.selectOption({ label: 'Details' });
     await dialog.getByRole('region', { name: 'Checks' }).waitFor();

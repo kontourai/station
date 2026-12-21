@@ -1,4 +1,6 @@
 .conversation-usage {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   display: grid;
   gap: var(--k-space-2);
 }
@@ -36,22 +38,6 @@
 .conversation-usage__comparison meter {
   grid-column: 1 / -1;
   inline-size: 100%;
-  block-size: var(--k-space-3);
-  accent-color: var(--st-accent);
-}
-
-.conversation-usage__comparison meter::-webkit-meter-bar {
-  border: 0;
-  background: var(--k-line-strong);
-}
-
-.conversation-usage__comparison meter::-webkit-meter-optimum-value {
-  background: var(--st-accent);
-  border-radius: var(--k-radius-sm);
-}
-
-.conversation-usage__comparison meter::-moz-meter-bar {
-  background: var(--st-accent);
 }
 
 .conversation-usage .chat-details-usage__totals {

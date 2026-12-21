@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useContextCompaction } from '../../hooks/useContextCompaction';
 import { errorText } from '../../utils/errorText';
 import { Button } from '../Button';
+import { BrandIcon } from '../icons/BrandIcon';
+import { EngineGlyph } from '../icons/Glyph';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { ContextCompactionControl } from './ContextCompactionControl';
 
@@ -17,13 +19,15 @@ export function ChatContextMeter({
   contextTokens,
   contextWindow,
   engineName,
+  provider,
   stats,
   compaction,
 }: {
-  percentage: number;
+  percentage: number | null;
   contextTokens?: number;
   contextWindow?: number;
   engineName?: string;
+  provider?: string;
   stats?: ConversationStatsResponse;
   compaction?: { apiBase: string; conversationId: string };
 }) {
@@ -48,19 +52,44 @@ export function ChatContextMeter({
   return (
     <section className="conversation-usage" aria-label="Context">
       <div className="chat-details-usage__context">
-        <h4>Context</h4>
-        <meter
-          min={0}
-          max={100}
-          value={Math.min(100, percentage)}
-          aria-label="Context used"
-        />
-        <span>
-          {Math.round(percentage)}% full
-          {contextTokens !== undefined && contextWindow !== undefined
-            ? ` · ${contextTokens.toLocaleString()} of ${contextWindow.toLocaleString()} tokens`
-            : ''}
-        </span>
+        <h4 className="chat-details-usage__engine">
+          {provider && (
+            <BrandIcon
+              name=""
+              engineId={provider}
+              size={20}
+              fallback={<EngineGlyph />}
+            />
+          )}
+          {engineName ? `Context · ${engineName}` : 'Context'}
+        </h4>
+        {percentage === null ? (
+          <span>
+            {stats?.contextTokens === undefined
+              ? 'Context not reported'
+              : `${stats.contextTokens.toLocaleString()} tokens · Window unknown`}
+          </span>
+        ) : (
+          <>
+            <meter
+              min={0}
+              max={100}
+              value={Math.min(100, percentage)}
+              aria-label="Context used"
+            />
+            <span>
+              {Math.round(percentage)}% full
+              {contextTokens !== undefined &&
+              contextTokens >= 0 &&
+              Number.isFinite(contextTokens) &&
+              contextWindow !== undefined &&
+              Number.isFinite(contextWindow) &&
+              contextWindow > 0
+                ? ` · ${contextTokens.toLocaleString()} of ${contextWindow.toLocaleString()} tokens`
+                : ''}
+            </span>
+          </>
+        )}
         {!station &&
           engineName &&
           stats?.measurement?.provider === 'claude' && (

@@ -8,10 +8,7 @@ import {
   cacheInclusiveTotalTokens,
   providerPromptCacheInclusivity,
 } from '@kontourai/station-shared/usage-fold';
-import {
-  enginesReportingTokensSeparately,
-  formatMeasuredTokens,
-} from '@kontourai/station-shared/usage-measurement';
+import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
 import { useState } from 'react';
 import {
   conversationCostSource,
@@ -21,6 +18,8 @@ import {
   useShowEstimatedCosts,
 } from '../../lib/cost-formatting';
 import { Button } from '../Button';
+import { BrandIcon } from '../icons/BrandIcon';
+import { EngineGlyph } from '../icons/Glyph';
 import { pairedStationName } from '../StationRunLabel';
 import { ErrorState, SkeletonBlock } from '../state';
 import { UsageViewChart } from '../usage-stats/UsageViewChart';
@@ -83,10 +82,15 @@ export function ConversationUsage({
   const showEstimates = useShowEstimatedCosts();
   const [table, setTable] = useState(false);
   const cache = providerPromptCacheInclusivity(stats.measurement?.provider);
-  const split = tokenSplit(stats);
-  const total =
-    cacheInclusiveTotalTokens(stats.measurement?.provider, stats) ??
-    stats.totalTokens;
+  // Include engines that ran but reported no tokens. The top-level token
+  // fields can refer to the sole reporter, even when it is the predecessor.
+  const byEngine =
+    stats.engines && stats.engines.length > 1 ? stats.engines : undefined;
+  const split = byEngine ? [] : tokenSplit(stats);
+  const total = byEngine
+    ? undefined
+    : (cacheInclusiveTotalTokens(stats.measurement?.provider, stats) ??
+      stats.totalTokens);
   const measuredSegments = split.filter((part) => part.value !== undefined);
   const noCache =
     stats.cacheReadTokens === undefined && stats.cacheWriteTokens === undefined;
@@ -113,7 +117,7 @@ export function ConversationUsage({
     showEstimates,
   );
   const costs = [...reported, measuredCost].filter(Boolean);
-  const byEngine = enginesReportingTokensSeparately(stats);
+
   const rows =
     tree && tree.root.children.length > 0
       ? flatten(tree.root).sort(
@@ -124,6 +128,7 @@ export function ConversationUsage({
   const hasSplit = measuredSegments.length > 0;
   const modelIds = Object.keys(stats.modelStats ?? {});
   const singleModel =
+    !byEngine &&
     modelIds.length === 1 &&
     (modelLabel?.id === modelIds[0] ? modelLabel.name : modelIds[0]);
   const missing = [
@@ -160,7 +165,7 @@ export function ConversationUsage({
           </div>
         )}
       </dl>
-      {sparse && missing.length > 0 && (
+      {sparse && !byEngine && missing.length > 0 && (
         <section aria-label="Unreported usage">
           <h4>
             {engineName ? `Not reported by ${engineName}` : 'Not reported'}
@@ -180,6 +185,7 @@ export function ConversationUsage({
           <thead>
             <tr>
               <th scope="col">Engine</th>
+              <th scope="col">Turns</th>
               <th scope="col">Tokens</th>
             </tr>
           </thead>
@@ -187,8 +193,17 @@ export function ConversationUsage({
             {byEngine.map((engine) => (
               <tr key={engine.provider}>
                 <th scope="row">
-                  {engineDisplayLabel(engine.provider) ?? engine.provider}
+                  <span className="chat-details-usage__engine">
+                    <BrandIcon
+                      name=""
+                      engineId={engine.provider}
+                      size={20}
+                      fallback={<EngineGlyph />}
+                    />
+                    {engineDisplayLabel(engine.provider) ?? engine.provider}
+                  </span>
                 </th>
+                <td>{engine.turns.toLocaleString()}</td>
                 <td>
                   {formatMeasuredTokens(
                     cacheInclusiveTotalTokens(engine.provider, engine) ??

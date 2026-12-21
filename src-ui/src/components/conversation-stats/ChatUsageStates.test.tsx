@@ -467,3 +467,27 @@ test.each([false, true])(
     }
   },
 );
+
+test('a handoff never labels a cached engine reading as the successor’s context', () => {
+  fixture.stats = {
+    modelId: 'sonnet',
+    turns: 3,
+    toolCalls: 2,
+    measurement: { source: 'engine-events', provider: 'claude' },
+    contextWindowPercentage: 94,
+  };
+  const first = mount({ provider: 'codex' });
+  expect(screen.getByRole('heading', { name: 'Context · Codex' })).toBeTruthy();
+  expect(screen.getByText('Context not reported')).toBeTruthy();
+  expect(screen.queryByRole('meter')).toBeNull();
+  first.unmount();
+  mount({
+    provider: 'codex',
+    liveUsage: { contextTokens: 0, contextWindowTokens: 200000 },
+  });
+  expect(
+    screen.getByRole('meter', { name: 'Context used' }).getAttribute('value'),
+  ).toBe('0');
+  expect(screen.getByText('0% full · 0 of 200,000 tokens')).toBeTruthy();
+  expect(screen.queryByText(/compacts it/)).toBeNull();
+});

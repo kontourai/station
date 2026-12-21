@@ -23,7 +23,7 @@ import {
   type ChatInspectorData,
   ChatInspectorDetails,
 } from './ChatInspectorDetails';
-import { useChatInspectorLineage } from './ChatInspectorLineage';
+import { EngineHistory, useChatInspectorLineage } from './ChatInspectorLineage';
 import { ChatInspectorSetup } from './ChatInspectorSetup';
 import { ChatInspectorTurnPatch } from './ChatInspectorTurnPatch';
 import { DiffPanel } from './DiffPanel';
@@ -131,7 +131,10 @@ export function ChatInspectorPanel({
     data.conversationId,
     data.apiBase,
     data.requestScope,
-    chatWorkspace && (tab === 'details' || tab === 'delegated'),
+    chatWorkspace &&
+      (tab === 'details' ||
+        tab === 'delegated' ||
+        (tab === 'usage' && data.station?.routeKind !== 'relay')),
   );
   const work =
     tab === 'delegated'
@@ -221,7 +224,12 @@ export function ChatInspectorPanel({
         <ChatInspectorTurnPatch target={patch} />
       </>
     ) : key === 'usage' ? (
-      <ChatDetailsUsage />
+      <>
+        <ChatDetailsUsage />
+        {chatWorkspace && data.station?.routeKind !== 'relay' && (
+          <EngineHistory history={history} />
+        )}
+      </>
     ) : !project ? (
       <Empty variant="compact" label="This chat has no project folder" />
     ) : key === 'terminal' ? (

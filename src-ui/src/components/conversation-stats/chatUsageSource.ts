@@ -65,6 +65,7 @@ export function chatUsageSource({
     scope,
     account,
     threadId: session?.threadId ?? chat.currentSessionId,
+    provider: provider ?? chat.provider,
     engineName:
       engine?.name ?? (session ? displayProvider(session) : undefined),
     modelLabel,

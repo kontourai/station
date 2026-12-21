@@ -1,12 +1,20 @@
 import { childWorkKindOf } from '@kontourai/station-contracts/child-work';
-import type { ConversationListItem } from '@kontourai/station-contracts/orchestration';
+import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display';
+import type {
+  ConversationListItem,
+  OrchestrationConversationEventWindow,
+} from '@kontourai/station-contracts/orchestration';
 import {
   type ApiRequestScope,
   fetchOrchestrationConversationEventWindow,
 } from '@kontourai/station-sdk';
+import { Select } from '@kontourai/ui/react';
 import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
 import { Button } from '../Button';
 import { foldTranscriptChildren } from '../chat/transcriptChildProjection';
+import { BrandIcon } from '../icons/BrandIcon';
+import { EngineGlyph } from '../icons/Glyph';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 
 export function useChatInspectorLineage(
@@ -51,12 +59,6 @@ export function InspectorLineage({
   const work = [...foldTranscriptChildren(events).values()].filter(
     ({ item }) => childWorkKindOf(item) === 'agent',
   );
-  const sessions = new Map(
-    history.data?.sessionLineage?.map((session) => [
-      session.sessionId,
-      session,
-    ]),
-  );
   const turns = new Map<string, string>();
   const modelSwitches =
     events?.flatMap(({ event }) => {
@@ -69,7 +71,9 @@ export function InspectorLineage({
         ? [{ before: previous, model, event }]
         : [];
     }) ?? [];
-  const handoffs = history.data?.handoffs ?? [];
+  const hasSessions =
+    (history.data?.sessionLineage?.length ?? 0) > 1 ||
+    !!history.data?.handoffs?.length;
 
   return (
     <>
@@ -85,18 +89,11 @@ export function InspectorLineage({
           </Button>
         </div>
       )}
+      <EngineHistory history={history} />
       <ul className="chat-inspector__list">
         {modelSwitches.map(({ before, model, event }) => (
           <li key={event.eventId}>
             {before} → {model}
-          </li>
-        ))}
-        {handoffs.map((handoff) => (
-          <li key={handoff.sessionId}>
-            {sessions.get(handoff.sessionId)?.agentDisplayName ??
-              handoff.targetAgentId}
-            {handoff.targetModelId && ` · ${handoff.targetModelId}`}
-            {' · Model or agent switched'}
           </li>
         ))}
         {work.map(({ item }) => (
@@ -117,14 +114,6 @@ export function InspectorLineage({
           </li>
         ))}
       </ul>
-      {history.isLoading && <SkeletonBlock count={1} label="Loading lineage" />}
-      {history.isError && (
-        <ErrorState
-          variant="compact"
-          title="Couldn’t read chat history"
-          action={<Button onClick={() => void history.refetch()}>Retry</Button>}
-        />
-      )}
       {history.data?.hasMore &&
         (modelSwitches.length > 0 || work.length > 0) && (
           <p>Model switches and subagents shown for recent turns.</p>
@@ -133,11 +122,123 @@ export function InspectorLineage({
         !history.isError &&
         !lineage?.parent &&
         !lineage?.children.length &&
-        !handoffs.length &&
+        !hasSessions &&
         !modelSwitches.length &&
         !work.length && (
           <Empty variant="compact" label="Nothing recorded yet" />
         )}
     </>
+  );
+}
+
+export function EngineHistory({
+  history,
+}: {
+  history: ReturnType<typeof useChatInspectorLineage>;
+}) {
+  return (
+    <>
+      {history.isLoading && <SkeletonBlock count={1} label="Loading lineage" />}
+      {history.isError && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t read chat history"
+          action={<Button onClick={() => void history.refetch()}>Retry</Button>}
+        />
+      )}
+      {history.data && (
+        <SessionHistory key={history.data.conversationId} data={history.data} />
+      )}
+    </>
+  );
+}
+
+const pageSize = 3;
+function SessionHistory({
+  data,
+}: {
+  data: OrchestrationConversationEventWindow;
+}) {
+  const [page, setPage] = useState(0);
+  const handoffs = data.handoffs ?? [];
+  // Older hosts supply handoffs without the full session list. Keep the
+  // original session visible without guessing its engine from today's pick.
+  const sessions: NonNullable<typeof data.sessionLineage> =
+    data.sessionLineage ??
+    (handoffs.length
+      ? [
+          { sessionId: handoffs[0].predecessorSessionId },
+          ...handoffs.map(({ sessionId }) => ({ sessionId })),
+        ]
+      : []);
+  const count = sessions.length;
+  if (count < 2) return null;
+  const pages = Math.ceil(count / pageSize);
+  const active = Math.min(page, pages - 1);
+  const end = count - active * pageSize;
+  const start = Math.max(0, end - pageSize);
+  return (
+    <section className="chat-inspector__history" aria-label="Engine history">
+      <div className="chat-inspector__history-heading">
+        <h4>Engine history</h4>
+        {pages > 1 && (
+          <Select
+            aria-label="Sessions"
+            value={active}
+            onChange={(event) => setPage(Number(event.target.value))}
+          >
+            {Array.from({ length: pages }, (_, index) => {
+              const last = count - index * pageSize;
+              const first = Math.max(1, last - pageSize + 1);
+              return (
+                <option key={index} value={index}>
+                  {first === last ? first : `${first}–${last}`} of {count}
+                </option>
+              );
+            })}
+          </Select>
+        )}
+      </div>
+      <ol reversed start={end} aria-live="polite">
+        {sessions
+          .slice(start, end)
+          .reverse()
+          .map((session) => {
+            const handoff = handoffs.find(
+              (h) => h.sessionId === session.sessionId,
+            );
+            const provider = session.provider ?? handoff?.targetProvider;
+            const engine =
+              provider && (engineDisplayLabel(provider) ?? provider);
+            const agent =
+              session.agentDisplayName ??
+              session.agentSlug ??
+              handoff?.targetAgentId;
+            const current = session.sessionId === data.currentSessionId;
+            return (
+              <li
+                key={session.sessionId}
+                aria-current={current ? 'step' : undefined}
+              >
+                <BrandIcon
+                  name=""
+                  engineId={provider}
+                  size={24}
+                  fallback={<EngineGlyph />}
+                />
+                <div>
+                  <strong>{engine || 'Unknown engine'}</strong>
+                  {current && <span> · Current</span>}
+                  <div>
+                    {[agent !== engine && agent, handoff?.targetModelId]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                </div>
+              </li>
+            );
+          })}
+      </ol>
+    </section>
   );
 }

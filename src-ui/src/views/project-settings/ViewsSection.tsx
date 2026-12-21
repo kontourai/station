@@ -12,7 +12,7 @@ import { AppViewPickerSurface } from '../../components/app-views/AppViewPickerSu
 import { projectViewRows } from '../../components/app-views/app-view-model';
 import { Button } from '../../components/Button';
 import { Dialog } from '../../components/Dialog';
-import { glyph } from '../../components/icons/Glyph';
+import { GripGlyph } from '../../components/icons/GripGlyph';
 import { LazyBoundary } from '../../components/LazyBoundary';
 import { ConfirmModal } from '../../components/modals/ConfirmModal';
 import { PageRow } from '../../components/PageRow';
@@ -29,7 +29,6 @@ import { useConfirmedWrite } from '../../hooks/useConfirmedWrite';
 import { useIsMobile } from '../../hooks/useIsMobile';
 
 const loadAddViewMenu = () => import('../../components/app-views/AddViewMenu');
-const GripGlyph = glyph('M6 3h.1M10 3h.1M6 8h.1M10 8h.1M6 13h.1M10 13h.1');
 type View = ReturnType<typeof projectViewRows>[number];
 
 export default function ViewsSection({

@@ -1024,7 +1024,16 @@ a chat from the list and use Back to return.
 
 Open **Details** to see what's running, the chat's lineage, usage with children,
 and linked pull request checks. **Customize** lets you hide or reorder these
-sections on this device. **Project remote base** shows how many commits the
+sections on this device. Drag a section by its grip, tap the grip and choose a
+position, or focus the grip and use the arrow keys.
+
+**Context** shows the current engine’s window. **Usage** keeps turns and tokens
+by engine across the chat, including when you return to an earlier engine.
+A missing reading means the engine hasn’t reported it. In **Engine history**,
+use the session range to revisit older sessions, three at a time. Model changes
+within a session and subagent activity cover recent turns.
+
+**Project remote base** shows how many commits the
 checkout is ahead of and behind the repository's locally recorded `origin`
 default branch. The comparison is unavailable when Station cannot resolve that
 branch in the Project repository. **Setup** shows the chat's agent, model and account,

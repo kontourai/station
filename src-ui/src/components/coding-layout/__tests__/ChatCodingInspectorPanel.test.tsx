@@ -200,9 +200,16 @@ vi.mock('@kontourai/station-sdk', async (importOriginal) => ({
     ].filter(
       ({ event }) => id !== 'empty' || event.method !== 'child-work.updated',
     ),
+    currentSessionId: 'current',
     sessionLineage: [
-      { sessionId: 'old' },
-      { sessionId: 'current', agentDisplayName: 'Release agent' },
+      { sessionId: 'old', provider: 'codex', agentDisplayName: 'Original' },
+      { sessionId: 'unknown' },
+      { sessionId: 'middle', provider: 'claude', agentDisplayName: 'Reviewer' },
+      {
+        sessionId: 'current',
+        provider: 'codex',
+        agentDisplayName: 'Release agent',
+      },
     ],
     handoffs: [
       {
@@ -385,9 +392,7 @@ test('Details shows the active execution, lineage, child-inclusive usage, provid
   ).toBeTruthy();
   const lineage = within(screen.getByRole('region', { name: 'Lineage' }));
   expect(await lineage.findByText('Haiku → Sonnet')).toBeTruthy();
-  expect(
-    lineage.getByText('Release agent · GPT-5 · Model or agent switched'),
-  ).toBeTruthy();
+  expect(lineage.getByText('Release agent · GPT-5')).toBeTruthy();
   expect(lineage.getByText('Reviewer · Subagent')).toBeTruthy();
   fireEvent.click(lineage.getByRole('button', { name: 'Transcript polish' }));
   fireEvent.click(lineage.getByRole('button', { name: 'Review the fold' }));
@@ -479,7 +484,9 @@ test('section visibility and order survive closing and reopening the inspector',
   fireEvent.click(screen.getByRole('button', { name: 'Customize' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Lineage' }));
   fireEvent.click(screen.getByRole('checkbox', { name: 'Checks' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Move Checks up' }));
+  fireEvent.keyDown(screen.getByRole('button', { name: 'Reorder Checks' }), {
+    key: 'ArrowUp',
+  });
   first.unmount();
   mount();
   expect(
@@ -571,4 +578,28 @@ test('the Changes option has no count when the checkout is clean', () => {
     screen.getByRole('combobox', { name: 'Chat inspector' }),
   );
   expect(picker.getByRole('option', { name: 'Changes' })).toBeTruthy();
+});
+
+test('engine history preserves returns, unknown sessions and earlier pages in Details and Usage', async () => {
+  mount('conv', 'codex');
+  for (const tab of ['details', 'usage']) {
+    selectSection(tab);
+    const history = within(
+      await screen.findByRole('region', { name: 'Engine history' }),
+    );
+    expect(history.getAllByRole('listitem')).toHaveLength(3);
+    expect(
+      history.getByRole('listitem', { current: 'step' }).textContent,
+    ).toContain('Codex');
+    expect(history.getByText('Unknown engine')).toBeTruthy();
+    expect(history.getByText('Claude Code')).toBeTruthy();
+    const picker = history.getByRole('combobox', { name: 'Sessions' });
+    fireEvent.change(picker, { target: { value: '1' } });
+    expect(history.getAllByRole('listitem')).toHaveLength(1);
+    expect(history.getByText('Original')).toBeTruthy();
+    expect(history.getByText('Codex')).toBeTruthy();
+    expect(history.queryByRole('listitem', { current: 'step' })).toBeNull();
+    fireEvent.change(picker, { target: { value: '0' } });
+    expect(history.getByText('Release agent · GPT-5')).toBeTruthy();
+  }
 });

@@ -140,7 +140,27 @@
   min-block-size: var(--touch-target-min, var(--st-control-h-sm));
 }
 
+.chat-inspector__section-option[data-active] {
+  background: var(--st-hover);
+  border-radius: var(--k-radius-sm);
+}
+
+.chat-inspector__section-option[data-drop="top"] {
+  box-shadow: inset 0 2px var(--st-accent);
+}
+
+.chat-inspector__section-option[data-drop="bottom"] {
+  box-shadow: inset 0 -2px var(--st-accent);
+}
+
+.chat-inspector__section-option .button:active {
+  cursor: grabbing;
+}
+
 .chat-inspector__section-option .button {
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   min-inline-size: var(--touch-target-min, var(--st-control-h-sm));
 }
 
@@ -151,4 +171,44 @@
 /* The reader is absent for an empty chat or an unavailable transcript. */
 .chat-inspector__work:not(:empty) + .chat-inspector__work-empty {
   display: none;
+}
+
+.chat-inspector__history {
+  overflow-wrap: anywhere;
+  font-size: var(--k-text-sm);
+}
+
+.chat-inspector__history-heading,
+.chat-inspector__history li {
+  display: flex;
+  gap: var(--k-space-2);
+  align-items: center;
+}
+
+.chat-inspector__history-heading {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+.chat-inspector__history-heading select {
+  min-block-size: var(--touch-target-min, var(--st-control-h-sm));
+  inline-size: auto;
+}
+
+.chat-inspector__history h4,
+.chat-inspector__history ol {
+  margin: 0;
+  padding: 0;
+}
+
+.chat-inspector__history li {
+  padding-block: var(--k-space-1);
+}
+
+.chat-inspector__history li[aria-current] span {
+  color: var(--st-link);
+}
+
+.chat-inspector__history li > div > div {
+  color: var(--k-text-muted);
 }

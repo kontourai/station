@@ -135,3 +135,49 @@ test('the composer’s context meter has a visible track and fill in the control
     await browser.close();
   }
 });
+
+const usageFixture = `
+  import {createRoot} from 'react-dom/client';
+  import {ChatContextMeter} from './src-ui/src/components/conversation-stats/ChatUsageContext';
+  import {AllowanceMeter} from './src-ui/src/components/AllowanceMeter';
+  import './src-ui/src/components/conversation-stats/ContextPercentage.css';
+  import './src-ui/src/components/conversation-stats/ConversationUsage.css';
+  createRoot(document.getElementById('root')).render(
+    <div className="content-stack">
+      <ChatContextMeter percentage={32} contextTokens={64000} contextWindow={200000} />
+      <AllowanceMeter label="Weekly limit" left={62} />
+      <AllowanceMeter label="Daily limit" left={10} />
+    </div>
+  );
+`;
+
+test('context and allowance bars share a track height and keep the low allowance warning', async () => {
+  const { browser, page, errors } = await scrollBrowserFixture(usageFixture);
+  try {
+    await page.addStyleTag({
+      content: resolveCssImports(resolve('src-ui/src/index.css')),
+    });
+    const meters = page.getByRole('meter');
+    await meters.last().waitFor();
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate((theme) => {
+        document.documentElement.dataset.theme = theme;
+      }, theme);
+      const bars = await meters.evaluateAll((nodes) =>
+        nodes.map((node) => ({
+          height: node.getBoundingClientRect().height,
+          fill: getComputedStyle(node).accentColor,
+        })),
+      );
+      expect(bars).toHaveLength(3);
+      const [context, weekly, daily] = bars;
+      expect(context.height).toBeGreaterThan(0);
+      expect(context.height).toBe(weekly.height);
+      expect(daily.height).toBe(weekly.height);
+      expect(daily.fill).not.toBe(weekly.fill);
+    }
+    expect(errors).toEqual([]);
+  } finally {
+    await browser.close();
+  }
+});

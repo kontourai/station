@@ -150,8 +150,8 @@ test('engine changes keep each engine’s own cache-inclusive interpretation', (
     />,
   );
   const table = within(screen.getByRole('table', { name: 'Tokens by engine' }));
-  expect(table.getByRole('row', { name: 'Claude Code 265' })).toBeTruthy();
-  expect(table.getByRole('row', { name: 'Codex 790' })).toBeTruthy();
+  expect(table.getByRole('row', { name: 'Claude Code 2 265' })).toBeTruthy();
+  expect(table.getByRole('row', { name: 'Codex 2 790' })).toBeTruthy();
   expect(screen.getByText('Reported by engine')).toBeTruthy();
   expect(screen.queryByText('1,055')).toBeNull();
 });
@@ -182,4 +182,37 @@ test('Codex cache reads share a scale with input without increasing the reported
   expect(screen.getByRole('row', { name: 'Total 174,508,998' })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'Chart' }));
   expect(screen.getAllByRole('meter')).toHaveLength(3);
+});
+
+test('a single reporter in a mixed chat never supplies a chat-wide split or average', () => {
+  render(
+    <ConversationUsage
+      stats={{
+        modelId: '',
+        turns: 3,
+        toolCalls: 0,
+        measurement: { source: 'engine-events', provider: 'codex' },
+        totalTokens: 25,
+        inputTokens: 20,
+        outputTokens: 5,
+        engines: [
+          {
+            provider: 'claude',
+            turns: 2,
+            toolCalls: 0,
+            totalTokens: 25,
+            cacheReadTokens: 220,
+            cacheWriteTokens: 20,
+          },
+          { provider: 'codex', turns: 1, toolCalls: 0 },
+        ],
+      }}
+      retryTree={() => {}}
+    />,
+  );
+  const table = within(screen.getByRole('table', { name: 'Tokens by engine' }));
+  expect(table.getByRole('row', { name: 'Claude Code 2 265' })).toBeTruthy();
+  expect(table.getByRole('row', { name: 'Codex 1 Not reported' })).toBeTruthy();
+  expect(screen.queryByText('Tokens per turn')).toBeNull();
+  expect(screen.queryByText('New input')).toBeNull();
 });
