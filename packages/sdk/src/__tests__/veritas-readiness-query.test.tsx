@@ -4,7 +4,9 @@ import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, expect, test, vi } from 'vitest';
 import { _setApiBase } from '../api-core';
+import { useInitFlowMutation } from '../query-domains/flowRuns';
 import {
+  useInitReadinessMutation,
   useReadinessQuery,
   useRefreshReadinessMutation,
 } from '../query-domains/veritasReadiness';
@@ -12,6 +14,49 @@ import {
 afterEach(() => {
   _setApiBase('');
   vi.unstubAllGlobals();
+});
+
+test('a refused setup keeps the status and leaves both Project queries intact', async () => {
+  _setApiBase('http://station.test');
+  const client = new QueryClient();
+  const flow = ['flow-definitions', 'dev'];
+  const readiness = ['veritas-readiness', 'dev'];
+  client.setQueryData(flow, { initialized: false, definitions: [] });
+  client.setQueryData(readiness, { configured: false });
+  const refused = vi.fn(async () =>
+    Response.json(
+      { success: true, data: { outcome: 'created' } },
+      { status: 403 },
+    ),
+  );
+  vi.stubGlobal('fetch', refused);
+  const view = renderHook(
+    () => ({
+      flow: useInitFlowMutation('dev'),
+      readiness: useInitReadinessMutation('dev'),
+    }),
+    {
+      wrapper: ({ children }) => (
+        <QueryClientProvider client={client}>{children}</QueryClientProvider>
+      ),
+    },
+  );
+  try {
+    await act(async () => {
+      await expect(
+        view.result.current.flow.mutateAsync(),
+      ).rejects.toMatchObject({ status: 403 });
+      await expect(
+        view.result.current.readiness.mutateAsync(),
+      ).rejects.toMatchObject({ status: 403 });
+    });
+    expect(client.getQueryState(flow)?.isInvalidated).toBe(false);
+    expect(client.getQueryState(readiness)?.isInvalidated).toBe(false);
+    expect(refused).toHaveBeenCalledTimes(2);
+  } finally {
+    view.unmount();
+    client.clear();
+  }
 });
 
 test('a late refresh updates only the Project that requested it', async () => {

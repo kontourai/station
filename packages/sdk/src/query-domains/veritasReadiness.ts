@@ -155,11 +155,10 @@ export function useInitReadinessMutation(projectSlug: string) {
         `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/readiness/init`,
         { method: 'POST' },
       );
-      const result = await response.json();
-      if (!result.success) {
-        throw new Error(apiErrorMessage(result, 'Failed to set up readiness'));
-      }
-      return result.data as ReadinessInitResultVM;
+      return readEnvelopeData<ReadinessInitResultVM>(
+        response,
+        'Failed to set up readiness',
+      );
     },
     onSuccess: (data) => {
       // A created/already-initialized workspace becomes readable — drop the
@@ -173,5 +172,4 @@ export function useInitReadinessMutation(projectSlug: string) {
   });
 }
 
-import { apiErrorMessage } from '../api-core';
 import { authenticatedFetch, readEnvelopeData } from '../client/http';

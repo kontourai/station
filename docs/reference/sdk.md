@@ -5877,7 +5877,10 @@ Readiness, trust bundle and Flow run queries preserve the HTTP status on
 `useRefreshReadinessMutation(projectSlug)`, `useInitReadinessMutation(projectSlug)`
 and `useInitFlowMutation(projectSlug)` bind each operation to the Project
 that started it. Changing the selected Project does not cancel a write
-already sent to Station.
+already sent to Station. Setup, `evaluateFlowGate` and `acceptFlowException`
+reject with `StationHttpError` on a non-2xx response or when the success
+envelope omits `data`. A refused response cannot confirm
+a decision even if its body claims success.
 
 `TrustBundleSourceVM` distinguishes `workspace`, `station-home` and
 `veritas-evidence`. The [report service](../../src-server/services/evidence/trust-bundle-service.ts)

@@ -170,13 +170,26 @@ async function seedCommonRoutes(page: Page, opts: { withChat?: boolean } = {}) {
   );
 }
 
+async function openReviewStack(page: Page, search = '') {
+  const [layout] = await Promise.all([
+    page.waitForResponse(
+      (response) =>
+        response.request().method() === 'GET' &&
+        new URL(response.url()).pathname === '/api/projects/dev/layouts/code',
+    ),
+    page.goto(`/projects/dev/layouts/code${search}`),
+  ]);
+  expect(layout.ok()).toBe(true);
+  await expect(page.locator('.coding-workbench')).toBeVisible();
+}
+
 test('a declared stack cannot expose Plan or Readiness with the previews off', async ({
   page,
 }) => {
   await seedOrchestrationRoutes(page);
   await seedDeveloperPreview(page);
   await seedReviewStack(page);
-  await page.goto('/projects/dev/layouts/code');
+  await openReviewStack(page);
   await expect(codingViewItem(page, 'Files')).toBeVisible();
   await expect(codingViewItem(page, 'Plan')).toHaveCount(0);
   await expect(codingViewItem(page, 'Readiness')).toHaveCount(0);
@@ -186,7 +199,7 @@ test.describe('Review stack — a tool configured', () => {
   test.beforeEach(async ({ page }) => {
     await seedCommonRoutes(page);
     await seedInspectorConfig(page);
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
+    await openReviewStack(page, '?chat=conv-1');
   });
 
   test('renders the workflow plan on the Plan pane', async ({ page }) => {
@@ -269,52 +282,71 @@ test.describe('Review stack — setup CTA (not configured)', () => {
   }) => {
     // No seeded chat → no plan artifact, so the Plan tab shows the empty CTA.
     await seedCommonRoutes(page, { withChat: false });
-    // Readiness configured, flow not.
-    await seedInspectorConfig(page, {
-      flow: { initialized: false, definitions: [] },
-    });
-    let flowInitCalled = false;
-    await page.route('**/api/projects/*/flow/init', (route) => {
-      flowInitCalled = true;
+    const flow = { initialized: false, definitions: [] };
+    await seedInspectorConfig(page, { flow });
+    let writes = 0;
+    await page.route('**/api/projects/dev/flow/init', (route) => {
+      expect(route.request().method()).toBe('POST');
+      if (++writes === 1) {
+        return route.fulfill({
+          status: 403,
+          json: { success: false, error: 'Access denied' },
+        });
+      }
+      flow.initialized = true;
       return route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({
-          success: true,
-          data: { outcome: 'created', initialized: true, definitions: [] },
-        }),
+        json: { success: true, data: { outcome: 'created', ...flow } },
       });
     });
 
-    await page.goto('/projects/dev/layouts/code');
+    await openReviewStack(page);
 
     await selectCodingPane(page, 'Plan');
     await expect(page.getByText('No delivery flow')).toBeVisible();
-    await page.getByRole('button', { name: 'Add a delivery flow' }).click();
-
-    // Confirm modal protects the file-writing action.
+    const add = page.getByRole('button', { name: 'Add a delivery flow' });
+    const confirm = page.getByRole('button', { name: 'Add flow' });
+    await add.click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    expect(flowInitCalled).toBe(false);
-    await page.getByRole('button', { name: 'Add flow' }).click();
-    await expect.poll(() => flowInitCalled).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    expect(writes).toBe(0);
+    await add.click();
+    await confirm.click();
+    await expect(
+      page.getByText('Station refused to add a delivery flow.'),
+    ).toBeVisible();
+    expect(writes).toBe(1);
+    await add.click();
+    await confirm.click();
+    await expect(page.locator('.workflow-plan-panel')).toBeVisible();
+    await expect(add).toHaveCount(0);
+    expect(writes).toBe(2);
   });
 
-  test('keeps the unconfigured Plan pane explicit in the workspace catalog', async ({
+  test('keeps the setup actions below the explanation on a narrow Plan pane', async ({
     page,
   }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
     await seedCommonRoutes(page, { withChat: false });
     await seedInspectorConfig(page, {
       readiness: { configured: false, reason: 'no-veritas-dir' },
       flow: { initialized: false, definitions: [] },
       bundles: [],
     });
-    await page.goto('/projects/dev/layouts/code');
+    await openReviewStack(page);
 
     await selectCodingPane(page, 'Plan');
     await expect(page.getByText('No delivery flow')).toBeVisible();
-    await expect(
-      page.getByRole('button', { name: 'Add a delivery flow' }),
-    ).toBeVisible();
+    const add = page.getByRole('button', { name: 'Add a delivery flow' });
+    const description = page.getByText(
+      'Track gates, evidence and steps that need another pass.',
+    );
+    await expect(add).toBeVisible();
+    await expect(description).toBeVisible();
+    const text = await description.boundingBox();
+    const button = await add.boundingBox();
+    expect(button!.y).toBeGreaterThanOrEqual(text!.y + text!.height);
+    expect(button!.height).toBeGreaterThanOrEqual(MIN_TOUCH_TARGET_PX);
   });
 });
 
@@ -376,7 +408,7 @@ test.describe('Review stack — mobile single-panel workspace', () => {
     page,
   }) => {
     await enableChatWorkspacePreview(page);
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
+    await openReviewStack(page, '?chat=conv-1');
     const header = page.locator('.chat-workspace-header');
     const picker = header.getByRole('button', {
       name: 'Switch tool, current: Chat',
@@ -399,7 +431,7 @@ test.describe('Review stack — mobile single-panel workspace', () => {
   test('switches file, plan, and terminal panes without losing the selected file', async ({
     page,
   }) => {
-    await page.goto('/projects/dev/layouts/code?chat=conv-1');
+    await openReviewStack(page, '?chat=conv-1');
 
     const dock = page.getByRole('region', { name: 'Chat dock', exact: true });
     await expect(dock).toBeVisible();

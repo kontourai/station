@@ -285,13 +285,10 @@ export function useInitFlowMutation(projectSlug: string) {
         `${apiBase}/api/projects/${encodeURIComponent(projectSlug)}/flow/init`,
         { method: 'POST' },
       );
-      const result = await response.json();
-      if (!result.success) {
-        throw new Error(
-          apiErrorMessage(result, 'Failed to add a delivery flow'),
-        );
-      }
-      return result.data as FlowInitResultVM;
+      return readEnvelopeData<FlowInitResultVM>(
+        response,
+        'Failed to add a delivery flow',
+      );
     },
     onSuccess: () => {
       queryClient.invalidateQueries({
@@ -366,11 +363,7 @@ export async function evaluateFlowGate(
       body: JSON.stringify({ gate: input.gate }),
     },
   );
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to re-evaluate gate'));
-  }
-  return result.data;
+  return readEnvelopeData(response, 'Failed to re-evaluate gate');
 }
 
 export interface AcceptFlowExceptionInput {
@@ -397,12 +390,7 @@ export async function acceptFlowException(
       }),
     },
   );
-  const result = await response.json();
-  if (!result.success) {
-    throw new Error(apiErrorMessage(result, 'Failed to accept exception'));
-  }
-  return result.data;
+  return readEnvelopeData(response, 'Failed to accept exception');
 }
 
-import { apiErrorMessage } from '../api-core';
 import { authenticatedFetch, readEnvelopeData } from '../client/http';

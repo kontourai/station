@@ -6,7 +6,9 @@ import {
 } from '@kontourai/station-sdk';
 import { useEffect, useState } from 'react';
 import { copyToClipboard } from '../../lib/clipboard';
-import { describeStationFailure } from '../../utils/stationFailure';
+import { describeWriteFailure } from '../../utils/stationFailure';
+import { ActionRow } from '../ActionRow';
+import { Button } from '../Button';
 import {
   type WorkflowPlanArtifact,
   WorkflowPlanPanel,
@@ -63,13 +65,18 @@ function SetupCta({
 
   return (
     <div className="coding-inspector__cta">
-      {command ? (
+      {command && (
         <>
           {commandNote && (
             <p className="coding-inspector__cta-note">{commandNote}</p>
           )}
           <code className="coding-inspector__cta-command">{command}</code>
-          <div className="coding-inspector__cta-row">
+        </>
+      )}
+      <ActionRow
+        overflowLabel="More setup actions"
+        primary={
+          command ? (
             <button
               type="button"
               className={`coding-inspector__cta-action${
@@ -92,38 +99,30 @@ function SetupCta({
                   ? "Can't copy"
                   : 'Copy command'}
             </button>
-            <a
-              className="coding-inspector__cta-link"
-              href={docsUrl}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Docs
-            </a>
-          </div>
-        </>
-      ) : (
-        <>
-          {confirmation && (
-            <button
-              type="button"
-              className="coding-inspector__cta-action"
-              onClick={() => setConfirmOpen(true)}
-              disabled={pending}
-            >
-              {pending ? 'Working…' : label}
-            </button>
-          )}
+          ) : (
+            confirmation && (
+              <Button
+                variant="primary"
+                onClick={() => setConfirmOpen(true)}
+                pending={pending}
+                pendingLabel="Working…"
+              >
+                {label}
+              </Button>
+            )
+          )
+        }
+        secondary={
           <a
             className="coding-inspector__cta-link"
             href={docsUrl}
             target="_blank"
             rel="noreferrer"
           >
-            {helper ?? 'Learn more'}
+            {command ? 'Docs' : (helper ?? 'Learn more')}
           </a>
-        </>
-      )}
+        }
+      />
       {confirmation && (
         <ConfirmModal
           {...confirmation}
@@ -163,7 +162,7 @@ export function WorkflowPlanInspectorContent({
 }) {
   const initFlow = useInitFlowMutation(projectSlug);
   const initError = initFlow.error
-    ? describeStationFailure(initFlow.error).body
+    ? describeWriteFailure(initFlow.error, 'add a delivery flow')
     : null;
 
   // A plan artifact can still arrive from chat even without a `.flow/` layout;
@@ -172,9 +171,9 @@ export function WorkflowPlanInspectorContent({
   if (!configured && !artifact) {
     return (
       <Empty
-        variant="compact"
+        variant="prominent"
         label="No delivery flow"
-        description="Add a Flow delivery definition to track gated steps, evidence, and route-backs as this project ships."
+        description="Track gates, evidence and steps that need another pass."
         action={
           <SetupCta
             key={projectSlug}
@@ -211,7 +210,7 @@ export function ReadinessInspectorContent({
 }) {
   const initReadiness = useInitReadinessMutation(projectSlug);
   const initError = initReadiness.error
-    ? describeStationFailure(initReadiness.error).body
+    ? describeWriteFailure(initReadiness.error, 'set up readiness')
     : null;
   const result = initReadiness.data as ReadinessInitResultVM | undefined;
   const noCli = result?.outcome === 'no-cli';

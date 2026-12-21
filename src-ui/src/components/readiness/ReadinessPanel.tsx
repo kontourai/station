@@ -185,7 +185,7 @@ function ReadinessBody({
     }
     return (
       <Empty
-        variant="compact"
+        variant={renderSetup ? 'prominent' : 'compact'}
         label="Veritas not configured"
         description="Track evidence checks and policy for merging."
         action={renderSetup?.(data.reason)}

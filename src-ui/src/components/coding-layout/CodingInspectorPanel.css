@@ -12,16 +12,13 @@
 
 /* Setup CTA — one-click action, copy-command fallback, and docs link. */
 .coding-inspector__cta {
-  margin-top: 12px;
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--k-space-2);
 }
 
-.coding-inspector__cta-row {
-  display: flex;
-  align-items: center;
-  gap: 12px;
+.coding-inspector__cta > .action-row {
+  justify-content: center;
 }
 
 /* The copy-command fallback's "why" — muted so the command stays the focus. */
@@ -34,7 +31,6 @@
 
 .coding-inspector__cta-action {
   min-height: var(--touch-target-min, 0px);
-  align-self: flex-start;
   border: 1px solid var(--accent-primary);
   background: color-mix(in srgb, var(--accent-primary) 12%, transparent);
   color: var(--text-primary);
@@ -65,7 +61,6 @@
   min-height: var(--touch-target-min, 0px);
   display: inline-flex;
   align-items: center;
-  align-self: flex-start;
   color: var(--text-secondary);
   font-size: var(--k-text-sm);
   text-decoration: underline;
