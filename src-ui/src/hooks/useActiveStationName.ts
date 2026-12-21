@@ -3,7 +3,7 @@ import {
   useConnections,
 } from '@kontourai/station-connect';
 import type { DevicePresentation } from '@kontourai/station-contracts/system-status';
-import { QueryClientContext } from '@tanstack/react-query';
+import { notifyManager, QueryClientContext } from '@tanstack/react-query';
 import { useCallback, useContext, useSyncExternalStore } from 'react';
 import { useBundledServerStatus } from '../platform/useBundledServerStatus';
 
@@ -52,12 +52,21 @@ export function useCachedStationStatus(): CachedStationStatus | undefined {
   const { apiBase } = useConnections();
   const client = useContext(QueryClientContext);
   const subscribe = useCallback(
-    (notify: () => void) =>
-      client
-        ? client.getQueryCache().subscribe((event) => {
-            if (event.query.queryKey[0] === 'system-status') notify();
-          })
-        : () => {},
+    (notify: () => void) => {
+      if (!client) return () => {};
+      // Query observers can be created during a sibling's render. Subscribe
+      // only to cache changes and deliver them on React Query's schedule.
+      const onChange = notifyManager.batchCalls(notify);
+      return client.getQueryCache().subscribe((event) => {
+        if (
+          event.query.queryKey[0] === 'system-status' &&
+          (event.type === 'added' ||
+            event.type === 'updated' ||
+            event.type === 'removed')
+        )
+          onChange();
+      });
+    },
     [client],
   );
   // `useSystemStatusForApiBaseQuery` keys by base; `useSystemStatusQuery`

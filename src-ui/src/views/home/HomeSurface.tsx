@@ -10,10 +10,7 @@ import {
   useFoundEngines,
 } from '../../components/home/FoundEngines';
 import { FirstRunStartProvider } from '../../components/home/first-run-start';
-import {
-  HomeActionSection,
-  HomeContinueCard,
-} from '../../components/home/HomeActionSection';
+import { HomeActionSection } from '../../components/home/HomeActionSection';
 import { HomeCardSlot } from '../../components/home/HomeCardSlot';
 import { HomeCoordinatorCard } from '../../components/home/HomeCoordinatorCard';
 import { HomeStartComposer } from '../../components/home/HomeStartComposer';
@@ -40,6 +37,10 @@ const loadHomeInstallDialog = () =>
   import('../../components/home/HomeInstallDialog').then((module) => ({
     default: module.HomeInstallDialog,
   }));
+// The full inbox row belongs to Continue and Recent work. Empty Home
+// should not download it just to display the project and agent actions.
+const loadHomeContinueCard = () =>
+  import('../../components/home/HomeContinueCard');
 // Recent work is the list under the composer. It loads in the first idle
 // period after that composer paints, so a cold Home does not wait on it.
 const loadHomeRecentWorkSection = () =>
@@ -198,9 +199,6 @@ export function HomeSurface({
       continuation={continuation}
       model={model}
       onNavigate={onNavigate}
-      // With work on the page Continue leads the work (above Recent work,
-      // which leaves its item out); an empty page has nothing to continue.
-      showPrimary={false}
     />
   );
   // The Continue card shows its item as the full work row; the list beside
@@ -237,11 +235,24 @@ export function HomeSurface({
       listedLanes.settled,
     ].some((items) => items.length > 0);
   const continueCard = continued ? (
-    <HomeContinueCard
-      model={model}
-      childrenById={lanes.childrenById}
-      id={CONTINUE_SECTION_ID}
-      offerRefresh={!showRecentWork}
+    <LazyBoundary
+      load={loadHomeContinueCard}
+      pending={
+        <section
+          id={CONTINUE_SECTION_ID}
+          aria-label={locale.ui('Continue')}
+          aria-busy="true"
+          tabIndex={-1}
+        >
+          <SkeletonBlock count={1} label={locale.ui('Continue')} />
+        </section>
+      }
+      componentProps={{
+        model,
+        childrenById: lanes.childrenById,
+        id: CONTINUE_SECTION_ID,
+        offerRefresh: !showRecentWork,
+      }}
     />
   ) : null;
   const recentWork = showRecentWork && (

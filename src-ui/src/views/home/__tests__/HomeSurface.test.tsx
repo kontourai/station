@@ -156,7 +156,7 @@ async function settleRecentWork() {
   await waitFor(() => {
     expect(
       document.querySelector(
-        'section[aria-busy="true"][aria-label="Recent work"]',
+        'section[aria-busy="true"][aria-label="Recent work"], #home-continue[aria-busy="true"]',
       ),
     ).toBeNull();
   });
