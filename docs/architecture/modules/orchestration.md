@@ -209,6 +209,30 @@ callers runs one build. [Coalescing tests](../../../src-server/services/orchestr
 cover concurrent and arriving callers, peer writes, ownership changes,
 cancellation and result isolation.
 
+A summary marks a working folder Station made for one chat. To decide, a
+build uses one [per-build classifier](../../../src-server/services/orchestration/no-project-chat-folder.ts).
+The classifier checks the chat workspace root first, then the legacy home
+root. These are separate on Windows and the same path elsewhere. It resolves
+each root at most once, and only when a folder is not already inside an
+earlier root. It resolves each distinct folder once. A root that cannot be
+resolved rejects only folders that no earlier root matched. Its answers are
+discarded with the build, so the next read sees the filesystem as it is
+then. [Classifier tests](../../../src-server/services/orchestration/__tests__/station-chat-folder-classifier.test.ts)
+compare it with the single-folder check, including links and separate roots.
+
+An `/events` subscriber whose live buffer overflows falls back to
+snapshots. The stream first replays durable events from the store in
+sequence order. It then reconciles present state with a read model
+snapshot. Later non-durable notifications only mark the state as changed.
+A stream starts at most one reconcile per second. Changes that arrive
+meanwhile fold into the next one, and durable pages still go first. The
+interval is a minimum spacing, not a latency bound. A reconcile starts after
+the interval and any earlier build, and the client's own reading rate also
+delays delivery. The stream returns to per-frame delivery once a reconcile
+completes with no new change. [Stream tests](../../../src-server/routes/orchestration/__tests__/read-model-coalescing.routes.test.ts)
+induce overflow while a build is held. They check reconcile spacing,
+durable replay order and convergence on a Session created after a snapshot.
+
 [Conversation history](../../../src-server/services/orchestration/conversation-history-read-service.ts)
 uses the same worker. It first [ranks rows](../../../src-server/services/orchestration/conversation-history-query.ts)
 by owner, tenant, Environment and conversation. The service hydrates the
