@@ -337,7 +337,39 @@ test.describe('Flow run console layout', () => {
     );
   });
 
-  test('inspects and keeps an exact Flow receipt without requiring existing Tasks', async ({
+  test.describe('phone Task picker', () => {
+    test.use({ hasTouch: true, viewport: { width: 390, height: 844 } });
+
+    test('keeps search tappable with an empty Task list and returns to the gate', async ({
+      page,
+    }) => {
+      await page.route('**/api/tasks?projectId=dev', (route) =>
+        route.fulfill({ json: { success: true, data: [] } }),
+      );
+      await openFlowConsole(page);
+      const keep = page.getByRole('button', { name: /Keep gate evaluation/ });
+      await keep.tap();
+      const picker = page.getByRole('dialog', {
+        name: 'Keep gate evaluation in Task',
+      });
+      await expect(
+        picker.getByText('No Tasks in this project yet.'),
+      ).toBeVisible();
+      await expect(
+        picker.getByRole('button', { name: 'Add to Task' }),
+      ).toBeDisabled();
+      const search = picker.getByRole('searchbox', { name: 'Find a Task' });
+      await search.tap();
+      await expect(search).toBeFocused();
+      expect((await search.boundingBox())?.height).toBeGreaterThanOrEqual(
+        MIN_TOUCH_TARGET_PX,
+      );
+      await picker.getByRole('button', { name: 'Cancel' }).tap();
+      await expect(keep).toBeFocused();
+    });
+  });
+
+  test('inspects and keeps an exact Flow receipt in the selected Task', async ({
     page,
   }) => {
     let taskReads = 0;
@@ -358,7 +390,7 @@ test.describe('Flow run console layout', () => {
         contentType: 'application/json',
         body: JSON.stringify({
           success: true,
-          data: [{ id: 'task-a', title: 'Task A', status: 'open' }],
+          data: [{ id: 'task-a', title: 'Task A', status: 'todo' }],
         }),
       });
     });
@@ -376,8 +408,19 @@ test.describe('Flow run console layout', () => {
     // The Project shell can read Tasks before the console mounts.
     await expect(inspect).toBeVisible();
     const taskReadsBeforeInspect = taskReads;
-    await inspect.click();
-    await expect(page.getByText(/Original verdict: wait/)).toBeVisible();
+    await inspect.press('Enter');
+    const verdict = page.getByText(/Original verdict: wait/);
+    await expect(verdict).toBeVisible();
+    await expect(inspect).toBeFocused();
+    const ringBottom = await inspect.evaluate((button) => {
+      const style = getComputedStyle(button);
+      return (
+        button.getBoundingClientRect().bottom +
+        parseFloat(style.outlineWidth) +
+        parseFloat(style.outlineOffset)
+      );
+    });
+    expect((await verdict.boundingBox())?.y).toBeGreaterThan(ringBottom);
     expect(taskReads).toBe(taskReadsBeforeInspect);
 
     await page.getByRole('button', { name: /Keep gate evaluation/ }).click();

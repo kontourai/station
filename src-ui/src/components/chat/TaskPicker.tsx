@@ -226,7 +226,6 @@ export function TaskPicker<TTarget>({
                 <ErrorState
                   variant="compact"
                   title="Couldn't load Tasks"
-                  description="Task choices are unavailable."
                   action={
                     adapter.refetch ? (
                       <Button
@@ -254,7 +253,7 @@ export function TaskPicker<TTarget>({
                     tasks.length === 0
                       ? onNewTask
                         ? 'Shape this reference into a new Task in chat.'
-                        : 'This project has no Tasks yet.'
+                        : undefined
                       : 'Try a different Task name or identifier.'
                   }
                 />

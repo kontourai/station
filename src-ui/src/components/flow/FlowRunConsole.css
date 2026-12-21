@@ -228,6 +228,10 @@
   margin-top: var(--k-space-2);
 }
 
+.flow-run-console .flow-gate-card__actions + .flow-gate-card__meta {
+  margin-top: var(--k-space-2);
+}
+
 .flow-run-console .flow-gate-card__copy-btn {
   min-height: 44px;
   flex-shrink: 0;
