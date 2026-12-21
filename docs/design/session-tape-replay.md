@@ -127,10 +127,12 @@ start. A live-update outage is shown only after it outlasts
 one reconnect cycle (2.5s), so a phone blip does not flash a status.
 
 The separate [reasoning disclosure](../../src-ui/src/components/chat/ReasoningSection.tsx)
-uses a compact summary row. Closed, the row leads with the step's own headline
-(its opening heading or first sentence) and word count; open, it reads
-Reasoning, shows the text beneath an indented rule, and keeps the reader's
-open/closed choice.
+uses a compact summary row that opens only when the reader opens it. While
+the step is the last thing the turn has drawn, the row reads Thinking with the
+step's headline (its opening heading or first sentence) on an indented line
+beneath, which folds by height once anything follows; closed after that, the
+row leads with the headline and word count; open, it reads Reasoning, shows the
+text beneath an indented rule, and keeps the reader's open/closed choice.
 
 Headless station-control tools that drive those operations over `/api/ui`
 are a follow-up on this schema.
