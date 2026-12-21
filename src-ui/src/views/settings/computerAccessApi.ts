@@ -133,7 +133,7 @@ export function describeComputerFailure(error: unknown): string {
     case 'computer-access-disabled':
       return 'Turn on window access first.';
     case 'host-blocked':
-      return 'This computer is not ready yet.';
+      return 'The Station computer is not ready yet.';
     case 'window-gone':
       return 'That window closed or changed. Refresh the list and choose again.';
     case 'screen-locked':

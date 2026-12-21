@@ -325,7 +325,7 @@ export function ComputerAccessSection() {
             ) : null}
             {status.data.host.blockers.length > 0 ? (
               <div className="computer-access__blockers" role="status">
-                <strong>Not ready on this computer</strong>
+                <strong>Not ready on the Station computer</strong>
                 <ul>
                   {status.data.host.blockers.map((blocker) => (
                     <li key={blocker}>{COMPUTER_BLOCKER_COPY[blocker]}</li>
