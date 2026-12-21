@@ -451,7 +451,7 @@ describe('station-control-mcp-route', () => {
       'fetch',
       vi.fn(async (input: string | URL) => {
         const url = typeof input === 'string' ? input : input.toString();
-        if (url.endsWith('/agents')) {
+        if (url.endsWith('/api/agent-runtime')) {
           return new Response(
             JSON.stringify([{ slug: 'writer', name: 'Writer' }]),
             { status: 200, headers: { 'content-type': 'application/json' } },
@@ -506,7 +506,7 @@ describe('station-control-mcp-route', () => {
     const ACTUAL_BOUND_PORT = 58231;
     const fetchMock = vi.fn(async (input: string | URL) => {
       const url = typeof input === 'string' ? input : input.toString();
-      if (url.endsWith('/agents')) {
+      if (url.endsWith('/api/agent-runtime')) {
         return new Response('[]', {
           status: 200,
           headers: { 'content-type': 'application/json' },
