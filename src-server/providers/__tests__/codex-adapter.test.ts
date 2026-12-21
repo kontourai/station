@@ -446,10 +446,13 @@ describe('CodexAdapter', () => {
         params: {
           threadId: 'codex-suggest',
           expectedTurnId: 'turn-1',
+          disableMcp: true,
           effort: 'low',
         },
       });
       await respondToLatestPendingRequest(adapter, threadId, {
+        sourceTurnId: 'turn-1',
+        responseId: 'sample-1',
         text: 'Fix the failing test.',
       });
       expect(await sample).toBe('Fix the failing test.');
@@ -459,6 +462,19 @@ describe('CodexAdapter', () => {
       expect(
         process.stdin.lines.filter((line) => line.includes('thread/sample')),
       ).toHaveLength(1);
+      const next = adapter.sendTurn({ threadId, input: 'Check the fix' });
+      await respondToLatestPendingRequest(adapter, threadId, {
+        turn: { id: 'turn-2' },
+      });
+      await next;
+      completeServerTurn(adapter, threadId, 'codex-suggest', 'turn-2');
+      const mismatched = adapter.sampleNextPrompt(threadId, 'turn-2');
+      await respondToLatestPendingRequest(adapter, threadId, {
+        sourceTurnId: 'turn-1',
+        responseId: 'sample-2',
+        text: 'Stale suggestion.',
+      });
+      expect(await mismatched).toBeUndefined();
     } finally {
       await adapter.stopAll();
     }

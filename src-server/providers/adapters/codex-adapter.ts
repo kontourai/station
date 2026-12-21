@@ -4517,23 +4517,25 @@ export class CodexAdapter implements ProviderAdapterShape {
       if (request.method === 'thread/sample') return;
     }
     record.sampledTurnId = turnId;
-    const result = await this.transport.sendRequest<{ text?: unknown } | null>(
-      record,
-      'thread/sample',
-      {
-        threadId: record.codexThreadId,
-        expectedTurnId: turnId,
-        effort: 'low',
-        prompt:
-          'Predict one short follow-up the user is likely to type next, in their language. Return only the message, under 20 words. Use no tools. Return nothing if there is no clear next step.',
-      },
-    );
+    const result = await this.transport.sendRequest<{
+      sourceTurnId: string;
+      text?: string | null;
+    } | null>(record, 'thread/sample', {
+      threadId: record.codexThreadId,
+      expectedTurnId: turnId,
+      disableMcp: true,
+      effort: 'low',
+      prompt:
+        'Predict one short follow-up the user is likely to type next, in their language. Return only the message, under 20 words. Use no tools. Return nothing if there is no clear next step.',
+    });
     if (
+      result?.sourceTurnId === turnId &&
       this.transport.getSession(threadId) === record &&
+      !record.activeTurnId &&
       record.terminalPublishedForTurnId === turnId &&
       !record.stopped
     )
-      return result?.text;
+      return result.text;
   }
 
   async stopAll(): Promise<void> {
