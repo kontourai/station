@@ -6,7 +6,6 @@ import { expect, test } from 'vitest';
 import { resolveCssImports } from '../../../tests/helpers/css-cascade-fixture';
 import { fixtures } from './project-settings-fixtures';
 import {
-  captureSettledScreenshot,
   scrollBrowserFixture,
   serveInterfaceFonts,
 } from './scroll-browser-fixture';
