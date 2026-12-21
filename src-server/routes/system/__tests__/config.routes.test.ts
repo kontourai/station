@@ -1709,7 +1709,7 @@ describe('Config Routes', () => {
 // (the on-load purge in `loadAppConfigFile`, the null-clearing merge in
 // `mergeAppConfigUpdate`) — a mock loader can't exercise either.
 describe('Config Routes (real ConfigLoader + filesystem)', () => {
-  test('the operator can clear a saved approval origin with Dynamic HTTPS routes off, so it does not come back with the preview', async () => {
+  test('the operator can clear a saved approval origin with Dynamic HTTPS routes off, so it does not come back with the setting', async () => {
     const home = makeTempDir('station-config-approval-origin-');
     const loader = new ConfigLoader({
       projectHomeDir: home,
@@ -1717,11 +1717,11 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
     });
     const SAVED = 'https://approvals.example.test';
     const LEGACY = 'https://legacy.example.test';
-    let previewOn = true;
+    let settingOn = true;
     let operator = true;
     const args: Parameters<typeof createConfigRoutes> = [loader, mockLogger];
     args[8] = () => operator;
-    args[13] = () => previewOn;
+    args[13] = () => settingOn;
     const app = withOperatorPrincipal(createConfigRoutes(...args));
     const put = (body: object) =>
       app.request('/app', {
@@ -1736,7 +1736,7 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
     const publications = new RoutePublications({
       appPorts: [5284],
       consentPort: 3285,
-      enabled: () => previewOn,
+      enabled: () => settingOn,
       configuredOrigin: async () =>
         (await loader.loadAppConfig()).trustedConsentOrigin,
       legacyOrigin: LEGACY,
@@ -1753,38 +1753,38 @@ describe('Config Routes (real ConfigLoader + filesystem)', () => {
       expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
       expect((await publications.resolve()).consentOrigin).toBe(SAVED);
 
-      previewOn = false;
-      // Saving a different origin still needs the preview.
+      settingOn = false;
+      // Saving a different origin still needs the setting.
       const changed = await put({
         trustedConsentOrigin: 'https://other.example.test',
       });
       expect(changed.status).toBe(404);
       expect(await json(changed)).toMatchObject({
-        code: 'feature_preview_disabled',
-        previewId: 'dynamic-route-publications',
+        code: 'setting_disabled',
+        settingKey: 'dynamicRoutePublications',
       });
       // Clearing it is still the operator's alone.
       operator = false;
       expect((await put({ trustedConsentOrigin: null })).status).toBe(403);
       expect(stored()).toBe(SAVED);
       operator = true;
-      // Reset Station settings clears it with its other keys, preview off.
+      // Reset Station settings clears it with its other keys, setting off.
       const reset = await put({
         trustedConsentOrigin: null,
         lanDiscoveryEnabled: null,
       });
       expect(reset.status).toBe(200);
       expect(stored()).toBeUndefined();
-      // Turning the preview back on uses the legacy startup origin, not the
+      // Turning the setting back on uses the legacy startup origin, not the
       // origin that was cleared.
-      previewOn = true;
+      settingOn = true;
       expect(await publications.resolve()).toMatchObject({
         consentOrigin: LEGACY,
         source: 'configured',
         status: 'ready',
       });
 
-      // With the preview on, clearing works the same way.
+      // With the setting on, clearing works the same way.
       expect((await put({ trustedConsentOrigin: SAVED })).status).toBe(200);
       expect((await publications.resolve()).consentOrigin).toBe(SAVED);
       expect((await put({ trustedConsentOrigin: null })).status).toBe(200);

@@ -2359,12 +2359,21 @@ export class StationRuntime {
           foldTools: () =>
             toolFolding.select({ enabled: () => true, disabled: () => false }),
         };
-        const publicationPreview = this.featurePreviews.bind({
-          id: 'dynamic-route-publications',
-          label: 'Dynamic HTTPS routes',
-          description:
-            'Discover private Tailscale app and approval addresses live, configure an approval address without restarting, and include the app address in Nearby Stations discovery.',
-        });
+        // The `dynamicRoutePublications` setting (was the
+        // `dynamic-route-publications` preview), read at every resolution.
+        const dynamicRoutes = retiredPreviewSetting(
+          () => this.configLoader.readAppConfigSync(),
+          'dynamicRoutePublications',
+        );
+        keepRetiredPreviewSetting(
+          this.featurePreviews,
+          {
+            id: 'dynamic-route-publications',
+            label: 'Dynamic HTTPS routes',
+            settingsPlace: 'Advanced → Host options',
+          },
+          dynamicRoutes,
+        );
         const uiPort = Number(process.env.STATION_UI_PORT);
         this.routePublications = new RoutePublications({
           appPorts: [
@@ -2376,10 +2385,7 @@ export class StationRuntime {
               ? this.port + 3
               : Number(process.env.STATION_CONSENT_PORT),
           enabled: () =>
-            publicationPreview.select({
-              enabled: () => true,
-              disabled: () => false,
-            }) &&
+            dynamicRoutes() &&
             lanDiscoveryFor(this.configLoader).managedPolicyRefusal() ===
               undefined,
           configuredOrigin: async () =>

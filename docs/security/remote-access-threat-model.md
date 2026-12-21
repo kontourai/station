@@ -158,7 +158,7 @@ repository-owned private-tailnet deployment described in the
 untrusted network.
 
 Consent decisions are served by a separate listener on its own origin. The
-`dynamic-route-publications` preview is off by default; while off, legacy
+`dynamicRoutePublications` setting (Dynamic HTTPS routes) is off by default; while off, legacy
 `STATION_TRUSTED_CONSENT_ORIGIN` or port-pinned HTTP behavior remains. When
 enabled, requests resolve the current approval publication: a persisted operator
 HTTPS origin, the legacy environment fallback when no persisted value exists,

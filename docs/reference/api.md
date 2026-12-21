@@ -4777,10 +4777,10 @@ write returns 403 `command-not-granted`. The value is a complete map of Project
 slugs to `isolate`, `share-with-warning`, or `refuse`. Use an empty map to
 restore the isolation default for all Projects.
 Only the operator can change `trustedConsentOrigin` (403 otherwise). Saving a
-new value needs the `dynamic-route-publications` preview (404
-`feature_preview_disabled` while it is off) and an exact HTTPS DNS origin, or
+new value needs the `dynamicRoutePublications` setting (404
+`code: "setting_disabled"` while it is off) and an exact HTTPS DNS origin, or
 `''` for automatic discovery. `null` clears a saved origin whether or not the
-preview is on, restoring the `STATION_TRUSTED_CONSENT_ORIGIN` fallback.
+setting is on, restoring the `STATION_TRUSTED_CONSENT_ORIGIN` fallback.
 A change to a setting the managed policy locks is refused before any other
 check with 403, `code: 'managed_setting_locked'`, the setting's `key` and the
 policy's denial sentence; nothing in the request is saved. Sending exactly the

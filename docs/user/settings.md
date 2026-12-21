@@ -619,6 +619,16 @@ person can change them, and a hosted Station does not show them.
   before routing work to a model another Station contributes, Station sends
   it a test request. Each check can spend a completion on that Station. It
   replaced the **Fleet consumer probes** preview.
+- **Dynamic HTTPS routes** (**Settings → Advanced → Host options**):
+  discovers this Station's existing Tailscale Serve app and separate approval
+  origins live, lets you save **Approval HTTPS origin** in Routes settings
+  without restarting, and names the app address in Nearby discovery. Saving a
+  changed origin is refused while it is off; clearing a saved one (as
+  **Reset Station settings** does) is always allowed. It does not set up Serve
+  or grant access, and Request Access and identity checks still apply. A
+  loopback-only Station (the desktop app) with nearby discovery on advertises
+  only that one app address, which shows its tailnet name on the local
+  network. See [HTTPS deployment](https://github.com/kontourai/station/blob/main/docs/guides/deployment.md#reaching-the-consent-origin-over-https).
 
 ## Feature previews
 
@@ -651,7 +661,6 @@ removed, or kept for a stated reason
 | `local-v1-gateway` | Local API gateway | Lets authenticated clients on this personal Station call configured models using text requests in OpenAI or Anthropic format. [Gateway setup](https://github.com/kontourai/station/blob/main/docs/reference/local-v1-gateway.md#local-api-gateway). | Off by default. Requires an inference-scoped credential and a direct loopback connection. Requests can spend provider credits. |
 | `setup-bundles` | Portable setup bundles | Lets the personal Station operator export, preview and import selected setup with the Station CLI. | Off by default. Import skips existing records unless the operator requests an overwrite. Imported schedules start disabled. See [Setup Bundles](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#setup-bundle). |
 | `html-reply-choices` | Visual reply actions | Shows agent-declared choices and artifact actions beneath [visual replies](html-replies.md). Choosing fills the reply draft. | Off by default. Board pins still need access to the original conversation. Keeping a Task output uses Task storage. |
-| `dynamic-route-publications` | Dynamic HTTPS routes | Discovers this Station's existing Tailscale Serve app and separate approval origins live. The local operator can persist **Approval HTTPS origin** in Routes settings without restarting; enabled requests read the current saved configuration. See [HTTPS deployment](https://github.com/kontourai/station/blob/main/docs/guides/deployment.md#reaching-the-consent-origin-over-https). | Off by default. Saving a changed origin is refused while off; clearing a saved one (as **Reset Station settings** does) is still allowed, so it cannot return when the preview is turned back on. Legacy environment/HTTP behavior remains. Does not provision Serve or grant access. Nearby TXT `appOrigin` is only an untrusted connection hint; Request Access and identity verification still apply. A loopback-only Station (the desktop app) with nearby discovery on advertises only through that one owned app address, which shows its tailnet name on the local network. Installed Android/iOS physical-device behavior is not established by adapter tests. |
 | `pinned-local-host` | Private connection for the Station app | Adds an encrypted listener that accepts connections from this computer only, for the Station app and CLI. Its certificate is signed by a key kept in your Station home, so a client that checks the key knows it reached this Station and not another program using its port. A client signs in by proving it can write to your Station home; the credential it receives works only on this listener and appears under Devices with access, where you can remove it. See [how the app trusts a local Station](https://github.com/kontourai/station/blob/main/docs/design/local-host-trust.md). | Off by default. Uses one more local port. Once the home has an identity, turning this off stops the private listener and blocks new sign-ins through `station open`. [Restore the private connection even if signed out](https://github.com/kontourai/station/blob/main/docs/reference/cli.md#open). Any program running as you can still read your Station home, so this does not protect against software you run. A credential unused for 90 days stops working until the client connects again. |
 | `desktop-nearby` | Desktop Nearby discovery | Lets a connected Windows or macOS desktop app browse local-network Station advertisements for a bounded foreground request. Enable it on the currently selected, authorized Station. | Off by default. While it is off or the Station cannot answer, the desktop app does not show Find nearby Stations and starts no native discovery scan; QR and address entry remain. The app asks when the Stations dialog or Connect a Station opens, so reopen it after turning the preview on. Browsing lasts at most five seconds, followed by up to 1.5 seconds for shutdown confirmation. Unconfirmed shutdown blocks more scans until restart. Hints never carry credentials, approve access, or change the selected Station. On macOS, the first scan can show the system Local Network prompt; if access is denied, Nearby Stations says so and names System Settings › Privacy & Security › Local Network, where Station can be turned back on. Linux desktop browsing and discovery across tailnets are not included. |
 | `reviewed-usage-tariffs` | Reviewed tariff sources | Lets the operator review exact Bearing source bytes and route/model tariff bindings for later usage capture. | No default price or live fetching. Retail values remain separate from billing, subscription fees and quota. Historical snapshots stay frozen. |
@@ -1399,7 +1408,7 @@ off and only the computer's local operator can change it. The status below the
 switch says whether publication succeeded; enabling it does not change your
 network or firewall. A computer that accepts only local connections, such as the
 desktop app, says so even while the switch is off; it is found only through its
-one HTTPS Tailscale address, with the **Dynamic HTTPS routes** preview on, so
+one HTTPS Tailscale address, with the **Dynamic HTTPS routes** setting on, so
 turning the switch on may share that tailnet address with the local network, on
 any Wi-Fi the computer joins. Such a computer instead offers **Accept connections from this Wi-Fi** above it: turned
 on, devices on the same network can reach it, unencrypted, and Nearby points

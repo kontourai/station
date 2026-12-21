@@ -3246,7 +3246,7 @@ unreadable preview state or disabled preview hides it and leaves QR and address
 entry as they are; after turning the preview on, reopen the dialog. Disabling prevents the next scan; an already admitted scan remains
 bounded to a five-second browse window. Shutdown confirmation can take another
 1.5 seconds; unconfirmed shutdown keeps further scans unavailable until restart.
-This is not the `dynamic-route-publications` preview:
+This is not the **Dynamic HTTPS routes** setting:
 that switch controls publishing an HTTPS hint, not desktop browsing.
 
 Windows and macOS share one desktop browser. It uses `mdns-sd` 0.22.0 on
@@ -3297,7 +3297,7 @@ app does, cannot be reached from another device at a LAN address. Its Devices
 with access section says so whether the switch is on or off ("This computer only
 accepts local connections, so nearby devices can't reach it directly") and offers
 **Connect a device**. With the switch on, such a Station advertises only when the
-`dynamic-route-publications` preview finds exactly one HTTPS app address this
+**Dynamic HTTPS routes** setting (`dynamicRoutePublications`) finds exactly one HTTPS app address this
 Station owns: a Tailscale Serve mapping on this node's MagicDNS name whose every
 handler proxies to this Station's API or UI port, with Funnel off. It then
 publishes `_station._tcp` on every eligible private IPv4 interface with TXT
@@ -3388,7 +3388,7 @@ loopback-only behavior above.
 
 The Node API publishes `_station._tcp.local` only after its listener binds,
 using that listener's actual port. TXT contains `v=1` and `transport=http`.
-The default-off `dynamic-route-publications` preview can also publish an
+The default-off **Dynamic HTTPS routes** setting can also publish an
 `appOrigin` hint: an exact canonical HTTPS DNS origin for this Station's app.
 The native adapter still requires a resolved private LAN endpoint, prefers a
 valid HTTPS hint, and otherwise retains the legacy LAN URL. A `transport=https`

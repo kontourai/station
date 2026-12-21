@@ -257,12 +257,15 @@ the connection manager, which keeps one compact card per saved Station:
   address offered for connection; Request Access and the handshake still own
   pairing and identity verification.
 
-## Dynamic HTTPS publications preview
+<a id="dynamic-https-publications-preview"></a>
 
-The separate Station-wide **Dynamic HTTPS routes** preview
-(`dynamic-route-publications`) is **off by default**. Enable it under
-Settings → Advanced → Feature previews; it does not replace the device
-**Station routes** preview. The runtime-owned
+## Dynamic HTTPS publications
+
+The separate Station-wide **Dynamic HTTPS routes** setting
+(`dynamicRoutePublications`) is **off by default**. Turn it on under
+Settings → Advanced → Host options; it does not replace the device
+**Station routes** preview. It replaced the `dynamic-route-publications`
+Feature Preview on 2026-12-21. The runtime-owned
 [RoutePublications](../../src-server/services/connections/route-publications.ts)
 uses existing Tailscale Serve mappings, refreshed from host state, to distinguish:
 
@@ -278,10 +281,10 @@ fallback. Automatic selection requires exactly one separate approval mapping
 with the same hostname as a discovered app origin; missing or ambiguous mappings
 leave approval HTTPS unavailable, without guessing or falling back to HTTP.
 An origin discovered as an app mapping cannot also be configured for approval.
-With the preview off, the legacy environment/HTTP behavior remains in effect.
-The local operator can still clear a saved origin while the preview is off
+With the setting off, the legacy environment/HTTP behavior remains in effect.
+The local operator can still clear a saved origin while the setting is off
 (**Reset Station settings** does this); it then falls back to the environment
-value instead of returning when the preview is turned back on.
+value instead of returning when the setting is turned back on.
 Saving an origin neither provisions HTTPS nor grants access. See the
 [deployment HTTPS guide](../guides/deployment.md#reaching-the-consent-origin-over-https)
 for the operator-owned mapping and exact-origin requirements.

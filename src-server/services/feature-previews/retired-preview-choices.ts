@@ -215,3 +215,22 @@ export function retiredPreviewSettingRefusal(
     settingKey,
   };
 }
+
+/** Thrown at a route boundary for {@link retiredPreviewSettingRefusal}. */
+export class RetiredPreviewSettingDisabledError extends Error {
+  readonly refusal: ReturnType<typeof retiredPreviewSettingRefusal>;
+  constructor(
+    settingKey: RetiredPreviewSettingKey,
+    label: string,
+    settingsPlace: string,
+  ) {
+    const refusal = retiredPreviewSettingRefusal(
+      settingKey,
+      label,
+      settingsPlace,
+    );
+    super(refusal.error);
+    this.name = 'RetiredPreviewSettingDisabledError';
+    this.refusal = refusal;
+  }
+}

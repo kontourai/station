@@ -141,6 +141,7 @@ import {
 } from '../../services/connections/engine-proxy-routing.js';
 import { parseTrustedConsentOrigin } from '../../services/consent/consent-origin.js';
 import { FeaturePreviewDisabledError } from '../../services/feature-previews/feature-preview-refusal.js';
+import { RetiredPreviewSettingDisabledError } from '../../services/feature-previews/retired-preview-choices.js';
 import {
   appConfigUpdateSchema,
   errorMessage,
@@ -1477,19 +1478,20 @@ export function createConfigRoutes(
             authorizeContributionMutation?.(c.req.raw) !== true
           )
             throw new Error('CONSENT_ORIGIN_OPERATOR_REQUIRED');
-          // Clearing a saved origin never needs the preview: it restores the
-          // legacy startup fallback, and a value the operator could not clear
-          // while the preview is off would return when it is turned back on.
-          // Reset Station settings clears it this way.
+          // Clearing a saved origin never needs Dynamic HTTPS routes: it
+          // restores the legacy startup fallback, and a value the operator
+          // could not clear while the setting is off would return when it is
+          // turned back on. Reset Station settings clears it this way.
           if (
             Object.hasOwn(accepted, 'trustedConsentOrigin') &&
             accepted.trustedConsentOrigin !== null &&
             accepted.trustedConsentOrigin !== current.trustedConsentOrigin
           ) {
             if (routePublicationsEnabled?.() !== true)
-              throw new FeaturePreviewDisabledError(
-                'dynamic-route-publications',
+              throw new RetiredPreviewSettingDisabledError(
+                'dynamicRoutePublications',
                 'Dynamic HTTPS routes',
+                'Advanced → Host options',
               );
             if (typeof accepted.trustedConsentOrigin !== 'string')
               throw new Error(
@@ -1924,7 +1926,10 @@ export function createConfigRoutes(
           },
           403,
         );
-      if (error instanceof FeaturePreviewDisabledError)
+      if (
+        error instanceof FeaturePreviewDisabledError ||
+        error instanceof RetiredPreviewSettingDisabledError
+      )
         return c.json(error.refusal, 404);
       // An engine pointed at a proxy that cannot carry it, or that does not
       // answer its format: the refusal is the route's own fixed sentence, and
