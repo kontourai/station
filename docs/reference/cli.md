@@ -528,13 +528,13 @@ Security posture, plainly:
   filesystem-read-shaped authentication bypass.
 - Treat the exchanged credential like any other paired-device bearer: do not
   commit, log, or echo it outside the process that consumes it.
-- **It ends at cutover.** On a home that has been
-  [cut over](api.md#device-proofs-and-local-host-administration-preview)
-  from the per-boot secret, a `pinned-local-host` preview step that is never
-  the default, no secret file exists. The exchange answers `410` with
-  `local_access_retired` and a remedy to update and connect again, and
-  credentials it issued earlier are refused. Use an updated CLI, which
-  enrolls over the pinned local listener, or ordinary pairing.
+- **The grant ends at cutover.** The [cutover](api.md#device-proofs-and-local-host-administration-preview)
+  is an explicit step in the `pinned-local-host` preview. Station immediately
+  stops accepting the secret and credentials issued through it, even if it
+  cannot delete the file. On subsequent starts, Station retries removal and
+  writes no new secret. The exchange returns `410 local_access_retired`.
+  Update the CLI and reconnect over the pinned local listener, or use
+  ordinary pairing.
 
 This is the same primitive the CLI's own launcher uses internally to mint its
 one-time UI-bootstrap fragment (`mintBootstrapTokenForOpener` in
