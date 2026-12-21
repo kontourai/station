@@ -1518,5 +1518,9 @@
 }
 
 .project-detail > .inline-link {
+  display: inline-flex;
+  align-items: center;
   align-self: start;
+  min-inline-size: var(--touch-target-min, 0px);
+  min-block-size: var(--touch-target-min, 0px);
 }

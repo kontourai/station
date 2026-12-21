@@ -701,7 +701,11 @@ capacity. Each window's UI loads plugins sequentially.
 
 The capability is a per-launch 256-bit secret checked in constant time, not
 bound to label, path or port; those checks are separate. The UI loads
-script/stylesheet URLs with the supervised port and capability query. These
+script/stylesheet URLs with the supervised port and capability query. For a
+Station reached through the pinned local listener (a host-enrolled
+credential, enrolled origin `https://127.0.0.1:<port>`), the query also
+carries `transport=pinned`; see the [plugin delivery boundary](plugins.md#bundle-origins-and-csp)
+for how Rust binds each request to its transport and owner. These
 loads do not navigate or store the URL in settings or routes. The URL can remain
 in element `src`/`href`, `data-station-plugin` markers and resource timing
 entries for the page's lifetime. Both elements and the protocol response use
@@ -711,7 +715,10 @@ shell code and developer tools, including the unchanged developer console, can
 still inspect the capability. No IPC command returns it. See the
 [plugin delivery boundary](plugins.md) for the pinned Tauri source,
 frame assumptions and remaining platform qualification. Rust
-requires the current local owner and active native profile to agree, reads the
+requires the current local owner and active native profile to agree (for a
+pinned request, the host-enrolled active profile, its enrolled origin and a
+keychain binding that names this runtime's home, fetched over TLS pinned to
+that binding's key), reads the
 credential from native custody, disables redirects, caps decoded content at
 16 MiB, and revalidates authority after reading. No renderer headers or
 upstream response headers are forwarded. The installed endpoint checks its

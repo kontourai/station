@@ -1,4 +1,3 @@
-import { citationLabel } from '../../utils/citation-model';
 import { StationUiError } from '../../utils/StationUiError';
 import {
   canonicalSessionReferenceUrl,
@@ -157,10 +156,7 @@ export function insertCitationAnchor(
     );
   const display = composerDisplayValue(value);
   const caret = composer?.shown === display ? composer.caret : display.length;
-  const next = insertComposerCitationAnchor(value, caret, {
-    label: citationLabel(citation.text, new Set(anchors.map((a) => a.label))),
-    citationId: citation.id,
-  });
+  const next = insertComposerCitationAnchor(value, caret, citation.id);
   return {
     value: next,
     caretAfter: citationAnchorDisplayEnd(next, citation.id),
