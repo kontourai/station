@@ -1,6 +1,6 @@
 import { normalizePromptSuggestion } from '@kontourai/station-contracts/runtime-events';
+import { useConfigQuery } from '@kontourai/station-sdk';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useConfig } from '../../contexts/ConfigContext';
 import type { ChatMessage } from '../../types';
 
 export function promptSuggestionKey(
@@ -35,7 +35,8 @@ export function usePromptSuggestion(
   threadId: string,
   latest: ChatMessage | undefined,
 ) {
-  const config = useConfig();
+  // App owns the config read. Each composer only observes the cached setting.
+  const { data: config } = useConfigQuery({ enabled: false });
   const client = useQueryClient();
   const eligible =
     config?.promptSuggestions === true &&
