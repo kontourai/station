@@ -16,9 +16,9 @@
  * the Station root and the Station home are temporary directories, and the
  * only credential in play is one this test's own Station issues.
  *
- * Skips LOUDLY (the reason is on stderr) where the production confinement
- * does not apply: Windows, a macOS without a working `sandbox-exec`, or a
- * Linux host without bubblewrap and unprivileged user namespaces.
+ * The pinned listener and unconfined enrollment control run on every host.
+ * Only sandbox assertions skip (with a reason on stderr) where production
+ * confinement is unavailable.
  */
 import { spawn } from 'node:child_process';
 import { generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
@@ -82,7 +82,7 @@ const probe =
         };
 if (!probe.ok)
   process.stderr.write(
-    `\n[host-trust-confinement.process] SKIPPED: the production confinement cannot apply here: ${probe.reason}\n`,
+    `\n[host-trust-confinement.process] Sandbox assertions SKIPPED: the production confinement cannot apply here: ${probe.reason}\n`,
   );
 
 const ATTEMPT = fileURLToPath(
@@ -175,139 +175,137 @@ function lastJsonLine(stdout: string): AttemptOutcome {
   return JSON.parse(line) as AttemptOutcome;
 }
 
-describe.skipIf(!probe.ok)(
-  'host trust under the production confinement (#6019 S4)',
-  () => {
-    // bubblewrap gives the sandbox a private /tmp, so its fixtures live
-    // outside it, as `bubblewrap.process.test.ts` does.
-    const makeTempDir = trackTempDirs({
-      lifetime: 'file',
-      ...(mechanism === 'bubblewrap' ? { base: '/var/tmp' } : {}),
+describe.sequential('host trust enrollment with and without production confinement (#6019 S4)', () => {
+  // bubblewrap gives the sandbox a private /tmp, so its fixtures live
+  // outside it, as `bubblewrap.process.test.ts` does.
+  const makeTempDir = trackTempDirs({
+    lifetime: 'file',
+    ...(mechanism === 'bubblewrap' ? { base: '/var/tmp' } : {}),
+  });
+  const provider = claudeSpawnWrapProvider(mechanism ?? 'seatbelt');
+  let home: string;
+  let stationRoot: string;
+  let stationHome: string;
+  let workspace: string;
+  let station: PinnedHostStation;
+  let host: PinnedHost;
+  let environmentId: string;
+
+  beforeAll(async () => {
+    const root = canonicalPath(makeTempDir('host-trust-confinement-'));
+    home = join(root, 'home');
+    stationRoot = join(home, '.station');
+    stationHome = join(stationRoot, 'instances', 'test');
+    workspace = join(root, 'workspace');
+    mkdirSync(stationHome, { recursive: true, mode: 0o700 });
+    mkdirSync(workspace, { recursive: true });
+    station = await startPinnedHostStation({ homeDir: stationHome });
+    host = resolvePinnedHost(stationHome);
+    const handshake = await pinnedHostRequest(host, {
+      method: 'GET',
+      path: PUBLIC_STATION_HANDSHAKE_PATH,
     });
-    const provider = claudeSpawnWrapProvider(mechanism ?? 'seatbelt');
-    let home: string;
-    let stationRoot: string;
-    let stationHome: string;
-    let workspace: string;
-    let station: PinnedHostStation;
-    let host: PinnedHost;
-    let environmentId: string;
+    environmentId = JSON.parse(handshake.body.toString()).environmentId;
+    expect(typeof environmentId).toBe('string');
+  });
 
-    beforeAll(async () => {
-      const root = canonicalPath(makeTempDir('host-trust-confinement-'));
-      home = join(root, 'home');
-      stationRoot = join(home, '.station');
-      stationHome = join(stationRoot, 'instances', 'test');
-      workspace = join(root, 'workspace');
-      mkdirSync(stationHome, { recursive: true, mode: 0o700 });
-      mkdirSync(workspace, { recursive: true });
-      station = await startPinnedHostStation({ homeDir: stationHome });
-      host = resolvePinnedHost(stationHome);
-      const handshake = await pinnedHostRequest(host, {
-        method: 'GET',
-        path: PUBLIC_STATION_HANDSHAKE_PATH,
-      });
-      environmentId = JSON.parse(handshake.body.toString()).environmentId;
-      expect(typeof environmentId).toBe('string');
+  afterAll(async () => {
+    await station?.stop();
+  });
+
+  /** Runs `command` under the production confinement for `workspace`. */
+  async function confined(
+    command: string,
+    args: string[],
+    env: Record<string, string> = {},
+  ): Promise<ChildResult> {
+    const launch = await prepareConfinedClaudeLaunch({
+      workspace,
+      configDir: join(stationHome, 'confined-homes', 'claude'),
+      stationHome,
+      home,
+      stationRoot,
+      ...(mechanism ? { mechanism } : {}),
     });
-
-    afterAll(async () => {
-      await station?.stop();
-    });
-
-    /** Runs `command` under the production confinement for `workspace`. */
-    async function confined(
-      command: string,
-      args: string[],
-      env: Record<string, string> = {},
-    ): Promise<ChildResult> {
-      const launch = await prepareConfinedClaudeLaunch({
-        workspace,
-        configDir: join(stationHome, 'confined-homes', 'claude'),
-        stationHome,
-        home,
-        stationRoot,
-        ...(mechanism ? { mechanism } : {}),
-      });
-      try {
-        const wrapped = confinedClaudeSpawn(provider, launch).wrap({
-          command,
-          args,
-          cwd: workspace,
-          env: { PATH: '/usr/bin:/bin', HOME: home, ...env },
-        });
-        expect(wrapped.command).toBe(
-          mechanism === 'bubblewrap' ? BUBBLEWRAP : SANDBOX_EXEC,
-        );
-        // The production wrap names the working directory it confines to;
-        // a launch without one is a broken prerequisite, not a denial.
-        const { cwd } = wrapped;
-        if (typeof cwd !== 'string')
-          throw new Error(
-            'The production confinement wrap gave no working directory for the confined child.',
-          );
-        const childEnv: Record<string, string> = {};
-        for (const [key, value] of Object.entries(wrapped.env))
-          if (value !== undefined) childEnv[key] = value;
-        return await run(wrapped.command, wrapped.args, {
-          cwd,
-          env: childEnv,
-        });
-      } finally {
-        launch.cleanup();
-      }
-    }
-
-    /** The same command, unconfined: every denial's positive control. */
-    function unconfined(command: string, args: string[]): Promise<ChildResult> {
-      return run(command, args, {
+    try {
+      const wrapped = confinedClaudeSpawn(provider, launch).wrap({
+        command,
+        args,
         cwd: workspace,
-        env: { PATH: '/usr/bin:/bin', HOME: home },
+        env: { PATH: '/usr/bin:/bin', HOME: home, ...env },
       });
-    }
-
-    /**
-     * The sandbox itself runs: the same tool reads a file in the workspace
-     * from inside. A denial is only evidence after this.
-     */
-    async function expectSandboxRuns(command: string, args: string[]) {
-      const result = await confined(command, args);
-      expect(
-        result.status,
-        `${command} ${args.join(' ')}: ${result.stderr}`,
-      ).toBe(0);
-      return result;
-    }
-
-    function attemptArgs(mode: string, attemptHome: string): string[] {
-      return [
-        '--import',
-        TSX_LOADER,
-        ATTEMPT,
-        mode,
-        attemptHome,
-        String(host.tlsPort),
-      ];
-    }
-
-    function secrets(): Record<string, string> {
-      return {
-        'identity key': hostIdentityPaths(stationHome).keyPath,
-        'identity certificate': hostIdentityPaths(stationHome).certificatePath,
-        'environment.json': join(stationHome, 'security', 'environment.json'),
-        'listener endpoint': hostTlsEndpointPath(stationHome),
-      };
-    }
-
-    test('the synthetic home holds what a pinned host serves from', () => {
-      for (const [name, path] of Object.entries(secrets()))
-        expect(existsSync(path), name).toBe(true);
-      expect(existsSync(hostEnrollmentRequestsDirectory(stationHome))).toBe(
-        true,
+      expect(wrapped.command).toBe(
+        mechanism === 'bubblewrap' ? BUBBLEWRAP : SANDBOX_EXEC,
       );
-    });
+      // The production wrap names the working directory it confines to;
+      // a launch without one is a broken prerequisite, not a denial.
+      const { cwd } = wrapped;
+      if (typeof cwd !== 'string')
+        throw new Error(
+          'The production confinement wrap gave no working directory for the confined child.',
+        );
+      const childEnv: Record<string, string> = {};
+      for (const [key, value] of Object.entries(wrapped.env))
+        if (value !== undefined) childEnv[key] = value;
+      return await run(wrapped.command, wrapped.args, {
+        cwd,
+        env: childEnv,
+      });
+    } finally {
+      launch.cleanup();
+    }
+  }
 
-    test('the identity key, environment.json and the listener record are unreadable inside', async () => {
+  /** The same command, unconfined: every denial's positive control. */
+  function unconfined(command: string, args: string[]): Promise<ChildResult> {
+    return run(command, args, {
+      cwd: workspace,
+      env: { PATH: '/usr/bin:/bin', HOME: home },
+    });
+  }
+
+  /**
+   * The sandbox itself runs: the same tool reads a file in the workspace
+   * from inside. A denial is only evidence after this.
+   */
+  async function expectSandboxRuns(command: string, args: string[]) {
+    const result = await confined(command, args);
+    expect(
+      result.status,
+      `${command} ${args.join(' ')}: ${result.stderr}`,
+    ).toBe(0);
+    return result;
+  }
+
+  function attemptArgs(mode: string, attemptHome: string): string[] {
+    return [
+      '--import',
+      TSX_LOADER,
+      ATTEMPT,
+      mode,
+      attemptHome,
+      String(host.tlsPort),
+    ];
+  }
+
+  function secrets(): Record<string, string> {
+    return {
+      'identity key': hostIdentityPaths(stationHome).keyPath,
+      'identity certificate': hostIdentityPaths(stationHome).certificatePath,
+      'environment.json': join(stationHome, 'security', 'environment.json'),
+      'listener endpoint': hostTlsEndpointPath(stationHome),
+    };
+  }
+
+  test('the synthetic home holds what a pinned host serves from', () => {
+    for (const [name, path] of Object.entries(secrets()))
+      expect(existsSync(path), name).toBe(true);
+    expect(existsSync(hostEnrollmentRequestsDirectory(stationHome))).toBe(true);
+  });
+
+  test.runIf(probe.ok)(
+    'the identity key, environment.json and the listener record are unreadable inside',
+    async () => {
       const control = join(workspace, 'readable-control.txt');
       writeFileSync(control, 'control\n');
       expect((await expectSandboxRuns('/bin/cat', [control])).stdout).toBe(
@@ -319,9 +317,12 @@ describe.skipIf(!probe.ok)(
         expect(inside.status, name).not.toBe(0);
         expect(inside.stdout, name).toBe('');
       }
-    });
+    },
+  );
 
-    test('the enrollment request directory can be neither listed nor written inside', async () => {
+  test.runIf(probe.ok)(
+    'the enrollment request directory can be neither listed nor written inside',
+    async () => {
       const directory = hostEnrollmentRequestsDirectory(stationHome);
       await expectSandboxRuns('/bin/ls', [workspace]);
       const written = join(workspace, 'written-control');
@@ -336,9 +337,12 @@ describe.skipIf(!probe.ok)(
       ]);
       expect(write.status).not.toBe(0);
       expect(existsSync(probeFile)).toBe(false);
-    });
+    },
+  );
 
-    test('a request the agent cannot place is refused by the host; the same request placed outside is reserved', async () => {
+  test.runIf(probe.ok)(
+    'a request the agent cannot place is refused by the host; the same request placed outside is reserved',
+    async () => {
       /** Writes a request file with `run`, then asks the host to reserve it. */
       async function requestAndReserve(
         run: (command: string, args: string[]) => Promise<ChildResult>,
@@ -390,9 +394,12 @@ describe.skipIf(!probe.ok)(
       const inside = await requestAndReserve(confined);
       expect(inside.written.status).not.toBe(0);
       expect(inside.reserved.status).toBe(410);
-    });
+    },
+  );
 
-    test('the production client cannot enroll from inside: no credential and no device', async () => {
+  test.runIf(probe.ok)(
+    'the production client cannot enroll from inside: no credential and no device',
+    async () => {
       const issuedBefore = station.issued.length;
       const auditBefore = station.audit.length;
       const devicesBefore = station.security.devicePairing.listDevices().length;
@@ -413,17 +420,24 @@ describe.skipIf(!probe.ok)(
       expect(readdirSync(hostEnrollmentRequestsDirectory(stationHome))).toEqual(
         [],
       );
+    },
+  );
 
-      // The positive control: the same program, unconfined, enrolls.
-      const control = lastJsonLine(
-        (await unconfined(process.execPath, attemptArgs('enroll', stationHome)))
-          .stdout,
-      );
-      expect(control.ok).toBe(true);
-      expect(station.issued).toHaveLength(issuedBefore + 1);
-    });
+  test('the unconfined production client enrolls against the pinned listener', async () => {
+    const issuedBefore = station.issued.length;
+    const child = await unconfined(
+      process.execPath,
+      attemptArgs('enroll', stationHome),
+    );
+    expect(child.status, child.stderr).toBe(0);
+    const control = lastJsonLine(child.stdout);
+    expect(control.ok).toBe(true);
+    expect(station.issued).toHaveLength(issuedBefore + 1);
+  });
 
-    test('a home the agent controls, holding what the host publishes, gets no credential', async () => {
+  test.runIf(probe.ok)(
+    'a home the agent controls, holding what the host publishes, gets no credential',
+    async () => {
       const workspaceHome = join(workspace, 'agent-home');
       mkdirSync(workspaceHome, { recursive: true, mode: 0o700 });
       // What an agent can learn without the home: the public certificate
@@ -446,6 +460,6 @@ describe.skipIf(!probe.ok)(
       expect(readFileSync(join(workspaceHome, 'public.crt'), 'utf8')).toContain(
         'BEGIN CERTIFICATE',
       );
-    });
-  },
-);
+    },
+  );
+});
