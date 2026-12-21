@@ -1620,6 +1620,7 @@ describe('TaskGraphService', () => {
       allowed = false;
       internal.beforeProviderStart(command.input.threadId);
       provider();
+      return undefined;
     });
     const graph = new TaskGraphService(home, {
       resolveProjectWorkspace: () => home,
@@ -1636,6 +1637,8 @@ describe('TaskGraphService', () => {
         runtimeConfig: { provider: 'codex' },
       }),
     ).rejects.toThrow('Open Factory approval withdrawn');
+    expect(graph.readTaskView(task.id)?.status).toBe('todo');
+    expect(graph.readTaskView(task.id)?.sessionId).toBeUndefined();
     expect(dispatch).toHaveBeenCalledTimes(1);
     expect(provider).not.toHaveBeenCalled();
   });

@@ -5634,7 +5634,9 @@ export class TaskGraphService {
         throw new Error('Task dispatch reservation was superseded');
       }
       if (!permits(current))
-        throw new Error('Open Factory approval changed before dispatch.');
+        throw new TaskDispatchStartRefusedError(
+          'Open Factory approval changed before dispatch.',
+        );
       const currentReservation = current.dispatchReservation;
       if (
         currentReservation.phase !== 'pre_provider' ||
@@ -5679,7 +5681,9 @@ export class TaskGraphService {
         throw new Error('Task dispatch reservation was superseded');
       }
       if (!permits(current))
-        throw new Error('Open Factory approval changed before dispatch.');
+        throw new TaskDispatchStartRefusedError(
+          'Open Factory approval changed before dispatch.',
+        );
       const currentReservation = current.dispatchReservation;
       if (
         currentReservation.phase !== 'provider_starting' ||
@@ -5696,7 +5700,9 @@ export class TaskGraphService {
           latest.createdAt !== current.createdAt ||
           !permits(latest)
         )
-          throw new Error('Open Factory approval withdrawn.');
+          throw new TaskDispatchStartRefusedError(
+            'Open Factory approval withdrawn.',
+          );
       };
     } finally {
       await release();
