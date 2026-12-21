@@ -380,7 +380,10 @@ Keep one bounded scroll owner per region; use overscroll containment where a
 sheet should not scroll the page behind it. The outer `.app__main` frame uses
 `overflow: clip` where supported so section focus cannot pan the toolbar away;
 its explicit minimum sizes keep phone flex layouts shrinkable. Nested
-`.content-view` and region bodies retain their own scrolling. Older WebViews
+`.content-view` and region bodies retain their own scrolling. When the
+desktop grid gives Chat its own row, `.content-view` uses zero bottom
+padding and scroll padding. Reserving the row a second time can put a
+centered Settings heading behind the toolbar. Older WebViews
 keep `overflow: hidden`; preventing their programmatic frame scroll is not
 established by the Chromium checks. Apply safe-area values at the owning
 boundary, accounting for nested surfaces rather than adding the same inset to
@@ -499,7 +502,10 @@ read-only row, or one without displayable request content, shows no decision
 controls; the row opens the chat.
 
 A task opens from its row. Its work-chat disclosure stays separate. A desktop row's ⋯ menu
-appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. **New chat** floats below the Chats list, which ends above it so no row scrolls under it. This list replaces the title-triggered Chats and tasks sheet
+appears on hover or keyboard focus. Open Search from its icon or the narrow header menu. On phones, **New chat** floats
+over the Chats list. Rows scroll behind the button. Padding at the end lets
+the last row and keyboard focus clear it. This list replaces the
+title-triggered Chats and tasks sheet
 and shares the desktop Chats list's scope and history preferences. It stays mounted
 behind a conversation, retaining its search and list position. While reading a
 chat, **Chats** in Chat actions opens the same list. The phone dock centers

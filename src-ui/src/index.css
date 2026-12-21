@@ -6752,6 +6752,9 @@ button.choice-trigger:hover:not(:disabled):not([aria-disabled="true"]),
 
   .app__main:has(> [data-region]) > .main-content > .content-view {
     padding-bottom: 0;
+    /* The desktop grid already reserves the dock row. Counting it again
+       when centering a target can scroll its heading under the toolbar. */
+    scroll-padding-bottom: 0;
   }
 
   .app__main > :is([data-region="left"], [data-region="right"]) {
