@@ -4784,9 +4784,13 @@ and thread counts are recorded once), `totalMs`/`maxTotalMs`,
 event store cache's
 `projectionRefolded`/`projectionReused` and `countRefreshed`/`countReused`
 thread counts. It holds counts and durations only, never a session, user or
-thread identity. The same numbers are exported as the
-`station.orchestration.session_read_model.reads`, `.duration` and `.threads`
-OpenTelemetry metrics.
+thread identity. The OpenTelemetry metrics record each read separately rather
+than these totals. `station.orchestration.session_read_model.reads` counts
+reads by purpose and `all` or `threads` scope. `.duration` records each read's
+total and build time, and `.threads` records its thread counts. A joined read
+records zero build time and zero threads considered, with no cache outcomes.
+No metric dimension separates joined reads, so `joinedReads` appears only in
+the diagnostics totals.
 When logging is not enabled,
 the payload explicitly contains:
 
