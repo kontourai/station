@@ -130,6 +130,7 @@ export async function findMergeGroupVerdict({
   }
   return {
     verified: true,
+    runId: run.id,
     reason: `merge-group-run:${run.id}/attempt:${run.run_attempt}`,
   };
 }

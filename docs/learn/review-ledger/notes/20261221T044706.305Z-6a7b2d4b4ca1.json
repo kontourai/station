@@ -1,0 +1,7 @@
+{
+  "revision": "d0962e0587fd01ef0b26ca1a2a1c0d33d4afe100",
+
+  "notes": [
+    {"path":"docs/testing/browser-smoke.md","note":"Verified the browser smoke guide covers aborted requests. Both WebKit cancellation strings came from AbortController on a fetch GET. Failed writes, lost connections, scripts and page errors still fail the browser health check. The paired test checks the conversation after the viewer opens it and keeps both clients' health assertions.","inputs":["docs/testing/browser-smoke.md","tests/helpers/browser-health.ts"]}
+  ]
+}
