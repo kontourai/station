@@ -1,14 +1,22 @@
 import { Count } from './Count';
 
 /**
- * A count that is a lower bound: "≥ 12" to the eye, "at least 12" to a
+ * A count that is a lower bound: "≥ 12" to the eye (the sign is drawn), "at least 12" to a
  * screen reader. The one renderer for every count read from an `at-least`
  * group, a group with more to load, or a list with gaps.
  */
 export function AtLeastCount({ value }: { value: number }) {
   return (
     <>
-      <span aria-hidden="true">≥ </span>
+      {/* Drawn, not typed: no bundled font carries U+2265. */}
+      <svg aria-hidden="true" width="0.8em" height="0.8em" viewBox="0 0 12 12">
+        <path
+          d="M3 1.5 9 5 3 8.5M3 10.5h6"
+          stroke="currentColor"
+          strokeWidth="1.25"
+          fill="none"
+        />
+      </svg>{' '}
       <Count value={value} aria-hidden />
       <span className="sr-only">at least {value}</span>
     </>
