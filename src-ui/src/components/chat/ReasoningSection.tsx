@@ -152,7 +152,10 @@ export function ReasoningSection({
           {isOpen ? <ArrowDownGlyph /> : <ArrowRightGlyph />}
         </span>
       </button>
-      <LiveThought text={live ? headline : undefined} />
+      <LiveThought
+        text={live ? headline : undefined}
+        className="reasoning-section__thought"
+      />
       {isOpen && (
         <section
           id={detailsId}
@@ -172,7 +175,14 @@ export function ReasoningSection({
  * by height with its last words still on screen, so the rows below glide up
  * rather than jump. Nothing renders for a row that was never live.
  */
-export function LiveThought({ text }: { text?: string }) {
+export function LiveThought({
+  text,
+  className,
+}: {
+  text?: string;
+  /** The line's anatomy, from the row it sits under. */
+  className: string;
+}) {
   const [shown, setShown] = useState(text);
   if (text && text !== shown) setShown(text);
   if (!shown) return null;
@@ -184,7 +194,7 @@ export function LiveThought({ text }: { text?: string }) {
       aria-hidden={open ? undefined : true}
     >
       <div className="live-thought__inner">
-        <div className="live-thought__line">
+        <div className={className}>
           <span className="tool-call__glyph" aria-hidden="true">
             <BrainGlyph />
           </span>

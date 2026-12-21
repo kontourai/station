@@ -73,6 +73,13 @@
   line-height: 1.5;
 }
 
+/* The latest reasoning step's headline above a running batch's calls
+   (`LiveThought`): the agent's own words for why they are happening. */
+.tool-call-batch__thought {
+  align-items: flex-start;
+  color: var(--k-text-muted);
+}
+
 .tool-call-batch__child-progress {
   min-width: 0;
   overflow: hidden;

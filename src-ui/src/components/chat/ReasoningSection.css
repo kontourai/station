@@ -7,9 +7,10 @@
 }
 
 /* The live step's headline under a reasoning row or a running batch: the
-   agent's own words for what it is doing, two lines at most, indented under
-   the row's glyph. It folds by height (grid rows 1fr -> 0fr) when the step
-   stops being live, so what is below glides up instead of jumping. */
+   agent's own words for what it is doing, two lines at most. It folds by
+   height (grid rows 1fr -> 0fr) when the step stops being live, so what is
+   below glides up instead of jumping. The line's own anatomy is its owner's:
+   the batch draws it as one of its child rows. */
 .live-thought {
   display: grid;
   grid-template-rows: 1fr;
@@ -28,17 +29,6 @@
   overflow: hidden;
 }
 
-.live-thought__line {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  min-width: 0;
-  padding: 1px 4px 1px 22px;
-  color: var(--k-text-muted);
-  font-size: 0.85em;
-  line-height: 1.5;
-}
-
 .live-thought__text {
   display: -webkit-box;
   min-width: 0;
@@ -46,4 +36,16 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
+}
+
+/* Under a lone step's row, the thought's text starts where a batch child's
+   does (indent + glyph + gap), so the first call keeps it in place. */
+.reasoning-section__thought {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--k-space-1);
+  padding-inline: var(--k-space-5) var(--k-space-1);
+  color: var(--k-text-muted);
+  font-size: var(--st-meta);
+  line-height: 1.5;
 }

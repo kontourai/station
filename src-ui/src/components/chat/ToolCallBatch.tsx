@@ -177,7 +177,10 @@ export function ToolCallBatch<P extends ToolCallLike>({
           in full. Once the answer follows or the turn settles it folds into
           the summary. */}
       {!isOpen && (
-        <LiveThought text={live || group.inProgress ? thought : undefined} />
+        <LiveThought
+          text={live || group.inProgress ? thought : undefined}
+          className="tool-call-batch__child tool-call-batch__thought"
+        />
       )}
       {!isOpen && <LiveCallRows group={group} live={live} />}
       {!isOpen &&
