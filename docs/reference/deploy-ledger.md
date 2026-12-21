@@ -28,6 +28,7 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-21T19:44:48Z | nightly-npm | 0.13.0-nightly.20261221.50880611351 | `63d6405` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50880611351) |
 | 2026-12-21T10:47:17Z | nightly-desktop | 0.2.0-nightly.20261221.1 | `9be4dd4` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50772375716) |
 | 2026-12-21T10:47:17Z | nightly-android | 0.2.0-nightly.20261221.1 | `9be4dd4` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50772375716) |
 | 2026-12-21T09:49:04Z | nightly-npm | 0.13.0-nightly.20261221.50772375716 | `9be4dd4` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50772375716) |
@@ -696,6 +697,34 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-21T19:44:48Z · nightly-npm · 0.13.0-nightly.20261221.50880611351
+
+- Ship SHA: `63d6405436ff695dbbf1cd6006fbf0bddc84e0fb`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261221.50880611351 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `9be4dd4` ([full sha](https://github.com/kontourai/station/commit/9be4dd43a69d2cdc2e53f7982546a229518f55a0)):
+
+**Features**
+
+- [#6788](https://github.com/kontourai/station/pull/6788) feat(computer): add operator-approved Computer access through Cua Driver
+
+**Fixes**
+
+- [#6785](https://github.com/kontourai/station/pull/6785) fix(mobile): lead the sample with the conversation and keep controls clear of system bars
+- [#6777](https://github.com/kontourai/station/pull/6777) fix(projects): count retained Tasks by slug and ID before deletion
+- [#6769](https://github.com/kontourai/station/pull/6769) fix(projects): keep settings panel anchors unique and focus the labelled heading
+- [#6780](https://github.com/kontourai/station/pull/6780) fix(settings): show confirmed usage sharing choices and retry status in place
+
+**Other**
+
+- Merge commit from fork
+- [#6787](https://github.com/kontourai/station/pull/6787) test(chat): open the paired model stream before waiting for dispatch
+- [#6786](https://github.com/kontourai/station/pull/6786) test(engines): verify installer exit and retry through the Add screen
 
 ## 2026-12-21T10:47:17Z · nightly-desktop · 0.2.0-nightly.20261221.1
 

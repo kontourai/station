@@ -2888,6 +2888,19 @@ Only account setup takes a secret. Listing a slot does not
 grant its use. The server checks current authority on each request.
 See [Mobile device inspection](../guides/mobile-device-workspace.md).
 
+## Computer access
+
+`@kontourai/station-contracts/computer-access` owns `ComputerAccessStatus`,
+`ComputerHostStatus` and its `ComputerHostBlocker` codes, `ComputerWindow`,
+`ComputerAccessRequest`, `ComputerBinding`, `ComputerAgentRefusalCode` and the
+`ComputerAgentAction` union (click, scroll, and typing into an element row).
+It exports the pure `parseComputerAgentAction`, `isComputerPid`,
+`isComputerWindowId` and `compareComputerDriverVersions` helpers and the
+Settings path, request and binding lifetimes. A window id is a decimal
+string. A listed window or a binding grants nothing by itself: the server
+re-derives the caller and re-checks the binding on every call. See
+[Computer access](../guides/computer-access.md).
+
 ## Native push registration
 
 `@kontourai/station-contracts/native-push` owns the agent-activity push

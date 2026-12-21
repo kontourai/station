@@ -1,5 +1,5 @@
 {
-  "pageLocalMediaQueryCeiling": 89,
+  "pageLocalMediaQueryCeiling": 88,
   "pageLocal": {
     "src-ui/src/app-shell/view-transitions.css": {
       "count": 1,
@@ -84,10 +84,6 @@
     "src-ui/src/components/editor-controls.css": {
       "count": 1,
       "reason": "This IS the shared editor-button primitive's touch floor \u2014 the one other stylesheets defer to (station#3783 moved their copies here)."
-    },
-    "src-ui/src/components/first-run/Coachmark.css": {
-      "count": 1,
-      "reason": "First-run coachmark: its own action touch floors."
     },
     "src-ui/src/components/modals/NewProjectModal.css": {
       "count": 2,

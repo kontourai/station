@@ -1,0 +1,7 @@
+{
+  "revision": "3b591975a2d7b1c3b808a86a332026308c2c6634",
+
+  "notes": [
+    {"path":"docs/guides/computer-access.md","note":"Rechecked after the shorter Settings toggle label and sentence-case copy; behavior unchanged.","inputs":["docs/guides/computer-access.md","src-ui/src/views/settings/ComputerAccessSection.tsx","src-ui/src/views/settings/computerAccessApi.ts"]}
+  ]
+}

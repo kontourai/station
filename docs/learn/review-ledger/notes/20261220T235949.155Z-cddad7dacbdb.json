@@ -1,0 +1,7 @@
+{
+  "revision": "4deaf1aa32c76c915204d21da8bb6b161e5957d1",
+
+  "notes": [
+    {"path":"packages/shared/src/troubleshoot-playbook.md","note":"Only addition: a Computer family with the four computer_* tools.","inputs":["src-server/tools/station-control-tool-families.ts"]}
+  ]
+}

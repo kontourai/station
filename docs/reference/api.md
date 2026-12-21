@@ -678,7 +678,9 @@ refuse a body naming `lifecycle` (400).
 `GET /api/projects/:slug/deletion-preview` counts what
 `DELETE /api/projects/:slug` removes (Layouts, knowledge documents, Library
 uploads, the Project's schedules), the running chats it stops, and what it
-keeps (Tasks, chats). `DELETE` holds the Project and stops its running turns as Pause does.
+keeps (Tasks, chats). The Task count includes records saved with the Project's
+ID or slug. If a slug matches another Project's ID, the ID takes precedence.
+`DELETE` holds the Project and stops its running turns as Pause does.
 If a chat is still running at the deadline, Delete returns 409 and leaves the
 Project and schedules on hold. Retry once the chat stops. Station reads the
 Project's jobs before removing the exact revision it put on hold. A Resume,
@@ -11817,6 +11819,22 @@ Owners: [review routes](../../src-server/routes/orchestration/task-review.ts),
 [contracts](../../packages/contracts/src/task-review.ts). The
 [runtime route tests](../../src-server/runtime/routes/__tests__/runtime-routes-task-review.test.ts)
 exercise the composed runtime and plan editing.
+
+### Computer access
+
+On a personal host, `/api/computer-access/*` is the operator's own surface:
+`GET /status` (`?recheck=1` re-probes the host), `POST /settings` with exactly
+`{"enabled": boolean}`, `GET /windows`, `POST /requests/:id/approve` with
+`{pid, windowId, control}`, `POST /requests/:id/decline` and
+`POST /bindings/:id/revoke`. Every route, reads included, requires
+`terminal:operate`, a current operator credential and a person; Station's
+agent callers are refused with `person-approval-required`. The Agent side,
+`POST /api/computer-agent/:operation` (`request`, `status`, `screenshot`,
+`act`), answers 404 to anything but Station's own internal tool requests and
+re-derives a bound operator caller each time. Owners:
+[operator routes](../../src-server/routes/computer-access.ts),
+[agent routes](../../src-server/routes/computer-agent.ts). See
+[Computer access](../guides/computer-access.md).
 
 ### Device lab
 

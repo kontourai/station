@@ -13,6 +13,7 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 | Developer tools | **Advanced** | To your account when you are signed in, otherwise on this device |
 | Shared answers | **Privacy & sharing** | On this Station |
 | Browser & devices | **Advanced** | On this Station, per Project for the Browser rows |
+| Computer access | **Advanced** | On this Station (operator only) |
 | Device hosts | **Advanced** | On this Station |
 
 When Station can't load its settings, for example when you open the app
@@ -1352,6 +1353,20 @@ The agent can check the outcome using the proposal ID. After approval, the
 card shows the install in progress and then the installed version. If the
 install fails, the card says why and offers **Retry**. Agent access stays on,
 because agents control devices through the device helper.
+
+## Computer access
+
+Only the Station operator sees this section, on a personal Station. Turn on
+**Let agents ask to use a window** to let your own Agent
+sessions ask for one window at a time. It is off by default, and turning it
+off ends every approval. The section lists anything this computer still
+needs (for example Cua Driver, or an X11 session instead of Wayland) with
+**Check again**. Under **Requests**, choose **Choose window**, pick the exact
+window, optionally allow clicking, scrolling and typing, then **Approve** or
+**Decline**. Under **Approved windows**, **Watch** shows the window live with
+**Take control**, and **Stop and revoke** ends the approval.
+`/settings?view=advanced&highlight=computer-access` opens this row. See the
+[Computer access guide](https://github.com/kontourai/station/blob/main/docs/guides/computer-access.md).
 
 ## Device hosts
 

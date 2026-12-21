@@ -1,0 +1,7 @@
+{
+  "revision": "3b2909b71b6e741a40d465a7f53f284393e1df3f",
+
+  "notes": [
+    {"path":"docs/user/settings.md","note":"Added the operator-only Computer access section and its table row; checked labels, deep link and behavior against ComputerAccessSection.tsx, settings-catalog.ts, settings-pages.ts and the computer-access routes. Other rows unchanged.","inputs":["docs/user/settings.md","src-server/runtime/routes/runtime-routes.ts","src-ui/src/views/settings/settings-catalog.ts","src-ui/src/views/settings/settings-pages.ts"]}
+  ]
+}
