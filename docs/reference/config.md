@@ -142,8 +142,11 @@ additional workspace, approval, contribution, and preview settings, and the `fir
 
 ### Delegation grants
 
-Enable **Delegation grants** in **Settings → Advanced → Feature previews**.
-The host runtime settings list grants and let the operator add or revoke them.
+On a personal Station, **Settings → Permissions and safety → Guard rails and
+safety** lists grants and lets the operator add or revoke them. Hosted
+Stations do not serve the grant routes. The preview catalog keeps a
+`graduated` `delegation-grants` entry (and one for `autopilot-mode`) on hosts
+that serve them, for clients that still read it.
 Station stores them in `config/delegation-grants.json` in the instance home.
 The operator configuration endpoint is `/config/delegation-grants`. The
 general `PUT /config/app` route refuses writes to `delegationGrants`.

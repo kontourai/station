@@ -5761,53 +5761,48 @@ export function configureRuntimeRoutes(
       isOwnedOperatorDevice(request));
   let readDelegationGrants: (() => readonly DelegationGrant[]) | undefined;
   if (!hostedTenantRegistry && !isHostedTenantExecutionRequired()) {
-    const delegationGrantsPreview = context.featurePreviews.bind({
-      id: 'delegation-grants',
-      label: 'Delegation grants',
-      description: 'Manage the access granted to named delegations.',
-    });
     const delegationGrants = new DelegationGrantStore(
       context.configLoader.getProjectHomeDir(),
       context.logger,
     );
-    readDelegationGrants = () =>
-      delegationGrantsPreview.select({
-        enabled: () => delegationGrants.list(),
-        disabled: () => [],
-      });
+    readDelegationGrants = () => delegationGrants.list();
+    // Graduated 2026-12-21 with Autopilot mode: clients released before then
+    // show the grant controls only while the catalog lists these as on, and
+    // a current client reads the entries as "this host serves the routes".
+    context.featurePreviews.keepGraduated({
+      id: 'delegation-grants',
+      label: 'Delegation grants',
+      description:
+        'Now part of Settings → Permissions and safety. This switch can no longer be changed.',
+      enabled: () => true,
+    });
+    context.featurePreviews.keepGraduated({
+      id: 'autopilot-mode',
+      label: 'Autopilot mode',
+      description:
+        'Now part of Settings → Permissions and safety and the chat composer. This switch can no longer be changed.',
+      enabled: () => true,
+    });
     context.app.route(
       '/config/delegation-grants',
       createDelegationGrantRoutes(
         delegationGrants,
-        delegationGrantsPreview,
         isRequestPrincipalCurrent,
         (id) => context.orchestrationService.delegationGrantChildren(id),
         (id) => context.orchestrationService.delegationGrantPosture(id),
       ),
     );
-    const autopilotPreview = context.featurePreviews.bind({
-      id: 'autopilot-mode',
-      label: 'Autopilot mode',
-      description:
-        'Allow bounded prompt-free execution for a chat tree or all your chats across engines.',
-    });
     const autopilotGrants = new AutopilotGrantStore(
       context.configLoader.getProjectHomeDir(),
       context.logger,
     );
     context.orchestrationService.setAutopilotGrantResolver((target) =>
-      autopilotPreview
-        ? autopilotPreview.select({
-            enabled: () => autopilotGrants.activeGrantsFor(target),
-            disabled: () => [],
-          })
-        : [],
+      autopilotGrants.activeGrantsFor(target),
     );
     context.app.route(
       '/config/autopilot-grants',
       createAutopilotGrantRoutes(
         autopilotGrants,
-        autopilotPreview,
         isRequestPrincipalCurrent,
         LOCAL_OPERATOR_PRINCIPAL_ID,
         (id) => context.orchestrationService.autopilotPosture(id),

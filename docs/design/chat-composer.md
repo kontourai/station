@@ -1762,7 +1762,7 @@ default"); a context-percent meter; plus the session tab strip above. Problems:
    holds"). On a phone the meta row scrolls sideways and hides while typing on a
    short screen, so the dock's Actions sheet (⋯) repeats the meter as a
    Usage row naming the share used. It opens the chat’s Usage tab.
-   With the `autopilot-mode` Feature Preview on, desktop composes the
+   On a personal Station, desktop composes the
    **Autopilot** chip (`AutopilotPostureControl`) in the meta row rather than a
    strip above the input (2026-12-08). It reads "Autopilot" when off and
    "Autopilot · 1h left" in the caution ink when on, and its menu (a popover on

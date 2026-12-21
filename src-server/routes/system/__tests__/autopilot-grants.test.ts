@@ -10,7 +10,6 @@ import { AutopilotGrantStore } from '../../../security/autopilot-grants.js';
 import { installManagedApprovalCeiling } from '../../../security/managed-approval-ceiling.js';
 import { requiredPairingScope } from '../../../security/pairing-route-scopes.js';
 import { setRuntimeAuthenticatedRequestPrincipal } from '../../../security/runtime-request-security.js';
-import { FeaturePreviewRegistry } from '../../../services/feature-previews/feature-preview-registry.js';
 import { createLogger } from '../../../utils/logger.js';
 import { createAutopilotGrantRoutes } from '../autopilot-grants.js';
 
@@ -39,16 +38,9 @@ function setManagedMaxApprovalMode(mode: 'ask' | 'auto' | 'never' | null) {
 
 function makeHarness(options: { asAgent?: boolean } = {}) {
   const home = makeTempDir('station-autopilot-routes-');
-  const previews = new FeaturePreviewRegistry(home, logger);
-  const preview = previews.bind({
-    id: 'autopilot-mode',
-    label: 'Autopilot mode',
-    description: 'Bounded prompt-free execution.',
-  });
   const store = new AutopilotGrantStore(home, logger, { bootId: 'boot-1' });
   const routes = createAutopilotGrantRoutes(
     store,
-    preview,
     () => true,
     OWNER,
     (id) => ({
@@ -72,12 +64,7 @@ function makeHarness(options: { asAgent?: boolean } = {}) {
   } else {
     app.route('/config/autopilot-grants', withOperatorPrincipal(routes));
   }
-  return {
-    app,
-    store,
-    enable: () => previews.setEnabled('autopilot-mode', true),
-    disable: () => previews.setEnabled('autopilot-mode', false),
-  };
+  return { app, store };
 }
 
 afterEach(() => {
@@ -86,8 +73,7 @@ afterEach(() => {
 
 describe('autopilot-grants routes', () => {
   it('refuses agents on all endpoints', async () => {
-    const { app, enable } = makeHarness({ asAgent: true });
-    await enable();
+    const { app } = makeHarness({ asAgent: true });
     const res = await app.request('/config/autopilot-grants', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -104,20 +90,9 @@ describe('autopilot-grants routes', () => {
     ).toBe(403);
   });
 
-  it('gates POST behind autopilot-mode preview while retaining GET and DELETE for operator revocation', async () => {
-    const { app, enable, disable } = makeHarness();
+  it('arms a grant and keeps it inspectable and revocable by the operator', async () => {
+    const { app } = makeHarness();
 
-    const blocked = await app.request('/config/autopilot-grants', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        scope: { kind: 'user' },
-        expiry: { kind: 'duration', seconds: 600 },
-      }),
-    });
-    expect(blocked.status).toBe(404);
-
-    await enable();
     const createdRes = await app.request('/config/autopilot-grants', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -132,8 +107,6 @@ describe('autopilot-grants routes', () => {
     };
     expect(createdBody.data.ownerPrincipalId).toBe(OWNER);
 
-    // Turning the preview off blocks new POSTs, but retains inspect + revoke.
-    await disable();
     const listRes = await app.request('/config/autopilot-grants');
     expect(listRes.status).toBe(200);
     const listBody = (await listRes.json()) as { data: Array<{ id: string }> };
@@ -166,8 +139,7 @@ describe('autopilot-grants routes', () => {
   });
 
   it('refuses POST with 403 and reports managedBlocked on GET when managed approval ceiling forbids never', async () => {
-    const { app, enable } = makeHarness();
-    await enable();
+    const { app } = makeHarness();
     setManagedMaxApprovalMode('auto');
 
     const res = await app.request('/config/autopilot-grants', {
@@ -199,8 +171,7 @@ describe('autopilot-grants routes', () => {
   });
 
   it('rejects out-of-range duration seconds with 400 and registers all 5 routes in pairing scope policy', async () => {
-    const { app, enable } = makeHarness();
-    await enable();
+    const { app } = makeHarness();
     const tooShort = await app.request('/config/autopilot-grants', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
