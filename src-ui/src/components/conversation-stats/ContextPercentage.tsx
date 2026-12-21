@@ -70,20 +70,10 @@ function contextPercentage(
 }
 
 /**
- * The share of the context window a conversation uses, or `null` while it is
- * unknown: a current provider observation first, then the stats read (which
- * refetches as messages arrive). One derivation for the composer's meter and
- * the phone's Actions sheet, so the two can never disagree.
- */
-export function useContextPercentage(
-  source: ContextPercentageSource,
-): number | null {
-  return useContextMeter(source).percentage;
-}
-
-/**
- * The meter's figures: the context share (see {@link useContextPercentage})
- * and the engine-reported cost. Both come from the live observation first,
+ * The meter's figures: the share of the context window the conversation
+ * uses (`null` while unknown; a current provider observation first, then the
+ * stats read, which refetches as messages arrive) and the engine-reported
+ * cost. Both come from the live observation first,
  * then from the conversation's stats, so a reopened conversation (whose live
  * state is empty) still shows the credits its engine reported.
  */

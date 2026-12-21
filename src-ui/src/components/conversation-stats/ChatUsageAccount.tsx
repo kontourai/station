@@ -71,9 +71,7 @@ export function allowanceLeftText(window: EngineAccountUsageWindow): string {
   return `${Math.round(Math.max(0, 100 - window.usedPercent))}% left`;
 }
 
-export function chatAccountUsageView(
-  usage: EngineAccountUsage,
-): ChatAccountUsageView {
+function chatAccountUsageView(usage: EngineAccountUsage): ChatAccountUsageView {
   const windows = usage.status === 'ok' ? usage.windows : [];
   return {
     status: windows.length ? 'reported' : 'unreported',
