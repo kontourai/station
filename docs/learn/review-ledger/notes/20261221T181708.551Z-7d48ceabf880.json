@@ -1,0 +1,13 @@
+{
+  "revision": "e077588163e64e0d7b41595ef656f36cf4a05568",
+
+  "notes": [
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the Task room principal fixture and startup path. The test home keeps its existing local sign-in behavior. The pairing stub now answers the two cutover calls. The route handlers, authority checks, room recovery and request assertions stay unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-project-task-room-principal.test.ts"]},
+
+    {"path":"docs/design/task-room-agent-requests.md","note":"Reviewed the Task room principal fixture and startup path. The test home keeps its existing local sign-in behavior. The pairing stub now answers the two cutover calls. The route handlers, authority checks, room recovery and request assertions stay unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-project-task-room-principal.test.ts"]},
+
+    {"path":"docs/reference/api.md","note":"Reviewed the Task room principal fixture and startup path. The test home keeps its existing local sign-in behavior. The pairing stub now answers the two cutover calls. The route handlers, authority checks, room recovery and request assertions stay unchanged.","inputs":["src-server/runtime/routes/__tests__/runtime-routes-project-task-room-principal.test.ts"]},
+
+    {"path":"docs/architecture/module-map.md","note":"Reviewed the composed route inventory and its pairing fixture. The test home has not retired local sign-ins. The registry still checks the same HTTP and MCP inputs for send keys. No production registration or key requirement changed.","inputs":["src-server/runtime/routes/__tests__/send-route-key-inventory.test.ts"]}
+  ]
+}
