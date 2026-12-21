@@ -1294,6 +1294,12 @@ shows the same panel beside the transcript, and a narrower one puts it behind
 a chip in the dock header. The app header keeps connection health, the drawer, and the Station switcher above the dock in full screen. **Projects** has the same add control
 for creating a project, including a short first-project prompt when empty.
 
+In **Details**, **This chat and delegated work** combines recorded tokens and
+costs for the conversation and its children. The weekly limit belongs to the
+engine account shown above the bar. It covers that account across chats.
+If the provider supplies a reset time, it appears below the bar. Switching
+engines can change that allowance while earlier work stays in the chat totals.
+
 On a phone, pull down from the top of Chats or Home’s **Recent work**. Release when the ring fills. Use **Refresh chats** in **Actions for Chats** or the refresh button beside **Recent work** on Home. The list's header says only that it is refreshing, then that it is updated. In
 the dock that status is an icon with a tooltip, and Home’s header shows it on a phone. The header never says a failure. When
 a refresh fails, the rows stay under a note with their age and **Refresh** (**From 4:52 PM · Refresh**);
