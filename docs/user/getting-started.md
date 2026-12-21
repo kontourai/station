@@ -733,8 +733,8 @@ project** clears it. Home and New Chat use the same composer and pickers;
 **Runs on <Station>** sits below the message box.
 
 To add your first destination, turn on **Station Fleet** in **Settings →
-Advanced → Feature previews**. For a local desktop or launcher sign-in,
-also enable **Local task connections** on the sending Station. Choose
+Advanced → Feature previews**. On a personal Station, a local desktop or
+launcher sign-in can also connect a destination. Choose
 **Runs on → Manage fleet → Connect for tasks** and ask the receiving
 Station’s operator to approve. **Open another Station**
 lets you switch from this device. Choose **Return to New Chat** to resume

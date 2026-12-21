@@ -8201,8 +8201,8 @@ Query/cache identity includes the controlling base, authority key and enrollment
 ID. Mutations do not retry automatically; callers choose how to observe or
 reconcile their retained request. A connected result invalidates peer inventory.
 Operator authorization continues to work. For a Device, check
-`canReviewPeerEnrollment` on the sender. A missing route, disabled preview or
-refusal returns false. With **Local task connections** enabled, an eligible
+`canReviewPeerEnrollment` on the sender. A missing route, an older host's
+disabled preview or a refusal returns false. On a personal Station, an eligible
 local Device gets `awaiting-owner` with an `ownerReview` containing the decision
 ID and a distinct-origin `reviewUrl` (null for a native dialog). The browser
 needs its transaction cookie. Poll the same enrollment for the receiver's
@@ -8230,8 +8230,8 @@ without waiting for a probe. It omits an expired or future-dated success
 while refreshing in the background. A new peer or older host may omit the
 reading too. Treat missing readiness as unknown and poll the list for updates.
 
-With **Local task connections** enabled on the sender, rows read with the
-operator credential also include `removalRevision`. The SDK root exports
+On a personal Station sender, rows read with the operator credential also
+include `removalRevision`. The SDK root exports
 [`useRemovePeerCredentialMutation()`](../../packages/sdk/src/query-domains/peerEnrollments.ts). Pass `{ environmentId, removalRevision,
 requestScope }` from the reviewed entry and its original Station. The
 mutation never retries or falls back to unconditional removal. Success

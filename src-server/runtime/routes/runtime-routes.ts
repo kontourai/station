@@ -14363,12 +14363,6 @@ export function configureRuntimeRoutes(
       peerReadiness,
       !hostedTenantRegistry && !isHostedTenantExecutionRequired()
         ? new PeerEnrollmentReview(
-            context.featurePreviews.bind({
-              id: 'owner-task-connections',
-              label: 'Local task connections',
-              description:
-                'Review a new task destination in the desktop app or local browser before requesting access.',
-            }),
             context.consentChannel,
             context.environmentSecurityService,
             hostname(),

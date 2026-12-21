@@ -2940,8 +2940,8 @@ A Station peer grant is separate from the browser or native Device grant. The
 [enrollment routes](../../src-server/routes/environments/peer-credential-routes.ts)
 start, observe, complete and locally cancel a retained enrollment under
 `/api/environments/peers/enrollments`. Direct credential writes, replacement
-and removal require the operator. The **Local task connections** preview on
-personal Stations lets a home-possession Device with a current `local-grant`
+and removal require the operator. **Local task connections** on personal
+Stations let a home-possession Device with a current `local-grant`
 or `ui-bootstrap` mint request an add-only [sender review](../../src-server/routes/environments/peer-enrollment-review.ts).
 An ordinary paired Device, an agent or a Device with inventory access alone
 cannot use that path. The native dialog requires the native host. The browser

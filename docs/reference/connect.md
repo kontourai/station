@@ -620,8 +620,8 @@ The server-held peer ceremony is composed by
 [PeerEnrollmentService](../../src-server/services/peers/peer-enrollment-service.ts)
 and the [peer routes](../../src-server/routes/environments/peer-credential-routes.ts).
 The sender submits a stable UUID, exact origin and expected environment
-identity. The operator can start directly. The **Local task connections**
-preview lets a local launcher or desktop sign-in request a separate
+identity. The operator can start directly. On a personal Station, a local
+launcher or desktop sign-in can request a separate
 [review](../../src-server/routes/environments/peer-enrollment-review.ts)
 before the sender requests task access from the receiver. Only that sign-in or the operator
 can continue the resulting exchange. Proofs and exchanged bearers stay in

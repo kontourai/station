@@ -432,9 +432,8 @@ approval of that request supersedes the unsaved grant. Nothing needs removing
 on the computer. A phone's first Station, including a plain-HTTP loopback
 address, saves its approved access even though saving it selects that Station.
 
-On the sending Station, operators can choose either or both requests. To
-use a normal sign-in on that computer, enable **Local task connections** in
-**Settings → Advanced → Feature previews** on a personal Station. Open
+On the sending Station, operators can choose either or both requests. On a
+personal Station, a normal sign-in on that computer can also do this: open
 Station in the desktop app or start a browser with `station open`. Other
 sign-ins can still connect their own device.
 
@@ -484,8 +483,8 @@ To end a task connection, check both Stations.
   the **Incoming Station** entry and choose **Change access → Revoke access**.
   This stops future use of that grant. If you see a message to ask the
   operator, have them revoke it on this Station.
-- On the **sender**, the operator can choose **Manage Station → Other
-  Stations → Remove** with **Local task connections** enabled. Check the name
+- On the **sender** (a personal Station), the operator can choose **Manage
+  Station → Other Stations → Remove**. Check the name
   and address before confirming. This forgets the stored credential here.
   The receiver's grant, saved SSH profile and this device's own sign-in
   are separate.

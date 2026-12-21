@@ -11207,10 +11207,11 @@ operator sign-in is configured.
 
 At `/api/environments/peers/enrollments`, GET checks this sign-in's ability to
 start a task connection (`data.canEnroll`). An operator can start one directly.
-On a personal Station with **Local task connections** enabled, a sign-in minted
-by the desktop app or local launcher can POST a destination for review. Until
-the operator approves it, status is `awaiting-owner`. A disabled preview
-answers Device requests with 404 and `feature_preview_disabled`. An ineligible
+On a personal Station, a sign-in minted by the desktop app or local launcher
+can POST a destination for review. Until the operator approves it, status is
+`awaiting-owner`. A host released before the **Local task connections**
+preview graduated (2026-12-21) answers Device requests with 404 and
+`feature_preview_disabled` while that preview is off. An ineligible
 Device cannot use an enrollment ID as a grant. The response never returns the
 exchange proof or outbound bearer. See [the SDK route and lifecycle contract](sdk.md#station-peer-enrollment)
 and [the trust boundary](../security/remote-access-threat-model.md#server-owned-station-peer-enrollment).
