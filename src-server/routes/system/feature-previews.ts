@@ -1,10 +1,6 @@
 import { EXTERNAL_SESSION_HISTORY_PREVIEW } from '@kontourai/station-contracts/orchestration';
 import { Hono } from 'hono';
 import {
-  FeaturePreviewDisabledError,
-  requireFeaturePreview,
-} from '../../services/feature-previews/feature-preview-refusal.js';
-import {
   FeaturePreviewNotOfferedError,
   type FeaturePreviewRegistry,
 } from '../../services/feature-previews/feature-preview-registry.js';
@@ -184,6 +180,7 @@ export function createFeaturePreviewRoutes(
     coordinatorNotes = false,
     externalSessionHistory,
     chatLogRequests,
+    desktopNearbyDiscovery,
   }: {
     hostSettings?: boolean;
     /** Not a shared tenant: this Station serves the Browser and Device panes. */
@@ -206,6 +203,8 @@ export function createFeaturePreviewRoutes(
      * never offer; Settings shows the setting only beside this entry.
      */
     chatLogRequests?: () => Promise<boolean>;
+    /** Reads the saved `desktopNearbyDiscovery` setting (default off). */
+    desktopNearbyDiscovery?: () => Promise<boolean>;
   } = {},
 ) {
   const app = new Hono();
@@ -277,31 +276,35 @@ export function createFeaturePreviewRoutes(
         ]
       : []),
   ];
-  const desktopNearby = previews.bind({
-    id: 'desktop-nearby',
-    label: 'Desktop Nearby discovery',
-    description:
-      'Allow a connected Windows or macOS desktop app to browse local-network Station advertisements for a bounded foreground request. Results still require explicit pairing.',
-  });
   previews.bind({
     id: 'permissions-preview',
     label: 'Preview approval modes',
     description: 'See which saved approval mode a new chat would start with.',
   });
 
-  app.get('/desktop-nearby/admission', (c) => {
+  // The desktop app's admission check, at the path desktop apps released
+  // while this was the `desktop-nearby` preview still call. It now reads the
+  // `desktopNearbyDiscovery` setting; off, unset or unreadable refuses.
+  app.get('/desktop-nearby/admission', async (c) => {
+    let enabled = false;
     try {
-      requireFeaturePreview(
-        desktopNearby,
-        'desktop-nearby',
-        'Desktop Nearby discovery',
-      );
-      return c.json({ success: true, data: { enabled: true } });
+      enabled = (await desktopNearbyDiscovery?.()) === true;
     } catch (error) {
-      if (error instanceof FeaturePreviewDisabledError)
-        return c.json(error.refusal, 404);
-      throw error;
+      logger.warn('Failed to read the Desktop Nearby discovery setting', {
+        error,
+      });
     }
+    return enabled
+      ? c.json({ success: true, data: { enabled: true } })
+      : c.json(
+          {
+            success: false,
+            code: 'desktop_nearby_off',
+            error:
+              'Turn on Desktop Nearby discovery in Settings → Host options on this Station.',
+          },
+          404,
+        );
   });
 
   app.get('/', async (c) => {

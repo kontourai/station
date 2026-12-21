@@ -4263,6 +4263,9 @@ export function configureRuntimeRoutes(
         : async () =>
             (await context.configLoader.loadAppConfig())
               .chatServerLogApproval === true,
+      desktopNearbyDiscovery: async () =>
+        (await context.configLoader.loadAppConfig()).desktopNearbyDiscovery ===
+        true,
     }),
   );
   // #2144 slice 5: the agent-facing settings deep-link registry. Its own
@@ -5040,25 +5043,21 @@ export function configureRuntimeRoutes(
   const boards = new BoardStore(
     join(context.configLoader.getProjectHomeDir(), 'boards'),
   );
-  const retentionPreview = isHostedTenantExecutionRequired()
-    ? undefined
-    : context.featurePreviews.bind({
-        id: 'conversation-retention',
-        label: 'Conversation database retention',
-        description:
-          'Move older settled conversations to local archive storage. Database compaction can briefly increase disk activity.',
-      });
-  if (retentionPreview && context.timers && context.orchestrationEventStore) {
+  // The `conversationRetention` setting (default off; it replaced the
+  // `conversation-retention` preview on 2026-12-21), read before every pass.
+  if (
+    !isHostedTenantExecutionRequired() &&
+    context.timers &&
+    context.orchestrationEventStore
+  ) {
     const store = context.orchestrationEventStore;
     store.onClosing(
       startConversationRetention({
         store,
         path: store.databasePath,
         enabled: () =>
-          retentionPreview.select({
-            enabled: () => true,
-            disabled: () => false,
-          }),
+          (context.getLiveAppConfig?.() ?? context.appConfig)
+            .conversationRetention === true,
         idle: () =>
           context.orchestrationService.isConversationMaintenanceIdle(),
         runtimeBlocker: () => {

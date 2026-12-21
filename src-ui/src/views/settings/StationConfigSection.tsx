@@ -72,6 +72,8 @@ export const STATION_SETTING_KEYS_BY_SECTION = {
     'mcpUiHost',
     'surfaceTrustFromVeritasEvidence',
     'attachedSessionsOutsideProjects',
+    'conversationRetention',
+    'desktopNearbyDiscovery',
     'mobileDeviceHubUrl',
     'androidSdkPath',
     'javaHomePath',

@@ -676,6 +676,20 @@ const SETTINGS_CATALOG_SOURCE = [
     configKeys: ['attachedSessionsOutsideProjects'],
   },
   {
+    id: 'conversation-retention',
+    title: 'Archive older conversations',
+    section: 'host-runtime',
+    keywords: ['retention database archive sqlite compaction disk'],
+    configKeys: ['conversationRetention'],
+  },
+  {
+    id: 'desktop-nearby-discovery',
+    title: 'Desktop Nearby discovery',
+    section: 'host-runtime',
+    keywords: ['nearby local network bonjour mdns find stations desktop'],
+    configKeys: ['desktopNearbyDiscovery'],
+  },
+  {
     id: 'external-session-history',
     title: 'Third-party history',
     section: 'host-runtime',

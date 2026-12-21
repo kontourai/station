@@ -7,7 +7,10 @@ import {
   FeaturePreviewRegistry,
   featurePreviewStatePath,
 } from '../feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../retired-preview-choices.js';
+import {
+  liftChatServerLogApprovalChoice,
+  liftDecember21PreviewChoices,
+} from '../retired-preview-choices.js';
 
 vi.mock(
   '@kontourai/station-shared/lifecycle-events',
@@ -126,4 +129,71 @@ test('a setting the operator already saved is kept when the marker write was int
     'lifted',
   );
   expect(storedSetting(home)).toBe(false);
+});
+
+/** A home whose older build saved these choices through its own previews. */
+async function homeWithSavedChoices(choices: Record<string, boolean>) {
+  const home = makeTempDir('station-retired-preview-');
+  const olderBuild = new FeaturePreviewRegistry(home, logger);
+  for (const [id, enabled] of Object.entries(choices)) {
+    olderBuild.bind({ id, label: id, description: 'Older build.' });
+    await olderBuild.setEnabled(id, enabled);
+  }
+  const configLoader = new ConfigLoader({ projectHomeDir: home });
+  loaders.push(configLoader);
+  return { home, configLoader };
+}
+const storedConfig = (home: string): Record<string, unknown> => {
+  const path = join(home, 'config', 'app.json');
+  return existsSync(path) ? JSON.parse(readFileSync(path, 'utf-8')) : {};
+};
+const savedChoices = (home: string): Record<string, unknown> =>
+  existsSync(featurePreviewStatePath(home))
+    ? JSON.parse(readFileSync(featurePreviewStatePath(home), 'utf-8'))
+    : {};
+
+test.each([
+  ['conversation-retention', 'conversationRetention'],
+  ['desktop-nearby', 'desktopNearbyDiscovery'],
+] as const)(
+  'a saved "on" for %s turns %s on once, and clearing it later keeps it off',
+  async (previewId, key) => {
+    const { home, configLoader } = await homeWithSavedChoices({
+      [previewId]: true,
+    });
+    const warn = vi.fn();
+    await liftDecember21PreviewChoices(home, configLoader, warn);
+    expect(storedConfig(home)[key]).toBe(true);
+    expect(savedChoices(home)[previewId]).toEqual({
+      enabled: true,
+      migratedTo: key,
+    });
+    await configLoader.updateAppConfig({ [key]: undefined });
+    await liftDecember21PreviewChoices(home, configLoader, warn);
+    expect(storedConfig(home)[key]).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
+  },
+);
+
+test('a saved "off", or no saved choice, leaves both new settings at their default (off)', async () => {
+  const { home, configLoader } = await homeWithSavedChoices({
+    'conversation-retention': false,
+  });
+  await liftDecember21PreviewChoices(home, configLoader, vi.fn());
+  expect(storedConfig(home).conversationRetention).toBeUndefined();
+  expect(storedConfig(home).desktopNearbyDiscovery).toBeUndefined();
+  expect(savedChoices(home)['conversation-retention']).toEqual({
+    enabled: false,
+    migratedTo: 'conversationRetention',
+  });
+  expect(savedChoices(home)['desktop-nearby']).toBeUndefined();
+});
+
+test('a setting saved before the first start keeps its value over a saved preview "on"', async () => {
+  const { home, configLoader } = await homeWithSavedChoices({
+    'desktop-nearby': true,
+  });
+  await configLoader.updateAppConfig({ desktopNearbyDiscovery: false });
+  await liftDecember21PreviewChoices(home, configLoader, vi.fn());
+  expect(storedConfig(home).desktopNearbyDiscovery).toBe(false);
 });

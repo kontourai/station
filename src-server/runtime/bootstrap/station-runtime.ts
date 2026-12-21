@@ -253,7 +253,10 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
+import {
+  liftChatServerLogApprovalChoice,
+  liftDecember21PreviewChoices,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -5456,6 +5459,13 @@ export class StationRuntime {
                 { error },
               );
             });
+            // Conversation database retention and Desktop Nearby discovery
+            // became default-off settings on 2026-12-21.
+            await liftDecember21PreviewChoices(
+              projectHomeDir,
+              this.configLoader,
+              (message, error) => this.logger.warn(message, { error }),
+            );
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're

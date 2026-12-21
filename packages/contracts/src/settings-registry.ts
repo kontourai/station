@@ -620,6 +620,31 @@ export const APP_SETTINGS_REGISTRY = [
     defaultValue: true,
   }),
   defineSetting({
+    key: 'conversationRetention',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Archive older conversations',
+    help: 'Moves older settled conversations into a local archive while Station is idle. Archived conversations stay readable.',
+    // Read before every pass of the retention job (runtime-routes.ts
+    // `startConversationRetention`); personal Stations only.
+    description:
+      'Move settled conversations past the retention window (30 days unless the host sets another) into a local archive on this Station while it is idle. Uses disk space; compaction briefly increases disk activity. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'desktopNearbyDiscovery',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Desktop Nearby discovery',
+    help: 'A connected Windows or macOS desktop app can look for Stations on your local network when you connect a Station.',
+    // Read on every `/api/feature-previews/desktop-nearby/admission` request
+    // (feature-previews.ts); the desktop app asks when its Stations dialog
+    // or Connect a Station opens.
+    description:
+      'Let a connected Windows or macOS desktop app look for Stations on the local network for a few seconds when you connect a Station. Results still need pairing. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
     key: 'knowledgeStores',
     scope: 'station',
     descriptor: { kind: 'boolean' },

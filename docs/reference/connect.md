@@ -1331,8 +1331,9 @@ the panel shows with that status; macOS desktop names System Settings ›
 Privacy & Security › Local Network for denied access.
 
 Trusted Windows and macOS Tauri shells register the native DNS-SD provider and separately
-check the selected authorized controller's default-off `desktop-nearby` Feature
-Preview before preparation and browsing. The provider's `available()` check asks
+check the selected authorized controller's default-off `desktopNearbyDiscovery`
+setting (formerly the `desktop-nearby` Feature Preview) through its admission
+route before preparation and browsing. The provider's `available()` check asks
 the same admission when a hosting surface opens or the selected Station changes;
 the Nearby entry point stays hidden until it answers yes.
 The browse window is five seconds with up to 1.5 seconds for confirmed shutdown;

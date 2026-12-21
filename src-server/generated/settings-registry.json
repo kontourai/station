@@ -408,6 +408,24 @@
       "configKey": "attachedSessionsOutsideProjects"
     },
     {
+      "id": "conversation-retention",
+      "label": "Archive older conversations",
+      "help": "Moves older settled conversations into a local archive while Station is idle. Archived conversations stay readable.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=conversation-retention",
+      "configKey": "conversationRetention"
+    },
+    {
+      "id": "desktop-nearby-discovery",
+      "label": "Desktop Nearby discovery",
+      "help": "A connected Windows or macOS desktop app can look for Stations on your local network when you connect a Station.",
+      "scope": "station",
+      "section": "host-runtime",
+      "route": "/settings?view=host-runtime&highlight=desktop-nearby-discovery",
+      "configKey": "desktopNearbyDiscovery"
+    },
+    {
       "id": "external-session-history",
       "label": "Third-party history",
       "scope": "informational",

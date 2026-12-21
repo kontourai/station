@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, test, vi } from 'vitest';
@@ -56,31 +56,49 @@ afterEach(() => {
 });
 
 describe('feature preview routes', () => {
-  test('admits desktop browsing only for the live enabled preview and refuses unreadable state', async () => {
+  test('admits desktop browsing only while the live setting is on, and refuses it unset or unreadable', async () => {
     const registry = registryWithConsumer();
-    const app = createFeaturePreviewRoutes(registry, logger);
-    const admission = () => app.request('/desktop-nearby/admission');
-    const disabled = await admission();
-    expect(disabled.status).toBe(404);
-    expect(await disabled.json()).toMatchObject({
-      code: 'feature_preview_disabled',
-      previewId: 'desktop-nearby',
+    let setting: boolean | undefined | Error;
+    const app = createFeaturePreviewRoutes(registry, logger, {
+      desktopNearbyDiscovery: async () => {
+        if (setting instanceof Error) throw setting;
+        return setting === true;
+      },
     });
-    await registry.setEnabled('desktop-nearby', true);
+    const admission = () => app.request('/desktop-nearby/admission');
+    const refused = {
+      success: false,
+      code: 'desktop_nearby_off',
+      error:
+        'Turn on Desktop Nearby discovery in Settings → Host options on this Station.',
+    };
+    // Default off: a new install never admits browsing.
+    const unset = await admission();
+    expect(unset.status).toBe(404);
+    expect(await unset.json()).toEqual(refused);
+    setting = true;
     const enabled = await admission();
     expect(enabled.status).toBe(200);
     expect(await enabled.json()).toEqual({
       success: true,
       data: { enabled: true },
     });
-    await registry.setEnabled('desktop-nearby', false);
+    setting = false;
     expect((await admission()).status).toBe(404);
-    await registry.setEnabled('desktop-nearby', true);
-    writeFileSync(
-      join(directories.at(-1)!, 'config', 'feature-previews.json'),
-      '{broken',
+    setting = new Error('unreadable app.json');
+    expect((await admission()).status).toBe(404);
+    // A composition that reads no setting refuses too.
+    expect(
+      (
+        await createFeaturePreviewRoutes(registry, logger).request(
+          '/desktop-nearby/admission',
+        )
+      ).status,
+    ).toBe(404);
+    // The retired preview is no longer a switch.
+    await expect(registry.setEnabled('desktop-nearby', true)).rejects.toThrow(
+      'is not currently offered',
     );
-    expect((await admission()).status).toBe(404);
   });
 
   test('a client from before Guided engine setup graduated still finds its preview on, and cannot change it', async () => {
