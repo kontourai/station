@@ -2797,7 +2797,10 @@ const galleryInventory = JSON.parse(
     join(process.cwd(), 'tests/fixtures/gallery-session-inventory.json'),
     'utf8',
   ),
-) as { inventory: unknown; input: { input: { prompt: string } } };
+) as {
+  inventory: { scope: unknown; groups: { id: string }[] };
+  input: { input: { prompt: string } };
+};
 
 /**
  * Chat inventory's item drill-down (#4169) at 390 and 1440, dark and light,
