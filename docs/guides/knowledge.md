@@ -1453,8 +1453,11 @@ alone does not configure the Station process's graph connection.
 
 The Meeting Notes example starts with all personal and active Project
 stores. Choose one under **Search scope** to narrow the search. **Ask**
-returns excerpts with a title, category and relevance score. It does not
-generate an answer. **View source record** waits for a fresh read before
+returns excerpts with a title, category and relevance score. When the
+submitted phrase occurs on just one line of a longer excerpt, Ask shows
+that line first. Choose **Full excerpt** to see the surrounding text.
+Ask quotes the source without generating an answer.
+**View source record** waits for a fresh read before
 showing the full text. If the read fails, choose **Retry** to check again.
 
 Changing the scope clears the results and closes the record. When
