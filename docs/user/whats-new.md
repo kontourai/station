@@ -4,6 +4,17 @@ Nightly publications record what changed since the previous ship on that channel
 
 ## 2026-12-21
 
+Nightly desktop `0.2.0-nightly.20261221.1` · Nightly for Android `0.2.0-nightly.20261221.1` · Nightly npm package `0.13.0-nightly.20261221.50772375716`
+
+[`9be4dd4`](https://github.com/kontourai/station/commit/9be4dd43a69d2cdc2e53f7982546a229518f55a0)
+
+### Features
+
+- [#6796](https://github.com/kontourai/station/pull/6796) feat(desktop): use the pinned local listener for native reads and plugin assets
+- [#6795](https://github.com/kontourai/station/pull/6795) feat(scripts): allow a bounded seed deadline for busy server scenarios
+
+## 2026-12-21
+
 Nightly desktop `0.2.0-nightly.20261221` · Nightly for Android `0.2.0-nightly.20261221` · Nightly npm package `0.13.0-nightly.20261221.50715898295`
 
 [`0512e95`](https://github.com/kontourai/station/commit/0512e9553f49b619eb4b748ff83474a7556904f8)
@@ -148,29 +159,3 @@ Nightly npm package `0.13.0-nightly.20261218.50407217821`
 ### Features
 
 - [#6357](https://github.com/kontourai/station/pull/6357) feat(sharing): add opt-in Task presence and shared answer review
-
-## 2026-12-18
-
-Nightly npm package `0.13.0-nightly.20261218.50369460729`
-
-[`bc29961`](https://github.com/kontourai/station/commit/bc299611b562db0044070b9e56faa37365bcee66)
-
-### Features
-
-- [#6575](https://github.com/kontourai/station/pull/6575) feat(chat): bring the shared Agent & model picker to compact replies
-- [#6593](https://github.com/kontourai/station/pull/6593) feat: replay reviewed Open Factory benchmark cases and compare model runs
-- [#6669](https://github.com/kontourai/station/pull/6669) feat(tasks): rehearse Open Factory Blueprints with operator-only human gates
-- [#6592](https://github.com/kontourai/station/pull/6592) feat: review and exchange Open Factory benchmark cases from done Tasks
-- [#6616](https://github.com/kontourai/station/pull/6616) feat(chat): rank composer menu results and detect /, @, # at the caret
-- [#6324](https://github.com/kontourai/station/pull/6324) feat(fleet): review connections, place Project work and resume chats on their Station
-- [#6649](https://github.com/kontourai/station/pull/6649) feat(runtime): record VoltAgent framework route hits and own the Hono app type
-
-### Fixes
-
-- [#6670](https://github.com/kontourai/station/pull/6670) fix(previews): correct eight preview reviews' defects and record their decisions
-- [#6673](https://github.com/kontourai/station/pull/6673) fix(ci): install Python for node-pty builds in Playwright jobs
-- [#6652](https://github.com/kontourai/station/pull/6652) fix(server): isolate Station credentials from child workloads and sandboxed commands
-- [#6570](https://github.com/kontourai/station/pull/6570) fix(apps): show installed app icons and setup actions
-- [#6664](https://github.com/kontourai/station/pull/6664) fix(previews): correct five preview defects and record their reviews
-- [#6611](https://github.com/kontourai/station/pull/6611) fix(chat): admit read_conversation for the reference link the composer sends
-- [#6663](https://github.com/kontourai/station/pull/6663) fix: fully close six validated backlog issues (round 2)

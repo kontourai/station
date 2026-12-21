@@ -1,0 +1,7 @@
+{
+  "revision": "d97631cd5bbc994be7956302b5b867e28115659b",
+
+  "notes": [
+    {"path":"docs/guides/testing.md","note":"Reviewed the weekly runner after separating the registry release from the temporary directory and binary path. Pinned and current Claude and Codex still use isolated platform installs with lifecycle scripts disabled. All four real binaries passed denial, resume and interrupt checks.","inputs":["scripts/engine-compatibility.mjs"]}
+  ]
+}
