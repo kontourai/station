@@ -640,12 +640,12 @@
     {
       "path": "docs/learn/media/agent-efficiency-usage.png",
       "kind": "image",
-      "digest": "0bb86aa091669a95f24137fc10ae4acd658901ebe32c27212d1a3d1c5f7364a9",
-      "alt": "Usage rollup with incomplete coverage and separately attributed reported cost.",
-      "caption": "Controlled usage fixture; no live billing qualification.",
+      "digest": "e6814b6e31875b97f99e7eba956209b50630afcb20ea70fe48a5d68cb058a2cc",
+      "alt": "Usage across Stations shows incomplete coverage, a reported cost of 0.3700 USD and no receipts on this page.",
+      "caption": "The 14-day totals and Task outcome remain visible on an empty receipt page. This example uses synthetic data.",
       "scenario": "Bounded agent work review",
-      "evidence": "Local-file Chromium render of the captured components/CSS with controlled canonical owner DTOs; source bytes match committed 4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514. Inspected 390/1440 widths and both themes without horizontal overflow/page errors. Learning comparison panels compose granted/refused states of the SAME component, not code-revision comparisons. Hono/SDK tests separately establish authorization/cache behavior. No live account, provider, installed/native or Windows acceptance. See agent-efficiency-captures.json for hashes and scope.",
-      "capturedRevision": "4e6e41b700af7bcfd1c6bf78b2b42b7b7bcf8514",
+      "evidence": "Chromium capture of the Across Stations view in an isolated Station production build at 1f01fbcfbc. A temporary Playwright harness supplied a partial coverage response with synthetic provider and Task totals, an empty receipt page and estimates off. The light desktop crop shows both tables. At 390 CSS pixels the tables scroll horizontally within the panel. No live account, provider, billing or native verification. See agent-efficiency-captures.json for sources.",
+      "capturedRevision": "1f01fbcfbc611b81a76c5f5b406c9a4bec514116",
       "documents": [
         "docs/guides/agent-efficiency.md"
       ]
