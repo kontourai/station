@@ -620,20 +620,48 @@ fn local_running(layout: &Path) -> Running {
     }
 }
 
+/// The host a selection runs: what "Restart to apply" compares. No
+/// selection is the app's own channel, as a channel selection for that
+/// channel is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+enum Target {
+    Channel(String),
+    Pinned { channel: String, version: String },
+    Local(PathBuf),
+}
+
+fn target_of(app_channel: &str, selection: Option<&Selection>) -> Target {
+    match selection {
+        None => Target::Channel(app_channel.to_owned()),
+        Some(Selection::Channel { channel }) => Target::Channel((*channel).to_owned()),
+        Some(Selection::PinnedVersion { channel, version }) => Target::Pinned {
+            channel: (*channel).to_owned(),
+            version: version.clone(),
+        },
+        Some(Selection::LocalCheckout { checkout }) => Target::Local(checkout.clone()),
+    }
+}
+
 /// Managed for every managed-host launch, so diagnostics and labels read one
 /// startup fact. A pinned host keeps its install lock here, never in
 /// `InstalledHost` state, so the update supervisor cannot stage over it.
 pub(super) struct Active {
     base: PathBuf,
     app_channel: &'static str,
+    /// What this launch applied, recorded at startup: never re-read from a
+    /// later saved choice.
+    applied: Target,
     running: Option<Running>,
     _pinned: Option<InstalledHost>,
     operation: std::sync::Mutex<()>,
 }
 
 impl Active {
+    /// The app's own channel and no running host until a launch says
+    /// otherwise. Reads nothing.
     pub(super) fn new(base: PathBuf, app_channel: &'static str) -> Self {
         Self {
+            applied: Target::Channel(app_channel.to_owned()),
             base,
             app_channel,
             running: None,
@@ -642,7 +670,25 @@ impl Active {
         }
     }
 
+    /// A launch with no host yet (local setup not done) for the channel
+    /// startup already chose, which a saved channel override may make
+    /// another than the app's. Reads nothing.
+    pub(super) fn without_host(mut self, channel: &'static str) -> Self {
+        self.applied = Target::Channel(channel.to_owned());
+        self
+    }
+
+    /// The explicit selection this launch prepared.
+    fn applying(mut self, selection: &Selection) -> Self {
+        self.applied = target_of(self.app_channel, Some(selection));
+        self
+    }
+
+    /// The verified host this launch runs, from its own root.
     pub(super) fn verified(mut self, root: &Path) -> Self {
+        if let Some(channel) = root.file_name().and_then(|name| name.to_str()) {
+            self.applied = Target::Channel(channel.to_owned());
+        }
         self.running = Some(verified_running(root, Source::VerifiedPointer));
         self
     }
@@ -660,7 +706,8 @@ pub(super) fn prepare(
     if background_chosen(base) {
         return Err(BACKGROUND);
     }
-    let mut active = Active::new(base.to_owned(), app_channel);
+    // The selection this launch runs, whatever the record says later.
+    let mut active = Active::new(base.to_owned(), app_channel).applying(selection);
     match selection {
         Selection::PinnedVersion { channel, version } => {
             let root = pinned_root(base, channel, version);
@@ -795,26 +842,18 @@ fn supervisor<R: tauri::Runtime>(app: &tauri::AppHandle<R>) -> &'static str {
     }
 }
 
-fn running_matches(running: Option<&Running>, selection: Option<&Selection>) -> bool {
-    match (running.map(|r| r.source), selection) {
-        (None, None) => true,
-        (Some(Source::VerifiedPointer), None) => true,
-        (Some(Source::VerifiedPointer), Some(Selection::Channel { channel })) => {
-            running.and_then(|r| r.channel.as_deref()) == Some(channel)
-        }
-        (Some(Source::PinnedVersion), Some(Selection::PinnedVersion { version, .. })) => {
-            running.and_then(|r| r.version.as_deref()) == Some(version.as_str())
-        }
-        (Some(Source::LocalCheckout), Some(Selection::LocalCheckout { .. })) => true,
-        _ => false,
-    }
+/// Whether the saved choice names another host than this launch runs:
+/// another checkout, version or channel, including a reset to the app's
+/// channel from another one.
+fn restart_required(active: &Active, selection: Option<&Selection>) -> bool {
+    target_of(active.app_channel, selection) != active.applied
 }
 
 fn view<R: tauri::Runtime>(app: &tauri::AppHandle<R>, active: &Active, saved: Saved) -> View {
     let selection = saved.enabled.then_some(saved.selection).flatten();
     View {
         enabled: saved.enabled,
-        restart_required: !running_matches(active.running.as_ref(), selection.as_ref()),
+        restart_required: restart_required(active, selection.as_ref()),
         selection,
         label: active
             .running
@@ -1526,14 +1565,70 @@ mod tests {
                 min_client_protocol: Some(3),
             }
         );
-        assert!(running_matches(
-            Some(&running),
-            Some(&Selection::PinnedVersion {
-                channel: "nightly",
-                version: "0.14.0-nightly.3".into()
-            })
-        ));
-        assert!(!running_matches(Some(&running), None));
+    }
+
+    #[test]
+    fn restart_is_required_exactly_when_the_saved_choice_names_another_host() {
+        let temp = tempfile::tempdir().unwrap();
+        let base = temp.path().join("managed-host");
+        let checkout = |name: &str| {
+            let dir = temp.path().join(name);
+            fs::create_dir(&dir).unwrap();
+            fs::write(dir.join("package.json"), b"{}").unwrap();
+            layout(&dir);
+            dunce::canonicalize(dir).unwrap()
+        };
+        let (a, b) = (checkout("a"), checkout("b"));
+        let local = |checkout: &PathBuf| Selection::LocalCheckout {
+            checkout: checkout.clone(),
+        };
+        let channel = |channel| Selection::Channel { channel };
+        let pinned = |version: &str| Selection::PinnedVersion {
+            channel: "stable",
+            version: version.into(),
+        };
+
+        // A launch of checkout A, through the production startup path.
+        let (_, running_a) = prepare(&base, "stable", &local(&a)).unwrap();
+        assert!(!restart_required(&running_a, Some(&local(&a))));
+        assert!(restart_required(&running_a, Some(&local(&b))));
+        assert!(restart_required(&running_a, None));
+        assert!(restart_required(&running_a, Some(&channel("stable"))));
+
+        // A launch of the verified Stable host (the app's channel).
+        let stable = Active::new(base.clone(), "stable").verified(&base.join("stable"));
+        assert!(!restart_required(&stable, None));
+        assert!(!restart_required(&stable, Some(&channel("stable"))));
+        assert!(restart_required(&stable, Some(&channel("nightly"))));
+        assert!(restart_required(&stable, Some(&local(&a))));
+        assert!(restart_required(&stable, Some(&pinned("0.12.0"))));
+
+        // A launch of the Nightly host under a Stable app: a reset to the
+        // app's own channel still needs a restart.
+        let nightly = Active::new(base.clone(), "stable").verified(&base.join("nightly"));
+        assert!(restart_required(&nightly, None));
+        assert!(restart_required(&nightly, Some(&channel("stable"))));
+        assert!(!restart_required(&nightly, Some(&channel("nightly"))));
+
+        // A pinned launch, as `prepare` records it once the pinned host
+        // verified (which needs an installed release, not available here).
+        let pinned_launch = Active::new(base.clone(), "stable").applying(&pinned("0.12.0"));
+        assert!(!restart_required(&pinned_launch, Some(&pinned("0.12.0"))));
+        assert!(restart_required(&pinned_launch, Some(&pinned("0.12.1"))));
+        assert!(restart_required(&pinned_launch, None));
+
+        // A launch with no host (local setup not done): the channel startup
+        // chose, the app's own unless a saved override picked another.
+        let client = Active::new(base.clone(), "stable").without_host("stable");
+        assert!(!restart_required(&client, None));
+        assert!(!restart_required(&client, Some(&channel("stable"))));
+        assert!(restart_required(&client, Some(&channel("nightly"))));
+        // A saved Nightly override under a Stable app: keeping it needs no
+        // restart, and a reset to the app's channel does.
+        let overridden = Active::new(base.clone(), "stable").without_host("nightly");
+        assert!(!restart_required(&overridden, Some(&channel("nightly"))));
+        assert!(restart_required(&overridden, None));
+        assert!(restart_required(&overridden, Some(&channel("stable"))));
     }
 
     #[test]

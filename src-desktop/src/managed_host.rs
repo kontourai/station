@@ -627,7 +627,7 @@ pub(super) fn start(
         Err(reason) => return refuse(&app, reason),
     };
     if !installed && explicit.is_none() && !pending {
-        app.manage(developer::Active::new(base.clone(), app_channel));
+        app.manage(developer::Active::new(base.clone(), app_channel).without_host(channel));
         // #6022: the same lifetime contract before first setup; with no
         // verified host every switch refuses.
         app.manage(super::host_lifecycle::app::LifecycleState::new(
@@ -699,7 +699,9 @@ pub(super) fn start(
                     // Another root's trial is settled and no host is installed
                     // here: continue as the client-only session would have.
                     Ok(Launch::Client) => {
-                        main.manage(developer::Active::new(base, app_channel));
+                        main.manage(
+                            developer::Active::new(base, app_channel).without_host(channel),
+                        );
                         // #6022: the same lifetime contract before first
                         // setup; with no verified host every switch refuses.
                         main.manage(super::host_lifecycle::app::LifecycleState::new(

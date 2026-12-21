@@ -8,6 +8,7 @@ import {
   type DeveloperHostChannel,
   type DeveloperHostState,
   developerHost,
+  type DeveloperHostSelection as Selection,
 } from '../../platform/native/developerHost';
 
 const SOURCE = {
@@ -26,6 +27,26 @@ function range(value: { min: number; max: number } | null) {
   return value ? `${value.min}–${value.max}` : 'Not reported';
 }
 
+/** The form a saved choice shows: its own channel and version, otherwise
+ * the app's channel with no version. A local checkout keeps the form as is. */
+function formFor(
+  state: DeveloperHostState,
+  previous?: { channel: DeveloperHostChannel; version: string },
+) {
+  const selection = state.selection;
+  if (selection?.source === 'pinned-version')
+    return { channel: selection.channel, version: selection.version };
+  if (selection?.source === 'channel')
+    return { channel: selection.channel, version: '' };
+  if (selection?.source === 'local-checkout' && previous) return previous;
+  const appChannel: DeveloperHostChannel =
+    state.appChannel === 'stable' ? 'stable' : 'nightly';
+  return { channel: appChannel, version: '' };
+}
+
+const sameSelection = (a: Selection | null, b: Selection | null) =>
+  JSON.stringify(a) === JSON.stringify(b);
+
 /**
  * Developer host selection and diagnostics (#6025, decision L8). Rendered
  * only under Developer tools; the desktop shell keeps its own gate and
@@ -37,14 +58,18 @@ export function DeveloperHostSelection() {
   const [state, setState] = useState<DeveloperHostState | null>(null);
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
-  const [channel, setChannel] = useState<DeveloperHostChannel>('nightly');
-  const [version, setVersion] = useState('');
+  const [form, setForm] = useState<{
+    channel: DeveloperHostChannel;
+    version: string;
+  }>();
 
   useEffect(() => {
     let current = true;
     developerHost({ action: 'status' }).then(
       (value) => {
-        if (current) setState(value);
+        if (!current) return;
+        setState(value);
+        if (value) setForm(formFor(value));
       },
       // Builds without the managed host have no command: show nothing.
       () => {
@@ -56,14 +81,21 @@ export function DeveloperHostSelection() {
     };
   }, []);
 
-  if (!state) return null;
+  if (!state || !form) return null;
+  const { channel, version } = form;
 
   async function run(request: DeveloperHostAction) {
     setBusy(true);
     setError(undefined);
     try {
       const next = await developerHost(request);
-      if (next) setState(next);
+      if (next) {
+        // Only a confirmed change to the saved choice moves the form. A
+        // cancelled dialog returns the same choice and keeps the edits.
+        if (!sameSelection(state?.selection ?? null, next.selection))
+          setForm(formFor(next, form));
+        setState(next);
+      }
     } catch (reason) {
       setError(
         typeof reason === 'string'
@@ -92,27 +124,29 @@ export function DeveloperHostSelection() {
           {state.label}
         </p>
       )}
-      <dl className="settings__update-technical">
-        <dt>Running host</dt>
-        <dd>{running?.version ?? 'No local host'}</dd>
-        <dt>Host channel</dt>
-        <dd>{running?.channel ?? 'Not reported'}</dd>
-        <dt>App channel</dt>
-        <dd>{state.appChannel}</dd>
-        <dt>Source</dt>
-        <dd>{running ? SOURCE[running.source] : 'None'}</dd>
-        <dt>Supervisor</dt>
-        <dd>{SUPERVISOR[state.supervisor]}</dd>
-        <dt>Launcher protocol</dt>
-        <dd>
-          Host {range(running?.launcherProtocol ?? null)} · App{' '}
-          {state.appLauncherProtocol}
-        </dd>
-        <dt>Client protocol</dt>
-        <dd>
-          Host needs {running?.minClientProtocol ?? 'not reported'} · App speaks{' '}
-          {state.appClientProtocol}
-        </dd>
+      <dl className="settings__provenance-list">
+        {(
+          [
+            ['Running host', running?.version ?? 'No local host'],
+            ['Host channel', running?.channel ?? 'Not reported'],
+            ['App channel', state.appChannel],
+            ['Source', running ? SOURCE[running.source] : 'None'],
+            ['Supervisor', SUPERVISOR[state.supervisor]],
+            [
+              'Launcher protocol',
+              `Host ${range(running?.launcherProtocol ?? null)} · App ${state.appLauncherProtocol}`,
+            ],
+            [
+              'Client protocol',
+              `Host needs ${running?.minClientProtocol ?? 'not reported'} · App speaks ${state.appClientProtocol}`,
+            ],
+          ] as const
+        ).map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{value}</dd>
+          </div>
+        ))}
       </dl>
       {error && (
         <ErrorState
@@ -139,7 +173,10 @@ export function DeveloperHostSelection() {
               value={channel}
               disabled={busy}
               onChange={(event) =>
-                setChannel(event.target.value as DeveloperHostChannel)
+                setForm({
+                  channel: event.target.value as DeveloperHostChannel,
+                  version,
+                })
               }
             >
               <option value="stable">Stable</option>
@@ -158,7 +195,9 @@ export function DeveloperHostSelection() {
               spellCheck={false}
               autoComplete="off"
               placeholder={channel === 'stable' ? '0.13.0' : '0.13.0-nightly.5'}
-              onChange={(event) => setVersion(event.target.value.trim())}
+              onChange={(event) =>
+                setForm({ channel, version: event.target.value.trim() })
+              }
             />
           </Field>
           <ActionRow

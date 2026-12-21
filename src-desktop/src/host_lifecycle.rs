@@ -158,7 +158,7 @@ pub(crate) struct Availability {
 
 pub(crate) const PREVIEW_OFF: &str =
     "Turn on “Background Station preview on this device” in Settings to choose how long Station runs.";
-pub(crate) const TRUST_UNAVAILABLE: &str = "Keeping Station running in the background needs this app’s verified local connection, which is not available yet. Station runs only while the app is open.";
+pub(crate) const TRUST_UNAVAILABLE: &str = "Keeping Station running in the background needs this app’s verified local connection, which is not available yet.";
 
 /// L2/L4/L5: app-only is always offered; background is offered only when
 /// every gate holds, and is then the recommended default.
