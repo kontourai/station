@@ -276,7 +276,6 @@ fieldset.schedule-mode-editor__presets {
   margin: 0.25rem 0;
 }
 
-/* ── Cron Preview ── */
 /* ── Cron Editor ── */
 .cron-editor {
   display: flex;
@@ -287,7 +286,6 @@ fieldset.schedule-mode-editor__presets {
   display: flex;
   flex-wrap: wrap;
   gap: var(--k-space-1);
-  font-family: var(--font-mono);
 }
 .cron-editor__field {
   display: flex;
@@ -299,12 +297,12 @@ fieldset.schedule-mode-editor__presets {
 /* Size each column by its label, not the browser's default input width. */
 .cron-editor__field input {
   contain: inline-size;
+  font-family: var(--k-font-mono);
   min-width: 0;
   padding-inline: var(--k-space-1);
   text-align: center;
 }
 .cron-editor__label {
-  font-family: var(--font-sans);
   font-size: var(--k-text-sm);
   padding: 0.2rem 0;
   border-radius: 0.375rem;
