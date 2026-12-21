@@ -58,7 +58,12 @@ async function stop(owned) {
   return result;
 }
 
-async function command(root, args, env, signal, timeoutMs = 180_000) {
+// Build and seed deadlines. Only the seed deadline can be raised, and only
+// by an explicit option; runtime phases keep their own deadlines.
+const SETUP_TIMEOUT_MS = 180_000;
+const MAX_SEED_TIMEOUT_MS = 3_600_000;
+
+async function command(root, args, env, signal, timeoutMs = SETUP_TIMEOUT_MS) {
   signal?.throwIfAborted();
   const owned = executeOwnedProcess(
     process.execPath,
@@ -289,12 +294,12 @@ async function concurrentReads(call, readList, busy, append, observed = {}) {
 /**
  * @typedef {{ elapsedMs: number, cpuMs: number, requests: number, rssBytes: number, sampleSettlementMs: number, eventLoopDelayMs: { samples: number, stallsOverOneSecond: number, stallsPerHour?: number|null, p50: number|null, p99: number|null, max: number|null }, latencyMs?: number, eventCount?: number, imageCount?: number, sessionCount?: number, hasMore?: boolean, childProcessCount?: number, windowReads?: number, listReads?: number, handshakeMs?: { samples: number, p50: number, p99: number, max: number } }} ScenarioPhase
  * @typedef {Record<string, Record<string, number>>} ReadCounters
- * @typedef {{ outcome: string, seedMs: number, readCounters?: {beforeIdle: ReadCounters, afterIdle: ReadCounters, beforeConcurrent: ReadCounters, afterConcurrent: ReadCounters, afterStreaming: ReadCounters, afterSustained?: ReadCounters}, sustained?: {requestedMs: number, observedMs: number, completedBatches: number, pendingBatch: number|null}, spawnToReadyMs: number, spawnToBootMs: number, fixture: { sessions: number, events: number, totalEvents: number, images: number }, phases: Record<string, ScenarioPhase>, cleanup: { settled: boolean } }} ServerScenarioReceipt
+ * @typedef {{ outcome: string, setup: { buildTimeoutMs: number, seedTimeoutMs: number, seedTimeoutOverridden: boolean }, seedMs: number, readCounters?: {beforeIdle: ReadCounters, afterIdle: ReadCounters, beforeConcurrent: ReadCounters, afterConcurrent: ReadCounters, afterStreaming: ReadCounters, afterSustained?: ReadCounters}, sustained?: {requestedMs: number, observedMs: number, completedBatches: number, pendingBatch: number|null}, spawnToReadyMs: number, spawnToBootMs: number, fixture: { sessions: number, events: number, totalEvents: number, images: number }, phases: Record<string, ScenarioPhase>, cleanup: { settled: boolean } }} ServerScenarioReceipt
  */
 
 /**
  * A failed HTTP read or incomplete fixture never becomes a timing sample.
- * @param {{ root?: string, out?: string, sessions?: number, turns?: number, images?: number, idleMs?: number, streamMs?: number, busy?: { histories: number, turns: number, rounds: number }, allowDirty?: boolean }} options
+ * @param {{ root?: string, out?: string, sessions?: number, turns?: number, images?: number, idleMs?: number, streamMs?: number, seedTimeoutMs?: number, busy?: { histories: number, turns: number, rounds: number }, allowDirty?: boolean }} options
  * @returns {Promise<ServerScenarioReceipt>}
  */
 export async function runServerScenario({
@@ -305,6 +310,7 @@ export async function runServerScenario({
   images = 20,
   idleMs = 60_000,
   streamMs,
+  seedTimeoutMs,
   busy,
   allowDirty = false,
 } = {}) {
@@ -327,6 +333,13 @@ export async function runServerScenario({
       'invalid stream duration',
     );
   }
+  assert(
+    seedTimeoutMs === undefined ||
+      (Number.isSafeInteger(seedTimeoutMs) &&
+        seedTimeoutMs > 0 &&
+        seedTimeoutMs <= MAX_SEED_TIMEOUT_MS),
+    'invalid seed timeout',
+  );
   if (busy) {
     const { histories, turns, rounds } = busy;
     for (const [name, value] of Object.entries({ histories, turns, rounds }))
@@ -405,6 +418,11 @@ export async function runServerScenario({
     runId,
     startedAt: new Date().toISOString(),
     outcome: 'failed',
+    setup: {
+      buildTimeoutMs: SETUP_TIMEOUT_MS,
+      seedTimeoutMs: seedTimeoutMs ?? SETUP_TIMEOUT_MS,
+      seedTimeoutOverridden: seedTimeoutMs !== undefined,
+    },
     host: {
       platform: platform(),
       release: release(),
@@ -738,6 +756,7 @@ export async function runServerScenario({
       [seedPath, JSON.stringify({ home, sessions, turns, images, busy })],
       env,
       controller.signal,
+      receipt.setup.seedTimeoutMs,
     );
     receipt.seedMs = performance.now() - seedStart;
     receipt.fixture = JSON.parse(seedOutput.trim().split('\n').at(-1));
@@ -936,6 +955,10 @@ if (invokedDirectly(import.meta.url)) {
   await runServerScenario({
     idleMs: scenarioDuration(args['idle-seconds'], 'idle-seconds'),
     streamMs: scenarioDuration(args['stream-seconds'], 'stream-seconds'),
+    seedTimeoutMs: scenarioDuration(
+      args['seed-timeout-seconds'],
+      'seed-timeout-seconds',
+    ),
     root: args.root,
     out: args.out,
     busy:
