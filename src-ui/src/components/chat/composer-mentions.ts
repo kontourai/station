@@ -367,7 +367,7 @@ export function parseComposerCitationAnchors(
 export function insertComposerCitationAnchor(
   value: string,
   displayOffset: number,
-  anchor: Parameters<typeof citationAnchorToken>[0],
+  citationId: string,
 ): string {
   const tokens = parseComposerTokens(value);
   if (tokens.filter(isCitationAnchorToken).length >= MAX_CITATION_ANCHORS)
@@ -377,7 +377,30 @@ export function insertComposerCitationAnchor(
   const after = value.slice(at);
   const lead = before.length === 0 || /\s$/u.test(before) ? '' : ' ';
   const trail = /^\s/u.test(after) ? '' : ' ';
-  return `${before}${lead}${citationAnchorToken(anchor)}${trail}${after}`;
+  return numberCitationAnchors(
+    `${before}${lead}${citationAnchorToken({ label: '0', citationId })}${trail}${after}`,
+  );
+}
+
+/**
+ * The draft with its citation anchors numbered in reading order, so each
+ * shows a short `“1`, `“2`… marker and its chip carries the quoted words.
+ * The numbers match the `quote N` links the reply is sent with.
+ */
+function numberCitationAnchors(value: string): string {
+  const numbers = new Map<string, number>();
+  let numbered = '';
+  let from = 0;
+  for (const anchor of parseComposerCitationAnchors(value)) {
+    let number = numbers.get(anchor.citationId);
+    if (number === undefined) {
+      number = numbers.size + 1;
+      numbers.set(anchor.citationId, number);
+    }
+    numbered += `${value.slice(from, anchor.canonicalStart)}${citationAnchorToken({ label: String(number), citationId: anchor.citationId })}`;
+    from = anchor.canonicalEnd;
+  }
+  return numbered + value.slice(from);
 }
 
 /** The draft's display offset just after the anchor for `citationId`. */
@@ -411,7 +434,8 @@ export function removeComposerToken(
     (before === undefined || /\s/u.test(before))
   )
     end += 1;
-  return `${value.slice(0, token.canonicalStart)}${value.slice(end)}`;
+  const next = `${value.slice(0, token.canonicalStart)}${value.slice(end)}`;
+  return isCitationAnchorToken(token) ? numberCitationAnchors(next) : next;
 }
 
 export function parseComposerPullRequestReferences(
