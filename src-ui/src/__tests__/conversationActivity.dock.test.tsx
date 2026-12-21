@@ -76,9 +76,6 @@ vi.mock('../components/chat/SessionSummaryCard', () => ({
 vi.mock('../components/icons/UserIcon', () => ({
   UserIcon: () => <span aria-hidden="true">U</span>,
 }));
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
 vi.mock('../components/chat/FileAttachmentInput', () => ({
   FileAttachmentInput: () => null,
 }));

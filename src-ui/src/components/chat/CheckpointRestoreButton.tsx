@@ -11,6 +11,7 @@ import {
 } from '../../contexts/ApiBaseContext';
 import { useToast } from '../../contexts/ToastContext';
 import { userFacingErrorMessage } from '../../utils/errorText';
+import { plural } from '../../utils/plural';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import { useOptionalConversationConnection } from '../conversation/ConversationConnectionContext';
@@ -160,11 +161,8 @@ export function CheckpointRestoreButton({
     onFinish?.();
   };
   const targetTime = time === undefined ? undefined : formatDateTime(time);
-  const countText = preview?.pathsTruncated
-    ? `at least ${preview.paths.length} files`
-    : preview?.paths.length === 1
-      ? '1 file'
-      : `${preview?.paths.length ?? 0} files`;
+  const files = plural(preview?.paths.length ?? 0, 'file');
+  const countText = preview?.pathsTruncated ? `at least ${files}` : files;
   const title = redesigned
     ? undoTurn
       ? 'Undo this answer’s file changes?'
@@ -363,15 +361,16 @@ export function CheckpointRestoreButton({
           {redesigned && onRewind && (
             <p>
               Want the conversation to go back instead?{' '}
-              <button
-                type="button"
+              <Button
+                variant="ghost"
+                tone="link"
                 onClick={() => {
                   close();
                   onRewind();
                 }}
               >
                 Rewind chat to here
-              </button>
+              </Button>
             </p>
           )}
         </Dialog>

@@ -2322,8 +2322,10 @@ beside the composer, separate from turn navigation.
 > **Retired (2026-12-20, epic #5386).** The inline card beside the transcript,
 > its compact inventory and the dock's Chat inventory host are deleted. The
 > header's Details control (or ⌘I) opens one Details sheet with Setup, Usage
-> and Work on every layout, and Work replaces the inventory reader. The
-> record below explains the earlier design.
+> and Work on every layout, and Work replaces the inventory reader. The fit
+> model (`sessionContextCardModel.ts`), the card's loading slot and the
+> chip's exit animation went with it. The record below explains the earlier
+> design.
 
 **A compact panel at the dock body's right edge that answers "what is the
 state of this chat right now".** It is a Panel inside the Chat pane, not a
@@ -2357,7 +2359,7 @@ server read beyond the pull request links Chat details already reads.
   [transcriptMeasure.ts](../../src-ui/src/components/chat/transcriptMeasure.ts),
   which the Coding workbench's `CODING_TRANSCRIPT_MIN_WIDTH` also reads)
   plus the card's 280px column, so at least 920px
-  ([sessionContextCardModel.ts](../../src-ui/src/components/chat-dock/sessionContextCardModel.ts)).
+  (in `sessionContextCardModel.ts`, since deleted).
   The room is the transcript column (the conversation surface less any
   column beside the transcript in it) plus the card while it shows, so
   showing it cannot flip the answer back. An open Chat inventory aside is

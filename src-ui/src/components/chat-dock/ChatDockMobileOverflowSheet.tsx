@@ -1,4 +1,5 @@
 import './ChatDockMobileOverflowSheet.css';
+import { Button } from '../Button';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
 import {
   ResponsiveDialogHeader,
@@ -297,14 +298,14 @@ export function ChatDockMobileOverflowSheet({
           </button>
         )}
         {!overflow.onOpenSessionContext && (
-          <button
-            type="button"
+          <Button
+            variant="ghost"
             role="menuitem"
             className="composer-actions-menu__item"
             onClick={() => run(overflow.onOpenChatSettings)}
           >
             Details
-          </button>
+          </Button>
         )}
       </div>
     </ResponsiveDialogSurface>

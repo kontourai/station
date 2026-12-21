@@ -417,9 +417,6 @@ vi.mock(
     useSideChatRelation: () => ({ state: 'none' }),
   }),
 );
-vi.mock('../components/conversation-stats/ConversationStats', () => ({
-  ContextPercentage: () => null,
-}));
 
 vi.mock(
   '../components/pull-requests/useConversationPullRequestLinks',
@@ -2048,7 +2045,7 @@ describe('the dock wires Work and This chat from the rendered menu', () => {
     ['relay', RELAY_BINDING, false],
     ['replay', REPLAY, false],
   ])(
-    'a %s chat’s Details Work reads this Station’s inventory: %s',
+    'a %s chat’s Details Work reads host inventory only when it is this Station’s writable chat',
     async (_label, session, reads) => {
       fixture.chatDetails = true;
       fixture.authority = AUTHORITY;
@@ -2098,7 +2095,7 @@ describe('the dock wires Work and This chat from the rendered menu', () => {
         ).trim();
       });
       const published = (readThisChatCommands()?.rows ?? []).filter(
-        (row) => row.surface !== 'palette',
+        (row) => (row as { surface?: string }).surface !== 'palette',
       );
       // The header adds its own dock rows (`ChatDockHeader`): Open chat,
       // Background tasks and Browse turns are the dock's, not this chat's

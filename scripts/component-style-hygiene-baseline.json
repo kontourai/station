@@ -587,9 +587,6 @@
     "src-ui/src/components/chat/ChatMessageList.tsx": {
       "bespoke-action:\"button button--secondary session-history-controls__more\"": 1
     },
-    "src-ui/src/components/chat/ChatSettingsPanel.tsx": {
-      "raw-select:select": 2
-    },
     "src-ui/src/components/chat/CheckpointRestoreButton.tsx": {
       "bespoke-action:\"button button--secondary\"": 2,
       "bespoke-action:\"button button--danger\"": 1,

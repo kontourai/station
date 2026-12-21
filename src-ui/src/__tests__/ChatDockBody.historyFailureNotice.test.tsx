@@ -237,7 +237,6 @@ function renderDock(
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={buildChatInput() as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>
   );

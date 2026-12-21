@@ -3571,9 +3571,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const [isSessionContextSheetOpen, setIsSessionContextSheetOpen] =
     useState(false);
   const sessionContextChipRef = useRef<HTMLButtonElement>(null);
-  const focusSessionContextEntry = useCallback(() => {
-    sessionContextChipRef.current?.focus();
-  }, []);
   // On a phone the sheet opens from the ⋯ sheet's row, which is gone by the
   // time this one closes; focus returns to the ⋯ trigger it names.
   const [sessionContextReturnFocus, setSessionContextReturnFocus] =
@@ -5020,15 +5017,8 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
   const sessionInventoryControls =
     sessionInventoryOffered && inventoryExecutionId
       ? {
-          hostId: sessionInventoryHostId,
           chatStoreId: inventoryChatStoreId!,
           executionId: inventoryExecutionId,
-          projectId: inventoryProjectId,
-          executionRead: activeOrchestrationSessionRead,
-          restoreFocusFallback: focusSessionContextEntry,
-          dockMode: effectiveDockSlotPlacement,
-          fullscreen: isFullscreenPlacement,
-          isMobile,
         }
       : undefined;
   useSessionInventoryHostRegistration(
@@ -5685,7 +5675,6 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
             ![
               'panel-files',
               'background-tasks',
-              'session-inventory',
               'input-origin',
               'copy-session-id',
             ].includes(action.key),
@@ -5709,20 +5698,9 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
     : dockMoreActions;
   const mobileMenuActions =
     chatDetailsPreview && isMobile && sessionContextAvailable
-      ? menuActions
-          .filter(
-            ({ key }) =>
-              ![
-                'session-inventory',
-                'background-tasks',
-                'input-origin',
-              ].includes(key),
-          )
-          .map((action) =>
-            action.key === 'chat-settings'
-              ? { ...action, key: 'details' }
-              : action,
-          )
+      ? menuActions.filter(
+          ({ key }) => !['background-tasks', 'input-origin'].includes(key),
+        )
       : undefined;
   usePublishThisChatCommands(
     !chatWorkspace && (!isMobile || mobileMenuActions)
@@ -8239,7 +8217,7 @@ function BuiltinChatWorkspacePane(props: ChatWorkspacePaneProps) {
                                     isHistoryOpen={isHistoryOpen}
                                     sideChatsEnabled={sideChatsEnabled}
                                     onCloseHistory={closeHistory}
-                                    onToggleStatsPanel={openChatUsage}
+                                    onOpenUsage={openChatUsage}
                                     onTitleUpdate={handleTitleUpdate}
                                     onDeleteSession={removeSession}
                                     onFocusSession={focusSessionInPane}

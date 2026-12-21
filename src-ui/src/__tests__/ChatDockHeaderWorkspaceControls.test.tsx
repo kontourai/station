@@ -264,14 +264,7 @@ describe('header background tasks button (from #1064 AC3)', () => {
   test('the header keeps Browse turns as an action for a recorded chat', () => {
     renderHeader({
       workspaceControls: workspaceControls({
-        sessionInventory: {
-          hostId: 'session-inventory:test',
-          chatStoreId: 'chat-1',
-          executionId: 'exec-1',
-          executionRead: 'present',
-          dockMode: 'bottom',
-          fullscreen: false,
-        },
+        sessionInventory: { chatStoreId: 'chat-1' },
       }),
     });
     openMoreMenu();

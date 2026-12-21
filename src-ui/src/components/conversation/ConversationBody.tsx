@@ -452,7 +452,8 @@ export interface ConversationBodyProps {
   /** The host sends this draft once its uploads finish (Start's first message). */
   sendQueuedForUploads?: boolean | 'start';
   chatInput: ReturnType<typeof useChatInput>;
-  setShowStatsPanel: (show: boolean) => void;
+  /** Opens this chat's usage from the context ring; absent, the ring only shows. */
+  onOpenUsage?: () => void;
 }
 
 /**
@@ -693,7 +694,7 @@ function LiveConversationBody({
   loadingEscapeDelayMs = LOADING_ESCAPE_DELAY_MS,
   onForkFromTurn,
   onResendFromMessage,
-  setShowStatsPanel,
+  onOpenUsage,
 }: ConversationBodyProps) {
   const composerLayoutReservationRef = useRef<(() => void) | null>(null);
   const hostAgents = useAgents();
@@ -3552,7 +3553,7 @@ function LiveConversationBody({
                   messageCount={activeSession.messages.length}
                   liveUsage={activeSession.liveUsage}
                   showContextCache={showContextCache}
-                  onClick={() => setShowStatsPanel(true)}
+                  onClick={onOpenUsage}
                 />
               ) : undefined
             }

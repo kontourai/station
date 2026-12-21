@@ -14,6 +14,7 @@ import {
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import { useScopedProjectQuery } from '../../contexts/ProjectsContext';
 import { useBasisPaneLauncher } from '../../workspace-panes/BasisPaneLauncher';
+import { Button } from '../Button';
 import { ChatDetailsIntentContext } from '../chat-dock/chatDetailsIntent';
 import { openSessionInventoryOccurrence } from '../chat-dock/sessionInventoryOccurrence';
 import { StatusChip } from '../StatusChip';
@@ -109,8 +110,8 @@ function AssessedAnswerChip({
   return (
     <span ref={target} className={standing ? undefined : 'sr-only'}>
       {standing && (
-        <button
-          type="button"
+        <Button
+          variant="ghost"
           className="message__copy-btn"
           aria-label={`${label} · About ${answerName}`}
           onClick={(event) =>
@@ -124,7 +125,7 @@ function AssessedAnswerChip({
           }
         >
           <StatusChip tone={standing.tone}>{label}</StatusChip>
-        </button>
+        </Button>
       )}
     </span>
   );

@@ -138,12 +138,9 @@ export function chatMenuGlyph(key: string): typeof InfoGlyph | undefined {
 
 /** Rows the chat's Details and its header already offer in this menu's place. */
 const CHAT_MENU_OMITS: ReadonlySet<string> = new Set([
-  'session-context',
   'panel-files',
-  'conversation-stats',
   'open-chats',
   'browse-conversations',
-  'session-inventory',
   'background-tasks',
   'full-screen',
 ]);

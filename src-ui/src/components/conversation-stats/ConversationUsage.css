@@ -39,11 +39,6 @@
   list-style: none;
 }
 
-.conversation-usage__missing li {
-  border: 1px dashed var(--k-line);
-  padding: var(--k-space-1) var(--k-space-2);
-}
-
 .chat-usage-context__parts {
   display: grid;
   gap: var(--k-space-1);

@@ -243,7 +243,6 @@ describe('ChatDockBody ephemeral render gate (station#1292)', () => {
     });
     const onNewChat = vi.fn();
     const input = buildChatInput();
-    const setShowStatsPanel = vi.fn();
     const tree = (draft: string, newChat = onNewChat) => (
       <QueryClientProvider client={queryClient}>
         <ChatDockBody
@@ -254,7 +253,6 @@ describe('ChatDockBody ephemeral render gate (station#1292)', () => {
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={{ ...input, input: draft }}
-          setShowStatsPanel={setShowStatsPanel}
           onNewChat={newChat}
         />
       </QueryClientProvider>
@@ -325,7 +323,6 @@ describe('ChatDockBody ephemeral render gate (station#1292)', () => {
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={buildChatInput()}
-          setShowStatsPanel={vi.fn()}
         />
       </QueryClientProvider>,
     );

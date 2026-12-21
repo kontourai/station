@@ -245,7 +245,6 @@ describe('ChatDockBody Send again with the transcript projection (#3112)', () =>
             fileAttachmentsSupported={false}
             availableModels={[]}
             chatInput={chatInput as any}
-            setShowStatsPanel={vi.fn()}
             onNewChat={vi.fn()}
           />
         </PreviewProvider>

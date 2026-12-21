@@ -1,4 +1,5 @@
 import type { SessionInventoryV2Row } from '@kontourai/station-contracts/session-inventory';
+import { AtLeastCount } from '../AtLeastCount';
 import { Button } from '../Button';
 import { Count } from '../Count';
 import { StatusChip } from '../StatusChip';
@@ -9,23 +10,6 @@ const outcomes = [
   { id: 'cancelled', label: 'Cancelled', tone: 'neutral' },
   { id: 'unresolved', label: 'No result', tone: 'neutral' },
 ] as const;
-
-export function AtLeastCount({ value }: { value: number }) {
-  return (
-    <>
-      <svg aria-hidden="true" width="0.8em" height="0.8em" viewBox="0 0 12 12">
-        <path
-          d="M3 1.5 9 5 3 8.5M3 10.5h6"
-          stroke="currentColor"
-          strokeWidth="1.25"
-          fill="none"
-        />
-      </svg>{' '}
-      <Count value={value} aria-hidden />
-      <span className="sr-only">at least {value}</span>
-    </>
-  );
-}
 
 function OutcomeCount({ value, partial }: { value: number; partial: boolean }) {
   return partial ? <AtLeastCount value={value} /> : <Count value={value} />;

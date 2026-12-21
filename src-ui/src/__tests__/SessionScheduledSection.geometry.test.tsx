@@ -116,9 +116,12 @@ vi.mock('../hooks/useScheduler', () => ({
 const { SessionScheduledSection } = await import(
   '../components/chat-dock/SessionScheduledSection'
 );
-const { SESSION_CONTEXT_CARD_WIDTH } = await import(
-  '../components/chat-dock/sessionContextCardModel'
-);
+/**
+ * The narrowest column the section is laid out in. Details is a sheet now
+ * (wider than this on a phone and at the desktop's narrowest), so a section
+ * that fits 280px fits every column it is drawn in.
+ */
+const SESSION_CONTEXT_CARD_WIDTH = 280;
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = resolve(HERE, '../../../');

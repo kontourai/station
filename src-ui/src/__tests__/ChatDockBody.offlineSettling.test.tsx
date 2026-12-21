@@ -237,7 +237,6 @@ function DockFixture({
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={chatInput as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>
   );

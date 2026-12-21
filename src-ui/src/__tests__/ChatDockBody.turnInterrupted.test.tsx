@@ -236,7 +236,6 @@ function renderDock(session: ChatSession) {
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={buildChatInput() as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>,
   );
@@ -387,7 +386,6 @@ describe('ChatDockBody Continue after a restart', () => {
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={chatInput as any}
-          setShowStatsPanel={vi.fn()}
         />
       </QueryClientProvider>
     );

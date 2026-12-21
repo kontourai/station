@@ -7,7 +7,6 @@ import {
   useShortcutDisplay,
   useShortcutDisplayLookup,
 } from '../../hooks/useKeyboardShortcut';
-import type { DockMode } from '../../types';
 import { isSessionWorkActive } from '../../utils/execution';
 import { useRegionChromeSlots } from '../../workspace-panes/RegionChromeSlots';
 import { requestTurnBrowser } from '../chat/transcript-turn-browser-events';
@@ -86,27 +85,8 @@ export interface ChatDockWorkspaceControls {
    */
   backgroundTasksOpensPane?: boolean;
   onToggleBackgroundTasks: () => void;
-  sessionInventory?: {
-    hostId: string;
-    chatStoreId: string;
-    executionId: string;
-    projectId?: string;
-    executionRead: 'present' | string;
-    dockMode: DockMode;
-    fullscreen: boolean;
-    /**
-     * A phone presents the inventory as its full-height sheet. The desktop
-     * header never mounts on a phone, so only the dock's own phone host
-     * sets this.
-     */
-    isMobile?: boolean;
-    /**
-     * Where focus goes when the inventory closes and the element that opened
-     * it is gone (#3882: the session context card folds while the inventory
-     * is open, taking its Chat inventory button with it).
-     */
-    restoreFocusFallback?: () => void;
-  };
+  /** A recorded chat: Browse turns opens its turn browser. */
+  sessionInventory?: { chatStoreId: string };
   onOpenConversation: () => void;
   /** Opens the New Chat picker, where installed Skills appear too (#3170). */
   onNewChat: () => void;

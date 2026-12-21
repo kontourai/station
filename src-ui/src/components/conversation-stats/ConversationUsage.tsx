@@ -24,6 +24,7 @@ import { deviceSettingsStore } from '../../lib/device-settings-store';
 import { Button } from '../Button';
 import { pairedStationName } from '../StationRunLabel';
 import { ErrorState, SkeletonBlock } from '../state';
+import { Tag } from '../Tag';
 import { UsageViewChart } from '../usage-stats/UsageViewChart';
 import {
   formatAverageTokens,
@@ -193,7 +194,9 @@ export function ConversationUsage({
           </h4>
           <ul className="conversation-usage__missing">
             {missing.map((label) => (
-              <li key={String(label)}>{label}</li>
+              <li key={String(label)}>
+                <Tag>{label}</Tag>
+              </li>
             ))}
           </ul>
         </section>

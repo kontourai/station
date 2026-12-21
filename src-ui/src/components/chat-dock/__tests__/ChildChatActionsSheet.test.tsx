@@ -6,7 +6,7 @@
  * own engine and model, and Usage reads the delegate's own conversation.
  */
 
-import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime';
+import type { CanonicalRuntimeEvent } from '@kontourai/station-contracts/runtime-events';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, expect, test, vi } from 'vitest';

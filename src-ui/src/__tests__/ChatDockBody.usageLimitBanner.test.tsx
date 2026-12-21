@@ -163,7 +163,6 @@ function DerivedDock() {
       fileAttachmentsSupported={false}
       availableModels={[]}
       chatInput={buildChatInput() as any}
-      setShowStatsPanel={vi.fn()}
     />
   );
 }

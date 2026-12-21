@@ -223,7 +223,6 @@ async function renderBody({
           } as never
         }
         chatInput={buildChatInput() as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>,
   );

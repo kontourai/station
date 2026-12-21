@@ -150,7 +150,7 @@ describe('ChatDockContentArea', () => {
         chatInput={{} as never}
         isHistoryOpen
         onCloseHistory={onCloseHistory}
-        onToggleStatsPanel={vi.fn()}
+        onOpenUsage={vi.fn()}
         onTitleUpdate={vi.fn()}
         onDeleteSession={vi.fn()}
         onFocusSession={vi.fn()}
@@ -273,7 +273,7 @@ function ContentArea({
       chatInput={{} as never}
       isHistoryOpen={isHistoryOpen}
       onCloseHistory={onCloseHistory}
-      onToggleStatsPanel={vi.fn()}
+      onOpenUsage={vi.fn()}
       onTitleUpdate={vi.fn()}
       onDeleteSession={vi.fn()}
       onFocusSession={vi.fn()}

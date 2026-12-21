@@ -2,6 +2,7 @@ import { engineDisplayLabel } from '@kontourai/station-contracts/engine-display'
 import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
 import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
 import type { RefObject } from 'react';
+import { plural } from '../../utils/plural';
 import { formatDateTime } from '../../utils/relativeTime';
 import { Button } from '../Button';
 import {
@@ -14,6 +15,7 @@ import {
   useChatAccountUsage,
 } from './ChatUsageAccount';
 import { useSharedChatUsage } from './ContextPercentage';
+import { ContextUsedMeter } from './ContextUsedMeter';
 
 export function ContextUsagePopover({
   stats,
@@ -78,11 +80,7 @@ export function ContextUsagePopover({
         ) : (
           percentage !== null && (
             <div>
-              <meter
-                aria-label="Context used"
-                value={Math.min(100, percentage)}
-                max={100}
-              />
+              <ContextUsedMeter percentage={percentage} />
               <p>
                 {Math.round(percentage)}%
                 {stats?.contextTokens !== undefined &&
@@ -97,8 +95,7 @@ export function ContextUsagePopover({
             <p>
               {[
                 total !== undefined && `${formatMeasuredTokens(total)} tokens`,
-                turns !== undefined &&
-                  `${turns} ${turns === 1 ? 'turn' : 'turns'}`,
+                turns !== undefined && plural(turns, 'turn'),
               ]
                 .filter(Boolean)
                 .join(' · ')}

@@ -16,6 +16,7 @@ import { copyToClipboard } from '../../lib/clipboard';
 import { isComposingKeyEvent } from '../../lib/isComposingKeyEvent';
 import { triggerHaptic } from '../../platform/native/haptics';
 import type { EngineDescriptor } from '../../utils/engine';
+import { plural } from '../../utils/plural';
 import { EngineChip } from '../badges/EngineChip';
 import { EditGlyph } from '../icons/Glyph';
 
@@ -293,10 +294,7 @@ export function SessionConversationItem({
           {conv.metadata?.stats?.turns && (
             <>
               <span>•</span>
-              <span>
-                {conv.metadata.stats.turns}{' '}
-                {conv.metadata.stats.turns === 1 ? 'turn' : 'turns'}
-              </span>
+              <span>{plural(conv.metadata.stats.turns, 'turn')}</span>
             </>
           )}
         </div>

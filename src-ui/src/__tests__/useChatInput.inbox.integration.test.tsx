@@ -169,7 +169,6 @@ function Composer() {
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={chat}
-        setShowStatsPanel={() => {}}
       />
     </PreviewProvider>
   );

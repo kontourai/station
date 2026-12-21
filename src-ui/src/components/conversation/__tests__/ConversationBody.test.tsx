@@ -403,7 +403,6 @@ function Harness({
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={chatInput}
-        setShowStatsPanel={() => {}}
       />
     </ConversationConnectionProvider>
   );
@@ -440,7 +439,6 @@ function ModelCommandChat({ session }: { session: ChatSession }) {
           },
         ]}
         chatInput={chatInput}
-        setShowStatsPanel={() => {}}
       />
     </ConversationConnectionProvider>
   );

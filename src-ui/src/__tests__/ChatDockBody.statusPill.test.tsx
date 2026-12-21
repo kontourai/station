@@ -275,7 +275,6 @@ function renderDock(session: ChatSession, transcriptFixture?: ReactNode) {
         fileAttachmentsSupported={false}
         availableModels={[]}
         chatInput={buildChatInput() as any}
-        setShowStatsPanel={vi.fn()}
       />
     </QueryClientProvider>
   );
@@ -662,7 +661,6 @@ describe('ChatDockBody composer status pill', () => {
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={buildChatInput() as any}
-          setShowStatsPanel={vi.fn()}
         />
       </QueryClientProvider>,
     );

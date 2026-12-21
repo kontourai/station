@@ -251,7 +251,6 @@ function renderDock(
           modelSupportsAttachments={false}
           fileAttachmentsSupported={false}
           availableModels={[]}
-          setShowStatsPanel={vi.fn()}
         />
       </PreviewProvider>
     </QueryClientProvider>,
@@ -639,7 +638,6 @@ describe('ChatDockBody composer engine chip', () => {
               // A native chat's `provider` is its MODEL provider; this is
               // what the chip must not mistake for an engine.
               modelProviderLabel="Anthropic API"
-              setShowStatsPanel={vi.fn()}
             />
           </PreviewProvider>
         </QueryClientProvider>,

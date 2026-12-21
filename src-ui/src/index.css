@@ -2524,12 +2524,6 @@ button:hover:where(:not(:disabled)) {
   overflow: hidden;
 }
 
-/* The This chat card's column while its chunk loads (the card sets the
-   same width), so the transcript takes its final width once. */
-.session-context-card-slot {
-  flex: 0 0 auto;
-}
-
 /* A collapsed dock that holds a New chat draft keeps it mounted, hidden. */
 .chat-dock__workspace[hidden] {
   display: none;
@@ -3359,11 +3353,6 @@ button:hover:where(:not(:disabled)) {
   align-items: center;
   gap: 8px;
   flex-shrink: 0;
-}
-
-/* The conversation settings dialog retains its compact centered panel. */
-.chat-settings-overlay.modal-overlay {
-  background: rgba(0, 0, 0, 0.5);
 }
 
 .chat-messages--empty {

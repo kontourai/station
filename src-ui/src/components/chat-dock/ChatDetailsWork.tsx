@@ -18,14 +18,16 @@ import {
   useSessionInventoryQuery,
 } from '@kontourai/station-sdk/session-inventory';
 import { buildBasisPanelViewModel } from '@kontourai/surface/basis/view';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { useHostRequestAuthorityScope } from '../../contexts/ApiBaseContext';
 import type { ChatMessage } from '../../types';
+import { plural } from '../../utils/plural';
 import { formatDateTime } from '../../utils/relativeTime';
 import { KeepAnswerInTask } from '../../workspace-panes/KeepAnswerInTask';
 import { SessionInventoryItemDetails } from '../../workspace-panes/SessionInventoryItemDetails';
 import '../../workspace-panes/SessionInventory.css';
 import { ActionOverflowMenu } from '../ActionOverflowMenu';
+import { AtLeastCount, InventoryCount } from '../AtLeastCount';
 import { Button } from '../Button';
 import { Count } from '../Count';
 import {
@@ -33,6 +35,8 @@ import {
   resolveTurnModelIdentity,
 } from '../chat/message-bubble/utils';
 import { TurnProvenanceCard } from '../chat/TurnProvenanceCard';
+import { DisclosureToggle } from '../DisclosureToggle';
+import { FilterChips } from '../FilterChips';
 import { PageCallout } from '../PageCallout';
 import {
   linkKey,
@@ -42,7 +46,7 @@ import { StatusChip } from '../StatusChip';
 import { Empty, ErrorState, SkeletonBlock } from '../state';
 import { Tag } from '../Tag';
 import type { ChatDetailsIntent } from './chatDetailsIntent';
-import { AtLeastCount, ToolCallOutcomeStrip } from './ToolCallOutcomeStrip';
+import { ToolCallOutcomeStrip } from './ToolCallOutcomeStrip';
 
 const fileLetters = {
   added: 'A',
@@ -86,11 +90,7 @@ function ChangedFiles({
         )}
       </h4>
       {unavailable > 0 && (
-        <p>
-          {unavailable}{' '}
-          {unavailable === 1 ? 'answer couldn’t' : 'answers couldn’t'} be
-          compared.
-        </p>
+        <p>{plural(unavailable, 'answer')} couldn’t be compared.</p>
       )}
       {(!complete || missing > 0) && <p>Earlier answers aren’t checked.</p>}
       {files.length > 0 && (
@@ -405,6 +405,10 @@ export function ChatDetailsWork({
     answer ? 'answer' : 'whole',
   );
   const [list, setList] = useState<SessionInventoryV2GroupId>();
+  const [recordOpen, setRecordOpen] = useState(false);
+  const [usedOpen, setUsedOpen] = useState(false);
+  const recordId = useId();
+  const usedId = useId();
   const selection =
     answer ??
     (latest?.sessionId && latest.turnId
@@ -542,32 +546,28 @@ export function ChatDetailsWork({
   }
   return (
     <div className="content-stack">
-      <fieldset aria-label="Work scope" className="chat-details-work__chips">
-        <Button
-          variant="secondary"
-          aria-pressed={scope.kind === 'whole-session'}
-          onClick={() => setScopeChoice('whole')}
-        >
-          Whole chat
-        </Button>
-        <Button
-          variant="secondary"
-          aria-pressed={showAnswer}
-          disabled={!selection}
-          onClick={() => setScopeChoice('answer')}
-        >
-          {answer ? 'This answer' : 'Latest answer'}
-        </Button>
-        {taskId && sessionId && hostInventory && (
-          <Button
-            variant="secondary"
-            aria-pressed={scope.kind === 'kept-in-task'}
-            onClick={() => setScopeChoice('kept')}
-          >
-            Kept in Task
-          </Button>
-        )}
-      </fieldset>
+      <FilterChips
+        label="Work scope"
+        value={
+          showAnswer
+            ? 'answer'
+            : scope.kind === 'kept-in-task'
+              ? 'kept'
+              : 'whole'
+        }
+        onSelect={setScopeChoice}
+        options={[
+          { value: 'whole', label: 'Whole chat' },
+          {
+            value: 'answer',
+            label: answer ? 'This answer' : 'Latest answer',
+            disabled: !selection,
+          },
+          ...(taskId && sessionId && hostInventory
+            ? [{ value: 'kept' as const, label: 'Kept in Task' }]
+            : []),
+        ]}
+      />
       {canRead && inventory.isLoading && (
         <SkeletonBlock label="Loading chat work" />
       )}
@@ -610,35 +610,57 @@ export function ChatDetailsWork({
               {engineName ? ` · ${engineName}` : ''}
             </h4>
             {selected?.provenance !== undefined && (
-              <details>
-                <summary>Full record</summary>
-                <TurnProvenanceCard
-                  provenance={selected.provenance}
-                  accountableHuman={answerRecord?.accountableHuman}
-                  shareContent={
-                    conversationCanMutate && authority?.isCurrent()
-                      ? answerRecord?.shareContent
-                      : undefined
-                  }
-                  defaultOpen
-                />
-              </details>
+              <>
+                <DisclosureToggle
+                  expanded={recordOpen}
+                  onToggle={() => setRecordOpen((open) => !open)}
+                  controls={recordId}
+                >
+                  Full record
+                </DisclosureToggle>
+                {recordOpen && (
+                  <div id={recordId}>
+                    <TurnProvenanceCard
+                      provenance={selected.provenance}
+                      accountableHuman={answerRecord?.accountableHuman}
+                      shareContent={
+                        conversationCanMutate && authority?.isCurrent()
+                          ? answerRecord?.shareContent
+                          : undefined
+                      }
+                      defaultOpen
+                    />
+                  </div>
+                )}
+              </>
             )}
           </div>
           {!inventory.isLoading && !inventory.isError && (
             <AnswerAssessment basis={projection?.basis} />
           )}
           {assessed ? (
-            <details>
-              <summary>
+            <>
+              <DisclosureToggle
+                expanded={usedOpen}
+                onToggle={() => setUsedOpen((open) => !open)}
+                controls={usedId}
+              >
                 What this answer used
-                {group('execution')?.count &&
-                  ` · ${group('execution')?.count} tool calls`}
-              </summary>
-              {asked && <Asked content={asked.content} />}
-              {tools}
-              {files}
-            </details>
+                {execution?.count && (
+                  <>
+                    {' · '}
+                    <InventoryCount count={execution.count} /> tool calls
+                  </>
+                )}
+              </DisclosureToggle>
+              {usedOpen && (
+                <div id={usedId}>
+                  {asked && <Asked content={asked.content} />}
+                  {tools}
+                  {files}
+                </div>
+              )}
+            </>
           ) : (
             <>
               {asked && <Asked content={asked.content} />}

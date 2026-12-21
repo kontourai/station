@@ -1,11 +1,13 @@
 import type { ConversationStatsResponse } from '@kontourai/station-contracts/runtime';
 import { formatMeasuredTokens } from '@kontourai/station-shared/usage-measurement';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useContextCompaction } from '../../hooks/useContextCompaction';
 import { errorText } from '../../utils/errorText';
 import { Button } from '../Button';
+import { DisclosureToggle } from '../DisclosureToggle';
 import { ConfirmModal } from '../modals/ConfirmModal';
 import { ContextCompactionControl } from './ContextCompactionControl';
+import { ContextUsedMeter } from './ContextUsedMeter';
 
 function combine(first?: number, second?: number): number | undefined {
   if (first === undefined || second === undefined) return undefined;
@@ -49,12 +51,7 @@ export function ChatContextMeter({
     <section className="conversation-usage" aria-label="Context">
       <div className="chat-details-usage__context">
         <h4>Context</h4>
-        <meter
-          min={0}
-          max={100}
-          value={Math.min(100, percentage)}
-          aria-label="Context used"
-        />
+        <ContextUsedMeter percentage={percentage} />
         <span>
           {Math.round(percentage)}% full
           {contextTokens !== undefined && contextWindow !== undefined
@@ -102,6 +99,8 @@ function ChatUsageCompaction({
     conversationId,
   );
   const [confirm, setConfirm] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const settingsId = useId();
   if (!enabled) return null;
   if (query.isError)
     return (
@@ -124,17 +123,23 @@ function ChatUsageCompaction({
       >
         {task ? 'Refresh Task context…' : 'Compact now…'}
       </Button>
-      <details>
-        <summary>
-          {autoEnabled ? `Auto-compact at ${threshold}%` : 'Auto-compact off'} ·
-          Settings
-        </summary>
-        <ContextCompactionControl
-          apiBase={apiBase}
-          conversationId={conversationId}
-          settingsOnly
-        />
-      </details>
+      <DisclosureToggle
+        expanded={settingsOpen}
+        onToggle={() => setSettingsOpen((open) => !open)}
+        controls={settingsId}
+      >
+        {autoEnabled ? `Auto-compact at ${threshold}%` : 'Auto-compact off'} ·
+        Settings
+      </DisclosureToggle>
+      {settingsOpen && (
+        <div id={settingsId}>
+          <ContextCompactionControl
+            apiBase={apiBase}
+            conversationId={conversationId}
+            settingsOnly
+          />
+        </div>
+      )}
       <ConfirmModal
         isOpen={confirm}
         title={task ? 'Refresh Task context?' : 'Compact context now?'}

@@ -232,7 +232,6 @@ function renderDock(
           fileAttachmentsSupported={false}
           availableModels={[]}
           chatInput={chatInput as any}
-          setShowStatsPanel={vi.fn()}
           onNewChat={onNewChat}
         />
       </PreviewProvider>
