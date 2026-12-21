@@ -24,7 +24,10 @@ export const OPEN_FACTORY_SPEC_VERSION = '0.2.0' as const;
 /** The pinned upstream revision of that specification and its schemas. */
 export const OPEN_FACTORY_SPEC_REVISION =
   'b1eb020dfc8de1c475c6bfdc8d2a9b6274370785' as const;
-/** The Feature Preview that offers these routes and the Task panel. */
+/**
+ * The catalog entry that offers the Task panel: a graduated Feature Preview,
+ * listed (always on) only by Stations that serve these routes.
+ */
 export const TASK_BENCHMARK_PREVIEW_ID = 'open-factory-benchmarks' as const;
 
 /** Every bound is a refusal, never a silent truncation. */
