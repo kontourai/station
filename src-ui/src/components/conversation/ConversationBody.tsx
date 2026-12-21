@@ -1681,9 +1681,9 @@ function LiveConversationBody({
   );
   const citeMessage = useCallback(
     (citation: SavedCitation, via: CiteVia) => {
-      // A mouse cite keeps typing in the composer; on touch the keyboard
-      // stays down until the person taps the composer.
-      Promise.resolve(insertCitation(citation, { focus: via === 'pointer' }))
+      // Every cite leaves the caret after its anchor, so the person types on;
+      // on a phone that raises the keyboard.
+      Promise.resolve(insertCitation(citation, { focus: true }))
         .then(() => {
           if (citationsPreview && via === 'pointer')
             citationEditorStore.open(activeSession.id, citation.id);
