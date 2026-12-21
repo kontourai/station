@@ -688,6 +688,72 @@ export const APP_SETTINGS_REGISTRY = [
       'When a reply finishes, Station copies the images it names (PNG, JPEG, GIF or WebP, up to 5 of 512 KiB each, from the chat’s folder or its own temporary folder) into the chat. Turning it off stops new copies and the per-chat temporary folders; copies already made stay.',
     defaultValue: true,
   }),
+  // Six settings that replaced default-off Feature Previews retired on
+  // 2026-12-21. Each starts work or polls with nobody present, so each is
+  // off by default and operator-only (`STATION_SAFETY_KEYS`). Read at each
+  // use through `BooleanSettingSwitch` (boolean-setting-switch.ts), which
+  // reads absent as off; startup carries a saved preview on choice here once
+  // (`liftRetiredPreviewChoices`).
+  defineSetting({
+    key: 'continueUnattendedAfterRestart',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Continue unattended work after restart',
+    help: 'After a restart, continue Task and delegated turns it cut off, once each.',
+    description:
+      'Starts an agent turn per interrupted turn on its own, oldest Task first. Never your own chats, Automations, or done, canceled or blocked Tasks. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'coordinatorChat',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Coordinator chat',
+    help: 'Let people make one chat their personal agent, woken when their work needs them.',
+    description:
+      'Each wake is a model call, and opted-in Task supervision can queue turns. Turning it off keeps each chosen chat and its notes; nothing is woken. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'projectSchedules',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Project schedules',
+    help: 'Run Project schedules. Each run starts a new Task in its Project.',
+    description:
+      'Each run starts an agent and can spend model credits. Turning it off holds every Project schedule: none runs and Run now is refused. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'githubAutomationObservations',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'GitHub automation observations',
+    help: 'Watch configured GitHub sources for workflow runs, issues and pull requests.',
+    description:
+      'Uses GitHub API requests and bounded private delivery storage, and starts no agents. Turning it off stops new observations; history stays. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'githubAutomationTasks',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'GitHub automation Tasks',
+    help: 'Let granted, live GitHub automation rules start Tasks, including rules in steps.',
+    description:
+      'Each start can spend model tokens under the rule’s budget. Turning it off holds matching rules and stops stepped runs that are waiting. Off by default.',
+    defaultValue: false,
+  }),
+  defineSetting({
+    key: 'isolatedGitHubRepairs',
+    scope: 'station',
+    descriptor: { kind: 'boolean' },
+    label: 'Isolated GitHub repairs',
+    help: 'Run granted GitHub repairs in Docker and keep each proposal for review.',
+    description:
+      'Can spend provider credits. Draft pull requests need a separate single-use grant, and turning this off ends unused ones. Off by default.',
+    defaultValue: false,
+  }),
   defineSetting({
     key: 'distributionProfile',
     scope: 'station',

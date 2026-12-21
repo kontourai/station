@@ -1447,13 +1447,13 @@ route queued on the inbox, and drops any value an adapter supplies.
 [`isPersonAuthoredTurn` and `isCurrentTurnPersonAuthored`](../../../src-server/services/orchestration/turn-authorship.ts)
 are the one shared reading of it. The dispatch origin's one consumer that
 acts on a Session is [`RestartContinuation`](../../../src-server/services/orchestration/restart-continuation.ts)
-(preview `continue-unattended-after-restart`): after boot it continues each
+(the default-off `continueUnattendedAfterRestart` setting): after boot it continues each
 `task-dispatch` or `delegation` turn interrupted-turn recovery settled
 (`whenInterruptedTurnsRecovered`), once, through the conversation inbox under
 the chat's Continue key, oldest Task first, skipping restart continuations,
 moved-on Sessions and done/canceled/blocked Tasks. The inbox pins the
 interrupted Session with `expectedInboxSessionId`. Before starting a queued
-continuation, including after another boot, it checks the preview, recorded
+continuation, including after another boot, it checks the setting, recorded
 owner and Task again. A Task resume record retires the former lead's
 conversation from automatic recovery. The latest state change must still
 identify the same interruption and follow the newest turn start. A steer

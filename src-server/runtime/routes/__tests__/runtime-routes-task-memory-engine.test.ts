@@ -184,6 +184,8 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
     );
     const port = await listening;
     const enabledPreviews = new Set(['pull-request-agent-feedback']);
+    /** Saved Station settings, read at each use as the real loader does. */
+    const appSettings: { continueUnattendedAfterRestart?: boolean } = {};
     const bindPreview = (definition: { id: string }) => ({
       select: <T>(branches: { enabled: () => T; disabled: () => T }) =>
         enabledPreviews.has(definition.id)
@@ -211,6 +213,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       configLoader: {
         getProjectHomeDir: () => homeDir,
         loadAppConfig: () => ({}),
+        readAppConfigSync: () => appSettings,
       },
       logger: { debug() {}, info() {}, warn() {}, error() {} },
       activeAgents: new Map(),
@@ -454,6 +457,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
       taskGraph,
       asOperator,
       enabledPreviews,
+      appSettings,
       connect,
       dispatchedTask,
       documentText,
@@ -937,7 +941,7 @@ describe('an engine keeps Task memory through its own MCP connection', () => {
 
   test('the production inbox refuses automatic continuation without a current interruption', async () => {
     const e = await setup();
-    e.enabledPreviews.add('continue-unattended-after-restart');
+    e.appSettings.continueUnattendedAfterRestart = true;
     const { sessionId } = await e.dispatchedTask();
     const conversationId =
       e.store.conversationForSession(sessionId)?.conversationId ?? sessionId;

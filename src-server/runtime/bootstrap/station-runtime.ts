@@ -253,7 +253,10 @@ import {
   FeaturePreviewRegistry,
   type FeaturePreviewSelector,
 } from '../../services/feature-previews/feature-preview-registry.js';
-import { liftChatServerLogApprovalChoice } from '../../services/feature-previews/retired-preview-choices.js';
+import {
+  liftChatServerLogApprovalChoice,
+  liftRetiredPreviewChoices,
+} from '../../services/feature-previews/retired-preview-choices.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { OperatorPasskeyEnrollmentService } from '../../services/identity/operator-passkey-enrollment.js';
 import { LazyOperatorPasskeyRegistry } from '../../services/identity/operator-passkey-registry.js';
@@ -5464,6 +5467,18 @@ export class StationRuntime {
                 { error },
               );
             });
+            // Six previews retired on 2026-12-21 became default-off
+            // settings; a saved on choice carries into each. An unreadable
+            // preview file leaves them off.
+            await liftRetiredPreviewChoices(
+              projectHomeDir,
+              this.configLoader,
+              (previewId, error) =>
+                this.logger.warn(
+                  'Could not carry a retired preview choice into its setting.',
+                  { previewId, error },
+                ),
+            );
           },
           startHealthChecks: () => this.startHealthChecks(),
           // archive#208: assign appConfig/framework/modelCatalog as soon as they're

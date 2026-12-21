@@ -719,6 +719,60 @@
       "configKey": "chatHostImages"
     },
     {
+      "id": "continue-unattended-after-restart",
+      "label": "Continue unattended work after restart",
+      "help": "After a restart, continue Task and delegated turns it cut off, once each.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=continue-unattended-after-restart",
+      "configKey": "continueUnattendedAfterRestart"
+    },
+    {
+      "id": "coordinator-chat",
+      "label": "Coordinator chat",
+      "help": "Let people make one chat their personal agent, woken when their work needs them.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=coordinator-chat",
+      "configKey": "coordinatorChat"
+    },
+    {
+      "id": "project-schedules",
+      "label": "Project schedules",
+      "help": "Run Project schedules. Each run starts a new Task in its Project.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=project-schedules",
+      "configKey": "projectSchedules"
+    },
+    {
+      "id": "github-automation-observations",
+      "label": "GitHub automation observations",
+      "help": "Watch configured GitHub sources for workflow runs, issues and pull requests.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=github-automation-observations",
+      "configKey": "githubAutomationObservations"
+    },
+    {
+      "id": "github-automation-tasks",
+      "label": "GitHub automation Tasks",
+      "help": "Let granted, live GitHub automation rules start Tasks, including rules in steps.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=github-automation-tasks",
+      "configKey": "githubAutomationTasks"
+    },
+    {
+      "id": "isolated-github-repairs",
+      "label": "Isolated GitHub repairs",
+      "help": "Run granted GitHub repairs in Docker and keep each proposal for review.",
+      "scope": "station",
+      "section": "agent-runs",
+      "route": "/settings?view=agent-runs&highlight=isolated-github-repairs",
+      "configKey": "isolatedGitHubRepairs"
+    },
+    {
       "id": "review-guides",
       "label": "Review guides",
       "help": "Allow AI-written tours of pull requests on this server.",

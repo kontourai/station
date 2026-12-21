@@ -970,6 +970,10 @@ import {
   requireFeaturePreview,
 } from '../../services/feature-previews/feature-preview-refusal.js';
 import type { FeaturePreviewRegistry } from '../../services/feature-previews/feature-preview-registry.js';
+import {
+  booleanSettingSwitch,
+  observeSavedSettings,
+} from '../../services/feature-previews/retired-preview-settings.js';
 import type { FeedbackService } from '../../services/feedback/feedback-service.js';
 import { createFeedbackRatingTarget } from '../../services/feedback/feedback-target.js';
 import { FlowMcpUiEvidenceBridge } from '../../services/flow/flow-mcp-ui-evidence-bridge.js';
@@ -9482,22 +9486,16 @@ export function configureRuntimeRoutes(
     });
 
   // #4512: after boot, unattended work a restart cut off (Task-dispatched or
-  // delegated turns) continues once through the same inbox, behind its
-  // preview. The person's Continue names the same inbox key.
+  // delegated turns) continues once through the same inbox, while the
+  // default-off `continueUnattendedAfterRestart` setting is on. The person's
+  // Continue names the same inbox key. Hosted Stations have no inbox.
   if (threadInbox && context.orchestrationEventStore) {
-    // Offered only where it can run: hosted Stations have no inbox.
-    const restartContinuationPreview = context.featurePreviews.bind({
-      id: 'continue-unattended-after-restart',
-      label: 'Continue unattended work after restart',
-      description:
-        'After a restart, continue Task and delegated work it cut off, once, with a note to check what already happened.',
-    });
+    const restartContinuationSetting = booleanSettingSwitch(
+      context.configLoader,
+      'continueUnattendedAfterRestart',
+    );
     const continuation = new RestartContinuation({
-      enabled: () =>
-        restartContinuationPreview.select({
-          enabled: () => true,
-          disabled: () => false,
-        }),
+      enabled: () => restartContinuationSetting.enabled(),
       eventStore: context.orchestrationEventStore,
       currentConversationSessionId: (conversationId) =>
         context.orchestrationService.currentConversationSessionId(
@@ -16038,6 +16036,7 @@ export function configureRuntimeRoutes(
         isBoundRuntimeOwner(request) && isRequestPrincipalCurrent(request),
       async (config, telemetryConfirmationVia) => {
         chatLogApproval?.observe(config.chatServerLogApproval === true);
+        observeSavedSettings(context.configLoader, config);
         const telemetry = context.getUsageTelemetry?.();
         telemetry?.reconfigure(config, true);
         reconfigureOtelTelemetryDelivery(config);

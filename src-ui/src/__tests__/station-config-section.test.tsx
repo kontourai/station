@@ -75,6 +75,13 @@ const KEYS_THE_DISSOLVED_CARD_RENDERED = [
   'claudeArtifactsEnabled',
   // Graduated from the chat-host-images preview.
   'chatHostImages',
+  // Replaced retired Feature Previews; each off by default.
+  'continueUnattendedAfterRestart',
+  'coordinatorChat',
+  'projectSchedules',
+  'githubAutomationObservations',
+  'githubAutomationTasks',
+  'isolatedGitHubRepairs',
   // #3386: whether Activity follows conversations outside every project.
   'attachedSessionsOutsideProjects',
   'reviewGuidesEnabled',

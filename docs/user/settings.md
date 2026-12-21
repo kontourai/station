@@ -713,7 +713,6 @@ removed, or kept for a stated reason
 | `send-and-start-another` | Send and start another | Send from the chat dock and keep a fresh draft open with the same setup. | While the new draft is open, its text stays until Station accepts the first send. If you leave, the notice points to the chat. |
 | `prompt-links` | Prompt links | Opens a new chat draft from a link, and adds **Copy link to this draft** to the start composer’s **⋯** menu. | A link fills the draft; you read it and press **Start**. Turning it off makes Station ignore such links. |
 | `engine-launch-settings` | Engine program and environment | Adds **Program** under Advanced on a Claude Code, Codex, Muse Code or GitHub Copilot SDK page, and write-only **Environment** variables under **Runs through** on a Claude Code or Codex page ([details](#engine-program-and-environment)). | Choosing a program is the preview's: with it off, the controls are hidden and a change to an engine's program is refused from the CLI and API as well, and a program already saved stays in force. Environment variables keep their own rules either way. Changing a program or a code-affecting variable always needs permission to run commands, with the preview on or off. A program that cannot run blocks the engine instead of falling back. |
-| `continue-unattended-after-restart` | Continue unattended work after restart | After a restart, continues Task and delegated work the restart cut off, once, with the restart note, oldest Task first. | Starts an agent turn per interrupted turn on its own; never for your chats, Automations or Tasks that are done, canceled or blocked. Waits for engine-start capacity. |
 | `paired-station-chats` | Paired Station chats | Starts text chats on a paired Station from New Chat, with that Station’s Project picker, transcript, replies and approvals. | Personal hosts only. Uses the destination’s providers and credits. Off disables reads and new operations; saved tabs and unconfirmed messages remain. Existing remote Tasks keep their separate flow. |
 | `delegation-grants` | Delegation grants | Manages operator grants for named delegations. | Grants can give children an additional checkout, network access, or full host access. |
 | `autopilot-mode` | Autopilot mode | Lets the operator arm bounded prompt-free execution for one chat tree or all of their interactive chats and attested spawned work, from **Settings → Security** or the **Autopilot** control in the chat composer. | Personal Stations only. Auto-allows routine approval prompts while keeping workspace confinement active, expires by time or on restart, and can be revoked anytime; automations, other users, managed policy ceilings, enforce-mode guardian denials and hard security blocks still hold. |
@@ -1072,9 +1071,10 @@ another device, does not send it again. A newer message retires the button.
 If the agent refuses it as busy, that Continue cannot be sent again; type a
 message instead.
 
-**Continue unattended work after restart** (`continue-unattended-after-restart`):
-with the preview on, after Station restarts it continues work nobody was
-watching. That covers a turn Station itself sent into a Task's Session (such as
+**Continue unattended work after restart** (**Settings → Agent runs**, off by
+default; only the Station operator can change it): when it is on, after
+Station restarts it continues work nobody was watching. A saved on choice for
+the former preview turned the setting on. That covers a turn Station itself sent into a Task's Session (such as
 a Task question wake) and a delegated Session's work, including a result a
 delegated child returned to a Task's Session or to another delegated Session.
 A result returned into your own chat, or an agent's message into it, belongs
@@ -1090,7 +1090,7 @@ such a continuation, so a second restart does not continue it again. It uses
 the same key as **Continue**, so the agent is continued once whichever comes
 first. If the engine is at capacity, Station queues the note. Before sending
 it, Station checks again, even after another restart. It skips the note if
-you turned off the preview, the chat moved on, or the Task is done, canceled
+the setting was turned off, the chat moved on, or the Task is done, canceled
 or blocked. Resuming a finished Task leaves its former lead stopped.
 
 **Stale checkout warning** (`stale-project-checkout`): an agent started in a

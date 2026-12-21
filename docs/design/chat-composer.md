@@ -1387,8 +1387,8 @@ sending holds it in the queue under the same key; an engine that refuses it as
 busy after Station began sending spends that key, and Continue for that
 interruption then only reports the refusal (type a message instead). Only a person's tap
 starts it; the outbox may replay an unanswered tap under the same key, as it
-does any send. Behind the separate `continue-unattended-after-restart`
-preview, Station itself may send that note for Task-dispatched or delegated
+does any send. While the separate default-off `continueUnattendedAfterRestart`
+setting is on, Station itself may send that note for Task-dispatched or delegated
 work after a restart (#4512), under the same key, so a tap after it joins the
 same turn. The note is Station's fixed text whoever sent it, so its row is
 never drawn as a message the person typed: it is a marker labelled
