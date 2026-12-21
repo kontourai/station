@@ -13,6 +13,7 @@ import {
   ArrowRightGlyph,
   CameraGlyph,
   ChecklistGlyph,
+  CodeGlyph,
   DiscardGlyph,
   DocumentGlyph,
   EditGlyph,
@@ -89,6 +90,7 @@ const ACTIVITY_GLYPH: Record<
   resource: DocumentGlyph,
   image: CameraGlyph,
   time: TimeGlyph,
+  script: CodeGlyph,
 };
 
 /** The row's kind glyph: decorative, except Station's mark, named "Station". */
