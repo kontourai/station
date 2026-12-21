@@ -10,6 +10,7 @@ import {
 import { currentDeviceNoun } from '@kontourai/station-connect/current-device';
 import type { PairedDevice } from '@kontourai/station-contracts';
 import {
+  PAIRING_SCOPE_DESCRIPTIONS,
   PAIRING_SCOPE_PRESETS,
   PAIRING_SCOPES,
   type PairingScope,
@@ -27,6 +28,7 @@ import {
 } from '@kontourai/station-sdk';
 import {
   useContext,
+  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -63,7 +65,11 @@ const ACCESS_OPTIONS: ReadonlyArray<{
   label: string;
   detail: string;
 }> = [
-  { choice: 'read-only', ...DEVICE_ACCESS_LEVELS['read-only'] },
+  {
+    choice: 'read-only',
+    label: DEVICE_ACCESS_LEVELS['read-only'].label,
+    detail: 'View chats and work without replying.',
+  },
   { choice: 'delegation', ...DEVICE_ACCESS_LEVELS.delegation },
   {
     choice: COLLABORATOR_MANAGEMENT_CHOICE,
@@ -128,8 +134,9 @@ function scopeAfterEdit(
   if (choice === COLLABORATOR_MANAGEMENT_CHOICE)
     return [...PAIRING_SCOPE_PRESETS.delegation];
   const base: readonly PairingScope[] = PAIRING_SCOPE_PRESETS[choice];
+  const extras = unseenTokens(held);
   return PAIRING_SCOPES.filter(
-    (token) => base.includes(token) || unseenTokens(held).includes(token),
+    (token) => base.includes(token) || extras.includes(token),
   );
 }
 
@@ -225,9 +232,14 @@ function AccessEditor({
   const tokens = scopeAfterEdit(held, choice);
   const unchanged = sameTokens(tokens, held);
   const hasExtras = unseenTokens(held).length > 0;
-  const replacesOthers =
-    choice === COLLABORATOR_MANAGEMENT_CHOICE &&
-    held.some((permission) => !tokens.includes(permission));
+  const previewId = useId();
+  const participation = choice === COLLABORATOR_MANAGEMENT_CHOICE;
+  const affected = participation
+    ? held.filter((permission) => !tokens.includes(permission))
+    : unseenTokens(tokens);
+  const permissions = new Intl.ListFormat('en').format(
+    affected.map((token) => PAIRING_SCOPE_DESCRIPTIONS[token].label),
+  );
   // Delegation only differs from participation when it preserves extra grants.
   const options =
     accountBound && !hasExtras
@@ -236,11 +248,6 @@ function AccessEditor({
   return (
     <div className="station-access-editor">
       {capNote ? <p className="station-devices__note">{capNote}</p> : null}
-      {replacesOthers ? (
-        <p role="status" className="station-devices__note">
-          Saving removes the other permissions {currentDeviceNoun().noun} holds.
-        </p>
-      ) : null}
       <fieldset
         ref={optionsRef}
         className="station-access-editor__options"
@@ -276,6 +283,13 @@ function AccessEditor({
           );
         })}
       </fieldset>
+      {permissions ? (
+        <p id={previewId} role="status" className="station-devices__note">
+          {participation
+            ? `Saving removes ${permissions}.`
+            : `Saving keeps ${permissions}.`}
+        </p>
+      ) : null}
       {error ? (
         <p role="alert" className="station-devices__error">
           {error}
@@ -305,6 +319,7 @@ function AccessEditor({
           <Button
             variant="primary"
             aria-label="Save access"
+            aria-describedby={permissions ? previewId : undefined}
             disabled={busy || unchanged}
             onClick={() => onSave(tokens, openedScope)}
           >

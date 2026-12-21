@@ -944,7 +944,15 @@ describe('Devices with access', () => {
       // Nothing changed, so there is nothing to send.
       expect((save as HTMLButtonElement).disabled).toBe(true);
 
-      fireEvent.click(screen.getByRole('radio', { name: /Read-only/ }));
+      fireEvent.click(
+        screen.getByRole('radio', { name: /^Read-only.*without replying/ }),
+      );
+      expect(
+        screen.getByRole('button', {
+          name: 'Save access',
+          description: 'Saving keeps Manage access.',
+        }),
+      ).toBe(save);
       expect((save as HTMLButtonElement).disabled).toBe(false);
       // Choosing it back is no change either.
       fireEvent.click(screen.getByRole('radio', { name: /^Standard/ }));
@@ -972,7 +980,12 @@ describe('Devices with access', () => {
         screen.getByRole('button', { name: 'Change access for Admin phone' }),
       );
       fireEvent.click(screen.getByRole('radio', { name: /Delegation/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Save access' }));
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: 'Save access',
+          description: 'Saving keeps Manage device access and Home control.',
+        }),
+      );
       await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
       const { scope } = JSON.parse(state.fetch.mock.calls[0]![1].body) as {
         scope: string[];
@@ -1146,7 +1159,15 @@ describe('Devices with access', () => {
         fireEvent.click(
           screen.getByRole('radio', { name: /Participate in shared Projects/ }),
         );
-        expect(screen.getByText(/removes the other permissions/i)).toBeTruthy();
+        expect(
+          screen.getByRole('button', {
+            name: 'Save access',
+            description:
+              scope === STANDARD
+                ? 'Saving removes Terminal.'
+                : 'Saving removes Home control.',
+          }),
+        ).toBe(save);
         expect(save).toHaveProperty('disabled', false);
         fireEvent.click(save);
         await waitFor(() => expect(state.fetch).toHaveBeenCalledTimes(1));
