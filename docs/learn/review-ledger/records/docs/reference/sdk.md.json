@@ -990,7 +990,11 @@
 
     "packages/sdk/src/audioActivity.ts",
 
-    "src-ui/src/platform/native/tauriPluginActivation.ts"
+    "src-ui/src/platform/native/tauriPluginActivation.ts",
+
+    "packages/sdk/src/query-domains/plugin-home-role.ts",
+
+    "packages/sdk/src/query-domains/plugins.ts"
   ],
 
   "checks": [
