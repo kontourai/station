@@ -64,7 +64,14 @@ const state = vi.hoisted(() => ({
 
 vi.mock('@kontourai/station-connect', async (original) => ({
   ...(await original<typeof import('@kontourai/station-connect')>()),
-  useConnections: () => ({ connections: [], activeConnection: undefined }),
+  useConnections: () => ({
+    connections: [
+      { id: 'current', name: 'Current alias' },
+      { id: 'other', name: 'Saved notebook', credentialState: 'saved' },
+      { id: 'removed', name: 'Old office', credentialState: 'required' },
+    ],
+    activeConnection: { id: 'current', endpoints: [] },
+  }),
   useConnectionStatus: () => ({ status: state.health }),
 }));
 vi.mock('@kontourai/station-sdk', async (original) => {
@@ -670,7 +677,7 @@ test('a fresh direct check updates the shared inventory while task access stays 
     screen.getByRole('region', { name: 'Station connections' }),
   );
   expect(
-    graph.getByRole('button', { name: /Remote VPS.*Unreachable.*Read-only/ }),
+    graph.getByRole('button', { name: /Remote VPS.*Unreachable/ }),
   ).toBeTruthy();
   expect(card.getByText('Unreachable')).toBeTruthy();
   fireEvent.click(card.getByRole('button', { name: 'Connection details' }));
@@ -686,10 +693,15 @@ test('a fresh direct check updates the shared inventory while task access stays 
   await card.findByText('Connection checked');
   expect(
     graph.getByRole('button', {
-      name: /Remote VPS.*Online.*Local address.*Read-only/,
+      name: /Remote VPS.*Online.*Local address/,
     }),
   ).toBeTruthy();
   expect(card.getByText('Read-only')).toBeTruthy();
+  expect(
+    graph.getByRole('button', {
+      name: 'Read-only from Studio Mac to Remote VPS',
+    }),
+  ).toBeTruthy();
   expect(state.checkPeer).toHaveBeenCalledExactlyOnceWith(
     `${state.scope.apiBase}/api/environments/peers/readiness?environmentId=off&updatedAt=12`,
   );
@@ -861,7 +873,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(graph).getByText('This device')).toBeTruthy();
   fireEvent.click(
     within(graph).getByRole('button', {
-      name: /Linux Studio.*Online.*Tailscale HTTPS.*Task access saved/,
+      name: /Linux Studio.*Online.*Tailscale HTTPS/,
     }),
   );
   expect(document.activeElement).toBe(peer);
@@ -959,6 +971,82 @@ test('the receiver distinguishes incoming grants from return routes, with effect
   ).toBeNull();
 });
 
+test('graph actions follow the selected direction without granting access or changing Stations', async () => {
+  state.enabled = true;
+  state.checkPeer.mockImplementationOnce(async () => {
+    state.offlinePeer = 'online';
+    return Response.json({
+      success: true,
+      data: { ...remoteVps, readiness: { status: 'online', checkedAt } },
+    });
+  });
+  renderRoute('/station/fleet');
+  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
+  const graph = within(
+    screen.getByRole('region', { name: 'Station connections' }),
+  );
+  const device = graph.getByRole('button', {
+    name: 'Device access from this device to Studio Mac',
+  });
+  fireEvent.click(device);
+  expect(device.getAttribute('aria-expanded')).toBe('true');
+  expect(graph.getByText('Saved notebook')).toBeTruthy();
+  expect(graph.getByText('Needs access')).toBeTruthy();
+  expect(graph.queryByText('Current alias')).toBeNull();
+  expect(graph.queryByRole('button', { name: /Saved notebook/ })).toBeNull();
+  expect(
+    graph
+      .getByRole('link', { name: 'Stations you can open' })
+      .getAttribute('href'),
+  ).toBe('/station/saved');
+  expect(graph.queryByRole('button', { name: 'Check connection' })).toBeNull();
+
+  fireEvent.click(
+    await graph.findByRole('button', {
+      name: 'SSH tunnel from Studio Mac to SSH runner',
+    }),
+  );
+  expect(device.getAttribute('aria-expanded')).toBe('false');
+  expect(
+    graph.getByRole('link', { name: 'Manage computers' }).getAttribute('href'),
+  ).toBe('/connections/computers');
+  expect(graph.getByText('Saved connection · Read-only')).toBeTruthy();
+  expect(graph.queryByRole('button', { name: 'Check connection' })).toBeNull();
+
+  const route = await graph.findByRole('button', {
+    name: 'Read-only from Studio Mac to Remote VPS',
+  });
+  fireEvent.click(route);
+  expect(graph.getByText(/doesn’t allow sending tasks/)).toBeTruthy();
+  expect(state.checkPeer).not.toHaveBeenCalled();
+  expect(
+    graph
+      .getByRole('link', { name: 'Review task access' })
+      .getAttribute('href'),
+  ).toBe('/station/other-stations');
+  fireEvent.click(graph.getByRole('button', { name: 'Check connection' }));
+  await graph.findByRole('button', { name: /Remote VPS.*Online/ });
+  expect(state.checkPeer).toHaveBeenCalledExactlyOnceWith(
+    `${state.scope.apiBase}/api/environments/peers/readiness?environmentId=off&updatedAt=12`,
+  );
+  expect(
+    within(screen.getByRole('article', { name: 'Remote VPS' })).getByText(
+      'Online',
+    ),
+  ).toBeTruthy();
+  expect(route.getAttribute('aria-expanded')).toBe('true');
+  fireEvent.click(route);
+  expect(graph.queryByRole('button', { name: 'Check connection' })).toBeNull();
+  fireEvent.click(
+    graph.getByRole('button', {
+      name: 'Task access saved from Studio Mac to Linux Studio',
+    }),
+  );
+  expect(graph.getByText(/saved permission to request tasks/)).toBeTruthy();
+  expect(consumePendingConnectionsModal()).toBeNull();
+  expect(state.navigate).not.toHaveBeenCalled();
+});
+
 test('the connection map moves focus to a host without switching Stations or treating SSH as a peer grant', async () => {
   state.enabled = true;
   renderRoute('/station/fleet');
@@ -967,17 +1055,29 @@ test('the connection map moves focus to a host without switching Stations or tre
     screen.getByRole('region', { name: 'Station connections' }),
   );
   const link = await map.findByRole('button', {
-    name: /Linux Studio.*Online.*Tailscale HTTPS.*Task access saved/,
+    name: /Linux Studio.*Online.*Tailscale HTTPS/,
   });
   expect(
     map.getByRole('button', {
-      name: /Remote VPS.*Unreachable.*Local address.*Read-only/,
+      name: /Remote VPS.*Unreachable.*Local address/,
     }),
   ).toBeTruthy();
   expect(
-    map.getByRole('button', { name: /SSH runner/ }).textContent,
+    map.getByRole('button', { name: /SSH runner.*Connected/ }).textContent,
   ).not.toMatch(/Read-only/);
-  expect(map.getAllByRole('button')).toHaveLength(4);
+  expect(
+    map.getByRole('button', {
+      name: 'Task access saved from Studio Mac to Linux Studio',
+    }),
+  ).toBeTruthy();
+  expect(
+    map.getByRole('button', {
+      name: 'Read-only from Studio Mac to Remote VPS',
+    }),
+  ).toBeTruthy();
+  expect(
+    map.queryByRole('button', { name: /Read-only.*SSH runner/ }),
+  ).toBeNull();
   expect(map.queryByText('Office notebook')).toBeNull();
   fireEvent.click(map.getByRole('button', { name: /Studio Mac.*Connected/ }));
   expect(document.activeElement).toBe(
@@ -1208,6 +1308,11 @@ test.skipIf(!browserAvailable)(
     );
     fireEvent.click(await within(fleet).findByText('Manage capacity'));
     fireEvent.click(within(fleet).getByRole('button', { name: 'Graph' }));
+    fireEvent.click(
+      within(fleet).getByRole('button', {
+        name: 'Read-only from Studio Mac to Remote VPS',
+      }),
+    );
     const fleetMarkup = fleet.outerHTML;
     view.go('/station/other-stations');
     await screen.findByText('Linux Studio');
@@ -1309,9 +1414,11 @@ test.skipIf(!browserAvailable)(
               ),
             ).toBe(true);
             if (name === 'station-fleet') {
-              const check = page.getByRole('button', {
-                name: 'Check connection',
-              });
+              const check = page
+                .getByRole('article', { name: 'Linux Studio' })
+                .getByRole('button', {
+                  name: 'Check connection',
+                });
               await check.focus();
               expect(
                 await check.evaluate((node) => node === document.activeElement),
@@ -1336,7 +1443,7 @@ test.skipIf(!browserAvailable)(
                 overflow: node.scrollWidth > node.clientWidth,
               })),
             );
-          expect(graphButtons).toHaveLength(4);
+          expect(graphButtons).toHaveLength(9);
           expect(
             graphButtons.every(
               ({ height, overflow }) => height >= 44 && !overflow,

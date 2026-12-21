@@ -642,6 +642,54 @@
   color: var(--k-text-muted);
 }
 
+.station-map__edge,
+.station-map__actions,
+.station-map__saved {
+  display: grid;
+  gap: var(--k-space-2);
+  justify-items: center;
+  min-inline-size: 0;
+}
+
+.station-map__edge button,
+.station-map__edge a {
+  min-block-size: 44px;
+}
+
+.station-map__edge .disclosure-toggle {
+  padding-inline: var(--k-space-3);
+  border-radius: var(--k-radius-md);
+  color: var(--st-accent);
+  background: var(--k-panel);
+  border: var(--k-border-thin) solid var(--k-line);
+}
+
+.station-map__edge .disclosure-toggle:is(:hover, [aria-expanded="true"]) {
+  border-color: currentColor;
+  background: var(--k-panel-raised);
+}
+
+.station-map__actions {
+  text-align: center;
+  color: var(--k-text-muted);
+  padding-inline: var(--k-space-2);
+}
+
+.station-map__actions strong {
+  color: var(--k-text);
+}
+
+.station-map__actions [role="status"]:empty {
+  display: none;
+}
+
+.station-map__actions a,
+.station-map__saved > span {
+  display: flex;
+  align-items: center;
+  gap: var(--k-space-1);
+}
+
 .station-map__incoming {
   padding-block-start: var(--k-space-3);
   border-block-start: var(--k-border-thin) solid var(--k-line);

@@ -10,6 +10,8 @@ export interface ConnectionNode {
   name: string;
   detail: string;
   tone?: 'active' | 'positive' | 'negative' | 'caution' | 'neutral';
+  /** For a directed graph, the label or actions on the way to this node. */
+  edge?: ReactNode;
   open?: () => void;
 }
 
@@ -74,6 +76,9 @@ export function ConnectionGraph({
         {source && (
           <div className="connection-tree__source">
             <Node node={source} />
+            {center.edge && (
+              <div className="connection-edge">{center.edge}</div>
+            )}
           </div>
         )}
         <Node node={center} />
@@ -81,6 +86,9 @@ export function ConnectionGraph({
           <ul>
             {links.slice(0, limit).map((node) => (
               <li key={node.key}>
+                {node.edge && (
+                  <div className="connection-edge">{node.edge}</div>
+                )}
                 <Node node={node} />
               </li>
             ))}

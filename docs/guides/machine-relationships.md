@@ -102,11 +102,16 @@ different drives. Only the owner sees this reading. A missing reading appears
 as **Not reported**. Task permissions alone do not share another Station’s
 storage or change where tasks run.
 
-In **Fleet**, choose **Graph**. The first link shows
-how this device reaches the Station you have open. Below it are the hosts
-that Station can reach through a saved connection or SSH. Select a Station
-to focus its card without switching Stations or changing your draft.
-Saving an address on this device alone does not add a task destination.
+In **Fleet**, choose **Graph**. Follow the arrows from **This device** to
+the open Station and then to its destinations. Select a Station to focus
+its card without switching Stations or changing your draft.
+
+- Select **Device access** to see the Stations saved on this device. Saving
+  an address here gives the open Station no permission to send tasks.
+- Select a task access label between Stations to **Check connection** or
+  **Review task access**. The check tests the saved address. The receiving
+  Station still decides whether to accept work.
+- Select **SSH tunnel** to manage the computer connection.
 
 **Incoming connections** lists grants on the receiving Station. Use
 **Review incoming access** to inspect or revoke them. An incoming grant
@@ -132,9 +137,11 @@ After a peer accepts the task, choose **Open task** on the sending Station.
 You can also find it again in **Chats** by its task description. With
 **Paired Station chats** off, the task shows the receiving Station, status
 and read-only text replies. Long replies can show a partial answer.
-The receiver must still be reachable and allow
-the sender to read the task. To send work back, set up and approve a
-connection in the other direction.
+With the preview on, open **Task conversation** to reply on the receiving
+Station. The receiver must be reachable and allow this connection to read
+and continue the conversation. Read access alone leaves the transcript
+locked. Replies keep the original task result intact. To send a new task
+back, set up and approve a connection in the other direction.
 
 On the receiving Station, open **Fleet** and choose
 **Manage capacity**. Enter a whole number in **Simultaneous tasks** or

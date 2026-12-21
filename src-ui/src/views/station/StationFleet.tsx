@@ -248,8 +248,6 @@ function peerGuidance(peer: PeerCredentialSummary, health: Health) {
 interface FleetCardProps extends FleetHost {
   capacity?: ReactNode;
   local?: boolean;
-  peer?: PeerCredentialSummary;
-  connectionCheck?: ReactNode;
   platform?: string;
   cpu?: number;
   memory?: number;

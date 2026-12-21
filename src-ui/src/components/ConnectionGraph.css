@@ -67,13 +67,14 @@
   font-weight: normal;
 }
 .connection-tree > .connection-node,
-.connection-tree__source {
+.connection-tree__source,
+.connection-tree > ul:has(> li:only-child > .connection-edge) {
   justify-self: center;
   position: relative;
   max-inline-size: 24rem;
   inline-size: 100%;
 }
-.connection-tree__source::after,
+.connection-tree__source:not(:has(.connection-edge))::after,
 .connection-tree > .connection-node:has(+ ul)::after {
   content: "";
   display: block;
@@ -132,4 +133,101 @@
 .connection-tree > button:last-child {
   margin-block-start: var(--k-space-2);
   justify-self: end;
+}
+
+/* Put short routes side by side when they fit. A tall, expanded edge
+   never moves another wire's endpoint. Stack larger trees along one rail. */
+.connection-tree:has(.connection-edge) {
+  container-type: inline-size;
+}
+.connection-graph .connection-tree > ul:has(.connection-edge) {
+  grid-auto-rows: auto;
+  grid-template-columns: minmax(0, 1fr);
+}
+.connection-tree li:has(> .connection-edge) {
+  flex-direction: column;
+}
+.connection-tree li:has(> .connection-edge)::before {
+  block-size: var(--k-space-3);
+  inline-size: calc(50% + (var(--arm) - var(--k-space-2)) / 2);
+}
+.connection-tree li:has(> .connection-edge)::after {
+  inset-block-start: 0;
+  block-size: 100%;
+}
+.connection-tree li:has(> .connection-edge):last-child::after {
+  display: none;
+}
+.connection-tree > ul:has(> li:only-child > .connection-edge) {
+  margin-block-start: 0;
+  overflow: visible;
+  & > li {
+    padding: 0;
+  }
+  &::before,
+  & > li::before {
+    display: none;
+  }
+}
+.connection-tree
+  > .connection-node:has(+ ul > li:only-child > .connection-edge)::after {
+  display: none;
+}
+@container (min-width: 36rem) {
+  .connection-graph
+    .connection-tree
+    > ul:has(.connection-edge):has(> li:nth-child(2)):not(
+      :has(> li:nth-child(4))
+    ) {
+    display: flex;
+    &::before,
+    & > li::after {
+      display: none;
+    }
+    & > li {
+      flex: 1 1 0;
+      min-inline-size: 0;
+      padding: 0 var(--k-space-2);
+    }
+    & > li::before {
+      block-size: 0;
+      inline-size: 100%;
+      border: none;
+      border-block-start: var(--wire);
+    }
+    & > li:first-child::before {
+      inset-inline-start: 50%;
+    }
+    & > li:first-child::before,
+    & > li:last-child::before {
+      inline-size: 50%;
+    }
+  }
+}
+.connection-tree .connection-edge {
+  display: grid;
+  justify-items: center;
+  min-inline-size: 0;
+  position: relative;
+}
+.connection-tree .connection-edge::before,
+.connection-tree .connection-edge::after {
+  content: "";
+  block-size: var(--k-space-3);
+  border-inline-start: var(--wire);
+}
+.connection-tree .connection-edge + .connection-node {
+  position: relative;
+}
+.connection-tree .connection-edge + .connection-node::before,
+.connection-tree__source:has(.connection-edge) + .connection-node::before {
+  content: "";
+  position: absolute;
+  inset-block-end: 100%;
+  inset-inline-start: 50%;
+  transform: translate(-50%, -50%) rotate(45deg);
+  inline-size: var(--k-space-2);
+  block-size: var(--k-space-2);
+  border-block-end: var(--wire);
+  border-inline-end: var(--wire);
 }
