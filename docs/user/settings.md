@@ -27,6 +27,11 @@ adjust it in place. In Chat and Appearance, search shows only matching
 controls. If the only match needs a different device, Settings tells you
 where to find it. Clear the search to return to the section you were reading.
 
+Under **Notifications → Notification delivery**, choose which alerts interrupt
+each paired device. Select **Hide content** to keep alert text off its lock
+screen. Changing the alert level keeps that choice. If a change is uncertain,
+choose **Reload settings** to check what Station saved before trying again.
+
 In **Notifications**, browser Web Push reflects the selected Station’s
 registration. Turn it off here before revoking browser permission so Station
 can remove the subscription and report any cleanup problems.

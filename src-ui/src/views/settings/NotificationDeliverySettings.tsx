@@ -1,8 +1,10 @@
 import { type NotificationUrgency } from '@kontourai/station-contracts/notification';
 import {
   type AgentNotificationLevel,
+  DEFAULT_NOTIFICATION_SURFACE,
   defaultNotificationPreferences,
   type NotificationPreferencesPatch,
+  type NotificationSurfacePreference,
 } from '@kontourai/station-contracts/notification-preferences';
 import {
   useNotificationPreferencesQuery,
@@ -23,7 +25,10 @@ import {
 } from '../../components/state';
 import { useAuthorityPersistence } from '../../contexts/AuthorityPersistenceContext';
 import { useSurfaceVisibilityFlags } from '../../hooks/useSurfaceVisibilityFlags';
-import { describeStationFailure } from '../../utils/stationFailure';
+import {
+  describeStationFailure,
+  describeWriteFailure,
+} from '../../utils/stationFailure';
 import { HiddenWarnings } from './HiddenWarnings';
 
 const LEVELS: Array<{ value: AgentNotificationLevel; label: string }> = [
@@ -92,8 +97,22 @@ function NotificationDeliveryPreferences() {
       'preferences_unreadable';
     return (
       <ErrorState
-        title="Couldn't load the notification delivery settings"
-        description={describeStationFailure(preferences.error).body}
+        title={
+          unreadable && update.error
+            ? "Couldn't reset notification delivery"
+            : "Couldn't load the notification delivery settings"
+        }
+        description={
+          unreadable && update.error
+            ? describeWriteFailure(update.error)
+            : describeStationFailure(
+                preferences.error,
+                undefined,
+                undefined,
+                undefined,
+                { kind: 'read' },
+              ).body
+        }
         action={
           unreadable ? (
             <Button
@@ -121,6 +140,33 @@ function NotificationDeliveryPreferences() {
   const quiet = current.quietHours;
   const activeDevices = (devices.data ?? []).filter(
     (device) => device.revokedAt === null,
+  );
+
+  const failedDevice = activeDevices.find(
+    (device) => patch.variables?.perSurface?.[`device:${device.id}`],
+  );
+  const saveFailure = patch.error && (
+    <ErrorState
+      variant="compact"
+      title="Couldn't confirm the notification change"
+      description={
+        'code' in patch.error && patch.error.code === 'invalid_preferences'
+          ? 'Check the saved settings or update Station.'
+          : describeWriteFailure(patch.error)
+      }
+      action={
+        <Button
+          size="sm"
+          pending={preferences.isFetching}
+          onClick={() => {
+            patch.reset();
+            void preferences.refetch();
+          }}
+        >
+          Reload settings
+        </Button>
+      }
+    />
   );
 
   return (
@@ -185,7 +231,7 @@ function NotificationDeliveryPreferences() {
                   onChange={(event) => {
                     const start = event.currentTarget.value;
                     if (start && start !== quiet.end)
-                      save({ quietHours: { ...quiet, start } });
+                      save({ quietHours: { start } });
                   }}
                 />
               </label>
@@ -202,7 +248,7 @@ function NotificationDeliveryPreferences() {
                   onChange={(event) => {
                     const end = event.currentTarget.value;
                     if (end && end !== quiet.start)
-                      save({ quietHours: { ...quiet, end } });
+                      save({ quietHours: { end } });
                   }}
                 />
               </label>
@@ -211,7 +257,7 @@ function NotificationDeliveryPreferences() {
               checked={quiet.allowAttention}
               disabled={disabled}
               onChange={(allowAttention) =>
-                save({ quietHours: { ...quiet, allowAttention } })
+                save({ quietHours: { allowAttention } })
               }
             >
               Let urgent requests through during quiet hours
@@ -219,6 +265,7 @@ function NotificationDeliveryPreferences() {
           </>
         )}
       </div>
+      {!failedDevice && saveFailure}
       {deviceFailure && (
         <ReadFailure
           failure={deviceFailure}
@@ -234,12 +281,11 @@ function NotificationDeliveryPreferences() {
           <div className="settings__notification-sounds-grid">
             {activeDevices.map((device) => {
               const surface = `device:${device.id}`;
-              const surfacePrefs = current.perSurface[surface] ?? {
-                minUrgency: 'info' as const,
-                hideContent: false,
-              };
-              const setSurface = (next: typeof surfacePrefs) =>
-                save({ perSurface: { [surface]: next } });
+              const surfacePrefs =
+                current.perSurface[surface] ?? DEFAULT_NOTIFICATION_SURFACE;
+              const setSurface = (
+                next: Partial<NotificationSurfacePreference>,
+              ) => save({ perSurface: { [surface]: next } });
               return (
                 <div key={device.id} className="settings__notification-field">
                   <span>{device.name}</span>
@@ -249,7 +295,6 @@ function NotificationDeliveryPreferences() {
                     disabled={disabled}
                     onChange={(event) =>
                       setSurface({
-                        ...surfacePrefs,
                         minUrgency: event.currentTarget
                           .value as NotificationUrgency,
                       })
@@ -264,22 +309,16 @@ function NotificationDeliveryPreferences() {
                   <Checkbox
                     checked={surfacePrefs.hideContent}
                     disabled={disabled}
-                    onChange={(hideContent) =>
-                      setSurface({ ...surfacePrefs, hideContent })
-                    }
+                    onChange={(hideContent) => setSurface({ hideContent })}
                   >
                     Hide content on {device.name}
                   </Checkbox>
+                  {device === failedDevice && saveFailure}
                 </div>
               );
             })}
           </div>
         </>
-      )}
-      {(patch.error ?? update.error) && (
-        <div className="settings__notif-error" role="alert">
-          {describeStationFailure(patch.error ?? update.error).body}
-        </div>
       )}
     </fieldset>
   );
