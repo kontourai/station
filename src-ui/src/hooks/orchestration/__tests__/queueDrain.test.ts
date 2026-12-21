@@ -3,7 +3,7 @@ import type { StationStateScope } from '../../../connections/station-state';
 
 let activeChatsStore: import('../../../contexts/active-chats-store').ActiveChatsStore;
 let resumePendingSendNowOnTurnTerminal: typeof import('../queueDrain').resumePendingSendNowOnTurnTerminal;
-let sendPendingMessageNow: typeof import('../queueDrain').sendPendingMessageNow;
+let sendPendingMessageNow: typeof import('../sendPendingMessageNow').sendPendingMessageNow;
 let drainQueuedMessageOnTurnCompleted: typeof import('../queueDrain').drainQueuedMessageOnTurnCompleted;
 // Imported after resetModules so `instanceof` in queueDrain sees the same
 // module instance the test constructs errors from.
@@ -73,11 +73,9 @@ describe('drainQueuedMessageOnTurnCompleted (#613)', () => {
     ({ activeChatsStore } = await import(
       '../../../contexts/active-chats-store'
     ));
-    ({
-      drainQueuedMessageOnTurnCompleted,
-      sendPendingMessageNow,
-      resumePendingSendNowOnTurnTerminal,
-    } = await import('../queueDrain'));
+    ({ drainQueuedMessageOnTurnCompleted, resumePendingSendNowOnTurnTerminal } =
+      await import('../queueDrain'));
+    ({ sendPendingMessageNow } = await import('../sendPendingMessageNow'));
     ({ ChatHttpError } = await import('@kontourai/station-sdk/client'));
 
     activeChatsStore.initChat(threadId, {

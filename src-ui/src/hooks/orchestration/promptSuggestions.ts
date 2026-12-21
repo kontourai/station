@@ -2,15 +2,7 @@ import { normalizePromptSuggestion } from '@kontourai/station-contracts/runtime-
 import { useConfigQuery } from '@kontourai/station-sdk';
 import { skipToken, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ChatMessage } from '../../types';
-
-export function promptSuggestionKey(
-  apiBase: string,
-  authority: string | undefined,
-  threadId: string,
-  turnId: string | undefined,
-) {
-  return ['prompt-suggestion', apiBase, authority, threadId, turnId] as const;
-}
+import { promptSuggestionKey } from './promptSuggestionKey';
 
 function replySuggestion(reply: string) {
   const end = reply.trimEnd();

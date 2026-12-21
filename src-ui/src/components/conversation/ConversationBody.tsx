@@ -56,11 +56,9 @@ import { resyncOrchestrationEventStream } from '../../hooks/orchestration/ensure
 import { useStreamCatchingUp } from '../../hooks/orchestration/heldDuringCatchUp';
 import { unansweredApprovalRequests } from '../../hooks/orchestration/pendingRequestRows';
 import { usePromptSuggestion } from '../../hooks/orchestration/promptSuggestions';
-import {
-  drainQueuedMessageOnTurnCompleted,
-  sendPendingMessageNow,
-} from '../../hooks/orchestration/queueDrain';
+import { drainQueuedMessageOnTurnCompleted } from '../../hooks/orchestration/queueDrain';
 import { isReplayThread } from '../../hooks/orchestration/replay/replay-registry';
+import { sendPendingMessageNow } from '../../hooks/orchestration/sendPendingMessageNow';
 import { useACPConnections } from '../../hooks/useACPConnections';
 import { useAgentModelLabel } from '../../hooks/useAgentModelLabel';
 import { useBackgroundStatusReconciliation } from '../../hooks/useBackgroundStatusReconciliation';

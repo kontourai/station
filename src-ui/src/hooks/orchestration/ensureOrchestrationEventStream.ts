@@ -28,7 +28,7 @@ import {
   handleOrchestrationEvent,
   settleSemanticDeliveryBuffer,
 } from './eventHandlers';
-import { promptSuggestionKey } from './promptSuggestions';
+import { promptSuggestionKey } from './promptSuggestionKey';
 import {
   recordReplayConnection,
   recordReplaySnapshot,
