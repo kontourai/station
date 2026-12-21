@@ -230,7 +230,7 @@
   color: var(--text-primary);
 }
 
-/* A failed Projects read in the icon rail: one warning mark that retries. */
+/* A failed Projects or Apps read in the icon rail: one warning mark that retries. */
 .sidebar__projects-failed-rail {
   display: flex;
   align-items: center;

@@ -19,8 +19,8 @@ Settings row from the [command palette](../guides/keyboard-shortcuts.md#command-
 When Station can't load its settings, for example when you open the app
 offline, the settings saved on this device stay usable: Appearance, Chat,
 Keyboard shortcuts and Developer tools keep working. Where a page holds
-settings saved on the Station, it says they couldn't load and offers
-**Retry**.
+settings saved on the Station, it says they couldn't load, says why when the
+Station can't be reached, and offers **Retry**.
 
 Search for **quiet hours** to set a delivery window, or **text size** to
 adjust it in place. In Chat and Appearance, search shows only matching

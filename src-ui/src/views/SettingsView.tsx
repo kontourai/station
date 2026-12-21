@@ -68,7 +68,6 @@ import { PageCallout } from '../components/PageCallout';
 import { PageSection } from '../components/PageSection';
 import type { SectionNavItem } from '../components/SectionNav';
 import {
-  describeReadFailure,
   ErrorState,
   FilteredEmpty,
   Skeleton,
@@ -147,6 +146,7 @@ import {
 } from './settings/SettingsStationAccess';
 import { StationConfigSection } from './settings/StationConfigSection';
 import { StationRoutesSection } from './settings/StationRoutesSection';
+import { StationSettingsFailure } from './settings/StationSettingsFailure';
 import { StorageReportPanel } from './settings/StorageReport';
 import { SystemSection } from './settings/SystemSection';
 import {
@@ -1329,14 +1329,10 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
   return renderSettingsFrame(
     <>
       {stationSettingsHidden && (
-        <ErrorState
+        <StationSettingsFailure
           title="Unable to load settings"
-          description={describeReadFailure(configError)}
-          action={
-            <Button size="sm" onClick={retryConfigRead}>
-              Retry
-            </Button>
-          }
+          error={configError}
+          onRetry={retryConfigRead}
         />
       )}
       {searchQuery.trim() && visibleSections.size === 0 && (
@@ -1841,15 +1837,11 @@ export function SettingsView({ onBack, onSaved }: SettingsViewProps) {
                 // rather than dropping their rows without a word, unless the
                 // page already says so above.
                 stationSettingsHidden ? null : (
-                  <ErrorState
+                  <StationSettingsFailure
                     variant="compact"
                     title="Couldn't load Station chat settings"
-                    description={describeReadFailure(configError)}
-                    action={
-                      <Button size="sm" onClick={retryConfigRead}>
-                        Retry
-                      </Button>
-                    }
+                    error={configError}
+                    onRetry={retryConfigRead}
                   />
                 )
               ) : (
