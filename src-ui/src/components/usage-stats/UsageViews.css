@@ -120,6 +120,13 @@
   display: flex;
   inline-size: 100%;
   block-size: var(--k-space-3);
+  overflow: hidden;
+  border-radius: var(--k-radius-sm);
+}
+
+/* A stacked bar has a single outline. Round only the track at its ends. */
+.usage-chart__track > .usage-chart__bar:not(:only-child) {
+  border-radius: 0;
 }
 
 .usage-chart__bar {

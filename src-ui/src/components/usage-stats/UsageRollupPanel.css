@@ -99,11 +99,6 @@
   grid-column: 1 / -1;
   grid-row: 2;
   background: var(--st-sunken);
-  border-radius: var(--st-radius-pill);
-  overflow: hidden;
-}
-.usage-rollup__comparison .usage-chart__bar {
-  border-radius: 0;
 }
 .usage-rollup__comparison .usage-chart__bar[data-series="output"] {
   background: var(--k-caution);

@@ -251,7 +251,8 @@ test('large text keeps a full ring and long model usage readable in a narrow pan
         );
       }),
     ).toBe(true);
-    expect((await model.boundingBox())!.height).toBeGreaterThanOrEqual(44);
+    // Both the label and the truncated ID must fit in one touch row.
+    expect((await model.boundingBox())!.height).toBe(44);
     await model.tap();
     const fullId = page.getByRole('textbox', { name: 'Model ID' });
     expect(await fullId.inputValue()).toBe(id);
