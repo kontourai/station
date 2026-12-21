@@ -1500,10 +1500,9 @@ report. A resource doesn't need an Agent, a tool grant or a model call.
    fixed resource on the same origin with MIME type `application/json`.
    Return one UTF-8 text item of at most 8 MiB. Keep aggregations on the
    service. Give the account only the access that read needs.
-2. Have the operator turn on **Connected app data** in Settings → Advanced →
-   Feature previews. Install the pane on a trusted Station. Every trusted
-   in-process extension shares the signed-in shell's authority. This
-   preview does not establish identity or isolation between those extensions.
+2. Install the pane on a trusted Station. Every trusted in-process
+   extension shares the signed-in shell's authority. Connected app data
+   does not establish identity or isolation between those extensions.
 3. Show the destination before **Connect**. The first setup creates and
    enables a personal source in Customize → Tools. A person can sign in
    to the existing source. An operator can turn it off there.

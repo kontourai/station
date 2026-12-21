@@ -6721,12 +6721,6 @@ export function configureRuntimeRoutes(
     // full `initialize()` — re-running init re-binds the HTTP + voice-WS ports
     // (EADDRINUSE → uncaughtException → the server shuts itself down).
     createToolRoutes(context.mcpService, context.reloadAgents, {
-      appDataPreview: context.featurePreviews.bind({
-        id: 'connected-app-data',
-        label: 'Connected app data',
-        description:
-          'Let trusted apps read private JSON from selected MCP sources using your account. Refreshes contact the source.',
-      }),
       authorizeOperator: authorizeIntegrationOperator,
       integrationIconAssets: new IntegrationIconAssets(
         context.configLoader.getProjectHomeDir(),

@@ -1288,7 +1288,6 @@ export class MCPService {
     principalId: string,
     input: AppResourceRequest,
     signal: AbortSignal,
-    enabled: () => boolean,
   ) {
     const claim = this.mcpCustody.acquire(id, 'app');
     let failed = false;
@@ -1311,7 +1310,6 @@ export class MCPService {
       const check = async () => {
         await this.requireCurrentDefinition(claim, def);
         signal.throwIfAborted();
-        if (!enabled()) throw new Error('Connected app data disabled');
       };
       await check();
       let presented: string | undefined;

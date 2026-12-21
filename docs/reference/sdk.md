@@ -559,8 +559,9 @@ detect this export for older hosts. See the [plugin example](../guides/plugins.m
 
 - `status(signal?)` checks local configuration without reading the remote
   report. `read(signal?)` returns `{state: 'ready', text}` for valid JSON.
-  Both can report `preview-off`, `unsupported`, `forbidden`, `unconfigured`,
-  `disabled`, `mismatch` or `sign-in`. A connected status is `connected`.
+  Both can report `unsupported`, `forbidden`, `unconfigured`, `disabled`,
+  `mismatch` or `sign-in`, and `preview-off` from a host released before
+  Connected app data stopped being a Feature Preview (2026-12-21). A connected status is `connected`.
   A rejected operation does not establish a zero count.
 - `connect()` provisions a missing source with operator authority only.
   It never replaces or re-enables an existing source. It can return a

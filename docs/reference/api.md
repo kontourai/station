@@ -3735,14 +3735,15 @@ only that principal's callback can complete it, and it never changes the
 integration's shared `probe.authorization`. A successful first connection records
 the tool catalog Agents load that integration's tools from.
 
-With **Connected app data** enabled, `POST /integrations/:id/app-resource`
+`POST /integrations/:id/app-resource`
 takes `{action, endpoint, uri}`. Use `status` for availability or `read` for
 one JSON text resource. Both addresses must match the operator's saved
 Streamable HTTP integration. HTTPS, the same origin, a principal-owned
 account and no fallback or custom headers are required. The server derives
 the person from the request. A missing person or agent request gets 403.
-The preview returns `feature_preview_disabled` (404) while off. Older hosts
-can return a plain 404. A failed read returns 502 without remote error text.
+A host released before 2026-12-21 returns `feature_preview_disabled` (404)
+while its Connected app data preview is off. Older hosts can return a plain
+404. A failed read returns 502 without remote error text.
 Responses are private and uncached. See [SDK states](sdk.md#connected-app-data).
 
 `GET /integrations/:id/account[?projectSlug=]` returns the caller's own state:
