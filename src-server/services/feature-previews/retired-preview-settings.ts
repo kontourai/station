@@ -125,3 +125,21 @@ export function observeSavedSettings(config: object, saved: AppConfig): void {
   for (const [key, found] of switches.get(config) ?? [])
     found.observe(saved[key] === true);
 }
+
+/**
+ * A route's refusal while its setting is off: `setting_disabled`, naming the
+ * setting and where Settings shows it, in the shape `apiErrorMessage` reads.
+ */
+export function settingDisabledRefusal(
+  settingKey: RetiredPreviewSettingKey,
+  label: string,
+  highlight: string,
+) {
+  return {
+    success: false as const,
+    error: `Turn on ${label} in Settings → Agent runs.`,
+    code: 'setting_disabled' as const,
+    setting: settingKey,
+    settingsPath: `/settings?view=agent-runs&highlight=${highlight}`,
+  };
+}

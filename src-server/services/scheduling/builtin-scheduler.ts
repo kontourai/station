@@ -326,7 +326,7 @@ export interface ScheduledProjectHold {
   /** Whether a Project with this id exists on this Station. */
   projectExists(projectId: string): boolean;
   /**
-   * Whether Project runs may start now (the `project-schedules` preview).
+   * Whether Project runs may start now (the `projectSchedules` setting).
    * Absent: they may. Off holds every Project job.
    */
   projectRunsEnabled?(): boolean;

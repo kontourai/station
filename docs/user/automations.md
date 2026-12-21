@@ -164,8 +164,9 @@ chat automations uses its own engine and saves the output to a file.
 
 ## Project schedules
 
-A schedule can belong to a Project. It is a Feature Preview: turn on
-**Project schedules** in Settings → Advanced → Feature previews. Create one
+A schedule can belong to a Project. Project schedules run only while
+**Project schedules** is on in **Settings → Agent runs** (off by default;
+only the Station operator can change it). Create one
 from Project settings →
 **Schedules** → **New schedule**, or approve one an agent proposed in a chat
 (`propose_job` with the Project's id). Each run starts a new **Task** in that
@@ -190,7 +191,7 @@ While the Project is paused or archived its schedules wait: Station does not
 start a run, and **Run now** is refused. After **Resume**, a schedule that
 came due while paused runs once, unless it is more than six hours late, in
 which case that occurrence is recorded missed. A schedule's Project is set
-when it is created and cannot change. Turning the preview off holds every
+when it is created and cannot change. Turning the setting off holds every
 Project schedule the same way.
 
 Station removes the Project before cleaning up its schedules. If deletion

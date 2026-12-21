@@ -1172,8 +1172,8 @@ tool is never proposable (`station_control_person_only`). Station records the
 proposing chat as the job's `target`. Each approved run is a turn in that chat,
 on its own engine. With `projectId` (a Project's id), each run starts a new Task
 in the Project. That needs the chat to be able to start work there
-(`job_proposal_project_out_of_scope`) and the `project-schedules` Feature
-Preview to be on (`job_proposal_project_unavailable`).
+(`job_proposal_project_out_of_scope`) and the default-off **Project
+schedules** setting to be on (`job_proposal_project_unavailable`).
 The agent learns only the proposal's id and `open`. A conversation holds at
 most 3 open proposals (`job_proposal_limit_reached`).
 

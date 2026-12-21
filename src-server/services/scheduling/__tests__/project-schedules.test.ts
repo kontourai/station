@@ -184,7 +184,7 @@ describe('a Project job', () => {
     expect(invocations).toHaveLength(1);
   });
 
-  test('with the Project schedules preview off, no Project job is claimed or run', async () => {
+  test('with the Project schedules setting off, no Project job is claimed or run', async () => {
     const { scheduler, ledger, preview, invocations } = harness();
     await scheduler.addJob({
       name: 'due-now',

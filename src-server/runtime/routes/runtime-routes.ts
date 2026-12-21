@@ -9553,13 +9553,10 @@ export function configureRuntimeRoutes(
     projectExists: projectLifecycle.projectHold.projectExists,
     principalMayInProject,
     // #5070: a Project schedule is proposable only where Project runs exist
-    // and the `project-schedules` preview is on.
+    // and the default-off `projectSchedules` setting is on.
     projectSchedulesEnabled: () =>
       scheduledProjectRuns !== undefined &&
-      projectLifecycle.schedulesPreview.select({
-        enabled: () => true,
-        disabled: () => false,
-      }),
+      projectLifecycle.schedulesSetting.enabled(),
     // #4830: an agent proposes Automation sources and rules; a person
     // confirms. Not hosted: Automations have no tenant binding.
     ...(hostedTenantRegistry === undefined
@@ -17237,7 +17234,7 @@ export function configureRuntimeRoutes(
       ...(scheduledProjectRuns
         ? {
             maySetProjectJob: agentSchedule.maySetProjectJob,
-            projectJobsPreview: projectLifecycle.schedulesPreview,
+            projectJobsSetting: projectLifecycle.schedulesSetting,
           }
         : {}),
     }),
