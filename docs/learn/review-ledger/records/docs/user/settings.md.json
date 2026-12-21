@@ -40,8 +40,6 @@
 
     "src-ui/src/components/task-references/__tests__/TaskReferences.test.tsx",
 
-    "config/feature-previews/adaptive-skill-questions.json",
-
     "src-server/services/feature-previews/__tests__/feature-preview-registry.test.ts",
 
     "src-ui/src/components/skill-experiences/SkillExperienceWorkspace.tsx",
