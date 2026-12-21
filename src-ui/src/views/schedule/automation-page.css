@@ -175,11 +175,19 @@ p.automation-page__muted {
 .automation-page__probe dd + dt {
   margin-block-start: var(--k-space-2);
 }
+.automation-page__monitor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--k-space-2);
+}
+.automation-page__monitor-actions .button {
+  margin-inline-start: auto;
+}
 .automation-page__monitor :is(a, button) {
   min-block-size: var(--st-touch);
   max-inline-size: 100%;
   white-space: normal;
-  justify-self: start;
 }
 .automation-page__monitor a {
   display: inline-flex;

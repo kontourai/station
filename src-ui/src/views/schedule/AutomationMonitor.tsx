@@ -133,48 +133,46 @@ export function AutomationMonitor({
           </>
         )}
       </dl>
-      {paused && triggerId && (
-        <>
-          {resolve.isError && (
-            <ErrorState
-              variant="compact"
-              title="Couldn’t resolve usage"
-              description="Check the Task and try again."
-            />
-          )}
+      {paused && triggerId && resolve.isError && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t resolve usage"
+          description="Check the Task and try again."
+        />
+      )}
+      {canRestart && restart.isError && (
+        <ErrorState
+          variant="compact"
+          title="Couldn’t restart the monitor"
+          description="Check the Task and try again."
+        />
+      )}
+      <div className="automation-page__monitor-actions">
+        <DisclosureToggle
+          expanded={expanded}
+          onToggle={() => setExpanded(!expanded)}
+        >
+          Probe details
+        </DisclosureToggle>
+        {paused && triggerId && (
           <Button
             onClick={() => resolve.mutate({ target: name, triggerId })}
-            disabled={resolve.isPending}
+            pending={resolve.isPending}
+            pendingLabel="Checking Task evidence…"
           >
-            {resolve.isPending
-              ? 'Checking Task evidence…'
-              : 'Resolve from Task evidence'}
+            Resolve from Task evidence
           </Button>
-        </>
-      )}
-      {canRestart && (
-        <>
-          {restart.isError && (
-            <ErrorState
-              variant="compact"
-              title="Couldn’t restart the monitor"
-              description="Check the Task and try again."
-            />
-          )}
+        )}
+        {canRestart && (
           <Button
             onClick={() => restart.mutate(name)}
-            disabled={restart.isPending}
+            pending={restart.isPending}
+            pendingLabel="Restarting…"
           >
-            {restart.isPending ? 'Restarting…' : 'Restart monitor'}
+            Restart monitor
           </Button>
-        </>
-      )}
-      <DisclosureToggle
-        expanded={expanded}
-        onToggle={() => setExpanded(!expanded)}
-      >
-        Probe details
-      </DisclosureToggle>
+        )}
+      </div>
       {expanded && (
         <dl className="automation-page__probe">
           <dt>Pull request to review</dt>
