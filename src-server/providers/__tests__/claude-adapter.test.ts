@@ -1,5 +1,6 @@
 import {
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -12573,7 +12574,13 @@ echo '{"loggedIn":true}'
         const own = sessionTmpDirPath('thread-session-tmp-on', stationHome);
         expect(onCall.options.env.TMPDIR).toBe(own);
         expect(statSync(own).isDirectory()).toBe(true);
-        expect(statSync(own).mode & 0o777).toBe(0o700);
+        if (process.platform === 'win32') {
+          // Windows has no POSIX mode (stat reports 0666 whatever the ACL),
+          // and production's contract there is a real directory, not a link.
+          expect(lstatSync(own).isSymbolicLink()).toBe(false);
+        } else {
+          expect(statSync(own).mode & 0o777).toBe(0o700);
+        }
         expect(offCall.options.env.TMPDIR).toBe(
           engineSpawnTmpDirPath(stationHome),
         );
@@ -15345,9 +15352,11 @@ describe('#3163 the transcript reference carries the spawn config home', () => {
       threadId: 'thread-3163-profile',
       cwd: '/workspace/project',
     });
+    // Production resolves the configured home against Station's cwd, which
+    // adds the drive on Windows.
     expect(transcript).toMatchObject({
       agentId: taskStarted?.task_id,
-      configHome: '/station/app-homes/claude/profile-a',
+      configHome: resolve('/station/app-homes/claude/profile-a'),
     });
   });
 
@@ -15364,7 +15373,7 @@ describe('#3163 the transcript reference carries the spawn config home', () => {
       threadId: 'thread-3163-connection',
       cwd: '/workspace/project',
     });
-    expect(transcript?.configHome).toBe('/connection/claude-home');
+    expect(transcript?.configHome).toBe(resolve('/connection/claude-home'));
   });
 
   test('a source-affinity resume records the global home, not a profile or connection one', async () => {
