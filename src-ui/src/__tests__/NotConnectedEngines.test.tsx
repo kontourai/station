@@ -106,6 +106,14 @@ vi.mock('../components/acp-connections/useStartChatWithEngine', () => ({
   }),
 }));
 
+vi.mock('@kontourai/station-sdk/engine-setup', () => ({
+  useEngineStationTools: () => ({
+    query: { data: { selected: false, supported: true } },
+    enable: {},
+    repair: {},
+  }),
+}));
+
 vi.mock('@kontourai/station-sdk', async (importActual) => ({
   ...(await (async () => {
     const actual =
