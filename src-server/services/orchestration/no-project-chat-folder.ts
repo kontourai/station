@@ -40,29 +40,48 @@ export const DEFAULT_NO_PROJECT_CHAT_FOLDER: NoProjectChatFolder = 'private';
 /** A conversation id used as-is: no separators, no dot-only names. */
 const PLAIN_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 
+/**
+ * The canonical scratch roots of `stationHome`, or `undefined` when they
+ * cannot be canonicalized (then no folder is a scratch folder). Off Windows
+ * the chat workspace root is the home itself, so one walk serves both.
+ */
+function scratchRoots(stationHome: string): string[] | undefined {
+  try {
+    const homes = new Set([
+      stationChatWorkspaceRoot(stationHome),
+      resolve(stationHome),
+    ]);
+    return [...homes].map((path) =>
+      join(canonicalPathThroughExistingAncestor(path), 'scratch'),
+    );
+  } catch {
+    return undefined;
+  }
+}
+
+/** Whether `cwd` is inside one of the canonical `roots` (not a root itself). */
+function isScratchWithin(cwd: string, roots: readonly string[]): boolean {
+  if (!isAbsolute(cwd)) return false;
+  try {
+    const candidate = canonicalPathThroughExistingAncestor(cwd);
+    return roots.some(
+      (root) =>
+        relative(root, candidate) !== '' &&
+        isCanonicalPathWithin(root, candidate),
+    );
+  } catch {
+    return false;
+  }
+}
+
 /** Whether `cwd` is a scratch folder this Station home made for a chat. */
 function isNoProjectChatScratch(
   cwd: string,
   stationHome: string = resolveHomeDir(),
 ): boolean {
   if (!isAbsolute(cwd)) return false;
-  try {
-    const candidate = canonicalPathThroughExistingAncestor(cwd);
-    return [stationChatWorkspaceRoot(stationHome), resolve(stationHome)].some(
-      (path) => {
-        const root = join(
-          canonicalPathThroughExistingAncestor(path),
-          'scratch',
-        );
-        return (
-          relative(root, candidate) !== '' &&
-          isCanonicalPathWithin(root, candidate)
-        );
-      },
-    );
-  } catch {
-    return false;
-  }
+  const roots = scratchRoots(stationHome);
+  return roots !== undefined && isScratchWithin(cwd, roots);
 }
 
 /**
@@ -79,6 +98,32 @@ export function isStationChatFolder(
     isManagedEngineWorkspace(cwd, stationHome) ||
     isNoProjectChatScratch(cwd, stationHome)
   );
+}
+
+/**
+ * {@link isStationChatFolder} for one list build. The scratch roots are
+ * canonicalized once, on the first absolute cwd, and each distinct cwd once.
+ * Answers reflect the filesystem as this build observed it, so a builder must
+ * create a new classifier for every build and never keep one.
+ */
+export function stationChatFolderClassifier(
+  stationHome: string = resolveHomeDir(),
+): (cwd: string) => boolean {
+  let roots: string[] | undefined | null = null;
+  const answers = new Map<string, boolean>();
+  return (cwd) => {
+    let answer = answers.get(cwd);
+    if (answer === undefined) {
+      if (isManagedEngineWorkspace(cwd, stationHome)) answer = true;
+      else if (!isAbsolute(cwd)) answer = false;
+      else {
+        if (roots === null) roots = scratchRoots(stationHome);
+        answer = roots !== undefined && isScratchWithin(cwd, roots);
+      }
+      answers.set(cwd, answer);
+    }
+    return answer;
+  };
 }
 
 /** The folder name for a conversation: its id when plain, else a digest of it. */
