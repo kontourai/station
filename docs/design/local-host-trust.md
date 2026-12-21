@@ -153,9 +153,23 @@ The desktop side of L10 works as follows.
   3, adds the identity pin and the home. The broker reads it beside the
   exact bearer, and a record for another bearer, without a binding, or
   missing refuses the request. Only references named `host-enrolled:` are
-  bound this way, and every bearer path that does not pin the listener
-  (route discovery, plugin bundles, the tray and notification feed) refuses
+  bound this way. Route discovery, which does not pin the listener, refuses
   them.
+- **The app's own readers.** The tray's client count, the notification
+  feed, the nearby admission check and plugin bundle delivery
+  ([`pinned_native_consumer.rs`](../../src-desktop/src/pinned_native_consumer.rs))
+  read a host-enrolled Station the way the broker does: the binding must be
+  for that exact bearer, the home's key must still be its pin, and each read
+  is a fresh handshake pinned to that key at the port the home publishes
+  now. Any refusal leaves the reader unavailable; none falls back to the
+  plain listener, and none enrolls again. The tray count and plugin bundles
+  read only the Station this app runs, so they also require the binding to
+  name the desktop runtime's own home. A plugin bundle request names its
+  transport (`transport=pinned` for the enrolled `https://127.0.0.1:<port>`
+  origin), Rust serves it only from the matching owner, and it checks that
+  owner again before handing the bundle over. A pinned Station's bundles get
+  no device activity port or other native grant. Every other Station's
+  readers are unchanged.
 - **The port.** The saved Station keeps the origin it enrolled under. The
   broker sends each request, and any replay, to the origin the home
   publishes now, over a connection pinned to the key, so a restart on a new
@@ -230,9 +244,9 @@ Not built yet: credential rotation, host key rotation, the device-proof
 requirement for privileged requests on the listener, binding terminal
 tickets to the listener that issued them, the app-only
 sidecar and background setup, and the retirement of `local-grant.secret`.
-The tray's client count and the notification feed are refused for a
-Station connected this way. Reconnect after revocation is not
-built: a revoked credential gets the plain refusal. Evidence item S6 has
+Reconnect after revocation is not yet offered in the app. A revoked
+credential gets the plain refusal, and no reader or request enrolls again
+on its own. Evidence item S6 has
 one real-app run, described next; S3, S4 and S7 are open, and S5 and S6 are
 otherwise covered at the broker and command boundaries, not in a packaged
 app.
