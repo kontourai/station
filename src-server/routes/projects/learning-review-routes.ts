@@ -124,15 +124,12 @@ export function createProjectLearningReviewRoutes(deps: {
       | 'propose'
       | 'apply',
   ) {
+    // Windows hosts do not offer learning review.
     if (!deps.enabled())
       return c.json(
         {
           success: false,
-          code: 'feature_preview_disabled',
-          previewId: 'learning-lifecycle-review',
-          settingsPath:
-            '/settings?view=feature-previews&highlight=feature-previews',
-          error: 'Enable Learning lifecycle review in Feature previews.',
+          error: 'Learning review is not available on this Station.',
         },
         404,
       );
