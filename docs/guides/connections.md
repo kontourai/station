@@ -1040,8 +1040,11 @@ account the engine is using, and offers **Use for <engine>** on another one afte
 confirmation that it changes every chat on that engine. **When an account runs out** is **Ask me**
 unless you choose **Automatically**, and the page says the engine reports the numbers and
 Station does not estimate them. A proxy's page says what is left is not visible to Station and
-shows what Station's own engine sent in the last 7 days, with the cost "Not priced" unless a
-price was reported. A local provider lists its models with what uses each and the size on disk
+shows input and output tokens Station's own engine recorded for that proxy in the last 7 days.
+**Reported cost**
+keeps currencies separate and excludes estimates. **Not reported** means the receipts supplied
+no measurement. **Not available** means Station could not read usage for that provider.
+A local provider lists its models with what uses each and the size on disk
 Ollama reports, and costs nothing. Only subscriptions show a usage-left bar. When a key provider
 needs attention, one notice names the failure and what it stops (**Station chats** always
 leads **What uses it**, since any chat that picks one of the provider's models fails with it),
