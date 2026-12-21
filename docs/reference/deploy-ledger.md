@@ -28,6 +28,9 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 
 | Date (UTC) | Channel | Version | Ship SHA | Gate | Run |
 | --- | --- | --- | --- | --- | --- |
+| 2026-12-21T03:27:56Z | nightly-desktop | 0.2.0-nightly.20261221 | `0512e95` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50715898295) |
+| 2026-12-21T03:27:56Z | nightly-android | 0.2.0-nightly.20261221 | `0512e95` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50715898295) |
+| 2026-12-21T02:48:16Z | nightly-npm | 0.13.0-nightly.20261221.50715898295 | `0512e95` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50715898295) |
 | 2026-12-20T19:46:13Z | nightly-desktop | 0.2.0-nightly.20261220.1 | `a0d5f8c` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50665699296) |
 | 2026-12-20T19:46:13Z | nightly-android | 0.2.0-nightly.20261220.1 | `a0d5f8c` | native cohort final receipt complete | [run](https://github.com/kontourai/station/actions/runs/50665699296) |
 | 2026-12-20T19:00:39Z | nightly-npm | 0.13.0-nightly.20261220.50665699296 | `a0d5f8c` | Nightly exact gates success; npm registry gitHead equals source SHA | [run](https://github.com/kontourai/station/actions/runs/50665699296) |
@@ -690,6 +693,81 @@ The public raw JSON URL can be read without authentication. Publishing workflows
 | 2026-08-28T16:30:48Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-28T16:25:30Z | stable-npm | 0.7.0 | `b4fe42e` | npm trusted-publisher OIDC preflight success; changeset publish from refs/heads/main (b4fe42e5cc089fc95f8f513d549d78b82f198d96) | [run](https://github.com/kontourai/station/actions/runs/33188020921) |
 | 2026-08-27T10:54:02Z | nightly-android | 0.1.2-nightly.2430 | `c4229f4` | no test gate existed for this ship: the nightly test gate landed after it (station#4565 merged 2026-08-27T16:04:07Z, this nightly job completed 2026-08-27T10:54:02Z) | [run](https://github.com/kontourai/station-archive/actions/runs/33064078473) |
+
+## 2026-12-21T03:27:56Z · nightly-desktop · 0.2.0-nightly.20261221
+
+- Ship SHA: `0512e9553f49b619eb4b748ff83474a7556904f8`
+- Artifact built at: `2026-12-21T02:46:47.683Z` (not provider upload/record time)
+- Artifact: github-release:nightly-desktop (cohort-finalized)
+- Note: ios: TestFlight delivery success (run 50715898295)
+
+### Changelog
+
+Commits since `a0d5f8c` ([full sha](https://github.com/kontourai/station/commit/a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5)):
+
+**Features**
+
+- [#6782](https://github.com/kontourai/station/pull/6782) feat(chat): show Claude's summarized thinking and word OpenCode's execute
+
+**Fixes**
+
+- [#6789](https://github.com/kontourai/station/pull/6789) fix(chat): show a cited passage once and raise the keyboard after Cite
+
+**Other**
+
+- [#6774](https://github.com/kontourai/station/pull/6774) test(ui): verify current approval, contrast and image controls
+- [#6773](https://github.com/kontourai/station/pull/6773) test(ui): wait for the preview catalog before counting enabled switches
+- [#6772](https://github.com/kontourai/station/pull/6772) test(ui): reach the real shell and reset dialog in accessibility checks
+
+## 2026-12-21T03:27:56Z · nightly-android · 0.2.0-nightly.20261221
+
+- Ship SHA: `0512e9553f49b619eb4b748ff83474a7556904f8`
+- Artifact built at: `2026-12-21T02:47:00.069Z` (not provider upload/record time)
+- Artifact: play-internal-aab:cohort-finalized
+- Note: ios: TestFlight delivery success (run 50715898295)
+
+### Changelog
+
+Commits since `a0d5f8c` ([full sha](https://github.com/kontourai/station/commit/a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5)):
+
+**Features**
+
+- [#6782](https://github.com/kontourai/station/pull/6782) feat(chat): show Claude's summarized thinking and word OpenCode's execute
+
+**Fixes**
+
+- [#6789](https://github.com/kontourai/station/pull/6789) fix(chat): show a cited passage once and raise the keyboard after Cite
+
+**Other**
+
+- [#6774](https://github.com/kontourai/station/pull/6774) test(ui): verify current approval, contrast and image controls
+- [#6773](https://github.com/kontourai/station/pull/6773) test(ui): wait for the preview catalog before counting enabled switches
+- [#6772](https://github.com/kontourai/station/pull/6772) test(ui): reach the real shell and reset dialog in accessibility checks
+
+## 2026-12-21T02:48:16Z · nightly-npm · 0.13.0-nightly.20261221.50715898295
+
+- Ship SHA: `0512e9553f49b619eb4b748ff83474a7556904f8`
+- Artifact built at: `unknown` (no immutable artifact manifest binding)
+- Artifact: npm:@kontourai/station-cli@0.13.0-nightly.20261221.50715898295 (dist-tag nightly; artifactBuiltAt unknown)
+- Note: artifactBuiltAt is null: npm package has no native artifact manifest
+
+### Changelog
+
+Commits since `a0d5f8c` ([full sha](https://github.com/kontourai/station/commit/a0d5f8c99b2b6df828086a18c1c2fcb42796ddf5)):
+
+**Features**
+
+- [#6782](https://github.com/kontourai/station/pull/6782) feat(chat): show Claude's summarized thinking and word OpenCode's execute
+
+**Fixes**
+
+- [#6789](https://github.com/kontourai/station/pull/6789) fix(chat): show a cited passage once and raise the keyboard after Cite
+
+**Other**
+
+- [#6774](https://github.com/kontourai/station/pull/6774) test(ui): verify current approval, contrast and image controls
+- [#6773](https://github.com/kontourai/station/pull/6773) test(ui): wait for the preview catalog before counting enabled switches
+- [#6772](https://github.com/kontourai/station/pull/6772) test(ui): reach the real shell and reset dialog in accessibility checks
 
 ## 2026-12-20T19:46:13Z · nightly-desktop · 0.2.0-nightly.20261220.1
 
