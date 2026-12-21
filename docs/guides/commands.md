@@ -38,7 +38,7 @@ See [the ACP guide](acp.md) for engine discovery and its autocomplete limits.
 
 ## Refresh or compact context
 
-The context-compaction preview offers `/compact` when Station owns compaction.
+Station offers `/compact` when it owns compaction.
 Declared native and ACP commands keep their precedence. Task-bound work refreshes
 its bounded Task state without a summary model; interactive summaries are a
 separate model effect. See [bounded agent work](agent-efficiency.md#compact-without-rewriting-history)

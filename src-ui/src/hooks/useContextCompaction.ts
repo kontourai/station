@@ -8,7 +8,6 @@ import type { ApiRequestScope } from '@kontourai/station-sdk/client';
 import { randomCorrelationId } from '@kontourai/station-shared/random-id';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useHostRequestAuthorityScope } from '../contexts/ApiBaseContext';
-import { useSurfaceVisibilityFlags } from './useSurfaceVisibilityFlags';
 
 const path = (apiBase: string, conversationId: string) =>
   `${apiBase}/api/orchestration/conversations/${encodeURIComponent(conversationId)}/compaction`;
@@ -59,11 +58,7 @@ export async function compactConversation(
 }
 export function useContextCompaction(apiBase: string, conversationId: string) {
   const scope = useHostRequestAuthorityScope();
-  const flags = useSurfaceVisibilityFlags();
-  const enabled =
-    flags.has('context-compaction') &&
-    scope?.apiBase === apiBase &&
-    Boolean(conversationId);
+  const enabled = scope?.apiBase === apiBase && Boolean(conversationId);
   const key = [
     'context-compaction',
     apiBase,

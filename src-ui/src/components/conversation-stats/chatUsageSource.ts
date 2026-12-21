@@ -17,7 +17,6 @@ export function chatUsageSource({
   apiBase,
   modelLabel,
   poll,
-  cachePreview,
 }: {
   chat: ChatSession | null | undefined;
   session?: OrchestrationSessionSummary | null;
@@ -28,7 +27,6 @@ export function chatUsageSource({
   apiBase: string;
   modelLabel?: { id: string; name: string };
   poll: boolean;
-  cachePreview: boolean;
 }) {
   if (!chat?.conversationId) return;
   const provider = session?.provider ?? chat.orchestrationProvider;
@@ -70,7 +68,6 @@ export function chatUsageSource({
     modelLabel,
     poll,
     showContextCache:
-      cachePreview &&
       chat.providerId === 'station-agent' &&
       !chat.replay &&
       (!station || station.routeKind === 'host'),

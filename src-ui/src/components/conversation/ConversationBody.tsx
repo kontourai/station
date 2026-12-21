@@ -708,7 +708,6 @@ function LiveConversationBody({
   } = connection;
   const visibilityFlags = useSurfaceVisibilityFlags();
   const showContextCache =
-    visibilityFlags.has('context-cache-inspector') &&
     activeSession.providerId === 'station-agent' &&
     !activeSession.replay &&
     (!station || station.routeKind === 'host');

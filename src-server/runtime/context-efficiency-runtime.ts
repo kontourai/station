@@ -22,7 +22,6 @@ import {
 import type { AgentSchedulePerson } from '../routes/orchestration/agent-schedule.js';
 import { errorMessage } from '../routes/schemas/schemas.js';
 import { MODEL_INVENTORY_STALE_MAX_AGE_MS } from '../services/connections/connection-service.js';
-import { FeaturePreviewDisabledError } from '../services/feature-previews/feature-preview-refusal.js';
 import { isDeploymentAccountPrincipalId } from '../services/identity/deployment-authentication-service.js';
 import { LOCAL_OPERATOR_PRINCIPAL_ID } from '../services/identity/principal-resolver.js';
 import {
@@ -182,20 +181,12 @@ export function composeContextEfficiencyRuntime(
   const events = context.orchestrationEventStore,
     service = context.orchestrationService,
     inbox = options.inbox;
-  const compactionPreview = context.featurePreviews.bind({
-    id: 'context-compaction',
-    label: 'Context compaction',
-    description:
-      'Use a model-generated summary at a safe cold-start boundary. Summary generation can spend model credits.',
-  });
   const supervisionPreview = context.featurePreviews.bind({
     id: 'project-supervision',
     label: 'Project supervision',
     description:
       'Wake a designated coordinator for actionable Task checkpoints under explicit wake and stop limits. Wakes can spend model credits. Needs Coordinator chat.',
   });
-  const compactionEnabled = () =>
-    compactionPreview.select({ enabled: () => true, disabled: () => false });
   // Supervision wakes the person's coordinator, so it also needs that preview.
   const coordinatorEnabled = () =>
     context.coordinatorSessionPreview?.select({
@@ -499,14 +490,15 @@ export function composeContextEfficiencyRuntime(
   const compactions = new ContextCompactionService({
     store: events.contextCompactionStore(),
     now: Date.now,
-    enabled: compactionEnabled,
+    // Graduated from the `context-compaction` preview on 2026-12-21. A
+    // person starts a summary or opts a conversation in to auto-compaction.
+    enabled: () => true,
     observe,
     isPolicyCurrent: async (observed, actor) => {
       const current = service.currentConversationSessionId(
         observed.conversationId,
       );
       if (
-        !compactionEnabled() ||
         current !== observed.sessionId ||
         !service.canUserMutateSession(current, actor, undefined)
       )
@@ -842,8 +834,6 @@ export function composeContextEfficiencyRuntime(
     c: Context,
     kind: 'read' | 'policy' | 'compact',
   ) => {
-    if (!compactionEnabled())
-      return c.json(disabled('context-compaction'), 404);
     const person = options.person(c),
       conversationId = c.req.param('conversationId');
     if (
@@ -969,7 +959,6 @@ export function composeContextEfficiencyRuntime(
       return guardProjectResponse(
         c.json({ success: true, data }),
         async () =>
-          compactionEnabled() &&
           options.currentRequest(c.req.raw) &&
           options.person(c)?.userId === person.userId &&
           person.mayRead(conversationId) &&
@@ -992,12 +981,14 @@ export function composeContextEfficiencyRuntime(
     '/api/orchestration/conversations/:conversationId/context-cache',
     async (c) => {
       const promptPolicy = context.stationAgentPromptPolicy;
+      // A composition without a Station Agent prompt policy (the inspector
+      // graduated from the `context-cache-inspector` preview on 2026-12-21).
       const refused = () =>
         c.json(
-          new FeaturePreviewDisabledError(
-            'context-cache-inspector',
-            'Context and cache inspector',
-          ).refusal,
+          {
+            success: false,
+            error: 'The context inspector is not available here.',
+          },
           404,
         );
       if (!promptPolicy?.inspect()) return refused();
@@ -1024,10 +1015,7 @@ export function composeContextEfficiencyRuntime(
       const measured =
         turnId &&
         generationObservations.get(events)?.get(`${sessionId}\0${turnId}`);
-      const summaryEnabled = compactionEnabled();
-      const summary = summaryEnabled
-        ? compactions.policy(conversationId)
-        : undefined;
+      const summary = compactions.policy(conversationId);
       const data: ConversationContextCacheView = {
         sessionId,
         compaction: {
@@ -1035,15 +1023,11 @@ export function composeContextEfficiencyRuntime(
             promptPolicy.foldTools() &&
             context.getLiveAppConfig().runtime !== 'strands'
               ? 'tool-folding'
-              : summaryEnabled
-                ? 'summary'
-                : 'full-history',
-          ...(summaryEnabled && {
-            summary: {
-              autoEnabled: summary?.autoEnabled ?? false,
-              threshold: summary?.threshold ?? 90,
-            },
-          }),
+              : 'summary',
+          summary: {
+            autoEnabled: summary?.autoEnabled ?? false,
+            threshold: summary?.threshold ?? 90,
+          },
         },
       };
       if (

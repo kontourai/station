@@ -154,6 +154,18 @@ const PERSONAL_HOST_GRADUATED_PREVIEWS = [
     description:
       'Now part of Station, so it stays on. Reserve disposable devices from the Device pane.',
   },
+  {
+    id: 'context-cache-inspector',
+    label: 'Context and cache inspector',
+    description:
+      'Now part of Station, so it stays on. See Station Agent context and cache measurements in Usage.',
+  },
+  {
+    id: 'context-compaction',
+    label: 'Context compaction',
+    description:
+      'Now part of Station, so it stays on. Compact a Station Agent chat from Usage or with /compact.',
+  },
 ].map((entry) => ({ ...entry, enabled: true, graduated: true }) as const);
 
 /** The catalog is derived from runtime consumers; no raw-state list route exists. */
