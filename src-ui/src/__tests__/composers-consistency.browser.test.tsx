@@ -328,7 +328,9 @@ for (const theme of ['dark', 'light'] as const)
             content: ':root { --chat-visual-viewport-bottom: 280px; }',
           });
           await expect.poll(readFrame).toEqual({ rings: 1, clearance: 0 });
-          await keyboard.evaluate((style) => style.remove());
+          await keyboard.evaluate((style) => {
+            style.parentNode!.removeChild(style);
+          });
           await expect.poll(readFrame).toEqual({ rings: 1, clearance: 32 });
         }
         const [reply, draft, home, room] = composers;

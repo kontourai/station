@@ -14,6 +14,7 @@ test.for([
   [1440, 'light', 'webkit'],
 ] as const)(
   'resumes at the new reply and explicitly reviews a renamed file in Work at %i px in %s (%s)',
+  { timeout: 60_000 },
   async ([width, theme, engine], context) => {
     if (engine === 'webkit' && !existsSync(webkit.executablePath())) {
       context.skip('Playwright WebKit is not installed');
@@ -155,5 +156,4 @@ test.for([
       await browser.close();
     }
   },
-  60000,
 );
