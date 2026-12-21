@@ -543,15 +543,11 @@ async function findThisStation() {
   return within(await screen.findByRole('article', { name: 'Studio Mac' }));
 }
 
-function expectNotReported(
+function expectHiddenReadings(
   card: ReturnType<typeof within>,
   terms: readonly string[],
 ) {
-  for (const term of terms) {
-    expect(card.getByText(term).nextElementSibling?.textContent).toBe(
-      'Not reported',
-    );
-  }
+  for (const term of terms) expect(card.queryByText(term)).toBeNull();
 }
 
 test('a direct Fleet URL waits for the preview catalog and replaces the route when disabled', () => {
@@ -844,7 +840,7 @@ test('Other Stations hides cached setup and peers after losing owner access', as
   ).toBeNull();
 });
 
-test('Fleet shows only execution hosts, keeps unknown readings blank, and hides cached activity for offline peers', async () => {
+test('Fleet separates model access from reported activity and drops stale readings for offline hosts', async () => {
   state.enabled = true;
   const view = renderRoute('/station');
   const fleetLink = within(
@@ -927,13 +923,8 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(
     within(fleet).getByRole('region', { name: 'Station connections' }),
   ).toBeTruthy();
-  expect(
-    within(peer).getByText('Active sessions').nextElementSibling?.textContent,
-  ).toBe('Not reported');
-  expect(
-    within(peer).getByText('Permission to use models').parentElement
-      ?.textContent,
-  ).toContain('Not reported');
+  expectHiddenReadings(within(peer), ['Active sessions', 'Model sharing']);
+  expect(within(peer).getByText('Permission to use models')).toBeTruthy();
   expect(within(peer).queryByRole('meter')).toBeNull();
   expect(within(peer).queryByText('CPU')).toBeNull();
   expect(within(peer).queryByText('Disk space available')).toBeNull();
@@ -968,10 +959,8 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(
     within(offline).queryByRole('link', { name: /active sessions/ }),
   ).toBeNull();
-  expect(
-    within(offline).getByText('Active sessions').nextElementSibling
-      ?.textContent,
-  ).toBe('Not reported');
+  expectHiddenReadings(within(offline), ['Active sessions', 'Model sharing']);
+  expect(within(offline).queryByText('Permission to use models')).toBeNull();
 
   const runner = within(fleet).getByRole('article', { name: 'SSH runner' });
   expect(within(runner).getByText('SSH')).toBeTruthy();
@@ -986,9 +975,7 @@ test('Fleet shows only execution hosts, keeps unknown readings blank, and hides 
   expect(within(fleet).queryByText('Paired phone')).toBeNull();
   state.tunnelPhase = 'disconnected';
   view.go('/station/fleet');
-  expect(
-    within(runner).getByText('Active sessions').nextElementSibling?.textContent,
-  ).toBe('Not reported');
+  expect(within(runner).queryByText('Active sessions')).toBeNull();
   view.go('/station/devices');
   expect(
     screen.getByRole('region', { name: 'Devices with access' }).textContent,
@@ -1281,14 +1268,14 @@ test('This Station stops showing cached activity when the connection drops', asy
   state.health = 'disconnected';
   view.go('/station/fleet');
   expect(card.getByText('Offline')).toBeTruthy();
-  expectNotReported(card, [
+  expectHiddenReadings(card, [
     'CPU',
     'Memory',
     'Active sessions',
     'Tasks in progress',
     'Scheduled runs',
     'Live browser sessions',
-    'Booted mobile devices',
+    'Mobile devices',
     'Codex',
     'Model sharing',
   ]);
@@ -1307,14 +1294,18 @@ test.each([0, -1, 2048, 0.5])(
     renderRoute('/station/fleet');
     const card = await findThisStation();
     if (availableBytes === 0) expect(card.getByText('0 B')).toBeTruthy();
-    else expectNotReported(card, ['Disk space available']);
+    else expectHiddenReadings(card, ['Disk space available']);
   },
 );
 
-test('This Station shows reported activity alongside unavailable telemetry', async () => {
+test('This Station hides unavailable readings and empty engine sections, keeping activity and device refresh', async () => {
   state.enabled = true;
   state.posture.mockReturnValue(result({ kind: 'unavailable' }));
-  state.mobile.mockReturnValue(result({ state: 'unavailable', devices: [] }));
+  const refetch = vi.fn();
+  state.mobile.mockReturnValue({
+    ...result({ state: 'unavailable', devices: [] }),
+    refetch,
+  });
   state.status.mockReturnValue(
     result({
       externalEngines: [
@@ -1329,14 +1320,18 @@ test('This Station shows reported activity alongside unavailable telemetry', asy
   expect(
     card.getByRole('link', { name: '1 active session. Open Work' }),
   ).toBeTruthy();
-  expect(
-    card.getByRole('button', { name: 'Refresh mobile devices' }),
-  ).toBeTruthy();
+  fireEvent.click(card.getByRole('button', { name: 'Refresh mobile devices' }));
+  expect(refetch).toHaveBeenCalledOnce();
   expect(card.getByText('Off')).toBeTruthy();
-  expect(
-    card.getByText('Booted mobile devices').nextElementSibling?.textContent,
-  ).toContain('Not reported');
-  expectNotReported(card, ['CPU', 'Memory', 'Disk space available', 'Codex']);
+  expect(card.queryByText('None booted')).toBeNull();
+  expect(card.queryByRole('heading', { name: 'Engines' })).toBeNull();
+  expect(card.queryAllByText('Not reported')).toHaveLength(0);
+  expectHiddenReadings(card, [
+    'CPU',
+    'Memory',
+    'Disk space available',
+    'Codex',
+  ]);
 });
 
 test.each(['query timestamp', 'server sample age'] as const)(
@@ -1360,9 +1355,9 @@ test.each(['query timestamp', 'server sample age'] as const)(
     }
     view.go('/station/fleet');
 
-    expectNotReported(card, ['CPU', 'Disk space available']);
+    expectHiddenReadings(card, ['CPU', 'Disk space available']);
     if (source === 'query timestamp') {
-      expectNotReported(card, ['Codex']);
+      expectHiddenReadings(card, ['Codex']);
       expect(
         card.queryByRole('button', { name: 'iPhone simulator' }),
       ).toBeNull();
@@ -1422,7 +1417,7 @@ test('a non-owner sees the owner-only note without making a peer credentials req
   const card = await findThisStation();
 
   expect(card.getByText('Scoped device grant')).toBeTruthy();
-  expectNotReported(card, ['Disk space available']);
+  expectHiddenReadings(card, ['Disk space available']);
   expect(screen.getByText(/can’t list saved task connections/)).toBeTruthy();
   expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
   expect(state.peerFetch).not.toHaveBeenCalled();

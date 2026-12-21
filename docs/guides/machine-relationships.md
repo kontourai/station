@@ -98,9 +98,10 @@ deletes conversation history or cancels running work.
 
 **Disk space available** shows the space the current Station can use on the
 drive that stores its settings and history. Project folders can live on
-different drives. Only the owner sees this reading. A missing reading appears
-as **Not reported**. Task permissions alone do not share another Station’s
-storage or change where tasks run.
+different drives. Only the owner sees this reading. Cards show the recent
+readings available to your sign-in. A missing reading does not mean zero.
+Task permissions alone do not share another Station’s storage or change
+where tasks run.
 
 **Fleet** opens with the graph visible. Use **Graph** to hide or show it.
 Lines from **This device** show how you open each Station. A solid
@@ -146,8 +147,10 @@ After a peer accepts the task, choose **Open task** on the sending Station.
 You can also find it again in **Chats** by its task description. With
 **Paired Station chats** off, the task shows the receiving Station, status
 and read-only text replies. Long replies can show a partial answer.
-With the preview on, open **Task conversation** to reply on the receiving
-Station. The receiver must be reachable and allow this connection to read
+With the preview on, open the task in **Chats** to reply on the receiving
+Station. Open **Details** (or **This chat** in the classic dock) and look
+under **Task** for the original status, session ID and evidence.
+The receiver must be reachable and allow this connection to read
 and continue the conversation. Read access alone leaves the transcript
 locked. Replies keep the original task result intact. To send a new task
 back, set up and approve a connection in the other direction.

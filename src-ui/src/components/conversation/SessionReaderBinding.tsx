@@ -3,6 +3,8 @@ import { createContext, type ReactNode, useContext, useState } from 'react';
 
 /** The consumed Chat session intent, including bounded exact-message lookup. */
 export interface SessionReaderBinding {
+  /** Only the mounted task reader can supply details for its own record. */
+  registerTaskDetails?: (target: TaskDetailsTarget | null) => void;
   apiBase: string;
   /** Deep-linked session id of whichever placement supplied it, if any. */
   sessionId?: string;
@@ -16,6 +18,12 @@ export interface SessionReaderBinding {
    */
   intentToken?: number;
   /** Region placement only, for the same reason as `intentToken`. */
+}
+
+export interface TaskDetailsTarget {
+  threadId: string;
+  open: boolean;
+  show(trigger: HTMLElement | null): void;
 }
 
 // The reader owns approval actions, paging and virtualized row jumps. Mount

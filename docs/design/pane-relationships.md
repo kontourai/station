@@ -56,8 +56,11 @@ Local delegates read their own Session thread with the same conversation
 reader. Peer tasks open the sender’s record in Chat. With Paired Station
 chats off, the sender shows only the returned task output. With it on, the
 receiver authorizes reading and continuing the conversation separately.
-The lock marks read-only access. Replies stay on the receiving Station and
-leave the original task outcome intact. A refusal never opens a local chat.
+The dock names the destination. When a peer conversation is open, the
+mounted reader supplies the **Task** section in Chat details. A chat behind
+it cannot supply its project, usage or controls. The lock marks read-only
+access. Replies stay on the receiving Station and leave the original task
+outcome intact. A refusal never opens a local chat.
 The receiver’s conversation ID cannot supply local Git or pull request details.
 
 Legacy Activity URLs open their named Session in Chat, or the inbox without a

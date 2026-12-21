@@ -415,6 +415,31 @@ test('an authorized sender follows up on a completed peer task from Chats withou
   await page.setViewportSize({ width: 1440, height: 900 });
   await expect(composer).toBeEditable();
   await expect(transcript).toContainText(answer);
+  // The same Details entry opens the sender's evidence, with no host actions.
+  await expect(detail.getByText('Task conversation')).toHaveCount(0);
+  await expect(detail.getByTestId('session-details-disclosure')).toHaveCount(0);
+  await expect(
+    page.getByText('Task on Receiver', { exact: true }),
+  ).toBeVisible();
+  const context = page.getByRole('button', { name: 'This chat', exact: true });
+  await context.click();
+  const sheet = page.getByRole('dialog', { name: 'This chat' });
+  const evidence = sheet.getByRole('region', { name: 'Task', exact: true });
+  await expect(
+    evidence.getByRole('status').filter({ hasText: 'Done' }),
+  ).toBeVisible();
+  await expect(evidence.getByTitle('Station: Receiver')).toBeVisible();
+  await expect(
+    evidence.getByRole('button', { name: 'Copy ID', exact: true }),
+  ).toBeVisible();
+  await expect(
+    sheet.getByText(/Open project|Terminal|Change model|Usage|Files/, {
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await sheet.getByRole('button', { name: 'Close details' }).click();
+  await expect(sheet).toHaveCount(0);
+  await expect(composer).toBeEditable();
   // The same sender can still read the conversation after losing write access.
   await stationJson(
     stations.receiver,

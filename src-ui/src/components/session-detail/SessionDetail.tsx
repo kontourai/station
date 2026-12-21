@@ -463,6 +463,7 @@ function SessionDetailContent({
   // continuation hand-off above.
   return (
     <MutableSessionDetail
+      inChat={presentation === 'chat'}
       chatFontSize={chatFontSize}
       onOpenConversation={onOpenConversation}
       apiBase={apiBase}

@@ -1297,9 +1297,11 @@ In **Chats**, look for the monitor icon and Station name to see where remote
 work runs. **Task** marks delegated work. Open it to see the result.
 
 - **Task output** shows the replies returned to the sending Station.
-- **Task conversation** opens the transcript on the receiving Station when
-  **Paired Station chats** is on and you have access. Reply here to continue
-  on that Station. A lock means you can only read it with this connection.
+- With **Paired Station chats** on, you can open the receiving Station’s
+  conversation if you have access. Reply in the same chat. A lock means
+  this connection can only read the conversation. To see the original task
+  status and session ID, open **Details** or **This chat** and look under
+  **Task**.
 
 The task keeps its original outcome. Approvals and questions have separate
 permissions.
