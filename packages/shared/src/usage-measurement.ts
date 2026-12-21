@@ -34,11 +34,23 @@ export function formatMeasuredTokens(value: number | undefined): string {
     : value.toLocaleString();
 }
 
-/** `undefined` -> "Not reported"; a reported `0` -> `$0.0000`, honestly. */
-export function formatMeasuredCostUsd(value: number | undefined): string {
+/** Keep sub-cent amounts distinct from a measured zero, including fractional credits. */
+export function formatCostAmount(value: number, fractionDigits = 4): string {
+  const magnitude = Math.abs(value);
+  if (magnitude > 0 && magnitude < 0.01) {
+    if (magnitude < 0.0001) return String(Number(value.toPrecision(4)));
+    return value.toFixed(Math.max(4, fractionDigits));
+  }
+  return value.toFixed(fractionDigits);
+}
+
+export function formatMeasuredCostUsd(
+  value: number | undefined,
+  fractionDigits = 4,
+): string {
   return value === undefined
     ? UNREPORTED_MEASUREMENT_TEXT
-    : `$${value.toFixed(4)}`;
+    : `$${formatCostAmount(value, fractionDigits)}`;
 }
 
 /**
