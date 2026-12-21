@@ -388,6 +388,12 @@ Add `--idle-seconds=3600` for a full idle hour on the same fixture before the
 read and streaming phases. Each flag accepts 1–3600 whole seconds. Without
 these flags idle lasts 60 seconds and streaming ends after the original batch.
 
+On a heavily loaded host, seeding the fixture can exceed its 180-second setup
+deadline. `--seed-timeout-seconds` raises only that deadline and accepts the
+same range. The build and every runtime phase keep their own deadlines. The
+receipt's `setup` records `buildTimeoutMs`, the `seedTimeoutMs` in effect and
+whether `seedTimeoutOverridden` was set, including on a failed run.
+
 `--stream-seconds` requires `--busy` and adds `phases.sustainedStreaming`.
 The [runner](../../scripts/bench/server-scenario-sustained.mjs) uses one
 continuous serving-worker probe across successive 120-round batches. Each

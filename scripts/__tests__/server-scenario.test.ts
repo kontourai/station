@@ -24,6 +24,12 @@ test('real-server scenario records observed phases and reads seeded images and s
     allowDirty: true,
   });
   expect(receipt.outcome).toBe('completed');
+  // Without the option, the seed keeps the build's default deadline.
+  expect(receipt.setup).toEqual({
+    buildTimeoutMs: 180_000,
+    seedTimeoutMs: 180_000,
+    seedTimeoutOverridden: false,
+  });
   expect(receipt.spawnToBootMs).toBeGreaterThan(receipt.spawnToReadyMs);
   expect(receipt.fixture).toMatchObject({
     sessions: 5,
@@ -191,6 +197,34 @@ test('an incomplete batch preserves the last successful interval and cannot supp
   });
 });
 
+// Owns a real build and server start; the seed child is stopped at the
+// configured deadline and the failed receipt names that deadline.
+test('an explicit seed timeout bounds only the seed command and is recorded in the failed receipt', async () => {
+  const out = makeTempDir('server-scenario-seed-timeout-');
+  await expect(
+    runServerScenario({
+      out,
+      sessions: 5,
+      turns: 30,
+      images: 20,
+      idleMs: 100,
+      seedTimeoutMs: 1,
+      allowDirty: true,
+    }),
+  ).rejects.toThrow('scenario setup exceeded 1ms during seed');
+  const receipt = JSON.parse(readFileSync(join(out, 'receipt.json'), 'utf8'));
+  expect(receipt.outcome).toBe('failed');
+  expect(receipt.setup).toEqual({
+    buildTimeoutMs: 180_000,
+    seedTimeoutMs: 1,
+    seedTimeoutOverridden: true,
+  });
+  // The build ran under its own deadline and the server was cleaned up.
+  expect(receipt.serverBundleSha256).toMatch(/^[0-9a-f]{64}$/);
+  expect(receipt.seedMs).toBeUndefined();
+  expect(receipt.cleanup.settled).toBe(true);
+}, 180_000);
+
 test('observation flags require an explicit bounded duration and streaming requires a busy home', async () => {
   expect(scenarioDuration(undefined, 'idle-seconds')).toBeUndefined();
   expect(scenarioDuration('3600', 'stream-seconds')).toBe(3_600_000);
@@ -201,4 +235,9 @@ test('observation flags require an explicit bounded duration and streaming requi
   await expect(runServerScenario({ streamMs: 1000 })).rejects.toThrow(
     'requires --busy',
   );
+  expect(scenarioDuration('900', 'seed-timeout-seconds')).toBe(900_000);
+  for (const seedTimeoutMs of [0, -1, 1.5, Number.NaN, 3_600_001])
+    await expect(runServerScenario({ seedTimeoutMs })).rejects.toThrow(
+      'invalid seed timeout',
+    );
 });
