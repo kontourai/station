@@ -7824,14 +7824,15 @@ refuses is not checked (its git origin is not fetched); it is listed in
 error. Older servers omit the field.
 
 For comparable semantic versions the catalog scan reports only newer
-versions. While the Plugin updates preview is active, enrolled installations
-use their own checks and are omitted from ordinary update results.
+versions. On a personal Station, enrolled installations use their own checks and are omitted from ordinary update results.
 
 ### Publisher updates
 
 `POST /api/plugins/:name/releases` requires a personal Station, the local
-operator, person approval and authority to choose commands. A disabled
-preview returns 404 with `feature_preview_disabled`. Send `action: "read"`
+operator, person approval and authority to choose commands. Elsewhere it
+returns 404. A host released before the Plugin updates preview graduated
+(2026-12-21) returns 404 with `feature_preview_disabled` while that preview
+is off. Send `action: "read"`
 for the current version, default, policy and review revision. Include that
 revision on every mutation. `save` accepts `defaultMode` and `policy`.
 `check` discovers the candidate. `apply` requires its exact `digest`.

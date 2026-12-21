@@ -149,7 +149,7 @@ async function fixture() {
     buildPlugin: vi.fn(async () => {}),
   };
   const timers: NodeJS.Timeout[] = [];
-  const flags = { enabled: true, busy: false, broken: false, operator: true };
+  const flags = { busy: false, broken: false, operator: true };
   const capture = () => captureSelection(home, journal, 'drops');
   const probe = vi.fn(async () => {
     const version = capture().manifest.version;
@@ -176,10 +176,6 @@ async function fixture() {
     },
     runtime: {
       timers,
-      preview: {
-        select: (branches) =>
-          flags.enabled ? branches.enabled() : branches.disabled(),
-      },
       jobs: async () => [],
       probe,
       busy: () => flags.busy,
@@ -252,14 +248,9 @@ async function fixture() {
     throw error;
   }
 }
-test('the live preview, operator and policy gates protect real installation, publication and restore', async () => {
+test('the operator and policy gates protect real installation, publication and restore', async () => {
   const f = await fixture();
   try {
-    f.flags.enabled = false;
-    expect((await f.request({ action: 'read' }, 404)).code).toBe(
-      'feature_preview_disabled',
-    );
-    f.flags.enabled = true;
     f.flags.operator = false;
     await f.request({ action: 'read' }, 403);
     f.flags.operator = true;

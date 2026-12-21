@@ -925,10 +925,9 @@ behavior require separate platform verification.
 
 ### Follow publisher releases
 
-On a personal Station, enable **Settings → Advanced → Feature previews →
-Plugin updates**. In **Apps → Library**, select an installed Agent Plugin and
-expand **Updates**. **Pin installed version** keeps this version out of ordinary
-updates while the preview is on. **Remove policy** restores ordinary updates.
+On a personal Station, in **Apps → Library**, select an installed Agent Plugin
+and expand **Updates**. **Pin installed version** keeps this version out of
+ordinary updates. **Remove policy** restores ordinary updates.
 An explicit reinstall replaces the installation and requires a new decision.
 
 For publisher updates, enter the exact original source, including any tag,
@@ -937,7 +936,8 @@ catalog can keep its reviewed starting version. For example, a Drops install
 from `https://github.com/kontourai/drops.git#v0.2.0` keeps that address even
 when a later release supplies the code. A catalog change of source or trust
 requirements needs review. A publisher must offer a signed list for this to
-work. Turning on the preview alone enrolls no apps.
+work. Station enrolls no app on its own: checks run only for apps you set
+up here.
 
 - **Follow Station default** starts with notifications. Changing the default
   affects every enrolled app that follows it. Override that choice per app.

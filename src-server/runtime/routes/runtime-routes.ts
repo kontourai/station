@@ -5217,6 +5217,21 @@ export function configureRuntimeRoutes(
         describe: context.describePluginAgentEngineChoice,
       }
     : undefined;
+  // Plugin updates (graduated 2026-12-21) check only apps a person chose to
+  // follow, and only on personal Stations. A plugin's Updates panel shows
+  // only while this entry reads as on, so it is kept only where they serve.
+  const pluginRolloutsServed =
+    !hostedTenantRegistry &&
+    !isHostedTenantExecutionRequired() &&
+    Boolean(context.timers);
+  if (pluginRolloutsServed)
+    context.featurePreviews.keepGraduated({
+      id: 'plugin-updates',
+      label: 'Plugin updates',
+      description:
+        'Now part of Station on personal Stations. This switch can no longer be changed.',
+      enabled: () => true,
+    });
   context.app.route(
     '/api/plugins',
     createPluginRoutes(
@@ -5225,16 +5240,8 @@ export function configureRuntimeRoutes(
       context.eventBus,
       {
         rollouts:
-          !hostedTenantRegistry &&
-          !isHostedTenantExecutionRequired() &&
-          context.timers
+          pluginRolloutsServed && context.timers
             ? {
-                preview: context.featurePreviews.bind({
-                  id: 'plugin-updates',
-                  label: 'Plugin updates',
-                  description:
-                    'Choose signed publisher updates, pin versions and check automations before replacing an app.',
-                }),
                 timers: context.timers,
                 busy: () =>
                   context.orchestrationService.listActiveTurnThreadIds()
