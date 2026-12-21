@@ -3593,6 +3593,7 @@ function ChatMessageListComponent({
                           rowIndex={rowIndex}
                           scrollElement={messagesContainerRef}
                           onProgrammaticScroll={noteVirtualizedScroll}
+                          onRangeChange={turnViewport.onRangeChange}
                           renderRow={renderTranscriptRow}
                           followTail={
                             !isUserScrolledUp &&

@@ -26,6 +26,7 @@ interface TranscriptVirtualizerProps<Row extends VirtualTranscriptRow> {
   readonly rowIndex?: Pick<TranscriptRowIndex, 'keys' | 'indexOf'>;
   readonly scrollElement: RefObject<HTMLElement | null>;
   readonly renderRow: (row: Row) => ReactNode;
+  readonly onRangeChange?: () => void;
   readonly onProgrammaticScroll?: (element: HTMLElement) => void;
   /** The surface has elected to keep the transcript at its newest row. */
   readonly followTail?: boolean;
@@ -83,6 +84,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
   scrollElement,
   renderRow,
   onProgrammaticScroll,
+  onRangeChange,
   followTail = false,
   followTick,
   anchorVersion = 0,
@@ -603,6 +605,14 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
     });
   }, [followTail, rows.length, scrollReady, followTick]);
 
+  // A scroll can be measured before React commits the new virtual rows.
+  // Refresh the turn map once their actual positions are available.
+  const items = virtualizer.getVirtualItems();
+  useLayoutEffect(() => {
+    void items;
+    onRangeChange?.();
+  }, [items, onRangeChange]);
+
   return (
     <div
       ref={spacerRef}
@@ -614,7 +624,7 @@ export function TranscriptVirtualizer<Row extends VirtualTranscriptRow>({
         flex: '0 0 auto',
       }}
     >
-      {virtualizer.getVirtualItems().map((item) => {
+      {items.map((item) => {
         const row = rows[item.index];
         if (!row) return null;
         return (
